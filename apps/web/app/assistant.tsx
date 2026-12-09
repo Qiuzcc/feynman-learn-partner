@@ -56,22 +56,35 @@ function renderableMessages(messages: UIMessage[]): UIMessage[] {
   })
 }
 
-const ThreadWithContextUsage: FC<{ resourceId: string; threadId: string }> = ({
+const ContextUsageSlot: FC<{ resourceId: string; threadId: string }> = ({
   resourceId,
   threadId,
 }) => {
   const isRunning = useAuiState(state => state.thread.isRunning)
+
+  return (
+    <ContextUsageIndicator
+      resourceId={resourceId}
+      threadId={threadId}
+      isRunning={isRunning}
+    />
+  )
+}
+
+const ThreadWithContextUsage: FC<{ resourceId: string; threadId: string }> = ({
+  resourceId,
+  threadId,
+}) => {
+  // Keep this component type stable across runs: rebuilding it when `isRunning`
+  // flips would remount the indicator and drop its open panel and in-flight
+  // compaction state. The run subscription lives inside `ContextUsageSlot`.
   const components = useMemo<ThreadComponents>(
     () => ({
       ComposerContextUsage: () => (
-        <ContextUsageIndicator
-          resourceId={resourceId}
-          threadId={threadId}
-          isRunning={isRunning}
-        />
+        <ContextUsageSlot resourceId={resourceId} threadId={threadId} />
       ),
     }),
-    [resourceId, threadId, isRunning],
+    [resourceId, threadId],
   )
 
   return <Thread components={components} />

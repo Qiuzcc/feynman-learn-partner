@@ -68,7 +68,8 @@ export function ContextUsageIndicator({
   const [usage, setUsage] = useState<ContextUsage | null>(null)
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<CompactStatus>('idle')
-  const [error, setError] = useState<string | null>(null)
+  const [readError, setReadError] = useState<string | null>(null)
+  const [compactError, setCompactError] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [openedAt, setOpenedAt] = useState(0)
   const latestRequest = useRef(0)
@@ -81,12 +82,12 @@ export function ContextUsageIndicator({
       .then(next => {
         if (latestRequest.current !== request) return
         setUsage(next)
-        setError(null)
+        setReadError(null)
         setStatus(current => (current === 'compacting' ? current : 'idle'))
       })
       .catch(cause => {
         if (latestRequest.current !== request) return
-        setError(cause instanceof Error ? cause.message : String(cause))
+        setReadError(cause instanceof Error ? cause.message : String(cause))
       })
   }, [resourceId, threadId, isRunning, refreshKey])
 
@@ -99,17 +100,20 @@ export function ContextUsageIndicator({
 
   const compact = useCallback(async () => {
     if (!usage || status === 'compacting') return
+    // Invalidate any usage read still in flight so its result cannot overwrite
+    // or explain away what this compaction is about to report.
+    latestRequest.current += 1
     setStatus('compacting')
-    setError(null)
+    setReadError(null)
+    setCompactError(null)
 
     try {
       const result = await compactContext(resourceId, threadId)
-      latestRequest.current += 1
       setUsage(result.usage)
       setStatus(result.observed || result.reflected ? 'done' : 'empty')
     } catch (cause) {
       setStatus('idle')
-      setError(
+      setCompactError(
         (cause instanceof Error ? cause.message : String(cause)).slice(0, 200),
       )
     }
@@ -204,9 +208,9 @@ export function ContextUsageIndicator({
               {formatTokens(usage.observationThreshold)}
             </p>
             <p className="text-muted-foreground mt-1">{lastCompaction}</p>
-            {error === null ? null : (
+            {readError === null && compactError === null ? null : (
               <p role="alert" className="text-destructive mt-2">
-                {error}
+                {compactError ?? readError}
               </p>
             )}
             <Button
@@ -222,7 +226,7 @@ export function ContextUsageIndicator({
             {status === 'done' ? (
               <p className="text-muted-foreground mt-1.5 text-center">已压缩</p>
             ) : null}
-            {status === 'empty' ? (
+            {status === 'empty' || usage.messageTokens === 0 ? (
               <p
                 data-slot="context-usage-hint"
                 className="text-muted-foreground mt-1.5 text-center"
