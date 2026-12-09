@@ -1,12 +1,19 @@
 'use client'
 
-import { AssistantRuntimeProvider } from '@assistant-ui/react'
-import type { AssistantRuntime } from '@assistant-ui/react'
+import {
+  AssistantRuntimeProvider,
+  useAuiState,
+  type AssistantRuntime,
+} from '@assistant-ui/react'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import type { ChatInit, UIMessage } from 'ai'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, type FC } from 'react'
 
-import { Thread } from '@/components/assistant-ui/elements/thread.aui'
+import { ContextUsageIndicator } from '@/components/assistant-ui/elements/context-usage.aui'
+import {
+  Thread,
+  type ThreadComponents,
+} from '@/components/assistant-ui/elements/thread.aui'
 import { createChatTransport } from '@/lib/chat-transport'
 
 export type AssistantProps = {
@@ -49,6 +56,27 @@ function renderableMessages(messages: UIMessage[]): UIMessage[] {
   })
 }
 
+const ThreadWithContextUsage: FC<{ resourceId: string; threadId: string }> = ({
+  resourceId,
+  threadId,
+}) => {
+  const isRunning = useAuiState(state => state.thread.isRunning)
+  const components = useMemo<ThreadComponents>(
+    () => ({
+      ComposerContextUsage: () => (
+        <ContextUsageIndicator
+          resourceId={resourceId}
+          threadId={threadId}
+          isRunning={isRunning}
+        />
+      ),
+    }),
+    [resourceId, threadId, isRunning],
+  )
+
+  return <Thread components={components} />
+}
+
 export const Assistant = ({
   resourceId,
   threadId,
@@ -78,7 +106,7 @@ export const Assistant = ({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <div className="h-dvh min-w-0 flex-1">
-        <Thread />
+        <ThreadWithContextUsage resourceId={resourceId} threadId={threadId} />
       </div>
     </AssistantRuntimeProvider>
   )

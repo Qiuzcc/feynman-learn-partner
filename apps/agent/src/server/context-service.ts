@@ -47,7 +47,7 @@ export type ContextMemory = {
   getThreadById(args: {
     threadId: string
   }): Promise<{ id: string; resourceId: string } | null>
-  omEngine: Promise<ContextOmEngine | null>
+  omEngine?: Promise<ContextOmEngine | null>
 }
 
 export class ContextUnavailableError extends Error {

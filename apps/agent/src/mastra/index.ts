@@ -42,7 +42,7 @@ export const mastra = new Mastra({
     apiRoutes: [
       createChatRoute(),
       ...createConversationRoutes(getMemory),
-      ...createContextRoutes(async () => agentMemory),
+      ...createContextRoutes(getMemory),
     ],
   },
 })
