@@ -1,8 +1,24 @@
 import type { UIMessage } from 'ai'
 import { render, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { Assistant } from '@/app/assistant'
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: index,
+        start: index * 160,
+        size: 160,
+      })),
+    getTotalSize: () => count * 160,
+    measureElement: () => {},
+    scrollToIndex: () => {},
+    range: { startIndex: 0, endIndex: Math.max(count - 1, 0) },
+  }),
+}))
 
 class TestIntersectionObserver implements IntersectionObserver {
   readonly root = null

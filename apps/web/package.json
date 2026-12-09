@@ -21,6 +21,7 @@
     "@streamdown/code": "^2.0.1",
     "@streamdown/math": "^1.0.4",
     "@streamdown/mermaid": "^1.0.4",
+    "@tanstack/react-virtual": "^3.14.32",
     "ai": "^7.1.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

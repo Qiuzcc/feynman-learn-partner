@@ -23,6 +23,8 @@ import {
   ToolGroupTrigger,
 } from "@/components/assistant-ui/elements/tool-group.aui";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
+import { VirtualMessageList } from "@/components/assistant-ui/elements/virtual-message-list";
+import { useHistoryPaging } from "@/components/chat/history-paging";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -68,12 +70,12 @@ import {
 import {
   createContext,
   useContext,
-  useLayoutEffect,
-  useRef,
   useState,
+  type ComponentProps,
   type ComponentType,
   type FC,
   type PropsWithChildren,
+  type Ref,
 } from "react";
 
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
@@ -220,11 +222,17 @@ export const Thread: FC<ThreadProps> = ({
   );
 };
 
+const Viewport = ThreadPrimitive.Viewport as ComponentType<
+  ComponentProps<typeof ThreadPrimitive.Viewport> & { ref?: Ref<HTMLDivElement> }
+>;
+
 const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
   isEmpty,
   autoFocus,
 }) => {
   const { Welcome = ThreadWelcome } = useContext(ThreadComponentsContext);
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+  const paging = useHistoryPaging();
 
   return (
     <ThreadPrimitive.Root
@@ -237,8 +245,11 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
         ["--composer-padding" as string]: "8px",
       }}
     >
-      <ThreadPrimitive.Viewport
-        turnAnchor="top"
+      <Viewport
+        ref={setViewport}
+        turnAnchor="bottom"
+        scrollToBottomOnInitialize={false}
+        scrollToBottomOnThreadSwitch={false}
         data-slot="aui_thread-viewport"
         className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth"
       >
@@ -255,15 +266,19 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
             <ThreadHistorySkeleton />
           </AuiIf>
 
-          <ThreadLoadEarlier />
-
           <div
             data-slot="aui_message-group"
-            className="mb-14 flex flex-col gap-y-6 empty:hidden"
+            className="mb-14 flex flex-col"
           >
-            <ThreadPrimitive.Messages>
-              {() => <ThreadMessage />}
-            </ThreadPrimitive.Messages>
+            <VirtualMessageList
+              scrollElement={viewport}
+              components={{ Message: ThreadMessage }}
+              hasEarlier={paging.hasEarlier}
+              isLoadingEarlier={paging.isLoadingEarlier}
+              error={paging.error}
+              onLoadEarlier={paging.loadEarlier}
+              onRetryEarlier={paging.retryEarlier}
+            />
           </div>
 
           <ThreadPrimitive.ViewportFooter
@@ -281,7 +296,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
             </AuiIf>
           </ThreadPrimitive.ViewportFooter>
         </div>
-      </ThreadPrimitive.Viewport>
+      </Viewport>
     </ThreadPrimitive.Root>
   );
 };
@@ -392,65 +407,6 @@ const SpokenActionBar: FC = () => {
                       <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
                     </AuiIf></ActionBarPrimitive.Copy>
     </ActionBarPrimitive.Root>
-  );
-};
-
-const FOCUSABLE_SELECTOR =
-  "a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1']):not([disabled])";
-
-const nextFocusable = (start: Element) => {
-  for (
-    let element = start.nextElementSibling;
-    element;
-    element = element.nextElementSibling
-  ) {
-    const target = element.matches(FOCUSABLE_SELECTOR)
-      ? element
-      : element.querySelector(FOCUSABLE_SELECTOR);
-    if (target instanceof HTMLElement) return target;
-  }
-  return null;
-};
-
-const ThreadLoadEarlier: FC = () => {
-  const visible = useAuiState(
-    (s) => s.thread.hasEarlier || s.thread.isLoadingEarlier,
-  );
-  const loading = useAuiState((s) => s.thread.isLoadingEarlier);
-  const slotRef = useRef<HTMLDivElement>(null);
-  const focusedRef = useRef<Element | null>(null);
-
-  // The last page removes the button; a keyboard user on it continues from the
-  // next control in tab order rather than from the document body.
-  useLayoutEffect(() => {
-    const focused = focusedRef.current;
-    const slot = slotRef.current;
-    if (visible || !focused || focused.isConnected || !slot) return;
-    focusedRef.current = null;
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
-    nextFocusable(slot)?.focus();
-  }, [visible]);
-
-  return (
-    <div
-      ref={slotRef}
-      className="contents"
-      onFocus={(event) => {
-        focusedRef.current = event.target;
-      }}
-    >
-      <span role="status" className="sr-only">
-        {loading ? "Loading earlier messages" : ""}
-      </span>
-      {visible && (
-        <ThreadPrimitive.LoadEarlier render={<Button variant="ghost" size="sm" data-slot="aui_thread-load-earlier" className="aui-thread-load-earlier text-muted-foreground mb-6 self-center rounded-full" />}><span
-                            className={cn(loading && "shimmer motion-reduce:animate-none")}
-                          >
-                            {loading ? "Loading earlier messages" : "Load earlier messages"}
-                          </span></ThreadPrimitive.LoadEarlier>
-      )}
-    </div>
   );
 };
 

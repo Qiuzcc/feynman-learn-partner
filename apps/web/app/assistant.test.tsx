@@ -1,10 +1,52 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Assistant } from './assistant'
+
+const virtualOptions = vi.hoisted(() => ({
+  limit: null as number | null,
+  totalSize: null as number | null,
+  hiddenIndex: null as number | null,
+}))
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => {
+    const size = virtualOptions.limit ?? count
+    const indices = Array.from({ length: size }, (_, index) => index).filter(
+      index => index !== virtualOptions.hiddenIndex,
+    )
+    return {
+      getVirtualItems: () =>
+        indices.map(index => ({
+          index,
+          key: index,
+          start: index * 160,
+          size: 160,
+        })),
+      getTotalSize: () => virtualOptions.totalSize ?? count * 160,
+      measureElement: () => {},
+      scrollToIndex: () => {},
+      range: { startIndex: 0, endIndex: Math.max(size - 1, 0) },
+    }
+  },
+}))
+
+const apiMocks = vi.hoisted(() => ({ getConversationMessages: vi.fn() }))
+
+vi.mock('@/lib/api', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  ...apiMocks,
+}))
+
+beforeEach(() => {
+  virtualOptions.limit = null
+  virtualOptions.totalSize = null
+  virtualOptions.hiddenIndex = null
+  apiMocks.getConversationMessages.mockReset()
+})
 
 const initialMessages: UIMessage[] = [
   {
@@ -105,5 +147,107 @@ describe('Assistant', () => {
     const runtime = onRuntimeReady.mock.calls[0]?.[0]
     expect(runtime?.thread.getState().messages).toHaveLength(2)
     expect(runtime?.thread.cancelRun).toEqual(expect.any(Function))
+  })
+
+  it('renders only the messages the virtualizer asks for', () => {
+    virtualOptions.hiddenIndex = 1
+
+    render(
+      <Assistant
+        resourceId="resource-a"
+        threadId="thread-a"
+        initialMessages={initialMessages}
+        initialPage={{ hasMore: false, nextCursor: null }}
+      />,
+    )
+
+    expect(screen.getByText('Search DeepSeek news')).toBeInTheDocument()
+    expect(screen.queryByText('I found one result.')).not.toBeInTheDocument()
+  })
+
+  it('loads an older page when scrolled to the top', async () => {
+    apiMocks.getConversationMessages.mockResolvedValue({
+      messages: [
+        {
+          id: 'older',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Older question' }],
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    })
+
+    const { container } = render(
+      <Assistant
+        resourceId="resource-a"
+        threadId="thread-a"
+        initialMessages={initialMessages}
+        initialPage={{ hasMore: true, nextCursor: '2026-01-01T00:00:00.000Z' }}
+      />,
+    )
+
+    const viewport = container.querySelector('[data-slot="aui_thread-viewport"]')
+    expect(viewport).not.toBeNull()
+    fireEvent.scroll(viewport as Element, { target: { scrollTop: 0 } })
+
+    await waitFor(() =>
+      expect(apiMocks.getConversationMessages).toHaveBeenCalledWith(
+        'resource-a',
+        'thread-a',
+        { limit: 50, before: '2026-01-01T00:00:00.000Z' },
+      ),
+    )
+    expect(await screen.findByText('Older question')).toBeInTheDocument()
+    expect(screen.getAllByText('Search DeepSeek news')).toHaveLength(1)
+  })
+
+  it('loads more when the content does not fill the viewport', async () => {
+    virtualOptions.totalSize = 100
+    apiMocks.getConversationMessages.mockResolvedValue({
+      messages: [],
+      hasMore: false,
+      nextCursor: null,
+    })
+
+    const { unmount } = render(
+      <Assistant
+        resourceId="resource-a"
+        threadId="thread-a"
+        initialMessages={initialMessages}
+        initialPage={{ hasMore: true, nextCursor: '2026-01-01T00:00:00.000Z' }}
+      />,
+    )
+
+    await waitFor(() =>
+      expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(1),
+    )
+
+    unmount()
+    render(
+      <Assistant
+        resourceId="resource-a"
+        threadId="thread-a"
+        initialMessages={initialMessages}
+        initialPage={{ hasMore: false, nextCursor: null }}
+      />,
+    )
+
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores virtual items beyond the message count', () => {
+    virtualOptions.limit = 2
+
+    render(
+      <Assistant
+        resourceId="resource-a"
+        threadId="thread-a"
+        initialMessages={initialMessages.slice(0, 1)}
+        initialPage={{ hasMore: false, nextCursor: null }}
+      />,
+    )
+
+    expect(screen.getByText('Search DeepSeek news')).toBeInTheDocument()
   })
 })
