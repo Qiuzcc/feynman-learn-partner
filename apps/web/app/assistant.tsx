@@ -12,6 +12,7 @@ import {
   type HistoryPage,
 } from '@/components/chat/history-paging'
 import { createChatTransport } from '@/lib/chat-transport'
+import { renderableMessages } from '@/lib/renderable-messages'
 
 export type AssistantProps = {
   resourceId: string
@@ -20,38 +21,6 @@ export type AssistantProps = {
   initialPage: HistoryPage
   onFinish?: NonNullable<ChatInit<UIMessage>['onFinish']>
   onRuntimeReady?: (runtime: AssistantRuntime) => void
-}
-
-function persistedErrorText(part: unknown): string | null {
-  if (
-    typeof part !== 'object' ||
-    part === null ||
-    !('type' in part) ||
-    part.type !== 'error' ||
-    !('error' in part) ||
-    typeof part.error !== 'object' ||
-    part.error === null ||
-    !('message' in part.error) ||
-    typeof part.error.message !== 'string'
-  ) {
-    return null
-  }
-  return `Error: ${part.error.message}`
-}
-
-function renderableMessages(messages: UIMessage[]): UIMessage[] {
-  return messages.map(message => {
-    if (!message.parts.some(part => persistedErrorText(part))) return message
-    return {
-      ...message,
-      parts: message.parts.map(part => {
-        const errorText = persistedErrorText(part)
-        return errorText === null
-          ? part
-          : ({ type: 'text', text: errorText } as UIMessage['parts'][number])
-      }),
-    }
-  })
 }
 
 export const Assistant = ({

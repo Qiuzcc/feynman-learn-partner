@@ -10,11 +10,19 @@ const virtualOptions = vi.hoisted(() => ({
   limit: null as number | null,
   totalSize: null as number | null,
   hiddenIndex: null as number | null,
+  lastOptions: null as null | {
+    count: number
+    getItemKey?: (index: number) => string | number
+  },
 }))
 
 vi.mock('@tanstack/react-virtual', () => ({
-  useVirtualizer: ({ count }: { count: number }) => {
-    const size = virtualOptions.limit ?? count
+  useVirtualizer: (options: {
+    count: number
+    getItemKey?: (index: number) => string | number
+  }) => {
+    virtualOptions.lastOptions = options
+    const size = virtualOptions.limit ?? options.count
     const indices = Array.from({ length: size }, (_, index) => index).filter(
       index => index !== virtualOptions.hiddenIndex,
     )
@@ -22,11 +30,11 @@ vi.mock('@tanstack/react-virtual', () => ({
       getVirtualItems: () =>
         indices.map(index => ({
           index,
-          key: index,
+          key: options.getItemKey?.(index) ?? index,
           start: index * 160,
           size: 160,
         })),
-      getTotalSize: () => virtualOptions.totalSize ?? count * 160,
+      getTotalSize: () => virtualOptions.totalSize ?? options.count * 160,
       measureElement: () => {},
       scrollToIndex: () => {},
       range: { startIndex: 0, endIndex: Math.max(size - 1, 0) },
@@ -45,6 +53,7 @@ beforeEach(() => {
   virtualOptions.limit = null
   virtualOptions.totalSize = null
   virtualOptions.hiddenIndex = null
+  virtualOptions.lastOptions = null
   apiMocks.getConversationMessages.mockReset()
 })
 
@@ -249,5 +258,66 @@ describe('Assistant', () => {
     )
 
     expect(screen.getByText('Search DeepSeek news')).toBeInTheDocument()
+  })
+
+  it('keys virtual items by message id so a prepend keeps measurements attached', async () => {
+    apiMocks.getConversationMessages.mockResolvedValue({
+      messages: [
+        {
+          id: 'older',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Older question' }],
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    })
+
+    const { container } = render(
+      <Assistant
+        resourceId="resource-a"
+        threadId="thread-a"
+        initialMessages={initialMessages}
+        initialPage={{ hasMore: true, nextCursor: '2026-01-01T00:00:00.000Z' }}
+      />,
+    )
+
+    expect(virtualOptions.lastOptions?.getItemKey?.(0)).toBe('message-user')
+
+    const viewport = container.querySelector('[data-slot="aui_thread-viewport"]')
+    fireEvent.scroll(viewport as Element, { target: { scrollTop: 0 } })
+
+    await waitFor(() =>
+      expect(virtualOptions.lastOptions?.getItemKey?.(1)).toBe('message-user'),
+    )
+    expect(virtualOptions.lastOptions?.getItemKey?.(0)).toBe('older')
+  })
+
+  it('re-checks an under-filled viewport after layout changes', async () => {
+    virtualOptions.totalSize = 400
+    apiMocks.getConversationMessages.mockResolvedValue({
+      messages: [],
+      hasMore: false,
+      nextCursor: null,
+    })
+
+    const renderTree = () => (
+      <Assistant
+        resourceId="resource-a"
+        threadId="thread-a"
+        initialMessages={initialMessages}
+        initialPage={{ hasMore: true, nextCursor: '2026-01-01T00:00:00.000Z' }}
+      />
+    )
+    const { rerender } = render(renderTree())
+
+    expect(apiMocks.getConversationMessages).not.toHaveBeenCalled()
+
+    virtualOptions.totalSize = 100
+    rerender(renderTree())
+
+    await waitFor(() =>
+      expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(1),
+    )
   })
 })

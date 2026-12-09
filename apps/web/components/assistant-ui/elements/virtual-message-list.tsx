@@ -5,6 +5,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   type ComponentProps,
 } from 'react'
@@ -48,15 +49,26 @@ export function VirtualMessageList({
   onLoadEarlier,
   onRetryEarlier,
 }: VirtualMessageListProps) {
-  const count = useAuiState(state => state.thread.messages.length)
-  const firstId = useAuiState(state => state.thread.messages[0]?.id ?? null)
+  const idsKey = useAuiState(state =>
+    state.thread.messages.map(item => item.id).join('\u0000'),
+  )
+  const ids = useMemo(
+    () => (idsKey.length === 0 ? [] : idsKey.split('\u0000')),
+    [idsKey],
+  )
+  const count = ids.length
+  const firstId = ids[0] ?? null
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollElement,
     estimateSize: () => 160,
+    getItemKey: index => ids[index] ?? index,
     overscan: 6,
   })
   const virtualItems = virtualizer.getVirtualItems()
+  const totalSize = virtualizer.getTotalSize()
+  const rangeEndIndex = virtualizer.range?.endIndex ?? -1
+  const viewportHeight = scrollElement?.clientHeight ?? 0
 
   const didInitialAlignRef = useRef(false)
   const prevSnapshotRef = useRef<PrependScrollSnapshot | null>(null)
@@ -111,14 +123,22 @@ export function VirtualMessageList({
     if (!scrollElement || !hasEarlier || isLoadingEarlier || count === 0) {
       return
     }
-    const range = virtualizer.range
-    if (!range || range.endIndex < count - 1) return
-    if (virtualizer.getTotalSize() > scrollElement.clientHeight + 200) return
+    if (rangeEndIndex < count - 1) return
+    if (totalSize > viewportHeight + 200) return
     if (autoFillRef.current?.count === count) return
 
     autoFillRef.current = { count }
     onLoadEarlier()
-  }, [count, hasEarlier, isLoadingEarlier, onLoadEarlier, scrollElement, virtualizer])
+  }, [
+    count,
+    hasEarlier,
+    isLoadingEarlier,
+    onLoadEarlier,
+    rangeEndIndex,
+    scrollElement,
+    totalSize,
+    viewportHeight,
+  ])
 
   return (
     <>
@@ -148,7 +168,7 @@ export function VirtualMessageList({
       <div
         data-slot="aui_virtual-messages"
         style={{
-          height: virtualizer.getTotalSize(),
+          height: totalSize,
           position: 'relative',
           width: '100%',
         }}
@@ -158,7 +178,7 @@ export function VirtualMessageList({
 
           return (
             <div
-              key={item.index}
+              key={item.key}
               data-index={item.index}
               ref={virtualizer.measureElement}
               style={{

@@ -16,6 +16,7 @@ import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
   getConversationMessages,
 } from '@/lib/api'
+import { renderableMessages } from '@/lib/renderable-messages'
 
 export type HistoryPage = { hasMore: boolean; nextCursor: string | null }
 
@@ -74,7 +75,9 @@ export function HistoryPagingProvider({
         chat.setMessages(current => {
           const existing = new Set(current.map(item => item.id))
           return [
-            ...page.messages.filter(item => !existing.has(item.id)),
+            ...renderableMessages(page.messages).filter(
+              item => !existing.has(item.id),
+            ),
             ...current,
           ]
         })

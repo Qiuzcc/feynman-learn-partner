@@ -28,10 +28,21 @@ function Probe() {
   const ids = useAuiState(state =>
     state.thread.messages.map(item => item.id).join(','),
   )
+  const texts = useAuiState(state =>
+    state.thread.messages
+      .map(item =>
+        item.parts
+          .filter(part => part.type === 'text')
+          .map(part => part.text)
+          .join(''),
+      )
+      .join('|'),
+  )
 
   return (
     <div>
       <span data-testid="ids">{ids}</span>
+      <span data-testid="texts">{texts}</span>
       <span data-testid="has-earlier">{String(hasEarlier)}</span>
       <span data-testid="loading">{String(isLoadingEarlier)}</span>
       <span data-testid="error">{error ?? ''}</span>
@@ -137,5 +148,39 @@ describe('HistoryPagingProvider', () => {
     await user.click(screen.getByRole('button', { name: 'load' }))
 
     expect(apiMocks.getConversationMessages).not.toHaveBeenCalled()
+  })
+
+  it('renders persisted error parts from older pages as text', async () => {
+    const user = userEvent.setup()
+    apiMocks.getConversationMessages.mockResolvedValue({
+      messages: [
+        {
+          id: 'm0',
+          role: 'assistant',
+          parts: [
+            {
+              type: 'error',
+              error: { name: 'Error', message: 'older failure' },
+            },
+          ],
+        } as unknown as UIMessage,
+      ],
+      hasMore: false,
+      nextCursor: null,
+    })
+
+    render(
+      <Harness
+        initialPage={{ hasMore: true, nextCursor: '2026-01-01T00:00:02.000Z' }}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'load' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('texts')).toHaveTextContent(
+        'Error: older failure',
+      ),
+    )
   })
 })
