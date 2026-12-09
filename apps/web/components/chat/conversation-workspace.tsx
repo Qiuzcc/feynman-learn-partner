@@ -13,6 +13,7 @@ import {
 
 import { Assistant, type AssistantProps } from '@/app/assistant'
 import {
+  CONVERSATION_MESSAGES_PAGE_SIZE,
   createConversation,
   deleteConversation,
   ensureAutoTitle,
@@ -20,6 +21,7 @@ import {
   listConversations,
   renameConversation,
   type Conversation,
+  type ConversationMessagesPage,
 } from '@/lib/api'
 import {
   getOrCreateResourceId,
@@ -67,7 +69,11 @@ export function ConversationWorkspace({
   )
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [messages, setMessages] = useState<UIMessage[]>([])
+  const [page, setPage] = useState<ConversationMessagesPage>({
+    messages: [],
+    hasMore: false,
+    nextCursor: null,
+  })
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -98,9 +104,11 @@ export function ConversationWorkspace({
           nextId = created.id
         }
 
-        const history = await getConversationMessages(resourceId, nextId)
+        const history = await getConversationMessages(resourceId, nextId, {
+          limit: CONVERSATION_MESSAGES_PAGE_SIZE,
+        })
         setConversations(available)
-        setMessages(history)
+        setPage(history)
         setSelectedId(nextId)
         setSelectedThreadId(nextId)
       })()
@@ -178,7 +186,7 @@ export function ConversationWorkspace({
   )
 
   const selectConversation = useCallback(
-    (conversation: Conversation, history: UIMessage[]) => {
+    (conversation: Conversation, page: ConversationMessagesPage) => {
       setConversations(current => {
         const exists = current.some(item => item.id === conversation.id)
         return exists
@@ -187,7 +195,7 @@ export function ConversationWorkspace({
             )
           : [conversation, ...current]
       })
-      setMessages(history)
+      setPage(page)
       setSelectedId(conversation.id)
       setSelectedThreadId(conversation.id)
     },
@@ -198,7 +206,11 @@ export function ConversationWorkspace({
     void runTransition(async () => {
       if (!resourceId) return
       const created = await createConversation(resourceId)
-      selectConversation(created, [])
+      selectConversation(created, {
+        messages: [],
+        hasMore: false,
+        nextCursor: null,
+      })
     })
   }, [resourceId, runTransition, selectConversation])
 
@@ -207,7 +219,9 @@ export function ConversationWorkspace({
       if (threadId === selectedId) return
       void runTransition(async () => {
         if (!resourceId) return
-        const history = await getConversationMessages(resourceId, threadId)
+        const history = await getConversationMessages(resourceId, threadId, {
+          limit: CONVERSATION_MESSAGES_PAGE_SIZE,
+        })
         const conversation = conversations.find(item => item.id === threadId)
         if (!conversation) throw new Error('Conversation is no longer available')
         selectConversation(conversation, history)
@@ -232,9 +246,11 @@ export function ConversationWorkspace({
           remaining[0]
         if (!next) throw new Error('No conversation is available')
 
-        const history = await getConversationMessages(resourceId, next.id)
+        const history = await getConversationMessages(resourceId, next.id, {
+          limit: CONVERSATION_MESSAGES_PAGE_SIZE,
+        })
         setConversations(remaining)
-        setMessages(history)
+        setPage(history)
         setSelectedId(next.id)
         setSelectedThreadId(next.id)
       })
@@ -324,7 +340,8 @@ export function ConversationWorkspace({
             key={selectedId}
             resourceId={resourceId ?? ''}
             threadId={selectedId}
-            initialMessages={messages}
+            initialMessages={page.messages}
+            initialPage={{ hasMore: page.hasMore, nextCursor: page.nextCursor }}
             onFinish={handleFinish}
             onRuntimeReady={handleRuntimeReady}
           />

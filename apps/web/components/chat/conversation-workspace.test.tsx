@@ -18,7 +18,10 @@ const apiMocks = vi.hoisted(() => ({
   deleteConversation: vi.fn(),
 }))
 
-vi.mock('@/lib/api', () => apiMocks)
+vi.mock('@/lib/api', () => ({
+  ...apiMocks,
+  CONVERSATION_MESSAGES_PAGE_SIZE: 50,
+}))
 
 const conversationA: Conversation = {
   id: 'thread-a',
@@ -85,7 +88,11 @@ function FakeAssistant(props: AssistantProps) {
     .join('|')
 
   return (
-    <section data-testid="assistant" data-thread-id={props.threadId}>
+    <section
+      data-testid="assistant"
+      data-thread-id={props.threadId}
+      data-has-earlier={String(props.initialPage.hasMore)}
+    >
       <output data-testid="initial-messages">{text}</output>
       <button type="button" onClick={() => props.onRuntimeReady?.(activeRuntime)}>
         Register runtime
@@ -136,7 +143,11 @@ beforeEach(() => {
   apiMocks.listConversations.mockResolvedValue([])
   apiMocks.createConversation.mockResolvedValue(conversationB)
   apiMocks.getConversation.mockResolvedValue(conversationA)
-  apiMocks.getConversationMessages.mockResolvedValue([])
+  apiMocks.getConversationMessages.mockResolvedValue({
+    messages: [],
+    hasMore: false,
+    nextCursor: null,
+  })
   apiMocks.renameConversation.mockResolvedValue(conversationA)
   apiMocks.ensureAutoTitle.mockResolvedValue(conversationA)
   apiMocks.deleteConversation.mockResolvedValue(undefined)
@@ -146,14 +157,20 @@ describe('ConversationWorkspace', () => {
   it('restores a valid selected conversation and loads its Mastra history', async () => {
     window.localStorage.setItem('mastra-demo.selected-thread-id', 'thread-a')
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
-    apiMocks.getConversationMessages.mockResolvedValue([
-      message('history-a', 'History A'),
-    ])
+    apiMocks.getConversationMessages.mockResolvedValue({
+      messages: [message('history-a', 'History A')],
+      hasMore: true,
+      nextCursor: '2026-01-01T00:00:00.000Z',
+    })
 
     renderWorkspace()
 
     await waitForThread('thread-a')
     expect(screen.getByTestId('initial-messages')).toHaveTextContent('History A')
+    expect(screen.getByTestId('assistant')).toHaveAttribute(
+      'data-has-earlier',
+      'true',
+    )
     expect(
       screen.getByRole('button', { name: 'Open Conversation B' }),
     ).toBeInTheDocument()
@@ -224,7 +241,13 @@ describe('ConversationWorkspace', () => {
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
     apiMocks.getConversationMessages.mockImplementation(async (_resource, id) => {
       runtimeOrder.push(`load:${id}`)
-      return [message(`history-${id}`, id === 'thread-a' ? 'History A' : 'History B')]
+      return {
+        messages: [
+          message(`history-${id}`, id === 'thread-a' ? 'History A' : 'History B'),
+        ],
+        hasMore: false,
+        nextCursor: null,
+      }
     })
 
     renderWorkspace()
@@ -250,9 +273,11 @@ describe('ConversationWorkspace', () => {
   it('keeps a late completion from the previous thread out of the selected thread', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
-    apiMocks.getConversationMessages.mockImplementation(async (_resource, id) => [
-      message(`history-${id}`, `History ${id}`),
-    ])
+    apiMocks.getConversationMessages.mockImplementation(async (_resource, id) => ({
+      messages: [message(`history-${id}`, `History ${id}`)],
+      hasMore: false,
+      nextCursor: null,
+    }))
     apiMocks.ensureAutoTitle.mockResolvedValue({
       ...conversationA,
       title: 'Late title',
@@ -307,9 +332,11 @@ describe('ConversationWorkspace', () => {
     apiMocks.listConversations
       .mockResolvedValueOnce([conversationA, conversationB])
       .mockResolvedValueOnce([conversationB])
-    apiMocks.getConversationMessages.mockResolvedValue([
-      message('history-b', 'History B'),
-    ])
+    apiMocks.getConversationMessages.mockResolvedValue({
+      messages: [message('history-b', 'History B')],
+      hasMore: false,
+      nextCursor: null,
+    })
     apiMocks.deleteConversation.mockImplementation(async () => {
       runtimeOrder.push('delete')
     })
@@ -326,6 +353,7 @@ describe('ConversationWorkspace', () => {
     expect(apiMocks.getConversationMessages).toHaveBeenLastCalledWith(
       expect.any(String),
       'thread-b',
+      { limit: 50 },
     )
   })
 
@@ -439,7 +467,11 @@ describe('ConversationWorkspace', () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
     apiMocks.getConversationMessages
-      .mockResolvedValueOnce([message('history-a', 'History A')])
+      .mockResolvedValueOnce({
+        messages: [message('history-a', 'History A')],
+        hasMore: false,
+        nextCursor: null,
+      })
       .mockRejectedValueOnce(new Error('History unavailable'))
 
     renderWorkspace()

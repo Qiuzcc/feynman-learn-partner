@@ -13,6 +13,7 @@ export type AssistantProps = {
   resourceId: string
   threadId: string
   initialMessages: UIMessage[]
+  initialPage: { hasMore: boolean; nextCursor: string | null }
   onFinish?: NonNullable<ChatInit<UIMessage>['onFinish']>
   onRuntimeReady?: (runtime: AssistantRuntime) => void
 }
