@@ -26,10 +26,35 @@ function thread(overrides: Partial<StorageThreadType> = {}): StorageThreadType {
   }
 }
 
+function message(id: string, createdAt: string): MastraDBMessage {
+  return {
+    id,
+    role: 'user',
+    createdAt: new Date(createdAt),
+    threadId: 'thread-a',
+    resourceId: RESOURCE_ID,
+    content: {
+      format: 2,
+      parts: [{ type: 'text', text: `Message ${id}` }],
+    },
+  }
+}
+
+function seeded(): FakeConversationMemory {
+  const memory = new FakeConversationMemory([thread()])
+  memory.messages.set('thread-a', [
+    message('m0', '2026-01-01T00:00:00.000Z'),
+    message('m1', '2026-01-01T00:00:01.000Z'),
+    message('m2', '2026-01-01T00:00:02.000Z'),
+  ])
+  return memory
+}
+
 class FakeConversationMemory implements ConversationMemory {
   readonly threads = new Map<string, StorageThreadType>()
   readonly messages = new Map<string, MastraDBMessage[]>()
   recallCalls = 0
+  lastRecallArgs: Parameters<ConversationMemory['recall']>[0] | undefined
 
   constructor(initialThreads: StorageThreadType[] = []) {
     for (const item of initialThreads) this.threads.set(item.id, item)
@@ -89,14 +114,31 @@ class FakeConversationMemory implements ConversationMemory {
     this.messages.delete(threadId)
   }
 
-  async recall({ threadId }: { threadId: string }) {
+  async recall(args: Parameters<ConversationMemory['recall']>[0]) {
     this.recallCalls += 1
+    this.lastRecallArgs = args
+    const all = [...(this.messages.get(args.threadId) ?? [])]
+    const sorted =
+      args.orderBy?.direction === 'DESC'
+        ? all.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        : all
+    const end = args.filter?.dateRange?.end
+    const filtered = end
+      ? sorted.filter(item =>
+          args.filter?.dateRange?.endExclusive
+            ? item.createdAt.getTime() < end.getTime()
+            : item.createdAt.getTime() <= end.getTime(),
+        )
+      : sorted
+    const perPage =
+      typeof args.perPage === 'number' ? args.perPage : filtered.length
+    const start = (args.page ?? 0) * perPage
+    const window = filtered.slice(start, start + perPage).sort(
+      (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
+    )
     return {
-      messages: this.messages.get(threadId) ?? [],
-      total: this.messages.get(threadId)?.length ?? 0,
-      page: 0,
-      perPage: false as const,
-      hasMore: false,
+      messages: window,
+      hasMore: start + window.length < filtered.length,
     }
   }
 }
@@ -152,6 +194,47 @@ describe('ConversationService', () => {
     await expect(service.get(RESOURCE_ID, 'missing')).rejects.toBeInstanceOf(
       ConversationNotFoundError,
     )
+  })
+
+  it('pages history from newest to oldest and returns the oldest cursor', async () => {
+    const memory = seeded()
+    const service = new ConversationService(memory)
+
+    const page = await service.messages(RESOURCE_ID, 'thread-a', { limit: 2 })
+
+    expect(page.messages.map(item => item.id)).toEqual(['m1', 'm2'])
+    expect(page).toMatchObject({
+      hasMore: true,
+      nextCursor: '2026-01-01T00:00:01.000Z',
+    })
+  })
+
+  it('loads older pages with an exclusive end cursor', async () => {
+    const memory = seeded()
+    const service = new ConversationService(memory)
+
+    const page = await service.messages(RESOURCE_ID, 'thread-a', {
+      limit: 2,
+      before: new Date('2026-01-01T00:00:01.000Z'),
+    })
+
+    expect(page.messages.map(item => item.id)).toEqual(['m0'])
+    expect(page).toMatchObject({ hasMore: false, nextCursor: null })
+  })
+
+  it('omits the date filter on the first page', async () => {
+    const memory = seeded()
+    const service = new ConversationService(memory)
+
+    await service.messages(RESOURCE_ID, 'thread-a')
+
+    expect(memory.lastRecallArgs).toMatchObject({
+      perPage: 50,
+      page: 0,
+      orderBy: { field: 'createdAt', direction: 'DESC' },
+      includeTotal: false,
+    })
+    expect(memory.lastRecallArgs?.filter).toBeUndefined()
   })
 
   it('renames with trimmed Unicode text and preserves metadata', async () => {
@@ -310,19 +393,19 @@ describe('ConversationService', () => {
     ])
     const service = new ConversationService(memory)
 
-    const messages = await service.messages(RESOURCE_ID, 'thread-a')
+    const page = await service.messages(RESOURCE_ID, 'thread-a')
 
-    expect(messages).toHaveLength(2)
-    expect(messages[0]).toMatchObject({
+    expect(page.messages).toHaveLength(2)
+    expect(page.messages[0]).toMatchObject({
       id: 'message-user',
       role: 'user',
       parts: [{ type: 'text', text: 'Search for DeepSeek news' }],
     })
-    expect(messages[1]).toMatchObject({
+    expect(page.messages[1]).toMatchObject({
       id: 'message-assistant',
       role: 'assistant',
     })
-    expect(messages[1]?.parts).toContainEqual(
+    expect(page.messages[1]?.parts).toContainEqual(
       expect.objectContaining({
         type: 'tool-web-search',
         toolCallId: 'call-1',

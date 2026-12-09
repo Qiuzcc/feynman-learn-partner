@@ -19,6 +19,16 @@ const titleBodySchema = z.object({
   resourceId: resourceIdSchema,
   firstUserText: z.string(),
 })
+const messagesQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  before: z
+    .string()
+    .refine(
+      value => !Number.isNaN(Date.parse(value)),
+      'before must be an ISO timestamp',
+    )
+    .optional(),
+})
 
 type GetMemory = () => Promise<ConversationMemory>
 
@@ -100,14 +110,20 @@ export function createConversationRoutes(getMemory: GetMemory): ApiRoute[] {
     }),
     registerApiRoute('/conversations/:threadId/messages', {
       method: 'GET',
-      handler: handle(getMemory, async (service, c) =>
-        c.json({
-          messages: await service.messages(
-            queryResourceId(c),
-            pathThreadId(c),
-          ),
-        }),
-      ),
+      handler: handle(getMemory, async (service, c) => {
+        const query = parseWith(messagesQuerySchema, {
+          limit: c.req.query('limit'),
+          before: c.req.query('before'),
+        })
+        return c.json(
+          await service.messages(queryResourceId(c), pathThreadId(c), {
+            ...(query.limit === undefined ? {} : { limit: query.limit }),
+            ...(query.before === undefined
+              ? {}
+              : { before: new Date(query.before) }),
+          }),
+        )
+      }),
     }),
     registerApiRoute('/conversations/:threadId', {
       method: 'PATCH',

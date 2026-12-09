@@ -15,6 +15,12 @@ export type ConversationDTO = {
   updatedAt: string
 }
 
+export type ConversationMessagesPage = {
+  messages: UIMessage[]
+  hasMore: boolean
+  nextCursor: string | null
+}
+
 export type ConversationMemory = {
   listThreads(args: {
     filter: { resourceId: string }
@@ -39,8 +45,12 @@ export type ConversationMemory = {
   deleteThread(threadId: string): Promise<void>
   recall(args: {
     threadId: string
-    perPage: false
-  }): Promise<{ messages: MastraDBMessage[] }>
+    perPage?: number | false
+    page?: number
+    orderBy?: { field: 'createdAt'; direction: 'ASC' | 'DESC' }
+    filter?: { dateRange?: { end?: Date; endExclusive?: boolean } }
+    includeTotal?: boolean
+  }): Promise<{ messages: MastraDBMessage[]; hasMore: boolean }>
 }
 
 export class ConversationNotFoundError extends Error {
@@ -104,10 +114,34 @@ export class ConversationService {
     return toDTO(await this.ownedThread(resourceId, threadId))
   }
 
-  async messages(resourceId: string, threadId: string): Promise<UIMessage[]> {
+  async messages(
+    resourceId: string,
+    threadId: string,
+    options: { limit?: number; before?: Date } = {},
+  ): Promise<ConversationMessagesPage> {
     await this.ownedThread(resourceId, threadId)
-    const { messages } = await this.memory.recall({ threadId, perPage: false })
-    return toAISdkMessages(messages, { version: 'v7' })
+    const limit = options.limit ?? 50
+    const { messages, hasMore } = await this.memory.recall({
+      threadId,
+      perPage: limit,
+      page: 0,
+      orderBy: { field: 'createdAt', direction: 'DESC' },
+      ...(options.before
+        ? { filter: { dateRange: { end: options.before, endExclusive: true } } }
+        : {}),
+      includeTotal: false,
+    })
+    const ordered = [...messages].sort(
+      (left, right) =>
+        left.createdAt.getTime() - right.createdAt.getTime(),
+    )
+    const oldest = ordered[0]
+
+    return {
+      messages: toAISdkMessages(ordered, { version: 'v7' }),
+      hasMore,
+      nextCursor: hasMore && oldest ? oldest.createdAt.toISOString() : null,
+    }
   }
 
   async rename(

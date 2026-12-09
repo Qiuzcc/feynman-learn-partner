@@ -26,6 +26,7 @@ class FakeConversationMemory implements ConversationMemory {
   readonly threads = new Map<string, StorageThreadType>()
   readonly messages = new Map<string, MastraDBMessage[]>()
   recallCalls = 0
+  lastRecallArgs: Parameters<ConversationMemory['recall']>[0] | undefined
   listError?: Error
 
   constructor(initialThreads: StorageThreadType[] = []) {
@@ -87,15 +88,31 @@ class FakeConversationMemory implements ConversationMemory {
     this.messages.delete(threadId)
   }
 
-  async recall({ threadId }: { threadId: string }) {
+  async recall(args: Parameters<ConversationMemory['recall']>[0]) {
     this.recallCalls += 1
-    const messages = this.messages.get(threadId) ?? []
+    this.lastRecallArgs = args
+    const all = [...(this.messages.get(args.threadId) ?? [])]
+    const sorted =
+      args.orderBy?.direction === 'DESC'
+        ? all.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        : all
+    const end = args.filter?.dateRange?.end
+    const filtered = end
+      ? sorted.filter(item =>
+          args.filter?.dateRange?.endExclusive
+            ? item.createdAt.getTime() < end.getTime()
+            : item.createdAt.getTime() <= end.getTime(),
+        )
+      : sorted
+    const perPage =
+      typeof args.perPage === 'number' ? args.perPage : filtered.length
+    const start = (args.page ?? 0) * perPage
+    const window = filtered.slice(start, start + perPage).sort(
+      (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
+    )
     return {
-      messages,
-      total: messages.length,
-      page: 0,
-      perPage: false as const,
-      hasMore: false,
+      messages: window,
+      hasMore: start + window.length < filtered.length,
     }
   }
 }
@@ -195,6 +212,46 @@ describe('conversation routes', () => {
           parts: [{ type: 'text', text: 'Hello' }],
         }),
       ],
+      hasMore: false,
+      nextCursor: null,
+    })
+  })
+
+  it.each([
+    ['limit=0', '/conversations/thread-a/messages?resourceId=resource-a&limit=0'],
+    ['limit=201', '/conversations/thread-a/messages?resourceId=resource-a&limit=201'],
+    ['limit=abc', '/conversations/thread-a/messages?resourceId=resource-a&limit=abc'],
+    [
+      'before=not-a-date',
+      '/conversations/thread-a/messages?resourceId=resource-a&before=not-a-date',
+    ],
+  ])('rejects invalid pagination (%s)', async (_name, path) => {
+    const app = createApp(new FakeConversationMemory([makeThread()]))
+
+    const response = await app.request(path)
+
+    expect(response.status).toBe(400)
+  })
+
+  it('forwards limit and before to the service', async () => {
+    const memory = new FakeConversationMemory([makeThread()])
+    const app = createApp(memory)
+
+    const response = await app.request(
+      '/conversations/thread-a/messages?resourceId=resource-a&limit=2&before=2026-01-01T00%3A00%3A01.000Z',
+    )
+
+    expect(response.status).toBe(200)
+    expect(await json(response)).toMatchObject({ hasMore: false, nextCursor: null })
+    expect(memory.lastRecallArgs).toMatchObject({
+      perPage: 2,
+      orderBy: { field: 'createdAt', direction: 'DESC' },
+      filter: {
+        dateRange: {
+          end: new Date('2026-01-01T00:00:01.000Z'),
+          endExclusive: true,
+        },
+      },
     })
   })
 
