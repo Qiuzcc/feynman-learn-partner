@@ -1,0 +1,180 @@
+import type { UIMessage } from 'ai'
+import { describe, expect, it, vi } from 'vitest'
+
+import {
+  createConversation,
+  deleteConversation,
+  ensureAutoTitle,
+  getConversation,
+  getConversationMessages,
+  listConversations,
+  renameConversation,
+} from './api'
+
+const RESOURCE_ID = 'resource/a'
+const THREAD_ID = 'thread/a'
+const ENCODED_RESOURCE_ID = 'resource%2Fa'
+const ENCODED_THREAD_ID = 'thread%2Fa'
+
+const conversation = {
+  id: THREAD_ID,
+  resourceId: RESOURCE_ID,
+  title: '新会话',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  })
+}
+
+function fetchReturning(response: Response) {
+  return vi.fn<typeof fetch>().mockResolvedValue(response)
+}
+
+function requestBody(fetchImpl: ReturnType<typeof fetchReturning>): unknown {
+  return JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))
+}
+
+describe('conversation API client', () => {
+  it('lists conversations for one resource', async () => {
+    const fetchImpl = fetchReturning(jsonResponse({ conversations: [conversation] }))
+
+    await expect(listConversations(RESOURCE_ID, fetchImpl)).resolves.toEqual([
+      conversation,
+    ])
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `http://localhost:4111/conversations?resourceId=${ENCODED_RESOURCE_ID}`,
+    )
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
+  })
+
+  it('creates a conversation without sending messages', async () => {
+    const fetchImpl = fetchReturning(jsonResponse({ conversation }, 201))
+
+    await expect(createConversation(RESOURCE_ID, fetchImpl)).resolves.toEqual(
+      conversation,
+    )
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      'http://localhost:4111/conversations',
+    )
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
+    expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID })
+  })
+
+  it('gets one conversation', async () => {
+    const fetchImpl = fetchReturning(jsonResponse({ conversation }))
+
+    await expect(
+      getConversation(RESOURCE_ID, THREAD_ID, fetchImpl),
+    ).resolves.toEqual(conversation)
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}?resourceId=${ENCODED_RESOURCE_ID}`,
+    )
+  })
+
+  it('loads AI SDK v7 messages without writing history', async () => {
+    const messages: UIMessage[] = [
+      {
+        id: 'message-a',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Hello' }],
+      },
+    ]
+    const fetchImpl = fetchReturning(jsonResponse({ messages }))
+
+    await expect(
+      getConversationMessages(RESOURCE_ID, THREAD_ID, fetchImpl),
+    ).resolves.toEqual(messages)
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}`,
+    )
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
+    expect(fetchImpl.mock.calls[0]?.[1]?.body).toBeUndefined()
+  })
+
+  it('renames a conversation manually', async () => {
+    const renamed = { ...conversation, title: 'Manual title' }
+    const fetchImpl = fetchReturning(jsonResponse({ conversation: renamed }))
+
+    await expect(
+      renameConversation(RESOURCE_ID, THREAD_ID, 'Manual title', fetchImpl),
+    ).resolves.toEqual(renamed)
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PATCH')
+    expect(requestBody(fetchImpl)).toEqual({
+      resourceId: RESOURCE_ID,
+      title: 'Manual title',
+    })
+  })
+
+  it('requests an automatic title from the first user text', async () => {
+    const titled = { ...conversation, title: 'First question' }
+    const fetchImpl = fetchReturning(jsonResponse({ conversation: titled }))
+
+    await expect(
+      ensureAutoTitle(RESOURCE_ID, THREAD_ID, 'First question', fetchImpl),
+    ).resolves.toEqual(titled)
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}/title`,
+    )
+    expect(requestBody(fetchImpl)).toEqual({
+      resourceId: RESOURCE_ID,
+      firstUserText: 'First question',
+    })
+  })
+
+  it('deletes a conversation and accepts an empty 204 response', async () => {
+    const fetchImpl = fetchReturning(new Response(null, { status: 204 }))
+
+    await expect(
+      deleteConversation(RESOURCE_ID, THREAD_ID, fetchImpl),
+    ).resolves.toBeUndefined()
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}?resourceId=${ENCODED_RESOURCE_ID}`,
+    )
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('DELETE')
+  })
+
+  it('surfaces the bounded server error message and status', async () => {
+    const fetchImpl = fetchReturning(
+      jsonResponse({ error: 'Conversation not found' }, 404),
+    )
+
+    await expect(
+      getConversation(RESOURCE_ID, THREAD_ID, fetchImpl),
+    ).rejects.toMatchObject({
+      message: 'Conversation not found',
+      status: 404,
+    })
+  })
+
+  it('rejects malformed successful responses', async () => {
+    const fetchImpl = fetchReturning(
+      new Response('<html>not JSON</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+    )
+
+    await expect(listConversations(RESOURCE_ID, fetchImpl)).rejects.toThrow(
+      'Mastra returned an invalid response',
+    )
+  })
+
+  it('never attaches API keys to conversation requests', async () => {
+    process.env.DEEPSEEK_API_KEY = 'deepseek-secret'
+    process.env.OPENAI_API_KEY = 'openai-secret'
+    const fetchImpl = fetchReturning(jsonResponse({ conversations: [] }))
+
+    await listConversations(RESOURCE_ID, fetchImpl)
+
+    const init = fetchImpl.mock.calls[0]?.[1]
+    expect(JSON.stringify(init?.headers)).not.toContain('secret')
+    expect(String(init?.body)).not.toContain('secret')
+    delete process.env.DEEPSEEK_API_KEY
+    delete process.env.OPENAI_API_KEY
+  })
+})

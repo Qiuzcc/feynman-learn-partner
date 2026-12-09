@@ -1,0 +1,14 @@
+node_modules/
+.pnpm-store/
+.next/
+.mastra/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+.superpowers/
+.DS_Store

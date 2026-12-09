@@ -1,0 +1,146 @@
+import { registerApiRoute, type ApiRoute } from '@mastra/core/server'
+import type { Context } from 'hono'
+import { z } from 'zod'
+
+import {
+  ConversationNotFoundError,
+  ConversationService,
+  ConversationValidationError,
+  type ConversationMemory,
+} from './conversation-service'
+
+const resourceIdSchema = z.string().trim().min(1, 'resourceId is required').max(128)
+const createBodySchema = z.object({ resourceId: resourceIdSchema })
+const renameBodySchema = z.object({
+  resourceId: resourceIdSchema,
+  title: z.string(),
+})
+const titleBodySchema = z.object({
+  resourceId: resourceIdSchema,
+  firstUserText: z.string(),
+})
+
+type GetMemory = () => Promise<ConversationMemory>
+
+function parseWith<T>(schema: z.ZodType<T>, value: unknown): T {
+  const parsed = schema.safeParse(value)
+  if (!parsed.success) {
+    throw new ConversationValidationError(
+      parsed.error.issues[0]?.message ?? 'Invalid request',
+    )
+  }
+  return parsed.data
+}
+
+async function parseJson(c: Context): Promise<unknown> {
+  try {
+    return await c.req.json()
+  } catch {
+    throw new ConversationValidationError('Invalid JSON body')
+  }
+}
+
+function queryResourceId(c: Context): string {
+  return parseWith(resourceIdSchema, c.req.query('resourceId'))
+}
+
+function pathThreadId(c: Context): string {
+  return c.req.param('threadId') ?? ''
+}
+
+function errorResponse(c: Context, error: unknown): Response {
+  if (error instanceof ConversationValidationError) {
+    return c.json({ error: error.message }, 400)
+  }
+  if (error instanceof ConversationNotFoundError) {
+    return c.json({ error: error.message }, 404)
+  }
+  return c.json({ error: 'Internal server error' }, 500)
+}
+
+function handle(
+  getMemory: GetMemory,
+  operation: (service: ConversationService, c: Context) => Promise<Response>,
+) {
+  return async (c: Context): Promise<Response> => {
+    try {
+      const service = new ConversationService(await getMemory())
+      return await operation(service, c)
+    } catch (error) {
+      return errorResponse(c, error)
+    }
+  }
+}
+
+export function createConversationRoutes(getMemory: GetMemory): ApiRoute[] {
+  return [
+    registerApiRoute('/conversations', {
+      method: 'GET',
+      handler: handle(getMemory, async (service, c) =>
+        c.json({ conversations: await service.list(queryResourceId(c)) }),
+      ),
+    }),
+    registerApiRoute('/conversations', {
+      method: 'POST',
+      handler: handle(getMemory, async (service, c) => {
+        const body = parseWith(createBodySchema, await parseJson(c))
+        return c.json({ conversation: await service.create(body.resourceId) }, 201)
+      }),
+    }),
+    registerApiRoute('/conversations/:threadId', {
+      method: 'GET',
+      handler: handle(getMemory, async (service, c) =>
+        c.json({
+          conversation: await service.get(
+            queryResourceId(c),
+            pathThreadId(c),
+          ),
+        }),
+      ),
+    }),
+    registerApiRoute('/conversations/:threadId/messages', {
+      method: 'GET',
+      handler: handle(getMemory, async (service, c) =>
+        c.json({
+          messages: await service.messages(
+            queryResourceId(c),
+            pathThreadId(c),
+          ),
+        }),
+      ),
+    }),
+    registerApiRoute('/conversations/:threadId', {
+      method: 'PATCH',
+      handler: handle(getMemory, async (service, c) => {
+        const body = parseWith(renameBodySchema, await parseJson(c))
+        return c.json({
+          conversation: await service.rename(
+            body.resourceId,
+            pathThreadId(c),
+            body.title,
+          ),
+        })
+      }),
+    }),
+    registerApiRoute('/conversations/:threadId/title', {
+      method: 'POST',
+      handler: handle(getMemory, async (service, c) => {
+        const body = parseWith(titleBodySchema, await parseJson(c))
+        return c.json({
+          conversation: await service.ensureAutoTitle(
+            body.resourceId,
+            pathThreadId(c),
+            body.firstUserText,
+          ),
+        })
+      }),
+    }),
+    registerApiRoute('/conversations/:threadId', {
+      method: 'DELETE',
+      handler: handle(getMemory, async (service, c) => {
+        await service.delete(queryResourceId(c), pathThreadId(c))
+        return c.body(null, 204)
+      }),
+    }),
+  ]
+}

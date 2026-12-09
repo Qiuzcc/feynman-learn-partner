@@ -1,0 +1,104 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { LibSQLStore } from '@mastra/libsql'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { createAgentMemory } from './memory'
+
+const temporaryDirectories: string[] = []
+
+async function temporaryDatabaseUrl(name: string): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), 'mastra-memory-'))
+  temporaryDirectories.push(directory)
+  return `file:${join(directory, `${name}.db`)}`
+}
+
+afterEach(async () => {
+  await Promise.all(
+    temporaryDirectories.splice(0).map(directory =>
+      rm(directory, { recursive: true, force: true }),
+    ),
+  )
+})
+
+describe('persistent memory', () => {
+  it('keeps a thread after storage and memory are recreated', async () => {
+    const url = await temporaryDatabaseUrl('persisted')
+    const firstStorage = new LibSQLStore({ id: 'first-storage', url })
+    const firstMemory = createAgentMemory(firstStorage)
+
+    await firstMemory.createThread({
+      threadId: 'persisted-thread',
+      resourceId: 'resource-a',
+      title: 'Persistent conversation',
+    })
+    await firstMemory.settled()
+    await firstStorage.close()
+
+    const secondStorage = new LibSQLStore({ id: 'second-storage', url })
+    const secondMemory = createAgentMemory(secondStorage)
+
+    await expect(
+      secondMemory.getThreadById({ threadId: 'persisted-thread' }),
+    ).resolves.toMatchObject({
+      id: 'persisted-thread',
+      resourceId: 'resource-a',
+      title: 'Persistent conversation',
+    })
+
+    await secondMemory.settled()
+    await secondStorage.close()
+  })
+
+  it('does not leak a thread into a different database', async () => {
+    const firstStorage = new LibSQLStore({
+      id: 'first-storage',
+      url: await temporaryDatabaseUrl('first'),
+    })
+    const firstMemory = createAgentMemory(firstStorage)
+    await firstMemory.createThread({
+      threadId: 'isolated-thread',
+      resourceId: 'resource-a',
+    })
+    await firstMemory.settled()
+    await firstStorage.close()
+
+    const secondStorage = new LibSQLStore({
+      id: 'second-storage',
+      url: await temporaryDatabaseUrl('second'),
+    })
+    const secondMemory = createAgentMemory(secondStorage)
+
+    await expect(
+      secondMemory.getThreadById({ threadId: 'isolated-thread' }),
+    ).resolves.toBeNull()
+
+    await secondMemory.settled()
+    await secondStorage.close()
+  })
+})
+
+describe('memory configuration', () => {
+  it('retains recent history and resource-scoped working memory only', async () => {
+    const storage = new LibSQLStore({
+      id: 'configuration-storage',
+      url: ':memory:',
+    })
+    const memory = createAgentMemory(storage)
+    const config = memory.getMergedThreadConfig()
+
+    expect(config.lastMessages).toBe(20)
+    expect(config.workingMemory).toMatchObject({
+      enabled: true,
+      scope: 'resource',
+      template: expect.stringContaining('User Profile'),
+    })
+    expect(config.semanticRecall).toBe(false)
+    expect(config.observationalMemory).toBe(false)
+
+    await memory.settled()
+    await storage.close()
+  })
+})

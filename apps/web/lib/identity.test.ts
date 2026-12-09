@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import {
+  getOrCreateResourceId,
+  getSelectedThreadId,
+  setSelectedThreadId,
+} from './identity'
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+describe('resource identity', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it('creates one UUID resource ID and keeps it across reads', () => {
+    const first = getOrCreateResourceId(window.localStorage)
+    const second = getOrCreateResourceId(window.localStorage)
+
+    expect(first).toMatch(UUID_PATTERN)
+    expect(second).toBe(first)
+    expect(window.localStorage.getItem('mastra-demo.resource-id')).toBe(first)
+  })
+
+  it('replaces an invalid stored value instead of reusing it', () => {
+    window.localStorage.setItem('mastra-demo.resource-id', 'not-a-uuid')
+
+    const resourceId = getOrCreateResourceId(window.localStorage)
+
+    expect(resourceId).toMatch(UUID_PATTERN)
+    expect(window.localStorage.getItem('mastra-demo.resource-id')).toBe(resourceId)
+  })
+})
+
+describe('selected conversation identity', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it('stores and reads only the selected thread ID', () => {
+    setSelectedThreadId('thread-a', window.localStorage)
+
+    expect(getSelectedThreadId(window.localStorage)).toBe('thread-a')
+    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
+      'thread-a',
+    )
+  })
+
+  it('clears the selected thread ID', () => {
+    setSelectedThreadId('thread-a', window.localStorage)
+    setSelectedThreadId(null, window.localStorage)
+
+    expect(getSelectedThreadId(window.localStorage)).toBeNull()
+    expect(
+      window.localStorage.getItem('mastra-demo.selected-thread-id'),
+    ).toBeNull()
+  })
+})

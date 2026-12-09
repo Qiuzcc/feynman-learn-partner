@@ -1,0 +1,336 @@
+import { describe, expect, it } from 'vitest'
+
+import type { MastraDBMessage } from '@mastra/core/agent'
+import { toAISdkMessages } from '@mastra/ai-sdk/ui'
+import type { StorageThreadType } from '@mastra/core/memory'
+
+import {
+  ConversationNotFoundError,
+  ConversationService,
+  ConversationValidationError,
+  type ConversationMemory,
+} from './conversation-service'
+
+const RESOURCE_ID = 'resource-a'
+const OTHER_RESOURCE_ID = 'resource-b'
+
+function thread(overrides: Partial<StorageThreadType> = {}): StorageThreadType {
+  return {
+    id: 'thread-a',
+    resourceId: RESOURCE_ID,
+    title: '新会话',
+    metadata: { titleSource: 'auto', preserved: true },
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  }
+}
+
+class FakeConversationMemory implements ConversationMemory {
+  readonly threads = new Map<string, StorageThreadType>()
+  readonly messages = new Map<string, MastraDBMessage[]>()
+  recallCalls = 0
+
+  constructor(initialThreads: StorageThreadType[] = []) {
+    for (const item of initialThreads) this.threads.set(item.id, item)
+  }
+
+  async listThreads() {
+    return {
+      threads: [...this.threads.values()],
+      total: this.threads.size,
+      page: 0,
+      perPage: false as const,
+      hasMore: false,
+    }
+  }
+
+  async createThread(input: {
+    resourceId: string
+    threadId?: string
+    title?: string
+    metadata?: Record<string, unknown>
+  }) {
+    const created = thread({
+      id: input.threadId ?? crypto.randomUUID(),
+      resourceId: input.resourceId,
+      ...(input.title === undefined ? {} : { title: input.title }),
+      ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
+      createdAt: new Date('2026-01-02T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+    })
+    this.threads.set(created.id, created)
+    return created
+  }
+
+  async getThreadById({ threadId }: { threadId: string }) {
+    return this.threads.get(threadId) ?? null
+  }
+
+  async updateThread(input: {
+    id: string
+    title?: string
+    metadata?: Record<string, unknown>
+  }) {
+    const current = this.threads.get(input.id)
+    if (!current) throw new Error('missing thread')
+    const updated = {
+      ...current,
+      ...(input.title === undefined ? {} : { title: input.title }),
+      ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
+      updatedAt: new Date('2026-01-03T00:00:00.000Z'),
+    }
+    this.threads.set(updated.id, updated)
+    return updated
+  }
+
+  async deleteThread(threadId: string) {
+    this.threads.delete(threadId)
+    this.messages.delete(threadId)
+  }
+
+  async recall({ threadId }: { threadId: string }) {
+    this.recallCalls += 1
+    return {
+      messages: this.messages.get(threadId) ?? [],
+      total: this.messages.get(threadId)?.length ?? 0,
+      page: 0,
+      perPage: false as const,
+      hasMore: false,
+    }
+  }
+}
+
+describe('ConversationService', () => {
+  it('creates a server-generated conversation with an automatic title source', async () => {
+    const memory = new FakeConversationMemory()
+    const service = new ConversationService(memory)
+
+    const created = await service.create(RESOURCE_ID)
+
+    expect(created).toMatchObject({
+      resourceId: RESOURCE_ID,
+      title: '新会话',
+      createdAt: '2026-01-02T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    })
+    expect(created.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    expect(memory.threads.get(created.id)?.metadata).toEqual({ titleSource: 'auto' })
+  })
+
+  it('lists only the resource conversations from newest update to oldest', async () => {
+    const memory = new FakeConversationMemory([
+      thread({ id: 'older', updatedAt: new Date('2026-01-01T00:00:00.000Z') }),
+      thread({ id: 'newer', updatedAt: new Date('2026-01-05T00:00:00.000Z') }),
+      thread({ id: 'other', resourceId: OTHER_RESOURCE_ID }),
+    ])
+    const service = new ConversationService(memory)
+
+    await expect(service.list(RESOURCE_ID)).resolves.toEqual([
+      expect.objectContaining({ id: 'newer' }),
+      expect.objectContaining({ id: 'older' }),
+    ])
+  })
+
+  it.each([
+    ['get', (service: ConversationService) => service.get(OTHER_RESOURCE_ID, 'thread-a')],
+    ['messages', (service: ConversationService) => service.messages(OTHER_RESOURCE_ID, 'thread-a')],
+    ['rename', (service: ConversationService) => service.rename(OTHER_RESOURCE_ID, 'thread-a', 'Renamed')],
+    ['delete', (service: ConversationService) => service.delete(OTHER_RESOURCE_ID, 'thread-a')],
+  ])('hides another resource thread from %s', async (_name, operation) => {
+    const memory = new FakeConversationMemory([thread()])
+    const service = new ConversationService(memory)
+
+    await expect(operation(service)).rejects.toBeInstanceOf(ConversationNotFoundError)
+    expect(memory.threads.get('thread-a')?.title).toBe('新会话')
+    expect(memory.recallCalls).toBe(0)
+  })
+
+  it('hides a missing thread', async () => {
+    const service = new ConversationService(new FakeConversationMemory())
+
+    await expect(service.get(RESOURCE_ID, 'missing')).rejects.toBeInstanceOf(
+      ConversationNotFoundError,
+    )
+  })
+
+  it('renames with trimmed Unicode text and preserves metadata', async () => {
+    const memory = new FakeConversationMemory([thread()])
+    const service = new ConversationService(memory)
+
+    const renamed = await service.rename(RESOURCE_ID, 'thread-a', '  我的长期计划  ')
+
+    expect(renamed.title).toBe('我的长期计划')
+    expect(memory.threads.get('thread-a')?.metadata).toEqual({
+      titleSource: 'manual',
+      preserved: true,
+    })
+  })
+
+  it.each([
+    ['blank title', '   '],
+    ['title over 80 code points', 'a'.repeat(81)],
+  ])('rejects a %s', async (_name, title) => {
+    const service = new ConversationService(new FakeConversationMemory([thread()]))
+
+    await expect(service.rename(RESOURCE_ID, 'thread-a', title)).rejects.toBeInstanceOf(
+      ConversationValidationError,
+    )
+  })
+
+  it('accepts a title of exactly 80 Unicode code points', async () => {
+    const service = new ConversationService(new FakeConversationMemory([thread()]))
+
+    await expect(
+      service.rename(RESOURCE_ID, 'thread-a', '😀'.repeat(80)),
+    ).resolves.toMatchObject({ title: '😀'.repeat(80) })
+  })
+
+  it('derives an automatic title from the first 30 Unicode code points', async () => {
+    const memory = new FakeConversationMemory([thread()])
+    const service = new ConversationService(memory)
+
+    const titled = await service.ensureAutoTitle(
+      RESOURCE_ID,
+      'thread-a',
+      `  ${'😀'.repeat(31)}  `,
+    )
+
+    expect(titled.title).toBe('😀'.repeat(30))
+    expect(memory.threads.get('thread-a')?.metadata).toEqual({
+      titleSource: 'auto',
+      preserved: true,
+    })
+  })
+
+  it.each([
+    ['blank text', '   '],
+    ['an already generated title', null],
+  ])('does not generate a title for %s', async (_name, input) => {
+    const initial =
+      input === null ? thread({ title: 'Existing automatic title' }) : thread()
+    const memory = new FakeConversationMemory([initial])
+    const service = new ConversationService(memory)
+
+    const result = await service.ensureAutoTitle(RESOURCE_ID, 'thread-a', input ?? 'ignored')
+
+    expect(result.title).toBe(initial.title)
+  })
+
+  it('never replaces a manually named title', async () => {
+    const memory = new FakeConversationMemory([
+      thread({ title: 'Manual title', metadata: { titleSource: 'manual' } }),
+    ])
+    const service = new ConversationService(memory)
+
+    const result = await service.ensureAutoTitle(RESOURCE_ID, 'thread-a', 'A new question')
+
+    expect(result.title).toBe('Manual title')
+    expect(memory.threads.get('thread-a')?.metadata).toEqual({ titleSource: 'manual' })
+  })
+
+  it('deletes an owned conversation and its messages', async () => {
+    const memory = new FakeConversationMemory([thread()])
+    memory.messages.set('thread-a', [])
+    const service = new ConversationService(memory)
+
+    await service.delete(RESOURCE_ID, 'thread-a')
+
+    expect(memory.threads.has('thread-a')).toBe(false)
+    expect(memory.messages.has('thread-a')).toBe(false)
+  })
+
+  it('converts a persisted Mastra error part to its AI SDK v7 shape', () => {
+    const [message] = toAISdkMessages(
+      [
+        {
+          id: 'message-error',
+          role: 'assistant',
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          threadId: 'thread-a',
+          resourceId: RESOURCE_ID,
+          content: {
+            format: 2,
+            parts: [
+              {
+                type: 'error',
+                error: { name: 'Error', message: 'Model unavailable' },
+              },
+            ],
+          },
+        },
+      ],
+      { version: 'v7' },
+    )
+
+    expect(message?.parts).toEqual([
+      {
+        type: 'error',
+        error: { name: 'Error', message: 'Model unavailable' },
+      },
+    ])
+  })
+
+  it('returns AI SDK v7 history with text and tool parts', async () => {
+    const memory = new FakeConversationMemory([thread()])
+    memory.messages.set('thread-a', [
+      {
+        id: 'message-user',
+        role: 'user',
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        threadId: 'thread-a',
+        resourceId: RESOURCE_ID,
+        content: {
+          format: 2,
+          parts: [{ type: 'text', text: 'Search for DeepSeek news' }],
+        },
+      },
+      {
+        id: 'message-assistant',
+        role: 'assistant',
+        createdAt: new Date('2026-01-01T00:00:01.000Z'),
+        threadId: 'thread-a',
+        resourceId: RESOURCE_ID,
+        content: {
+          format: 2,
+          parts: [
+            {
+              type: 'tool-invocation',
+              toolInvocation: {
+                state: 'result',
+                toolCallId: 'call-1',
+                toolName: 'web-search',
+                args: { query: 'DeepSeek news' },
+                result: { results: [] },
+              },
+            },
+          ],
+        },
+      },
+    ])
+    const service = new ConversationService(memory)
+
+    const messages = await service.messages(RESOURCE_ID, 'thread-a')
+
+    expect(messages).toHaveLength(2)
+    expect(messages[0]).toMatchObject({
+      id: 'message-user',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Search for DeepSeek news' }],
+    })
+    expect(messages[1]).toMatchObject({
+      id: 'message-assistant',
+      role: 'assistant',
+    })
+    expect(messages[1]?.parts).toContainEqual(
+      expect.objectContaining({
+        type: 'tool-web-search',
+        toolCallId: 'call-1',
+        state: 'output-available',
+        input: { query: 'DeepSeek news' },
+        output: { results: [] },
+      }),
+    )
+    expect(memory.recallCalls).toBe(1)
+  })
+})

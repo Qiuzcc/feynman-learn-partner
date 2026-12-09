@@ -1,0 +1,335 @@
+'use client'
+
+import type { AssistantRuntime } from '@assistant-ui/react'
+import type { UIMessage } from 'ai'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentType,
+} from 'react'
+
+import { Assistant, type AssistantProps } from '@/app/assistant'
+import {
+  createConversation,
+  deleteConversation,
+  ensureAutoTitle,
+  getConversationMessages,
+  listConversations,
+  renameConversation,
+  type Conversation,
+} from '@/lib/api'
+import {
+  getOrCreateResourceId,
+  getSelectedThreadId,
+  setSelectedThreadId,
+} from '@/lib/identity'
+import { ThreadSidebar } from './thread-sidebar'
+
+type ConversationWorkspaceProps = {
+  AssistantComponent?: ComponentType<AssistantProps>
+  settleTimeoutMs?: number
+}
+
+const DEFAULT_SETTLE_TIMEOUT_MS = 5_000
+
+const subscribe = () => () => {}
+const getClientResourceId = () => getOrCreateResourceId()
+const getServerResourceId = () => null
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function firstUserText(messages: UIMessage[]): string | null {
+  for (const message of messages) {
+    if (message.role !== 'user') continue
+    const text = message.parts
+      .filter(part => part.type === 'text')
+      .map(part => part.text)
+      .join('')
+      .trim()
+    if (text) return text
+  }
+  return null
+}
+
+export function ConversationWorkspace({
+  AssistantComponent = Assistant,
+  settleTimeoutMs = DEFAULT_SETTLE_TIMEOUT_MS,
+}: ConversationWorkspaceProps) {
+  const resourceId = useSyncExternalStore(
+    subscribe,
+    getClientResourceId,
+    getServerResourceId,
+  )
+  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [messages, setMessages] = useState<UIMessage[]>([])
+  const [loading, setLoading] = useState(true)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const runtimeRef = useRef<AssistantRuntime | null>(null)
+  const pendingRef = useRef(false)
+  const initialLoadRef = useRef<Promise<void> | null>(null)
+  const titleRequestedRef = useRef(new Set<string>())
+  const manualTitleRef = useRef(new Set<string>())
+
+  useEffect(() => {
+    if (!resourceId) return
+    let active = true
+
+    const load =
+      initialLoadRef.current ??
+      (async () => {
+        let available = await listConversations(resourceId)
+        const storedId = getSelectedThreadId()
+        let nextId =
+          storedId && available.some(conversation => conversation.id === storedId)
+            ? storedId
+            : (available[0]?.id ?? null)
+
+        if (!nextId) {
+          const created = await createConversation(resourceId)
+          available = [created]
+          nextId = created.id
+        }
+
+        const history = await getConversationMessages(resourceId, nextId)
+        setConversations(available)
+        setMessages(history)
+        setSelectedId(nextId)
+        setSelectedThreadId(nextId)
+      })()
+
+    initialLoadRef.current = load
+    void load
+      .catch(cause => {
+        if (active) setError(errorMessage(cause))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [resourceId])
+
+  useEffect(
+    () => () => {
+      runtimeRef.current = null
+    },
+    [],
+  )
+
+  const stopAndSettle = useCallback(async (): Promise<boolean> => {
+    const runtime = runtimeRef.current
+    runtimeRef.current = null
+    if (!runtime || !runtime.thread.getState().isRunning) return false
+
+    return new Promise<boolean>(resolve => {
+      let finished = false
+      let unsubscribe = () => {}
+      const finish = (timedOut: boolean) => {
+        if (finished) return
+        finished = true
+        clearTimeout(timeout)
+        unsubscribe()
+        resolve(timedOut)
+      }
+      const timeout = setTimeout(() => finish(true), settleTimeoutMs)
+
+      unsubscribe = runtime.thread.subscribe(() => {
+        if (!runtime.thread.getState().isRunning) finish(false)
+      })
+      if (!runtime.thread.getState().isRunning) {
+        finish(false)
+        return
+      }
+      runtime.thread.cancelRun()
+    })
+  }, [settleTimeoutMs])
+
+  const runTransition = useCallback(
+    async (operation: () => Promise<void>) => {
+      if (!resourceId || pendingRef.current) return
+      pendingRef.current = true
+      setPending(true)
+      setError(null)
+
+      try {
+        const timedOut = await stopAndSettle()
+        if (timedOut) {
+          setError('Generation did not stop in time; continuing the transition')
+        }
+        await operation()
+      } catch (cause) {
+        setError(errorMessage(cause))
+      } finally {
+        pendingRef.current = false
+        setPending(false)
+      }
+    },
+    [resourceId, stopAndSettle],
+  )
+
+  const selectConversation = useCallback(
+    (conversation: Conversation, history: UIMessage[]) => {
+      setConversations(current => {
+        const exists = current.some(item => item.id === conversation.id)
+        return exists
+          ? current.map(item =>
+              item.id === conversation.id ? conversation : item,
+            )
+          : [conversation, ...current]
+      })
+      setMessages(history)
+      setSelectedId(conversation.id)
+      setSelectedThreadId(conversation.id)
+    },
+    [],
+  )
+
+  const handleNew = useCallback(() => {
+    void runTransition(async () => {
+      if (!resourceId) return
+      const created = await createConversation(resourceId)
+      selectConversation(created, [])
+    })
+  }, [resourceId, runTransition, selectConversation])
+
+  const handleSelect = useCallback(
+    (threadId: string) => {
+      if (threadId === selectedId) return
+      void runTransition(async () => {
+        if (!resourceId) return
+        const history = await getConversationMessages(resourceId, threadId)
+        const conversation = conversations.find(item => item.id === threadId)
+        if (!conversation) throw new Error('Conversation is no longer available')
+        selectConversation(conversation, history)
+      })
+    },
+    [conversations, resourceId, runTransition, selectConversation, selectedId],
+  )
+
+  const handleDelete = useCallback(
+    (threadId: string) => {
+      void runTransition(async () => {
+        if (!resourceId) return
+        await deleteConversation(resourceId, threadId)
+        let remaining = await listConversations(resourceId)
+
+        if (remaining.length === 0) {
+          remaining = [await createConversation(resourceId)]
+        }
+
+        const next =
+          remaining.find(conversation => conversation.id === selectedId) ??
+          remaining[0]
+        if (!next) throw new Error('No conversation is available')
+
+        const history = await getConversationMessages(resourceId, next.id)
+        setConversations(remaining)
+        setMessages(history)
+        setSelectedId(next.id)
+        setSelectedThreadId(next.id)
+      })
+    },
+    [resourceId, runTransition, selectedId],
+  )
+
+  const handleRename = useCallback(
+    async (threadId: string, title: string): Promise<boolean> => {
+      if (!resourceId) return false
+      setError(null)
+      try {
+        const renamed = await renameConversation(resourceId, threadId, title)
+        manualTitleRef.current.add(threadId)
+        setConversations(current =>
+          current.map(item => (item.id === threadId ? renamed : item)),
+        )
+        return true
+      } catch (cause) {
+        setError(errorMessage(cause))
+        return false
+      }
+    },
+    [resourceId],
+  )
+
+  const handleFinish = useCallback(
+    async (options: Parameters<NonNullable<AssistantProps['onFinish']>>[0]) => {
+      if (
+        !resourceId ||
+        !selectedId ||
+        titleRequestedRef.current.has(selectedId) ||
+        manualTitleRef.current.has(selectedId)
+      ) {
+        return
+      }
+
+      const text = firstUserText(options.messages)
+      if (!text) return
+      titleRequestedRef.current.add(selectedId)
+
+      try {
+        const titled = await ensureAutoTitle(resourceId, selectedId, text)
+        setConversations(current =>
+          current.map(item => (item.id === selectedId ? titled : item)),
+        )
+      } catch (cause) {
+        titleRequestedRef.current.delete(selectedId)
+        setError(errorMessage(cause))
+      }
+    },
+    [resourceId, selectedId],
+  )
+
+  const handleRuntimeReady = useCallback((runtime: AssistantRuntime) => {
+    runtimeRef.current = runtime
+  }, [])
+
+  if (loading) {
+    return <main className="h-dvh" aria-busy="true" />
+  }
+
+  return (
+    <div className="flex h-dvh min-w-0">
+      <ThreadSidebar
+        conversations={conversations}
+        selectedId={selectedId}
+        pending={pending}
+        onNew={handleNew}
+        onSelect={handleSelect}
+        onRename={handleRename}
+        onDelete={handleDelete}
+      />
+      <main className="relative flex min-w-0 flex-1">
+        {error ? (
+          <div
+            role="alert"
+            className="bg-destructive/10 text-destructive absolute inset-x-4 top-4 z-20 rounded-md border p-3 text-sm"
+          >
+            {error}
+          </div>
+        ) : null}
+        {pending || !selectedId ? (
+          <div className="flex-1" aria-busy="true" />
+        ) : (
+          <AssistantComponent
+            key={selectedId}
+            resourceId={resourceId ?? ''}
+            threadId={selectedId}
+            initialMessages={messages}
+            onFinish={handleFinish}
+            onRuntimeReady={handleRuntimeReady}
+          />
+        )}
+      </main>
+    </div>
+  )
+}

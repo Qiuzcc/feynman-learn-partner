@@ -1,0 +1,462 @@
+import type { AssistantRuntime } from '@assistant-ui/react'
+import type { UIMessage } from 'ai'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { AssistantProps } from '@/app/assistant'
+import type { Conversation } from '@/lib/api'
+import { ConversationWorkspace } from './conversation-workspace'
+
+const apiMocks = vi.hoisted(() => ({
+  listConversations: vi.fn(),
+  createConversation: vi.fn(),
+  getConversation: vi.fn(),
+  getConversationMessages: vi.fn(),
+  renameConversation: vi.fn(),
+  ensureAutoTitle: vi.fn(),
+  deleteConversation: vi.fn(),
+}))
+
+vi.mock('@/lib/api', () => apiMocks)
+
+const conversationA: Conversation = {
+  id: 'thread-a',
+  resourceId: 'resource-a',
+  title: 'Conversation A',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+}
+
+const conversationB: Conversation = {
+  ...conversationA,
+  id: 'thread-b',
+  title: 'Conversation B',
+  createdAt: '2026-01-02T00:00:00.000Z',
+  updatedAt: '2026-01-02T00:00:00.000Z',
+}
+
+function message(id: string, text: string): UIMessage {
+  return { id, role: 'user', parts: [{ type: 'text', text }] }
+}
+
+const capturedProps = new Map<string, AssistantProps>()
+let activeRuntime: AssistantRuntime
+let runtimeOrder: string[]
+
+function createRuntime(): AssistantRuntime {
+  let running = true
+  const listeners = new Set<() => void>()
+
+  return {
+    thread: {
+      getState: () => ({ isRunning: running }),
+      subscribe: (listener: () => void) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      cancelRun: () => {
+        runtimeOrder.push('cancel')
+        setTimeout(() => {
+          runtimeOrder.push('settled')
+          running = false
+          for (const listener of listeners) listener()
+        }, 0)
+      },
+    },
+  } as unknown as AssistantRuntime
+}
+
+function createStuckRuntime(): AssistantRuntime {
+  return {
+    thread: {
+      getState: () => ({ isRunning: true }),
+      subscribe: () => () => {},
+      cancelRun: () => {},
+    },
+  } as unknown as AssistantRuntime
+}
+
+function FakeAssistant(props: AssistantProps) {
+  capturedProps.set(props.threadId, props)
+  const text = props.initialMessages
+    .flatMap(item => item.parts)
+    .map(part => (part.type === 'text' ? part.text : ''))
+    .join('|')
+
+  return (
+    <section data-testid="assistant" data-thread-id={props.threadId}>
+      <output data-testid="initial-messages">{text}</output>
+      <button type="button" onClick={() => props.onRuntimeReady?.(activeRuntime)}>
+        Register runtime
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          const messages = [message('user-message', 'First question')]
+          props.onFinish?.({
+            message: {
+              id: 'assistant-message',
+              role: 'assistant',
+              parts: [{ type: 'text', text: 'Answer' }],
+            },
+            messages,
+            isAbort: false,
+            isDisconnect: false,
+            isError: false,
+            finishReason: 'stop',
+          } as Parameters<NonNullable<AssistantProps['onFinish']>>[0])
+        }}
+      >
+        Finish response
+      </button>
+    </section>
+  )
+}
+
+function renderWorkspace() {
+  return render(<ConversationWorkspace AssistantComponent={FakeAssistant} />)
+}
+
+async function waitForThread(threadId: string) {
+  return waitFor(() =>
+    expect(screen.getByTestId('assistant')).toHaveAttribute(
+      'data-thread-id',
+      threadId,
+    ),
+  )
+}
+
+beforeEach(() => {
+  window.localStorage.clear()
+  capturedProps.clear()
+  runtimeOrder = []
+  activeRuntime = createRuntime()
+  for (const mock of Object.values(apiMocks)) mock.mockReset()
+  apiMocks.listConversations.mockResolvedValue([])
+  apiMocks.createConversation.mockResolvedValue(conversationB)
+  apiMocks.getConversation.mockResolvedValue(conversationA)
+  apiMocks.getConversationMessages.mockResolvedValue([])
+  apiMocks.renameConversation.mockResolvedValue(conversationA)
+  apiMocks.ensureAutoTitle.mockResolvedValue(conversationA)
+  apiMocks.deleteConversation.mockResolvedValue(undefined)
+})
+
+describe('ConversationWorkspace', () => {
+  it('restores a valid selected conversation and loads its Mastra history', async () => {
+    window.localStorage.setItem('mastra-demo.selected-thread-id', 'thread-a')
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    apiMocks.getConversationMessages.mockResolvedValue([
+      message('history-a', 'History A'),
+    ])
+
+    renderWorkspace()
+
+    await waitForThread('thread-a')
+    expect(screen.getByTestId('initial-messages')).toHaveTextContent('History A')
+    expect(
+      screen.getByRole('button', { name: 'Open Conversation B' }),
+    ).toBeInTheDocument()
+    expect(apiMocks.createConversation).not.toHaveBeenCalled()
+    expect(Object.keys(window.localStorage).sort()).toEqual([
+      'mastra-demo.resource-id',
+      'mastra-demo.selected-thread-id',
+    ])
+  })
+
+  it('creates and selects a conversation when none exists', async () => {
+    apiMocks.createConversation.mockResolvedValue(conversationB)
+
+    renderWorkspace()
+
+    await waitForThread('thread-b')
+    expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
+    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
+      'thread-b',
+    )
+  })
+
+  it('stops and settles generation before creating a conversation', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    apiMocks.createConversation.mockImplementation(async () => {
+      runtimeOrder.push('create')
+      return conversationB
+    })
+
+    renderWorkspace()
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    await user.click(screen.getByRole('button', { name: 'New conversation' }))
+    await waitForThread('thread-b')
+
+    expect(runtimeOrder).toEqual(['cancel', 'settled', 'create'])
+  })
+
+  it('bounds stop-and-settle when a runtime never finishes', async () => {
+    const user = userEvent.setup()
+    activeRuntime = createStuckRuntime()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    apiMocks.createConversation.mockResolvedValue(conversationB)
+
+    render(
+      <ConversationWorkspace
+        AssistantComponent={FakeAssistant}
+        settleTimeoutMs={10}
+      />,
+    )
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    await user.click(screen.getByRole('button', { name: 'New conversation' }))
+    await waitForThread('thread-b')
+
+    expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Generation did not stop in time',
+    )
+    expect(
+      screen.getByRole('button', { name: 'New conversation' }),
+    ).toBeEnabled()
+  })
+
+  it('stops generation before loading another conversation', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    apiMocks.getConversationMessages.mockImplementation(async (_resource, id) => {
+      runtimeOrder.push(`load:${id}`)
+      return [message(`history-${id}`, id === 'thread-a' ? 'History A' : 'History B')]
+    })
+
+    renderWorkspace()
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Open Conversation B' }),
+    )
+    await waitForThread('thread-b')
+
+    expect(runtimeOrder).toEqual([
+      'load:thread-a',
+      'cancel',
+      'settled',
+      'load:thread-b',
+    ])
+    expect(screen.getByTestId('initial-messages')).toHaveTextContent('History B')
+    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
+      'thread-b',
+    )
+  })
+
+  it('keeps a late completion from the previous thread out of the selected thread', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    apiMocks.getConversationMessages.mockImplementation(async (_resource, id) => [
+      message(`history-${id}`, `History ${id}`),
+    ])
+    apiMocks.ensureAutoTitle.mockResolvedValue({
+      ...conversationA,
+      title: 'Late title',
+    })
+
+    renderWorkspace()
+    await waitForThread('thread-a')
+    const previousFinish = capturedProps.get('thread-a')?.onFinish
+    await user.click(
+      screen.getByRole('button', { name: 'Open Conversation B' }),
+    )
+    await waitForThread('thread-b')
+
+    previousFinish?.({
+      message: {
+        id: 'late-assistant',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'Late answer' }],
+      },
+      messages: [message('late-user', 'Late question')],
+      isAbort: false,
+      isDisconnect: false,
+      isError: false,
+      finishReason: 'stop',
+    } as Parameters<NonNullable<AssistantProps['onFinish']>>[0])
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Open Late title' }),
+      ).toBeInTheDocument(),
+    )
+    expect(apiMocks.ensureAutoTitle).toHaveBeenCalledWith(
+      expect.any(String),
+      'thread-a',
+      'Late question',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Open Conversation B' }),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('assistant')).toHaveAttribute(
+      'data-thread-id',
+      'thread-b',
+    )
+    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
+      'thread-b',
+    )
+  })
+
+  it('stops generation before deleting and selects the next conversation', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    apiMocks.listConversations
+      .mockResolvedValueOnce([conversationA, conversationB])
+      .mockResolvedValueOnce([conversationB])
+    apiMocks.getConversationMessages.mockResolvedValue([
+      message('history-b', 'History B'),
+    ])
+    apiMocks.deleteConversation.mockImplementation(async () => {
+      runtimeOrder.push('delete')
+    })
+
+    renderWorkspace()
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Delete Conversation A' }),
+    )
+    await waitForThread('thread-b')
+
+    expect(runtimeOrder).toEqual(['cancel', 'settled', 'delete'])
+    expect(apiMocks.getConversationMessages).toHaveBeenLastCalledWith(
+      expect.any(String),
+      'thread-b',
+    )
+  })
+
+  it('creates a replacement when the last conversation is deleted', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    apiMocks.listConversations
+      .mockResolvedValueOnce([conversationA])
+      .mockResolvedValueOnce([])
+    apiMocks.createConversation.mockResolvedValue(conversationB)
+
+    renderWorkspace()
+    await waitForThread('thread-a')
+    await user.click(
+      screen.getByRole('button', { name: 'Delete Conversation A' }),
+    )
+    await waitForThread('thread-b')
+
+    expect(apiMocks.deleteConversation).toHaveBeenCalledWith(
+      expect.any(String),
+      'thread-a',
+    )
+    expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
+  })
+
+  it('renames without stopping the active conversation', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    apiMocks.renameConversation.mockResolvedValue({
+      ...conversationA,
+      title: 'Renamed conversation',
+    })
+
+    renderWorkspace()
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Rename Conversation A' }),
+    )
+    await user.clear(screen.getByRole('textbox', { name: 'Conversation title' }))
+    await user.type(
+      screen.getByRole('textbox', { name: 'Conversation title' }),
+      'Renamed conversation',
+    )
+    await user.click(screen.getByRole('button', { name: 'Save title' }))
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Open Renamed conversation' }),
+      ).toBeInTheDocument(),
+    )
+    expect(runtimeOrder).toEqual([])
+    expect(screen.getByTestId('assistant')).toHaveAttribute(
+      'data-thread-id',
+      'thread-a',
+    )
+  })
+
+  it('requests an automatic title only after the first completed exchange', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    apiMocks.ensureAutoTitle.mockResolvedValue({
+      ...conversationA,
+      title: 'First question',
+    })
+
+    renderWorkspace()
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Finish response' }))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Open First question' }),
+      ).toBeInTheDocument(),
+    )
+    await user.click(screen.getByRole('button', { name: 'Finish response' }))
+
+    expect(apiMocks.ensureAutoTitle).toHaveBeenCalledTimes(1)
+    expect(apiMocks.ensureAutoTitle).toHaveBeenCalledWith(
+      expect.any(String),
+      'thread-a',
+      'First question',
+    )
+  })
+
+  it('does not auto-title a manually renamed conversation in the current session', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    apiMocks.renameConversation.mockResolvedValue({
+      ...conversationA,
+      title: 'Manual title',
+    })
+
+    renderWorkspace()
+    await waitForThread('thread-a')
+    await user.click(
+      screen.getByRole('button', { name: 'Rename Conversation A' }),
+    )
+    await user.clear(screen.getByRole('textbox', { name: 'Conversation title' }))
+    await user.type(
+      screen.getByRole('textbox', { name: 'Conversation title' }),
+      'Manual title',
+    )
+    await user.click(screen.getByRole('button', { name: 'Save title' }))
+    await screen.findByRole('button', { name: 'Open Manual title' })
+    await user.click(screen.getByRole('button', { name: 'Finish response' }))
+
+    expect(apiMocks.ensureAutoTitle).not.toHaveBeenCalled()
+  })
+
+  it('keeps the current conversation usable when a transition fails', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    apiMocks.getConversationMessages
+      .mockResolvedValueOnce([message('history-a', 'History A')])
+      .mockRejectedValueOnce(new Error('History unavailable'))
+
+    renderWorkspace()
+    await waitForThread('thread-a')
+    await user.click(
+      screen.getByRole('button', { name: 'Open Conversation B' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'History unavailable',
+    )
+    expect(screen.getByTestId('assistant')).toHaveAttribute(
+      'data-thread-id',
+      'thread-a',
+    )
+    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
+      'thread-a',
+    )
+  })
+})

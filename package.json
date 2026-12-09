@@ -1,0 +1,20 @@
+{
+  "name": "mastra-assistant-ui-demo",
+  "private": true,
+  "packageManager": "pnpm@11.28.5",
+  "scripts": {
+    "dev": "dotenv -e .env -- pnpm --parallel --filter agent --filter web dev",
+    "dev:agent": "dotenv -e .env -- pnpm --filter agent dev",
+    "dev:web": "dotenv -e .env -- pnpm --filter web dev",
+    "test": "pnpm --filter agent test && pnpm --filter web test",
+    "test:agent": "pnpm --filter agent test",
+    "test:web": "pnpm --filter web test",
+    "typecheck": "pnpm --filter agent typecheck && pnpm --filter web typecheck",
+    "typecheck:agent": "pnpm --filter agent typecheck",
+    "typecheck:web": "pnpm --filter web typecheck",
+    "build": "pnpm --filter agent build && pnpm --filter web build"
+  },
+  "devDependencies": {
+    "dotenv-cli": "latest"
+  }
+}
