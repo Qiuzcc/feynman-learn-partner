@@ -36,6 +36,7 @@ describe('Assistant', () => {
         resourceId="resource-a"
         threadId="thread-a"
         initialMessages={initialMessages}
+        initialPage={{ hasMore: false, nextCursor: null }}
         onFinish={vi.fn()}
       />,
     )
@@ -76,6 +77,7 @@ describe('Assistant', () => {
         resourceId="resource-a"
         threadId="thread-a"
         initialMessages={[errorMessage]}
+        initialPage={{ hasMore: false, nextCursor: null }}
         onFinish={vi.fn()}
       />,
     )
@@ -93,6 +95,7 @@ describe('Assistant', () => {
         resourceId="resource-a"
         threadId="thread-a"
         initialMessages={initialMessages}
+        initialPage={{ hasMore: false, nextCursor: null }}
         onFinish={vi.fn()}
         onRuntimeReady={onRuntimeReady}
       />,

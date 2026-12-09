@@ -48,6 +48,7 @@ function renderMarkdown(text: string) {
       resourceId="resource-markdown"
       threadId="thread-markdown"
       initialMessages={initialMessages}
+      initialPage={{ hasMore: false, nextCursor: null }}
     />,
   )
 }
