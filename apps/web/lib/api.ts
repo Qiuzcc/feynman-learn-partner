@@ -10,6 +10,19 @@ export type Conversation = {
   updatedAt: string
 }
 
+export type ConversationMessagesPage = {
+  messages: UIMessage[]
+  hasMore: boolean
+  nextCursor: string | null
+}
+
+export type ConversationMessagesOptions = {
+  limit?: number
+  before?: string
+}
+
+export const CONVERSATION_MESSAGES_PAGE_SIZE = 50
+
 export class ConversationApiError extends Error {
   constructor(
     message: string,
@@ -108,14 +121,18 @@ export async function getConversation(
 export async function getConversationMessages(
   resourceId: string,
   threadId: string,
+  options: ConversationMessagesOptions = {},
   fetchImpl?: typeof fetch,
-): Promise<UIMessage[]> {
-  const result = await request<{ messages: UIMessage[] }>(
-    `/conversations/${encodeURIComponent(threadId)}/messages?resourceId=${encodeURIComponent(resourceId)}`,
+): Promise<ConversationMessagesPage> {
+  const params = new URLSearchParams({ resourceId })
+  if (options.limit !== undefined) params.set('limit', String(options.limit))
+  if (options.before !== undefined) params.set('before', options.before)
+
+  return request<ConversationMessagesPage>(
+    `/conversations/${encodeURIComponent(threadId)}/messages?${params}`,
     { method: 'GET' },
     fetchImpl,
   )
-  return result.messages
 }
 
 export async function renameConversation(

@@ -84,16 +84,50 @@ describe('conversation API client', () => {
         parts: [{ type: 'text', text: 'Hello' }],
       },
     ]
-    const fetchImpl = fetchReturning(jsonResponse({ messages }))
+    const page = {
+      messages,
+      hasMore: true,
+      nextCursor: '2026-01-01T00:00:00.000Z',
+    }
+    const fetchImpl = fetchReturning(jsonResponse(page))
 
     await expect(
-      getConversationMessages(RESOURCE_ID, THREAD_ID, fetchImpl),
-    ).resolves.toEqual(messages)
+      getConversationMessages(RESOURCE_ID, THREAD_ID, { limit: 50 }, fetchImpl),
+    ).resolves.toEqual(page)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}`,
+      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}&limit=50`,
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
     expect(fetchImpl.mock.calls[0]?.[1]?.body).toBeUndefined()
+  })
+
+  it('omits pagination parameters that were not requested', async () => {
+    const fetchImpl = fetchReturning(
+      jsonResponse({ messages: [], hasMore: false, nextCursor: null }),
+    )
+
+    await getConversationMessages(RESOURCE_ID, THREAD_ID, {}, fetchImpl)
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}`,
+    )
+  })
+
+  it('encodes the before cursor', async () => {
+    const fetchImpl = fetchReturning(
+      jsonResponse({ messages: [], hasMore: false, nextCursor: null }),
+    )
+
+    await getConversationMessages(
+      RESOURCE_ID,
+      THREAD_ID,
+      { limit: 50, before: '2026-01-01T00:00:00.000Z' },
+      fetchImpl,
+    )
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}&limit=50&before=2026-01-01T00%3A00%3A00.000Z`,
+    )
   })
 
   it('renames a conversation manually', async () => {
