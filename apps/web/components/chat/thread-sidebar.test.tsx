@@ -124,4 +124,12 @@ describe('ThreadSidebar', () => {
       screen.getByRole('button', { name: 'Delete Conversation A' }),
     ).toBeDisabled()
   })
+
+  it('renders the theme control in the sidebar footer', () => {
+    renderSidebar()
+
+    expect(
+      screen.getByRole('button', { name: 'Switch to light theme' }),
+    ).toBeInTheDocument()
+  })
 })

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 
+import { ThemeToggle } from '@/components/theme/theme-toggle'
 import type { Conversation } from '@/lib/api'
 
 type ThreadSidebarProps = {
@@ -139,6 +140,11 @@ export function ThreadSidebar({
           })}
         </ul>
       </nav>
+
+      <div className="flex shrink-0 items-center justify-between border-t p-3">
+        <span className="text-muted-foreground text-xs">Theme</span>
+        <ThemeToggle />
+      </div>
     </aside>
   )
 }
