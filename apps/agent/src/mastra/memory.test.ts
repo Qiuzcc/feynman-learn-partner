@@ -6,6 +6,13 @@ import { LibSQLStore } from '@mastra/libsql'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createAgentMemory } from './memory'
+import { createOpenAICompatibleModel } from './model'
+
+const testModel = () =>
+  createOpenAICompatibleModel({
+    baseURL: 'http://localhost:1/v1',
+    modelId: 'test-model',
+  })
 
 const temporaryDirectories: string[] = []
 
@@ -27,7 +34,7 @@ describe('persistent memory', () => {
   it('keeps a thread after storage and memory are recreated', async () => {
     const url = await temporaryDatabaseUrl('persisted')
     const firstStorage = new LibSQLStore({ id: 'first-storage', url })
-    const firstMemory = createAgentMemory(firstStorage)
+    const firstMemory = createAgentMemory(firstStorage, testModel())
 
     await firstMemory.createThread({
       threadId: 'persisted-thread',
@@ -38,7 +45,7 @@ describe('persistent memory', () => {
     await firstStorage.close()
 
     const secondStorage = new LibSQLStore({ id: 'second-storage', url })
-    const secondMemory = createAgentMemory(secondStorage)
+    const secondMemory = createAgentMemory(secondStorage, testModel())
 
     await expect(
       secondMemory.getThreadById({ threadId: 'persisted-thread' }),
@@ -57,7 +64,7 @@ describe('persistent memory', () => {
       id: 'first-storage',
       url: await temporaryDatabaseUrl('first'),
     })
-    const firstMemory = createAgentMemory(firstStorage)
+    const firstMemory = createAgentMemory(firstStorage, testModel())
     await firstMemory.createThread({
       threadId: 'isolated-thread',
       resourceId: 'resource-a',
@@ -69,7 +76,7 @@ describe('persistent memory', () => {
       id: 'second-storage',
       url: await temporaryDatabaseUrl('second'),
     })
-    const secondMemory = createAgentMemory(secondStorage)
+    const secondMemory = createAgentMemory(secondStorage, testModel())
 
     await expect(
       secondMemory.getThreadById({ threadId: 'isolated-thread' }),
@@ -86,7 +93,7 @@ describe('memory configuration', () => {
       id: 'configuration-storage',
       url: ':memory:',
     })
-    const memory = createAgentMemory(storage)
+    const memory = createAgentMemory(storage, testModel())
     const config = memory.getMergedThreadConfig()
 
     expect(config.lastMessages).toBe(20)
@@ -96,7 +103,10 @@ describe('memory configuration', () => {
       template: expect.stringContaining('User Profile'),
     })
     expect(config.semanticRecall).toBe(false)
-    expect(config.observationalMemory).toBe(false)
+
+    const om = await memory.omEngine
+    expect(om).not.toBeNull()
+    expect(om?.getObservationConfig().messageTokens).toBe(6000)
 
     await memory.settled()
     await storage.close()

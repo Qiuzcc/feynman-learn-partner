@@ -15,14 +15,16 @@ const storageUrl = resolveStorageUrl(
   process.env.MASTRA_STORAGE_URL ?? DEFAULT_STORAGE_URL,
 )
 
+const model = createModelFromEnvironment()
+
 export const storage = new LibSQLStore({
   id: 'mastra-storage',
   url: storageUrl,
 })
-export const agentMemory = createAgentMemory(storage)
+export const agentMemory = createAgentMemory(storage, model)
 export const personalAssistant = createPersonalAssistant({
   memory: agentMemory,
-  model: createModelFromEnvironment(),
+  model,
 })
 
 export const mastra = new Mastra({
