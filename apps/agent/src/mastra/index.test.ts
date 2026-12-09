@@ -38,6 +38,8 @@ describe('Mastra singleton', () => {
         '/conversations/:threadId',
         '/conversations/:threadId/messages',
         '/conversations/:threadId/title',
+        '/context/usage',
+        '/context/compact',
       ]),
     )
     const cors = server?.cors

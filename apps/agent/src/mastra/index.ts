@@ -2,6 +2,7 @@ import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
 
 import { createConversationRoutes } from '../server/conversation-routes'
+import { createContextRoutes } from '../server/context-routes'
 import { createPersonalAssistant } from './agents/personal-assistant'
 import { createChatRoute } from './chat-route'
 import { createAgentMemory } from './memory'
@@ -27,6 +28,12 @@ export const personalAssistant = createPersonalAssistant({
   model,
 })
 
+const getMemory = async () => {
+  const memory = await personalAssistant.getMemory()
+  if (!memory) throw new Error('Agent memory is not configured')
+  return memory
+}
+
 export const mastra = new Mastra({
   agents: { personalAssistant },
   storage,
@@ -34,11 +41,8 @@ export const mastra = new Mastra({
     cors: { origin: [WEB_ORIGIN] },
     apiRoutes: [
       createChatRoute(),
-      ...createConversationRoutes(async () => {
-        const memory = await personalAssistant.getMemory()
-        if (!memory) throw new Error('Agent memory is not configured')
-        return memory
-      }),
+      ...createConversationRoutes(getMemory),
+      ...createContextRoutes(async () => agentMemory),
     ],
   },
 })
