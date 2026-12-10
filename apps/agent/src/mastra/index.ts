@@ -6,6 +6,7 @@ import { createContextRoutes } from '../server/context-routes'
 import { createKnowledgeDocRoutes } from '../server/knowledge-doc-routes'
 import { createPersonalAssistant } from './agents/personal-assistant'
 import { createChatRoute } from './chat-route'
+import { resolveCorsOrigins } from './cors'
 import { createAgentMemory } from './memory'
 import { createModelFromEnvironment } from './model'
 import { resolveStorageUrl } from './storage-url'
@@ -14,7 +15,6 @@ import { createKnowledgeDocGenerator } from './workflows/knowledge-doc-generator
 import { createKnowledgeDocWorkflow } from './workflows/knowledge-doc'
 
 const DEFAULT_STORAGE_URL = 'file:./data/mastra.db'
-const WEB_ORIGIN = 'http://localhost:3000'
 
 const storageUrl = resolveStorageUrl(
   process.env.MASTRA_STORAGE_URL ?? DEFAULT_STORAGE_URL,
@@ -49,7 +49,7 @@ export const mastra = new Mastra({
   workflows: { knowledgeDoc: knowledgeDocWorkflow },
   storage,
   server: {
-    cors: { origin: [WEB_ORIGIN] },
+    cors: { origin: resolveCorsOrigins(process.env.CORS_ORIGINS) },
     apiRoutes: [
       createChatRoute(),
       ...createConversationRoutes(getMemory),
