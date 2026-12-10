@@ -106,7 +106,7 @@ describe('memory configuration', () => {
 
     const om = await memory.omEngine
     expect(om).not.toBeNull()
-    expect(om?.getObservationConfig().messageTokens).toBe(6000)
+    expect(om?.getObservationConfig().messageTokens).toBe(128_000)
 
     await memory.settled()
     await storage.close()
