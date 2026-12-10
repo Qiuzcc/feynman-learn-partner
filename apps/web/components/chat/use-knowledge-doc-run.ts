@@ -29,7 +29,7 @@ export type UseKnowledgeDocRunResult = {
   error: string | null
   stale: boolean
   start: () => Promise<void>
-  reload: () => Promise<void>
+  reload: () => Promise<KnowledgeDocRun[]>
   resume: (payload: KnowledgeDocResumePayload) => Promise<void>
   saveDraft: (content: string) => Promise<void>
 }
@@ -273,6 +273,7 @@ export function useKnowledgeDocRun({
             : current,
         )
       }
+      return runs
     } catch (cause) {
       if (isCurrent(resourceId, threadId)) {
         setState(current =>
@@ -281,6 +282,7 @@ export function useKnowledgeDocRun({
             : current,
         )
       }
+      return [] as KnowledgeDocRun[]
     }
   }, [resourceId, threadId, identityKey, isCurrent])
 
