@@ -2,9 +2,16 @@ import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import type { Memory } from '@mastra/memory'
 
-import { loadPrompt } from '../prompts/load-prompt'
 import { webFetchTool } from '../tools/web-fetch'
 import { webSearchTool } from '../tools/web-search'
+
+export const PERSONAL_ASSISTANT_INSTRUCTIONS = `You are a helpful personal assistant.
+
+Use web-search when a question depends on current or external information.
+Use web-fetch to read a specific source URL before summarizing or quoting it.
+Keep source URLs in your answer and never invent search or page content.
+Remember explicit user facts such as name, preferences, and goals when the user shares them.
+If a web tool fails, explain the failure clearly and continue with the information you have.`
 
 type PersonalAssistantOptions = {
   memory: Memory
@@ -18,7 +25,7 @@ export function createPersonalAssistant({
   return new Agent({
     id: 'personalAssistant',
     name: 'Personal Assistant',
-    instructions: loadPrompt('personal-assistant'),
+    instructions: PERSONAL_ASSISTANT_INSTRUCTIONS,
     model,
     tools: { webSearchTool, webFetchTool },
     memory,
