@@ -36,16 +36,39 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+type RunState = {
+  key: string
+  run: KnowledgeDocRun | null
+  loading: boolean
+  error: string | null
+  stale: boolean
+}
+
 export function useKnowledgeDocRun({
   resourceId,
   threadId,
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
   staleAfterMs = DEFAULT_STALE_AFTER_MS,
 }: UseKnowledgeDocRunOptions): UseKnowledgeDocRunResult {
-  const [run, setRun] = useState<KnowledgeDocRun | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [stale, setStale] = useState(false)
+  const identityKey = `${resourceId}:${threadId}`
+  const [state, setState] = useState<RunState>({
+    key: identityKey,
+    run: null,
+    loading: true,
+    error: null,
+    stale: false,
+  })
+
+  // 切换会话时在 render 阶段重置，避免 effect 内同步 setState 级联渲染。
+  if (state.key !== identityKey) {
+    setState({
+      key: identityKey,
+      run: null,
+      loading: true,
+      error: null,
+      stale: false,
+    })
+  }
 
   const identityRef = useRef({ resourceId, threadId })
   const runningSinceRef = useRef<number | null>(null)
@@ -53,36 +76,41 @@ export function useKnowledgeDocRun({
   useEffect(() => {
     identityRef.current = { resourceId, threadId }
     let active = true
-    setLoading(true)
-    setError(null)
-    setRun(null)
-    setStale(false)
-    runningSinceRef.current = null
+
+    const apply = (update: (current: RunState) => RunState) => {
+      if (!active) return
+      setState(current =>
+        current.key === identityKey ? update(current) : current,
+      )
+    }
 
     listKnowledgeDocRuns(resourceId, threadId)
       .then(runs => {
-        if (!active) return
-        setRun(runs[0] ?? null)
-        setLoading(false)
+        apply(current => ({
+          ...current,
+          run: runs[0] ?? null,
+          loading: false,
+        }))
       })
       .catch(cause => {
-        if (!active) return
-        setError(errorMessage(cause))
-        setLoading(false)
+        apply(current => ({
+          ...current,
+          loading: false,
+          error: errorMessage(cause),
+        }))
       })
 
     return () => {
       active = false
     }
-  }, [resourceId, threadId])
+  }, [resourceId, threadId, identityKey])
 
-  const runId = run?.runId
-  const status = run?.status
+  const runId = state.run?.runId
+  const status = state.run?.status
 
   useEffect(() => {
     if (status !== 'running' || !runId) {
       runningSinceRef.current = null
-      setStale(false)
       return
     }
 
@@ -92,15 +120,26 @@ export function useKnowledgeDocRun({
       getKnowledgeDocRun(resourceId, runId)
         .then(next => {
           if (!active) return
-          setRun(next)
-          setStale(
-            next.status === 'running' &&
-              Date.now() - (runningSinceRef.current ?? Date.now()) >
-                staleAfterMs,
+          setState(current =>
+            current.key === identityKey
+              ? {
+                  ...current,
+                  run: next,
+                  stale:
+                    next.status === 'running' &&
+                    Date.now() - (runningSinceRef.current ?? Date.now()) >
+                      staleAfterMs,
+                }
+              : current,
           )
         })
         .catch(cause => {
-          if (active) setError(errorMessage(cause))
+          if (!active) return
+          setState(current =>
+            current.key === identityKey
+              ? { ...current, error: errorMessage(cause) }
+              : current,
+          )
         })
     }, pollIntervalMs)
 
@@ -108,7 +147,7 @@ export function useKnowledgeDocRun({
       active = false
       clearInterval(timer)
     }
-  }, [resourceId, threadId, runId, status, pollIntervalMs, staleAfterMs])
+  }, [resourceId, threadId, identityKey, runId, status, pollIntervalMs, staleAfterMs])
 
   const isCurrent = useCallback(
     (resource: string, thread: string) =>
@@ -118,29 +157,49 @@ export function useKnowledgeDocRun({
   )
 
   const start = useCallback(async () => {
-    setError(null)
+    setState(current => ({ ...current, error: null }))
     try {
       const { runId: created } = await startKnowledgeDocRun(resourceId, threadId)
       const next = await getKnowledgeDocRun(resourceId, created)
-      if (isCurrent(resourceId, threadId)) setRun(next)
+      if (isCurrent(resourceId, threadId)) {
+        setState(current =>
+          current.key === identityKey ? { ...current, run: next } : current,
+        )
+      }
     } catch (cause) {
-      if (isCurrent(resourceId, threadId)) setError(errorMessage(cause))
+      if (isCurrent(resourceId, threadId)) {
+        setState(current =>
+          current.key === identityKey
+            ? { ...current, error: errorMessage(cause) }
+            : current,
+        )
+      }
     }
-  }, [resourceId, threadId, isCurrent])
+  }, [resourceId, threadId, identityKey, isCurrent])
 
   const resume = useCallback(
     async (payload: KnowledgeDocResumePayload) => {
       if (!runId) return
-      setError(null)
+      setState(current => ({ ...current, error: null }))
       try {
         await resumeKnowledgeDocRun(resourceId, runId, payload)
         const next = await getKnowledgeDocRun(resourceId, runId)
-        if (isCurrent(resourceId, threadId)) setRun(next)
+        if (isCurrent(resourceId, threadId)) {
+          setState(current =>
+            current.key === identityKey ? { ...current, run: next } : current,
+          )
+        }
       } catch (cause) {
-        if (isCurrent(resourceId, threadId)) setError(errorMessage(cause))
+        if (isCurrent(resourceId, threadId)) {
+          setState(current =>
+            current.key === identityKey
+              ? { ...current, error: errorMessage(cause) }
+              : current,
+          )
+        }
       }
     },
-    [resourceId, threadId, runId, isCurrent],
+    [resourceId, threadId, identityKey, runId, isCurrent],
   )
 
   const saveDraft = useCallback(
@@ -149,11 +208,25 @@ export function useKnowledgeDocRun({
       try {
         await saveKnowledgeDocDraft(resourceId, runId, content)
       } catch (cause) {
-        if (isCurrent(resourceId, threadId)) setError(errorMessage(cause))
+        if (isCurrent(resourceId, threadId)) {
+          setState(current =>
+            current.key === identityKey
+              ? { ...current, error: errorMessage(cause) }
+              : current,
+          )
+        }
       }
     },
-    [resourceId, threadId, runId, isCurrent],
+    [resourceId, threadId, identityKey, runId, isCurrent],
   )
 
-  return { run, loading, error, stale, start, resume, saveDraft }
+  return {
+    run: state.run,
+    loading: state.loading,
+    error: state.error,
+    stale: state.stale && state.run?.status === 'running',
+    start,
+    resume,
+    saveDraft,
+  }
 }
