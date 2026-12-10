@@ -42,4 +42,29 @@ describe('PanelToggle', () => {
 
     expect(onToggle).toHaveBeenCalledTimes(1)
   })
+
+  it('renders the panel icon for each side and keeps it when collapsed', () => {
+    const { rerender } = render(
+      <PanelToggle side="left" collapsed={false} onToggle={() => {}} />,
+    )
+    expect(
+      screen
+        .getByRole('button', { name: '收起会话栏' })
+        .querySelector('[data-icon="panel-left"]'),
+    ).not.toBeNull()
+
+    rerender(<PanelToggle side="left" collapsed onToggle={() => {}} />)
+    expect(
+      screen
+        .getByRole('button', { name: '展开会话栏' })
+        .querySelector('[data-icon="panel-left"]'),
+    ).not.toBeNull()
+
+    rerender(<PanelToggle side="right" collapsed={false} onToggle={() => {}} />)
+    expect(
+      screen
+        .getByRole('button', { name: '收起知识文档面板' })
+        .querySelector('[data-icon="panel-right"]'),
+    ).not.toBeNull()
+  })
 })

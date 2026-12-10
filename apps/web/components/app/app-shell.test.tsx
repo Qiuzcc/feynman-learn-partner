@@ -1,13 +1,20 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssistantProps } from '@/app/assistant'
 import type { Conversation } from '@/lib/api'
-import { useKnowledgeDocContext } from './knowledge-doc-context'
-import { ConversationWorkspace } from './conversation-workspace'
+import { useKnowledgeDocContext } from '@/components/chat/knowledge-doc-context'
+import { AppShellContent } from './app-shell'
 
 const apiMocks = vi.hoisted(() => ({
   listConversations: vi.fn(),
@@ -36,18 +43,17 @@ vi.mock('@/lib/knowledge-doc-api', () => kdMocks)
 
 const panelMounts = vi.hoisted(() => ({ count: 0 }))
 
-vi.mock('./knowledge-doc-panel', async () => {
+vi.mock('@/components/chat/knowledge-doc-panel', async () => {
   const { useEffect } = await import('react')
-  const { useKnowledgeDocContext } = await import('./knowledge-doc-context')
+  const { useKnowledgeDocContext } =
+    await import('@/components/chat/knowledge-doc-context')
   return {
     KnowledgeDocPanel: () => {
       const { threadId } = useKnowledgeDocContext()
       useEffect(() => {
         panelMounts.count += 1
       }, [])
-      return (
-        <div data-testid="knowledge-doc-panel" data-thread={threadId} />
-      )
+      return <div data-testid="knowledge-doc-panel" data-thread={threadId} />
     },
   }
 })
@@ -96,6 +102,10 @@ function createRuntime(): AssistantRuntime {
         }, 0)
       },
     },
+    // 测试工具：模拟一次线程活动（发消息/生成中）的状态通知。
+    notifyActivity: () => {
+      for (const listener of listeners) listener()
+    },
   } as unknown as AssistantRuntime
 }
 
@@ -124,10 +134,7 @@ function FakeAssistant(props: AssistantProps) {
       data-has-earlier={String(props.initialPage.hasMore)}
     >
       <output data-testid="initial-messages">{text}</output>
-      <button
-        type="button"
-        onClick={openPanel}
-      >
+      <button type="button" onClick={openPanel}>
         Open knowledge doc
       </button>
       <button
@@ -135,6 +142,16 @@ function FakeAssistant(props: AssistantProps) {
         onClick={() => props.onRuntimeReady?.(activeRuntime)}
       >
         Register runtime
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          (
+            activeRuntime as unknown as { notifyActivity: () => void }
+          ).notifyActivity()
+        }
+      >
+        Simulate activity
       </button>
       <button
         type="button"
@@ -160,8 +177,26 @@ function FakeAssistant(props: AssistantProps) {
   )
 }
 
-function renderWorkspace() {
-  return render(<ConversationWorkspace AssistantComponent={FakeAssistant} />)
+function LocationProbe() {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  return (
+    <>
+      <output data-testid="pathname">{pathname}</output>
+      <button type="button" onClick={() => navigate(-1)}>
+        back
+      </button>
+    </>
+  )
+}
+
+function renderShell(initialEntry = '/') {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <AppShellContent AssistantComponent={FakeAssistant} />
+      <LocationProbe />
+    </MemoryRouter>,
+  )
 }
 
 async function waitForThread(threadId: string) {
@@ -195,7 +230,7 @@ beforeEach(() => {
   kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
 })
 
-describe('ConversationWorkspace', () => {
+describe('AppShell', () => {
   it('restores a valid selected conversation and loads its Mastra history', async () => {
     window.localStorage.setItem('mastra-demo.selected-thread-id', 'thread-a')
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
@@ -205,7 +240,7 @@ describe('ConversationWorkspace', () => {
       nextCursor: '2026-01-01T00:00:00.000Z',
     })
 
-    renderWorkspace()
+    renderShell()
 
     await waitForThread('thread-a')
     expect(screen.getByTestId('initial-messages')).toHaveTextContent(
@@ -216,7 +251,7 @@ describe('ConversationWorkspace', () => {
       'true',
     )
     expect(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     ).toBeInTheDocument()
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
     expect(Object.keys(window.localStorage).sort()).toEqual([
@@ -225,10 +260,22 @@ describe('ConversationWorkspace', () => {
     ])
   })
 
+  it('shows an alert when the initial load fails', async () => {
+    apiMocks.listConversations.mockRejectedValue(
+      new Error('Backend unavailable'),
+    )
+
+    renderShell()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Backend unavailable',
+    )
+  })
+
   it('creates and selects a conversation when none exists', async () => {
     apiMocks.createConversation.mockResolvedValue(conversationB)
 
-    renderWorkspace()
+    renderShell()
 
     await waitForThread('thread-b')
     expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
@@ -245,10 +292,10 @@ describe('ConversationWorkspace', () => {
       return conversationB
     })
 
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
-    await user.click(screen.getByRole('button', { name: 'New conversation' }))
+    await user.click(screen.getByRole('button', { name: '新建会话' }))
     await waitForThread('thread-b')
 
     expect(runtimeOrder).toEqual(['cancel', 'settled', 'create'])
@@ -261,23 +308,24 @@ describe('ConversationWorkspace', () => {
     apiMocks.createConversation.mockResolvedValue(conversationB)
 
     render(
-      <ConversationWorkspace
-        AssistantComponent={FakeAssistant}
-        settleTimeoutMs={10}
-      />,
+      <MemoryRouter initialEntries={['/']}>
+        <AppShellContent
+          AssistantComponent={FakeAssistant}
+          settleTimeoutMs={10}
+        />
+        <LocationProbe />
+      </MemoryRouter>,
     )
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
-    await user.click(screen.getByRole('button', { name: 'New conversation' }))
+    await user.click(screen.getByRole('button', { name: '新建会话' }))
     await waitForThread('thread-b')
 
     expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Generation did not stop in time',
     )
-    expect(
-      screen.getByRole('button', { name: 'New conversation' }),
-    ).toBeEnabled()
+    expect(screen.getByRole('button', { name: '新建会话' })).toBeEnabled()
   })
 
   it('stops generation before loading another conversation', async () => {
@@ -299,11 +347,11 @@ describe('ConversationWorkspace', () => {
       },
     )
 
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
     await user.click(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     )
     await waitForThread('thread-b')
 
@@ -336,11 +384,11 @@ describe('ConversationWorkspace', () => {
       title: 'Late title',
     })
 
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     const previousFinish = capturedProps.get('thread-a')?.onFinish
     await user.click(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     )
     await waitForThread('thread-b')
 
@@ -359,7 +407,7 @@ describe('ConversationWorkspace', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Open Late title' }),
+        screen.getByRole('button', { name: '打开 Late title' }),
       ).toBeInTheDocument(),
     )
     expect(apiMocks.ensureAutoTitle).toHaveBeenCalledWith(
@@ -368,7 +416,7 @@ describe('ConversationWorkspace', () => {
       'Late question',
     )
     expect(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('assistant')).toHaveAttribute(
       'data-thread-id',
@@ -394,11 +442,11 @@ describe('ConversationWorkspace', () => {
       runtimeOrder.push('delete')
     })
 
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
     await user.click(
-      screen.getByRole('button', { name: 'Delete Conversation A' }),
+      screen.getByRole('button', { name: '删除 Conversation A' }),
     )
     await waitForThread('thread-b')
 
@@ -418,10 +466,10 @@ describe('ConversationWorkspace', () => {
       .mockResolvedValueOnce([])
     apiMocks.createConversation.mockResolvedValue(conversationB)
 
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     await user.click(
-      screen.getByRole('button', { name: 'Delete Conversation A' }),
+      screen.getByRole('button', { name: '删除 Conversation A' }),
     )
     await waitForThread('thread-b')
 
@@ -440,24 +488,22 @@ describe('ConversationWorkspace', () => {
       title: 'Renamed conversation',
     })
 
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
     await user.click(
-      screen.getByRole('button', { name: 'Rename Conversation A' }),
+      screen.getByRole('button', { name: '重命名 Conversation A' }),
     )
-    await user.clear(
-      screen.getByRole('textbox', { name: 'Conversation title' }),
-    )
+    await user.clear(screen.getByRole('textbox', { name: '会话标题' }))
     await user.type(
-      screen.getByRole('textbox', { name: 'Conversation title' }),
+      screen.getByRole('textbox', { name: '会话标题' }),
       'Renamed conversation',
     )
-    await user.click(screen.getByRole('button', { name: 'Save title' }))
+    await user.click(screen.getByRole('button', { name: '保存标题' }))
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Open Renamed conversation' }),
+        screen.getByRole('button', { name: '打开 Renamed conversation' }),
       ).toBeInTheDocument(),
     )
     expect(runtimeOrder).toEqual([])
@@ -475,12 +521,12 @@ describe('ConversationWorkspace', () => {
       title: 'First question',
     })
 
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Finish response' }))
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Open First question' }),
+        screen.getByRole('button', { name: '打开 First question' }),
       ).toBeInTheDocument(),
     )
     await user.click(screen.getByRole('button', { name: 'Finish response' }))
@@ -501,20 +547,18 @@ describe('ConversationWorkspace', () => {
       title: 'Manual title',
     })
 
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     await user.click(
-      screen.getByRole('button', { name: 'Rename Conversation A' }),
+      screen.getByRole('button', { name: '重命名 Conversation A' }),
     )
-    await user.clear(
-      screen.getByRole('textbox', { name: 'Conversation title' }),
-    )
+    await user.clear(screen.getByRole('textbox', { name: '会话标题' }))
     await user.type(
-      screen.getByRole('textbox', { name: 'Conversation title' }),
+      screen.getByRole('textbox', { name: '会话标题' }),
       'Manual title',
     )
-    await user.click(screen.getByRole('button', { name: 'Save title' }))
-    await screen.findByRole('button', { name: 'Open Manual title' })
+    await user.click(screen.getByRole('button', { name: '保存标题' }))
+    await screen.findByRole('button', { name: '打开 Manual title' })
     await user.click(screen.getByRole('button', { name: 'Finish response' }))
 
     expect(apiMocks.ensureAutoTitle).not.toHaveBeenCalled()
@@ -531,10 +575,10 @@ describe('ConversationWorkspace', () => {
       })
       .mockRejectedValueOnce(new Error('History unavailable'))
 
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     await user.click(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -552,7 +596,7 @@ describe('ConversationWorkspace', () => {
   it('shows the selected conversation title and disclaimer in the chat header', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA])
 
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
 
     const header = screen.getByTestId('chat-header')
@@ -570,7 +614,7 @@ describe('ConversationWorkspace', () => {
     kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
     kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
 
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     expect(screen.getAllByRole('separator')).toHaveLength(1)
 
@@ -583,7 +627,7 @@ describe('ConversationWorkspace', () => {
   })
 })
 
-describe('ConversationWorkspace knowledge doc panel', () => {
+describe('AppShell knowledge doc panel', () => {
   beforeEach(() => {
     kdMocks.listKnowledgeDocRuns.mockReset()
     kdMocks.startKnowledgeDocRun.mockReset()
@@ -598,7 +642,7 @@ describe('ConversationWorkspace knowledge doc panel', () => {
 
   it('mounts the panel when the command opens it', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA])
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
 
     openPanel()
@@ -616,12 +660,12 @@ describe('ConversationWorkspace knowledge doc panel', () => {
     apiMocks.listConversations
       .mockResolvedValueOnce([conversationA, conversationB])
       .mockResolvedValue([conversationB])
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     openPanel()
 
     await user.click(
-      screen.getByRole('button', { name: 'Delete Conversation A' }),
+      screen.getByRole('button', { name: '删除 Conversation A' }),
     )
 
     await waitForThread('thread-b')
@@ -631,12 +675,12 @@ describe('ConversationWorkspace knowledge doc panel', () => {
   it('keeps the panel open and follows the selected conversation', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
-    renderWorkspace()
+    renderShell()
     await waitForThread('thread-a')
     openPanel()
 
     await user.click(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     )
 
     await waitForThread('thread-b')
@@ -644,5 +688,255 @@ describe('ConversationWorkspace knowledge doc panel', () => {
       'data-thread',
       'thread-b',
     )
+  })
+})
+
+describe('AppShell routing', () => {
+  it('navigates to the knowledge route without rendering the assistant', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    renderShell()
+    await waitForThread('thread-a')
+
+    await user.click(screen.getByRole('button', { name: '知识库' }))
+
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
+    expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
+  })
+
+  it('navigates to the settings route', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    renderShell()
+    await waitForThread('thread-a')
+
+    await user.click(screen.getByRole('button', { name: '设置' }))
+
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/settings')
+    expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
+  })
+
+  it('selects a conversation by url', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    renderShell()
+    await waitForThread('thread-a')
+
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation B' }),
+    )
+
+    await waitForThread('thread-b')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+  })
+
+  it('switches to the knowledge route and back without reloading or cancelling a dead runtime', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    renderShell()
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+
+    const loadsBefore = apiMocks.getConversationMessages.mock.calls.length
+    runtimeOrder = []
+
+    await user.click(screen.getByRole('button', { name: '知识库' }))
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
+
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation A' }),
+    )
+
+    await waitForThread('thread-a')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(loadsBefore)
+    expect(runtimeOrder).toEqual([])
+  })
+
+  it('reloads messages when returning to a conversation that had activity', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    apiMocks.getConversationMessages.mockImplementation(async (_r, id) => ({
+      messages: [message(`history-${id}`, `History ${id}`)],
+      hasMore: false,
+      nextCursor: null,
+    }))
+    renderShell()
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    await user.click(screen.getByRole('button', { name: 'Simulate activity' }))
+
+    await user.click(screen.getByRole('button', { name: '知识库' }))
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
+
+    apiMocks.getConversationMessages.mockImplementation(async () => ({
+      messages: [message('fresh', 'Fresh answer')],
+      hasMore: false,
+      nextCursor: null,
+    }))
+    const loadsBefore = apiMocks.getConversationMessages.mock.calls.length
+    runtimeOrder = []
+
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation A' }),
+    )
+
+    await waitForThread('thread-a')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
+    expect(apiMocks.getConversationMessages.mock.calls.length).toBe(
+      loadsBefore + 1,
+    )
+    expect(screen.getByTestId('initial-messages')).toHaveTextContent(
+      'Fresh answer',
+    )
+    expect(runtimeOrder).toEqual([])
+  })
+
+  it('deletes a non-current conversation from the knowledge route without leaving it', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    apiMocks.listConversations
+      .mockResolvedValueOnce([conversationA, conversationB])
+      .mockResolvedValue([conversationA])
+    renderShell('/knowledge')
+    await screen.findByRole('button', { name: '删除 Conversation B' })
+    const loadsBefore = apiMocks.getConversationMessages.mock.calls.length
+
+    await user.click(
+      screen.getByRole('button', { name: '删除 Conversation B' }),
+    )
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: '删除 Conversation B' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
+    expect(apiMocks.getConversationMessages.mock.calls.length).toBe(loadsBefore)
+  })
+
+  it('does not stack history entries when the current conversation is clicked again', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    renderShell('/knowledge')
+    await screen.findByRole('button', { name: '打开 Conversation A' })
+
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation A' }),
+    )
+    await waitForThread('thread-a')
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation A' }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'back' }))
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
+  })
+
+  it('keeps a sidebar toggle on every route', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    renderShell()
+    await waitForThread('thread-a')
+
+    await user.click(screen.getByRole('button', { name: '知识库' }))
+    expect(screen.getByRole('button', { name: /会话栏/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    expect(screen.getByRole('button', { name: /会话栏/ })).toBeInTheDocument()
+  })
+})
+
+// jsdom 没有布局：Group 量到 0 宽会推迟一切布局提交（collapse/expand 都不生效）。
+// 这里用可手动触发的 ResizeObserver + 给 Group 元素一个真实矩形，让库按真实尺寸跑。
+describe('AppShell sidebar collapse persistence', () => {
+  const nativeResizeObserver = globalThis.ResizeObserver
+  const observers: Array<{ trigger: () => void }> = []
+
+  beforeEach(() => {
+    observers.length = 0
+    class SizedResizeObserver implements ResizeObserver {
+      private targets = new Set<Element>()
+      constructor(private callback: ResizeObserverCallback) {
+        observers.push({ trigger: () => this.fire() })
+      }
+      observe(target: Element) {
+        this.targets.add(target)
+      }
+      unobserve(target: Element) {
+        this.targets.delete(target)
+      }
+      disconnect() {
+        this.targets.clear()
+      }
+      private fire() {
+        if (this.targets.size === 0) return
+        const entries = [...this.targets].map(target => {
+          const rect = target.getBoundingClientRect()
+          return {
+            target,
+            contentRect: rect,
+            borderBoxSize: [{ inlineSize: rect.width, blockSize: rect.height }],
+            contentBoxSize: [
+              { inlineSize: rect.width, blockSize: rect.height },
+            ],
+            devicePixelContentBoxSize: [],
+          }
+        }) as ResizeObserverEntry[]
+        this.callback(entries, this)
+      }
+    }
+    globalThis.ResizeObserver = SizedResizeObserver
+  })
+
+  afterEach(() => {
+    globalThis.ResizeObserver = nativeResizeObserver
+  })
+
+  // 按 panel 当前的 flex 样式（flexGrow 即布局百分比）分配宽度，再触发 RO，
+  // 模拟真实浏览器里「布局提交 → 尺寸变化 → ResizeObserver 回调」的链路。
+  function sizeGroups() {
+    for (const group of document.querySelectorAll('[data-group]')) {
+      group.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800)
+    }
+    const panels = [...document.querySelectorAll<HTMLElement>('[data-panel]')]
+    const weights = panels.map(panel => {
+      const grow = Number.parseFloat(panel.style.flexGrow)
+      if (Number.isFinite(grow)) return grow
+      const basis = Number.parseFloat(panel.style.flexBasis)
+      return Number.isFinite(basis) ? basis : 1
+    })
+    const total = weights.reduce((sum, weight) => sum + weight, 0)
+    panels.forEach((panel, index) => {
+      const width = total > 0 ? Math.round((weights[index] / total) * 1000) : 0
+      panel.getBoundingClientRect = () => new DOMRect(0, 0, width, 800)
+      Object.defineProperty(panel, 'offsetWidth', {
+        value: width,
+        configurable: true,
+      })
+    })
+    for (const observer of observers) observer.trigger()
+  }
+
+  it('keeps the sidebar collapsed across a remount', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    const first = renderShell()
+    sizeGroups()
+    await waitForThread('thread-a')
+
+    // fireEvent：jsdom 里零尺寸分隔条会命中 userEvent 的 pointerdown 并启动拖拽。
+    fireEvent.click(screen.getByRole('button', { name: '收起会话栏' }))
+    sizeGroups()
+    await screen.findByRole('button', { name: '展开会话栏' })
+
+    first.unmount()
+    renderShell()
+    sizeGroups()
+    await waitForThread('thread-a')
+
+    expect(
+      screen.getByRole('button', { name: '展开会话栏' }),
+    ).toBeInTheDocument()
   })
 })
