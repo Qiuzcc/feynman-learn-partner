@@ -103,8 +103,8 @@ export function KnowledgeDocPanel({
   const disabled = busy || loading
 
   return (
-    <aside className="bg-background flex h-dvh w-[480px] shrink-0 flex-col border-l">
-      <header className="flex items-center justify-between border-b px-4 py-3">
+    <aside className="bg-background flex h-full min-w-0 flex-col">
+      <header className="flex h-12 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold">知识文档</h2>
           {stage ? (
@@ -194,12 +194,8 @@ export function KnowledgeDocPanel({
       </div>
 
       {run?.status === 'suspended' ? (
-        <footer className="border-t p-4">
-          <Button
-            className="w-full"
-            onClick={handleConfirm}
-            disabled={disabled}
-          >
+        <footer className="flex shrink-0 items-center justify-end border-t px-4 py-2">
+          <Button size="sm" onClick={handleConfirm} disabled={disabled}>
             {run.stage === 'outline' ? '确认大纲并生成文档' : '保存为 Markdown'}
           </Button>
         </footer>

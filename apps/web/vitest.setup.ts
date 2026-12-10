@@ -30,3 +30,15 @@ if (!window.matchMedia) {
 }
 
 Element.prototype.scrollIntoView = () => {}
+
+// jsdom 没有布局：react-resizable-panels 在 pointerdown 时按矩形判定命中的分隔条并
+// 把焦点交给它，而零尺寸下任何 pointerdown 都会被判为命中，导致 userEvent.type
+// 打不进输入框。真实浏览器有布局，不会这样，这里让分隔条不抢焦点。
+const nativeFocus = HTMLElement.prototype.focus
+HTMLElement.prototype.focus = function patchedFocus(
+  this: HTMLElement,
+  options?: FocusOptions,
+) {
+  if (this.getAttribute('role') === 'separator') return
+  nativeFocus.call(this, options)
+}

@@ -5,11 +5,19 @@ import type { UIMessage } from 'ai'
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type ComponentType,
 } from 'react'
+import {
+  Group,
+  Panel,
+  useDefaultLayout,
+  usePanelRef,
+  type PanelSize,
+} from 'react-resizable-panels'
 
 import { Assistant, type AssistantProps } from '@/app/assistant'
 import {
@@ -28,12 +36,17 @@ import {
   getSelectedThreadId,
   setSelectedThreadId,
 } from '@/lib/identity'
+import { IS_DESKTOP } from '@/lib/config'
 import {
   listKnowledgeDocRuns,
   startKnowledgeDocRun,
 } from '@/lib/knowledge-doc-api'
 import { KnowledgeDocPanel } from './knowledge-doc-panel'
+import { ChatHeader } from './chat-header'
+import { PanelToggle } from './panel-toggle'
 import { ThreadSidebar } from './thread-sidebar'
+import { WorkspaceSeparator } from './workspace-separator'
+import { workspaceLayoutStorage } from './workspace-layout-storage'
 
 type ConversationWorkspaceProps = {
   AssistantComponent?: ComponentType<AssistantProps>
@@ -41,6 +54,11 @@ type ConversationWorkspaceProps = {
 }
 
 const DEFAULT_SETTLE_TIMEOUT_MS = 5_000
+
+const SIDEBAR_PANEL_ID = 'sidebar'
+const CHAT_PANEL_ID = 'chat'
+const DOC_PANEL_ID = 'knowledge-doc'
+const WORKSPACE_LAYOUT_ID = 'conversation-workspace'
 
 const subscribe = () => () => {}
 const getClientResourceId = () => getOrCreateResourceId()
@@ -84,6 +102,27 @@ export function ConversationWorkspace({
   const [error, setError] = useState<string | null>(null)
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
   const [knowledgeDocNonce, setKnowledgeDocNonce] = useState(0)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [docCollapsed, setDocCollapsed] = useState(false)
+
+  const sidebarPanelRef = usePanelRef()
+  const docPanelRef = usePanelRef()
+
+  const docPanelMounted =
+    knowledgeDocOpen && selectedId !== null && resourceId !== null
+  const panelIds = useMemo(
+    () =>
+      docPanelMounted
+        ? [SIDEBAR_PANEL_ID, CHAT_PANEL_ID, DOC_PANEL_ID]
+        : [SIDEBAR_PANEL_ID, CHAT_PANEL_ID],
+    [docPanelMounted],
+  )
+  const { defaultLayout, onLayoutChanged } = useDefaultLayout({
+    id: WORKSPACE_LAYOUT_ID,
+    panelIds,
+    onlySaveAfterUserInteractions: true,
+    storage: workspaceLayoutStorage,
+  })
 
   const runtimeRef = useRef<AssistantRuntime | null>(null)
   const pendingRef = useRef(false)
@@ -319,6 +358,14 @@ export function ConversationWorkspace({
     runtimeRef.current = runtime
   }, [])
 
+  const handleSidebarResize = useCallback((size: PanelSize) => {
+    setSidebarCollapsed(size.asPercentage <= 0)
+  }, [])
+
+  const handleDocResize = useCallback((size: PanelSize) => {
+    setDocCollapsed(size.asPercentage <= 0)
+  }, [])
+
   const handleKnowledgeDocCommand = useCallback(async () => {
     if (!resourceId || !selectedId) return
     setError(null)
@@ -330,60 +377,141 @@ export function ConversationWorkspace({
         (latest.status === 'running' || latest.status === 'suspended')
       if (!active) await startKnowledgeDocRun(resourceId, selectedId)
       setKnowledgeDocOpen(true)
+      // 面板已挂载但被折叠时，命令要能把它重新展开。
+      docPanelRef.current?.expand()
       // 面板已打开时强制重挂载，重新加载最新 run。
       setKnowledgeDocNonce(current => current + 1)
     } catch (cause) {
       setError(errorMessage(cause))
     }
-  }, [resourceId, selectedId])
+  }, [resourceId, selectedId, docPanelRef])
+
+  const selectedTitle =
+    conversations.find(conversation => conversation.id === selectedId)?.title ??
+    '新会话'
 
   if (loading) {
     return <main className="h-dvh" aria-busy="true" />
   }
 
   return (
-    <div className="flex h-dvh min-w-0">
-      <ThreadSidebar
-        conversations={conversations}
-        selectedId={selectedId}
-        pending={pending}
-        onNew={handleNew}
-        onSelect={handleSelect}
-        onRename={handleRename}
-        onDelete={handleDelete}
-      />
-      <main className="relative flex min-w-0 flex-1">
-        {error ? (
-          <div
-            role="alert"
-            className="bg-destructive/10 text-destructive absolute inset-x-4 top-4 z-20 rounded-md border p-3 text-sm"
-          >
-            {error}
-          </div>
-        ) : null}
-        {pending || !selectedId ? (
-          <div className="flex-1" aria-busy="true" />
-        ) : (
-          <AssistantComponent
-            key={selectedId}
-            resourceId={resourceId ?? ''}
-            threadId={selectedId}
-            initialMessages={page.messages}
-            initialPage={{ hasMore: page.hasMore, nextCursor: page.nextCursor }}
-            onFinish={handleFinish}
-            onRuntimeReady={handleRuntimeReady}
-            onKnowledgeDocCommand={handleKnowledgeDocCommand}
+    <div className="relative h-dvh min-w-0">
+      <Group
+        orientation="horizontal"
+        defaultLayout={defaultLayout}
+        onLayoutChanged={onLayoutChanged}
+        className="h-full"
+      >
+        <Panel
+          id={SIDEBAR_PANEL_ID}
+          defaultSize={272}
+          minSize={200}
+          maxSize={480}
+          collapsible
+          collapsedSize={0}
+          groupResizeBehavior="preserve-pixel-size"
+          panelRef={sidebarPanelRef}
+          onResize={handleSidebarResize}
+          className="h-full"
+        >
+          <ThreadSidebar
+            conversations={conversations}
+            selectedId={selectedId}
+            pending={pending}
+            onNew={handleNew}
+            onSelect={handleSelect}
+            onRename={handleRename}
+            onDelete={handleDelete}
           />
-        )}
-      </main>
-      {knowledgeDocOpen && selectedId && resourceId ? (
-        <KnowledgeDocPanel
-          key={knowledgeDocNonce}
-          resourceId={resourceId}
-          threadId={selectedId}
-          onClose={() => setKnowledgeDocOpen(false)}
-        />
-      ) : null}
+        </Panel>
+
+        <WorkspaceSeparator />
+
+        <Panel id={CHAT_PANEL_ID} minSize={360} className="h-full">
+          <div className="flex h-full min-w-0 flex-col">
+            <ChatHeader
+              title={selectedTitle}
+              reserveTrafficLights={IS_DESKTOP && sidebarCollapsed}
+              leading={
+                <PanelToggle
+                  side="left"
+                  collapsed={sidebarCollapsed}
+                  onToggle={() =>
+                    sidebarCollapsed
+                      ? sidebarPanelRef.current?.expand()
+                      : sidebarPanelRef.current?.collapse()
+                  }
+                />
+              }
+              trailing={
+                docPanelMounted ? (
+                  <PanelToggle
+                    side="right"
+                    collapsed={docCollapsed}
+                    onToggle={() =>
+                      docCollapsed
+                        ? docPanelRef.current?.expand()
+                        : docPanelRef.current?.collapse()
+                    }
+                  />
+                ) : null
+              }
+            />
+            <main className="relative flex min-h-0 min-w-0 flex-1">
+              {error ? (
+                <div
+                  role="alert"
+                  className="bg-destructive/10 text-destructive absolute inset-x-4 top-4 z-20 rounded-md border p-3 text-sm"
+                >
+                  {error}
+                </div>
+              ) : null}
+              {pending || !selectedId ? (
+                <div className="flex-1" aria-busy="true" />
+              ) : (
+                <AssistantComponent
+                  key={selectedId}
+                  resourceId={resourceId ?? ''}
+                  threadId={selectedId}
+                  initialMessages={page.messages}
+                  initialPage={{
+                    hasMore: page.hasMore,
+                    nextCursor: page.nextCursor,
+                  }}
+                  onFinish={handleFinish}
+                  onRuntimeReady={handleRuntimeReady}
+                  onKnowledgeDocCommand={handleKnowledgeDocCommand}
+                />
+              )}
+            </main>
+          </div>
+        </Panel>
+
+        {knowledgeDocOpen && selectedId && resourceId ? (
+          <>
+            <WorkspaceSeparator />
+            <Panel
+              id={DOC_PANEL_ID}
+              defaultSize={480}
+              minSize={320}
+              maxSize="60%"
+              collapsible
+              collapsedSize={0}
+              groupResizeBehavior="preserve-pixel-size"
+              panelRef={docPanelRef}
+              onResize={handleDocResize}
+              className="h-full"
+            >
+              <KnowledgeDocPanel
+                key={knowledgeDocNonce}
+                resourceId={resourceId}
+                threadId={selectedId}
+                onClose={() => setKnowledgeDocOpen(false)}
+              />
+            </Panel>
+          </>
+        ) : null}
+      </Group>
     </div>
   )
 }

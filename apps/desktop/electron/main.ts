@@ -162,6 +162,9 @@ function createWindow(allowedOrigins: string[]): void {
     minWidth: 960,
     minHeight: 640,
     backgroundColor: '#0a0a0a',
+    // 去掉系统标题栏，红绿灯浮在页面侧栏列头上（列头左侧留 80px 安全区）。
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 16, y: 17 },
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,

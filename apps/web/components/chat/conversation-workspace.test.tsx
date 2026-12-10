@@ -1,6 +1,6 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -535,6 +535,46 @@ describe('ConversationWorkspace', () => {
     expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
       'thread-a',
     )
+  })
+
+  it('shows the selected conversation title and disclaimer in the chat header', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+
+    renderWorkspace()
+    await waitForThread('thread-a')
+
+    const header = screen.getByTestId('chat-header')
+    expect(within(header).getByText('Conversation A')).toBeInTheDocument()
+    expect(
+      within(header).getByText('内容由大模型生成，请注意甄别'),
+    ).toBeInTheDocument()
+    expect(
+      within(header).getByRole('button', { name: /会话栏/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('adds a separator and a third panel while the knowledge doc is open', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
+    kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+
+    renderWorkspace()
+    await waitForThread('thread-a')
+    expect(screen.getAllByRole('separator')).toHaveLength(1)
+
+    await act(async () => {
+      await capturedProps.get('thread-a')?.onKnowledgeDocCommand?.()
+    })
+    expect(screen.getAllByRole('separator')).toHaveLength(2)
+    expect(screen.getByTestId('knowledge-doc-panel')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /知识文档面板/ }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Close panel' }))
+    expect(screen.getAllByRole('separator')).toHaveLength(1)
+    expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
   })
 })
 
