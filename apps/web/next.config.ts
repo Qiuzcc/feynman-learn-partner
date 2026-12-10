@@ -1,7 +1,8 @@
 import type { NextConfig } from 'next'
 
+const desktop = process.env.DESKTOP_BUILD === '1'
+
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -12,6 +13,14 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  ...(desktop
+    ? {
+        output: 'export' as const,
+        trailingSlash: true,
+        cacheComponents: false,
+        partialPrefetching: false,
+      }
+    : {}),
 }
 
 export default nextConfig
