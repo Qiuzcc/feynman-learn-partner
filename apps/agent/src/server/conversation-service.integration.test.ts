@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { ConversationService } from './conversation-service'
 import { createAgentMemory } from '../mastra/memory'
+import { createOpenAICompatibleModel } from '../mastra/model'
 
 const directories: string[] = []
 
@@ -26,7 +27,13 @@ describe('ConversationService with real Mastra memory', () => {
       id: 'conversation-service-storage',
       url: `file:${join(directory, 'mastra.db')}`,
     })
-    const memory = createAgentMemory(storage)
+    const memory = createAgentMemory(
+      storage,
+      createOpenAICompatibleModel({
+        baseURL: 'http://localhost:1/v1',
+        modelId: 'test-model',
+      }),
+    )
     const service = new ConversationService(memory)
 
     const created = await service.create('resource-a')
@@ -83,7 +90,13 @@ describe('ConversationService with real Mastra memory', () => {
       id: 'conversation-pagination-storage',
       url: `file:${join(directory, 'mastra.db')}`,
     })
-    const memory = createAgentMemory(storage)
+    const memory = createAgentMemory(
+      storage,
+      createOpenAICompatibleModel({
+        baseURL: 'http://localhost:1/v1',
+        modelId: 'test-model',
+      }),
+    )
     const service = new ConversationService(memory)
 
     const created = await service.create('resource-a')

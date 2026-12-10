@@ -8,7 +8,14 @@ import { createPersonalAssistant } from './personal-assistant'
 describe('personal assistant', () => {
   it('registers both DeepSeek tools with resource-scoped memory', async () => {
     const storage = new LibSQLStore({ id: 'agent-storage', url: ':memory:' })
-    const memory = createAgentMemory(storage)
+    const memory = createAgentMemory(
+      storage,
+      createOpenAICompatibleModel({
+        baseURL: 'http://localhost:11434/v1',
+        modelId: 'test-model',
+        providerName: 'test',
+      }),
+    )
     const agent = createPersonalAssistant({
       memory,
       model: createOpenAICompatibleModel({

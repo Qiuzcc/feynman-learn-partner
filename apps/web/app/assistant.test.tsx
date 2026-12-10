@@ -320,4 +320,46 @@ describe('Assistant', () => {
       expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(1),
     )
   })
+
+  it('renders the context usage indicator in the composer', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            usage: {
+              enabled: true,
+              messageTokens: 3420,
+              messageThreshold: 6000,
+              observationTokens: 0,
+              observationThreshold: 40000,
+              isCompacting: false,
+              canCompact: true,
+              lastObservedAt: null,
+              generationCount: 0,
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      ),
+    )
+
+    try {
+      render(
+        <Assistant
+          resourceId="resource-a"
+          threadId="thread-a"
+          initialMessages={initialMessages}
+          initialPage={{ hasMore: false, nextCursor: null }}
+          onFinish={vi.fn()}
+        />,
+      )
+
+      expect(
+        await screen.findByRole('button', { name: 'Context usage: 57%' }),
+      ).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })

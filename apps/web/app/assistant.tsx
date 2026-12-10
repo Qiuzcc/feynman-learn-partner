@@ -1,12 +1,19 @@
 'use client'
 
-import { AssistantRuntimeProvider } from '@assistant-ui/react'
-import type { AssistantRuntime } from '@assistant-ui/react'
+import {
+  AssistantRuntimeProvider,
+  useAuiState,
+  type AssistantRuntime,
+} from '@assistant-ui/react'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import type { ChatInit, UIMessage } from 'ai'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, type FC } from 'react'
 
-import { Thread } from '@/components/assistant-ui/elements/thread.aui'
+import { ContextUsageIndicator } from '@/components/assistant-ui/elements/context-usage.aui'
+import {
+  Thread,
+  type ThreadComponents,
+} from '@/components/assistant-ui/elements/thread.aui'
 import {
   HistoryPagingProvider,
   type HistoryPage,
@@ -21,6 +28,40 @@ export type AssistantProps = {
   initialPage: HistoryPage
   onFinish?: NonNullable<ChatInit<UIMessage>['onFinish']>
   onRuntimeReady?: (runtime: AssistantRuntime) => void
+}
+
+const ContextUsageSlot: FC<{ resourceId: string; threadId: string }> = ({
+  resourceId,
+  threadId,
+}) => {
+  const isRunning = useAuiState(state => state.thread.isRunning)
+
+  return (
+    <ContextUsageIndicator
+      resourceId={resourceId}
+      threadId={threadId}
+      isRunning={isRunning}
+    />
+  )
+}
+
+const ThreadWithContextUsage: FC<{ resourceId: string; threadId: string }> = ({
+  resourceId,
+  threadId,
+}) => {
+  // Keep this component type stable across runs: rebuilding it when `isRunning`
+  // flips would remount the indicator and drop its open panel and in-flight
+  // compaction state. The run subscription lives inside `ContextUsageSlot`.
+  const components = useMemo<ThreadComponents>(
+    () => ({
+      ComposerContextUsage: () => (
+        <ContextUsageSlot resourceId={resourceId} threadId={threadId} />
+      ),
+    }),
+    [resourceId, threadId],
+  )
+
+  return <Thread components={components} />
 }
 
 export const Assistant = ({
@@ -58,7 +99,7 @@ export const Assistant = ({
         initialPage={initialPage}
       >
         <div className="h-dvh min-w-0 flex-1">
-          <Thread />
+          <ThreadWithContextUsage resourceId={resourceId} threadId={threadId} />
         </div>
       </HistoryPagingProvider>
     </AssistantRuntimeProvider>

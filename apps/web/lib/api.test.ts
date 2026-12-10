@@ -2,9 +2,11 @@ import type { UIMessage } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  compactContext,
   createConversation,
   deleteConversation,
   ensureAutoTitle,
+  getContextUsage,
   getConversation,
   getConversationMessages,
   listConversations,
@@ -210,5 +212,50 @@ describe('conversation API client', () => {
     expect(String(init?.body)).not.toContain('secret')
     delete process.env.DEEPSEEK_API_KEY
     delete process.env.OPENAI_API_KEY
+  })
+})
+
+describe('context usage API client', () => {
+  const usage = {
+    enabled: true,
+    messageTokens: 3420,
+    messageThreshold: 6000,
+    observationTokens: 0,
+    observationThreshold: 40000,
+    isCompacting: false,
+    canCompact: true,
+    lastObservedAt: null,
+    generationCount: 0,
+  }
+
+  it('reads context usage for a thread', async () => {
+    const fetchImpl = fetchReturning(jsonResponse({ usage }))
+
+    await expect(
+      getContextUsage(RESOURCE_ID, THREAD_ID, fetchImpl),
+    ).resolves.toEqual(usage)
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `http://localhost:4111/context/usage?resourceId=${ENCODED_RESOURCE_ID}&threadId=${ENCODED_THREAD_ID}`,
+    )
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
+  })
+
+  it('requests a compaction for a thread', async () => {
+    const result = {
+      usage: { ...usage, messageTokens: 800, lastObservedAt: '2026-12-10T10:00:00.000Z' },
+      observed: true,
+      reflected: false,
+    }
+    const fetchImpl = fetchReturning(jsonResponse(result))
+
+    await expect(
+      compactContext(RESOURCE_ID, THREAD_ID, fetchImpl),
+    ).resolves.toEqual(result)
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('http://localhost:4111/context/compact')
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
+    expect(requestBody(fetchImpl)).toEqual({
+      resourceId: RESOURCE_ID,
+      threadId: THREAD_ID,
+    })
   })
 })

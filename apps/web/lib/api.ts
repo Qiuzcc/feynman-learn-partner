@@ -180,3 +180,46 @@ export async function deleteConversation(
     fetchImpl,
   )
 }
+
+export type ContextUsage = {
+  enabled: boolean
+  messageTokens: number
+  messageThreshold: number
+  observationTokens: number
+  observationThreshold: number
+  isCompacting: boolean
+  canCompact: boolean
+  lastObservedAt: string | null
+  generationCount: number
+}
+
+export type ContextCompactResult = {
+  usage: ContextUsage
+  observed: boolean
+  reflected: boolean
+}
+
+export async function getContextUsage(
+  resourceId: string,
+  threadId: string,
+  fetchImpl?: typeof fetch,
+): Promise<ContextUsage> {
+  const result = await request<{ usage: ContextUsage }>(
+    `/context/usage?resourceId=${encodeURIComponent(resourceId)}&threadId=${encodeURIComponent(threadId)}`,
+    { method: 'GET' },
+    fetchImpl,
+  )
+  return result.usage
+}
+
+export async function compactContext(
+  resourceId: string,
+  threadId: string,
+  fetchImpl?: typeof fetch,
+): Promise<ContextCompactResult> {
+  return request<ContextCompactResult>(
+    '/context/compact',
+    { method: 'POST', body: JSON.stringify({ resourceId, threadId }) },
+    fetchImpl,
+  )
+}
