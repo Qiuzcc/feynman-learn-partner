@@ -56,12 +56,13 @@ export function DocumentEditor({
           type="button"
           className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm disabled:opacity-50"
           disabled={isEditing && (!dirty || saving)}
+          aria-busy={saving || undefined}
           onClick={isEditing ? onUpdate : onEdit}
         >
-          {saving ? '保存中' : isEditing ? '更新' : '编辑'}
+          {isEditing ? '更新' : '编辑'}
         </button>
       </div>
-      {error ? (
+      {error && !confirmOpen ? (
         <div role="alert" className="bg-destructive/10 text-destructive m-3 rounded-md border p-3 text-sm">
           {error}
         </div>
@@ -83,7 +84,9 @@ export function DocumentEditor({
         description="返回前要保存这些更改吗？"
         cancelLabel="继续编辑"
         secondaryLabel="保存并返回"
-        secondaryDisabled={saving}
+        disabled={saving}
+        busy={saving}
+        error={error}
         onSecondary={onSaveAndReturn}
         confirmLabel="放弃更改"
         onConfirm={onDiscard}

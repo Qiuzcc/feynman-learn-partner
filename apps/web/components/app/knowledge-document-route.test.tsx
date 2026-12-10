@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -118,6 +118,58 @@ describe('KnowledgeDocumentRoute', () => {
     expect(apiMocks.updateKnowledgeDocument).toHaveBeenCalledWith('resource-1', 'doc-1', '# 新内容')
     expect(await screen.findByRole('button', { name: '编辑' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: '文档正文' })).toHaveAttribute('readonly')
+  })
+
+  it('disables every save-and-return action while the PATCH is pending', async () => {
+    const user = userEvent.setup()
+    let resolveUpdate!: (value: KnowledgeDocumentDetail) => void
+    apiMocks.updateKnowledgeDocument.mockReturnValue(new Promise(resolve => { resolveUpdate = resolve }))
+    renderRoute()
+    const editor = await screen.findByRole('textbox', { name: '文档正文' })
+    await user.click(screen.getByRole('button', { name: '编辑' }))
+    await user.type(editor, '未保存')
+    await user.click(screen.getByRole('button', { name: '返回' }))
+    await user.click(screen.getByRole('button', { name: '保存并返回' }))
+
+    const dialog = screen.getByRole('alertdialog')
+    expect(within(dialog).getByRole('button', { name: '继续编辑' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: '保存并返回' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: '放弃更改' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '更新' })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByRole('button', { name: '保存中' })).not.toBeInTheDocument()
+    expect(editor).toHaveAttribute('readonly')
+
+    await user.click(within(dialog).getByRole('button', { name: '继续编辑' }))
+    await user.click(within(dialog).getByRole('button', { name: '放弃更改' }))
+    await user.keyboard('{Escape}')
+    expect(dialog).toBeInTheDocument()
+    expect(screen.queryByText('知识库列表')).not.toBeInTheDocument()
+    expect(apiMocks.updateKnowledgeDocument).toHaveBeenCalledTimes(1)
+
+    await act(async () => { resolveUpdate({ ...document, content: `${document.content}未保存` }) })
+    expect(await screen.findByText('知识库列表')).toBeInTheDocument()
+  })
+
+  it('shows a save-and-return failure inside the dialog and retries through the route', async () => {
+    const user = userEvent.setup()
+    apiMocks.updateKnowledgeDocument
+      .mockRejectedValueOnce(new Error('保存失败'))
+      .mockResolvedValueOnce({ ...document, content: `${document.content}未保存` })
+    renderRoute()
+    const editor = await screen.findByRole('textbox', { name: '文档正文' })
+    await user.click(screen.getByRole('button', { name: '编辑' }))
+    await user.type(editor, '未保存')
+    await user.click(screen.getByRole('button', { name: '返回' }))
+    await user.click(screen.getByRole('button', { name: '保存并返回' }))
+
+    const dialog = screen.getByRole('alertdialog')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('保存失败')
+    expect(screen.queryByText('知识库列表')).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '保存并返回' })).toBeEnabled()
+    await user.click(within(dialog).getByRole('button', { name: '保存并返回' }))
+
+    expect(await screen.findByText('知识库列表')).toBeInTheDocument()
+    expect(apiMocks.updateKnowledgeDocument).toHaveBeenCalledTimes(2)
   })
 
   it('does not intercept browser back with unsaved changes', async () => {
