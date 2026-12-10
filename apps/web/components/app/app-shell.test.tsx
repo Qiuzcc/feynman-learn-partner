@@ -42,6 +42,14 @@ const kdMocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/knowledge-doc-api', () => kdMocks)
 
+const knowledgeMocks = vi.hoisted(() => ({
+  listKnowledgeDocuments: vi.fn(),
+  setKnowledgeDocumentFavorite: vi.fn(),
+  deleteKnowledgeDocument: vi.fn(),
+}))
+
+vi.mock('@/lib/knowledge-base-api', () => knowledgeMocks)
+
 const panelMounts = vi.hoisted(() => ({ count: 0 }))
 
 vi.mock('@/components/chat/knowledge-doc-panel', async () => {
@@ -249,6 +257,8 @@ beforeEach(() => {
   for (const mock of Object.values(kdMocks)) mock.mockReset()
   kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
   kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+  for (const mock of Object.values(knowledgeMocks)) mock.mockReset()
+  knowledgeMocks.listKnowledgeDocuments.mockResolvedValue([])
 })
 
 describe('AppShell', () => {
@@ -770,6 +780,11 @@ describe('AppShell routing', () => {
     expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: '搜索文档' })).toBeInTheDocument()
+    expect(screen.queryByText('占位 · 后续实现')).not.toBeInTheDocument()
+    expect(knowledgeMocks.listKnowledgeDocuments).toHaveBeenCalledWith(expect.any(String), {
+      tab: 'recent', query: '', sort: 'recent',
+    })
   })
 
   it('navigates to the settings route', async () => {

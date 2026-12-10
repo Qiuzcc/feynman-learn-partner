@@ -1,0 +1,148 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+
+import { ChatHeader } from '@/components/chat/chat-header'
+import { PanelToggle } from '@/components/chat/panel-toggle'
+import { ConfirmDialog } from '@/components/knowledge/confirm-dialog'
+import { DocumentList } from '@/components/knowledge/document-list'
+import { IS_DESKTOP } from '@/lib/config'
+import {
+  deleteKnowledgeDocument,
+  listKnowledgeDocuments,
+  setKnowledgeDocumentFavorite,
+  type KnowledgeDocumentListOptions,
+  type KnowledgeDocumentSummary,
+} from '@/lib/knowledge-base-api'
+import { useConversations } from './conversations-provider'
+
+export type KnowledgeRouteProps = {
+  sidebarCollapsed: boolean
+  onToggleSidebar: () => void
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export function KnowledgeRoute({
+  sidebarCollapsed,
+  onToggleSidebar,
+}: KnowledgeRouteProps) {
+  const { resourceId } = useConversations()
+  const [tab, setTab] = useState<KnowledgeDocumentListOptions['tab']>('recent')
+  const [sort, setSort] = useState<KnowledgeDocumentListOptions['sort']>('recent')
+  const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [documents, setDocuments] = useState<KnowledgeDocumentSummary[]>([])
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
+  const requestKey = JSON.stringify([resourceId, tab, debouncedQuery, sort])
+  const loading = loadedKey !== requestKey
+  const [error, setError] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<KnowledgeDocumentSummary | null>(null)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query), 250)
+    return () => clearTimeout(timer)
+  }, [query])
+
+  useEffect(() => {
+    if (!resourceId) return
+    let active = true
+
+    void listKnowledgeDocuments(resourceId, {
+      tab,
+      query: debouncedQuery,
+      sort,
+    })
+      .then(result => {
+        if (!active) return
+        setDocuments(result)
+        setError(null)
+      })
+      .catch(cause => {
+        if (!active) return
+        setError(errorMessage(cause))
+      })
+      .finally(() => {
+        if (active) setLoadedKey(requestKey)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [debouncedQuery, requestKey, resourceId, sort, tab])
+
+  const handleToggleFavorite = useCallback(
+    (document: KnowledgeDocumentSummary) => {
+      if (!resourceId) return
+      void setKnowledgeDocumentFavorite(
+        resourceId,
+        document.id,
+        !document.favorite,
+      )
+        .then(updated => {
+          setDocuments(current =>
+            tab === 'favorites' && !updated.favorite
+              ? current.filter(item => item.id !== updated.id)
+              : current.map(item => (item.id === updated.id ? updated : item)),
+          )
+          setError(null)
+        })
+        .catch(cause => setError(errorMessage(cause)))
+    },
+    [resourceId, tab],
+  )
+
+  const handleDelete = useCallback(() => {
+    if (!resourceId || !deleteTarget) return
+    const id = deleteTarget.id
+    setDeleteTarget(null)
+    void deleteKnowledgeDocument(resourceId, id)
+      .then(() => {
+        setDocuments(current => current.filter(item => item.id !== id))
+        setError(null)
+      })
+      .catch(cause => setError(errorMessage(cause)))
+  }, [deleteTarget, resourceId])
+
+  return (
+    <div className="flex h-full min-w-0 flex-col">
+      <ChatHeader
+        title="知识库"
+        subtitle=""
+        reserveTrafficLights={IS_DESKTOP && sidebarCollapsed}
+        leading={
+          <PanelToggle
+            side="left"
+            collapsed={sidebarCollapsed}
+            onToggle={onToggleSidebar}
+          />
+        }
+      />
+      <main className="min-h-0 flex-1">
+        <DocumentList
+          documents={documents}
+          tab={tab}
+          query={query}
+          sort={sort}
+          loading={loading}
+          error={error}
+          onTabChange={setTab}
+          onQueryChange={setQuery}
+          onSortChange={setSort}
+          onToggleFavorite={handleToggleFavorite}
+          onDelete={setDeleteTarget}
+        />
+      </main>
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="删除文档？"
+        description={`确定删除“${deleteTarget?.title ?? ''}”吗？此操作无法撤销。`}
+        confirmLabel="确认删除"
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </div>
+  )
+}
