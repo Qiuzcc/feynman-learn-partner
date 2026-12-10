@@ -1,6 +1,3 @@
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
@@ -104,11 +101,13 @@ afterEach(async () => {
 function setup() {
   const memory = new FakeMemory()
   const { generator, releaseOutline } = createFakeGenerator()
-  const docsDir = mkdtempSync(join(tmpdir(), 'kd-svc-'))
   const workflow = createKnowledgeDocWorkflow({
     getMemory: async () => memory,
     generator,
-    docsDir,
+    saveDocument: async input => ({
+      documentId: input.runId,
+      savedAt: '2026-01-02T03:04:05.000Z',
+    }),
   })
   const storage = new LibSQLStore({
     id: `kd-svc-${randomUUID()}`,
@@ -117,18 +116,14 @@ function setup() {
   stores.push(storage)
   const mastra = new Mastra({ storage, workflows: { knowledgeDoc: workflow } })
   const registered = mastra.getWorkflow('knowledgeDoc')
-  const revealPath = vi.fn()
   const service = new KnowledgeDocService({
     getMemory: async () => memory,
     getWorkflow: () => registered,
-    revealPath,
   })
   return {
     memory,
     service,
-    docsDir,
     workflow: registered,
-    revealPath,
     releaseOutline,
   }
 }
@@ -287,7 +282,7 @@ describe('KnowledgeDocService', () => {
   })
 
   it('maps a saved run with result', async () => {
-    const { service, releaseOutline, docsDir } = setup()
+    const { service, releaseOutline } = setup()
     releaseOutline()
     const outlineRun = await startSuspendedOutline(service)
     await service.resume(RESOURCE_ID, outlineRun.runId, {
@@ -308,47 +303,22 @@ describe('KnowledgeDocService', () => {
     )
 
     expect(run.stage).toBe('saved')
-    expect(run.result).toEqual({
-      filePath: join(docsDir, '最终标题.md'),
-      fileName: '最终标题.md',
-    })
+    expect(run.result).toEqual({ documentId: outlineRun.runId })
   })
 
-  it('reveals the saved document in the file manager', async () => {
-    const { service, releaseOutline, docsDir, revealPath } = setup()
-    releaseOutline()
-    const outlineRun = await startSuspendedOutline(service)
-    await service.resume(RESOURCE_ID, outlineRun.runId, {
-      outline: '# 新标题\n## A',
-    })
-    await waitForRun(
-      service,
-      outlineRun.runId,
-      item => item.stage === 'document',
-    )
-    await service.resume(RESOURCE_ID, outlineRun.runId, {
-      document: '# 最终标题\n正文',
-    })
-    await waitForRun(
-      service,
-      outlineRun.runId,
-      item => item.status === 'success',
-    )
-
-    await service.reveal(RESOURCE_ID, outlineRun.runId)
-
-    expect(revealPath).toHaveBeenCalledWith(join(docsDir, '最终标题.md'))
-  })
-
-  it('rejects revealing a run that is not saved yet', async () => {
-    const { service, releaseOutline, revealPath } = setup()
+  it('maps a legacy file result to null', async () => {
+    const { service, workflow, releaseOutline } = setup()
     releaseOutline()
     const run = await startSuspendedOutline(service)
+    const state = await workflow.getWorkflowRunById(run.runId)
+    if (!state) throw new Error('Expected workflow state')
+    vi.spyOn(workflow, 'getWorkflowRunById').mockResolvedValue({
+      ...state,
+      status: 'success',
+      result: { filePath: '/tmp/旧文档.md', fileName: '旧文档.md' },
+    })
 
-    await expect(
-      service.reveal(RESOURCE_ID, run.runId),
-    ).rejects.toBeInstanceOf(KnowledgeDocConflictError)
-    expect(revealPath).not.toHaveBeenCalled()
+    expect((await service.get(RESOURCE_ID, run.runId)).result).toBeNull()
   })
 
   it('persists drafts per run and clears them on resume', async () => {

@@ -4,14 +4,14 @@ import { LibSQLStore } from '@mastra/libsql'
 import { createConversationRoutes } from '../server/conversation-routes'
 import { createContextRoutes } from '../server/context-routes'
 import { createKnowledgeDocRoutes } from '../server/knowledge-doc-routes'
-import { revealInFileManager } from '../server/file-reveal'
+import { createKnowledgeDocumentRoutes } from '../server/knowledge-document-routes'
+import { KnowledgeDocumentRepository } from '../server/knowledge-document-repository'
 import { createPersonalAssistant } from './agents/personal-assistant'
 import { createChatRoute } from './chat-route'
 import { resolveCorsOrigins } from './cors'
 import { createAgentMemory } from './memory'
 import { createModelFromEnvironment } from './model'
 import { resolveStorageUrl } from './storage-url'
-import { resolveKnowledgeDocsDir } from './workflows/knowledge-doc-file'
 import { createKnowledgeDocGenerator } from './workflows/knowledge-doc-generator'
 import { createKnowledgeDocWorkflow } from './workflows/knowledge-doc'
 
@@ -27,6 +27,8 @@ export const storage = new LibSQLStore({
   id: 'mastra-storage',
   url: storageUrl,
 })
+export const knowledgeDocumentRepository: KnowledgeDocumentRepository =
+  new KnowledgeDocumentRepository(storageUrl)
 export const agentMemory = createAgentMemory(storage, model)
 export const personalAssistant = createPersonalAssistant({
   memory: agentMemory,
@@ -42,7 +44,8 @@ const getMemory = async () => {
 export const knowledgeDocWorkflow = createKnowledgeDocWorkflow({
   getMemory,
   generator: createKnowledgeDocGenerator({ model }),
-  docsDir: resolveKnowledgeDocsDir(process.env.KNOWLEDGE_DOCS_DIR),
+  saveDocument: input =>
+    knowledgeDocumentRepository.saveGeneratedDocument(input),
 })
 
 export const mastra = new Mastra({
@@ -58,8 +61,8 @@ export const mastra = new Mastra({
       ...createKnowledgeDocRoutes({
         getMemory,
         getWorkflow: () => knowledgeDocWorkflow,
-        revealPath: revealInFileManager,
       }),
+      ...createKnowledgeDocumentRoutes(knowledgeDocumentRepository),
     ],
   },
 })
