@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { ChatHeader } from '@/components/chat/chat-header'
 import { PanelToggle } from '@/components/chat/panel-toggle'
@@ -40,6 +40,12 @@ export function KnowledgeRoute({
   const loading = loadedKey !== requestKey
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<KnowledgeDocumentSummary | null>(null)
+  const [reloadVersion, setReloadVersion] = useState(0)
+  const currentRequestKey = useRef(requestKey)
+
+  useLayoutEffect(() => {
+    currentRequestKey.current = requestKey
+  }, [requestKey])
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query), 250)
@@ -71,7 +77,7 @@ export function KnowledgeRoute({
     return () => {
       active = false
     }
-  }, [debouncedQuery, requestKey, resourceId, sort, tab])
+  }, [debouncedQuery, reloadVersion, requestKey, resourceId, sort, tab])
 
   const handleToggleFavorite = useCallback(
     (document: KnowledgeDocumentSummary) => {
@@ -82,16 +88,22 @@ export function KnowledgeRoute({
         !document.favorite,
       )
         .then(updated => {
+          if (currentRequestKey.current !== requestKey) return
           setDocuments(current =>
             tab === 'favorites' && !updated.favorite
               ? current.filter(item => item.id !== updated.id)
               : current.map(item => (item.id === updated.id ? updated : item)),
           )
           setError(null)
+          // A list started before this mutation may still be in flight. Reload
+          // to make the server's post-mutation state authoritative.
+          setReloadVersion(version => version + 1)
         })
-        .catch(cause => setError(errorMessage(cause)))
+        .catch(cause => {
+          if (currentRequestKey.current === requestKey) setError(errorMessage(cause))
+        })
     },
-    [resourceId, tab],
+    [requestKey, resourceId, tab],
   )
 
   const handleDelete = useCallback(() => {
@@ -100,11 +112,15 @@ export function KnowledgeRoute({
     setDeleteTarget(null)
     void deleteKnowledgeDocument(resourceId, id)
       .then(() => {
+        if (currentRequestKey.current !== requestKey) return
         setDocuments(current => current.filter(item => item.id !== id))
         setError(null)
+        setReloadVersion(version => version + 1)
       })
-      .catch(cause => setError(errorMessage(cause)))
-  }, [deleteTarget, resourceId])
+      .catch(cause => {
+        if (currentRequestKey.current === requestKey) setError(errorMessage(cause))
+      })
+  }, [deleteTarget, requestKey, resourceId])
 
   return (
     <div className="flex h-full min-w-0 flex-col">

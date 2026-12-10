@@ -12,10 +12,22 @@ const apiMocks = vi.hoisted(() => ({
   deleteKnowledgeDocument: vi.fn(),
 }))
 
+const conversationState = vi.hoisted(() => ({ resourceId: 'resource-1' }))
+
 vi.mock('@/lib/knowledge-base-api', () => apiMocks)
 vi.mock('./conversations-provider', () => ({
-  useConversations: () => ({ resourceId: 'resource-1' }),
+  useConversations: () => conversationState,
 }))
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
 
 const document: KnowledgeDocumentSummary = {
   id: 'doc-1',
@@ -37,6 +49,7 @@ function renderRoute(collapsed = false, onToggleSidebar = vi.fn()) {
 
 beforeEach(() => {
   vi.useRealTimers()
+  conversationState.resourceId = 'resource-1'
   for (const mock of Object.values(apiMocks)) mock.mockReset()
   apiMocks.listKnowledgeDocuments.mockResolvedValue([document])
   apiMocks.setKnowledgeDocumentFavorite.mockResolvedValue({ ...document, favorite: true })
@@ -104,6 +117,7 @@ describe('KnowledgeRoute', () => {
     const user = userEvent.setup()
     renderRoute()
     await screen.findByText('项目说明')
+    apiMocks.listKnowledgeDocuments.mockResolvedValue([{ ...document, favorite: true }])
 
     await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
     expect(await screen.findByRole('button', { name: '取消收藏 项目说明' })).toBeInTheDocument()
@@ -122,9 +136,99 @@ describe('KnowledgeRoute', () => {
     expect(screen.getByText('项目说明')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
+    apiMocks.listKnowledgeDocuments.mockResolvedValue([])
     await user.click(screen.getByRole('button', { name: '确认删除' }))
     await waitFor(() => expect(screen.queryByText('项目说明')).not.toBeInTheDocument())
     expect(apiMocks.deleteKnowledgeDocument).toHaveBeenCalledWith('resource-1', 'doc-1')
+  })
+
+  it('reloads after favoriting so an older in-flight list cannot restore stale data', async () => {
+    const user = userEvent.setup()
+    const olderList = deferred<KnowledgeDocumentSummary[]>()
+    const updated = { ...document, favorite: true }
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([document])
+      .mockReturnValueOnce(olderList.promise)
+      .mockResolvedValueOnce([updated])
+    renderRoute()
+    await screen.findByText('项目说明')
+    await user.selectOptions(screen.getByRole('combobox', { name: '排序方式' }), 'created')
+
+    await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
+    expect(await screen.findByRole('button', { name: '取消收藏 项目说明' })).toBeInTheDocument()
+    await act(async () => { olderList.resolve([document]) })
+    expect(screen.getByRole('button', { name: '取消收藏 项目说明' })).toBeInTheDocument()
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(3)
+  })
+
+  it('reloads after deleting so an older in-flight list cannot restore the deleted row', async () => {
+    const user = userEvent.setup()
+    const olderList = deferred<KnowledgeDocumentSummary[]>()
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([document])
+      .mockReturnValueOnce(olderList.promise)
+      .mockResolvedValueOnce([])
+    renderRoute()
+    await screen.findByText('项目说明')
+    await user.selectOptions(screen.getByRole('combobox', { name: '排序方式' }), 'created')
+
+    await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
+    await user.click(screen.getByRole('button', { name: '确认删除' }))
+    await waitFor(() => expect(screen.queryByText('项目说明')).not.toBeInTheDocument())
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(3)
+
+    await act(async () => { olderList.resolve([document]) })
+    expect(screen.queryByText('项目说明')).not.toBeInTheDocument()
+  })
+
+  it('ignores a favorite result after switching tabs', async () => {
+    const user = userEvent.setup()
+    const favorite = deferred<KnowledgeDocumentSummary>()
+    apiMocks.setKnowledgeDocumentFavorite.mockReturnValueOnce(favorite.promise)
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([document])
+      .mockResolvedValueOnce([document])
+    renderRoute()
+    await screen.findByText('项目说明')
+
+    await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
+    await user.click(screen.getByRole('tab', { name: '收藏' }))
+    await act(async () => { favorite.resolve({ ...document, favorite: true }) })
+
+    expect(screen.getByRole('button', { name: '收藏 项目说明' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '取消收藏 项目说明' })).not.toBeInTheDocument()
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(2)
+  })
+
+  it('ignores a favorite error after switching resources', async () => {
+    const user = userEvent.setup()
+    const favorite = deferred<KnowledgeDocumentSummary>()
+    const otherDocument = { ...document, id: 'doc-2', title: '其他资源文档' }
+    apiMocks.setKnowledgeDocumentFavorite.mockReturnValueOnce(favorite.promise)
+    const { rerender } = render(
+      <MemoryRouter>
+        <KnowledgeRoute sidebarCollapsed={false} onToggleSidebar={vi.fn()} />
+      </MemoryRouter>,
+    )
+    await screen.findByText('项目说明')
+
+    await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
+    conversationState.resourceId = 'resource-2'
+    apiMocks.listKnowledgeDocuments.mockResolvedValueOnce([otherDocument])
+    // Rerender with the provider's next resource, as navigation would.
+    rerender(
+      <MemoryRouter>
+        <KnowledgeRoute sidebarCollapsed={false} onToggleSidebar={vi.fn()} />
+      </MemoryRouter>,
+    )
+    await screen.findByText('其他资源文档')
+    const listCalls = apiMocks.listKnowledgeDocuments.mock.calls.length
+
+    await act(async () => { favorite.reject(new Error('旧资源收藏失败')) })
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('其他资源文档')).toBeInTheDocument()
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(listCalls)
   })
 
   it('ignores a late response for an older search', async () => {
