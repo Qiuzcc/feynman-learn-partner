@@ -72,6 +72,7 @@ export function useKnowledgeDocRun({
 
   const identityRef = useRef({ resourceId, threadId })
   const runningSinceRef = useRef<number | null>(null)
+  const runningRunIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     identityRef.current = { resourceId, threadId }
@@ -111,9 +112,15 @@ export function useKnowledgeDocRun({
   useEffect(() => {
     if (status !== 'running' || !runId) {
       runningSinceRef.current = null
+      runningRunIdRef.current = null
       return
     }
 
+    // 新 run（如 stale 重试）重置计时基线，避免沿用旧 run 的起始时间。
+    if (runningRunIdRef.current !== runId) {
+      runningRunIdRef.current = runId
+      runningSinceRef.current = Date.now()
+    }
     runningSinceRef.current ??= Date.now()
     let active = true
     const timer = setInterval(() => {
@@ -163,7 +170,9 @@ export function useKnowledgeDocRun({
       const next = await getKnowledgeDocRun(resourceId, created)
       if (isCurrent(resourceId, threadId)) {
         setState(current =>
-          current.key === identityKey ? { ...current, run: next } : current,
+          current.key === identityKey
+            ? { ...current, run: next, stale: false }
+            : current,
         )
       }
     } catch (cause) {

@@ -90,10 +90,14 @@ export function KnowledgeDocPanel({
 
   const handleConfirm = useCallback(() => {
     if (!stage) return
-    void runAction(() =>
-      resume(stage === 'outline' ? { outline: content } : { document: content }),
-    )
-  }, [stage, content, resume, runAction])
+    void runAction(async () => {
+      // 先 flush 草稿再 resume：resume 失败时最近编辑仍已落盘。
+      if (content) await saveDraft(content)
+      await resume(
+        stage === 'outline' ? { outline: content } : { document: content },
+      )
+    })
+  }, [stage, content, saveDraft, resume, runAction])
 
   const handleStart = useCallback(() => {
     void runAction(start)

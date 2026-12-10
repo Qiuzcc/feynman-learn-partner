@@ -197,6 +197,26 @@ describe('useKnowledgeDocRun', () => {
     expect(result.current.stale).toBe(false)
   })
 
+  it('resets staleness when a retry starts a new run', async () => {
+    const running = makeRun({ status: 'running', outline: null })
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([running])
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(running)
+
+    const { result } = renderUseRun()
+    await flush()
+    await act(() => vi.advanceTimersByTimeAsync(121_500))
+    expect(result.current.stale).toBe(true)
+
+    const retried = makeRun({ runId: 'run-2', status: 'running', outline: null })
+    apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-2' })
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(retried)
+    await act(() => result.current.start())
+    expect(result.current.stale).toBe(false)
+
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(result.current.stale).toBe(false)
+  })
+
   it('surfaces load errors', async () => {
     apiMocks.listKnowledgeDocRuns.mockRejectedValue(new Error('网络错误'))
 

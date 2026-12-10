@@ -83,6 +83,7 @@ export function ConversationWorkspace({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
+  const [knowledgeDocNonce, setKnowledgeDocNonce] = useState(0)
 
   const runtimeRef = useRef<AssistantRuntime | null>(null)
   const pendingRef = useRef(false)
@@ -327,6 +328,8 @@ export function ConversationWorkspace({
         (latest.status === 'running' || latest.status === 'suspended')
       if (!active) await startKnowledgeDocRun(resourceId, selectedId)
       setKnowledgeDocOpen(true)
+      // 面板已打开时强制重挂载，重新加载最新 run。
+      setKnowledgeDocNonce(current => current + 1)
     } catch (cause) {
       setError(errorMessage(cause))
     }
@@ -373,6 +376,7 @@ export function ConversationWorkspace({
       </main>
       {knowledgeDocOpen && selectedId && resourceId ? (
         <KnowledgeDocPanel
+          key={knowledgeDocNonce}
           resourceId={resourceId}
           threadId={selectedId}
           onClose={() => setKnowledgeDocOpen(false)}

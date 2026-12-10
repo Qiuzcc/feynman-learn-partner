@@ -187,6 +187,30 @@ describe('KnowledgeDocPanel', () => {
     )
   })
 
+  it('flushes the draft before resuming on confirm', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(
+      makeRun({ status: 'running', stage: 'document' }),
+    )
+    renderPanel()
+    await flush()
+
+    fireEvent.change(screen.getByTestId('md-editor'), {
+      target: { value: '# 新大纲' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '确认大纲并生成文档' }))
+    await flush()
+
+    expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
+      RESOURCE_ID,
+      'run-1',
+      '# 新大纲',
+    )
+    expect(
+      apiMocks.saveKnowledgeDocDraft.mock.invocationCallOrder[0],
+    ).toBeLessThan(apiMocks.resumeKnowledgeDocRun.mock.invocationCallOrder[0])
+  })
+
   it('saves the edited document from the document stage', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({

@@ -30,15 +30,25 @@ const kdMocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/knowledge-doc-api', () => kdMocks)
 
-vi.mock('./knowledge-doc-panel', () => ({
-  KnowledgeDocPanel: (props: { threadId: string; onClose: () => void }) => (
-    <div data-testid="knowledge-doc-panel" data-thread={props.threadId}>
-      <button type="button" onClick={props.onClose}>
-        Close panel
-      </button>
-    </div>
-  ),
-}))
+const panelMounts = vi.hoisted(() => ({ count: 0 }))
+
+vi.mock('./knowledge-doc-panel', async () => {
+  const { useEffect } = await import('react')
+  return {
+    KnowledgeDocPanel: (props: { threadId: string; onClose: () => void }) => {
+      useEffect(() => {
+        panelMounts.count += 1
+      }, [])
+      return (
+        <div data-testid="knowledge-doc-panel" data-thread={props.threadId}>
+          <button type="button" onClick={props.onClose}>
+            Close panel
+          </button>
+        </div>
+      )
+    },
+  }
+})
 
 const conversationA: Conversation = {
   id: 'thread-a',
@@ -516,6 +526,7 @@ describe('ConversationWorkspace knowledge doc panel', () => {
     kdMocks.startKnowledgeDocRun.mockReset()
     kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
     kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+    panelMounts.count = 0
   })
 
   async function openPanel() {
@@ -615,6 +626,23 @@ describe('ConversationWorkspace knowledge doc panel', () => {
       'data-thread',
       'thread-b',
     )
+  })
+
+  it('reloads the panel when the command starts a run while it is open', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    kdMocks.listKnowledgeDocRuns.mockResolvedValue([
+      { runId: 'run-1', status: 'success' },
+    ])
+    renderWorkspace()
+    await waitForThread('thread-a')
+
+    await openPanel()
+    expect(panelMounts.count).toBe(1)
+
+    await openPanel()
+    expect(kdMocks.startKnowledgeDocRun).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(panelMounts.count).toBe(2))
+    expect(screen.getByTestId('knowledge-doc-panel')).toBeInTheDocument()
   })
 
   it('surfaces command failures through the workspace alert', async () => {
