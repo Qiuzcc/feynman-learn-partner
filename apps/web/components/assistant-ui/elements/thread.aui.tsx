@@ -7,6 +7,7 @@ import {
 } from "@/components/assistant-ui/elements/attachment.aui";
 import { File, getFileHref } from "@/components/assistant-ui/elements/file";
 import { ThreadFollowupSuggestions } from "@/components/assistant-ui/elements/follow-up-suggestions.aui";
+import { KnowledgeDocSlashCommand } from "@/components/assistant-ui/elements/slash-command.aui";
 import { Image as MessageImage } from "@/components/assistant-ui/elements/image";
 import { MarkdownText } from "@/components/assistant-ui/elements/markdown-text";
 import {
@@ -170,6 +171,7 @@ const taskAwareGroupBy = (
 export type ThreadProps = {
   components?: ThreadComponents | undefined;
   autoFocus?: boolean | undefined;
+  onKnowledgeDocCommand?: (() => void) | undefined;
 };
 
 const EMPTY_COMPONENTS: ThreadComponents = {};
@@ -214,12 +216,17 @@ const ThreadHistorySkeleton: FC = () => (
 export const Thread: FC<ThreadProps> = ({
   components = EMPTY_COMPONENTS,
   autoFocus = true,
+  onKnowledgeDocCommand,
 }) => {
   const isEmpty = useAuiState(isNewChatView);
 
   return (
     <ThreadComponentsContext.Provider value={components}>
-      <ThreadRoot isEmpty={isEmpty} autoFocus={autoFocus} />
+      <ThreadRoot
+        isEmpty={isEmpty}
+        autoFocus={autoFocus}
+        onKnowledgeDocCommand={onKnowledgeDocCommand}
+      />
     </ThreadComponentsContext.Provider>
   );
 };
@@ -228,10 +235,11 @@ const Viewport = ThreadPrimitive.Viewport as ComponentType<
   ComponentProps<typeof ThreadPrimitive.Viewport> & { ref?: Ref<HTMLDivElement> }
 >;
 
-const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
-  isEmpty,
-  autoFocus,
-}) => {
+const ThreadRoot: FC<{
+  isEmpty: boolean;
+  autoFocus: boolean;
+  onKnowledgeDocCommand?: (() => void) | undefined;
+}> = ({ isEmpty, autoFocus, onKnowledgeDocCommand }) => {
   const { Welcome = ThreadWelcome } = useContext(ThreadComponentsContext);
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const paging = useHistoryPaging();
@@ -292,7 +300,10 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
           >
             <ThreadScrollToBottom />
             <ThreadFollowupSuggestions />
-            <Composer autoFocus={autoFocus} />
+            <Composer
+              autoFocus={autoFocus}
+              onKnowledgeDocCommand={onKnowledgeDocCommand}
+            />
             <AuiIf condition={(s) => isNewChatView(s) && s.composer.isEmpty}>
               <ThreadSuggestions />
             </AuiIf>
@@ -454,10 +465,17 @@ const ThreadSuggestionItem: FC = () => {
   );
 };
 
-const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
+const Composer: FC<{
+  autoFocus: boolean;
+  onKnowledgeDocCommand?: (() => void) | undefined;
+}> = ({ autoFocus, onKnowledgeDocCommand }) => {
   return (
     <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col">
-      <ComposerPrimitive.AttachmentDropzone render={<div data-slot="aui_composer-shell" className="border-foreground/10 focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]" />}><ComposerAttachments /><ComposerPrimitive.Input
+      <ComposerPrimitive.TriggerPopoverRoot>
+        {onKnowledgeDocCommand ? (
+          <KnowledgeDocSlashCommand onExecute={onKnowledgeDocCommand} />
+        ) : null}
+        <ComposerPrimitive.AttachmentDropzone render={<div data-slot="aui_composer-shell" className="border-foreground/10 focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]" />}><ComposerAttachments /><ComposerPrimitive.Input
                       placeholder="Send a message..."
                       className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
                       rows={1}
@@ -465,6 +483,7 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
                       enterKeyHint="send"
                       aria-label="Message input"
                     /><ComposerAction /></ComposerPrimitive.AttachmentDropzone>
+      </ComposerPrimitive.TriggerPopoverRoot>
     </ComposerPrimitive.Root>
   );
 };

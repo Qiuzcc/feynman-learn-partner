@@ -28,6 +28,7 @@ export type AssistantProps = {
   initialPage: HistoryPage
   onFinish?: NonNullable<ChatInit<UIMessage>['onFinish']>
   onRuntimeReady?: (runtime: AssistantRuntime) => void
+  onKnowledgeDocCommand?: () => void
 }
 
 const ContextUsageSlot: FC<{ resourceId: string; threadId: string }> = ({
@@ -45,10 +46,11 @@ const ContextUsageSlot: FC<{ resourceId: string; threadId: string }> = ({
   )
 }
 
-const ThreadWithContextUsage: FC<{ resourceId: string; threadId: string }> = ({
-  resourceId,
-  threadId,
-}) => {
+const ThreadWithContextUsage: FC<{
+  resourceId: string
+  threadId: string
+  onKnowledgeDocCommand?: () => void
+}> = ({ resourceId, threadId, onKnowledgeDocCommand }) => {
   // Keep this component type stable across runs: rebuilding it when `isRunning`
   // flips would remount the indicator and drop its open panel and in-flight
   // compaction state. The run subscription lives inside `ContextUsageSlot`.
@@ -61,7 +63,12 @@ const ThreadWithContextUsage: FC<{ resourceId: string; threadId: string }> = ({
     [resourceId, threadId],
   )
 
-  return <Thread components={components} />
+  return (
+    <Thread
+      components={components}
+      onKnowledgeDocCommand={onKnowledgeDocCommand}
+    />
+  )
 }
 
 export const Assistant = ({
@@ -71,6 +78,7 @@ export const Assistant = ({
   initialPage,
   onFinish,
   onRuntimeReady,
+  onKnowledgeDocCommand,
 }: AssistantProps) => {
   const transport = useMemo(
     () => createChatTransport({ resourceId, threadId }),
@@ -99,7 +107,11 @@ export const Assistant = ({
         initialPage={initialPage}
       >
         <div className="h-dvh min-w-0 flex-1">
-          <ThreadWithContextUsage resourceId={resourceId} threadId={threadId} />
+          <ThreadWithContextUsage
+            resourceId={resourceId}
+            threadId={threadId}
+            onKnowledgeDocCommand={onKnowledgeDocCommand}
+          />
         </div>
       </HistoryPagingProvider>
     </AssistantRuntimeProvider>

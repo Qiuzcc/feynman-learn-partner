@@ -1,0 +1,98 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { Assistant } from './assistant'
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: (options: { count: number }) => ({
+    getVirtualItems: () =>
+      Array.from({ length: options.count }, (_, index) => ({
+        index,
+        key: index,
+        start: index * 160,
+        size: 160,
+      })),
+    getTotalSize: () => options.count * 160,
+    measureElement: () => {},
+    scrollToIndex: () => {},
+    range: { startIndex: 0, endIndex: Math.max(options.count - 1, 0) },
+  }),
+}))
+
+const apiMocks = vi.hoisted(() => ({ getConversationMessages: vi.fn() }))
+
+vi.mock('@/lib/api', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  ...apiMocks,
+}))
+
+beforeEach(() => {
+  apiMocks.getConversationMessages.mockReset()
+  apiMocks.getConversationMessages.mockResolvedValue({
+    messages: [],
+    hasMore: false,
+    nextCursor: null,
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          usage: {
+            enabled: true,
+            messageTokens: 0,
+            messageThreshold: 6000,
+            observationTokens: 0,
+            observationThreshold: 40000,
+            isCompacting: false,
+            canCompact: false,
+            lastObservedAt: null,
+            generationCount: 0,
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    ),
+  )
+})
+
+function renderAssistant(onKnowledgeDocCommand?: () => void) {
+  return render(
+    <Assistant
+      resourceId="resource-a"
+      threadId="thread-a"
+      initialMessages={[]}
+      initialPage={{ hasMore: false, nextCursor: null }}
+      onKnowledgeDocCommand={onKnowledgeDocCommand}
+    />,
+  )
+}
+
+describe('Assistant slash command', () => {
+  it('executes the knowledge doc command and clears the trigger text', async () => {
+    const user = userEvent.setup()
+    const onKnowledgeDocCommand = vi.fn()
+    renderAssistant(onKnowledgeDocCommand)
+
+    const input = screen.getByLabelText('Message input')
+    await user.type(input, '/')
+
+    const item = await screen.findByText('生成知识文档')
+    await user.click(item)
+
+    expect(onKnowledgeDocCommand).toHaveBeenCalledTimes(1)
+    expect(input).toHaveValue('')
+  })
+
+  it('does not show the command popover for plain text', async () => {
+    const user = userEvent.setup()
+    renderAssistant(vi.fn())
+
+    const input = screen.getByLabelText('Message input')
+    await user.type(input, '你好')
+
+    expect(screen.queryByText('生成知识文档')).not.toBeInTheDocument()
+    expect(input).toHaveValue('你好')
+  })
+})
