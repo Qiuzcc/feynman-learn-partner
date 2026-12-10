@@ -64,10 +64,12 @@ function fetchLines(
 export function buildTranscript(messages: UIMessage[]): {
   transcript: string
   sources: DocSource[]
+  messageCount: number
 } {
   const blocks: string[] = []
   const sources: DocSource[] = []
   const seenUrls = new Set<string>()
+  let messageCount = 0
 
   const addSources = (items: DocSource[]) => {
     for (const item of items) {
@@ -80,7 +82,7 @@ export function buildTranscript(messages: UIMessage[]): {
   for (const message of messages) {
     const lines: string[] = []
     const text = textOf(message.parts)
-    if (text) {
+    if (text.trim()) {
       lines.push(
         message.role === 'user' ? `**用户**：${text}` : `**助手**：${text}`,
       )
@@ -110,10 +112,13 @@ export function buildTranscript(messages: UIMessage[]): {
       }
     }
 
-    if (lines.length > 0) blocks.push(lines.join('\n'))
+    if (lines.length > 0) {
+      blocks.push(lines.join('\n'))
+      messageCount += 1
+    }
   }
 
-  return { transcript: blocks.join('\n'), sources }
+  return { transcript: blocks.join('\n'), sources, messageCount }
 }
 
 export function firstHeadingTitle(markdown: string): string | null {
