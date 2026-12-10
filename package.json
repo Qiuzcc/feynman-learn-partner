@@ -6,10 +6,12 @@
     "dev": "dotenv -e .env -- pnpm --parallel --filter agent --filter web dev",
     "dev:agent": "dotenv -e .env -- pnpm --filter agent dev",
     "dev:web": "dotenv -e .env -- pnpm --filter web dev",
-    "test": "pnpm --filter agent test && pnpm --filter web test",
+    "dev:desktop": "dotenv -e .env -- concurrently -k -n agent,web,shell -c blue,green,magenta \"pnpm --filter agent dev\" \"pnpm --filter web dev\" \"wait-on tcp:127.0.0.1:3000 tcp:127.0.0.1:4111 && pnpm --filter desktop dev\"",
+    "package:desktop": "pnpm --filter desktop package",
+    "test": "pnpm --filter agent test && pnpm --filter web test && pnpm --filter desktop test",
     "test:agent": "pnpm --filter agent test",
     "test:web": "pnpm --filter web test",
-    "typecheck": "pnpm --filter agent typecheck && pnpm --filter web typecheck",
+    "typecheck": "pnpm --filter agent typecheck && pnpm --filter web typecheck && pnpm --filter desktop typecheck",
     "typecheck:agent": "pnpm --filter agent typecheck",
     "typecheck:web": "pnpm --filter web typecheck",
     "build": "pnpm --filter agent build && pnpm --filter web build",
@@ -17,7 +19,9 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "concurrently": "^10.1.0",
     "dotenv-cli": "latest",
-    "prettier": "3.10.2"
+    "prettier": "3.10.2",
+    "wait-on": "^9.5.1"
   }
 }
