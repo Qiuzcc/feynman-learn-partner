@@ -14,7 +14,15 @@ const documentIdSchema = z.string().trim().min(1, 'documentId is required').max(
 const listQuerySchema = z.object({
   resourceId: resourceIdSchema,
   tab: z.enum(['recent', 'favorites']).optional().default('recent'),
-  q: z.string().trim().max(100, 'Query must contain at most 100 characters').optional().default(''),
+  q: z
+    .string()
+    .trim()
+    .refine(
+      value => Array.from(value).length <= 100,
+      'Query must contain at most 100 characters',
+    )
+    .optional()
+    .default(''),
   sort: z.enum(['recent', 'created']).optional().default('recent'),
 })
 const visitBodySchema = z.object({ resourceId: resourceIdSchema })

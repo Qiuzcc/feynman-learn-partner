@@ -99,6 +99,7 @@ describe('knowledge document routes', () => {
     `/knowledge-docs?resourceId=${RESOURCE_ID}&tab=all`,
     `/knowledge-docs?resourceId=${RESOURCE_ID}&sort=updated`,
     `/knowledge-docs?resourceId=${RESOURCE_ID}&q=${'x'.repeat(101)}`,
+    `/knowledge-docs?resourceId=${RESOURCE_ID}&q=${encodeURIComponent('😀'.repeat(101))}`,
     `/knowledge-docs?resourceId=${RESOURCE_ID}&tab=`,
     `/knowledge-docs?resourceId=${RESOURCE_ID}&sort=`,
     '/knowledge-docs?resourceId=',
