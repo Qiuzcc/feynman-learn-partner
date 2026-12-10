@@ -6,6 +6,7 @@ import {
   getKnowledgeDocRun,
   listKnowledgeDocRuns,
   resumeKnowledgeDocRun,
+  revealKnowledgeDocRun,
   saveKnowledgeDocDraft,
   startKnowledgeDocRun,
   type KnowledgeDocResumePayload,
@@ -24,12 +25,15 @@ export type UseKnowledgeDocRunOptions = {
 
 export type UseKnowledgeDocRunResult = {
   run: KnowledgeDocRun | null
+  runs: KnowledgeDocRun[]
   loading: boolean
   error: string | null
   stale: boolean
   start: () => Promise<void>
+  reload: () => Promise<KnowledgeDocRun[] | null>
   resume: (payload: KnowledgeDocResumePayload) => Promise<void>
   saveDraft: (content: string) => Promise<void>
+  reveal: (runId: string) => Promise<void>
 }
 
 function errorMessage(error: unknown): string {
@@ -38,7 +42,7 @@ function errorMessage(error: unknown): string {
 
 type RunState = {
   key: string
-  run: KnowledgeDocRun | null
+  runs: KnowledgeDocRun[]
   loading: boolean
   error: string | null
   stale: boolean
@@ -53,7 +57,7 @@ export function useKnowledgeDocRun({
   const identityKey = `${resourceId}:${threadId}`
   const [state, setState] = useState<RunState>({
     key: identityKey,
-    run: null,
+    runs: [],
     loading: true,
     error: null,
     stale: false,
@@ -63,7 +67,7 @@ export function useKnowledgeDocRun({
   if (state.key !== identityKey) {
     setState({
       key: identityKey,
-      run: null,
+      runs: [],
       loading: true,
       error: null,
       stale: false,
@@ -89,7 +93,7 @@ export function useKnowledgeDocRun({
       .then(runs => {
         apply(current => ({
           ...current,
-          run: runs[0] ?? null,
+          runs,
           loading: false,
         }))
       })
@@ -106,8 +110,8 @@ export function useKnowledgeDocRun({
     }
   }, [resourceId, threadId, identityKey])
 
-  const runId = state.run?.runId
-  const status = state.run?.status
+  const runId = state.runs[0]?.runId
+  const status = state.runs[0]?.status
 
   useEffect(() => {
     if (status !== 'running' || !runId) {
@@ -127,18 +131,22 @@ export function useKnowledgeDocRun({
       getKnowledgeDocRun(resourceId, runId)
         .then(next => {
           if (!active) return
-          setState(current =>
-            current.key === identityKey
-              ? {
-                  ...current,
-                  run: next,
-                  stale:
-                    next.status === 'running' &&
-                    Date.now() - (runningSinceRef.current ?? Date.now()) >
-                      staleAfterMs,
-                }
-              : current,
-          )
+          setState(current => {
+            if (current.key !== identityKey) return current
+            const runs = current.runs.some(item => item.runId === next.runId)
+              ? current.runs.map(item =>
+                  item.runId === next.runId ? next : item,
+                )
+              : [next, ...current.runs]
+            return {
+              ...current,
+              runs,
+              stale:
+                next.status === 'running' &&
+                Date.now() - (runningSinceRef.current ?? Date.now()) >
+                  staleAfterMs,
+            }
+          })
         })
         .catch(cause => {
           if (!active) return
@@ -182,7 +190,14 @@ export function useKnowledgeDocRun({
       if (isCurrent(resourceId, threadId)) {
         setState(current =>
           current.key === identityKey
-            ? { ...current, run: next, stale: false }
+            ? {
+                ...current,
+                runs: [
+                  next,
+                  ...current.runs.filter(item => item.runId !== next.runId),
+                ],
+                stale: false,
+              }
             : current,
         )
       }
@@ -206,7 +221,16 @@ export function useKnowledgeDocRun({
         const next = await getKnowledgeDocRun(resourceId, runId)
         if (isCurrent(resourceId, threadId)) {
           setState(current =>
-            current.key === identityKey ? { ...current, run: next } : current,
+            current.key === identityKey
+              ? {
+                  ...current,
+                  runs: current.runs.some(item => item.runId === next.runId)
+                    ? current.runs.map(item =>
+                        item.runId === next.runId ? next : item,
+                      )
+                    : [next, ...current.runs],
+                }
+              : current,
           )
         }
       } catch (cause) {
@@ -240,13 +264,59 @@ export function useKnowledgeDocRun({
     [resourceId, threadId, identityKey, runId, isCurrent],
   )
 
+  const reveal = useCallback(
+    async (targetRunId: string) => {
+      setState(current => ({ ...current, error: null }))
+      try {
+        await revealKnowledgeDocRun(resourceId, targetRunId)
+      } catch (cause) {
+        if (isCurrent(resourceId, threadId)) {
+          setState(current =>
+            current.key === identityKey
+              ? { ...current, error: errorMessage(cause) }
+              : current,
+          )
+        }
+      }
+    },
+    [resourceId, threadId, identityKey, isCurrent],
+  )
+
+  const reload = useCallback(async () => {
+    setState(current => ({ ...current, error: null }))
+    try {
+      const runs = await listKnowledgeDocRuns(resourceId, threadId)
+      if (isCurrent(resourceId, threadId)) {
+        setState(current =>
+          current.key === identityKey
+            ? { ...current, runs, loading: false }
+            : current,
+        )
+      }
+      return runs
+    } catch (cause) {
+      if (isCurrent(resourceId, threadId)) {
+        setState(current =>
+          current.key === identityKey
+            ? { ...current, error: errorMessage(cause) }
+            : current,
+        )
+      }
+      // null 表示刷新失败；调用方不能把它当成“没有 run”。
+      return null
+    }
+  }, [resourceId, threadId, identityKey, isCurrent])
+
   return {
-    run: state.run,
+    run: state.runs[0] ?? null,
+    runs: state.runs,
     loading: state.loading,
     error: state.error,
-    stale: state.stale && state.run?.status === 'running',
+    stale: state.stale && state.runs[0]?.status === 'running',
     start,
+    reload,
     resume,
     saveDraft,
+    reveal,
   }
 }

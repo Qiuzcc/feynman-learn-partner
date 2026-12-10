@@ -1,5 +1,19 @@
 import { request } from './api'
 
+export type KnowledgeDocStepStatus =
+  'pending' | 'running' | 'waiting_user' | 'done' | 'failed'
+
+export type KnowledgeDocStep = {
+  id:
+    | 'extract-history'
+    | 'generate-outline'
+    | 'review-outline'
+    | 'generate-document'
+    | 'review-document'
+    | 'save-document'
+  status: KnowledgeDocStepStatus
+}
+
 export type KnowledgeDocRun = {
   runId: string
   threadId: string
@@ -11,6 +25,11 @@ export type KnowledgeDocRun = {
   draft: string | null
   result: { filePath: string; fileName: string } | null
   error: string | null
+  anchorMessageId: string | null
+  // false 表示该 run 早于锚点方案创建（payload 中没有 anchor 字段），对话区不应渲染。
+  hasAnchor: boolean
+  steps: KnowledgeDocStep[]
+  stats: { messageCount: number | null; sourceCount: number }
 }
 
 export type KnowledgeDocResumePayload = {
@@ -68,6 +87,21 @@ export async function resumeKnowledgeDocRun(
     {
       method: 'POST',
       body: JSON.stringify({ resourceId, ...payload }),
+    },
+    fetchImpl,
+  )
+}
+
+export async function revealKnowledgeDocRun(
+  resourceId: string,
+  runId: string,
+  fetchImpl?: typeof fetch,
+): Promise<void> {
+  await request<void>(
+    `/knowledge-docs/runs/${encodeURIComponent(runId)}/reveal`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ resourceId }),
     },
     fetchImpl,
   )

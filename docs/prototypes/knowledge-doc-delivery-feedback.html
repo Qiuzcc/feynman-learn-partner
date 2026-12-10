@@ -1,0 +1,1494 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>原型演示 · 知识文档工作流交付反馈</title>
+    <style>
+      :root {
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.145 0 0);
+        --muted: oklch(0.97 0 0);
+        --muted-foreground: oklch(0.556 0 0);
+        --border: oklch(0.922 0 0);
+        --accent: oklch(0.97 0 0);
+        --destructive: oklch(0.577 0.245 27.325);
+        --sidebar: oklch(0.985 0 0);
+        --ring: oklch(0.708 0 0);
+        --radius: 0.625rem;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+          'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+      }
+      .dark {
+        --background: oklch(0.145 0 0);
+        --foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --border: oklch(1 0 0 / 12%);
+        --accent: oklch(0.269 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --sidebar: oklch(0.185 0 0);
+        --ring: oklch(0.556 0 0);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        font-family: var(--font-sans);
+        background: #ececea;
+        color: #1a1a1a;
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+      }
+      /* ---------- prototype chrome ---------- */
+      .chrome {
+        background: #141414;
+        color: #f5f5f5;
+        padding: 10px 16px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        position: sticky;
+        top: 0;
+        z-index: 50;
+      }
+      .chrome-title {
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        color: #a3a3a3;
+        white-space: nowrap;
+      }
+      .chrome-title strong {
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0;
+      }
+      .states {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .state-btn {
+        appearance: none;
+        border: 1px solid #333;
+        background: #1d1d1d;
+        color: #cfcfcf;
+        font: inherit;
+        font-size: 12px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition:
+          background 0.12s,
+          color 0.12s,
+          border-color 0.12s;
+      }
+      .state-btn:hover {
+        background: #262626;
+      }
+      .state-btn[aria-pressed='true'] {
+        background: #fff;
+        color: #111;
+        border-color: #fff;
+        font-weight: 600;
+      }
+      .chrome-tools {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 12px;
+        color: #cfcfcf;
+      }
+      .tool-btn {
+        appearance: none;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        background: #1d1d1d;
+        color: #e5e5e5;
+        border: 1px solid #333;
+        border-radius: 6px;
+        padding: 5px 10px;
+      }
+      .tool-btn:hover {
+        background: #262626;
+      }
+      .tool-btn.primary {
+        background: #fff;
+        color: #111;
+        border-color: #fff;
+        font-weight: 600;
+      }
+      .toggle {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      /* ---------- app canvas ---------- */
+      .canvas-wrap {
+        padding: 22px;
+        overflow: auto;
+        flex: 1;
+      }
+      .canvas {
+        display: flex;
+        height: min(860px, calc(100vh - 150px));
+        min-height: 640px;
+        min-width: 1080px;
+        background: var(--background);
+        color: var(--foreground);
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow:
+          0 18px 50px rgba(0, 0, 0, 0.1),
+          0 2px 6px rgba(0, 0, 0, 0.05);
+        transition:
+          background 0.2s,
+          color 0.2s;
+      }
+
+      /* sidebar */
+      .sidebar {
+        width: 232px;
+        flex: 0 0 232px;
+        background: var(--sidebar);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+      }
+      .sidebar-head {
+        height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 12px;
+      }
+      .brand {
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--muted-foreground);
+      }
+      .new-btn {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        display: grid;
+        place-items: center;
+        color: var(--muted-foreground);
+        font-size: 14px;
+      }
+      .thread-item {
+        margin: 2px 8px;
+        padding: 7px 9px;
+        border-radius: 7px;
+        font-size: 13px;
+        color: var(--muted-foreground);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .thread-item.active {
+        background: var(--accent);
+        color: var(--foreground);
+        font-weight: 500;
+      }
+      .sidebar-foot {
+        margin-top: auto;
+        padding: 10px 12px;
+        font-size: 11px;
+        color: var(--muted-foreground);
+        border-top: 1px solid var(--border);
+      }
+
+      /* chat column */
+      .chat {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .chat-head {
+        height: 48px;
+        flex: 0 0 48px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 14px;
+      }
+      .chat-head h1 {
+        font-size: 13px;
+        font-weight: 600;
+        margin: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .head-toggle {
+        margin-left: auto;
+        display: flex;
+        gap: 4px;
+      }
+      .icon-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        border: 1px solid transparent;
+        display: grid;
+        place-items: center;
+        color: var(--muted-foreground);
+        cursor: pointer;
+        background: none;
+      }
+      .icon-btn:hover {
+        background: var(--accent);
+      }
+
+      .chat-scroll {
+        flex: 1;
+        overflow-y: auto;
+        padding: 18px 16px 8px;
+      }
+      .messages {
+        max-width: 44rem;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .msg-user {
+        align-self: flex-end;
+        max-width: 82%;
+        background: var(--muted);
+        border-radius: 16px;
+        padding: 8px 14px;
+        font-size: 14px;
+        line-height: 1.55;
+      }
+      .msg-user.cmd {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--foreground);
+      }
+      .cmd-slash {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        color: var(--muted-foreground);
+      }
+      .cmd-badge {
+        font-size: 10px;
+        line-height: 1;
+        padding: 3px 5px;
+        border-radius: 4px;
+        border: 1px solid var(--border);
+        color: var(--muted-foreground);
+        letter-spacing: 0.02em;
+      }
+      .msg-ai {
+        font-size: 14px;
+        line-height: 1.7;
+        color: var(--foreground);
+      }
+      .msg-ai p {
+        margin: 0 0 8px;
+      }
+      .msg-ai ul {
+        margin: 0;
+        padding-left: 18px;
+        color: var(--muted-foreground);
+      }
+      .msg-ai li {
+        margin: 3px 0;
+      }
+
+      /* ---------------- delivery card ---------------- */
+      .card {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--background);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        padding: 13px 14px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        animation: card-in 0.18s ease-out;
+      }
+      @keyframes card-in {
+        from {
+          opacity: 0;
+          transform: translateY(3px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .card-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 22px;
+      }
+      .card-mark {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        flex: 0 0 22px;
+        border: 1px solid var(--border);
+        background: var(--muted);
+        display: grid;
+        place-items: center;
+        color: var(--foreground);
+      }
+      .card-mark.success {
+        background: var(--foreground);
+        color: var(--background);
+        border-color: var(--foreground);
+      }
+      .card-mark.failed {
+        background: color-mix(in oklab, var(--destructive) 12%, transparent);
+        color: var(--destructive);
+        border-color: color-mix(in oklab, var(--destructive) 35%, transparent);
+      }
+      .card-title {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      .card-sep {
+        color: var(--border);
+      }
+      .card-count {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--muted-foreground);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .pill {
+        margin-left: auto;
+        flex: 0 0 auto;
+        font-size: 11px;
+        line-height: 1;
+        padding: 5px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        color: var(--muted-foreground);
+        background: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+      .pill.primary {
+        background: var(--foreground);
+        color: var(--background);
+        border-color: var(--foreground);
+        font-weight: 600;
+      }
+      .pill.danger {
+        background: color-mix(in oklab, var(--destructive) 10%, transparent);
+        color: var(--destructive);
+        border-color: color-mix(in oklab, var(--destructive) 35%, transparent);
+      }
+      .pill .dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 999px;
+        background: currentColor;
+      }
+      .pill.running .dot {
+        animation: pulse-dot 1.2s ease-in-out infinite;
+      }
+      @keyframes pulse-dot {
+        0%,
+        100% {
+          opacity: 0.25;
+          transform: scale(0.8);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.15);
+        }
+      }
+
+      /* stepper */
+      .stepper {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        margin-top: 12px;
+      }
+      .step {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .step::after {
+        content: '';
+        position: absolute;
+        top: 9px;
+        left: 50%;
+        width: 100%;
+        height: 1px;
+        background: var(--border);
+      }
+      .step:last-child::after {
+        display: none;
+      }
+      .step.done::after {
+        background: color-mix(in oklab, var(--foreground) 45%, var(--border));
+      }
+      .step-dot {
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        position: relative;
+        z-index: 1;
+        border: 1px solid var(--border);
+        background: var(--background);
+        display: grid;
+        place-items: center;
+        color: var(--muted-foreground);
+      }
+      .step.done .step-dot {
+        background: var(--foreground);
+        border-color: var(--foreground);
+        color: var(--background);
+      }
+      .step.running .step-dot {
+        border-color: var(--foreground);
+      }
+      .step.running .step-dot::before {
+        content: '';
+        position: absolute;
+        inset: 3px;
+        border-radius: 999px;
+        border: 1.5px solid transparent;
+        border-top-color: var(--foreground);
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .step.waiting .step-dot {
+        border-color: var(--foreground);
+      }
+      .step.waiting .step-dot::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--foreground);
+        position: absolute;
+        animation: pulse-dot 1.4s ease-in-out infinite;
+      }
+      .step.waiting .step-dot::after {
+        content: '';
+        position: absolute;
+        inset: -5px;
+        border-radius: 999px;
+        border: 1px solid
+          color-mix(in oklab, var(--foreground) 25%, transparent);
+        animation: halo 1.4s ease-out infinite;
+      }
+      @keyframes halo {
+        0% {
+          opacity: 0.8;
+          transform: scale(0.75);
+        }
+        100% {
+          opacity: 0;
+          transform: scale(1.25);
+        }
+      }
+      .step.failed .step-dot {
+        border-color: var(--destructive);
+        color: var(--destructive);
+        background: color-mix(
+          in oklab,
+          var(--destructive) 10%,
+          var(--background)
+        );
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .step-label {
+        font-size: 10px;
+        line-height: 1.15;
+        color: var(--muted-foreground);
+        white-space: nowrap;
+        letter-spacing: 0;
+      }
+      .step.active .step-label {
+        color: var(--foreground);
+        font-weight: 600;
+      }
+      .step.failed .step-label {
+        color: var(--destructive);
+      }
+
+      .card-desc {
+        margin-top: 12px;
+        font-size: 13px;
+        line-height: 1.65;
+        color: var(--muted-foreground);
+      }
+      .card-desc strong {
+        color: var(--foreground);
+        font-weight: 600;
+      }
+      .card-desc.error {
+        color: var(--destructive);
+      }
+
+      .preview {
+        margin-top: 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: color-mix(in oklab, var(--muted) 42%, transparent);
+        padding: 9px 11px;
+      }
+      .preview-label {
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        color: var(--muted-foreground);
+        margin-bottom: 6px;
+      }
+      .preview ol {
+        margin: 0;
+        padding-left: 16px;
+        font-size: 12px;
+        line-height: 1.75;
+        color: var(--foreground);
+      }
+      .preview {
+        position: relative;
+      }
+      .preview p {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.7;
+        color: var(--muted-foreground);
+      }
+      .preview p b {
+        color: var(--foreground);
+        font-weight: 600;
+        display: block;
+        margin-bottom: 2px;
+      }
+      .preview.clipped {
+        max-height: 96px;
+        overflow: hidden;
+      }
+      .preview.clipped::after {
+        content: '';
+        position: absolute;
+        left: 1px;
+        right: 1px;
+        bottom: 1px;
+        height: 30px;
+        background: linear-gradient(
+          to bottom,
+          transparent,
+          color-mix(in oklab, var(--muted) 75%, var(--background))
+        );
+        border-radius: 0 0 8px 8px;
+        pointer-events: none;
+      }
+      .preview-toggle {
+        appearance: none;
+        background: none;
+        border: none;
+        padding: 0;
+        margin-top: 6px;
+        font: inherit;
+        font-size: 11px;
+        color: var(--muted-foreground);
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        align-self: flex-start;
+      }
+      .preview-toggle:hover {
+        color: var(--foreground);
+      }
+      .ro-tag {
+        font-size: 10px;
+        line-height: 1;
+        color: var(--muted-foreground);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 2px 4px;
+      }
+      .clamp1 {
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .clamp2 {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .card-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .card-actions .hint {
+        margin-right: auto;
+        font-size: 11px;
+        color: var(--muted-foreground);
+      }
+      .btn {
+        appearance: none;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1;
+        height: 28px;
+        padding: 0 11px;
+        border-radius: 7px;
+        cursor: pointer;
+        border: 1px solid transparent;
+        background: none;
+        color: var(--muted-foreground);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+        transition:
+          background 0.12s,
+          color 0.12s,
+          border-color 0.12s;
+      }
+      .btn:hover {
+        background: var(--accent);
+        color: var(--foreground);
+      }
+      .btn.primary {
+        background: var(--foreground);
+        color: var(--background);
+      }
+      .btn.primary:hover {
+        opacity: 0.88;
+        background: var(--foreground);
+      }
+      .btn.outline {
+        border-color: var(--border);
+        color: var(--foreground);
+      }
+      .btn.outline:hover {
+        background: var(--muted);
+      }
+      .btn.danger {
+        color: var(--destructive);
+      }
+      .btn.small {
+        height: 26px;
+        padding: 0 9px;
+        font-size: 11px;
+      }
+      .btn svg {
+        width: 13px;
+        height: 13px;
+      }
+
+      /* success variant */
+      .deliver-title {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .deliver-meta {
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--muted-foreground);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 8px;
+        align-items: center;
+      }
+      .deliver-meta .sep {
+        color: var(--border);
+      }
+      .path-chip {
+        margin-top: 9px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--muted-foreground);
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        padding: 6px 9px;
+        background: color-mix(in oklab, var(--muted) 40%, transparent);
+        overflow: hidden;
+      }
+      .path-chip span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .path-chip button {
+        margin-left: auto;
+        appearance: none;
+        font: inherit;
+        font-size: 11px;
+        cursor: pointer;
+        background: none;
+        border: none;
+        color: var(--foreground);
+        padding: 0 2px;
+        white-space: nowrap;
+      }
+
+      /* composer */
+      .composer-wrap {
+        max-width: 44rem;
+        margin: 0 auto;
+        width: 100%;
+        padding: 6px 0 14px;
+      }
+      .composer {
+        border: 1px solid
+          color-mix(in oklab, var(--foreground) 12%, transparent);
+        border-radius: 16px;
+        background: color-mix(in oklab, var(--muted) 30%, var(--background));
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .composer-input {
+        font-size: 14px;
+        color: var(--muted-foreground);
+        padding: 3px 10px;
+        min-height: 22px;
+      }
+      .composer-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .composer-send {
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        background: var(--foreground);
+        color: var(--background);
+        display: grid;
+        place-items: center;
+        margin-left: auto;
+      }
+      .attach {
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        display: grid;
+        place-items: center;
+        color: var(--muted-foreground);
+      }
+
+      /* doc panel */
+      .doc-panel {
+        width: 400px;
+        flex: 0 0 400px;
+        border-left: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        background: var(--background);
+      }
+      .doc-panel[hidden] {
+        display: none;
+      }
+      .doc-head {
+        height: 48px;
+        flex: 0 0 48px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 14px;
+      }
+      .doc-head h2 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .doc-badge {
+        font-size: 11px;
+        padding: 3px 7px;
+        border-radius: 999px;
+        background: var(--muted);
+        color: var(--muted-foreground);
+      }
+      .doc-head .icon-btn {
+        margin-left: auto;
+      }
+      .doc-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px 18px;
+        font-size: 13px;
+        line-height: 1.8;
+      }
+      .doc-body h3 {
+        font-size: 16px;
+        margin: 0 0 10px;
+      }
+      .doc-body h4 {
+        font-size: 13px;
+        margin: 16px 0 6px;
+      }
+      .doc-body p {
+        margin: 0 0 8px;
+        color: var(--muted-foreground);
+      }
+      .doc-body ul {
+        margin: 0 0 8px;
+        padding-left: 18px;
+        color: var(--muted-foreground);
+      }
+      .doc-busy {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        color: var(--muted-foreground);
+        font-size: 13px;
+      }
+      .doc-busy .spinner {
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        border: 2px solid var(--border);
+        border-top-color: var(--foreground);
+        animation: spin 0.9s linear infinite;
+      }
+      .doc-foot {
+        border-top: 1px solid var(--border);
+        padding: 10px 14px;
+        display: flex;
+        justify-content: flex-end;
+      }
+      .doc-empty {
+        color: var(--muted-foreground);
+        font-size: 13px;
+        text-align: center;
+        margin-top: 60px;
+      }
+
+      /* legend */
+      .legend {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        font-size: 12px;
+        line-height: 1.8;
+        color: #555;
+      }
+      .legend b {
+        color: #111;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="chrome">
+      <div class="chrome-title">
+        <strong>原型演示</strong> · 知识文档工作流 · 对话区交付反馈
+      </div>
+      <div class="states" id="states"></div>
+      <div class="chrome-tools">
+        <label class="toggle"
+          ><input type="checkbox" id="panelToggle" checked /> 右侧面板</label
+        >
+        <label class="toggle"
+          ><input type="checkbox" id="darkToggle" /> 暗色</label
+        >
+        <button class="tool-btn primary" id="playBtn">播放流程</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <div class="canvas" id="app">
+        <aside class="sidebar">
+          <div class="sidebar-head">
+            <span class="brand">我的助手</span>
+            <span class="new-btn">+</span>
+          </div>
+          <div class="thread-item">今天</div>
+          <div class="thread-item active">Mastra 工作流设计讨论</div>
+          <div class="thread-item">周报草稿整理</div>
+          <div class="thread-item">Electron 打包问题</div>
+          <div class="sidebar-foot">个人助手 · 本地运行</div>
+        </aside>
+
+        <main class="chat">
+          <header class="chat-head">
+            <h1>Mastra 工作流设计讨论</h1>
+            <div class="head-toggle">
+              <button class="icon-btn" title="侧边栏">◧</button>
+              <button class="icon-btn" id="headPanelBtn" title="知识文档面板">
+                ▤
+              </button>
+            </div>
+          </header>
+
+          <div class="chat-scroll" id="chatScroll">
+            <div class="messages" id="messages"></div>
+          </div>
+
+          <footer class="composer-wrap">
+            <div class="composer">
+              <div class="composer-input">Send a message...</div>
+              <div class="composer-actions">
+                <span class="attach">＋</span>
+                <span class="composer-send">↑</span>
+              </div>
+            </div>
+          </footer>
+        </main>
+
+        <aside class="doc-panel" id="docPanel">
+          <div class="doc-head">
+            <h2>知识文档</h2>
+            <span class="doc-badge" id="docBadge">大纲</span>
+            <button class="icon-btn">关闭</button>
+          </div>
+          <div class="doc-body" id="docBody"></div>
+          <div class="doc-foot" id="docFoot"></div>
+        </aside>
+      </div>
+    </div>
+
+    <div class="legend">
+      <b>看点：</b>1)
+      斜杠命令以一条用户消息呈现，卡片作为下一条“消息”占位，并锚定在触发时的最后一条消息之后——后续继续对话，卡片就留在历史位置；2)
+      六步时间线常驻，等待态高亮并直接给出主操作；3)
+      生成中的说明文案带上下文（消息数、引用数）；4)
+      交付预览默认展开，超出高度截断，可展开，编辑仍以右侧为主；5)
+      已交付卡片作为只读历史记录保留。<br />
+      <b>交互：</b
+      >「历史位置」演示后续对话后卡片仍在原位；「新会话触发」演示没有历史消息时的位置；点击卡片主按钮推进状态；「播放流程」自动走一遍；「右侧面板」演示与编辑器配合；「暗色」验证主题一致性。此页面为一次性原型，未接入真实代码。
+    </div>
+
+    <script>
+      const STEPS = [
+        '提取会话',
+        '生成大纲',
+        '确认大纲',
+        '生成正文',
+        '确认正文',
+        '保存文档',
+      ]
+
+      const icons = {
+        doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
+        check:
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="10" height="10"><path d="M20 6 9 17l-5-5"/></svg>',
+        checkLg:
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M20 6 9 17l-5-5"/></svg>',
+        open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+        refresh:
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
+        play: '<svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M8 5v14l11-7z"/></svg>',
+        alert: '!',
+      }
+
+      const DEFAULT_STEPS = [
+        'pending',
+        'pending',
+        'pending',
+        'pending',
+        'pending',
+        'pending',
+      ]
+      function st(...overrides) {
+        const s = [...DEFAULT_STEPS]
+        overrides.forEach(([i, v]) => {
+          s[i] = v
+        })
+        return s
+      }
+
+      const states = {
+        extract: {
+          label: '1 提取会话',
+          count: '1 / 6',
+          pill: { text: '进行中', kind: 'running' },
+          steps: st([0, 'running']),
+          desc: '正在整理本会话的 <strong>18 条消息</strong>与 <strong>5 个引用来源</strong>…',
+          actions: [{ label: '查看进度', kind: 'ghost', act: 'panel' }],
+          panel: { badge: '准备中', kind: 'busy', text: '正在提取会话内容…' },
+        },
+        'outline-run': {
+          label: '2 生成大纲',
+          count: '2 / 6',
+          pill: { text: '进行中', kind: 'running' },
+          steps: st([0, 'done'], [1, 'running']),
+          desc: '正在基于 <strong>18 条消息</strong>、<strong>5 个引用来源</strong>生成大纲…',
+          actions: [{ label: '查看进度', kind: 'ghost', act: 'panel' }],
+          panel: { badge: '大纲', kind: 'busy', text: '正在生成大纲…' },
+        },
+        'outline-review': {
+          label: '3 等待确认大纲',
+          count: '3 / 6',
+          pill: { text: '等待你确认', kind: 'primary' },
+          steps: st([0, 'done'], [1, 'done'], [2, 'waiting']),
+          desc: '大纲已生成，共 <strong>5 个章节</strong>。确认后继续生成正文。',
+          preview: {
+            label: '交付预览 · 大纲',
+            html: '<ol><li>背景与现状：为什么要做知识沉淀</li><li>方案对比：服务端工作流 vs 前端状态机</li><li>落地步骤与风险</li><li>草稿与跨端恢复策略</li><li>验收标准与测试计划</li></ol>',
+          },
+          actions: [
+            { label: '打开大纲', kind: 'ghost', act: 'panel', icon: 'open' },
+            {
+              label: '确认并继续',
+              kind: 'primary',
+              act: 'next',
+              next: 'doc-run',
+            },
+          ],
+          panel: { badge: '大纲', kind: 'outline' },
+        },
+        'doc-run': {
+          label: '4 生成正文',
+          count: '4 / 6',
+          pill: { text: '进行中', kind: 'running' },
+          steps: st([0, 'done'], [1, 'done'], [2, 'done'], [3, 'running']),
+          desc: '正在按确认后的大纲生成正文，完成后需要你确认保存…',
+          actions: [{ label: '查看进度', kind: 'ghost', act: 'panel' }],
+          panel: { badge: '正文', kind: 'busy', text: '正在生成文档…' },
+        },
+        'doc-review': {
+          label: '5 等待确认正文',
+          count: '5 / 6',
+          pill: { text: '等待你确认', kind: 'primary' },
+          steps: st(
+            [0, 'done'],
+            [1, 'done'],
+            [2, 'done'],
+            [3, 'done'],
+            [4, 'waiting'],
+            [5, 'pending'],
+          ),
+          desc: '正文已生成，共 <strong>1,240 字</strong>，含 <strong>5 个引用来源</strong>。确认后保存为 Markdown。',
+          preview: {
+            label: '交付预览 · 正文',
+            html: '<p><b class="clamp1">Mastra 知识文档工作流设计笔记</b><span class="clamp2">本文整理自 12 月 10 日关于 Mastra Workflow 的讨论，覆盖挂起/恢复模型、跨端恢复与本地文件落盘。正文按大纲展开，包含方案对比、落地步骤与风险，引用来源保留在文末，方便后续复查…</span></p>',
+          },
+          actions: [
+            { label: '打开正文', kind: 'ghost', act: 'panel', icon: 'open' },
+            {
+              label: '保存为 Markdown',
+              kind: 'primary',
+              act: 'next',
+              next: 'saved',
+            },
+          ],
+          panel: { badge: '正文', kind: 'document' },
+        },
+        saved: {
+          label: '6 交付完成',
+          count: '6 / 6',
+          pill: { text: '已交付', kind: 'primary' },
+          variant: 'success',
+          steps: ['done', 'done', 'done', 'done', 'done', 'done'],
+          title: '《Mastra 知识文档工作流设计笔记》',
+          meta: ['1,240 字', '5 个引用来源', '6 / 6 步完成'],
+          path: 'data/knowledge-docs/mastra-knowledge-doc-workflow.md',
+          actions: [
+            { label: '打开面板', kind: 'ghost', act: 'panel', icon: 'open' },
+          ],
+          panel: { badge: '已保存', kind: 'saved' },
+        },
+        'saved-history': {
+          label: '已交付（历史）',
+          count: '6 / 6',
+          pill: { text: '已保存', kind: 'primary' },
+          variant: 'success',
+          readonly: true,
+          steps: ['done', 'done', 'done', 'done', 'done', 'done'],
+          title: '《Mastra 知识文档工作流设计笔记》',
+          meta: ['1,240 字', '5 个引用来源', '6 / 6 步完成'],
+          path: 'data/knowledge-docs/mastra-knowledge-doc-workflow.md',
+          actions: [
+            { label: '打开面板', kind: 'ghost', act: 'panel', icon: 'open' },
+          ],
+          panel: { badge: '已保存', kind: 'saved' },
+        },
+        failed: {
+          label: '失败',
+          count: '2 / 6',
+          pill: { text: '失败', kind: 'danger' },
+          steps: st([0, 'done'], [1, 'failed']),
+          desc: '生成大纲失败：模型响应超时（30s）。会话内容与引用资料已保留，可以直接重试。',
+          descError: true,
+          actions: [
+            { label: '查看详情', kind: 'ghost', act: 'panel' },
+            {
+              label: '重试',
+              kind: 'primary',
+              act: 'next',
+              next: 'outline-run',
+              icon: 'refresh',
+            },
+          ],
+          panel: { badge: '失败', kind: 'failed' },
+        },
+        stale: {
+          label: '疑似中断',
+          count: '2 / 6',
+          pill: { text: '疑似中断', kind: 'danger' },
+          steps: st([0, 'done'], [1, 'running']),
+          desc: '已经 <strong>2 分钟</strong>没有新的进展，生成可能已中断。可以重试或继续等待。',
+          actions: [
+            { label: '继续等待', kind: 'ghost', act: 'panel' },
+            {
+              label: '重试',
+              kind: 'primary',
+              act: 'next',
+              next: 'outline-run',
+              icon: 'refresh',
+            },
+          ],
+          panel: { badge: '大纲', kind: 'busy', text: '正在生成大纲…' },
+        },
+      }
+
+      const scenes = [
+        {
+          key: 'extract',
+          chip: '1 提取会话',
+          card: 'extract',
+          messages: 'normal',
+        },
+        {
+          key: 'outline-run',
+          chip: '2 生成大纲',
+          card: 'outline-run',
+          messages: 'normal',
+        },
+        {
+          key: 'outline-review',
+          chip: '3 等待确认大纲',
+          card: 'outline-review',
+          messages: 'normal',
+        },
+        {
+          key: 'doc-run',
+          chip: '4 生成正文',
+          card: 'doc-run',
+          messages: 'normal',
+        },
+        {
+          key: 'doc-review',
+          chip: '5 等待确认正文',
+          card: 'doc-review',
+          messages: 'normal',
+        },
+        { key: 'saved', chip: '6 交付完成', card: 'saved', messages: 'normal' },
+        {
+          key: 'history',
+          chip: '历史位置',
+          card: 'saved-history',
+          messages: 'history',
+        },
+        {
+          key: 'empty',
+          chip: '新会话触发',
+          card: 'extract',
+          messages: 'empty',
+        },
+        { key: 'failed', chip: '失败', card: 'failed', messages: 'normal' },
+        { key: 'stale', chip: '疑似中断', card: 'stale', messages: 'normal' },
+      ]
+      let current = 'outline-review'
+      let playing = null
+
+      const MSG = {
+        user: '<div class="msg-user">帮我把刚才关于 Mastra workflow 的讨论整理成一篇可以存档的文档。</div>',
+        ai: '<div class="msg-ai"><p>可以。我会先提取这次会话里的结论和引用资料，先生成大纲给你确认，确认后再写正文。</p><ul><li>suspend/resume 更适合跨端恢复</li><li>草稿要落在服务端，刷新不丢</li></ul></div>',
+        slash:
+          '<div class="msg-user cmd"><span class="cmd-slash">/</span><span>生成知识文档</span><span class="cmd-badge">命令</span></div>',
+        user2: '<div class="msg-user">好，先按大纲来，正文别写太长。</div>',
+        ai2: '<div class="msg-ai"><p>收到。我用这次会话的内容继续生成正文，完成后你确认保存。</p></div>',
+      }
+
+      function renderThread(scene) {
+        const base = scene.messages === 'empty' ? '' : MSG.user + MSG.ai
+        let html = base + MSG.slash + cardHTML(scene.card)
+        if (scene.messages === 'history') html += MSG.user2 + MSG.ai2
+        document.getElementById('messages').innerHTML = html
+      }
+
+      const statesEl = document.getElementById('states')
+      scenes.forEach(scene => {
+        const btn = document.createElement('button')
+        btn.className = 'state-btn'
+        btn.textContent = scene.chip
+        btn.dataset.key = scene.key
+        btn.setAttribute('aria-pressed', 'false')
+        btn.addEventListener('click', () => {
+          stopPlay()
+          setState(scene.key)
+        })
+        statesEl.appendChild(btn)
+      })
+
+      function stepHTML(status, index, active) {
+        const cls = ['step', status, active ? 'active' : '']
+          .filter(Boolean)
+          .join(' ')
+        let inner = ''
+        if (status === 'done') inner = icons.check
+        else if (status === 'failed') inner = icons.alert
+        return `<div class="${cls}"><span class="step-dot">${inner}</span><span class="step-label">${STEPS[index]}</span></div>`
+      }
+
+      function actionsHTML(actions) {
+        return (actions || [])
+          .map(a => {
+            const ic = a.icon ? icons[a.icon] : ''
+            return `<button class="btn ${a.kind}" data-act="${a.act}" data-next="${a.next || ''}">${ic}${a.label}</button>`
+          })
+          .join('')
+      }
+
+      function cardHTML(key) {
+        const s = states[key]
+        const activeIndex = s.steps.findIndex(
+          v => v === 'running' || v === 'waiting',
+        )
+        const failedIndex = s.steps.findIndex(v => v === 'failed')
+        const active = activeIndex >= 0 ? activeIndex : failedIndex
+
+        if (s.variant === 'success') {
+          return `
+        <div class="card" data-key="${key}">
+          <div class="card-head">
+            <span class="card-mark success">${icons.checkLg}</span>
+            <span class="card-title">知识文档</span>
+            <span class="card-sep">·</span>
+            <span class="deliver-title">已交付</span>
+            ${s.readonly ? '<span class="ro-tag">只读记录</span>' : ''}
+            <span class="pill primary">已保存</span>
+          </div>
+          <div class="stepper">${s.steps.map((v, i) => stepHTML(v, i, false)).join('')}</div>
+          <div class="deliver-meta">
+            <strong style="color:var(--foreground);font-size:13px">${s.title}</strong>
+            <span class="sep">·</span>${s.meta.join('<span class="sep">·</span>')}
+          </div>
+          <div class="path-chip"><span>${s.path}</span><button data-act="copy">复制路径</button></div>
+          <div class="card-actions">${actionsHTML(s.actions)}</div>
+        </div>`
+        }
+
+        return `
+      <div class="card" data-key="${key}">
+        <div class="card-head">
+          <span class="card-mark ${s.pill.kind === 'danger' ? 'failed' : ''}">${s.pill.kind === 'danger' ? icons.alert : icons.doc}</span>
+          <span class="card-title">知识文档</span>
+          <span class="card-sep">·</span>
+          <span class="card-count">步骤 ${s.count}</span>
+          <span class="pill ${s.pill.kind}">${s.pill.kind === 'running' ? '<span class="dot"></span>' : ''}${s.pill.text}</span>
+        </div>
+        <div class="stepper">${s.steps.map((v, i) => stepHTML(v, i, i === active)).join('')}</div>
+        <div class="card-desc ${s.descError ? 'error' : ''}">${s.desc}</div>
+        ${s.preview ? `<div class="preview clipped" data-preview><div class="preview-label">${s.preview.label}</div>${s.preview.html}</div><button class="preview-toggle" data-preview-toggle>展开预览</button>` : ''}
+        <div class="card-actions">${actionsHTML(s.actions)}</div>
+      </div>`
+      }
+
+      const OUTLINE_DOC = `
+    <h3>Mastra 知识文档工作流设计笔记</h3>
+    <h4>1. 背景与现状</h4>
+    <p>把有价值的会话沉淀为知识文档，需要一个可以暂停、等待人确认、再继续的服务端流程。</p>
+    <h4>2. 方案对比</h4>
+    <ul><li>服务端工作流：跨端恢复，状态持久化</li><li>前端状态机：实现简单，但草稿只在本机</li></ul>
+    <h4>3. 落地步骤</h4>
+    <p>提取历史 → 生成大纲 → 确认 → 生成正文 → 确认 → 保存 Markdown。</p>`
+
+      const DOC_DOC = `
+    <h3>Mastra 知识文档工作流设计笔记</h3>
+    <p>本文整理自 12 月 10 日关于 Mastra Workflow 的讨论，覆盖挂起/恢复模型、跨端恢复与本地文件落盘。</p>
+    <h4>为什么选服务端工作流</h4>
+    <p>工作流状态持久化在 Mastra storage，刷新页面、切换设备后都能恢复到当前阶段；草稿同样保存在服务端，不依赖浏览器本地状态。</p>
+    <h4>确认点</h4>
+    <ul><li>大纲生成后挂起，等待用户确认</li><li>正文生成后挂起，等待用户确认保存</li></ul>`
+
+      function renderPanel(key) {
+        const s = states[key]
+        const p = s.panel || {}
+        document.getElementById('docBadge').textContent = p.badge || '—'
+        const body = document.getElementById('docBody')
+        const foot = document.getElementById('docFoot')
+        if (p.kind === 'busy') {
+          body.innerHTML = `<div class="doc-busy"><span class="spinner"></span><span>${p.text}</span></div>`
+          foot.innerHTML = ''
+        } else if (p.kind === 'outline') {
+          body.innerHTML = OUTLINE_DOC
+          foot.innerHTML =
+            '<button class="btn primary">确认大纲并生成文档</button>'
+        } else if (p.kind === 'document') {
+          body.innerHTML = DOC_DOC
+          foot.innerHTML =
+            '<button class="btn primary">保存为 Markdown</button>'
+        } else if (p.kind === 'saved') {
+          body.innerHTML = `<h3>文档已保存</h3><p>${states.saved.path}</p><p>可以再次生成，或直接在编辑器里继续修改。</p>`
+          foot.innerHTML = '<button class="btn outline">重新生成</button>'
+        } else if (p.kind === 'failed') {
+          body.innerHTML =
+            '<h3>生成失败</h3><p>模型响应超时（30s）。会话内容与引用资料已保留。</p>'
+          foot.innerHTML = '<button class="btn primary">重试</button>'
+        } else {
+          body.innerHTML =
+            '<div class="doc-empty">从当前会话生成一篇知识文档。</div>'
+          foot.innerHTML = '<button class="btn primary">开始生成</button>'
+        }
+      }
+
+      function setState(key, opts = {}) {
+        const scene = scenes.find(item => item.key === key) || scenes[2]
+        current = scene.key
+        document
+          .querySelectorAll('.state-btn')
+          .forEach(b =>
+            b.setAttribute('aria-pressed', String(b.dataset.key === scene.key)),
+          )
+        renderThread(scene)
+        renderPanel(scene.card)
+        if (opts.scroll !== false) {
+          const scroller = document.getElementById('chatScroll')
+          if (scene.key === 'history') {
+            const card = document.querySelector('#messages .card')
+            if (card) {
+              const cardRect = card.getBoundingClientRect()
+              const scrollRect = scroller.getBoundingClientRect()
+              scroller.scrollTop +=
+                cardRect.top -
+                scrollRect.top -
+                (scrollRect.height - cardRect.height) / 2
+            }
+          } else {
+            scroller.scrollTop = scroller.scrollHeight
+          }
+        }
+        bindActions()
+      }
+
+      function bindActions() {
+        document.querySelectorAll('#messages [data-act]').forEach(el => {
+          el.addEventListener('click', () => {
+            const act = el.dataset.act
+            if (act === 'panel') {
+              document.getElementById('panelToggle').checked = true
+              document.getElementById('docPanel').hidden = false
+            } else if (act === 'next') {
+              const next = el.dataset.next
+              if (next) setState(next)
+            } else if (act === 'copy') {
+              el.textContent = '已复制'
+              setTimeout(() => {
+                el.textContent = '复制路径'
+              }, 1400)
+            }
+          })
+        })
+        document
+          .querySelectorAll('#messages [data-preview-toggle]')
+          .forEach(el => {
+            el.addEventListener('click', () => {
+              const preview = el.previousElementSibling
+              if (!preview || !preview.classList.contains('preview')) return
+              const clipped = preview.classList.toggle('clipped')
+              el.textContent = clipped ? '展开预览' : '收起预览'
+            })
+          })
+      }
+
+      function stopPlay() {
+        if (playing) {
+          clearInterval(playing)
+          playing = null
+        }
+        document.getElementById('playBtn').textContent = '播放流程'
+      }
+
+      document.getElementById('playBtn').addEventListener('click', () => {
+        if (playing) {
+          stopPlay()
+          return
+        }
+        const sequence = [
+          'extract',
+          'outline-run',
+          'outline-review',
+          'doc-run',
+          'doc-review',
+          'saved',
+        ]
+        let i = sequence.indexOf(current)
+        if (i < 0 || i === sequence.length - 1) i = -1
+        document.getElementById('playBtn').textContent = '停止'
+        setState(sequence[i + 1])
+        i += 1
+        playing = setInterval(() => {
+          i += 1
+          if (i >= sequence.length) {
+            stopPlay()
+            return
+          }
+          setState(sequence[i])
+        }, 1600)
+      })
+
+      document.getElementById('panelToggle').addEventListener('change', e => {
+        document.getElementById('docPanel').hidden = !e.target.checked
+      })
+      document.getElementById('headPanelBtn').addEventListener('click', () => {
+        const t = document.getElementById('panelToggle')
+        t.checked = !t.checked
+        document.getElementById('docPanel').hidden = !t.checked
+      })
+      document.getElementById('darkToggle').addEventListener('change', e => {
+        document
+          .getElementById('app')
+          .classList.toggle('dark', e.target.checked)
+      })
+
+      setState(current, { scroll: false })
+    </script>
+  </body>
+</html>

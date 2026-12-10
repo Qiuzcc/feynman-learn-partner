@@ -10,6 +10,7 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentType,
+  type ReactNode,
 } from 'react'
 import {
   Group,
@@ -37,10 +38,7 @@ import {
   setSelectedThreadId,
 } from '@/lib/identity'
 import { IS_DESKTOP } from '@/lib/config'
-import {
-  listKnowledgeDocRuns,
-  startKnowledgeDocRun,
-} from '@/lib/knowledge-doc-api'
+import { KnowledgeDocProvider } from './knowledge-doc-context'
 import { KnowledgeDocPanel } from './knowledge-doc-panel'
 import { ChatHeader } from './chat-header'
 import { PanelToggle } from './panel-toggle'
@@ -101,7 +99,6 @@ export function ConversationWorkspace({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
-  const [knowledgeDocNonce, setKnowledgeDocNonce] = useState(0)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [docCollapsed, setDocCollapsed] = useState(false)
 
@@ -366,25 +363,11 @@ export function ConversationWorkspace({
     setDocCollapsed(size.asPercentage <= 0)
   }, [])
 
-  const handleKnowledgeDocCommand = useCallback(async () => {
-    if (!resourceId || !selectedId) return
-    setError(null)
-    try {
-      const runs = await listKnowledgeDocRuns(resourceId, selectedId)
-      const latest = runs[0]
-      const active =
-        latest !== undefined &&
-        (latest.status === 'running' || latest.status === 'suspended')
-      if (!active) await startKnowledgeDocRun(resourceId, selectedId)
-      setKnowledgeDocOpen(true)
-      // 面板已挂载但被折叠时，命令要能把它重新展开。
-      docPanelRef.current?.expand()
-      // 面板已打开时强制重挂载，重新加载最新 run。
-      setKnowledgeDocNonce(current => current + 1)
-    } catch (cause) {
-      setError(errorMessage(cause))
-    }
-  }, [resourceId, selectedId, docPanelRef])
+  const handleOpenKnowledgeDocPanel = useCallback(() => {
+    setKnowledgeDocOpen(true)
+    // 面板已挂载但被折叠时，命令要能把它重新展开。
+    docPanelRef.current?.expand()
+  }, [docPanelRef])
 
   const selectedTitle =
     conversations.find(conversation => conversation.id === selectedId)?.title ??
@@ -394,9 +377,23 @@ export function ConversationWorkspace({
     return <main className="h-dvh" aria-busy="true" />
   }
 
+  const wrapWithProvider = (content: ReactNode) =>
+    resourceId && selectedId ? (
+      <KnowledgeDocProvider
+        resourceId={resourceId}
+        threadId={selectedId}
+        onOpenPanel={handleOpenKnowledgeDocPanel}
+      >
+        {content}
+      </KnowledgeDocProvider>
+    ) : (
+      content
+    )
+
   return (
     <div className="relative h-dvh min-w-0">
-      <Group
+      {wrapWithProvider(
+        <Group
         orientation="horizontal"
         defaultLayout={defaultLayout}
         onLayoutChanged={onLayoutChanged}
@@ -480,7 +477,6 @@ export function ConversationWorkspace({
                   }}
                   onFinish={handleFinish}
                   onRuntimeReady={handleRuntimeReady}
-                  onKnowledgeDocCommand={handleKnowledgeDocCommand}
                 />
               )}
             </main>
@@ -502,16 +498,12 @@ export function ConversationWorkspace({
               onResize={handleDocResize}
               className="h-full"
             >
-              <KnowledgeDocPanel
-                key={knowledgeDocNonce}
-                resourceId={resourceId}
-                threadId={selectedId}
-                onClose={() => setKnowledgeDocOpen(false)}
-              />
+              <KnowledgeDocPanel />
             </Panel>
           </>
         ) : null}
-      </Group>
+        </Group>,
+      )}
     </div>
   )
 }

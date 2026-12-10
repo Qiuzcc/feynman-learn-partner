@@ -14,6 +14,8 @@ import {
   Thread,
   type ThreadComponents,
 } from '@/components/assistant-ui/elements/thread.aui'
+import { useOptionalKnowledgeDocContext } from '@/components/chat/knowledge-doc-context'
+import { KnowledgeDocExchangeSlot } from '@/components/chat/knowledge-doc-exchange'
 import {
   HistoryPagingProvider,
   type HistoryPage,
@@ -28,7 +30,6 @@ export type AssistantProps = {
   initialPage: HistoryPage
   onFinish?: NonNullable<ChatInit<UIMessage>['onFinish']>
   onRuntimeReady?: (runtime: AssistantRuntime) => void
-  onKnowledgeDocCommand?: () => void
 }
 
 const ContextUsageSlot: FC<{ resourceId: string; threadId: string }> = ({
@@ -49,18 +50,32 @@ const ContextUsageSlot: FC<{ resourceId: string; threadId: string }> = ({
 const ThreadWithContextUsage: FC<{
   resourceId: string
   threadId: string
-  onKnowledgeDocCommand?: () => void
-}> = ({ resourceId, threadId, onKnowledgeDocCommand }) => {
+}> = ({ resourceId, threadId }) => {
   // Keep this component type stable across runs: rebuilding it when `isRunning`
   // flips would remount the indicator and drop its open panel and in-flight
   // compaction state. The run subscription lives inside `ContextUsageSlot`.
+  const knowledgeDoc = useOptionalKnowledgeDocContext()
+  const hasKnowledgeDoc = knowledgeDoc !== null
+  const startOrOpen = knowledgeDoc?.startOrOpen
+
   const components = useMemo<ThreadComponents>(
     () => ({
       ComposerContextUsage: () => (
         <ContextUsageSlot resourceId={resourceId} threadId={threadId} />
       ),
+      ...(hasKnowledgeDoc ? { ExchangeTail: KnowledgeDocExchangeSlot } : {}),
     }),
-    [resourceId, threadId],
+    [resourceId, threadId, hasKnowledgeDoc],
+  )
+
+  const onKnowledgeDocCommand = useMemo(
+    () =>
+      startOrOpen
+        ? () => {
+            void startOrOpen()
+          }
+        : undefined,
+    [startOrOpen],
   )
 
   return (
@@ -78,7 +93,6 @@ export const Assistant = ({
   initialPage,
   onFinish,
   onRuntimeReady,
-  onKnowledgeDocCommand,
 }: AssistantProps) => {
   const transport = useMemo(
     () => createChatTransport({ resourceId, threadId }),
@@ -110,7 +124,6 @@ export const Assistant = ({
           <ThreadWithContextUsage
             resourceId={resourceId}
             threadId={threadId}
-            onKnowledgeDocCommand={onKnowledgeDocCommand}
           />
         </div>
       </HistoryPagingProvider>

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   getKnowledgeDocRun,
   listKnowledgeDocRuns,
+  revealKnowledgeDocRun,
   resumeKnowledgeDocRun,
   saveKnowledgeDocDraft,
   startKnowledgeDocRun,
@@ -28,6 +29,10 @@ const run: KnowledgeDocRun = {
   draft: null,
   result: null,
   error: null,
+  anchorMessageId: 'm1',
+  hasAnchor: true,
+  steps: [{ id: 'review-outline', status: 'waiting_user' }],
+  stats: { messageCount: 1, sourceCount: 0 },
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -117,6 +122,21 @@ describe('knowledge doc API client', () => {
     expect(JSON.parse(String(requestInit(fetchImpl)?.body))).toEqual({
       resourceId: RESOURCE_ID,
       content: '草稿',
+    })
+  })
+
+  it('reveals the saved document folder and accepts 204', async () => {
+    const fetchImpl = fetchReturning(new Response(null, { status: 204 }))
+
+    await expect(
+      revealKnowledgeDocRun(RESOURCE_ID, RUN_ID, fetchImpl),
+    ).resolves.toBeUndefined()
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `${BASE}/knowledge-docs/runs/${ENCODED_RUN_ID}/reveal`,
+    )
+    expect(requestInit(fetchImpl)?.method).toBe('POST')
+    expect(JSON.parse(String(requestInit(fetchImpl)?.body))).toEqual({
+      resourceId: RESOURCE_ID,
     })
   })
 

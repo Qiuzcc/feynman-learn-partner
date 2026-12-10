@@ -10,6 +10,7 @@ const apiMocks = vi.hoisted(() => ({
   startKnowledgeDocRun: vi.fn(),
   resumeKnowledgeDocRun: vi.fn(),
   saveKnowledgeDocDraft: vi.fn(),
+  revealKnowledgeDocRun: vi.fn(),
 }))
 
 vi.mock('@/lib/knowledge-doc-api', () => apiMocks)
@@ -30,6 +31,10 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
     draft: null,
     result: null,
     error: null,
+    anchorMessageId: 'm1',
+    hasAnchor: true,
+    steps: [],
+    stats: { messageCount: 1, sourceCount: 0 },
     ...overrides,
   }
 }
@@ -124,6 +129,56 @@ describe('useKnowledgeDocRun', () => {
     expect(result.current.run?.runId).toBe('run-new')
   })
 
+  it('exposes all runs newest first and reloads the list', async () => {
+    const newest = makeRun({ runId: 'run-2' })
+    const older = makeRun({ runId: 'run-1' })
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([newest, older])
+
+    const { result } = renderUseRun()
+    await flush()
+
+    expect(result.current.runs.map(run => run.runId)).toEqual([
+      'run-2',
+      'run-1',
+    ])
+    expect(result.current.run?.runId).toBe('run-2')
+
+    await act(() => result.current.reload())
+    expect(apiMocks.listKnowledgeDocRuns).toHaveBeenCalledTimes(2)
+  })
+
+  it('loads a legacy run without anchor or message count', async () => {
+    const legacy = makeRun({
+      anchorMessageId: null,
+      hasAnchor: false,
+      stats: { messageCount: null, sourceCount: 0 },
+    })
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([legacy])
+
+    const { result } = renderUseRun()
+    await flush()
+
+    expect(result.current.run?.anchorMessageId).toBeNull()
+    expect(result.current.run?.stats.messageCount).toBeNull()
+  })
+
+  it('returns null when reloading fails and keeps the current run', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+
+    const { result } = renderUseRun()
+    await flush()
+
+    apiMocks.listKnowledgeDocRuns.mockRejectedValueOnce(new Error('网络错误'))
+    let reloaded: KnowledgeDocRun[] | null = []
+    await act(async () => {
+      reloaded = await result.current.reload()
+    })
+
+    expect(reloaded).toBeNull()
+    expect(result.current.run?.runId).toBe('run-1')
+    expect(result.current.error).toBe('网络错误')
+  })
+
   it('resume sends the payload and refreshes state', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
     apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
@@ -157,6 +212,20 @@ describe('useKnowledgeDocRun', () => {
       RESOURCE_ID,
       'run-1',
       '草稿',
+    )
+  })
+
+  it('reveal forwards the run id to the API', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    apiMocks.revealKnowledgeDocRun.mockResolvedValue(undefined)
+
+    const { result } = renderUseRun()
+    await flush()
+
+    await act(() => result.current.reveal('run-1'))
+    expect(apiMocks.revealKnowledgeDocRun).toHaveBeenCalledWith(
+      RESOURCE_ID,
+      'run-1',
     )
   })
 

@@ -134,6 +134,7 @@ export type ThreadComponents = {
   TaskGroup?: ComponentType<{ group: ThreadGroupPart }> | undefined
   ComposerExtra?: ComponentType | undefined
   ComposerContextUsage?: ComponentType | undefined
+  ExchangeTail?: ComponentType<{ messageId: string | null }> | undefined
 }
 
 const messageGroupBy = groupPartByType({
@@ -236,7 +237,9 @@ const ThreadRoot: FC<{
   autoFocus: boolean
   onKnowledgeDocCommand?: (() => void) | undefined
 }> = ({ isEmpty, autoFocus, onKnowledgeDocCommand }) => {
-  const { Welcome = ThreadWelcome } = useContext(ThreadComponentsContext)
+  const { Welcome = ThreadWelcome, ExchangeTail } = useContext(
+    ThreadComponentsContext,
+  )
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   const paging = useHistoryPaging()
 
@@ -271,6 +274,8 @@ const ThreadRoot: FC<{
           <AuiIf condition={isHistoryLoadingView}>
             <ThreadHistorySkeleton />
           </AuiIf>
+
+          {ExchangeTail ? <ExchangeTail messageId={null} /> : null}
 
           <div data-slot="aui_message-group" className="mb-14 flex flex-col">
             <VirtualMessageList
@@ -308,16 +313,29 @@ const ThreadRoot: FC<{
 }
 
 const ThreadMessage: FC = () => {
-  const { AssistantMessage: AssistantMessageComponent = AssistantMessage } =
-    useContext(ThreadComponentsContext)
+  const {
+    AssistantMessage: AssistantMessageComponent = AssistantMessage,
+    ExchangeTail,
+  } = useContext(ThreadComponentsContext)
   const role = useAuiState(s => s.message.role)
+  const messageId = useAuiState(s => s.message.id)
   const isEditing = useAuiState(s => s.message.composer.isEditing)
   const isSpoken = useAuiState(s => s.message.metadata.modality === 'voice')
 
   if (isEditing) return <EditComposer />
   if (isSpoken) return <SpokenMessage />
-  if (role === 'user') return <UserMessage />
-  return <AssistantMessageComponent />
+
+  const content =
+    role === 'user' ? <UserMessage /> : <AssistantMessageComponent />
+
+  if (!ExchangeTail) return content
+
+  return (
+    <>
+      {content}
+      <ExchangeTail messageId={messageId} />
+    </>
+  )
 }
 
 type VoiceRunPosition = 'single' | 'start' | 'middle' | 'end'

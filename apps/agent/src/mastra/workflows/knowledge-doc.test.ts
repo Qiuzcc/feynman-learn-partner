@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
+import { createWorkflowStateReader } from '@mastra/core/workflows'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { MastraDBMessage } from '@mastra/core/agent'
@@ -140,6 +141,32 @@ describe('knowledge doc workflow', () => {
     })
     expect(calls.outline).toBe(1)
     expect(calls.document).toBe(0)
+  })
+
+  it('accepts an explicit null anchor', async () => {
+    const { workflow } = setup()
+    const run = await workflow.createRun()
+    const result = await run.start({
+      inputData: { ...INPUT, anchorMessageId: null },
+    })
+
+    expect(result.status).toBe('suspended')
+  })
+
+  it('accepts an anchor message id and reports message count', async () => {
+    const { workflow } = setup()
+    const run = await workflow.createRun()
+    await run.start({
+      inputData: { ...INPUT, anchorMessageId: 'm2' },
+    })
+
+    const state = await workflow.getWorkflowRunById(run.runId)
+    expect(state?.payload?.anchorMessageId).toBe('m2')
+    const extracted = createWorkflowStateReader(state!).getStepOutput<{
+      messageCount: number
+    }>('extract-history')
+    const single = Array.isArray(extracted) ? extracted.at(-1) : extracted
+    expect(single?.messageCount).toBe(2)
   })
 
   it('resumes outline without regenerating and suspends at generate-document', async () => {

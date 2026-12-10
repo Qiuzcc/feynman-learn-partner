@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
 import { Hono } from 'hono'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
@@ -82,7 +82,7 @@ afterEach(async () => {
   }
 })
 
-function createApp() {
+function createApp(revealPath = vi.fn()) {
   const memory = new FakeMemory()
   const docsDir = mkdtempSync(join(tmpdir(), 'kd-routes-'))
   const workflow = createKnowledgeDocWorkflow({
@@ -102,11 +102,12 @@ function createApp() {
   for (const route of createKnowledgeDocRoutes({
     getMemory: async () => memory,
     getWorkflow: () => registered,
+    revealPath,
   })) {
     if (!('handler' in route)) throw new Error('Expected a Hono route handler')
     app.on([route.method], route.path, route.handler)
   }
-  return { app, docsDir }
+  return { app, docsDir, revealPath }
 }
 
 function post(app: Hono, path: string, body: unknown) {
@@ -193,6 +194,21 @@ describe('knowledge doc routes', () => {
       `/knowledge-docs/runs/missing?resourceId=${RESOURCE_ID}`,
     )
     expect(missing.status).toBe(404)
+  })
+
+  it('rejects revealing before the document is saved', async () => {
+    const { app, revealPath } = createApp()
+    const runId = await startRun(app)
+    await waitForStage(app, runId, 'outline')
+
+    const response = await post(
+      app,
+      `/knowledge-docs/runs/${runId}/reveal`,
+      { resourceId: RESOURCE_ID },
+    )
+
+    expect(response.status).toBe(409)
+    expect(revealPath).not.toHaveBeenCalled()
   })
 
   it('lists runs for a thread', async () => {

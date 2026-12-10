@@ -142,8 +142,22 @@ describe('buildTranscript', () => {
     expect(sources).toEqual([{ url: 'https://d' }])
   })
 
+  it('counts messages that contribute content', () => {
+    const result = buildTranscript([
+      message('u1', 'user', [{ type: 'text', text: '问题' }]),
+      message('a1', 'assistant', [{ type: 'text', text: '回答' }]),
+      message('a2', 'assistant', [{ type: 'text', text: '   ' }]),
+    ])
+
+    expect(result.messageCount).toBe(2)
+  })
+
   it('returns empty result for no messages', () => {
-    expect(buildTranscript([])).toEqual({ transcript: '', sources: [] })
+    expect(buildTranscript([])).toEqual({
+      transcript: '',
+      sources: [],
+      messageCount: 0,
+    })
   })
 })
 

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
@@ -117,11 +117,20 @@ function setup() {
   stores.push(storage)
   const mastra = new Mastra({ storage, workflows: { knowledgeDoc: workflow } })
   const registered = mastra.getWorkflow('knowledgeDoc')
+  const revealPath = vi.fn()
   const service = new KnowledgeDocService({
     getMemory: async () => memory,
     getWorkflow: () => registered,
+    revealPath,
   })
-  return { memory, service, docsDir, releaseOutline }
+  return {
+    memory,
+    service,
+    docsDir,
+    workflow: registered,
+    revealPath,
+    releaseOutline,
+  }
 }
 
 async function waitForRun(
@@ -163,6 +172,99 @@ describe('KnowledgeDocService', () => {
       result: null,
       error: null,
     })
+  })
+
+  it('captures the last message id as the anchor', async () => {
+    const { service, releaseOutline } = setup()
+    releaseOutline()
+    const run = await startSuspendedOutline(service)
+
+    expect(run.anchorMessageId).toBe('m1')
+    expect(run.hasAnchor).toBe(true)
+    expect(run.stats).toEqual({ messageCount: 1, sourceCount: 0 })
+  })
+
+  it('marks runs without anchor info as legacy', async () => {
+    const { service, workflow, releaseOutline } = setup()
+    releaseOutline()
+    const created = await workflow.createRun({ resourceId: RESOURCE_ID })
+    await created.startAsync({
+      inputData: { resourceId: RESOURCE_ID, threadId: THREAD_ID },
+    })
+
+    const run = await waitForRun(
+      service,
+      created.runId,
+      item => item.status === 'suspended',
+    )
+    expect(run.anchorMessageId).toBeNull()
+    expect(run.hasAnchor).toBe(false)
+  })
+
+  it('keeps an explicit null anchor for an empty conversation', async () => {
+    const { service, memory, releaseOutline } = setup()
+    releaseOutline()
+    memory.messages = []
+
+    const { runId } = await service.start(RESOURCE_ID, THREAD_ID)
+    const run = await waitForRun(
+      service,
+      runId,
+      item => item.status === 'failed',
+    )
+    expect(run.anchorMessageId).toBeNull()
+    expect(run.hasAnchor).toBe(true)
+  })
+
+  it('maps the six-step timeline across stages', async () => {
+    const { service, releaseOutline } = setup()
+    releaseOutline()
+    const outlineRun = await startSuspendedOutline(service)
+    expect(outlineRun.steps).toEqual([
+      { id: 'extract-history', status: 'done' },
+      { id: 'generate-outline', status: 'done' },
+      { id: 'review-outline', status: 'waiting_user' },
+      { id: 'generate-document', status: 'pending' },
+      { id: 'review-document', status: 'pending' },
+      { id: 'save-document', status: 'pending' },
+    ])
+
+    await service.resume(RESOURCE_ID, outlineRun.runId, {
+      outline: '# 新标题\n## A',
+    })
+    const documentRun = await waitForRun(
+      service,
+      outlineRun.runId,
+      item => item.status === 'suspended' && item.stage === 'document',
+    )
+    expect(documentRun.steps).toEqual([
+      { id: 'extract-history', status: 'done' },
+      { id: 'generate-outline', status: 'done' },
+      { id: 'review-outline', status: 'done' },
+      { id: 'generate-document', status: 'done' },
+      { id: 'review-document', status: 'waiting_user' },
+      { id: 'save-document', status: 'pending' },
+    ])
+  })
+
+  it('marks the failing step and leaves later steps pending', async () => {
+    const { service, memory } = setup()
+    memory.messages = []
+    const { runId } = await service.start(RESOURCE_ID, THREAD_ID)
+    const run = await waitForRun(
+      service,
+      runId,
+      item => item.status === 'failed',
+    )
+
+    expect(run.steps.map(step => step.status)).toEqual([
+      'failed',
+      'pending',
+      'pending',
+      'pending',
+      'pending',
+      'pending',
+    ])
   })
 
   it('maps a suspended document run with edited outline', async () => {
@@ -210,6 +312,43 @@ describe('KnowledgeDocService', () => {
       filePath: join(docsDir, '最终标题.md'),
       fileName: '最终标题.md',
     })
+  })
+
+  it('reveals the saved document in the file manager', async () => {
+    const { service, releaseOutline, docsDir, revealPath } = setup()
+    releaseOutline()
+    const outlineRun = await startSuspendedOutline(service)
+    await service.resume(RESOURCE_ID, outlineRun.runId, {
+      outline: '# 新标题\n## A',
+    })
+    await waitForRun(
+      service,
+      outlineRun.runId,
+      item => item.stage === 'document',
+    )
+    await service.resume(RESOURCE_ID, outlineRun.runId, {
+      document: '# 最终标题\n正文',
+    })
+    await waitForRun(
+      service,
+      outlineRun.runId,
+      item => item.status === 'success',
+    )
+
+    await service.reveal(RESOURCE_ID, outlineRun.runId)
+
+    expect(revealPath).toHaveBeenCalledWith(join(docsDir, '最终标题.md'))
+  })
+
+  it('rejects revealing a run that is not saved yet', async () => {
+    const { service, releaseOutline, revealPath } = setup()
+    releaseOutline()
+    const run = await startSuspendedOutline(service)
+
+    await expect(
+      service.reveal(RESOURCE_ID, run.runId),
+    ).rejects.toBeInstanceOf(KnowledgeDocConflictError)
+    expect(revealPath).not.toHaveBeenCalled()
   })
 
   it('persists drafts per run and clears them on resume', async () => {

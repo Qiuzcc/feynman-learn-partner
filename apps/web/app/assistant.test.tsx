@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Assistant } from './assistant'
+import { KnowledgeDocProvider } from '@/components/chat/knowledge-doc-context'
+import type { KnowledgeDocRun } from '@/lib/knowledge-doc-api'
 
 const virtualOptions = vi.hoisted(() => ({
   limit: null as number | null,
@@ -44,6 +46,17 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 const apiMocks = vi.hoisted(() => ({ getConversationMessages: vi.fn() }))
 
+const kdMocks = vi.hoisted(() => ({
+  listKnowledgeDocRuns: vi.fn(),
+  getKnowledgeDocRun: vi.fn(),
+  startKnowledgeDocRun: vi.fn(),
+  resumeKnowledgeDocRun: vi.fn(),
+  saveKnowledgeDocDraft: vi.fn(),
+  revealKnowledgeDocRun: vi.fn(),
+}))
+
+vi.mock('@/lib/knowledge-doc-api', () => kdMocks)
+
 vi.mock('@/lib/api', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
   ...apiMocks,
@@ -55,6 +68,8 @@ beforeEach(() => {
   virtualOptions.hiddenIndex = null
   virtualOptions.lastOptions = null
   apiMocks.getConversationMessages.mockReset()
+  for (const mock of Object.values(kdMocks)) mock.mockReset()
+  kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
 })
 
 const initialMessages: UIMessage[] = [
@@ -79,7 +94,96 @@ const initialMessages: UIMessage[] = [
   },
 ]
 
+function makeKnowledgeDocRun(
+  overrides: Partial<KnowledgeDocRun> = {},
+): KnowledgeDocRun {
+  return {
+    runId: 'run-1',
+    threadId: 'thread-a',
+    status: 'suspended',
+    stage: 'outline',
+    outline: '# 标题\n## 章节',
+    document: null,
+    title: null,
+    draft: null,
+    result: null,
+    error: null,
+    anchorMessageId: 'message-assistant',
+    hasAnchor: true,
+    steps: [
+      { id: 'extract-history', status: 'done' },
+      { id: 'generate-outline', status: 'done' },
+      { id: 'review-outline', status: 'waiting_user' },
+      { id: 'generate-document', status: 'pending' },
+      { id: 'review-document', status: 'pending' },
+      { id: 'save-document', status: 'pending' },
+    ],
+    stats: { messageCount: 2, sourceCount: 1 },
+    ...overrides,
+  }
+}
+
+function renderAssistantWithProvider(runs: KnowledgeDocRun[]) {
+  kdMocks.listKnowledgeDocRuns.mockResolvedValue(runs)
+  return render(
+    <KnowledgeDocProvider
+      resourceId="resource-a"
+      threadId="thread-a"
+      onOpenPanel={vi.fn()}
+    >
+      <Assistant
+        resourceId="resource-a"
+        threadId="thread-a"
+        initialMessages={initialMessages}
+        initialPage={{ hasMore: false, nextCursor: null }}
+        onFinish={vi.fn()}
+      />
+    </KnowledgeDocProvider>,
+  )
+}
+
 describe('Assistant', () => {
+  it('renders the knowledge doc exchange after its anchor message', async () => {
+    renderAssistantWithProvider([makeKnowledgeDocRun()])
+
+    await waitFor(() =>
+      expect(screen.getByText('知识文档')).toBeInTheDocument(),
+    )
+    const anchorText = screen.getByText('I found one result.')
+    const cardTitle = screen.getByText('知识文档')
+    expect(
+      anchorText.compareDocumentPosition(cardTitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('renders a run without an anchor above the first message', async () => {
+    renderAssistantWithProvider([
+      makeKnowledgeDocRun({ anchorMessageId: null }),
+    ])
+
+    await waitFor(() =>
+      expect(screen.getByText('知识文档')).toBeInTheDocument(),
+    )
+    const cardTitle = screen.getByText('知识文档')
+    const firstMessage = screen.getByText('Search DeepSeek news')
+    expect(
+      cardTitle.compareDocumentPosition(firstMessage) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('renders no exchange card when the anchor is not in the thread', async () => {
+    renderAssistantWithProvider([
+      makeKnowledgeDocRun({ anchorMessageId: 'message-missing' }),
+    ])
+
+    await waitFor(() =>
+      expect(kdMocks.listKnowledgeDocRuns).toHaveBeenCalled(),
+    )
+    expect(screen.queryByText('知识文档')).not.toBeInTheDocument()
+  })
+
   it('renders seeded text and an inspectable completed tool call', async () => {
     const user = userEvent.setup()
     render(

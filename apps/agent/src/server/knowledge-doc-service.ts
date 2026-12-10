@@ -10,6 +10,20 @@ import {
   type ConversationMemory,
 } from './conversation-service'
 
+export type KnowledgeDocStepStatus =
+  'pending' | 'running' | 'waiting_user' | 'done' | 'failed'
+
+export type KnowledgeDocStep = {
+  id:
+    | 'extract-history'
+    | 'generate-outline'
+    | 'review-outline'
+    | 'generate-document'
+    | 'review-document'
+    | 'save-document'
+  status: KnowledgeDocStepStatus
+}
+
 export type KnowledgeDocRun = {
   runId: string
   threadId: string
@@ -21,6 +35,11 @@ export type KnowledgeDocRun = {
   draft: string | null
   result: { filePath: string; fileName: string } | null
   error: string | null
+  anchorMessageId: string | null
+  // false 表示该 run 早于锚点方案创建（payload 中没有 anchor 字段），对话区不应渲染。
+  hasAnchor: boolean
+  steps: KnowledgeDocStep[]
+  stats: { messageCount: number | null; sourceCount: number }
 }
 
 export class KnowledgeDocConflictError extends Error {
@@ -40,6 +59,7 @@ type KnowledgeDocServiceDeps = {
   // Workflow exposes a builder `.then`, so it must never be returned from an
   // async function: promise assimilation would call workflow.then(resolve).
   getWorkflow: () => KnowledgeDocWorkflow
+  revealPath: (filePath: string) => void
 }
 
 type DraftMetadata = { runId: string; content: string }
@@ -78,9 +98,23 @@ export class KnowledgeDocService {
     threadId: string,
   ): Promise<{ runId: string }> {
     await this.ownedThread(resourceId, threadId)
+    const memory = await this.deps.getMemory()
+    const { messages } = await memory.recall({
+      threadId,
+      perPage: false,
+      orderBy: { field: 'createdAt', direction: 'ASC' },
+    })
+    const anchorMessageId =
+      [...messages].sort(
+        (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
+      )[messages.length - 1]?.id ?? null
+
     const workflow = this.deps.getWorkflow()
     const run = await workflow.createRun({ resourceId })
-    await run.startAsync({ inputData: { resourceId, threadId } })
+    // 空会话也要写入显式 null：与早于锚点方案的旧 run（payload 无该字段）区分。
+    await run.startAsync({
+      inputData: { resourceId, threadId, anchorMessageId },
+    })
     return { runId: run.runId }
   }
 
@@ -164,6 +198,17 @@ export class KnowledgeDocService {
     })
   }
 
+  async reveal(resourceId: string, runId: string): Promise<void> {
+    const state = await this.ownedRun(resourceId, runId)
+    if (state.status !== 'success') throw new KnowledgeDocConflictError()
+
+    const filePath = state.result?.filePath
+    if (typeof filePath !== 'string' || filePath === '') {
+      throw new ConversationNotFoundError()
+    }
+    this.deps.revealPath(filePath)
+  }
+
   private async ownedThread(
     resourceId: string,
     threadId: string,
@@ -196,6 +241,61 @@ export class KnowledgeDocService {
       id: threadId,
       metadata: { ...thread.metadata, [DRAFT_METADATA_KEY]: null },
     })
+  }
+
+  private buildSteps(state: WorkflowState): KnowledgeDocStep[] {
+    const raw: Record<string, string | undefined> = {}
+    for (const [id, result] of Object.entries(state.steps ?? {})) {
+      const single = Array.isArray(result) ? result.at(-1) : result
+      raw[id] = single?.status
+    }
+
+    const mapReal = (id: string): KnowledgeDocStepStatus => {
+      switch (raw[id]) {
+        case 'running':
+        case 'waiting':
+          return 'running'
+        case 'suspended':
+          return 'done'
+        case 'success':
+          return 'done'
+        case 'failed':
+          return 'failed'
+        default:
+          return 'pending'
+      }
+    }
+
+    const mapReview = (id: string): KnowledgeDocStepStatus => {
+      switch (raw[id]) {
+        case 'suspended':
+          return 'waiting_user'
+        case 'success':
+          return 'done'
+        case 'failed':
+          return 'failed'
+        default:
+          return 'pending'
+      }
+    }
+
+    const saveStatus: KnowledgeDocStepStatus =
+      raw['save-document'] === 'success'
+        ? 'done'
+        : raw['save-document'] === 'failed'
+          ? 'failed'
+          : raw['save-document'] === 'running'
+            ? 'running'
+            : 'pending'
+
+    return [
+      { id: 'extract-history', status: mapReal('extract-history') },
+      { id: 'generate-outline', status: mapReal('generate-outline') },
+      { id: 'review-outline', status: mapReview('generate-outline') },
+      { id: 'generate-document', status: mapReal('generate-document') },
+      { id: 'review-document', status: mapReview('generate-document') },
+      { id: 'save-document', status: saveStatus },
+    ]
   }
 
   private async toRun(state: WorkflowState): Promise<KnowledgeDocRun> {
@@ -247,6 +347,31 @@ export class KnowledgeDocService {
         : null)
 
     const threadId = String(state.payload?.threadId ?? '')
+    const extracted = reader.getStepOutput<{
+      sources?: unknown[]
+      messageCount?: number
+    }>('extract-history')
+    const singleExtracted = Array.isArray(extracted)
+      ? extracted.at(-1)
+      : extracted
+    const stats = {
+      messageCount:
+        typeof singleExtracted?.messageCount === 'number'
+          ? singleExtracted.messageCount
+          : null,
+      sourceCount: Array.isArray(singleExtracted?.sources)
+        ? singleExtracted.sources.length
+        : 0,
+    }
+    const anchorMessageId =
+      typeof state.payload?.anchorMessageId === 'string'
+        ? state.payload.anchorMessageId
+        : null
+    const hasAnchor =
+      state.payload !== undefined &&
+      state.payload !== null &&
+      'anchorMessageId' in state.payload
+
     let draft: string | null = null
     if (status === 'suspended' && threadId) {
       const memory = await this.deps.getMemory()
@@ -275,6 +400,10 @@ export class KnowledgeDocService {
         status === 'failed'
           ? (state.error?.message ?? 'Workflow failed')
           : null,
+      anchorMessageId,
+      hasAnchor,
+      steps: this.buildSteps(state),
+      stats,
     }
   }
 }

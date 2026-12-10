@@ -27,6 +27,7 @@ const extractedSchema = z.object({
   threadTitle: z.string(),
   transcript: z.string(),
   sources: z.array(sourceSchema),
+  messageCount: z.number().optional(),
 })
 
 type KnowledgeDocWorkflowOptions = {
@@ -64,7 +65,7 @@ export function createKnowledgeDocWorkflow({
       const ordered = [...messages].sort(
         (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
       )
-      const { transcript, sources } = buildTranscript(
+      const { transcript, sources, messageCount } = buildTranscript(
         toAISdkMessages(ordered, { version: 'v7' }),
       )
       if (!transcript.trim()) {
@@ -75,6 +76,7 @@ export function createKnowledgeDocWorkflow({
         threadTitle: thread.title ?? '新会话',
         transcript,
         sources,
+        messageCount,
       }
     },
   })
@@ -137,6 +139,7 @@ export function createKnowledgeDocWorkflow({
     inputSchema: z.object({
       resourceId: z.string(),
       threadId: z.string(),
+      anchorMessageId: z.string().nullish(),
     }),
     outputSchema: z.object({
       filePath: z.string(),
