@@ -30,6 +30,9 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
     draft: null,
     result: null,
     error: null,
+    anchorMessageId: 'm1',
+    steps: [],
+    stats: { messageCount: 1, sourceCount: 0 },
     ...overrides,
   }
 }
@@ -122,6 +125,38 @@ describe('useKnowledgeDocRun', () => {
       THREAD_A,
     )
     expect(result.current.run?.runId).toBe('run-new')
+  })
+
+  it('exposes all runs newest first and reloads the list', async () => {
+    const newest = makeRun({ runId: 'run-2' })
+    const older = makeRun({ runId: 'run-1' })
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([newest, older])
+
+    const { result } = renderUseRun()
+    await flush()
+
+    expect(result.current.runs.map(run => run.runId)).toEqual([
+      'run-2',
+      'run-1',
+    ])
+    expect(result.current.run?.runId).toBe('run-2')
+
+    await act(() => result.current.reload())
+    expect(apiMocks.listKnowledgeDocRuns).toHaveBeenCalledTimes(2)
+  })
+
+  it('loads a legacy run without anchor or message count', async () => {
+    const legacy = makeRun({
+      anchorMessageId: null,
+      stats: { messageCount: null, sourceCount: 0 },
+    })
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([legacy])
+
+    const { result } = renderUseRun()
+    await flush()
+
+    expect(result.current.run?.anchorMessageId).toBeNull()
+    expect(result.current.run?.stats.messageCount).toBeNull()
   })
 
   it('resume sends the payload and refreshes state', async () => {

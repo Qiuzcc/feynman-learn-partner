@@ -54,6 +54,9 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
     draft: null,
     result: null,
     error: null,
+    anchorMessageId: 'm1',
+    steps: [],
+    stats: { messageCount: 1, sourceCount: 0 },
     ...overrides,
   }
 }
@@ -254,6 +257,9 @@ describe('KnowledgeDocPanel', () => {
     await flush()
 
     expect(screen.getByText('/data/knowledge-docs/标题.md')).toBeInTheDocument()
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(
+      makeRun({ runId: 'run-new', status: 'running', outline: null }),
+    )
     fireEvent.click(screen.getByRole('button', { name: '重新生成' }))
     await flush()
     expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalled()
@@ -267,6 +273,9 @@ describe('KnowledgeDocPanel', () => {
     await flush()
 
     expect(screen.getByText('会话暂无可生成的内容')).toBeInTheDocument()
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(
+      makeRun({ runId: 'run-new', status: 'running', outline: null }),
+    )
     fireEvent.click(screen.getByRole('button', { name: '重试' }))
     await flush()
     expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalled()
@@ -284,6 +293,9 @@ describe('KnowledgeDocPanel', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(121_500))
     expect(screen.getByText('生成似乎已中断')).toBeInTheDocument()
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(
+      makeRun({ runId: 'run-new', status: 'running', outline: null }),
+    )
     fireEvent.click(screen.getByRole('button', { name: '重试' }))
     await flush()
     expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalled()

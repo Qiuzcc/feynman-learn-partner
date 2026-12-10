@@ -1,5 +1,23 @@
 import { request } from './api'
 
+export type KnowledgeDocStepStatus =
+  | 'pending'
+  | 'running'
+  | 'waiting_user'
+  | 'done'
+  | 'failed'
+
+export type KnowledgeDocStep = {
+  id:
+    | 'extract-history'
+    | 'generate-outline'
+    | 'review-outline'
+    | 'generate-document'
+    | 'review-document'
+    | 'save-document'
+  status: KnowledgeDocStepStatus
+}
+
 export type KnowledgeDocRun = {
   runId: string
   threadId: string
@@ -11,6 +29,9 @@ export type KnowledgeDocRun = {
   draft: string | null
   result: { filePath: string; fileName: string } | null
   error: string | null
+  anchorMessageId: string | null
+  steps: KnowledgeDocStep[]
+  stats: { messageCount: number | null; sourceCount: number }
 }
 
 export type KnowledgeDocResumePayload = {
