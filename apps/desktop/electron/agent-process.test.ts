@@ -1,12 +1,22 @@
 import { EventEmitter } from 'node:events'
-import { createServer, type Server } from 'node:net'
+import { createServer, type AddressInfo, type Server } from 'node:net'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { stopAgent, waitForPort } from './agent-process'
-import { pickPort } from './port'
 
 const servers: Server[] = []
+
+function listenOnEphemeralPort(): Promise<number> {
+  const server = createServer()
+  servers.push(server)
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () =>
+      resolve((server.address() as AddressInfo).port),
+    )
+  })
+}
 
 type StoppableChild = Parameters<typeof stopAgent>[0]
 type FakeChild = EventEmitter & { kill: ReturnType<typeof vi.fn> }
@@ -26,18 +36,17 @@ afterEach(async () => {
 
 describe('waitForPort', () => {
   it('resolves once the port accepts connections', async () => {
-    const port = await pickPort(14111, 100)
-    const server = createServer()
-    servers.push(server)
-    await new Promise<void>(resolve =>
-      server.listen(port, '127.0.0.1', () => resolve()),
-    )
+    const port = await listenOnEphemeralPort()
 
     await expect(waitForPort(port, 1000)).resolves.toBeUndefined()
   })
 
   it('rejects when nothing listens in time', async () => {
-    const port = await pickPort(14111, 100)
+    const port = await listenOnEphemeralPort()
+    await new Promise<void>(resolve =>
+      servers.pop()?.close(() => resolve()),
+    )
+
     await expect(waitForPort(port, 200)).rejects.toThrow(/did not start/)
   })
 })

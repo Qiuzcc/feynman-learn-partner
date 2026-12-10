@@ -6,6 +6,10 @@ import { pickPort } from './port'
 
 const servers: Server[] = []
 
+function randomBase(): number {
+  return 20000 + Math.floor(Math.random() * 20000)
+}
+
 function listen(port: number): Promise<Server> {
   const server = createServer()
   servers.push(server)
@@ -25,7 +29,7 @@ afterEach(async () => {
 
 describe('pickPort', () => {
   it('skips ports that are already in use', async () => {
-    const base = await pickPort(14111, 100)
+    const base = await pickPort(randomBase(), 100)
     await listen(base)
     const port = await pickPort(base, 5)
     expect(port).toBeGreaterThan(base)
@@ -33,7 +37,7 @@ describe('pickPort', () => {
   })
 
   it('rejects when the whole range is occupied', async () => {
-    const base = await pickPort(14111, 100)
+    const base = await pickPort(randomBase(), 100)
     await listen(base)
     await listen(base + 1)
     await listen(base + 2)
