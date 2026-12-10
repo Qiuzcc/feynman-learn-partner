@@ -6,7 +6,6 @@ import {
   ConversationNotFoundError,
   type ConversationMemory,
 } from '../../server/conversation-service'
-import { writeKnowledgeDoc } from './knowledge-doc-file'
 import type { KnowledgeDocGenerator } from './knowledge-doc-generator'
 import {
   buildTranscript,
@@ -24,22 +23,32 @@ const sourceSchema = z.object({
 })
 
 const extractedSchema = z.object({
+  resourceId: z.string(),
+  threadId: z.string(),
   threadTitle: z.string(),
   transcript: z.string(),
   sources: z.array(sourceSchema),
   messageCount: z.number().optional(),
 })
 
+export type SaveKnowledgeDocument = (input: {
+  runId: string
+  resourceId: string
+  threadId: string
+  title: string
+  content: string
+}) => Promise<{ documentId: string; savedAt: string }>
+
 type KnowledgeDocWorkflowOptions = {
   getMemory: () => Promise<ConversationMemory>
   generator: KnowledgeDocGenerator
-  docsDir: string
+  saveDocument: SaveKnowledgeDocument
 }
 
 export function createKnowledgeDocWorkflow({
   getMemory,
   generator,
-  docsDir,
+  saveDocument,
 }: KnowledgeDocWorkflowOptions) {
   const extractHistory = createStep({
     id: 'extract-history',
@@ -73,6 +82,8 @@ export function createKnowledgeDocWorkflow({
       }
 
       return {
+        resourceId: inputData.resourceId,
+        threadId: inputData.threadId,
         threadTitle: thread.title ?? '新会话',
         transcript,
         sources,
@@ -99,7 +110,12 @@ export function createKnowledgeDocWorkflow({
   const generateDocument = createStep({
     id: 'generate-document',
     inputSchema: extractedSchema.extend({ outline: z.string() }),
-    outputSchema: z.object({ document: z.string(), title: z.string() }),
+    outputSchema: z.object({
+      resourceId: z.string(),
+      threadId: z.string(),
+      document: z.string(),
+      title: z.string(),
+    }),
     resumeSchema: z.object({ document: z.string() }),
     suspendSchema: z.object({ document: z.string(), title: z.string() }),
     execute: async ({ inputData, resumeData, suspend }) => {
@@ -107,31 +123,40 @@ export function createKnowledgeDocWorkflow({
         firstHeadingTitle(inputData.outline) ?? inputData.threadTitle
       if (resumeData?.document) {
         return {
+          resourceId: inputData.resourceId,
+          threadId: inputData.threadId,
           document: resumeData.document,
           title: firstHeadingTitle(resumeData.document) ?? title,
         }
       }
       const document = await generator.generateDocument(inputData)
-      return await suspend({ document, title })
+      const payload = { document, title }
+      await suspend(payload)
+      return {
+        ...payload,
+        resourceId: inputData.resourceId,
+        threadId: inputData.threadId,
+      }
     },
   })
 
-  const saveDocument = createStep({
+  const persistDocument = createStep({
     id: 'save-document',
-    inputSchema: z.object({ document: z.string(), title: z.string() }),
-    outputSchema: z.object({
-      filePath: z.string(),
-      fileName: z.string(),
-      savedAt: z.string(),
+    inputSchema: z.object({
+      resourceId: z.string(),
+      threadId: z.string(),
+      document: z.string(),
+      title: z.string(),
     }),
-    execute: async ({ inputData }) => {
-      const { filePath, fileName } = writeKnowledgeDoc(
-        docsDir,
-        inputData.title,
-        inputData.document,
-      )
-      return { filePath, fileName, savedAt: new Date().toISOString() }
-    },
+    outputSchema: z.object({ documentId: z.string(), savedAt: z.string() }),
+    execute: async ({ inputData, runId }) =>
+      saveDocument({
+        runId,
+        resourceId: inputData.resourceId,
+        threadId: inputData.threadId,
+        title: inputData.title,
+        content: inputData.document,
+      }),
   })
 
   return createWorkflow({
@@ -141,16 +166,12 @@ export function createKnowledgeDocWorkflow({
       threadId: z.string(),
       anchorMessageId: z.string().nullish(),
     }),
-    outputSchema: z.object({
-      filePath: z.string(),
-      fileName: z.string(),
-      savedAt: z.string(),
-    }),
+    outputSchema: z.object({ documentId: z.string(), savedAt: z.string() }),
   })
     .then(extractHistory)
     .then(generateOutline)
     .then(generateDocument)
-    .then(saveDocument)
+    .then(persistDocument)
     .commit()
 }
 

@@ -1,17 +1,17 @@
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
 import { createWorkflowStateReader } from '@mastra/core/workflows'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 
 import type { ConversationMemory } from '../../server/conversation-service'
-import { createKnowledgeDocWorkflow } from './knowledge-doc'
+import {
+  createKnowledgeDocWorkflow,
+  type SaveKnowledgeDocument,
+} from './knowledge-doc'
 import type { KnowledgeDocGenerator } from './knowledge-doc-generator'
 
 const RESOURCE_ID = 'resource-a'
@@ -91,14 +91,26 @@ function createFakeGenerator(outline = '# 生成标题\n## 章节') {
   return { generator, calls }
 }
 
-function setup(options: { outline?: string } = {}) {
+const SAVE_RESULT = {
+  documentId: 'document-a',
+  savedAt: '2026-01-02T03:04:05.000Z',
+}
+
+function setup(options: { outline?: string; saveError?: Error } = {}) {
   const memory = new FakeMemory()
   const { generator, calls } = createFakeGenerator(options.outline)
-  const docsDir = mkdtempSync(join(tmpdir(), 'kd-wf-'))
+  const saveCalls: Parameters<SaveKnowledgeDocument>[0][] = []
+  const saveDocument = vi.fn(
+    async (input: Parameters<SaveKnowledgeDocument>[0]) => {
+      saveCalls.push(input)
+      if (options.saveError) throw options.saveError
+      return SAVE_RESULT
+    },
+  )
   const workflow = createKnowledgeDocWorkflow({
     getMemory: async () => memory,
     generator,
-    docsDir,
+    saveDocument,
   })
   const storage = new LibSQLStore({
     id: `kd-test-${randomUUID()}`,
@@ -112,7 +124,8 @@ function setup(options: { outline?: string } = {}) {
   return {
     memory,
     calls,
-    docsDir,
+    saveCalls,
+    saveDocument,
     workflow: mastra.getWorkflow('knowledgeDoc'),
   }
 }
@@ -192,8 +205,8 @@ describe('knowledge doc workflow', () => {
     expect(calls.document).toBe(1)
   })
 
-  it('saves the edited document and derives file name from its H1', async () => {
-    const { workflow, docsDir } = setup()
+  it('saves the edited document with run and conversation identity and returns repository result', async () => {
+    const { workflow, saveCalls } = setup()
     const run = await workflow.createRun()
     await run.start({ inputData: INPUT })
     await run.resume({
@@ -208,12 +221,37 @@ describe('knowledge doc workflow', () => {
 
     expect(result.status).toBe('success')
     if (result.status !== 'success') throw new Error('unreachable')
-    expect(result.result.fileName).toBe('最终标题.md')
-    expect(result.result.filePath).toBe(join(docsDir, '最终标题.md'))
-    expect(readFileSync(result.result.filePath, 'utf8')).toBe(
-      '# 最终标题\n编辑后正文',
-    )
-    expect(result.result.savedAt).toEqual(expect.any(String))
+    expect(saveCalls).toEqual([
+      {
+        runId: run.runId,
+        resourceId: RESOURCE_ID,
+        threadId: THREAD_ID,
+        title: '最终标题',
+        content: '# 最终标题\n编辑后正文',
+      },
+    ])
+    expect(result.result).toEqual(SAVE_RESULT)
+    expect(result.result).not.toHaveProperty('filePath')
+    expect(result.result).not.toHaveProperty('fileName')
+  })
+
+  it('fails when the document save callback throws', async () => {
+    const { workflow } = setup({ saveError: new Error('database unavailable') })
+    const run = await workflow.createRun()
+    await run.start({ inputData: INPUT })
+    await run.resume({
+      step: 'generate-outline',
+      resumeData: { outline: '# 新标题\n## A' },
+    })
+
+    const result = await run.resume({
+      step: 'generate-document',
+      resumeData: { document: '# 最终标题\n编辑后正文' },
+    })
+
+    expect(result.status).toBe('failed')
+    if (result.status !== 'failed') throw new Error('unreachable')
+    expect(result.error.message).toContain('database unavailable')
   })
 
   it('fails with a readable error for an empty conversation', async () => {
@@ -240,7 +278,7 @@ describe('knowledge doc workflow', () => {
   })
 
   it('falls back to thread title when the outline has no H1', async () => {
-    const { workflow } = setup({ outline: '## 只有章节' })
+    const { workflow, saveCalls } = setup({ outline: '## 只有章节' })
     const run = await workflow.createRun()
     await run.start({ inputData: INPUT })
     await run.resume({
@@ -254,6 +292,6 @@ describe('knowledge doc workflow', () => {
 
     expect(result.status).toBe('success')
     if (result.status !== 'success') throw new Error('unreachable')
-    expect(result.result.fileName).toBe('会话标题.md')
+    expect(saveCalls[0]?.title).toBe('会话标题')
   })
 })
