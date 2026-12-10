@@ -35,7 +35,7 @@ export class ConversationApiError extends Error {
 
 const MAX_ERROR_LENGTH = 500
 
-async function request<T>(
+export async function request<T>(
   path: string,
   init: RequestInit,
   fetchImpl: typeof fetch = fetch,
