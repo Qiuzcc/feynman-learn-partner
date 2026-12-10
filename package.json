@@ -12,9 +12,12 @@
     "typecheck": "pnpm --filter agent typecheck && pnpm --filter web typecheck",
     "typecheck:agent": "pnpm --filter agent typecheck",
     "typecheck:web": "pnpm --filter web typecheck",
-    "build": "pnpm --filter agent build && pnpm --filter web build"
+    "build": "pnpm --filter agent build && pnpm --filter web build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "dotenv-cli": "latest"
+    "dotenv-cli": "latest",
+    "prettier": "3.10.2"
   }
 }

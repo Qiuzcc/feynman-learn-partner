@@ -29,7 +29,11 @@ vi.mock('@milkdown/crepe', () => ({
     async destroy() {
       this.destroyed += 1
     }
-    on(fn: (api: { markdownUpdated: (cb: (ctx: unknown, markdown: string) => void) => void }) => void) {
+    on(
+      fn: (api: {
+        markdownUpdated: (cb: (ctx: unknown, markdown: string) => void) => void
+      }) => void,
+    ) {
       fn({
         markdownUpdated: cb => {
           this.changeListener = markdown => cb(null, markdown)

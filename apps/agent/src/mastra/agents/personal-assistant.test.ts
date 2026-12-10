@@ -32,10 +32,7 @@ describe('personal assistant', () => {
     const toolIds = Object.values(tools).flatMap(tool =>
       'id' in tool ? [tool.id] : [],
     )
-    expect(toolIds.sort()).toEqual([
-      'web-fetch',
-      'web-search',
-    ])
+    expect(toolIds.sort()).toEqual(['web-fetch', 'web-search'])
 
     await memory.settled()
     await storage.close()

@@ -1,10 +1,7 @@
 import type { UIMessage } from 'ai'
 import { describe, expect, it } from 'vitest'
 
-import {
-  buildTranscript,
-  firstHeadingTitle,
-} from './knowledge-doc-transcript'
+import { buildTranscript, firstHeadingTitle } from './knowledge-doc-transcript'
 
 type Part = UIMessage['parts'][number]
 
@@ -97,7 +94,12 @@ describe('buildTranscript', () => {
         searchPart({
           results: [{ title: 'T', url: 'https://a', snippet: 'S' }],
         }),
-        { type: 'source-url', sourceId: 's1', url: 'https://a', title: 'T' } as Part,
+        {
+          type: 'source-url',
+          sourceId: 's1',
+          url: 'https://a',
+          title: 'T',
+        } as Part,
         { type: 'source-url', sourceId: 's2', url: 'https://c' } as Part,
       ]),
     ])

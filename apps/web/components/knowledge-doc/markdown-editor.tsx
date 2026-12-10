@@ -11,7 +11,10 @@ export type MarkdownEditorProps = {
   onChange: (markdown: string) => void
 }
 
-export function MarkdownEditor({ defaultValue, onChange }: MarkdownEditorProps) {
+export function MarkdownEditor({
+  defaultValue,
+  onChange,
+}: MarkdownEditorProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const onChangeRef = useRef(onChange)
   const initialValueRef = useRef(defaultValue)

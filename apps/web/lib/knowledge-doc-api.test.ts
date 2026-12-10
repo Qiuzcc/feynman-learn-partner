@@ -87,7 +87,12 @@ describe('knowledge doc API client', () => {
     const fetchImpl = fetchReturning(jsonResponse({ runId: RUN_ID }, 202))
 
     await expect(
-      resumeKnowledgeDocRun(RESOURCE_ID, RUN_ID, { outline: '# 新标题' }, fetchImpl),
+      resumeKnowledgeDocRun(
+        RESOURCE_ID,
+        RUN_ID,
+        { outline: '# 新标题' },
+        fetchImpl,
+      ),
     ).resolves.toEqual({ runId: RUN_ID })
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       `${BASE}/knowledge-docs/runs/${ENCODED_RUN_ID}/resume`,

@@ -53,9 +53,9 @@ afterEach(() => {
 
 describe('DeepSeek Search API', () => {
   it('sends the documented request and maps every result field', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ results: [SEARCH_RESULT] }),
-    )
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ results: [SEARCH_RESULT] }))
 
     const result = await client(fetchImpl).search({
       query: 'DeepSeek V4 release',
@@ -78,19 +78,21 @@ describe('DeepSeek Search API', () => {
   })
 
   it('preserves explicit count, original question, and query operators', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ results: [] }),
-    )
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ results: [] }))
 
     await client(fetchImpl).search({
-      query: 'DeepSeek site:github.com OR site:huggingface.co lang:en after:2025',
+      query:
+        'DeepSeek site:github.com OR site:huggingface.co lang:en after:2025',
       count: 12,
       oriQuestion: 'DeepSeek 最近发布了什么？',
     })
 
     const init = fetchImpl.mock.calls[0]?.[1]
     expect(JSON.parse(String(init?.body))).toEqual({
-      query: 'DeepSeek site:github.com OR site:huggingface.co lang:en after:2025',
+      query:
+        'DeepSeek site:github.com OR site:huggingface.co lang:en after:2025',
       count: 12,
       ori_question: 'DeepSeek 最近发布了什么？',
       need_content: false,
@@ -99,21 +101,25 @@ describe('DeepSeek Search API', () => {
 
   it('maps a result when DeepSeek omits content for need_content false', async () => {
     const { content: _content, ...resultWithoutContent } = SEARCH_RESULT
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ results: [resultWithoutContent] }),
-    )
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ results: [resultWithoutContent] }))
 
-    await expect(client(fetchImpl).search({ query: 'no content' })).resolves.toEqual({
+    await expect(
+      client(fetchImpl).search({ query: 'no content' }),
+    ).resolves.toEqual({
       results: [mappedSearchResult],
     })
   })
 
   it('returns an empty result list without inventing results', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ results: [] }),
-    )
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ results: [] }))
 
-    await expect(client(fetchImpl).search({ query: 'no matches' })).resolves.toEqual({
+    await expect(
+      client(fetchImpl).search({ query: 'no matches' }),
+    ).resolves.toEqual({
       results: [],
     })
   })
@@ -122,7 +128,10 @@ describe('DeepSeek Search API', () => {
 describe('DeepSeek Fetch API', () => {
   it('sends the URL and maps the Markdown page', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ title: 'Example article', content: '# Article\n\nBody.' }),
+      jsonResponse({
+        title: 'Example article',
+        content: '# Article\n\nBody.',
+      }),
     )
 
     const result = await client(fetchImpl).fetchPage({
@@ -138,7 +147,10 @@ describe('DeepSeek Fetch API', () => {
     expect(JSON.parse(String(init?.body))).toEqual({
       url: 'https://example.com/article',
     })
-    expect(result).toEqual({ title: 'Example article', content: '# Article\n\nBody.' })
+    expect(result).toEqual({
+      title: 'Example article',
+      content: '# Article\n\nBody.',
+    })
   })
 })
 
@@ -150,7 +162,10 @@ describe('tool input validation', () => {
     ['count below one', { query: 'valid', count: 0 }],
     ['count above fifty', { query: 'valid', count: 51 }],
     ['fractional count', { query: 'valid', count: 1.5 }],
-    ['original question over 128 code points', { query: 'valid', oriQuestion: 'a'.repeat(129) }],
+    [
+      'original question over 128 code points',
+      { query: 'valid', oriQuestion: 'a'.repeat(129) },
+    ],
   ])('rejects %s before network access', async (_name, input) => {
     const fetchImpl = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', fetchImpl)
@@ -179,9 +194,9 @@ describe('tool input validation', () => {
   })
 
   it('counts Unicode code points rather than UTF-16 units', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ results: [] }),
-    )
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ results: [] }))
     vi.stubGlobal('fetch', fetchImpl)
     process.env.DEEPSEEK_API_KEY = API_KEY
 
@@ -193,20 +208,49 @@ describe('tool input validation', () => {
 })
 
 describe('retry and failure behavior', () => {
-  it.each([408, 429, 500, 503])('retries HTTP %s at most twice', async (status) => {
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(jsonResponse({ error: { message: 'temporary', type: 'api_error', param: null, code: 'temporary' } }, status))
-      .mockResolvedValueOnce(jsonResponse({ error: { message: 'temporary', type: 'api_error', param: null, code: 'temporary' } }, status))
-      .mockResolvedValueOnce(jsonResponse({ results: [SEARCH_RESULT] }))
+  it.each([408, 429, 500, 503])(
+    'retries HTTP %s at most twice',
+    async status => {
+      const fetchImpl = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(
+          jsonResponse(
+            {
+              error: {
+                message: 'temporary',
+                type: 'api_error',
+                param: null,
+                code: 'temporary',
+              },
+            },
+            status,
+          ),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(
+            {
+              error: {
+                message: 'temporary',
+                type: 'api_error',
+                param: null,
+                code: 'temporary',
+              },
+            },
+            status,
+          ),
+        )
+        .mockResolvedValueOnce(jsonResponse({ results: [SEARCH_RESULT] }))
 
-    await expect(client(fetchImpl).search({ query: 'retry' })).resolves.toEqual({
-      results: [mappedSearchResult],
-    })
-    expect(fetchImpl).toHaveBeenCalledTimes(3)
-  })
+      await expect(
+        client(fetchImpl).search({ query: 'retry' }),
+      ).resolves.toEqual({
+        results: [mappedSearchResult],
+      })
+      expect(fetchImpl).toHaveBeenCalledTimes(3)
+    },
+  )
 
-  it.each([400, 401, 402, 403, 404])('does not retry HTTP %s', async (status) => {
+  it.each([400, 401, 402, 403, 404])('does not retry HTTP %s', async status => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
       jsonResponse(
         {
@@ -221,33 +265,41 @@ describe('retry and failure behavior', () => {
       ),
     )
 
-    await expect(client(fetchImpl).search({ query: 'no retry' })).rejects.toThrow(
-      `DeepSeek request failed (${status}): request rejected`,
-    )
+    await expect(
+      client(fetchImpl).search({ query: 'no retry' }),
+    ).rejects.toThrow(`DeepSeek request failed (${status}): request rejected`)
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
   it.each([
     ['malformed JSON', new Response('{not-json', { status: 200 })],
-    ['HTML body', new Response('<html>error</html>', { status: 200, headers: { 'content-type': 'text/html' } })],
+    [
+      'HTML body',
+      new Response('<html>error</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+    ],
     ['invalid success schema', jsonResponse({ results: [{ title: 42 }] })],
   ])('rejects %s without retrying', async (_name, response) => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(response)
 
-    await expect(client(fetchImpl).search({ query: 'invalid response' })).rejects.toThrow(
-      /DeepSeek returned an invalid response/,
-    )
+    await expect(
+      client(fetchImpl).search({ query: 'invalid response' }),
+    ).rejects.toThrow(/DeepSeek returned an invalid response/)
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
   it('accepts an error envelope with only the documented message', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ error: { message: 'quota exhausted' } }, 402),
-    )
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        jsonResponse({ error: { message: 'quota exhausted' } }, 402),
+      )
 
-    await expect(client(fetchImpl).search({ query: 'partial error' })).rejects.toThrow(
-      'DeepSeek request failed (402): quota exhausted',
-    )
+    await expect(
+      client(fetchImpl).search({ query: 'partial error' }),
+    ).rejects.toThrow('DeepSeek request failed (402): quota exhausted')
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
@@ -282,9 +334,9 @@ describe('retry and failure behavior', () => {
         }),
     )
 
-    await expect(client(fetchImpl, 5).search({ query: 'timeout' })).rejects.toThrow(
-      /timed out/,
-    )
+    await expect(
+      client(fetchImpl, 5).search({ query: 'timeout' }),
+    ).rejects.toThrow(/timed out/)
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
@@ -302,9 +354,9 @@ describe('retry and failure behavior', () => {
 
 describe('Mastra tool outputs', () => {
   it('exposes web-search as a real Mastra tool', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ results: [SEARCH_RESULT] }),
-    )
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ results: [SEARCH_RESULT] }))
     vi.stubGlobal('fetch', fetchImpl)
     process.env.DEEPSEEK_API_KEY = API_KEY
 
@@ -316,13 +368,15 @@ describe('Mastra tool outputs', () => {
 
   it('adds truncation metadata to web-fetch output', async () => {
     const content = '😀'.repeat(50_001)
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ title: 'Large page', content }),
-    )
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ title: 'Large page', content }))
     vi.stubGlobal('fetch', fetchImpl)
     process.env.DEEPSEEK_API_KEY = API_KEY
 
-    const result = await webFetchTool.execute?.({ url: 'https://example.com/large' })
+    const result = await webFetchTool.execute?.({
+      url: 'https://example.com/large',
+    })
 
     expect(webFetchTool.id).toBe('web-fetch')
     expect(result).toEqual({

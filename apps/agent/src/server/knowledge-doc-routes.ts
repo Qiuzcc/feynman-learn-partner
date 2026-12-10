@@ -91,7 +91,9 @@ function handle(
   }
 }
 
-export function createKnowledgeDocRoutes(deps: KnowledgeDocRouteDeps): ApiRoute[] {
+export function createKnowledgeDocRoutes(
+  deps: KnowledgeDocRouteDeps,
+): ApiRoute[] {
   return [
     registerApiRoute('/knowledge-docs/runs', {
       method: 'POST',

@@ -95,7 +95,8 @@ export class ConversationService {
       .filter(thread => thread.resourceId === resourceId)
       .sort(
         (left, right) =>
-          new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
+          new Date(right.updatedAt).getTime() -
+          new Date(left.updatedAt).getTime(),
       )
       .map(toDTO)
   }
@@ -132,8 +133,7 @@ export class ConversationService {
       includeTotal: false,
     })
     const ordered = [...messages].sort(
-      (left, right) =>
-        left.createdAt.getTime() - right.createdAt.getTime(),
+      (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
     )
     const oldest = ordered[0]
 
@@ -154,7 +154,9 @@ export class ConversationService {
     const length = Array.from(normalized).length
 
     if (length < 1 || length > MAX_TITLE_CHARACTERS) {
-      throw new ConversationValidationError('Title must contain 1-80 characters')
+      throw new ConversationValidationError(
+        'Title must contain 1-80 characters',
+      )
     }
 
     const updated = await this.memory.updateThread({

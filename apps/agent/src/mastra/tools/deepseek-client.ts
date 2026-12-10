@@ -9,12 +9,10 @@ import {
 const unicodeLength = (value: string) => Array.from(value).length
 
 const unicodeText = (min: number, max: number) =>
-  z
-    .string()
-    .refine(value => {
-      const length = unicodeLength(value)
-      return length >= min && length <= max && value.trim().length > 0
-    }, `Must contain ${min}-${max} non-whitespace Unicode characters`)
+  z.string().refine(value => {
+    const length = unicodeLength(value)
+    return length >= min && length <= max && value.trim().length > 0
+  }, `Must contain ${min}-${max} non-whitespace Unicode characters`)
 
 const fetchUrlSchema = z
   .string()
@@ -151,7 +149,9 @@ export function createDeepSeekClient(options: DeepSeekClientOptions = {}) {
         payload = await response.json()
       } catch {
         if (response.ok) {
-          throw new Error('DeepSeek returned an invalid response: body is not JSON')
+          throw new Error(
+            'DeepSeek returned an invalid response: body is not JSON',
+          )
         }
         payload = undefined
       }
@@ -159,7 +159,9 @@ export function createDeepSeekClient(options: DeepSeekClientOptions = {}) {
       if (response.ok) {
         const parsed = responseSchema.safeParse(payload)
         if (!parsed.success) {
-          throw new Error('DeepSeek returned an invalid response: unexpected payload')
+          throw new Error(
+            'DeepSeek returned an invalid response: unexpected payload',
+          )
         }
         return parsed.data
       }
@@ -169,7 +171,10 @@ export function createDeepSeekClient(options: DeepSeekClientOptions = {}) {
         ? parsedError.data.error.message
         : response.statusText || 'unknown error'
 
-      if (RETRYABLE_STATUSES.has(response.status) && attempt < DEEPSEEK_MAX_RETRIES) {
+      if (
+        RETRYABLE_STATUSES.has(response.status) &&
+        attempt < DEEPSEEK_MAX_RETRIES
+      ) {
         await delay(retryDelayMs)
         continue
       }
@@ -185,14 +190,18 @@ export function createDeepSeekClient(options: DeepSeekClientOptions = {}) {
   return {
     async search(input: WebSearchInput) {
       const parsed = webSearchInputSchema.parse(input)
-      const response = await request('/v1/tools/search', {
-        query: parsed.query,
-        count: parsed.count,
-        ...(parsed.oriQuestion === undefined
-          ? {}
-          : { ori_question: parsed.oriQuestion }),
-        need_content: false,
-      }, searchResponseSchema)
+      const response = await request(
+        '/v1/tools/search',
+        {
+          query: parsed.query,
+          count: parsed.count,
+          ...(parsed.oriQuestion === undefined
+            ? {}
+            : { ori_question: parsed.oriQuestion }),
+          need_content: false,
+        },
+        searchResponseSchema,
+      )
 
       return {
         results: response.results.map(result => ({
@@ -211,7 +220,11 @@ export function createDeepSeekClient(options: DeepSeekClientOptions = {}) {
 
     async fetchPage(input: WebFetchInput) {
       const parsed = webFetchInputSchema.parse(input)
-      return request('/v1/tools/fetch', { url: parsed.url }, fetchResponseSchema)
+      return request(
+        '/v1/tools/fetch',
+        { url: parsed.url },
+        fetchResponseSchema,
+      )
     },
   }
 }

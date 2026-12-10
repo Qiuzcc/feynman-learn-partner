@@ -1,14 +1,14 @@
-const RELATIVE = /^(?:[/?#]|\.{1,2}\/)/;
+const RELATIVE = /^(?:[/?#]|\.{1,2}\/)/
 
-const ALLOWED_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
+const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
 
 const parse = (url: string) => {
   try {
-    return new URL(url);
+    return new URL(url)
   } catch {
-    return undefined;
+    return undefined
   }
-};
+}
 
 /**
  * `url` when a browser following it runs no script: an `http:`, `https:`, or
@@ -16,21 +16,21 @@ const parse = (url: string) => {
  * string that is not a URL at all, is `undefined`.
  */
 export function safeHref(url: string | undefined): string | undefined {
-  if (typeof url !== "string") return undefined;
-  const trimmed = url.trim();
-  if (trimmed === "") return undefined;
-  const parsed = parse(trimmed);
+  if (typeof url !== 'string') return undefined
+  const trimmed = url.trim()
+  if (trimmed === '') return undefined
+  const parsed = parse(trimmed)
   if (parsed) {
-    return ALLOWED_PROTOCOLS.has(parsed.protocol) ? trimmed : undefined;
+    return ALLOWED_PROTOCOLS.has(parsed.protocol) ? trimmed : undefined
   }
-  return RELATIVE.test(trimmed) ? trimmed : undefined;
+  return RELATIVE.test(trimmed) ? trimmed : undefined
 }
 
 /** The host `url` points at, without a leading `www.`, or `undefined`. */
 export function hostOf(url: string | undefined): string | undefined {
-  const href = safeHref(url);
-  const hostname = href === undefined ? "" : (parse(href)?.hostname ?? "");
-  return hostname.replace(/^www\./, "") || undefined;
+  const href = safeHref(url)
+  const hostname = href === undefined ? '' : (parse(href)?.hostname ?? '')
+  return hostname.replace(/^www\./, '') || undefined
 }
 
 /**
@@ -43,7 +43,7 @@ export function hostOf(url: string | undefined): string | undefined {
  * `["*"]` to allow every `http:` and `https:` origin.
  */
 
-const LOCAL_SCHEME = /^(?:data:image\/|data:audio\/|data:video\/|blob:)/i;
+const LOCAL_SCHEME = /^(?:data:image\/|data:audio\/|data:video\/|blob:)/i
 
 /**
  * Whether `url` may be fetched without a user action: a URL relative to the
@@ -54,50 +54,50 @@ export function canPreload(
   url: string | undefined,
   origins: readonly string[] | undefined,
 ): boolean {
-  if (typeof url !== "string") return false;
-  const trimmed = url.trim();
-  if (trimmed === "") return false;
-  if (LOCAL_SCHEME.test(trimmed)) return true;
+  if (typeof url !== 'string') return false
+  const trimmed = url.trim()
+  if (trimmed === '') return false
+  if (LOCAL_SCHEME.test(trimmed)) return true
   if (/^[a-z][a-z\d+.-]*:/i.test(trimmed)) {
-    let parsed: URL;
+    let parsed: URL
     try {
-      parsed = new URL(trimmed);
+      parsed = new URL(trimmed)
     } catch {
-      return false;
+      return false
     }
-    return isListed(parsed, origins);
+    return isListed(parsed, origins)
   }
   // Resolve the way a browser does, so `//host`, `/\host` and URLs with
   // tabs or newlines inside count as the other host they reach. `https:host`
   // stays on the page under an `https:` page but reaches `host` under an
   // `http:` one, so the URL must stay local or be listed under both.
-  return ["http:", "https:"].every((scheme) => {
-    const base = `${scheme}//relative.invalid`;
+  return ['http:', 'https:'].every(scheme => {
+    const base = `${scheme}//relative.invalid`
     try {
-      const resolved = new URL(trimmed, `${base}/`);
-      return resolved.origin === base || isListed(resolved, origins);
+      const resolved = new URL(trimmed, `${base}/`)
+      return resolved.origin === base || isListed(resolved, origins)
     } catch {
-      return false;
+      return false
     }
-  });
+  })
 }
 
 function isListed(url: URL, origins: readonly string[] | undefined): boolean {
-  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
-  return (origins ?? []).some((entry) => {
-    if (entry === "*") return true;
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+  return (origins ?? []).some(entry => {
+    if (entry === '*') return true
     try {
-      return new URL(entry).origin === url.origin;
+      return new URL(entry).origin === url.origin
     } catch {
-      return false;
+      return false
     }
-  });
+  })
 }
 
-const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'()\s]*))\s*\)/gi;
+const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'()\s]*))\s*\)/gi
 
 /** CSS that can load or substitute an image without a plain `url(...)`. */
-const INDIRECT_CSS = /\\|image-set\(|\b(?:var|env|attr|src)\(/i;
+const INDIRECT_CSS = /\\|image-set\(|\b(?:var|env|attr|src)\(/i
 
 /**
  * `value` when every `url(...)` in this CSS `background-image` value passes
@@ -109,15 +109,15 @@ export function safeBackgroundImage(
   value: string | undefined,
   origins: readonly string[] | undefined,
 ): string | undefined {
-  if (typeof value !== "string" || value.trim() === "") return undefined;
-  if (INDIRECT_CSS.test(value)) return undefined;
-  let allowed = true;
+  if (typeof value !== 'string' || value.trim() === '') return undefined
+  if (INDIRECT_CSS.test(value)) return undefined
+  let allowed = true
   const rest = value.replace(CSS_URL, (_, double, single, bare) => {
-    if (!canPreload(double ?? single ?? bare ?? "", origins)) allowed = false;
-    return "";
-  });
+    if (!canPreload(double ?? single ?? bare ?? '', origins)) allowed = false
+    return ''
+  })
   // CSS closes an unterminated `url(` or string at the end of the value, so
   // any `url(` or quote left unmatched could still name a URL.
-  if (!allowed || /url\(|["']/i.test(rest)) return undefined;
-  return value;
+  if (!allowed || /url\(|["']/i.test(rest)) return undefined
+  return value
 }

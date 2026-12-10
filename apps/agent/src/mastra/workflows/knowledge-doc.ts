@@ -49,7 +49,9 @@ export function createKnowledgeDocWorkflow({
     outputSchema: extractedSchema,
     execute: async ({ inputData }) => {
       const memory = await getMemory()
-      const thread = await memory.getThreadById({ threadId: inputData.threadId })
+      const thread = await memory.getThreadById({
+        threadId: inputData.threadId,
+      })
       if (!thread || thread.resourceId !== inputData.resourceId) {
         throw new ConversationNotFoundError()
       }

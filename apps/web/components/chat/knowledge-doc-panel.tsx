@@ -75,18 +75,15 @@ export function KnowledgeDocPanel({
     [saveDraft],
   )
 
-  const runAction = useCallback(
-    async (action: () => Promise<void>) => {
-      if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
-      setBusy(true)
-      try {
-        await action()
-      } finally {
-        setBusy(false)
-      }
-    },
-    [],
-  )
+  const runAction = useCallback(async (action: () => Promise<void>) => {
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
+    setBusy(true)
+    try {
+      await action()
+    } finally {
+      setBusy(false)
+    }
+  }, [])
 
   const handleConfirm = useCallback(() => {
     if (!stage) return
@@ -158,7 +155,11 @@ export function KnowledgeDocPanel({
             {stale ? (
               <>
                 <p className="text-destructive text-sm">生成似乎已中断</p>
-                <Button variant="outline" onClick={handleStart} disabled={disabled}>
+                <Button
+                  variant="outline"
+                  onClick={handleStart}
+                  disabled={disabled}
+                >
                   重试
                 </Button>
               </>
@@ -194,7 +195,11 @@ export function KnowledgeDocPanel({
 
       {run?.status === 'suspended' ? (
         <footer className="border-t p-4">
-          <Button className="w-full" onClick={handleConfirm} disabled={disabled}>
+          <Button
+            className="w-full"
+            onClick={handleConfirm}
+            disabled={disabled}
+          >
             {run.stage === 'outline' ? '确认大纲并生成文档' : '保存为 Markdown'}
           </Button>
         </footer>

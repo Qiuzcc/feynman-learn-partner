@@ -49,7 +49,9 @@ afterEach(() => {
 
 describe('chat transport', () => {
   it('posts only the newest message and current memory IDs to Mastra', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(emptyStreamResponse())
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(emptyStreamResponse())
 
     await send('resource-a', 'thread-a', fetchImpl)
 
@@ -63,17 +65,25 @@ describe('chat transport', () => {
   })
 
   it('uses the memory IDs of the currently selected conversation', async () => {
-    const firstFetch = vi.fn<typeof fetch>().mockResolvedValue(emptyStreamResponse())
-    const secondFetch = vi.fn<typeof fetch>().mockResolvedValue(emptyStreamResponse())
+    const firstFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(emptyStreamResponse())
+    const secondFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(emptyStreamResponse())
 
     await send('resource-a', 'thread-a', firstFetch)
     await send('resource-a', 'thread-b', secondFetch)
 
-    expect(JSON.parse(String(firstFetch.mock.calls[0]?.[1]?.body)).memory).toEqual({
+    expect(
+      JSON.parse(String(firstFetch.mock.calls[0]?.[1]?.body)).memory,
+    ).toEqual({
       resource: 'resource-a',
       thread: 'thread-a',
     })
-    expect(JSON.parse(String(secondFetch.mock.calls[0]?.[1]?.body)).memory).toEqual({
+    expect(
+      JSON.parse(String(secondFetch.mock.calls[0]?.[1]?.body)).memory,
+    ).toEqual({
       resource: 'resource-a',
       thread: 'thread-b',
     })
@@ -82,7 +92,9 @@ describe('chat transport', () => {
   it('never sends server API keys to the browser request', async () => {
     process.env.DEEPSEEK_API_KEY = 'deepseek-secret'
     process.env.OPENAI_API_KEY = 'openai-secret'
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(emptyStreamResponse())
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(emptyStreamResponse())
 
     await send('resource-a', 'thread-a', fetchImpl)
 

@@ -17,16 +17,19 @@ async function temporaryDirectory(): Promise<string> {
 
 afterEach(async () => {
   await Promise.all(
-    directories.splice(0).map(directory =>
-      rm(directory, { recursive: true, force: true }),
-    ),
+    directories
+      .splice(0)
+      .map(directory => rm(directory, { recursive: true, force: true })),
   )
 })
 
 describe('findProjectRoot', () => {
   it('finds the pnpm workspace root from a nested runtime directory', async () => {
     const root = await temporaryDirectory()
-    await writeFile(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - apps/*\n')
+    await writeFile(
+      join(root, 'pnpm-workspace.yaml'),
+      'packages:\n  - apps/*\n',
+    )
     const nested = join(root, 'apps', 'agent', '.mastra', 'output')
     await mkdir(nested, { recursive: true })
 

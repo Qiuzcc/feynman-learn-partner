@@ -133,9 +133,11 @@ class FakeConversationMemory implements ConversationMemory {
     const perPage =
       typeof args.perPage === 'number' ? args.perPage : filtered.length
     const start = (args.page ?? 0) * perPage
-    const window = filtered.slice(start, start + perPage).sort(
-      (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
-    )
+    const window = filtered
+      .slice(start, start + perPage)
+      .sort(
+        (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
+      )
     return {
       messages: window,
       hasMore: start + window.length < filtered.length,
@@ -156,8 +158,12 @@ describe('ConversationService', () => {
       createdAt: '2026-01-02T00:00:00.000Z',
       updatedAt: '2026-01-02T00:00:00.000Z',
     })
-    expect(created.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
-    expect(memory.threads.get(created.id)?.metadata).toEqual({ titleSource: 'auto' })
+    expect(created.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    )
+    expect(memory.threads.get(created.id)?.metadata).toEqual({
+      titleSource: 'auto',
+    })
   })
 
   it('lists only the resource conversations from newest update to oldest', async () => {
@@ -175,15 +181,33 @@ describe('ConversationService', () => {
   })
 
   it.each([
-    ['get', (service: ConversationService) => service.get(OTHER_RESOURCE_ID, 'thread-a')],
-    ['messages', (service: ConversationService) => service.messages(OTHER_RESOURCE_ID, 'thread-a')],
-    ['rename', (service: ConversationService) => service.rename(OTHER_RESOURCE_ID, 'thread-a', 'Renamed')],
-    ['delete', (service: ConversationService) => service.delete(OTHER_RESOURCE_ID, 'thread-a')],
+    [
+      'get',
+      (service: ConversationService) =>
+        service.get(OTHER_RESOURCE_ID, 'thread-a'),
+    ],
+    [
+      'messages',
+      (service: ConversationService) =>
+        service.messages(OTHER_RESOURCE_ID, 'thread-a'),
+    ],
+    [
+      'rename',
+      (service: ConversationService) =>
+        service.rename(OTHER_RESOURCE_ID, 'thread-a', 'Renamed'),
+    ],
+    [
+      'delete',
+      (service: ConversationService) =>
+        service.delete(OTHER_RESOURCE_ID, 'thread-a'),
+    ],
   ])('hides another resource thread from %s', async (_name, operation) => {
     const memory = new FakeConversationMemory([thread()])
     const service = new ConversationService(memory)
 
-    await expect(operation(service)).rejects.toBeInstanceOf(ConversationNotFoundError)
+    await expect(operation(service)).rejects.toBeInstanceOf(
+      ConversationNotFoundError,
+    )
     expect(memory.threads.get('thread-a')?.title).toBe('新会话')
     expect(memory.recallCalls).toBe(0)
   })
@@ -241,7 +265,11 @@ describe('ConversationService', () => {
     const memory = new FakeConversationMemory([thread()])
     const service = new ConversationService(memory)
 
-    const renamed = await service.rename(RESOURCE_ID, 'thread-a', '  我的长期计划  ')
+    const renamed = await service.rename(
+      RESOURCE_ID,
+      'thread-a',
+      '  我的长期计划  ',
+    )
 
     expect(renamed.title).toBe('我的长期计划')
     expect(memory.threads.get('thread-a')?.metadata).toEqual({
@@ -254,15 +282,19 @@ describe('ConversationService', () => {
     ['blank title', '   '],
     ['title over 80 code points', 'a'.repeat(81)],
   ])('rejects a %s', async (_name, title) => {
-    const service = new ConversationService(new FakeConversationMemory([thread()]))
-
-    await expect(service.rename(RESOURCE_ID, 'thread-a', title)).rejects.toBeInstanceOf(
-      ConversationValidationError,
+    const service = new ConversationService(
+      new FakeConversationMemory([thread()]),
     )
+
+    await expect(
+      service.rename(RESOURCE_ID, 'thread-a', title),
+    ).rejects.toBeInstanceOf(ConversationValidationError)
   })
 
   it('accepts a title of exactly 80 Unicode code points', async () => {
-    const service = new ConversationService(new FakeConversationMemory([thread()]))
+    const service = new ConversationService(
+      new FakeConversationMemory([thread()]),
+    )
 
     await expect(
       service.rename(RESOURCE_ID, 'thread-a', '😀'.repeat(80)),
@@ -295,7 +327,11 @@ describe('ConversationService', () => {
     const memory = new FakeConversationMemory([initial])
     const service = new ConversationService(memory)
 
-    const result = await service.ensureAutoTitle(RESOURCE_ID, 'thread-a', input ?? 'ignored')
+    const result = await service.ensureAutoTitle(
+      RESOURCE_ID,
+      'thread-a',
+      input ?? 'ignored',
+    )
 
     expect(result.title).toBe(initial.title)
   })
@@ -306,10 +342,16 @@ describe('ConversationService', () => {
     ])
     const service = new ConversationService(memory)
 
-    const result = await service.ensureAutoTitle(RESOURCE_ID, 'thread-a', 'A new question')
+    const result = await service.ensureAutoTitle(
+      RESOURCE_ID,
+      'thread-a',
+      'A new question',
+    )
 
     expect(result.title).toBe('Manual title')
-    expect(memory.threads.get('thread-a')?.metadata).toEqual({ titleSource: 'manual' })
+    expect(memory.threads.get('thread-a')?.metadata).toEqual({
+      titleSource: 'manual',
+    })
   })
 
   it('deletes an owned conversation and its messages', async () => {

@@ -85,7 +85,11 @@ describe('useKnowledgeDocRun', () => {
   })
 
   it('polls while running and stops once suspended', async () => {
-    const running = makeRun({ status: 'running', stage: 'outline', outline: null })
+    const running = makeRun({
+      status: 'running',
+      stage: 'outline',
+      outline: null,
+    })
     const suspended = makeRun()
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([running])
     apiMocks.getKnowledgeDocRun.mockResolvedValue(suspended)
@@ -207,7 +211,11 @@ describe('useKnowledgeDocRun', () => {
     await act(() => vi.advanceTimersByTimeAsync(121_500))
     expect(result.current.stale).toBe(true)
 
-    const retried = makeRun({ runId: 'run-2', status: 'running', outline: null })
+    const retried = makeRun({
+      runId: 'run-2',
+      status: 'running',
+      outline: null,
+    })
     apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-2' })
     apiMocks.getKnowledgeDocRun.mockResolvedValue(retried)
     await act(() => result.current.start())

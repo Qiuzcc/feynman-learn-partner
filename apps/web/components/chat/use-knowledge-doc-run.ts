@@ -154,7 +154,15 @@ export function useKnowledgeDocRun({
       active = false
       clearInterval(timer)
     }
-  }, [resourceId, threadId, identityKey, runId, status, pollIntervalMs, staleAfterMs])
+  }, [
+    resourceId,
+    threadId,
+    identityKey,
+    runId,
+    status,
+    pollIntervalMs,
+    staleAfterMs,
+  ])
 
   const isCurrent = useCallback(
     (resource: string, thread: string) =>
@@ -166,7 +174,10 @@ export function useKnowledgeDocRun({
   const start = useCallback(async () => {
     setState(current => ({ ...current, error: null }))
     try {
-      const { runId: created } = await startKnowledgeDocRun(resourceId, threadId)
+      const { runId: created } = await startKnowledgeDocRun(
+        resourceId,
+        threadId,
+      )
       const next = await getKnowledgeDocRun(resourceId, created)
       if (isCurrent(resourceId, threadId)) {
         setState(current =>

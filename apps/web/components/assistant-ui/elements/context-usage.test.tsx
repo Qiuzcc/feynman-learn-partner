@@ -188,7 +188,9 @@ describe('ContextUsageIndicator', () => {
 
   it('disables compaction for an empty thread and explains why', async () => {
     const user = userEvent.setup()
-    getContextUsageMock.mockResolvedValue(usage({ messageTokens: 0, canCompact: false }))
+    getContextUsageMock.mockResolvedValue(
+      usage({ messageTokens: 0, canCompact: false }),
+    )
 
     renderIndicator()
     await user.click(
@@ -213,13 +215,13 @@ describe('ContextUsageIndicator', () => {
     renderIndicator()
     await screen.findByRole('button', { name: 'Context usage: 57%' })
     getContextUsageMock.mockReturnValueOnce(lateRead)
-    await user.click(
-      screen.getByRole('button', { name: 'Context usage: 57%' }),
-    )
+    await user.click(screen.getByRole('button', { name: 'Context usage: 57%' }))
     await user.click(
       await screen.findByRole('button', { name: '立即压缩上下文' }),
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent('observer failed')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'observer failed',
+    )
 
     await act(async () => {
       resolveLateRead?.(usage())
@@ -241,7 +243,9 @@ describe('ContextUsageIndicator', () => {
       await screen.findByRole('button', { name: '立即压缩上下文' }),
     )
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('observer failed')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'observer failed',
+    )
     expect(screen.getByText('3,420 / 6,000 token')).toBeInTheDocument()
   })
 

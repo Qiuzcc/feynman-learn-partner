@@ -1,35 +1,35 @@
-"use client";
+'use client'
 
 import {
   ComposerPrimitive,
   type TriggerAdapter,
   type TriggerItem,
-} from "@assistant-ui/react";
-import type { FC } from "react";
+} from '@assistant-ui/react'
+import type { FC } from 'react'
 
-export const KNOWLEDGE_DOC_COMMAND_ID = "knowledge-doc";
+export const KNOWLEDGE_DOC_COMMAND_ID = 'knowledge-doc'
 
 const KNOWLEDGE_DOC_ITEM: TriggerItem = {
   id: KNOWLEDGE_DOC_COMMAND_ID,
-  type: "command",
-  label: "生成知识文档",
-  description: "从当前会话生成 markdown 知识文档",
-};
+  type: 'command',
+  label: '生成知识文档',
+  description: '从当前会话生成 markdown 知识文档',
+}
 
 // 无分类 + search：输入 "/" 即直接展示命令项，无需先选分类。
 const knowledgeDocSlashAdapter: TriggerAdapter = {
   categories: () => [],
   categoryItems: () => [],
   search: query => {
-    const normalized = query.trim().toLowerCase();
-    if (!normalized) return [KNOWLEDGE_DOC_ITEM];
+    const normalized = query.trim().toLowerCase()
+    if (!normalized) return [KNOWLEDGE_DOC_ITEM]
     return [KNOWLEDGE_DOC_ITEM].filter(item =>
-      `${item.label}${item.description ?? ""}`
+      `${item.label}${item.description ?? ''}`
         .toLowerCase()
         .includes(normalized),
-    );
+    )
   },
-};
+}
 
 export const KnowledgeDocSlashCommand: FC<{ onExecute: () => void }> = ({
   onExecute,
@@ -64,5 +64,5 @@ export const KnowledgeDocSlashCommand: FC<{ onExecute: () => void }> = ({
         }
       </ComposerPrimitive.TriggerPopoverItems>
     </ComposerPrimitive.TriggerPopover>
-  );
-};
+  )
+}

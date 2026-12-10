@@ -28,7 +28,11 @@ describe('slugifyTitle', () => {
 describe('writeKnowledgeDoc', () => {
   it('writes the document and returns absolute path inside dir', () => {
     const dir = mkdtempSync(join(tmpdir(), 'kd-'))
-    const { filePath, fileName } = writeKnowledgeDoc(dir, '标题', '# 标题\n正文')
+    const { filePath, fileName } = writeKnowledgeDoc(
+      dir,
+      '标题',
+      '# 标题\n正文',
+    )
 
     expect(fileName).toBe('标题.md')
     expect(isAbsolute(filePath)).toBe(true)
@@ -57,7 +61,11 @@ describe('writeKnowledgeDoc', () => {
 
   it('never escapes the target dir for hostile titles', () => {
     const dir = mkdtempSync(join(tmpdir(), 'kd-'))
-    const { filePath, fileName } = writeKnowledgeDoc(dir, '../../etc/passwd', 'x')
+    const { filePath, fileName } = writeKnowledgeDoc(
+      dir,
+      '../../etc/passwd',
+      'x',
+    )
 
     expect(dirname(filePath)).toBe(dir)
     expect(fileName).not.toContain('/')

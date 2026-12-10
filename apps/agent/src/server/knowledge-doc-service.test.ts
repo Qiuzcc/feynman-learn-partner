@@ -134,7 +134,9 @@ async function waitForRun(
     const run = await service.get(RESOURCE_ID, runId)
     if (predicate(run)) return run
     if (Date.now() > deadline) {
-      throw new Error(`run did not reach expected state: ${JSON.stringify(run)}`)
+      throw new Error(
+        `run did not reach expected state: ${JSON.stringify(run)}`,
+      )
     }
     await new Promise(resolve => setTimeout(resolve, 10))
   }
@@ -245,12 +247,14 @@ describe('KnowledgeDocService', () => {
     await expect(service.get('resource-b', run.runId)).rejects.toMatchObject({
       status: 404,
     })
-    await expect(
-      service.start('resource-b', THREAD_ID),
-    ).rejects.toMatchObject({ status: 404 })
-    await expect(service.get(RESOURCE_ID, 'missing-run')).rejects.toMatchObject({
+    await expect(service.start('resource-b', THREAD_ID)).rejects.toMatchObject({
       status: 404,
     })
+    await expect(service.get(RESOURCE_ID, 'missing-run')).rejects.toMatchObject(
+      {
+        status: 404,
+      },
+    )
   })
 
   it('rejects resume when not suspended or payload mismatches the stage', async () => {
@@ -273,7 +277,9 @@ describe('KnowledgeDocService', () => {
 
     await service.resume(RESOURCE_ID, run.runId, { outline: '# 新标题' })
     await waitForRun(service, run.runId, item => item.stage === 'document')
-    await service.resume(RESOURCE_ID, run.runId, { document: '# 最终标题\n正文' })
+    await service.resume(RESOURCE_ID, run.runId, {
+      document: '# 最终标题\n正文',
+    })
     const saved = await waitForRun(
       service,
       run.runId,

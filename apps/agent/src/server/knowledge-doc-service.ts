@@ -105,7 +105,8 @@ export class KnowledgeDocService {
       states.map(state => [state.runId, state.createdAt.getTime()]),
     )
     return mapped.sort(
-      (left, right) => (order.get(right.runId) ?? 0) - (order.get(left.runId) ?? 0),
+      (left, right) =>
+        (order.get(right.runId) ?? 0) - (order.get(left.runId) ?? 0),
     )
   }
 
@@ -209,11 +210,9 @@ export class KnowledgeDocService {
     const suspendedStep = reader.getSuspendedStep()
     const suspendedId = suspendedStep?.stepId ?? null
     const outlineOutput = reader.getStepOutput('generate-outline') as
-      | { outline?: string }
-      | undefined
+      { outline?: string } | undefined
     const documentOutput = reader.getStepOutput('generate-document') as
-      | { document?: string; title?: string }
-      | undefined
+      { document?: string; title?: string } | undefined
     const suspendPayload = (suspendedStep?.suspendPayload ?? {}) as {
       outline?: string
       document?: string
@@ -272,7 +271,10 @@ export class KnowledgeDocService {
               fileName: String(state.result.fileName ?? ''),
             }
           : null,
-      error: status === 'failed' ? (state.error?.message ?? 'Workflow failed') : null,
+      error:
+        status === 'failed'
+          ? (state.error?.message ?? 'Workflow failed')
+          : null,
     }
   }
 }

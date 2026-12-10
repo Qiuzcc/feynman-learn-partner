@@ -1,54 +1,54 @@
-"use client";
+'use client'
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from 'react'
 
 export type UseCopyToClipboardOptions = {
-  copiedDuration?: number;
-};
+  copiedDuration?: number
+}
 
 export const useCopyToClipboard = ({
   copiedDuration = 3000,
 }: UseCopyToClipboardOptions = {}) => {
-  const [isCopied, setIsCopied] = useState<boolean>(false);
+  const [isCopied, setIsCopied] = useState<boolean>(false)
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
-  );
-  const scopeGenerationRef = useRef(0);
+  )
+  const scopeGenerationRef = useRef(0)
 
   useEffect(
     () => () => {
-      scopeGenerationRef.current += 1;
-      if (copiedTimerRef.current === undefined) return;
+      scopeGenerationRef.current += 1
+      if (copiedTimerRef.current === undefined) return
 
-      clearTimeout(copiedTimerRef.current);
-      copiedTimerRef.current = undefined;
-      setIsCopied(false);
+      clearTimeout(copiedTimerRef.current)
+      copiedTimerRef.current = undefined
+      setIsCopied(false)
     },
     [],
-  );
+  )
 
   const copyToClipboard = (value: string) => {
-    if (!value || typeof navigator === "undefined" || !navigator.clipboard) {
-      return;
+    if (!value || typeof navigator === 'undefined' || !navigator.clipboard) {
+      return
     }
 
-    const scopeGeneration = scopeGenerationRef.current;
+    const scopeGeneration = scopeGenerationRef.current
     navigator.clipboard.writeText(value).then(
       () => {
-        if (scopeGeneration !== scopeGenerationRef.current) return;
+        if (scopeGeneration !== scopeGenerationRef.current) return
 
         if (copiedTimerRef.current !== undefined) {
-          clearTimeout(copiedTimerRef.current);
+          clearTimeout(copiedTimerRef.current)
         }
-        setIsCopied(true);
+        setIsCopied(true)
         copiedTimerRef.current = setTimeout(() => {
-          copiedTimerRef.current = undefined;
-          setIsCopied(false);
-        }, copiedDuration);
+          copiedTimerRef.current = undefined
+          setIsCopied(false)
+        }, copiedDuration)
       },
       () => {},
-    );
-  };
+    )
+  }
 
-  return { isCopied, copyToClipboard };
-};
+  return { isCopied, copyToClipboard }
+}

@@ -13,9 +13,9 @@ const directories: string[] = []
 
 afterEach(async () => {
   await Promise.all(
-    directories.splice(0).map(directory =>
-      rm(directory, { recursive: true, force: true }),
-    ),
+    directories
+      .splice(0)
+      .map(directory => rm(directory, { recursive: true, force: true })),
   )
 })
 
@@ -41,7 +41,11 @@ describe('ConversationService with real Mastra memory', () => {
       expect.objectContaining({ id: created.id, title: '新会话' }),
     ])
 
-    const renamed = await service.rename('resource-a', created.id, 'Manual title')
+    const renamed = await service.rename(
+      'resource-a',
+      created.id,
+      'Manual title',
+    )
     expect(renamed.title).toBe('Manual title')
     expect(
       (await memory.getThreadById({ threadId: created.id }))?.metadata,
@@ -62,7 +66,9 @@ describe('ConversationService with real Mastra memory', () => {
         },
       ],
     })
-    await expect(service.messages('resource-a', created.id)).resolves.toMatchObject({
+    await expect(
+      service.messages('resource-a', created.id),
+    ).resolves.toMatchObject({
       messages: [
         expect.objectContaining({
           id: 'message-user',
@@ -114,7 +120,9 @@ describe('ConversationService with real Mastra memory', () => {
       })),
     })
 
-    const first = await service.messages('resource-a', created.id, { limit: 25 })
+    const first = await service.messages('resource-a', created.id, {
+      limit: 25,
+    })
     expect(first.messages.map(item => item.id)).toEqual(
       Array.from({ length: 25 }, (_, index) => `message-${35 + index}`),
     )

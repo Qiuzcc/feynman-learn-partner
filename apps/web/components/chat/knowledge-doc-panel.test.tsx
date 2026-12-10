@@ -244,7 +244,10 @@ describe('KnowledgeDocPanel', () => {
       makeRun({
         status: 'success',
         stage: 'saved',
-        result: { filePath: '/data/knowledge-docs/标题.md', fileName: '标题.md' },
+        result: {
+          filePath: '/data/knowledge-docs/标题.md',
+          fileName: '标题.md',
+        },
       }),
     ])
     renderPanel()

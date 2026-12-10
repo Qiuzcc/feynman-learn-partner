@@ -1,4 +1,4 @@
-"use client";
+'use client'
 
 import {
   memo,
@@ -7,9 +7,9 @@ import {
   useCallback,
   useRef,
   type PropsWithChildren,
-} from "react";
-import { createPortal } from "react-dom";
-import { cva, type VariantProps } from "class-variance-authority";
+} from 'react'
+import { createPortal } from 'react-dom'
+import { cva, type VariantProps } from 'class-variance-authority'
 import {
   CopyIcon,
   DownloadIcon,
@@ -19,167 +19,167 @@ import {
   RefreshCwIcon,
   ShieldAlertIcon,
   XIcon,
-} from "lucide-react";
+} from 'lucide-react'
 import type {
   ImageMessagePart,
   ImageMessagePartComponent,
-} from "@assistant-ui/react";
-import { cn } from "@/lib/utils";
-import { hostOf, safeHref } from "../utils/href";
+} from '@assistant-ui/react'
+import { cn } from '@/lib/utils'
+import { hostOf, safeHref } from '../utils/href'
 
 const extensionForMimeType = (mimeType?: string): string => {
   switch (mimeType) {
-    case "image/png":
-      return "png";
-    case "image/jpeg":
-    case "image/jpg":
-      return "jpg";
-    case "image/webp":
-      return "webp";
-    case "image/gif":
-      return "gif";
-    case "image/svg+xml":
-      return "svg";
+    case 'image/png':
+      return 'png'
+    case 'image/jpeg':
+    case 'image/jpg':
+      return 'jpg'
+    case 'image/webp':
+      return 'webp'
+    case 'image/gif':
+      return 'gif'
+    case 'image/svg+xml':
+      return 'svg'
     default:
-      return "png";
+      return 'png'
   }
-};
+}
 
 const dataUriToBlob = (dataUri: string): Blob | null => {
-  const commaIndex = dataUri.indexOf(",");
-  const meta = commaIndex >= 0 ? dataUri.slice(0, commaIndex) : dataUri;
-  const data = commaIndex >= 0 ? dataUri.slice(commaIndex + 1) : "";
+  const commaIndex = dataUri.indexOf(',')
+  const meta = commaIndex >= 0 ? dataUri.slice(0, commaIndex) : dataUri
+  const data = commaIndex >= 0 ? dataUri.slice(commaIndex + 1) : ''
   const mime =
     meta.match(/data:([^;]+)/i)?.[1]?.toLowerCase() ??
-    "application/octet-stream";
+    'application/octet-stream'
   if (!/;base64/i.test(meta)) {
-    const parts: BlobPart[] = [];
-    let last = 0;
+    const parts: BlobPart[] = []
+    let last = 0
     for (const match of data.matchAll(/(?:%[\da-f]{2})+/gi)) {
-      if (match.index > last) parts.push(data.slice(last, match.index));
-      const run = match[0];
-      const escaped = new Uint8Array(run.length / 3);
+      if (match.index > last) parts.push(data.slice(last, match.index))
+      const run = match[0]
+      const escaped = new Uint8Array(run.length / 3)
       for (let index = 0; index < escaped.length; index++) {
         escaped[index] = Number.parseInt(
           run.slice(index * 3 + 1, index * 3 + 3),
           16,
-        );
+        )
       }
-      parts.push(escaped);
-      last = match.index + run.length;
+      parts.push(escaped)
+      last = match.index + run.length
     }
-    parts.push(data.slice(last));
-    return new Blob(parts, { type: mime });
+    parts.push(data.slice(last))
+    return new Blob(parts, { type: mime })
   }
-  let bytes: string;
+  let bytes: string
   try {
     const base64 = data.replace(/%([\da-f]{2})/gi, (_match, hex: string) =>
       String.fromCharCode(Number.parseInt(hex, 16)),
-    );
-    bytes = atob(base64);
+    )
+    bytes = atob(base64)
   } catch {
-    return null;
+    return null
   }
-  const arr = new Uint8Array(bytes.length);
-  for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
-  return new Blob([arr], { type: mime });
-};
+  const arr = new Uint8Array(bytes.length)
+  for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i)
+  return new Blob([arr], { type: mime })
+}
 
 const mimeFromImage = (image: string): string | undefined =>
-  image.match(/^data:([^;,]+)/i)?.[1]?.toLowerCase();
+  image.match(/^data:([^;,]+)/i)?.[1]?.toLowerCase()
 
 const defaultFilenameFromImage = (image: string): string => {
-  const mime = mimeFromImage(image);
-  if (mime) return `image.${extensionForMimeType(mime)}`;
+  const mime = mimeFromImage(image)
+  if (mime) return `image.${extensionForMimeType(mime)}`
   try {
-    const path = new URL(image, document.baseURI).pathname;
-    const encodedBasename = path.split("/").pop() ?? "";
-    let basename = encodedBasename;
+    const path = new URL(image, document.baseURI).pathname
+    const encodedBasename = path.split('/').pop() ?? ''
+    let basename = encodedBasename
     try {
-      basename = decodeURIComponent(encodedBasename);
+      basename = decodeURIComponent(encodedBasename)
     } catch {}
-    if (/\.(png|jpe?g|webp|gif|svg)$/i.test(basename)) return basename;
+    if (/\.(png|jpe?g|webp|gif|svg)$/i.test(basename)) return basename
   } catch {}
-  return "image.png";
-};
+  return 'image.png'
+}
 
 const safeImageDownloadHref = (image: string): string | null => {
   try {
-    const url = new URL(image, document.baseURI);
-    return url.protocol === "http:" ||
-      url.protocol === "https:" ||
-      url.protocol === "blob:"
+    const url = new URL(image, document.baseURI)
+    return url.protocol === 'http:' ||
+      url.protocol === 'https:' ||
+      url.protocol === 'blob:'
       ? image
-      : null;
+      : null
   } catch {
-    return null;
+    return null
   }
-};
+}
 
 const downloadImagePart = (
-  part: Pick<ImageMessagePart, "image" | "filename">,
+  part: Pick<ImageMessagePart, 'image' | 'filename'>,
 ): void => {
-  if (typeof document === "undefined") return;
-  const filename = part.filename ?? defaultFilenameFromImage(part.image);
-  const isDataUri = /^data:/i.test(part.image);
-  const blob = isDataUri ? dataUriToBlob(part.image) : null;
-  if (isDataUri && !blob) return;
-  const objectUrl = blob ? URL.createObjectURL(blob) : null;
-  const href = objectUrl ?? safeImageDownloadHref(part.image);
-  if (!href) return;
-  const a = document.createElement("a");
-  a.href = href;
-  a.download = filename;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl), 40_000);
-};
+  if (typeof document === 'undefined') return
+  const filename = part.filename ?? defaultFilenameFromImage(part.image)
+  const isDataUri = /^data:/i.test(part.image)
+  const blob = isDataUri ? dataUriToBlob(part.image) : null
+  if (isDataUri && !blob) return
+  const objectUrl = blob ? URL.createObjectURL(blob) : null
+  const href = objectUrl ?? safeImageDownloadHref(part.image)
+  if (!href) return
+  const a = document.createElement('a')
+  a.href = href
+  a.download = filename
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl), 40_000)
+}
 
 const copyImagePart = async (
-  part: Pick<ImageMessagePart, "image">,
+  part: Pick<ImageMessagePart, 'image'>,
 ): Promise<void> => {
   if (
-    typeof navigator === "undefined" ||
+    typeof navigator === 'undefined' ||
     !navigator.clipboard ||
-    typeof ClipboardItem === "undefined"
+    typeof ClipboardItem === 'undefined'
   ) {
-    throw new Error("Clipboard API is not available in this environment.");
+    throw new Error('Clipboard API is not available in this environment.')
   }
   const blob = /^data:/i.test(part.image)
     ? dataUriToBlob(part.image)
-    : await fetch(part.image).then((r) => r.blob());
-  if (!blob) return;
-  const mime = mimeFromImage(part.image) ?? blob.type ?? "image/png";
-  await navigator.clipboard.write([new ClipboardItem({ [mime]: blob })]);
-};
+    : await fetch(part.image).then(r => r.blob())
+  if (!blob) return
+  const mime = mimeFromImage(part.image) ?? blob.type ?? 'image/png'
+  await navigator.clipboard.write([new ClipboardItem({ [mime]: blob })])
+}
 
 const imageVariants = cva(
-  "aui-image-root relative overflow-hidden rounded-lg",
+  'aui-image-root relative overflow-hidden rounded-lg',
   {
     variants: {
       variant: {
-        outline: "border-border border",
-        ghost: "",
-        muted: "bg-muted/50",
+        outline: 'border-border border',
+        ghost: '',
+        muted: 'bg-muted/50',
       },
       size: {
-        sm: "max-w-64",
-        default: "max-w-96",
-        lg: "max-w-[512px]",
-        full: "w-full",
+        sm: 'max-w-64',
+        default: 'max-w-96',
+        lg: 'max-w-[512px]',
+        full: 'w-full',
       },
     },
     defaultVariants: {
-      variant: "outline",
-      size: "default",
+      variant: 'outline',
+      size: 'default',
     },
   },
-);
+)
 
-export type ImageRootProps = React.ComponentProps<"div"> &
-  VariantProps<typeof imageVariants>;
+export type ImageRootProps = React.ComponentProps<'div'> &
+  VariantProps<typeof imageVariants>
 
 function ImageRoot({
   className,
@@ -198,57 +198,57 @@ function ImageRoot({
     >
       {children}
     </div>
-  );
+  )
 }
 
-type ImagePreviewProps = Omit<React.ComponentProps<"img">, "children"> & {
-  containerClassName?: string | undefined;
-  ratio?: "auto" | "1:1" | "4:3" | "16:9" | "9:16" | undefined;
-  fit?: "cover" | "contain" | undefined;
-};
+type ImagePreviewProps = Omit<React.ComponentProps<'img'>, 'children'> & {
+  containerClassName?: string | undefined
+  ratio?: 'auto' | '1:1' | '4:3' | '16:9' | '9:16' | undefined
+  fit?: 'cover' | 'contain' | undefined
+}
 
 function ImagePreview({
   className,
   containerClassName,
-  ratio = "auto",
-  fit = "contain",
+  ratio = 'auto',
+  fit = 'contain',
   onLoad,
   onError,
-  alt = "Image content",
+  alt = 'Image content',
   src,
   ...props
 }: ImagePreviewProps) {
-  const imgRef = useRef<HTMLImageElement>(null);
-  const [loadedSrc, setLoadedSrc] = useState<string | undefined>(undefined);
-  const [errorSrc, setErrorSrc] = useState<string | undefined>(undefined);
+  const imgRef = useRef<HTMLImageElement>(null)
+  const [loadedSrc, setLoadedSrc] = useState<string | undefined>(undefined)
+  const [errorSrc, setErrorSrc] = useState<string | undefined>(undefined)
 
-  const loaded = loadedSrc === src;
-  const error = errorSrc === src;
-  const fixedRatio = ratio !== "auto";
+  const loaded = loadedSrc === src
+  const error = errorSrc === src
+  const fixedRatio = ratio !== 'auto'
   const ratioClassName =
-    ratio === "1:1"
-      ? "aspect-square"
-      : ratio === "4:3"
-        ? "aspect-[4/3]"
-        : ratio === "16:9"
-          ? "aspect-video"
-          : ratio === "9:16"
-            ? "aspect-[9/16]"
-            : undefined;
+    ratio === '1:1'
+      ? 'aspect-square'
+      : ratio === '4:3'
+        ? 'aspect-[4/3]'
+        : ratio === '16:9'
+          ? 'aspect-video'
+          : ratio === '9:16'
+            ? 'aspect-[9/16]'
+            : undefined
 
   useEffect(() => {
-    const image = imgRef.current;
-    if (typeof src !== "string" || !image?.complete) return;
-    if (image.naturalWidth > 0) setLoadedSrc(src);
-    else setErrorSrc(src);
-  }, [src]);
+    const image = imgRef.current
+    if (typeof src !== 'string' || !image?.complete) return
+    if (image.naturalWidth > 0) setLoadedSrc(src)
+    else setErrorSrc(src)
+  }, [src])
 
   return (
     <div
       data-slot="image-preview"
       className={cn(
-        "relative",
-        fixedRatio ? ratioClassName : "min-h-32",
+        'relative',
+        fixedRatio ? ratioClassName : 'min-h-32',
         containerClassName,
       )}
     >
@@ -264,8 +264,8 @@ function ImagePreview({
         <div
           data-slot="image-preview-error"
           className={cn(
-            "bg-muted/50 flex min-h-32 items-center justify-center p-4",
-            fixedRatio && "absolute inset-0",
+            'bg-muted/50 flex min-h-32 items-center justify-center p-4',
+            fixedRatio && 'absolute inset-0',
           )}
         >
           <ImageOffIcon className="text-muted-foreground size-8" />
@@ -280,35 +280,35 @@ function ImagePreview({
             alt={alt}
             className={cn(
               fixedRatio
-                ? cn("block h-full w-full", {
-                    "object-cover": fit === "cover",
-                    "object-contain": fit === "contain",
+                ? cn('block h-full w-full', {
+                    'object-cover': fit === 'cover',
+                    'object-contain': fit === 'contain',
                   })
-                : "block h-auto w-full object-contain",
-              !loaded && "invisible",
+                : 'block h-auto w-full object-contain',
+              !loaded && 'invisible',
               className,
             )}
-            onLoad={(e) => {
-              if (typeof src === "string") setLoadedSrc(src);
-              onLoad?.(e);
+            onLoad={e => {
+              if (typeof src === 'string') setLoadedSrc(src)
+              onLoad?.(e)
             }}
-            onError={(e) => {
-              if (typeof src === "string") setErrorSrc(src);
-              onError?.(e);
+            onError={e => {
+              if (typeof src === 'string') setErrorSrc(src)
+              onError?.(e)
             }}
             {...props}
           />
         </picture>
       )}
     </div>
-  );
+  )
 }
 
 export type ImageSourceProps = {
-  label?: string | undefined;
-  url?: string | undefined;
-  iconUrl?: string | undefined;
-} & React.ComponentProps<"div">;
+  label?: string | undefined
+  url?: string | undefined
+  iconUrl?: string | undefined
+} & React.ComponentProps<'div'>
 
 function ImageSource({
   className,
@@ -317,20 +317,20 @@ function ImageSource({
   iconUrl,
   ...props
 }: ImageSourceProps) {
-  const href = safeHref(url);
-  const host = hostOf(url);
-  const displayLabel = label || host;
-  const [failedIconUrl, setFailedIconUrl] = useState<string | undefined>();
+  const href = safeHref(url)
+  const host = hostOf(url)
+  const displayLabel = label || host
+  const [failedIconUrl, setFailedIconUrl] = useState<string | undefined>()
 
-  if (!displayLabel) return null;
+  if (!displayLabel) return null
 
-  const showIcon = iconUrl !== undefined && failedIconUrl !== iconUrl;
+  const showIcon = iconUrl !== undefined && failedIconUrl !== iconUrl
 
   return (
     <div
       data-slot="image-source"
       className={cn(
-        "text-muted-foreground flex items-center gap-2 border-t px-2 py-1.5 text-xs",
+        'text-muted-foreground flex items-center gap-2 border-t px-2 py-1.5 text-xs',
         className,
       )}
       {...props}
@@ -371,101 +371,101 @@ function ImageSource({
         </span>
       )}
     </div>
-  );
+  )
 }
 
 function ImageFilename({
   className,
   children,
   ...props
-}: React.ComponentProps<"span">) {
-  if (!children) return null;
+}: React.ComponentProps<'span'>) {
+  if (!children) return null
 
   return (
     <span
       data-slot="image-filename"
       className={cn(
-        "text-muted-foreground block truncate px-2 py-1.5 text-xs",
+        'text-muted-foreground block truncate px-2 py-1.5 text-xs',
         className,
       )}
       {...props}
     >
       {children}
     </span>
-  );
+  )
 }
 
 type ImageZoomProps = PropsWithChildren<{
-  src: string;
-  alt?: string;
-}>;
+  src: string
+  alt?: string
+}>
 
-function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const triggerRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
+function ImageZoom({ src, alt = 'Image preview', children }: ImageZoomProps) {
+  const [isOpen, setIsOpen] = useState(false)
+  const triggerRef = useRef<HTMLDivElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const overlayRef = useRef<HTMLDivElement>(null)
 
-  const handleOpen = useCallback(() => setIsOpen(true), []);
+  const handleOpen = useCallback(() => setIsOpen(true), [])
   const handleClose = useCallback(() => {
-    setIsOpen(false);
-    triggerRef.current?.focus();
-  }, []);
+    setIsOpen(false)
+    triggerRef.current?.focus()
+  }, [])
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        handleClose();
-        return;
+      if (e.key === 'Escape') {
+        handleClose()
+        return
       }
-      if (e.key !== "Tab") return;
+      if (e.key !== 'Tab') return
       const focusables = overlayRef.current?.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-      const first = focusables?.[0];
-      const last = focusables?.[focusables.length - 1];
-      if (!first || !last) return;
+      )
+      const first = focusables?.[0]
+      const last = focusables?.[focusables.length - 1]
+      if (!first || !last) return
       if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
+        e.preventDefault()
+        last.focus()
       } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+        e.preventDefault()
+        first.focus()
       }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, handleClose]);
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, handleClose])
 
   useEffect(() => {
-    if (!isOpen) return;
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    if (!isOpen) return
+    const originalOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     return () => {
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [isOpen]);
+      document.body.style.overflow = originalOverflow
+    }
+  }, [isOpen])
 
   useEffect(() => {
-    if (isOpen) closeRef.current?.focus();
-  }, [isOpen]);
+    if (isOpen) closeRef.current?.focus()
+  }, [isOpen])
 
   return (
     <>
       <div
         ref={triggerRef}
         onClick={handleOpen}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            e.currentTarget.click();
-          } else if (e.key === " ") {
-            e.preventDefault();
+        onKeyDown={e => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.currentTarget.click()
+          } else if (e.key === ' ') {
+            e.preventDefault()
           }
         }}
-        onKeyUp={(e) => {
-          if (e.key === " ") e.currentTarget.click();
+        onKeyUp={e => {
+          if (e.key === ' ') e.currentTarget.click()
         }}
         role="button"
         tabIndex={0}
@@ -491,9 +491,9 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
                 src={src}
                 alt={alt}
                 className="aui-image-zoom-content fade-in zoom-in-95 animate-in max-h-[90%] max-w-[90%] cursor-zoom-out object-contain duration-200"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleClose();
+                onClick={e => {
+                  e.stopPropagation()
+                  handleClose()
                 }}
               />
             </picture>
@@ -501,9 +501,9 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
               ref={closeRef}
               type="button"
               aria-label="Close zoomed image"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleClose();
+              onClick={e => {
+                e.stopPropagation()
+                handleClose()
               }}
               className="text-muted-foreground hover:text-foreground bg-background/80 absolute end-4 top-4 rounded-md p-2"
             >
@@ -513,7 +513,7 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
           document.body,
         )}
     </>
-  );
+  )
 }
 
 function ImageGenerating({ className }: { className?: string }) {
@@ -521,28 +521,28 @@ function ImageGenerating({ className }: { className?: string }) {
     <div
       data-slot="image-generating"
       className={cn(
-        "bg-muted/50 flex min-h-32 items-center justify-center p-4",
+        'bg-muted/50 flex min-h-32 items-center justify-center p-4',
         className,
       )}
     >
       <Loader2Icon className="text-muted-foreground size-8 animate-spin" />
       <span className="sr-only">Generating image…</span>
     </div>
-  );
+  )
 }
 
 function ImageContentFilterError({
   className,
   reason,
 }: {
-  className?: string;
-  reason?: string;
+  className?: string
+  reason?: string
 }) {
   return (
     <div
       data-slot="image-content-filter-error"
       className={cn(
-        "bg-muted/50 flex min-h-32 flex-col items-center justify-center gap-2 p-4 text-center",
+        'bg-muted/50 flex min-h-32 flex-col items-center justify-center gap-2 p-4 text-center',
         className,
       )}
     >
@@ -550,35 +550,35 @@ function ImageContentFilterError({
       <p className="text-sm font-medium">Image could not be generated</p>
       {reason && <p className="text-muted-foreground text-xs">{reason}</p>}
     </div>
-  );
+  )
 }
 
 export type ImageActionsProps = {
-  part: ImageMessagePart;
+  part: ImageMessagePart
   /**
    * Wire to your own generation call to show a regenerate button. The button
    * renders only when this is set and the part carries a `prompt`.
    */
-  onRegenerate?: () => void | Promise<void>;
-  className?: string;
-};
+  onRegenerate?: () => void | Promise<void>
+  className?: string
+}
 
 function RegenerateButton({
   onRegenerate,
 }: {
-  onRegenerate: () => void | Promise<void>;
+  onRegenerate: () => void | Promise<void>
 }) {
-  const [isRegenerating, setIsRegenerating] = useState(false);
+  const [isRegenerating, setIsRegenerating] = useState(false)
   return (
     <button
       type="button"
       onClick={async () => {
-        setIsRegenerating(true);
+        setIsRegenerating(true)
         try {
-          await onRegenerate();
+          await onRegenerate()
         } catch {
         } finally {
-          setIsRegenerating(false);
+          setIsRegenerating(false)
         }
       }}
       disabled={isRegenerating}
@@ -587,17 +587,17 @@ function RegenerateButton({
       className="hover:bg-muted inline-flex size-7 items-center justify-center rounded disabled:opacity-50"
     >
       <RefreshCwIcon
-        className={cn("size-4", isRegenerating && "animate-spin")}
+        className={cn('size-4', isRegenerating && 'animate-spin')}
       />
     </button>
-  );
+  )
 }
 
 function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {
   return (
     <div
       data-slot="image-actions"
-      className={cn("flex items-center gap-1 p-1", className)}
+      className={cn('flex items-center gap-1 p-1', className)}
     >
       <button
         type="button"
@@ -611,7 +611,7 @@ function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {
       <button
         type="button"
         onClick={() => {
-          copyImagePart(part).catch(() => {});
+          copyImagePart(part).catch(() => {})
         }}
         data-slot="image-copy"
         aria-label="Copy image"
@@ -621,59 +621,59 @@ function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {
       </button>
       {onRegenerate && <RegenerateButton onRegenerate={onRegenerate} />}
     </div>
-  );
+  )
 }
 
-const ImageImpl: ImageMessagePartComponent = (props) => {
-  const { image, filename, status } = props;
+const ImageImpl: ImageMessagePartComponent = props => {
+  const { image, filename, status } = props
 
-  if (status?.type === "running") {
+  if (status?.type === 'running') {
     return (
       <ImageRoot>
         <ImageGenerating />
         <ImageFilename>{filename}</ImageFilename>
       </ImageRoot>
-    );
+    )
   }
 
-  if (status?.type === "incomplete" && status.reason === "content-filter") {
+  if (status?.type === 'incomplete' && status.reason === 'content-filter') {
     return (
       <ImageRoot>
         <ImageContentFilterError reason="The provider blocked this image." />
       </ImageRoot>
-    );
+    )
   }
 
   return (
     <ImageRoot>
-      <ImageZoom src={image} alt={filename || "Image content"}>
-        <ImagePreview src={image} alt={filename || "Image content"} />
+      <ImageZoom src={image} alt={filename || 'Image content'}>
+        <ImagePreview src={image} alt={filename || 'Image content'} />
       </ImageZoom>
       <ImageFilename>{filename}</ImageFilename>
     </ImageRoot>
-  );
-};
+  )
+}
 
 const Image = memo(ImageImpl) as unknown as ImageMessagePartComponent & {
-  Root: typeof ImageRoot;
-  Preview: typeof ImagePreview;
-  Source: typeof ImageSource;
-  Filename: typeof ImageFilename;
-  Zoom: typeof ImageZoom;
-  Actions: typeof ImageActions;
-  Generating: typeof ImageGenerating;
-  ContentFilterError: typeof ImageContentFilterError;
-};
+  Root: typeof ImageRoot
+  Preview: typeof ImagePreview
+  Source: typeof ImageSource
+  Filename: typeof ImageFilename
+  Zoom: typeof ImageZoom
+  Actions: typeof ImageActions
+  Generating: typeof ImageGenerating
+  ContentFilterError: typeof ImageContentFilterError
+}
 
-Image.displayName = "Image";
-Image.Root = ImageRoot;
-Image.Preview = ImagePreview;
-Image.Source = ImageSource;
-Image.Filename = ImageFilename;
-Image.Zoom = ImageZoom;
-Image.Actions = ImageActions;
-Image.Generating = ImageGenerating;
-Image.ContentFilterError = ImageContentFilterError;
+Image.displayName = 'Image'
+Image.Root = ImageRoot
+Image.Preview = ImagePreview
+Image.Source = ImageSource
+Image.Filename = ImageFilename
+Image.Zoom = ImageZoom
+Image.Actions = ImageActions
+Image.Generating = ImageGenerating
+Image.ContentFilterError = ImageContentFilterError
 
 export {
   Image,
@@ -686,4 +686,4 @@ export {
   ImageGenerating,
   ImageContentFilterError,
   imageVariants,
-};
+}

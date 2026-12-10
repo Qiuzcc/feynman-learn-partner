@@ -113,7 +113,9 @@ export function HistoryPagingProvider({
 export function useHistoryPaging(): HistoryPagingContextValue {
   const context = useContext(HistoryPagingContext)
   if (!context) {
-    throw new Error('useHistoryPaging must be used inside HistoryPagingProvider')
+    throw new Error(
+      'useHistoryPaging must be used inside HistoryPagingProvider',
+    )
   }
   return context
 }

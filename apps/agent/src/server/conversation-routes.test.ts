@@ -10,7 +10,9 @@ import { createConversationRoutes } from './conversation-routes'
 const RESOURCE_ID = 'resource-a'
 const OTHER_RESOURCE_ID = 'resource-b'
 
-function makeThread(overrides: Partial<StorageThreadType> = {}): StorageThreadType {
+function makeThread(
+  overrides: Partial<StorageThreadType> = {},
+): StorageThreadType {
   return {
     id: 'thread-a',
     resourceId: RESOURCE_ID,
@@ -107,9 +109,11 @@ class FakeConversationMemory implements ConversationMemory {
     const perPage =
       typeof args.perPage === 'number' ? args.perPage : filtered.length
     const start = (args.page ?? 0) * perPage
-    const window = filtered.slice(start, start + perPage).sort(
-      (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
-    )
+    const window = filtered
+      .slice(start, start + perPage)
+      .sort(
+        (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
+      )
     return {
       messages: window,
       hasMore: start + window.length < filtered.length,
@@ -134,13 +138,21 @@ describe('conversation routes', () => {
   it('lists conversations for a resource', async () => {
     const app = createApp(
       new FakeConversationMemory([
-        makeThread({ id: 'older', updatedAt: new Date('2026-01-01T00:00:00.000Z') }),
-        makeThread({ id: 'newer', updatedAt: new Date('2026-01-05T00:00:00.000Z') }),
+        makeThread({
+          id: 'older',
+          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        }),
+        makeThread({
+          id: 'newer',
+          updatedAt: new Date('2026-01-05T00:00:00.000Z'),
+        }),
         makeThread({ id: 'other', resourceId: OTHER_RESOURCE_ID }),
       ]),
     )
 
-    const response = await app.request(`/conversations?resourceId=${RESOURCE_ID}`)
+    const response = await app.request(
+      `/conversations?resourceId=${RESOURCE_ID}`,
+    )
 
     expect(response.status).toBe(200)
     expect(await json(response)).toEqual({
@@ -218,9 +230,18 @@ describe('conversation routes', () => {
   })
 
   it.each([
-    ['limit=0', '/conversations/thread-a/messages?resourceId=resource-a&limit=0'],
-    ['limit=201', '/conversations/thread-a/messages?resourceId=resource-a&limit=201'],
-    ['limit=abc', '/conversations/thread-a/messages?resourceId=resource-a&limit=abc'],
+    [
+      'limit=0',
+      '/conversations/thread-a/messages?resourceId=resource-a&limit=0',
+    ],
+    [
+      'limit=201',
+      '/conversations/thread-a/messages?resourceId=resource-a&limit=201',
+    ],
+    [
+      'limit=abc',
+      '/conversations/thread-a/messages?resourceId=resource-a&limit=abc',
+    ],
     [
       'before=not-a-date',
       '/conversations/thread-a/messages?resourceId=resource-a&before=not-a-date',
@@ -242,7 +263,10 @@ describe('conversation routes', () => {
     )
 
     expect(response.status).toBe(200)
-    expect(await json(response)).toMatchObject({ hasMore: false, nextCursor: null })
+    expect(await json(response)).toMatchObject({
+      hasMore: false,
+      nextCursor: null,
+    })
     expect(memory.lastRecallArgs).toMatchObject({
       perPage: 2,
       orderBy: { field: 'createdAt', direction: 'DESC' },
@@ -262,7 +286,10 @@ describe('conversation routes', () => {
     const response = await app.request('/conversations/thread-a', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ resourceId: RESOURCE_ID, title: '  Manual title  ' }),
+      body: JSON.stringify({
+        resourceId: RESOURCE_ID,
+        title: '  Manual title  ',
+      }),
     })
 
     expect(response.status).toBe(200)
@@ -276,7 +303,10 @@ describe('conversation routes', () => {
 
   it('generates an automatic title without replacing a manual title', async () => {
     const memory = new FakeConversationMemory([
-      makeThread({ title: 'Manual title', metadata: { titleSource: 'manual' } }),
+      makeThread({
+        title: 'Manual title',
+        metadata: { titleSource: 'manual' },
+      }),
     ])
     const app = createApp(memory)
 
@@ -310,10 +340,7 @@ describe('conversation routes', () => {
   })
 
   it.each([
-    [
-      'missing list resource',
-      new Request('http://localhost/conversations'),
-    ],
+    ['missing list resource', new Request('http://localhost/conversations')],
     [
       'blank list resource',
       new Request('http://localhost/conversations?resourceId=%20'),
@@ -355,26 +382,36 @@ describe('conversation routes', () => {
       }),
     ],
   ])('returns 400 for %s', async (_name, request) => {
-    const response = await createApp(new FakeConversationMemory([makeThread()])).request(
-      request,
-    )
+    const response = await createApp(
+      new FakeConversationMemory([makeThread()]),
+    ).request(request)
 
     expect(response.status).toBe(400)
     expect(await json(response)).toEqual({ error: expect.any(String) })
   })
 
   it.each([
-    ['get', new Request(`http://localhost/conversations/thread-a?resourceId=${OTHER_RESOURCE_ID}`)],
+    [
+      'get',
+      new Request(
+        `http://localhost/conversations/thread-a?resourceId=${OTHER_RESOURCE_ID}`,
+      ),
+    ],
     [
       'messages',
-      new Request(`http://localhost/conversations/thread-a/messages?resourceId=${OTHER_RESOURCE_ID}`),
+      new Request(
+        `http://localhost/conversations/thread-a/messages?resourceId=${OTHER_RESOURCE_ID}`,
+      ),
     ],
     [
       'rename',
       new Request('http://localhost/conversations/thread-a', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ resourceId: OTHER_RESOURCE_ID, title: 'Renamed' }),
+        body: JSON.stringify({
+          resourceId: OTHER_RESOURCE_ID,
+          title: 'Renamed',
+        }),
       }),
     ],
     [
@@ -390,19 +427,25 @@ describe('conversation routes', () => {
     ],
     [
       'delete',
-      new Request(`http://localhost/conversations/thread-a?resourceId=${OTHER_RESOURCE_ID}`, {
-        method: 'DELETE',
-      }),
+      new Request(
+        `http://localhost/conversations/thread-a?resourceId=${OTHER_RESOURCE_ID}`,
+        {
+          method: 'DELETE',
+        },
+      ),
     ],
-  ])('returns 404 without leaking another resource thread from %s', async (_name, request) => {
-    const memory = new FakeConversationMemory([makeThread()])
-    const response = await createApp(memory).request(request)
+  ])(
+    'returns 404 without leaking another resource thread from %s',
+    async (_name, request) => {
+      const memory = new FakeConversationMemory([makeThread()])
+      const response = await createApp(memory).request(request)
 
-    expect(response.status).toBe(404)
-    expect(await json(response)).toEqual({ error: 'Conversation not found' })
-    expect(memory.threads.get('thread-a')?.title).toBe('新会话')
-    expect(memory.recallCalls).toBe(0)
-  })
+      expect(response.status).toBe(404)
+      expect(await json(response)).toEqual({ error: 'Conversation not found' })
+      expect(memory.threads.get('thread-a')?.title).toBe('新会话')
+      expect(memory.recallCalls).toBe(0)
+    },
+  )
 
   it('hides unexpected server errors and stack traces', async () => {
     const memory = new FakeConversationMemory()

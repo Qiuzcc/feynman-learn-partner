@@ -34,7 +34,9 @@ function createGenerator(content: string) {
   return { generator: createKnowledgeDocGenerator({ model }), fetchImpl }
 }
 
-function requestBody(fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>): string {
+function requestBody(
+  fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>,
+): string {
   const [, init] = fetchImpl.mock.calls[0] ?? []
   return String(init?.body)
 }

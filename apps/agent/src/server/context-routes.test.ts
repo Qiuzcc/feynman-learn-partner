@@ -84,7 +84,9 @@ describe('context routes', () => {
   })
 
   it('returns 404 for a thread that does not exist', async () => {
-    const app = createApp(memoryWith({ getStatus: vi.fn(), observe: vi.fn() }, null))
+    const app = createApp(
+      memoryWith({ getStatus: vi.fn(), observe: vi.fn() }, null),
+    )
 
     const response = await app.request(
       `/context/usage?resourceId=${RESOURCE_ID}&threadId=missing`,

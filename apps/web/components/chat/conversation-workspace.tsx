@@ -101,7 +101,8 @@ export function ConversationWorkspace({
         let available = await listConversations(resourceId)
         const storedId = getSelectedThreadId()
         let nextId =
-          storedId && available.some(conversation => conversation.id === storedId)
+          storedId &&
+          available.some(conversation => conversation.id === storedId)
             ? storedId
             : (available[0]?.id ?? null)
 
@@ -230,7 +231,8 @@ export function ConversationWorkspace({
           limit: CONVERSATION_MESSAGES_PAGE_SIZE,
         })
         const conversation = conversations.find(item => item.id === threadId)
-        if (!conversation) throw new Error('Conversation is no longer available')
+        if (!conversation)
+          throw new Error('Conversation is no longer available')
         selectConversation(conversation, history)
       })
     },

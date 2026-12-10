@@ -121,7 +121,10 @@ function FakeAssistant(props: AssistantProps) {
       data-has-earlier={String(props.initialPage.hasMore)}
     >
       <output data-testid="initial-messages">{text}</output>
-      <button type="button" onClick={() => props.onRuntimeReady?.(activeRuntime)}>
+      <button
+        type="button"
+        onClick={() => props.onRuntimeReady?.(activeRuntime)}
+      >
         Register runtime
       </button>
       <button
@@ -193,7 +196,9 @@ describe('ConversationWorkspace', () => {
     renderWorkspace()
 
     await waitForThread('thread-a')
-    expect(screen.getByTestId('initial-messages')).toHaveTextContent('History A')
+    expect(screen.getByTestId('initial-messages')).toHaveTextContent(
+      'History A',
+    )
     expect(screen.getByTestId('assistant')).toHaveAttribute(
       'data-has-earlier',
       'true',
@@ -266,16 +271,21 @@ describe('ConversationWorkspace', () => {
   it('stops generation before loading another conversation', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
-    apiMocks.getConversationMessages.mockImplementation(async (_resource, id) => {
-      runtimeOrder.push(`load:${id}`)
-      return {
-        messages: [
-          message(`history-${id}`, id === 'thread-a' ? 'History A' : 'History B'),
-        ],
-        hasMore: false,
-        nextCursor: null,
-      }
-    })
+    apiMocks.getConversationMessages.mockImplementation(
+      async (_resource, id) => {
+        runtimeOrder.push(`load:${id}`)
+        return {
+          messages: [
+            message(
+              `history-${id}`,
+              id === 'thread-a' ? 'History A' : 'History B',
+            ),
+          ],
+          hasMore: false,
+          nextCursor: null,
+        }
+      },
+    )
 
     renderWorkspace()
     await waitForThread('thread-a')
@@ -291,7 +301,9 @@ describe('ConversationWorkspace', () => {
       'settled',
       'load:thread-b',
     ])
-    expect(screen.getByTestId('initial-messages')).toHaveTextContent('History B')
+    expect(screen.getByTestId('initial-messages')).toHaveTextContent(
+      'History B',
+    )
     expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
       'thread-b',
     )
@@ -300,11 +312,13 @@ describe('ConversationWorkspace', () => {
   it('keeps a late completion from the previous thread out of the selected thread', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
-    apiMocks.getConversationMessages.mockImplementation(async (_resource, id) => ({
-      messages: [message(`history-${id}`, `History ${id}`)],
-      hasMore: false,
-      nextCursor: null,
-    }))
+    apiMocks.getConversationMessages.mockImplementation(
+      async (_resource, id) => ({
+        messages: [message(`history-${id}`, `History ${id}`)],
+        hasMore: false,
+        nextCursor: null,
+      }),
+    )
     apiMocks.ensureAutoTitle.mockResolvedValue({
       ...conversationA,
       title: 'Late title',
@@ -420,7 +434,9 @@ describe('ConversationWorkspace', () => {
     await user.click(
       screen.getByRole('button', { name: 'Rename Conversation A' }),
     )
-    await user.clear(screen.getByRole('textbox', { name: 'Conversation title' }))
+    await user.clear(
+      screen.getByRole('textbox', { name: 'Conversation title' }),
+    )
     await user.type(
       screen.getByRole('textbox', { name: 'Conversation title' }),
       'Renamed conversation',
@@ -478,7 +494,9 @@ describe('ConversationWorkspace', () => {
     await user.click(
       screen.getByRole('button', { name: 'Rename Conversation A' }),
     )
-    await user.clear(screen.getByRole('textbox', { name: 'Conversation title' }))
+    await user.clear(
+      screen.getByRole('textbox', { name: 'Conversation title' }),
+    )
     await user.type(
       screen.getByRole('textbox', { name: 'Conversation title' }),
       'Manual title',
@@ -647,7 +665,9 @@ describe('ConversationWorkspace knowledge doc panel', () => {
 
   it('surfaces command failures through the workspace alert', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA])
-    kdMocks.listKnowledgeDocRuns.mockRejectedValue(new Error('Runs unavailable'))
+    kdMocks.listKnowledgeDocRuns.mockRejectedValue(
+      new Error('Runs unavailable'),
+    )
     renderWorkspace()
     await waitForThread('thread-a')
 

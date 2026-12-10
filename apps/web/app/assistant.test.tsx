@@ -101,9 +101,7 @@ describe('Assistant', () => {
     })
     await user.click(toolTrigger)
 
-    const toolDetails = toolTrigger.closest(
-      '[data-slot="tool-fallback-root"]',
-    )
+    const toolDetails = toolTrigger.closest('[data-slot="tool-fallback-root"]')
     expect(toolDetails).toHaveTextContent('query')
     expect(toolDetails).toHaveTextContent('DeepSeek news')
     expect(toolDetails).toHaveTextContent('results')
@@ -196,7 +194,9 @@ describe('Assistant', () => {
       />,
     )
 
-    const viewport = container.querySelector('[data-slot="aui_thread-viewport"]')
+    const viewport = container.querySelector(
+      '[data-slot="aui_thread-viewport"]',
+    )
     expect(viewport).not.toBeNull()
     fireEvent.scroll(viewport as Element, { target: { scrollTop: 0 } })
 
@@ -284,7 +284,9 @@ describe('Assistant', () => {
 
     expect(virtualOptions.lastOptions?.getItemKey?.(0)).toBe('message-user')
 
-    const viewport = container.querySelector('[data-slot="aui_thread-viewport"]')
+    const viewport = container.querySelector(
+      '[data-slot="aui_thread-viewport"]',
+    )
     fireEvent.scroll(viewport as Element, { target: { scrollTop: 0 } })
 
     await waitFor(() =>
@@ -324,23 +326,24 @@ describe('Assistant', () => {
   it('renders the context usage indicator in the composer', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        new Response(
-          JSON.stringify({
-            usage: {
-              enabled: true,
-              messageTokens: 3420,
-              messageThreshold: 6000,
-              observationTokens: 0,
-              observationThreshold: 40000,
-              isCompacting: false,
-              canCompact: true,
-              lastObservedAt: null,
-              generationCount: 0,
-            },
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        ),
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              usage: {
+                enabled: true,
+                messageTokens: 3420,
+                messageThreshold: 6000,
+                observationTokens: 0,
+                observationThreshold: 40000,
+                isCompacting: false,
+                canCompact: true,
+                lastObservedAt: null,
+                generationCount: 0,
+              },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
       ),
     )
 

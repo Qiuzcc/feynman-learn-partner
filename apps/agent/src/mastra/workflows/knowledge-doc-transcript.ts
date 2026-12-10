@@ -21,7 +21,10 @@ function stringValue(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }
 
-function searchLines(output: unknown): { lines: string[]; sources: DocSource[] } {
+function searchLines(output: unknown): {
+  lines: string[]
+  sources: DocSource[]
+} {
   const results = asRecord(output)?.results
   if (!Array.isArray(results)) return { lines: [], sources: [] }
 
@@ -78,15 +81,23 @@ export function buildTranscript(messages: UIMessage[]): {
     const lines: string[] = []
     const text = textOf(message.parts)
     if (text) {
-      lines.push(message.role === 'user' ? `**用户**：${text}` : `**助手**：${text}`)
+      lines.push(
+        message.role === 'user' ? `**用户**：${text}` : `**助手**：${text}`,
+      )
     }
 
     for (const part of message.parts) {
-      if (part.type === 'tool-web-search' && part.state === 'output-available') {
+      if (
+        part.type === 'tool-web-search' &&
+        part.state === 'output-available'
+      ) {
         const extracted = searchLines(part.output)
         lines.push(...extracted.lines)
         addSources(extracted.sources)
-      } else if (part.type === 'tool-web-fetch' && part.state === 'output-available') {
+      } else if (
+        part.type === 'tool-web-fetch' &&
+        part.state === 'output-available'
+      ) {
         const extracted = fetchLines(part.input, part.output)
         lines.push(...extracted.lines)
         addSources(extracted.sources)

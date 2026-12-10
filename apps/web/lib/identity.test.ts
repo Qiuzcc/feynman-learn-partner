@@ -29,7 +29,9 @@ describe('resource identity', () => {
     const resourceId = getOrCreateResourceId(window.localStorage)
 
     expect(resourceId).toMatch(UUID_PATTERN)
-    expect(window.localStorage.getItem('mastra-demo.resource-id')).toBe(resourceId)
+    expect(window.localStorage.getItem('mastra-demo.resource-id')).toBe(
+      resourceId,
+    )
   })
 })
 

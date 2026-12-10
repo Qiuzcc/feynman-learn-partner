@@ -83,7 +83,9 @@ describe('ThreadSidebar', () => {
     await user.click(
       screen.getByRole('button', { name: 'Rename Conversation A' }),
     )
-    await user.clear(screen.getByRole('textbox', { name: 'Conversation title' }))
+    await user.clear(
+      screen.getByRole('textbox', { name: 'Conversation title' }),
+    )
     await user.click(screen.getByRole('button', { name: 'Save title' }))
 
     expect(handlers.onRename).not.toHaveBeenCalled()

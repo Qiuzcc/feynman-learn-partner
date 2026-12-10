@@ -43,7 +43,9 @@ function requestBody(fetchImpl: ReturnType<typeof fetchReturning>): unknown {
 
 describe('conversation API client', () => {
   it('lists conversations for one resource', async () => {
-    const fetchImpl = fetchReturning(jsonResponse({ conversations: [conversation] }))
+    const fetchImpl = fetchReturning(
+      jsonResponse({ conversations: [conversation] }),
+    )
 
     await expect(listConversations(RESOURCE_ID, fetchImpl)).resolves.toEqual([
       conversation,
@@ -242,7 +244,11 @@ describe('context usage API client', () => {
 
   it('requests a compaction for a thread', async () => {
     const result = {
-      usage: { ...usage, messageTokens: 800, lastObservedAt: '2026-12-10T10:00:00.000Z' },
+      usage: {
+        ...usage,
+        messageTokens: 800,
+        lastObservedAt: '2026-12-10T10:00:00.000Z',
+      },
       observed: true,
       reflected: false,
     }
@@ -251,7 +257,9 @@ describe('context usage API client', () => {
     await expect(
       compactContext(RESOURCE_ID, THREAD_ID, fetchImpl),
     ).resolves.toEqual(result)
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe('http://localhost:4111/context/compact')
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      'http://localhost:4111/context/compact',
+    )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(requestBody(fetchImpl)).toEqual({
       resourceId: RESOURCE_ID,

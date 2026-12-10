@@ -16,7 +16,9 @@ import type { KnowledgeDocGenerator } from './knowledge-doc-generator'
 const RESOURCE_ID = 'resource-a'
 const THREAD_ID = 'thread-a'
 
-function makeThread(overrides: Partial<StorageThreadType> = {}): StorageThreadType {
+function makeThread(
+  overrides: Partial<StorageThreadType> = {},
+): StorageThreadType {
   return {
     id: THREAD_ID,
     resourceId: RESOURCE_ID,
@@ -28,7 +30,11 @@ function makeThread(overrides: Partial<StorageThreadType> = {}): StorageThreadTy
   }
 }
 
-function dbMessage(id: string, role: 'user' | 'assistant', text: string): MastraDBMessage {
+function dbMessage(
+  id: string,
+  role: 'user' | 'assistant',
+  text: string,
+): MastraDBMessage {
   return {
     id,
     role,
@@ -55,7 +61,10 @@ class FakeMemory implements ConversationMemory {
   async getThreadById() {
     return this.thread
   }
-  async updateThread(input: { id: string; metadata?: Record<string, unknown> }) {
+  async updateThread(input: {
+    id: string
+    metadata?: Record<string, unknown>
+  }) {
     if (!this.thread) throw new Error('missing thread')
     this.thread = { ...this.thread, ...input }
     return this.thread
@@ -99,7 +108,12 @@ function setup(options: { outline?: string } = {}) {
     storage,
     workflows: { knowledgeDoc: workflow },
   })
-  return { memory, calls, docsDir, workflow: mastra.getWorkflow('knowledgeDoc') }
+  return {
+    memory,
+    calls,
+    docsDir,
+    workflow: mastra.getWorkflow('knowledgeDoc'),
+  }
 }
 
 const stores: LibSQLStore[] = []
