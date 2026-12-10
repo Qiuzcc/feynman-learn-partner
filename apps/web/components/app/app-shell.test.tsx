@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssistantProps } from '@/app/assistant'
@@ -179,12 +179,20 @@ function FakeAssistant(props: AssistantProps) {
 
 function LocationProbe() {
   const { pathname } = useLocation()
-  return <output data-testid="pathname">{pathname}</output>
+  const navigate = useNavigate()
+  return (
+    <>
+      <output data-testid="pathname">{pathname}</output>
+      <button type="button" onClick={() => navigate(-1)}>
+        back
+      </button>
+    </>
+  )
 }
 
-function renderShell() {
+function renderShell(initialEntry = '/') {
   return render(
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <AppShellContent AssistantComponent={FakeAssistant} />
       <LocationProbe />
     </MemoryRouter>,
@@ -783,6 +791,47 @@ describe('AppShell routing', () => {
       'Fresh answer',
     )
     expect(runtimeOrder).toEqual([])
+  })
+
+  it('deletes a non-current conversation from the knowledge route without leaving it', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    apiMocks.listConversations
+      .mockResolvedValueOnce([conversationA, conversationB])
+      .mockResolvedValue([conversationA])
+    renderShell('/knowledge')
+    await screen.findByRole('button', { name: '删除 Conversation B' })
+    const loadsBefore = apiMocks.getConversationMessages.mock.calls.length
+
+    await user.click(
+      screen.getByRole('button', { name: '删除 Conversation B' }),
+    )
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: '删除 Conversation B' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
+    expect(apiMocks.getConversationMessages.mock.calls.length).toBe(loadsBefore)
+  })
+
+  it('does not stack history entries when the current conversation is clicked again', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    renderShell('/knowledge')
+    await screen.findByRole('button', { name: '打开 Conversation A' })
+
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation A' }),
+    )
+    await waitForThread('thread-a')
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation A' }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'back' }))
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
   })
 
   it('keeps a sidebar toggle on every route', async () => {

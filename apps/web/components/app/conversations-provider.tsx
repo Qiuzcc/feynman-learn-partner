@@ -253,10 +253,11 @@ export function ConversationsProvider({
             )
             dirtyRef.current = false
             setPage(history)
-            navigate(`/chat/${threadId}`)
+            if (pathname !== `/chat/${threadId}`) navigate(`/chat/${threadId}`)
           })
         }
-        navigate(`/chat/${threadId}`)
+        // 已在当前会话的 URL 上时不再 navigate，避免重复 push history 条目。
+        if (pathname !== `/chat/${threadId}`) navigate(`/chat/${threadId}`)
         return true
       }
       return runTransition(async () => {
@@ -276,6 +277,7 @@ export function ConversationsProvider({
       conversations,
       loadedThreadId,
       navigate,
+      pathname,
       resourceId,
       runTransition,
     ],
@@ -348,6 +350,11 @@ export function ConversationsProvider({
         if (remaining.length === 0) {
           remaining = [await createConversation(resourceId)]
         }
+        setConversations(remaining)
+
+        const onChatRoute = parseChatThreadId(pathname) !== null
+        // 知识库 / 设置页删除非当前会话：只更新列表，不重拉消息、不把用户拽回对话路由。
+        if (!onChatRoute && threadId !== loadedThreadId) return
 
         const next =
           remaining.find(conversation => conversation.id === loadedThreadId) ??
@@ -357,15 +364,14 @@ export function ConversationsProvider({
         const history = await getConversationMessages(resourceId, next.id, {
           limit: CONVERSATION_MESSAGES_PAGE_SIZE,
         })
-        setConversations(remaining)
         setPage(history)
         setLoadedThreadId(next.id)
         setSelectedThreadId(next.id)
         dirtyRef.current = false
-        navigate(`/chat/${next.id}`)
+        if (onChatRoute) navigate(`/chat/${next.id}`)
       })
     },
-    [loadedThreadId, navigate, resourceId, runTransition],
+    [loadedThreadId, navigate, pathname, resourceId, runTransition],
   )
 
   const rename = useCallback(
