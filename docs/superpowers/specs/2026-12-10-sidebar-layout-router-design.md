@@ -52,19 +52,19 @@
 ```
 app/page.tsx
 └─ <AppShell>                       'use client'，挂载后再渲染 Router（见「SSR」）
-   ├─ <ConversationsProvider>       状态与 transition，路由外层
    └─ <HashRouter>
-      └─ <Group id="app-shell">     外层：侧边栏 + 右侧整块
-         ├─ <Panel id="sidebar" 272/200/480 collapsible>
-         │   └─ <ThreadSidebar />   三区，固定
-         ├─ <WorkspaceSeparator />
-         └─ <Panel id="content" minSize={360}>
-             └─ <Routes>
-                 ├─ "/"                → <RootRedirect />
-                 ├─ "/chat/:threadId"  → <ChatRoute />
-                 ├─ "/knowledge"       → <KnowledgePlaceholder />
-                 ├─ "/settings"        → <SettingsPlaceholder />
-                 └─ "*"                → <Navigate to="/" replace />
+      └─ <ConversationsProvider>    状态与 transition（在 Router 内，要用 navigate / location）
+         └─ <Group id="app-shell">  外层：侧边栏 + 右侧整块
+            ├─ <Panel id="sidebar" 272/200/480 collapsible>
+            │   └─ <ThreadSidebar />   三区，固定
+            ├─ <WorkspaceSeparator />
+            └─ <Panel id="content" minSize={360}>
+                └─ <Routes>
+                    ├─ "/"                → 加载占位（provider 首屏解析后 navigate）
+                    ├─ "/chat/:threadId"  → <ChatRoute />
+                    ├─ "/knowledge"       → <KnowledgePlaceholder />
+                    ├─ "/settings"        → <SettingsPlaceholder />
+                    └─ "*"                → <Navigate to="/" replace />
 ```
 
 `ChatRoute` 内部保留原来的双列：
@@ -87,9 +87,9 @@ app/page.tsx
 
 - `resourceId`（沿用 `useSyncExternalStore` 的 SSR 安全写法）、`conversations`、`page`、`loadedThreadId`、`loading`、`pending`、`error`。
 - `runTransition` / `stopAndSettle` / `registerRuntime`（`runtimeRef`）、`titleRequestedRef` / `manualTitleRef`。
-- 对外：`create()`、`select(threadId)`、`rename(threadId, title)`、`remove(threadId)`、`applyAutoTitle(...)`、以及给路由用的 `loadedThreadId`。
+- 对外：`create()`、`select(threadId)`、`rename(threadId, title)`、`remove(threadId)`、`registerRuntime(runtime | null)`、`autoTitle(threadId, messages)`、以及给路由用的 `loadedThreadId`。
 
-**选中态以 URL 为准**：`useParams().threadId` 是"用户想看哪个会话"，provider 的 `loadedThreadId` 是"内容已经就绪的是哪个"。两者不一致时由 provider 的 effect 走同一套 transition 补齐加载。`localStorage` 的 `selected-thread-id` 降级为「首屏默认目标」：只在路由落到某个会话时写入，不再是真相来源。
+**选中态以 URL 为准**：`useParams().threadId`（ChatRoute 内）是"用户想看哪个会话"，provider 的 `loadedThreadId` 是"内容已经就绪的是哪个"。provider 在 `<Routes>` 外层，拿不到 `useParams`，改用 `useLocation().pathname` 解析 `/chat/<id>`。两者不一致时由 provider 的 effect 走同一套 transition 补齐加载。`localStorage` 的 `selected-thread-id` 降级为「首屏默认目标」：只在路由落到某个会话时写入，不再是真相来源。
 
 各操作的顺序（保持现有语义）：
 
@@ -174,7 +174,7 @@ URL 与 `loadedThreadId` 的对齐 effect **只在 `/chat/:threadId` 路由下�
 
 ### 占位页
 
-`KnowledgePlaceholder` / `SettingsPlaceholder`（新增，`components/app/`）：占满整块右侧区域，内容为居中的图标 + 标题 + 「占位 · 后续实现」chip + 一句说明 + 2~3 条「待定」条目。不接数据、不做交互。两者共用一个 `ContentHeader`（48px 列头，左端放侧边栏 `PanelToggle`），保证侧边栏折叠后在任何路由下都能展开。
+`KnowledgePlaceholder` / `SettingsPlaceholder`（新增，`components/app/`）：占满整块右侧区域，内容为居中的图标 + 标题 + 「占位 · 后续实现」chip + 一句说明 + 2~3 条「待定」条目。不接数据、不做交互。两者复用现有 `ChatHeader`（加可选 `subtitle`，默认仍是免责小字）作为共用列头，左端放侧边栏 `PanelToggle`，保证侧边栏折叠后在任何路由下都能展开；占位页传 `subtitle=""` 去掉免责小字。
 
 ### 布局与持久化
 
@@ -187,8 +187,8 @@ URL 与 `loadedThreadId` 的对齐 effect **只在 `/chat/:threadId` 路由下�
 
 - 两个 Group 各自 `useDefaultLayout`，都带 `onlySaveAfterUserInteractions: true` + `workspaceLayoutStorage`（SSR 守卫）。
 - 布局 id 换成 `app-shell` / `chat-workspace`：旧 `conversation-workspace` 的 `panelIds` 与新结构不匹配，**旧布局一次性作废**（用户需重新拖一次），换来不读到错位数据。
-- 桌面端红绿灯：上区第一行让位；侧边栏折叠时红绿灯悬到右侧区域左上角，`ContentHeader` 用 `IS_DESKTOP && sidebarCollapsed` 切 `pl-20`（沿用现有 `reserveTrafficLights` 语义）。
-- 侧边栏折叠状态由外层 `sidebar` panel 的 `onResize`（`asPercentage <= 0`）提供，通过 provider 或 shell context 传给 `ContentHeader`。
+- 桌面端红绿灯：上区第一行让位；侧边栏折叠时红绿灯悬到右侧区域左上角，共用列头（`ChatHeader`）用 `IS_DESKTOP && sidebarCollapsed` 切 `pl-20`（沿用现有 `reserveTrafficLights` 语义）。
+- 侧边栏折叠状态由外层 `sidebar` panel 的 `onResize`（`asPercentage <= 0`）提供，由 `AppShell` 作为 props 传给各路由页的列头。
 
 ### SSR
 
