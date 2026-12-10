@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
 
 import type {
   KnowledgeDocRun,
@@ -59,21 +60,21 @@ function renderCard(
   const onConfirm = vi.fn().mockResolvedValue(undefined)
   const onRetry = vi.fn().mockResolvedValue(undefined)
   const onOpenPanel = vi.fn()
-  const onReveal = vi.fn()
 
   render(
-    <KnowledgeDocExchange
-      run={run}
-      latest={options.latest ?? true}
-      editorDraft={options.editorDraft ?? null}
-      onConfirm={onConfirm}
-      onRetry={onRetry}
-      onOpenPanel={onOpenPanel}
-      onReveal={onReveal}
-    />,
+    <MemoryRouter>
+      <KnowledgeDocExchange
+        run={run}
+        latest={options.latest ?? true}
+        editorDraft={options.editorDraft ?? null}
+        onConfirm={onConfirm}
+        onRetry={onRetry}
+        onOpenPanel={onOpenPanel}
+      />
+    </MemoryRouter>,
   )
 
-  return { onConfirm, onRetry, onOpenPanel, onReveal }
+  return { onConfirm, onRetry, onOpenPanel }
 }
 
 describe('KnowledgeDocExchange', () => {
@@ -192,10 +193,7 @@ describe('KnowledgeDocExchange', () => {
         status: 'success',
         stage: 'saved',
         title: '标题',
-        result: {
-          filePath: '/data/knowledge-docs/标题.md',
-          fileName: '标题.md',
-        },
+        result: { documentId: 'doc-1' },
         steps: steps({
           'extract-history': 'done',
           'generate-outline': 'done',
@@ -208,7 +206,9 @@ describe('KnowledgeDocExchange', () => {
     )
 
     expect(screen.getByTestId('kd-pill')).toHaveTextContent('已保存')
-    expect(screen.getByText('/data/knowledge-docs/标题.md')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: '在知识库中打开' }),
+    ).toHaveAttribute('href', '/knowledge/doc-1')
     expect(
       screen.queryByRole('button', { name: '确认并继续' }),
     ).not.toBeInTheDocument()
@@ -234,21 +234,20 @@ describe('KnowledgeDocExchange', () => {
     expect(onRetry).toHaveBeenCalled()
   })
 
-  it('reveals the saved document folder from the path', () => {
-    const { onReveal } = renderCard(
+  it('omits the knowledge base link when the run has no document result', () => {
+    renderCard(
       makeRun({
         status: 'success',
         stage: 'saved',
         title: '标题',
-        result: {
-          filePath: '/data/knowledge-docs/标题.md',
-          fileName: '标题.md',
-        },
+        result: null,
       }),
     )
 
-    fireEvent.click(screen.getByRole('button', { name: '打开所在文件夹' }))
-    expect(onReveal).toHaveBeenCalledTimes(1)
+    expect(
+      screen.queryByRole('link', { name: '在知识库中打开' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(/复制路径|打开所在文件夹/)).not.toBeInTheDocument()
   })
 
   it('expands and collapses a long outline preview', () => {
@@ -291,7 +290,6 @@ function makeContext(runs: KnowledgeDocRun[]) {
     reload: vi.fn().mockResolvedValue(undefined),
     confirm: vi.fn().mockResolvedValue(undefined),
     saveDraft: vi.fn().mockResolvedValue(undefined),
-    reveal: vi.fn().mockResolvedValue(undefined),
     startOrOpen: vi.fn().mockResolvedValue(undefined),
     openPanel: vi.fn(),
   }
@@ -361,17 +359,16 @@ describe('KnowledgeDocExchangeSlot', () => {
         status: 'success',
         stage: 'saved',
         anchorMessageId: 'm1',
-        result: {
-          filePath: '/data/knowledge-docs/a.md',
-          fileName: 'a.md',
-        },
+        result: { documentId: 'doc-1' },
       }),
     ]
 
     render(
-      <KnowledgeDocContext.Provider value={makeContext(runs)}>
-        <KnowledgeDocExchangeSlot messageId="m1" />
-      </KnowledgeDocContext.Provider>,
+      <MemoryRouter>
+        <KnowledgeDocContext.Provider value={makeContext(runs)}>
+          <KnowledgeDocExchangeSlot messageId="m1" />
+        </KnowledgeDocContext.Provider>
+      </MemoryRouter>,
     )
 
     const cards = screen.getAllByText('知识文档')

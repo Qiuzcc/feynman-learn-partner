@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
 
 import type { KnowledgeDocRun } from '@/lib/knowledge-doc-api'
 import { KnowledgeDocProvider } from './knowledge-doc-context'
@@ -11,7 +12,6 @@ const apiMocks = vi.hoisted(() => ({
   startKnowledgeDocRun: vi.fn(),
   resumeKnowledgeDocRun: vi.fn(),
   saveKnowledgeDocDraft: vi.fn(),
-  revealKnowledgeDocRun: vi.fn(),
 }))
 
 vi.mock('@/lib/knowledge-doc-api', () => apiMocks)
@@ -77,7 +77,9 @@ function renderPanel(threadId = THREAD_A) {
       threadId={threadId}
       onOpenPanel={vi.fn()}
     >
-      <KnowledgeDocPanel />
+      <MemoryRouter>
+        <KnowledgeDocPanel />
+      </MemoryRouter>
     </KnowledgeDocProvider>,
   )
 }
@@ -88,7 +90,6 @@ beforeEach(() => {
   apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-new' })
   apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
   apiMocks.saveKnowledgeDocDraft.mockResolvedValue(undefined)
-  apiMocks.revealKnowledgeDocRun.mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -212,27 +213,36 @@ describe('KnowledgeDocPanel', () => {
     )
   })
 
-  it('reveals the saved document folder when the path is clicked', async () => {
+  it('links to the saved document in the knowledge base', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({
         status: 'success',
         stage: 'saved',
-        result: {
-          filePath: '/data/knowledge-docs/标题.md',
-          fileName: '标题.md',
-        },
+        result: { documentId: 'doc-1' },
       }),
     ])
     renderPanel()
     await flush()
 
-    fireEvent.click(screen.getByRole('button', { name: '打开所在文件夹' }))
+    expect(
+      screen.getByRole('link', { name: '在知识库中打开' }),
+    ).toHaveAttribute('href', '/knowledge/doc-1')
+    expect(
+      screen.queryByRole('button', { name: '打开所在文件夹' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('omits the knowledge base link when the run has no document result', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([
+      makeRun({ status: 'success', stage: 'saved', result: null }),
+    ])
+    renderPanel()
     await flush()
 
-    expect(apiMocks.revealKnowledgeDocRun).toHaveBeenCalledWith(
-      RESOURCE_ID,
-      'run-1',
-    )
+    expect(screen.getByText('文档已保存')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: '在知识库中打开' }),
+    ).not.toBeInTheDocument()
   })
 
   it('shows failure details without retry actions', async () => {

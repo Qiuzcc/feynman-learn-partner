@@ -6,7 +6,6 @@ import {
   getKnowledgeDocRun,
   listKnowledgeDocRuns,
   resumeKnowledgeDocRun,
-  revealKnowledgeDocRun,
   saveKnowledgeDocDraft,
   startKnowledgeDocRun,
   type KnowledgeDocResumePayload,
@@ -33,7 +32,6 @@ export type UseKnowledgeDocRunResult = {
   reload: () => Promise<KnowledgeDocRun[] | null>
   resume: (payload: KnowledgeDocResumePayload) => Promise<void>
   saveDraft: (content: string) => Promise<void>
-  reveal: (runId: string) => Promise<void>
 }
 
 function errorMessage(error: unknown): string {
@@ -273,24 +271,6 @@ export function useKnowledgeDocRun({
     [resourceId, threadId, identityKey, runId, isCurrent],
   )
 
-  const reveal = useCallback(
-    async (targetRunId: string) => {
-      setState(current => ({ ...current, error: null }))
-      try {
-        await revealKnowledgeDocRun(resourceId, targetRunId)
-      } catch (cause) {
-        if (isCurrent(resourceId, threadId)) {
-          setState(current =>
-            current.key === identityKey
-              ? { ...current, error: errorMessage(cause) }
-              : current,
-          )
-        }
-      }
-    },
-    [resourceId, threadId, identityKey, isCurrent],
-  )
-
   const reload = useCallback(async () => {
     setState(current => ({ ...current, error: null }))
     try {
@@ -326,6 +306,5 @@ export function useKnowledgeDocRun({
     reload,
     resume,
     saveDraft,
-    reveal,
   }
 }

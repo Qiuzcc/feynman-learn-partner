@@ -1,6 +1,6 @@
 'use client'
 
-import { FolderOpenIcon } from 'lucide-react'
+import { Link } from 'react-router'
 
 import { MarkdownEditor } from '@/components/knowledge-doc/markdown-editor'
 import type { KnowledgeDocRun } from '@/lib/knowledge-doc-api'
@@ -26,7 +26,7 @@ function badgeLabel(run: KnowledgeDocRun | null): string | null {
 }
 
 export function KnowledgeDocPanel() {
-  const { run, loading, error, stale, editorDraft, setEditorContent, reveal } =
+  const { run, loading, error, stale, editorDraft, setEditorContent } =
     useKnowledgeDocContext()
 
   const status = run?.status
@@ -100,22 +100,14 @@ export function KnowledgeDocPanel() {
         ) : run.status === 'success' ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <p className="text-sm font-medium">文档已保存</p>
-            {run.result?.filePath ? (
-              <button
-                type="button"
-                aria-label="打开所在文件夹"
-                className="bg-muted hover:bg-accent flex max-w-full items-center gap-1.5 rounded-md border px-3 py-2"
-                onClick={() => void reveal(run.runId)}
+            {run.result ? (
+              <Link
+                to={`/knowledge/${run.result.documentId}`}
+                className="bg-foreground text-background inline-flex h-8 items-center rounded-md px-3 text-xs font-medium hover:opacity-90"
               >
-                <FolderOpenIcon className="size-3 shrink-0" aria-hidden />
-                <code className="truncate text-xs">
-                  {run.result.filePath}
-                </code>
-              </button>
+                在知识库中打开
+              </Link>
             ) : null}
-            <p className="text-muted-foreground text-xs">
-              点击路径可在访达中打开所在目录。
-            </p>
           </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
