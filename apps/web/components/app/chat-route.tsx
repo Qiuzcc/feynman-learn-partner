@@ -24,7 +24,7 @@ import { PanelToggle } from '@/components/chat/panel-toggle'
 import { workspaceLayoutStorage } from '@/components/chat/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/chat/workspace-separator'
 import { IS_DESKTOP } from '@/lib/config'
-import { useConversations } from './conversations-provider'
+import { DRAFT_THREAD_ID, useConversations } from './conversations-provider'
 
 const CHAT_PANEL_ID = 'chat'
 const DOC_PANEL_ID = 'knowledge-doc'
@@ -51,14 +51,49 @@ export function ChatRoute({
     error,
     registerRuntime,
     autoTitle,
+    ensureDraftThread,
   } = useConversations()
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
   const [docCollapsed, setDocCollapsed] = useState(false)
   const docPanelRef = usePanelRef()
   const previousThreadIdRef = useRef(loadedThreadId)
+  const [assistantIdentity, setAssistantIdentity] = useState<{
+    threadId: string | null
+    key: string | null
+    promotedDraftId: string | null
+  }>({ threadId: loadedThreadId, key: loadedThreadId, promotedDraftId: null })
+  const isDraft = loadedThreadId === DRAFT_THREAD_ID
+
+  // 草稿发送后切换正式 ID 时保留 runtime，避免首条消息被重新挂载清空。
+  if (assistantIdentity.threadId !== loadedThreadId) {
+    if (isDraft) {
+      setAssistantIdentity({
+        threadId: loadedThreadId,
+        key: DRAFT_THREAD_ID,
+        promotedDraftId: null,
+      })
+    } else if (assistantIdentity.key === DRAFT_THREAD_ID) {
+      setAssistantIdentity({
+        threadId: loadedThreadId,
+        key: DRAFT_THREAD_ID,
+        promotedDraftId: loadedThreadId,
+      })
+    } else if (assistantIdentity.promotedDraftId !== loadedThreadId) {
+      setAssistantIdentity({
+        threadId: loadedThreadId,
+        key: loadedThreadId,
+        promotedDraftId: null,
+      })
+    } else {
+      setAssistantIdentity({ ...assistantIdentity, threadId: loadedThreadId })
+    }
+  }
 
   const docPanelMounted =
-    knowledgeDocOpen && loadedThreadId !== null && resourceId !== null
+    knowledgeDocOpen &&
+    !isDraft &&
+    loadedThreadId !== null &&
+    resourceId !== null
   const panelIds = useMemo(
     () => (docPanelMounted ? [CHAT_PANEL_ID, DOC_PANEL_ID] : [CHAT_PANEL_ID]),
     [docPanelMounted],
@@ -87,11 +122,12 @@ export function ChatRoute({
     previousThreadIdRef.current = loadedThreadId
     if (
       previous !== null &&
-      !conversations.some(conversation => conversation.id === previous)
+      (isDraft ||
+        !conversations.some(conversation => conversation.id === previous))
     ) {
       setKnowledgeDocOpen(false)
     }
-  }, [conversations, loadedThreadId])
+  }, [conversations, isDraft, loadedThreadId])
 
   // 离开对话路由时注销 runtime，避免之后 stopAndSettle 去取消已卸载的实例。
   useEffect(() => () => registerRuntime(null), [registerRuntime])
@@ -146,16 +182,17 @@ export function ChatRoute({
               <div className="flex-1" aria-busy="true" />
             ) : (
               <AssistantComponent
-                key={loadedThreadId}
+                key={assistantIdentity.key ?? loadedThreadId}
                 resourceId={resourceId ?? ''}
                 threadId={loadedThreadId}
+                beforeSend={isDraft ? ensureDraftThread : undefined}
                 initialMessages={page.messages}
                 initialPage={{
                   hasMore: page.hasMore,
                   nextCursor: page.nextCursor,
                 }}
-                onFinish={options =>
-                  void autoTitle(loadedThreadId, options.messages)
+                onFinish={(options, threadId) =>
+                  void autoTitle(threadId, options.messages)
                 }
                 onRuntimeReady={registerRuntime}
               />
@@ -186,15 +223,15 @@ export function ChatRoute({
     </Group>
   )
 
-  return resourceId && loadedThreadId ? (
+  if (!resourceId) return content
+
+  return (
     <KnowledgeDocProvider
       resourceId={resourceId}
-      threadId={loadedThreadId}
+      threadId={isDraft ? null : loadedThreadId}
       onOpenPanel={handleOpenKnowledgeDocPanel}
     >
       {content}
     </KnowledgeDocProvider>
-  ) : (
-    content
   )
 }

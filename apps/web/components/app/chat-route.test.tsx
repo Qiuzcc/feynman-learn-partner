@@ -70,6 +70,7 @@ function createValue(
     pending: false,
     error: null,
     create: vi.fn(),
+    ensureDraftThread: vi.fn(async () => 'thread-b'),
     select: vi.fn(),
     rename: vi.fn(async () => true),
     remove: vi.fn(),

@@ -32,6 +32,8 @@ import {
   setSelectedThreadId,
 } from '@/lib/identity'
 
+export const DRAFT_THREAD_ID = 'new'
+
 export type ConversationsContextValue = {
   resourceId: string | null
   conversations: Conversation[]
@@ -42,6 +44,7 @@ export type ConversationsContextValue = {
   pending: boolean
   error: string | null
   create: () => void
+  ensureDraftThread: () => Promise<string>
   select: (threadId: string) => Promise<boolean>
   rename: (threadId: string, title: string) => Promise<boolean>
   remove: (threadId: string) => void
@@ -115,6 +118,7 @@ export function ConversationsProvider({
   const initialLoadRef = useRef<Promise<void> | null>(null)
   const titleRequestedRef = useRef(new Set<string>())
   const manualTitleRef = useRef(new Set<string>())
+  const draftCreationRef = useRef<Promise<string> | null>(null)
 
   const stopAndSettle = useCallback(async (): Promise<boolean> => {
     const runtime = runtimeRef.current
@@ -187,6 +191,44 @@ export function ConversationsProvider({
     [],
   )
 
+  const openDraft = useCallback(() => {
+    setConversations(current =>
+      current.filter(conversation => conversation.id !== DRAFT_THREAD_ID),
+    )
+    setPage({ messages: [], hasMore: false, nextCursor: null })
+    setLoadedThreadId(DRAFT_THREAD_ID)
+    setSelectedThreadId(null)
+    dirtyRef.current = false
+    if (pathname !== `/chat/${DRAFT_THREAD_ID}`) {
+      navigate(`/chat/${DRAFT_THREAD_ID}`)
+    }
+  }, [navigate, pathname])
+
+  const ensureDraftThread = useCallback(async (): Promise<string> => {
+    if (loadedThreadId && loadedThreadId !== DRAFT_THREAD_ID) {
+      return loadedThreadId
+    }
+    if (draftCreationRef.current) return draftCreationRef.current
+    if (!resourceId) throw new Error('Resource is not ready')
+
+    const creation = (async () => {
+      const created = await createConversation(resourceId)
+      applyConversation(created, {
+        messages: [],
+        hasMore: false,
+        nextCursor: null,
+      })
+      navigate(`/chat/${created.id}`, { replace: true })
+      return created.id
+    })()
+    draftCreationRef.current = creation
+    try {
+      return await creation
+    } finally {
+      draftCreationRef.current = null
+    }
+  }, [applyConversation, loadedThreadId, navigate, resourceId])
+
   useEffect(() => {
     if (!resourceId) return
     let active = true
@@ -194,15 +236,16 @@ export function ConversationsProvider({
     const load =
       initialLoadRef.current ??
       (async () => {
-        let available = await listConversations(resourceId)
-        if (available.length === 0) {
-          available = [await createConversation(resourceId)]
-        }
+        const available = await listConversations(resourceId)
         setConversations(available)
 
         // 知识库 / 设置路由只需要侧边栏列表，不解析会话、不加载消息。
         const urlId = parseChatThreadId(pathname)
         if (urlId === null && pathname !== '/') return
+        if (urlId === DRAFT_THREAD_ID || available.length === 0) {
+          openDraft()
+          return
+        }
 
         const storedId = getSelectedThreadId()
         const target =
@@ -236,7 +279,7 @@ export function ConversationsProvider({
     return () => {
       active = false
     }
-  }, [navigate, pathname, resourceId])
+  }, [navigate, openDraft, pathname, resourceId])
 
   const select = useCallback(
     async (threadId: string): Promise<boolean> => {
@@ -296,6 +339,12 @@ export function ConversationsProvider({
 
     const urlId = parseChatThreadId(pathname)
     if (urlId === null || urlId === loadedThreadId) return
+    if (urlId === DRAFT_THREAD_ID) {
+      // URL 是草稿路由的外部状态，需要同步清空当前会话内容。
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      openDraft()
+      return
+    }
 
     if (!conversations.some(conversation => conversation.id === urlId)) {
       if (loadedThreadId) {
@@ -321,6 +370,7 @@ export function ConversationsProvider({
     loadedThreadId,
     loading,
     navigate,
+    openDraft,
     pathname,
     pending,
     resourceId,
@@ -329,32 +379,30 @@ export function ConversationsProvider({
 
   const create = useCallback(() => {
     void runTransition(async () => {
-      if (!resourceId) return
-      const created = await createConversation(resourceId)
-      applyConversation(created, {
-        messages: [],
-        hasMore: false,
-        nextCursor: null,
-      })
-      navigate(`/chat/${created.id}`)
+      if (loadedThreadId === DRAFT_THREAD_ID) return
+      openDraft()
     })
-  }, [applyConversation, navigate, resourceId, runTransition])
+  }, [loadedThreadId, openDraft, runTransition])
 
   const remove = useCallback(
     (threadId: string) => {
       void runTransition(async () => {
         if (!resourceId) return
         await deleteConversation(resourceId, threadId)
-        let remaining = await listConversations(resourceId)
-
-        if (remaining.length === 0) {
-          remaining = [await createConversation(resourceId)]
-        }
+        const remaining = await listConversations(resourceId)
         setConversations(remaining)
 
         const onChatRoute = parseChatThreadId(pathname) !== null
         // 知识库 / 设置页删除非当前会话：只更新列表，不重拉消息、不把用户拽回对话路由。
         if (!onChatRoute && threadId !== loadedThreadId) return
+        if (loadedThreadId === DRAFT_THREAD_ID && threadId !== loadedThreadId) {
+          return
+        }
+
+        if (remaining.length === 0) {
+          openDraft()
+          return
+        }
 
         const next =
           remaining.find(conversation => conversation.id === loadedThreadId) ??
@@ -371,7 +419,7 @@ export function ConversationsProvider({
         if (onChatRoute) navigate(`/chat/${next.id}`)
       })
     },
-    [loadedThreadId, navigate, pathname, resourceId, runTransition],
+    [loadedThreadId, navigate, openDraft, pathname, resourceId, runTransition],
   )
 
   const rename = useCallback(
@@ -446,6 +494,7 @@ export function ConversationsProvider({
       pending,
       error,
       create,
+      ensureDraftThread,
       select,
       rename,
       remove,
@@ -456,6 +505,7 @@ export function ConversationsProvider({
       autoTitle,
       conversations,
       create,
+      ensureDraftThread,
       error,
       loadedThreadId,
       loading,

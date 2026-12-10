@@ -90,16 +90,19 @@ beforeEach(() => {
   )
 })
 
-function renderAssistant(initialMessages: UIMessage[] = []) {
+function renderAssistant(
+  initialMessages: UIMessage[] = [],
+  threadId: string | null = 'thread-a',
+) {
   return render(
     <KnowledgeDocProvider
       resourceId="resource-a"
-      threadId="thread-a"
+      threadId={threadId}
       onOpenPanel={vi.fn()}
     >
       <Assistant
         resourceId="resource-a"
-        threadId="thread-a"
+        threadId={threadId ?? 'new'}
         initialMessages={initialMessages}
         initialPage={{ hasMore: false, nextCursor: null }}
       />
@@ -108,6 +111,21 @@ function renderAssistant(initialMessages: UIMessage[] = []) {
 }
 
 describe('Assistant slash command', () => {
+  it('shows a disabled command in a draft without loading knowledge doc runs', async () => {
+    const user = userEvent.setup()
+    renderAssistant([], null)
+
+    const input = screen.getByLabelText('Message input')
+    await user.type(input, '/')
+
+    const item = (await screen.findByText('生成知识文档')).closest('button')
+    expect(item).toBeDisabled()
+    await user.click(item!)
+    expect(kdMocks.listKnowledgeDocRuns).not.toHaveBeenCalled()
+    expect(kdMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
+    expect(input).toHaveValue('/')
+  })
+
   it('disables the knowledge doc command when message history is empty', async () => {
     const user = userEvent.setup()
     renderAssistant()

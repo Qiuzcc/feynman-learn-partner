@@ -7,7 +7,7 @@ import {
 } from '@assistant-ui/react'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import type { ChatInit, UIMessage } from 'ai'
-import { useEffect, useMemo, type FC } from 'react'
+import { useEffect, useMemo, useState, type FC } from 'react'
 
 import { ContextUsageIndicator } from '@/components/assistant-ui/elements/context-usage.aui'
 import {
@@ -28,7 +28,11 @@ export type AssistantProps = {
   threadId: string
   initialMessages: UIMessage[]
   initialPage: HistoryPage
-  onFinish?: NonNullable<ChatInit<UIMessage>['onFinish']>
+  beforeSend?: () => Promise<string>
+  onFinish?: (
+    options: Parameters<NonNullable<ChatInit<UIMessage>['onFinish']>>[0],
+    threadId: string,
+  ) => void
   onRuntimeReady?: (runtime: AssistantRuntime) => void
 }
 
@@ -55,7 +59,7 @@ const ThreadWithContextUsage: FC<{
   // flips would remount the indicator and drop its open panel and in-flight
   // compaction state. The run subscription lives inside `ContextUsageSlot`.
   const knowledgeDoc = useOptionalKnowledgeDocContext()
-  const hasKnowledgeDoc = knowledgeDoc !== null
+  const hasKnowledgeDoc = knowledgeDoc !== null && knowledgeDoc.threadId !== ''
   const startOrOpen = knowledgeDoc?.startOrOpen
 
   const components = useMemo<ThreadComponents>(
@@ -91,12 +95,25 @@ export const Assistant = ({
   threadId,
   initialMessages,
   initialPage,
+  beforeSend,
   onFinish,
   onRuntimeReady,
 }: AssistantProps) => {
+  const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
   const transport = useMemo(
-    () => createChatTransport({ resourceId, threadId }),
-    [resourceId, threadId],
+    () =>
+      createChatTransport({
+        resourceId,
+        threadId,
+        beforeSend: beforeSend
+          ? async () => {
+              const id = await beforeSend()
+              setResolvedThreadId(id)
+              return id
+            }
+          : undefined,
+      }),
+    [resourceId, threadId, beforeSend],
   )
   const messages = useMemo(
     () => renderableMessages(initialMessages),
@@ -106,7 +123,7 @@ export const Assistant = ({
     id: threadId,
     messages,
     transport,
-    onFinish,
+    onFinish: options => onFinish?.(options, resolvedThreadId),
   })
 
   useEffect(() => {
@@ -121,10 +138,7 @@ export const Assistant = ({
         initialPage={initialPage}
       >
         <div className="h-full min-h-0 min-w-0 flex-1">
-          <ThreadWithContextUsage
-            resourceId={resourceId}
-            threadId={threadId}
-          />
+          <ThreadWithContextUsage resourceId={resourceId} threadId={threadId} />
         </div>
       </HistoryPagingProvider>
     </AssistantRuntimeProvider>
