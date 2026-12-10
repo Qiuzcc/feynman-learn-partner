@@ -16,3 +16,4 @@ apps/desktop/release/
 *.db-wal
 .superpowers/
 .DS_Store
+data/

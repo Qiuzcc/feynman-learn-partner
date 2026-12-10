@@ -4,6 +4,8 @@ import { useState } from 'react'
 
 import { ThemeToggle } from '@/components/theme/theme-toggle'
 import type { Conversation } from '@/lib/api'
+import { IS_DESKTOP } from '@/lib/config'
+import { cn } from '@/lib/utils'
 
 type ThreadSidebarProps = {
   conversations: Conversation[]
@@ -41,7 +43,17 @@ export function ThreadSidebar({
   }
 
   return (
-    <aside className="bg-muted/30 flex h-dvh w-72 shrink-0 flex-col border-e">
+    <aside className="bg-muted/30 flex h-full min-w-0 flex-col">
+      <div
+        className={cn(
+          'flex h-12 shrink-0 items-center border-b px-3 [-webkit-app-region:drag]',
+          // 桌面端无标题栏，红绿灯悬在窗口左上角，列头让出安全区。
+          IS_DESKTOP && 'pl-20',
+        )}
+      >
+        <span className="text-muted-foreground text-xs uppercase">会话</span>
+      </div>
+
       <div className="border-b p-3">
         <button
           type="button"

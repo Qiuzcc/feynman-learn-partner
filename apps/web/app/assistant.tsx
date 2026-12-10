@@ -106,7 +106,7 @@ export const Assistant = ({
         threadId={threadId}
         initialPage={initialPage}
       >
-        <div className="h-dvh min-w-0 flex-1">
+        <div className="h-full min-h-0 min-w-0 flex-1">
           <ThreadWithContextUsage
             resourceId={resourceId}
             threadId={threadId}

@@ -35,4 +35,15 @@ describe('config', () => {
     const { MASTRA_URL } = await loadConfig()
     expect(MASTRA_URL).toBe('https://agent.example.com')
   })
+
+  it('reads the desktop flag from the build-time env', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DESKTOP_BUILD', '1')
+    const { IS_DESKTOP } = await loadConfig()
+    expect(IS_DESKTOP).toBe(true)
+  })
+
+  it('treats the web build as non-desktop', async () => {
+    const { IS_DESKTOP } = await loadConfig()
+    expect(IS_DESKTOP).toBe(false)
+  })
 })
