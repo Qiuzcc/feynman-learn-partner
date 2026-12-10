@@ -2,7 +2,12 @@ import { app, BrowserWindow, dialog, Menu, protocol, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { join } from 'node:path'
 
-import { startAgent, waitForPort, type AgentChild } from './agent-process'
+import {
+  shouldReportExit,
+  startAgent,
+  waitForPort,
+  type AgentChild,
+} from './agent-process'
 import {
   APP_ENTRY_URL,
   APP_ORIGIN,
@@ -57,7 +62,6 @@ async function promptForMissingKey(): Promise<boolean> {
 
 async function startAgentProcess(): Promise<boolean> {
   const userDataDir = app.getPath('userData')
-  configPath = join(userDataDir, 'settings.json')
 
   ensureDataDirs(userDataDir)
   const settings = loadSettings(configPath)
@@ -83,8 +87,9 @@ async function startAgentProcess(): Promise<boolean> {
     logPath: logPath(),
   })
 
-  agent.child.once('exit', code => {
-    if (quitting) return
+  const handle = agent
+  handle.child.once('exit', code => {
+    if (!shouldReportExit({ quitting, current: agent, handle })) return
     void dialog.showMessageBox({
       type: 'error',
       message: 'Agent 服务已退出',
@@ -173,6 +178,8 @@ function createWindow(allowedOrigins: string[]): void {
 async function start(): Promise<void> {
   await registerAppScheme()
   await app.whenReady()
+
+  configPath = join(app.getPath('userData'), 'settings.json')
 
   let allowedOrigins: string[]
 

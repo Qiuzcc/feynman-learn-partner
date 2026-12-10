@@ -70,6 +70,16 @@ export type AgentChild = {
   stop: () => Promise<void>
 }
 
+// A stale listener from a replaced agent (service restart) or a child we are
+// already tearing down must not raise a crash dialog.
+export function shouldReportExit(input: {
+  quitting: boolean
+  current: AgentChild | null
+  handle: AgentChild
+}): boolean {
+  return !input.quitting && input.current === input.handle
+}
+
 export type StartAgentOptions = {
   execPath: string
   entry: string

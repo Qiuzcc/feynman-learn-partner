@@ -3,7 +3,12 @@ import { createServer, type AddressInfo, type Server } from 'node:net'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { stopAgent, waitForPort } from './agent-process'
+import {
+  shouldReportExit,
+  stopAgent,
+  waitForPort,
+  type AgentChild,
+} from './agent-process'
 
 const servers: Server[] = []
 
@@ -48,6 +53,39 @@ describe('waitForPort', () => {
     )
 
     await expect(waitForPort(port, 200)).rejects.toThrow(/did not start/)
+  })
+})
+
+describe('shouldReportExit', () => {
+  const handle = { child: fakeChild(), stop: async () => {} } as unknown as AgentChild
+
+  it('reports a crash of the current agent', () => {
+    expect(shouldReportExit({ quitting: false, current: handle, handle })).toBe(
+      true,
+    )
+  })
+
+  it('stays quiet during app quit', () => {
+    expect(shouldReportExit({ quitting: true, current: handle, handle })).toBe(
+      false,
+    )
+  })
+
+  it('stays quiet when the agent was stopped on purpose', () => {
+    expect(shouldReportExit({ quitting: false, current: null, handle })).toBe(
+      false,
+    )
+    const replacement = {
+      child: fakeChild(),
+      stop: async () => {},
+    } as unknown as AgentChild
+    expect(
+      shouldReportExit({
+        quitting: false,
+        current: replacement,
+        handle,
+      }),
+    ).toBe(false)
   })
 })
 
