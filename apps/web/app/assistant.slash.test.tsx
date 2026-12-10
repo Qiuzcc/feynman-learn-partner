@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { KnowledgeDocProvider } from '@/components/chat/knowledge-doc-context'
 import { Assistant } from './assistant'
 
 vi.mock('@tanstack/react-virtual', () => ({
@@ -22,6 +23,16 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 const apiMocks = vi.hoisted(() => ({ getConversationMessages: vi.fn() }))
 
+const kdMocks = vi.hoisted(() => ({
+  listKnowledgeDocRuns: vi.fn(),
+  getKnowledgeDocRun: vi.fn(),
+  startKnowledgeDocRun: vi.fn(),
+  resumeKnowledgeDocRun: vi.fn(),
+  saveKnowledgeDocDraft: vi.fn(),
+}))
+
+vi.mock('@/lib/knowledge-doc-api', () => kdMocks)
+
 vi.mock('@/lib/api', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
   ...apiMocks,
@@ -33,6 +44,24 @@ beforeEach(() => {
     messages: [],
     hasMore: false,
     nextCursor: null,
+  })
+  for (const mock of Object.values(kdMocks)) mock.mockReset()
+  kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
+  kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+  kdMocks.getKnowledgeDocRun.mockResolvedValue({
+    runId: 'run-1',
+    threadId: 'thread-a',
+    status: 'running',
+    stage: 'outline',
+    outline: null,
+    document: null,
+    title: null,
+    draft: null,
+    result: null,
+    error: null,
+    anchorMessageId: null,
+    steps: [],
+    stats: { messageCount: null, sourceCount: 0 },
   })
   vi.stubGlobal(
     'fetch',
@@ -58,23 +87,27 @@ beforeEach(() => {
   )
 })
 
-function renderAssistant(onKnowledgeDocCommand?: () => void) {
+function renderAssistant() {
   return render(
-    <Assistant
+    <KnowledgeDocProvider
       resourceId="resource-a"
       threadId="thread-a"
-      initialMessages={[]}
-      initialPage={{ hasMore: false, nextCursor: null }}
-      onKnowledgeDocCommand={onKnowledgeDocCommand}
-    />,
+      onOpenPanel={vi.fn()}
+    >
+      <Assistant
+        resourceId="resource-a"
+        threadId="thread-a"
+        initialMessages={[]}
+        initialPage={{ hasMore: false, nextCursor: null }}
+      />
+    </KnowledgeDocProvider>,
   )
 }
 
 describe('Assistant slash command', () => {
   it('executes the knowledge doc command and clears the trigger text', async () => {
     const user = userEvent.setup()
-    const onKnowledgeDocCommand = vi.fn()
-    renderAssistant(onKnowledgeDocCommand)
+    renderAssistant()
 
     const input = screen.getByLabelText('Message input')
     await user.type(input, '/')
@@ -82,13 +115,16 @@ describe('Assistant slash command', () => {
     const item = await screen.findByText('生成知识文档')
     await user.click(item)
 
-    expect(onKnowledgeDocCommand).toHaveBeenCalledTimes(1)
+    expect(kdMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
+      'resource-a',
+      'thread-a',
+    )
     expect(input).toHaveValue('')
   })
 
   it('does not show the command popover for plain text', async () => {
     const user = userEvent.setup()
-    renderAssistant(vi.fn())
+    renderAssistant()
 
     const input = screen.getByLabelText('Message input')
     await user.type(input, '你好')

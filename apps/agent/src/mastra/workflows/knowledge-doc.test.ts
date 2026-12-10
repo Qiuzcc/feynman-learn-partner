@@ -155,7 +155,8 @@ describe('knowledge doc workflow', () => {
     const extracted = createWorkflowStateReader(state!).getStepOutput<{
       messageCount: number
     }>('extract-history')
-    expect(extracted?.messageCount).toBe(2)
+    const single = Array.isArray(extracted) ? extracted.at(-1) : extracted
+    expect(single?.messageCount).toBe(2)
   })
 
   it('resumes outline without regenerating and suspends at generate-document', async () => {

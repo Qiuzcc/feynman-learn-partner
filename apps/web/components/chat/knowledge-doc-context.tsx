@@ -14,6 +14,7 @@ import { stageKey } from '@/lib/knowledge-doc-steps'
 import { useKnowledgeDocRun } from './use-knowledge-doc-run'
 
 export type KnowledgeDocContextValue = {
+  threadId: string
   runs: KnowledgeDocRun[]
   run: KnowledgeDocRun | null
   loading: boolean
@@ -108,6 +109,7 @@ export function KnowledgeDocProvider({
 
   const value = useMemo<KnowledgeDocContextValue>(
     () => ({
+      threadId,
       runs,
       run,
       loading,
@@ -123,6 +125,7 @@ export function KnowledgeDocProvider({
       openPanel,
     }),
     [
+      threadId,
       runs,
       run,
       loading,

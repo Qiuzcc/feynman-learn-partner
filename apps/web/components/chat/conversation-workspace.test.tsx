@@ -1,11 +1,12 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssistantProps } from '@/app/assistant'
 import type { Conversation } from '@/lib/api'
+import { useKnowledgeDocContext } from './knowledge-doc-context'
 import { ConversationWorkspace } from './conversation-workspace'
 
 const apiMocks = vi.hoisted(() => ({
@@ -25,7 +26,10 @@ vi.mock('@/lib/api', () => ({
 
 const kdMocks = vi.hoisted(() => ({
   listKnowledgeDocRuns: vi.fn(),
+  getKnowledgeDocRun: vi.fn(),
   startKnowledgeDocRun: vi.fn(),
+  resumeKnowledgeDocRun: vi.fn(),
+  saveKnowledgeDocDraft: vi.fn(),
 }))
 
 vi.mock('@/lib/knowledge-doc-api', () => kdMocks)
@@ -34,14 +38,16 @@ const panelMounts = vi.hoisted(() => ({ count: 0 }))
 
 vi.mock('./knowledge-doc-panel', async () => {
   const { useEffect } = await import('react')
+  const { useKnowledgeDocContext } = await import('./knowledge-doc-context')
   return {
-    KnowledgeDocPanel: (props: { threadId: string; onClose: () => void }) => {
+    KnowledgeDocPanel: ({ onClose }: { onClose: () => void }) => {
+      const { threadId } = useKnowledgeDocContext()
       useEffect(() => {
         panelMounts.count += 1
       }, [])
       return (
-        <div data-testid="knowledge-doc-panel" data-thread={props.threadId}>
-          <button type="button" onClick={props.onClose}>
+        <div data-testid="knowledge-doc-panel" data-thread={threadId}>
+          <button type="button" onClick={onClose}>
             Close panel
           </button>
         </div>
@@ -109,6 +115,7 @@ function createStuckRuntime(): AssistantRuntime {
 
 function FakeAssistant(props: AssistantProps) {
   capturedProps.set(props.threadId, props)
+  const { openPanel } = useKnowledgeDocContext()
   const text = props.initialMessages
     .flatMap(item => item.parts)
     .map(part => (part.type === 'text' ? part.text : ''))
@@ -121,6 +128,12 @@ function FakeAssistant(props: AssistantProps) {
       data-has-earlier={String(props.initialPage.hasMore)}
     >
       <output data-testid="initial-messages">{text}</output>
+      <button
+        type="button"
+        onClick={openPanel}
+      >
+        Open knowledge doc
+      </button>
       <button
         type="button"
         onClick={() => props.onRuntimeReady?.(activeRuntime)}
@@ -181,6 +194,9 @@ beforeEach(() => {
   apiMocks.renameConversation.mockResolvedValue(conversationA)
   apiMocks.ensureAutoTitle.mockResolvedValue(conversationA)
   apiMocks.deleteConversation.mockResolvedValue(undefined)
+  for (const mock of Object.values(kdMocks)) mock.mockReset()
+  kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
+  kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
 })
 
 describe('ConversationWorkspace', () => {
@@ -563,9 +579,7 @@ describe('ConversationWorkspace', () => {
     await waitForThread('thread-a')
     expect(screen.getAllByRole('separator')).toHaveLength(1)
 
-    await act(async () => {
-      await capturedProps.get('thread-a')?.onKnowledgeDocCommand?.()
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Open knowledge doc' }))
     expect(screen.getAllByRole('separator')).toHaveLength(2)
     expect(screen.getByTestId('knowledge-doc-panel')).toBeInTheDocument()
     expect(
@@ -587,56 +601,22 @@ describe('ConversationWorkspace knowledge doc panel', () => {
     panelMounts.count = 0
   })
 
-  async function openPanel() {
-    const command = capturedProps.get('thread-a')?.onKnowledgeDocCommand
-    expect(command).toEqual(expect.any(Function))
-    await act(async () => {
-      await command?.()
-    })
+  function openPanel() {
+    fireEvent.click(screen.getByRole('button', { name: 'Open knowledge doc' }))
   }
 
-  it('starts a run and opens the panel when no active run exists', async () => {
+  it('mounts the panel when the command opens it', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA])
     renderWorkspace()
     await waitForThread('thread-a')
 
-    await openPanel()
+    openPanel()
 
-    expect(kdMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
-      expect.any(String),
-      'thread-a',
-    )
     expect(screen.getByTestId('knowledge-doc-panel')).toHaveAttribute(
       'data-thread',
       'thread-a',
     )
-  })
-
-  it('reuses an active suspended run without starting a new one', async () => {
-    apiMocks.listConversations.mockResolvedValue([conversationA])
-    kdMocks.listKnowledgeDocRuns.mockResolvedValue([
-      { runId: 'run-1', status: 'suspended' },
-    ])
-    renderWorkspace()
-    await waitForThread('thread-a')
-
-    await openPanel()
-
-    expect(kdMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
-    expect(screen.getByTestId('knowledge-doc-panel')).toBeInTheDocument()
-  })
-
-  it('treats a finished run as inactive and starts a new one', async () => {
-    apiMocks.listConversations.mockResolvedValue([conversationA])
-    kdMocks.listKnowledgeDocRuns.mockResolvedValue([
-      { runId: 'run-1', status: 'success' },
-    ])
-    renderWorkspace()
-    await waitForThread('thread-a')
-
-    await openPanel()
-
-    expect(kdMocks.startKnowledgeDocRun).toHaveBeenCalled()
+    expect(panelMounts.count).toBe(1)
   })
 
   it('closes the panel from its close control', async () => {
@@ -644,7 +624,7 @@ describe('ConversationWorkspace knowledge doc panel', () => {
     apiMocks.listConversations.mockResolvedValue([conversationA])
     renderWorkspace()
     await waitForThread('thread-a')
-    await openPanel()
+    openPanel()
 
     await user.click(screen.getByRole('button', { name: 'Close panel' }))
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
@@ -658,7 +638,7 @@ describe('ConversationWorkspace knowledge doc panel', () => {
       .mockResolvedValue([conversationB])
     renderWorkspace()
     await waitForThread('thread-a')
-    await openPanel()
+    openPanel()
 
     await user.click(
       screen.getByRole('button', { name: 'Delete Conversation A' }),
@@ -673,7 +653,7 @@ describe('ConversationWorkspace knowledge doc panel', () => {
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
     renderWorkspace()
     await waitForThread('thread-a')
-    await openPanel()
+    openPanel()
 
     await user.click(
       screen.getByRole('button', { name: 'Open Conversation B' }),
@@ -684,38 +664,5 @@ describe('ConversationWorkspace knowledge doc panel', () => {
       'data-thread',
       'thread-b',
     )
-  })
-
-  it('reloads the panel when the command starts a run while it is open', async () => {
-    apiMocks.listConversations.mockResolvedValue([conversationA])
-    kdMocks.listKnowledgeDocRuns.mockResolvedValue([
-      { runId: 'run-1', status: 'success' },
-    ])
-    renderWorkspace()
-    await waitForThread('thread-a')
-
-    await openPanel()
-    expect(panelMounts.count).toBe(1)
-
-    await openPanel()
-    expect(kdMocks.startKnowledgeDocRun).toHaveBeenCalledTimes(2)
-    await waitFor(() => expect(panelMounts.count).toBe(2))
-    expect(screen.getByTestId('knowledge-doc-panel')).toBeInTheDocument()
-  })
-
-  it('surfaces command failures through the workspace alert', async () => {
-    apiMocks.listConversations.mockResolvedValue([conversationA])
-    kdMocks.listKnowledgeDocRuns.mockRejectedValue(
-      new Error('Runs unavailable'),
-    )
-    renderWorkspace()
-    await waitForThread('thread-a')
-
-    await openPanel()
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Runs unavailable',
-    )
-    expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
   })
 })

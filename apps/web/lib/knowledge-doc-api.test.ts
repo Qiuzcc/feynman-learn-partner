@@ -28,6 +28,9 @@ const run: KnowledgeDocRun = {
   draft: null,
   result: null,
   error: null,
+  anchorMessageId: 'm1',
+  steps: [{ id: 'review-outline', status: 'waiting_user' }],
+  stats: { messageCount: 1, sourceCount: 0 },
 }
 
 function jsonResponse(body: unknown, status = 200): Response {

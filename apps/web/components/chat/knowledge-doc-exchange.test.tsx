@@ -241,6 +241,7 @@ describe('KnowledgeDocExchange', () => {
 
 function makeContext(runs: KnowledgeDocRun[]) {
   return {
+    threadId: 'thread-a',
     runs,
     run: runs[0] ?? null,
     loading: false,
