@@ -1,7 +1,14 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssistantProps } from '@/app/assistant'
@@ -45,9 +52,7 @@ vi.mock('./knowledge-doc-panel', async () => {
       useEffect(() => {
         panelMounts.count += 1
       }, [])
-      return (
-        <div data-testid="knowledge-doc-panel" data-thread={threadId} />
-      )
+      return <div data-testid="knowledge-doc-panel" data-thread={threadId} />
     },
   }
 })
@@ -124,10 +129,7 @@ function FakeAssistant(props: AssistantProps) {
       data-has-earlier={String(props.initialPage.hasMore)}
     >
       <output data-testid="initial-messages">{text}</output>
-      <button
-        type="button"
-        onClick={openPanel}
-      >
+      <button type="button" onClick={openPanel}>
         Open knowledge doc
       </button>
       <button
@@ -161,7 +163,11 @@ function FakeAssistant(props: AssistantProps) {
 }
 
 function renderWorkspace() {
-  return render(<ConversationWorkspace AssistantComponent={FakeAssistant} />)
+  return render(
+    <MemoryRouter>
+      <ConversationWorkspace AssistantComponent={FakeAssistant} />
+    </MemoryRouter>,
+  )
 }
 
 async function waitForThread(threadId: string) {
@@ -216,7 +222,7 @@ describe('ConversationWorkspace', () => {
       'true',
     )
     expect(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     ).toBeInTheDocument()
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
     expect(Object.keys(window.localStorage).sort()).toEqual([
@@ -248,7 +254,7 @@ describe('ConversationWorkspace', () => {
     renderWorkspace()
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
-    await user.click(screen.getByRole('button', { name: 'New conversation' }))
+    await user.click(screen.getByRole('button', { name: '新建会话' }))
     await waitForThread('thread-b')
 
     expect(runtimeOrder).toEqual(['cancel', 'settled', 'create'])
@@ -261,23 +267,23 @@ describe('ConversationWorkspace', () => {
     apiMocks.createConversation.mockResolvedValue(conversationB)
 
     render(
-      <ConversationWorkspace
-        AssistantComponent={FakeAssistant}
-        settleTimeoutMs={10}
-      />,
+      <MemoryRouter>
+        <ConversationWorkspace
+          AssistantComponent={FakeAssistant}
+          settleTimeoutMs={10}
+        />
+      </MemoryRouter>,
     )
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
-    await user.click(screen.getByRole('button', { name: 'New conversation' }))
+    await user.click(screen.getByRole('button', { name: '新建会话' }))
     await waitForThread('thread-b')
 
     expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Generation did not stop in time',
     )
-    expect(
-      screen.getByRole('button', { name: 'New conversation' }),
-    ).toBeEnabled()
+    expect(screen.getByRole('button', { name: '新建会话' })).toBeEnabled()
   })
 
   it('stops generation before loading another conversation', async () => {
@@ -303,7 +309,7 @@ describe('ConversationWorkspace', () => {
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
     await user.click(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     )
     await waitForThread('thread-b')
 
@@ -340,7 +346,7 @@ describe('ConversationWorkspace', () => {
     await waitForThread('thread-a')
     const previousFinish = capturedProps.get('thread-a')?.onFinish
     await user.click(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     )
     await waitForThread('thread-b')
 
@@ -359,7 +365,7 @@ describe('ConversationWorkspace', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Open Late title' }),
+        screen.getByRole('button', { name: '打开 Late title' }),
       ).toBeInTheDocument(),
     )
     expect(apiMocks.ensureAutoTitle).toHaveBeenCalledWith(
@@ -368,7 +374,7 @@ describe('ConversationWorkspace', () => {
       'Late question',
     )
     expect(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('assistant')).toHaveAttribute(
       'data-thread-id',
@@ -398,7 +404,7 @@ describe('ConversationWorkspace', () => {
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
     await user.click(
-      screen.getByRole('button', { name: 'Delete Conversation A' }),
+      screen.getByRole('button', { name: '删除 Conversation A' }),
     )
     await waitForThread('thread-b')
 
@@ -421,7 +427,7 @@ describe('ConversationWorkspace', () => {
     renderWorkspace()
     await waitForThread('thread-a')
     await user.click(
-      screen.getByRole('button', { name: 'Delete Conversation A' }),
+      screen.getByRole('button', { name: '删除 Conversation A' }),
     )
     await waitForThread('thread-b')
 
@@ -444,20 +450,18 @@ describe('ConversationWorkspace', () => {
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
     await user.click(
-      screen.getByRole('button', { name: 'Rename Conversation A' }),
+      screen.getByRole('button', { name: '重命名 Conversation A' }),
     )
-    await user.clear(
-      screen.getByRole('textbox', { name: 'Conversation title' }),
-    )
+    await user.clear(screen.getByRole('textbox', { name: '会话标题' }))
     await user.type(
-      screen.getByRole('textbox', { name: 'Conversation title' }),
+      screen.getByRole('textbox', { name: '会话标题' }),
       'Renamed conversation',
     )
-    await user.click(screen.getByRole('button', { name: 'Save title' }))
+    await user.click(screen.getByRole('button', { name: '保存标题' }))
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Open Renamed conversation' }),
+        screen.getByRole('button', { name: '打开 Renamed conversation' }),
       ).toBeInTheDocument(),
     )
     expect(runtimeOrder).toEqual([])
@@ -480,7 +484,7 @@ describe('ConversationWorkspace', () => {
     await user.click(screen.getByRole('button', { name: 'Finish response' }))
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Open First question' }),
+        screen.getByRole('button', { name: '打开 First question' }),
       ).toBeInTheDocument(),
     )
     await user.click(screen.getByRole('button', { name: 'Finish response' }))
@@ -504,17 +508,15 @@ describe('ConversationWorkspace', () => {
     renderWorkspace()
     await waitForThread('thread-a')
     await user.click(
-      screen.getByRole('button', { name: 'Rename Conversation A' }),
+      screen.getByRole('button', { name: '重命名 Conversation A' }),
     )
-    await user.clear(
-      screen.getByRole('textbox', { name: 'Conversation title' }),
-    )
+    await user.clear(screen.getByRole('textbox', { name: '会话标题' }))
     await user.type(
-      screen.getByRole('textbox', { name: 'Conversation title' }),
+      screen.getByRole('textbox', { name: '会话标题' }),
       'Manual title',
     )
-    await user.click(screen.getByRole('button', { name: 'Save title' }))
-    await screen.findByRole('button', { name: 'Open Manual title' })
+    await user.click(screen.getByRole('button', { name: '保存标题' }))
+    await screen.findByRole('button', { name: '打开 Manual title' })
     await user.click(screen.getByRole('button', { name: 'Finish response' }))
 
     expect(apiMocks.ensureAutoTitle).not.toHaveBeenCalled()
@@ -534,7 +536,7 @@ describe('ConversationWorkspace', () => {
     renderWorkspace()
     await waitForThread('thread-a')
     await user.click(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -621,7 +623,7 @@ describe('ConversationWorkspace knowledge doc panel', () => {
     openPanel()
 
     await user.click(
-      screen.getByRole('button', { name: 'Delete Conversation A' }),
+      screen.getByRole('button', { name: '删除 Conversation A' }),
     )
 
     await waitForThread('thread-b')
@@ -636,7 +638,7 @@ describe('ConversationWorkspace knowledge doc panel', () => {
     openPanel()
 
     await user.click(
-      screen.getByRole('button', { name: 'Open Conversation B' }),
+      screen.getByRole('button', { name: '打开 Conversation B' }),
     )
 
     await waitForThread('thread-b')
