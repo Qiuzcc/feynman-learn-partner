@@ -32,10 +32,14 @@ const draftBodySchema = z.object({
   resourceId: resourceIdSchema,
   content: z.string(),
 })
+const revealBodySchema = z.object({
+  resourceId: resourceIdSchema,
+})
 
 type KnowledgeDocRouteDeps = {
   getMemory: () => Promise<ConversationMemory>
   getWorkflow: () => KnowledgeDocWorkflow
+  revealPath: (filePath: string) => void
 }
 
 function parseWith<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -133,6 +137,14 @@ export function createKnowledgeDocRoutes(
       handler: handle(deps, async (service, c) => {
         const body = parseWith(draftBodySchema, await parseJson(c))
         await service.saveDraft(body.resourceId, pathRunId(c), body.content)
+        return c.body(null, 204)
+      }),
+    }),
+    registerApiRoute('/knowledge-docs/runs/:runId/reveal', {
+      method: 'POST',
+      handler: handle(deps, async (service, c) => {
+        const body = parseWith(revealBodySchema, await parseJson(c))
+        await service.reveal(body.resourceId, pathRunId(c))
         return c.body(null, 204)
       }),
     }),

@@ -4,6 +4,7 @@ import { LibSQLStore } from '@mastra/libsql'
 import { createConversationRoutes } from '../server/conversation-routes'
 import { createContextRoutes } from '../server/context-routes'
 import { createKnowledgeDocRoutes } from '../server/knowledge-doc-routes'
+import { revealInFileManager } from '../server/file-reveal'
 import { createPersonalAssistant } from './agents/personal-assistant'
 import { createChatRoute } from './chat-route'
 import { resolveCorsOrigins } from './cors'
@@ -57,6 +58,7 @@ export const mastra = new Mastra({
       ...createKnowledgeDocRoutes({
         getMemory,
         getWorkflow: () => knowledgeDocWorkflow,
+        revealPath: revealInFileManager,
       }),
     ],
   },

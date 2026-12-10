@@ -11,11 +11,7 @@ import {
 } from './conversation-service'
 
 export type KnowledgeDocStepStatus =
-  | 'pending'
-  | 'running'
-  | 'waiting_user'
-  | 'done'
-  | 'failed'
+  'pending' | 'running' | 'waiting_user' | 'done' | 'failed'
 
 export type KnowledgeDocStep = {
   id:
@@ -63,6 +59,7 @@ type KnowledgeDocServiceDeps = {
   // Workflow exposes a builder `.then`, so it must never be returned from an
   // async function: promise assimilation would call workflow.then(resolve).
   getWorkflow: () => KnowledgeDocWorkflow
+  revealPath: (filePath: string) => void
 }
 
 type DraftMetadata = { runId: string; content: string }
@@ -199,6 +196,17 @@ export class KnowledgeDocService {
         [DRAFT_METADATA_KEY]: { runId, content },
       },
     })
+  }
+
+  async reveal(resourceId: string, runId: string): Promise<void> {
+    const state = await this.ownedRun(resourceId, runId)
+    if (state.status !== 'success') throw new KnowledgeDocConflictError()
+
+    const filePath = state.result?.filePath
+    if (typeof filePath !== 'string' || filePath === '') {
+      throw new ConversationNotFoundError()
+    }
+    this.deps.revealPath(filePath)
   }
 
   private async ownedThread(

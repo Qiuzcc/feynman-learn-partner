@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
@@ -117,11 +117,20 @@ function setup() {
   stores.push(storage)
   const mastra = new Mastra({ storage, workflows: { knowledgeDoc: workflow } })
   const registered = mastra.getWorkflow('knowledgeDoc')
+  const revealPath = vi.fn()
   const service = new KnowledgeDocService({
     getMemory: async () => memory,
     getWorkflow: () => registered,
+    revealPath,
   })
-  return { memory, service, docsDir, workflow: registered, releaseOutline }
+  return {
+    memory,
+    service,
+    docsDir,
+    workflow: registered,
+    revealPath,
+    releaseOutline,
+  }
 }
 
 async function waitForRun(
@@ -303,6 +312,43 @@ describe('KnowledgeDocService', () => {
       filePath: join(docsDir, '最终标题.md'),
       fileName: '最终标题.md',
     })
+  })
+
+  it('reveals the saved document in the file manager', async () => {
+    const { service, releaseOutline, docsDir, revealPath } = setup()
+    releaseOutline()
+    const outlineRun = await startSuspendedOutline(service)
+    await service.resume(RESOURCE_ID, outlineRun.runId, {
+      outline: '# 新标题\n## A',
+    })
+    await waitForRun(
+      service,
+      outlineRun.runId,
+      item => item.stage === 'document',
+    )
+    await service.resume(RESOURCE_ID, outlineRun.runId, {
+      document: '# 最终标题\n正文',
+    })
+    await waitForRun(
+      service,
+      outlineRun.runId,
+      item => item.status === 'success',
+    )
+
+    await service.reveal(RESOURCE_ID, outlineRun.runId)
+
+    expect(revealPath).toHaveBeenCalledWith(join(docsDir, '最终标题.md'))
+  })
+
+  it('rejects revealing a run that is not saved yet', async () => {
+    const { service, releaseOutline, revealPath } = setup()
+    releaseOutline()
+    const run = await startSuspendedOutline(service)
+
+    await expect(
+      service.reveal(RESOURCE_ID, run.runId),
+    ).rejects.toBeInstanceOf(KnowledgeDocConflictError)
+    expect(revealPath).not.toHaveBeenCalled()
   })
 
   it('persists drafts per run and clears them on resume', async () => {
