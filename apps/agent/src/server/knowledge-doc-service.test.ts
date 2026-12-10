@@ -165,6 +165,66 @@ describe('KnowledgeDocService', () => {
     })
   })
 
+  it('captures the last message id as the anchor', async () => {
+    const { service, releaseOutline } = setup()
+    releaseOutline()
+    const run = await startSuspendedOutline(service)
+
+    expect(run.anchorMessageId).toBe('m1')
+    expect(run.stats).toEqual({ messageCount: 1, sourceCount: 0 })
+  })
+
+  it('maps the six-step timeline across stages', async () => {
+    const { service, releaseOutline } = setup()
+    releaseOutline()
+    const outlineRun = await startSuspendedOutline(service)
+    expect(outlineRun.steps).toEqual([
+      { id: 'extract-history', status: 'done' },
+      { id: 'generate-outline', status: 'done' },
+      { id: 'review-outline', status: 'waiting_user' },
+      { id: 'generate-document', status: 'pending' },
+      { id: 'review-document', status: 'pending' },
+      { id: 'save-document', status: 'pending' },
+    ])
+
+    await service.resume(RESOURCE_ID, outlineRun.runId, {
+      outline: '# 新标题\n## A',
+    })
+    const documentRun = await waitForRun(
+      service,
+      outlineRun.runId,
+      item => item.status === 'suspended' && item.stage === 'document',
+    )
+    expect(documentRun.steps).toEqual([
+      { id: 'extract-history', status: 'done' },
+      { id: 'generate-outline', status: 'done' },
+      { id: 'review-outline', status: 'done' },
+      { id: 'generate-document', status: 'done' },
+      { id: 'review-document', status: 'waiting_user' },
+      { id: 'save-document', status: 'pending' },
+    ])
+  })
+
+  it('marks the failing step and leaves later steps pending', async () => {
+    const { service, memory } = setup()
+    memory.messages = []
+    const { runId } = await service.start(RESOURCE_ID, THREAD_ID)
+    const run = await waitForRun(
+      service,
+      runId,
+      item => item.status === 'failed',
+    )
+
+    expect(run.steps.map(step => step.status)).toEqual([
+      'failed',
+      'pending',
+      'pending',
+      'pending',
+      'pending',
+      'pending',
+    ])
+  })
+
   it('maps a suspended document run with edited outline', async () => {
     const { service, releaseOutline } = setup()
     releaseOutline()
