@@ -2,7 +2,8 @@ import type { MastraModelConfig } from '@mastra/core/llm'
 import type { LibSQLStore } from '@mastra/libsql'
 import { Memory } from '@mastra/memory'
 
-export const OBSERVATION_MESSAGE_TOKENS = 6000
+/** 未观测消息 token 超过该值时触发观测（128k） */
+export const OBSERVATION_MESSAGE_TOKENS = 128_000
 
 export const USER_PROFILE_TEMPLATE = `# User Profile
 
