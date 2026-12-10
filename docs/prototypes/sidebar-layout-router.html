@@ -1,0 +1,1298 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>原型演示 · 侧边栏三区布局与路由</title>
+    <style>
+      :root {
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.145 0 0);
+        --muted: oklch(0.97 0 0);
+        --muted-foreground: oklch(0.556 0 0);
+        --border: oklch(0.922 0 0);
+        --accent: oklch(0.97 0 0);
+        --accent-foreground: oklch(0.205 0 0);
+        --primary: oklch(0.205 0 0);
+        --primary-foreground: oklch(0.985 0 0);
+        --sidebar: oklch(0.985 0 0);
+        --destructive: oklch(0.577 0.245 27.325);
+        --radius: 0.625rem;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+          'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+      }
+      .dark {
+        --background: oklch(0.145 0 0);
+        --foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --border: oklch(1 0 0 / 12%);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --sidebar: oklch(0.185 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        font-family: var(--font-sans);
+        background: #ececea;
+        color: #1a1a1a;
+      }
+      .i {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+
+      /* ---------- prototype chrome ---------- */
+      .chrome {
+        background: #141414;
+        color: #f5f5f5;
+        padding: 10px 16px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        position: sticky;
+        top: 0;
+        z-index: 50;
+      }
+      .chrome-title {
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        color: #a3a3a3;
+        white-space: nowrap;
+      }
+      .chrome-title strong {
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0;
+      }
+      .states {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .state-btn {
+        appearance: none;
+        border: 1px solid #333;
+        background: #1d1d1d;
+        color: #cfcfcf;
+        font: inherit;
+        font-size: 12px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition:
+          background 0.12s,
+          color 0.12s,
+          border-color 0.12s;
+      }
+      .state-btn:hover {
+        background: #262626;
+      }
+      .state-btn[aria-pressed='true'] {
+        background: #fff;
+        color: #111;
+        border-color: #fff;
+        font-weight: 600;
+      }
+      .chrome-tools {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 12px;
+        color: #cfcfcf;
+      }
+      .route-chip {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        background: #1d1d1d;
+        border: 1px solid #333;
+        border-radius: 6px;
+        padding: 5px 8px;
+        color: #7fd1a8;
+        white-space: nowrap;
+      }
+      .tool-btn {
+        appearance: none;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        background: #1d1d1d;
+        color: #e5e5e5;
+        border: 1px solid #333;
+        border-radius: 6px;
+        padding: 5px 10px;
+      }
+      .tool-btn:hover {
+        background: #262626;
+      }
+      .tool-btn[aria-pressed='true'] {
+        background: #fff;
+        color: #111;
+        border-color: #fff;
+        font-weight: 600;
+      }
+
+      /* ---------- app canvas ---------- */
+      /* 画布高度跟视口走，说明区放在画布下方随页面滚动 */
+      .canvas-wrap {
+        padding: 22px;
+      }
+      .canvas {
+        display: flex;
+        height: min(860px, calc(100vh - 150px));
+        min-height: 600px;
+        min-width: 1040px;
+        background: var(--background);
+        color: var(--foreground);
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow:
+          0 18px 50px rgba(0, 0, 0, 0.1),
+          0 2px 6px rgba(0, 0, 0, 0.05);
+        transition:
+          background 0.2s,
+          color 0.2s;
+      }
+      .zone {
+        position: relative;
+      }
+      /* 标注层：只在原型里出现，用来讲清分区与路由边界 */
+      .canvas[data-annot='on'] .zone::after {
+        content: attr(data-zone);
+        position: absolute;
+        top: 2px;
+        right: 4px;
+        z-index: 30;
+        font-size: 9.5px;
+        line-height: 1.5;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: rgba(56, 132, 255, 0.9);
+        color: #fff;
+        letter-spacing: 0.02em;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+      /* 下区只有一行控件，气泡放中间空档处避让按钮 */
+      .canvas[data-annot='on'] .zone-bottom::after {
+        top: auto;
+        bottom: 4px;
+        right: auto;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      .canvas[data-annot='on'] .zone::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 25;
+        border: 1px dashed rgba(56, 132, 255, 0.55);
+        pointer-events: none;
+      }
+      .canvas[data-annot='on'] .zone-router::after {
+        background: rgba(214, 118, 22, 0.9);
+      }
+      .canvas[data-annot='on'] .zone-router::before {
+        border-color: rgba(214, 118, 22, 0.5);
+      }
+
+      /* ---------- sidebar ---------- */
+      .sidebar {
+        width: 272px;
+        flex: 0 0 272px;
+        background: var(--sidebar);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .zone-top {
+        display: flex;
+        flex-direction: column;
+        flex: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .brand-row {
+        height: 48px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        /* 桌面端：无标题栏，红绿灯悬在左上角，列头让出安全区 */
+        padding-left: 16px;
+      }
+      .traffic {
+        display: flex;
+        gap: 5px;
+        margin-right: 4px;
+        opacity: 0.85;
+      }
+      .traffic span {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #e5e5e5;
+      }
+      .traffic span:nth-child(1) {
+        background: #ff5f57;
+      }
+      .traffic span:nth-child(2) {
+        background: #febc2e;
+      }
+      .traffic span:nth-child(3) {
+        background: #28c840;
+      }
+      .brand {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .top-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 8px 8px 10px;
+      }
+      .new-chat {
+        appearance: none;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: calc(var(--radius) * 0.8);
+        border: 1px solid var(--primary);
+        background: var(--primary);
+        color: var(--primary-foreground);
+        cursor: pointer;
+      }
+      .new-chat:hover {
+        opacity: 0.9;
+      }
+      .nav-row {
+        appearance: none;
+        font: inherit;
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: 100%;
+        padding: 7px 10px;
+        border-radius: calc(var(--radius) * 0.8);
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--foreground);
+        cursor: pointer;
+        text-align: left;
+      }
+      .nav-row:hover {
+        background: var(--accent);
+      }
+      .nav-row[aria-current='page'] {
+        background: var(--accent);
+        box-shadow: inset 0 0 0 1px var(--border);
+        font-weight: 500;
+      }
+      .nav-row .muted-icon {
+        color: var(--muted-foreground);
+      }
+      .chip {
+        margin-left: auto;
+        font-size: 10px;
+        line-height: 1;
+        padding: 3px 6px;
+        border-radius: 999px;
+        border: 1px dashed var(--border);
+        color: var(--muted-foreground);
+        white-space: nowrap;
+      }
+
+      /* 中区 */
+      .zone-mid {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 12px 14px 6px;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted-foreground);
+        flex: none;
+      }
+      .section-head .count {
+        font-family: var(--font-mono);
+        letter-spacing: 0;
+        font-size: 10px;
+        color: var(--muted-foreground);
+      }
+      .thread-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 0 6px 8px;
+      }
+      .group + .group {
+        margin-top: 2px;
+      }
+      .group-head {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--sidebar);
+        padding: 6px 8px 4px;
+        font-size: 11px;
+        color: var(--muted-foreground);
+        letter-spacing: 0.02em;
+      }
+      .group ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .thread {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        width: 100%;
+        margin: 1px 0;
+        padding-right: 6px;
+        border-radius: calc(var(--radius) * 0.8);
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--foreground);
+        font: inherit;
+      }
+      .thread:hover {
+        background: var(--accent);
+      }
+      .thread[data-selected='true'] {
+        background: var(--accent);
+        border-color: var(--border);
+        font-weight: 500;
+      }
+      .thread .thread-open {
+        appearance: none;
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        padding: 6px 4px 6px 10px;
+        border: 0;
+        border-radius: inherit;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+      }
+      .thread .label {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .thread .acts {
+        display: flex;
+        gap: 2px;
+        opacity: 0;
+        transition: opacity 0.12s;
+      }
+      .thread:hover .acts,
+      .thread[data-selected='true'] .acts,
+      .thread:focus-within .acts {
+        opacity: 1;
+      }
+      .thread .acts button {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--muted-foreground);
+        width: 22px;
+        height: 22px;
+        border-radius: 5px;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+      }
+      .thread .acts button:hover {
+        background: var(--background);
+        color: var(--foreground);
+      }
+      .thread .acts button.danger:hover {
+        color: var(--destructive);
+      }
+      .thread-empty {
+        padding: 10px 12px;
+        font-size: 12px;
+        color: var(--muted-foreground);
+      }
+
+      /* 下区 */
+      .zone-bottom {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 8px;
+        border-top: 1px solid var(--border);
+      }
+      .theme-btn {
+        appearance: none;
+        font: inherit;
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 9px;
+        border-radius: calc(var(--radius) * 0.8);
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--foreground);
+        cursor: pointer;
+      }
+      .theme-btn:hover {
+        background: var(--accent);
+      }
+      .theme-btn .i {
+        color: var(--muted-foreground);
+      }
+      .icon-btn {
+        appearance: none;
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        border-radius: calc(var(--radius) * 0.8);
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted-foreground);
+        cursor: pointer;
+      }
+      .icon-btn:hover {
+        background: var(--accent);
+        color: var(--foreground);
+      }
+      .zone-bottom .settings-btn[aria-current='page'] {
+        background: var(--accent);
+        color: var(--foreground);
+      }
+
+      /* ---------- 中栏（路由区域） ---------- */
+      .middle {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--background);
+      }
+      .chat-header {
+        height: 48px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 8px;
+        border-bottom: 1px solid var(--border);
+      }
+      .title-stack {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        line-height: 1.2;
+      }
+      .title-stack .title {
+        font-size: 13px;
+        font-weight: 500;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .title-stack .sub {
+        font-size: 11px;
+        color: var(--muted-foreground);
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .middle-body {
+        flex: 1;
+        min-height: 0;
+        position: relative;
+        overflow: hidden;
+      }
+      .route {
+        display: none;
+        height: 100%;
+        min-height: 0;
+      }
+      .route[data-active='true'] {
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* 对话路由内容 */
+      .messages {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 20px 24px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .msg {
+        display: flex;
+        gap: 10px;
+        max-width: 640px;
+      }
+      .msg.user {
+        align-self: flex-end;
+        background: var(--muted);
+        border-radius: 12px;
+        padding: 9px 13px;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      .msg.ai {
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+        line-height: 1.7;
+      }
+      .msg.ai .who {
+        font-size: 11px;
+        color: var(--muted-foreground);
+        letter-spacing: 0.04em;
+      }
+      .msg.ai p {
+        margin: 0;
+      }
+      .msg.ai .ref {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        align-self: flex-start;
+        margin-top: 2px;
+        font-size: 12px;
+        padding: 5px 9px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--muted-foreground);
+      }
+      .composer-wrap {
+        flex: none;
+        padding: 8px 20px 18px;
+      }
+      .composer {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+        border: 1px solid var(--border);
+        border-radius: calc(var(--radius) * 1.4);
+        background: var(--background);
+        padding: 10px 10px 10px 14px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      }
+      .composer .ph {
+        flex: 1;
+        font-size: 13px;
+        color: var(--muted-foreground);
+        line-height: 1.5;
+      }
+      .composer .send {
+        appearance: none;
+        width: 28px;
+        height: 28px;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 8px;
+        background: var(--primary);
+        color: var(--primary-foreground);
+        cursor: pointer;
+      }
+
+      /* 占位路由页 */
+      .placeholder {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        text-align: center;
+        padding: 32px;
+      }
+      .placeholder .glyph {
+        width: 46px;
+        height: 46px;
+        border-radius: 13px;
+        border: 1px solid var(--border);
+        background: var(--muted);
+        display: grid;
+        place-items: center;
+        color: var(--muted-foreground);
+      }
+      .placeholder .glyph .i {
+        width: 22px;
+        height: 22px;
+      }
+      .placeholder h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .placeholder p {
+        margin: 0;
+        max-width: 380px;
+        font-size: 12.5px;
+        line-height: 1.7;
+        color: var(--muted-foreground);
+      }
+      .placeholder .rows {
+        margin-top: 8px;
+        display: grid;
+        gap: 6px;
+        width: min(360px, 100%);
+      }
+      .placeholder .rows div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 12px;
+        border: 1px dashed var(--border);
+        border-radius: calc(var(--radius) * 0.8);
+        font-size: 12.5px;
+        color: var(--muted-foreground);
+      }
+
+      /* ---------- 右侧边栏（路由区域） ---------- */
+      .right {
+        width: 340px;
+        flex: 0 0 340px;
+        border-left: 1px solid var(--border);
+        background: var(--sidebar);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .right[data-hidden='true'] {
+        display: none;
+      }
+      .right-head {
+        height: 48px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 8px 0 14px;
+        border-bottom: 1px solid var(--border);
+      }
+      .right-head .name {
+        flex: 1;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+      }
+      .right-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 18px 18px 28px;
+      }
+      .doc-title {
+        font-size: 14px;
+        font-weight: 600;
+        margin: 0 0 4px;
+      }
+      .doc-meta {
+        font-size: 11px;
+        color: var(--muted-foreground);
+        margin-bottom: 14px;
+      }
+      .doc-line {
+        height: 9px;
+        border-radius: 4px;
+        background: var(--muted);
+        margin-bottom: 9px;
+      }
+      .doc-line.w80 {
+        width: 80%;
+      }
+      .doc-line.w60 {
+        width: 60%;
+      }
+      .doc-line.w92 {
+        width: 92%;
+      }
+      .doc-block {
+        margin: 16px 0 10px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      /* ---------- notes ---------- */
+      .notes {
+        padding: 4px 22px 40px;
+        max-width: 1180px;
+        color: #2a2a2a;
+      }
+      .notes h3 {
+        font-size: 13px;
+        margin: 22px 0 8px;
+        letter-spacing: 0.02em;
+      }
+      .notes ul {
+        margin: 0;
+        padding-left: 18px;
+        font-size: 12.5px;
+        line-height: 1.85;
+      }
+      .notes code {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        background: rgba(0, 0, 0, 0.06);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+      .notes .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 8px 26px;
+      }
+      .notes .tag {
+        display: inline-block;
+        font-size: 10px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: rgba(56, 132, 255, 0.14);
+        color: #1c5fc4;
+        margin-right: 4px;
+      }
+      .notes .tag.router {
+        background: rgba(214, 118, 22, 0.16);
+        color: #8a4a06;
+      }
+    </style>
+  </head>
+  <body>
+    <svg style="display: none" aria-hidden="true">
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M5 12h14M12 5v14" />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24">
+        <path d="M12 7v14" />
+        <path
+          d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
+        />
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path
+          d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+        />
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" />
+      </symbol>
+      <symbol id="i-monitor" viewBox="0 0 24 24">
+        <rect width="20" height="14" x="2" y="3" rx="2" />
+        <path d="M8 21h8M12 17v4" />
+      </symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24">
+        <path
+          d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+        />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="i-panel-left" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="2" />
+        <path d="M9 3v18" />
+      </symbol>
+      <symbol id="i-panel-right" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="2" />
+        <path d="M15 3v18" />
+      </symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24">
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
+      </symbol>
+      <symbol id="i-send" viewBox="0 0 24 24">
+        <path d="M22 2 11 13M22 2l-7 20-4-9-9-4Z" />
+      </symbol>
+      <symbol id="i-file" viewBox="0 0 24 24">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+        <path d="M14 2v5h6M8 13h8M8 17h5" />
+      </symbol>
+      <symbol id="i-sparkles" viewBox="0 0 24 24">
+        <path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9z" />
+        <path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1-2.1-.9 2.1-.9z" />
+      </symbol>
+    </svg>
+
+    <div class="chrome">
+      <div class="chrome-title">
+        原型演示 · <strong>侧边栏三区布局 + 中/右栏路由切换</strong>
+      </div>
+      <div class="states">
+        <button class="state-btn" data-nav="#/chat/t1">对话路由</button>
+        <button class="state-btn" data-nav="#/knowledge">知识库路由</button>
+        <button class="state-btn" data-nav="#/settings">设置路由</button>
+      </div>
+      <div class="chrome-tools">
+        <code class="route-chip" id="routeChip">#/chat/t1</code>
+        <button class="tool-btn" id="annotBtn" aria-pressed="true">分区标注</button>
+        <button class="tool-btn" id="themeBtn">深色</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <div class="canvas" id="canvas" data-annot="on">
+        <!-- ============ 左侧边栏：固定布局，不参与路由 ============ -->
+        <aside class="sidebar">
+          <!-- ① 上区 -->
+          <div class="zone zone-top" data-zone="① 上区 · 固定">
+            <div class="brand-row">
+              <div class="traffic"><span></span><span></span><span></span></div>
+              <span class="brand">费曼学习搭档</span>
+            </div>
+            <div class="top-actions">
+              <button class="new-chat" id="newChat">
+                <svg class="i"><use href="#i-plus" /></svg>
+                新建会话
+              </button>
+              <button class="nav-row" id="navKnowledge" data-nav="#/knowledge">
+                <svg class="i muted-icon"><use href="#i-book" /></svg>
+                知识库
+                <span class="chip">占位</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- ② 中区 -->
+          <div class="zone zone-mid" data-zone="② 中区 · 日期分组">
+            <div class="section-head">
+              <span>会话</span>
+              <span class="count" id="threadCount">0</span>
+            </div>
+            <div class="thread-scroll" id="threadScroll">
+              <section class="group">
+                <div class="group-head">今天</div>
+                <ul id="list-today"></ul>
+              </section>
+              <section class="group">
+                <div class="group-head">昨天</div>
+                <ul id="list-yesterday"></ul>
+              </section>
+              <section class="group">
+                <div class="group-head">更早</div>
+                <ul id="list-earlier"></ul>
+              </section>
+            </div>
+          </div>
+
+          <!-- ③ 下区 -->
+          <div class="zone zone-bottom" data-zone="③ 下区 · 固定">
+            <button class="theme-btn" id="themeBtnSide">
+              <svg class="i" id="themeIcon"><use href="#i-monitor" /></svg>
+              <span id="themeLabel">跟随系统</span>
+            </button>
+            <button
+              class="icon-btn settings-btn"
+              id="navSettings"
+              data-nav="#/settings"
+              title="设置（占位）"
+              aria-label="设置"
+            >
+              <svg class="i"><use href="#i-settings" /></svg>
+            </button>
+          </div>
+        </aside>
+
+        <!-- ============ 中栏：路由出口 ============ -->
+        <section class="middle zone zone-router" data-zone="路由区域 · 中栏">
+          <header class="chat-header">
+            <button class="icon-btn" title="折叠侧边栏" aria-label="折叠侧边栏">
+              <svg class="i"><use href="#i-panel-left" /></svg>
+            </button>
+            <div class="title-stack">
+              <span class="title" id="routeTitle">新会话</span>
+              <span class="sub">内容由大模型生成，请注意甄别</span>
+            </div>
+            <button class="icon-btn" id="docToggle" title="知识文档" aria-label="知识文档">
+              <svg class="i"><use href="#i-panel-right" /></svg>
+            </button>
+          </header>
+
+          <div class="middle-body">
+            <div class="route" data-route="chat" data-active="true">
+              <div class="messages">
+                <div class="msg user">能不能用最简单的话讲清楚，费曼学习法到底在解决什么问题？</div>
+                <div class="msg ai">
+                  <span class="who">费曼学习搭档</span>
+                  <p>
+                    一句话：它解决的是“以为自己懂了”的错觉。你合上书写不出来的部分，就是真正没懂的部分。
+                  </p>
+                  <p>
+                    具体做法是四步：选一个概念 → 用大白话讲给外行 → 卡住的地方回去补 → 再简化一遍。
+                    卡壳的位置就是知识漏洞的坐标，这比反复阅读有效得多。
+                  </p>
+                  <span class="ref">
+                    <svg class="i"><use href="#i-file" /></svg>
+                    已生成知识文档 · 费曼学习法
+                  </span>
+                </div>
+                <div class="msg user">那“讲给外行听”这一步，有没有检验标准？</div>
+              </div>
+              <div class="composer-wrap">
+                <div class="composer">
+                  <span class="ph">输入问题，或输入 / 选择知识文档…</span>
+                  <button class="send" aria-label="发送">
+                    <svg class="i"><use href="#i-send" /></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="route" data-route="knowledge">
+              <div class="placeholder">
+                <span class="glyph"><svg class="i"><use href="#i-book" /></svg></span>
+                <h2>知识库 <span class="chip">占位 · 后续实现</span></h2>
+                <p>
+                  这里是 <code>#/knowledge</code> 路由承载的页面。左侧“知识库”入口点击后在中栏
+                  挂载，右侧边栏可留给文档详情/预览。当前阶段只占位，不实现数据与交互。
+                </p>
+                <div class="rows">
+                  <div><span>文档列表（按目录 / 更新时间）</span><span>待定</span></div>
+                  <div><span>文档详情 + 编辑器</span><span>待定</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="route" data-route="settings">
+              <div class="placeholder">
+                <span class="glyph"><svg class="i"><use href="#i-settings" /></svg></span>
+                <h2>设置 <span class="chip">占位 · 后续实现</span></h2>
+                <p>
+                  这里是 <code>#/settings</code> 路由承载的页面。入口放在左下角齿轮，后续接入
+                  外观、模型、快捷键等设置项。
+                </p>
+                <div class="rows">
+                  <div><span>外观</span><span>跟随系统</span></div>
+                  <div><span>模型与连接</span><span>待定</span></div>
+                  <div><span>数据与导出</span><span>待定</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ 右侧边栏：对话路由的子出口 ============ -->
+        <aside class="right zone zone-router" id="docPanel" data-zone="路由区域 · 右栏">
+          <div class="right-head">
+            <span class="name">知识文档</span>
+            <button class="icon-btn" title="收起" aria-label="收起">
+              <svg class="i"><use href="#i-panel-right" /></svg>
+            </button>
+          </div>
+          <div class="right-body">
+            <h4 class="doc-title">费曼学习法</h4>
+            <div class="doc-meta">由本次会话生成 · 可继续编辑</div>
+            <div class="doc-line w92"></div>
+            <div class="doc-line"></div>
+            <div class="doc-line w80"></div>
+            <div class="doc-block">一句话定义</div>
+            <div class="doc-line w92"></div>
+            <div class="doc-line w60"></div>
+            <div class="doc-block">为什么有效</div>
+            <div class="doc-line"></div>
+            <div class="doc-line w80"></div>
+            <div class="doc-line w92"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <section class="notes">
+      <h3>分区与路由</h3>
+      <div class="grid">
+        <ul>
+          <li>
+            <span class="tag">① 上区</span>应用标题「费曼学习搭档」→ 新建会话（主按钮）→
+            知识库入口（占位）。固定渲染，切路由不重建。
+          </li>
+          <li>
+            <span class="tag">② 中区</span>区域标题「会话 + 计数」固定在顶部，列表滚动；
+            分组顺序 <code>今天 → 昨天 → 更早</code>，分组头吸顶。
+          </li>
+          <li>
+            <span class="tag">③ 下区</span>主题循环按钮（浅色 → 深色 → 跟随系统）+
+            设置齿轮（占位），吸附在侧边栏底部。
+          </li>
+        </ul>
+        <ul>
+          <li>
+            <span class="tag router">中栏</span>主路由出口：
+            <code>#/chat/:threadId</code> / <code>#/knowledge</code> /
+            <code>#/settings</code>。
+          </li>
+          <li>
+            <span class="tag router">右栏</span>对话路由的子出口（知识文档）；切到知识库 /
+            设置时收起，宽度让给中栏。
+          </li>
+          <li>
+            侧边栏自身不参与路由，只根据当前路由高亮对应项（会话项 / 知识库 / 设置）。
+          </li>
+        </ul>
+      </div>
+
+      <h3>实现要点（待确认）</h3>
+      <ul>
+        <li>
+          分组依据用 <code>updatedAt</code>（后端列表已按 <code>updatedAt DESC</code> 排序，
+          分组与排序同源）；「今天 / 昨天」按本地时区零点切分，其余归「更早」。
+        </li>
+        <li>
+          桌面端是静态导出（<code>output: 'export'</code>）+ <code>app://</code> 自定义协议，
+          没有服务端改写路径，因此 react-router 需要用 <code>HashRouter</code>
+          （<code>#/chat/…</code>）。
+        </li>
+        <li>
+          会话项保持现有能力：点击切换、hover 出现重命名 / 删除；重命名仍是行内输入，
+          删除保留二次确认。
+        </li>
+        <li>
+          侧边栏的可折叠 / 可拖拽宽度沿用现有 <code>react-resizable-panels</code> 的
+          sidebar panel，只是内容换成三区结构。
+        </li>
+      </ul>
+    </section>
+
+    <script>
+      const THREADS = {
+        t1: { title: '什么是费曼学习法', group: 'today' },
+        t2: { title: 'React 并发渲染怎么讲给别人听', group: 'today' },
+        t3: { title: '向量检索和关键词检索怎么取舍', group: 'today' },
+        t4: { title: 'Mastra 里 workflow 和 agent 的区别', group: 'yesterday' },
+        t5: { title: '知识库目录结构该怎么设计', group: 'yesterday' },
+        t6: { title: 'Electron 打包体积优化记录', group: 'earlier' },
+        t7: { title: 'streamdown 迁移时踩的坑', group: 'earlier' },
+        t8: { title: '如何设计一套自测问题', group: 'earlier' },
+      }
+
+      const GROUP_LIST = {
+        today: document.getElementById('list-today'),
+        yesterday: document.getElementById('list-yesterday'),
+        earlier: document.getElementById('list-earlier'),
+      }
+
+      const ICON_PENCIL = '<svg class="i"><use href="#i-pencil" /></svg>'
+      const ICON_TRASH = '<svg class="i"><use href="#i-trash" /></svg>'
+
+      function renderThreads() {
+        Object.values(GROUP_LIST).forEach(ul => (ul.innerHTML = ''))
+        let count = 0
+        for (const [id, thread] of Object.entries(THREADS)) {
+          const li = document.createElement('li')
+          const row = document.createElement('div')
+          row.className = 'thread'
+          row.dataset.threadId = id
+          row.innerHTML =
+            '<button type="button" class="thread-open"><span class="label"></span></button>' +
+            '<span class="acts">' +
+            `<button type="button" title="重命名">${ICON_PENCIL}</button>` +
+            `<button type="button" class="danger" title="删除">${ICON_TRASH}</button>` +
+            '</span>'
+          row.querySelector('.label').textContent = thread.title
+          row.querySelector('.thread-open').addEventListener('click', () => {
+            location.hash = `#/chat/${id}`
+          })
+          row.querySelector('.acts button').addEventListener('click', () => {
+            const label = row.querySelector('.label')
+            const next = window.prompt('重命名会话', label.textContent)
+            if (!next || !next.trim()) return
+            label.textContent = next.trim()
+            THREADS[id].title = next.trim()
+            render()
+          })
+          row.querySelector('.acts .danger').addEventListener('click', () => {
+            if (!window.confirm(`删除「${row.querySelector('.label').textContent}」？`)) return
+            delete THREADS[id]
+            renderThreads()
+            render()
+          })
+          li.appendChild(row)
+          GROUP_LIST[thread.group].appendChild(li)
+          count += 1
+        }
+        document.getElementById('threadCount').textContent = String(count)
+        for (const ul of Object.values(GROUP_LIST)) {
+          if (ul.children.length === 0) {
+            const empty = document.createElement('li')
+            empty.className = 'thread-empty'
+            empty.textContent = '暂无会话'
+            ul.appendChild(empty)
+          }
+        }
+      }
+
+      function parseRoute() {
+        const raw = location.hash.replace(/^#/, '')
+        if (raw.startsWith('/chat/')) return { name: 'chat', id: raw.slice('/chat/'.length) }
+        if (raw === '/knowledge') return { name: 'knowledge' }
+        if (raw === '/settings') return { name: 'settings' }
+        return { name: 'chat', id: Object.keys(THREADS)[0] ?? null }
+      }
+
+      const THEME_ORDER = ['light', 'dark', 'system']
+      const THEME_META = {
+        light: { label: '浅色', icon: '#i-sun', next: 'dark' },
+        dark: { label: '深色', icon: '#i-moon', next: 'system' },
+        system: { label: '跟随系统', icon: '#i-monitor', next: 'light' },
+      }
+      let theme = 'system'
+
+      function applyTheme() {
+        const meta = THEME_META[theme]
+        document.documentElement.classList.toggle('dark', theme === 'dark')
+        document.getElementById('themeLabel').textContent = meta.label
+        document
+          .querySelector('#themeIcon use')
+          ?.setAttribute('href', meta.icon)
+        document.getElementById('themeBtn').textContent =
+          theme === 'dark' ? '浅色' : '深色'
+      }
+
+      function cycleTheme() {
+        theme = THEME_META[theme].next
+        applyTheme()
+      }
+
+      function render() {
+        const route = parseRoute()
+        const thread = route.name === 'chat' ? THREADS[route.id] : null
+
+        // 中栏路由内容
+        document.querySelectorAll('.route').forEach(el => {
+          el.dataset.active = String(el.dataset.route === route.name)
+        })
+
+        // 右栏：只有对话路由才挂载
+        document.getElementById('docPanel').dataset.hidden = String(route.name !== 'chat')
+        document.getElementById('docToggle').style.visibility =
+          route.name === 'chat' ? 'visible' : 'hidden'
+
+        // 标题
+        const titleMap = { knowledge: '知识库', settings: '设置' }
+        document.getElementById('routeTitle').textContent =
+          route.name === 'chat' ? (thread?.title ?? '新会话') : titleMap[route.name]
+
+        // 侧边栏高亮
+        document.querySelectorAll('.thread').forEach(el => {
+          const active = route.name === 'chat' && el.dataset.threadId === route.id
+          el.dataset.selected = String(active)
+        })
+        const setNav = (id, on) => {
+          const el = document.getElementById(id)
+          if (on) el.setAttribute('aria-current', 'page')
+          else el.removeAttribute('aria-current')
+        }
+        setNav('navKnowledge', route.name === 'knowledge')
+        setNav('navSettings', route.name === 'settings')
+
+        // chrome 与路由提示
+        document.getElementById('routeChip').textContent = location.hash || '#/chat'
+        document.querySelectorAll('.states .state-btn').forEach(btn => {
+          const target = btn.dataset.nav
+          btn.setAttribute(
+            'aria-pressed',
+            String(
+              (route.name === 'chat' && target.startsWith('#/chat')) ||
+                target === `#/${route.name}`,
+            ),
+          )
+        })
+      }
+
+      document.addEventListener('click', event => {
+        const nav = event.target.closest('[data-nav]')
+        if (!nav) return
+        location.hash = nav.dataset.nav
+      })
+
+      document.getElementById('newChat').addEventListener('click', () => {
+        const id = `t${Date.now()}`
+        THREADS[id] = { title: '新的会话', group: 'today' }
+        renderThreads()
+        location.hash = `#/chat/${id}`
+      })
+
+      document.getElementById('annotBtn').addEventListener('click', event => {
+        const canvas = document.getElementById('canvas')
+        const on = canvas.dataset.annot !== 'on'
+        canvas.dataset.annot = on ? 'on' : 'off'
+        event.currentTarget.setAttribute('aria-pressed', String(on))
+      })
+
+      document.getElementById('themeBtn').addEventListener('click', cycleTheme)
+      document.getElementById('themeBtnSide').addEventListener('click', cycleTheme)
+
+      window.addEventListener('hashchange', render)
+
+      renderThreads()
+      applyTheme()
+      if (!location.hash) location.hash = '#/chat/t1'
+      render()
+    </script>
+  </body>
+</html>
