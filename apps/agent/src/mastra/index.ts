@@ -3,11 +3,15 @@ import { LibSQLStore } from '@mastra/libsql'
 
 import { createConversationRoutes } from '../server/conversation-routes'
 import { createContextRoutes } from '../server/context-routes'
+import { createKnowledgeDocRoutes } from '../server/knowledge-doc-routes'
 import { createPersonalAssistant } from './agents/personal-assistant'
 import { createChatRoute } from './chat-route'
 import { createAgentMemory } from './memory'
 import { createModelFromEnvironment } from './model'
 import { resolveStorageUrl } from './storage-url'
+import { resolveKnowledgeDocsDir } from './workflows/knowledge-doc-file'
+import { createKnowledgeDocGenerator } from './workflows/knowledge-doc-generator'
+import { createKnowledgeDocWorkflow } from './workflows/knowledge-doc'
 
 const DEFAULT_STORAGE_URL = 'file:./data/mastra.db'
 const WEB_ORIGIN = 'http://localhost:3000'
@@ -34,8 +38,15 @@ const getMemory = async () => {
   return memory
 }
 
+export const knowledgeDocWorkflow = createKnowledgeDocWorkflow({
+  getMemory,
+  generator: createKnowledgeDocGenerator({ model }),
+  docsDir: resolveKnowledgeDocsDir(process.env.KNOWLEDGE_DOCS_DIR),
+})
+
 export const mastra = new Mastra({
   agents: { personalAssistant },
+  workflows: { knowledgeDoc: knowledgeDocWorkflow },
   storage,
   server: {
     cors: { origin: [WEB_ORIGIN] },
@@ -43,6 +54,10 @@ export const mastra = new Mastra({
       createChatRoute(),
       ...createConversationRoutes(getMemory),
       ...createContextRoutes(getMemory),
+      ...createKnowledgeDocRoutes({
+        getMemory,
+        getWorkflow: () => knowledgeDocWorkflow,
+      }),
     ],
   },
 })

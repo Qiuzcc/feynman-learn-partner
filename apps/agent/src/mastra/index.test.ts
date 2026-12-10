@@ -40,10 +40,21 @@ describe('Mastra singleton', () => {
         '/conversations/:threadId/title',
         '/context/usage',
         '/context/compact',
+        '/knowledge-docs/runs',
+        '/knowledge-docs/runs/:runId',
+        '/knowledge-docs/runs/:runId/resume',
+        '/knowledge-docs/runs/:runId/draft',
       ]),
     )
     const cors = server?.cors
     if (!cors) throw new Error('Expected CORS configuration')
     expect(cors.origin).toEqual(['http://localhost:3000'])
+  })
+
+  it('registers the knowledge doc workflow', async () => {
+    const module = await import('./index')
+    const workflow = module.mastra.getWorkflow('knowledgeDoc')
+    expect(workflow).toBe(module.knowledgeDocWorkflow)
+    expect(workflow.id).toBe('knowledge-doc')
   })
 })
