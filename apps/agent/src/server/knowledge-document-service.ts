@@ -5,12 +5,12 @@ import {
 } from './conversation-service'
 import {
   KnowledgeDocumentRepository,
+  validateKnowledgeDocumentContent,
   type KnowledgeDocumentDetail,
   type KnowledgeDocumentSummary,
   type ListKnowledgeDocumentsOptions,
 } from './knowledge-document-repository'
 
-const MAX_CONTENT_CHARACTERS = 200_000
 const MAX_QUERY_CHARACTERS = 100
 
 export class KnowledgeDocumentService {
@@ -53,11 +53,10 @@ export class KnowledgeDocumentService {
     documentId: string,
     content: string,
   ): Promise<KnowledgeDocumentDetail> {
-    const length = Array.from(content).length
-    if (length < 1 || length > MAX_CONTENT_CHARACTERS) {
-      throw new ConversationValidationError(
-        `Content must contain 1-${MAX_CONTENT_CHARACTERS} characters`,
-      )
+    try {
+      validateKnowledgeDocumentContent(content)
+    } catch {
+      throw new ConversationValidationError('Content must contain 1-200000 characters')
     }
     const oldDocument = await this.requireDocument(
       await this.repository.get(resourceId, documentId),

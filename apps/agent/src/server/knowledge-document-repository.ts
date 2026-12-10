@@ -32,6 +32,13 @@ type DocumentRow = Row & {
   last_accessed_at: string
 }
 
+export function validateKnowledgeDocumentContent(content: string): void {
+  const length = Array.from(content).length
+  if (length < 1 || length > 200_000) {
+    throw new Error('Content must contain 1-200000 characters')
+  }
+}
+
 function toSummary(row: DocumentRow): KnowledgeDocumentSummary {
   return {
     id: row.id,
@@ -93,6 +100,7 @@ export class KnowledgeDocumentRepository {
     title: string
     content: string
   }): Promise<{ documentId: string; savedAt: string }> {
+    validateKnowledgeDocumentContent(input.content)
     await this.init()
     const now = new Date().toISOString()
     await this.client.execute({
@@ -176,6 +184,7 @@ export class KnowledgeDocumentRepository {
     documentId: string,
     input: { title: string; content: string },
   ): Promise<KnowledgeDocumentDetail | null> {
+    validateKnowledgeDocumentContent(input.content)
     await this.init()
     await this.client.execute({
       sql: `UPDATE knowledge_documents SET title = ?, content = ?, updated_at = ?

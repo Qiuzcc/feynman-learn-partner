@@ -44,6 +44,8 @@ export function KnowledgeRoute({
   const [deleteTarget, setDeleteTarget] = useState<KnowledgeDocumentSummary | null>(null)
   const [reloadVersion, setReloadVersion] = useState(0)
   const currentRequestKey = useRef(requestKey)
+  const [pendingDocumentIds, setPendingDocumentIds] = useState<Set<string>>(() => new Set())
+  const pendingRef = useRef(new Set<string>())
 
   useLayoutEffect(() => {
     currentRequestKey.current = requestKey
@@ -81,9 +83,21 @@ export function KnowledgeRoute({
     }
   }, [debouncedQuery, reloadVersion, requestKey, resourceId, sort, tab])
 
+  const beginMutation = useCallback((id: string) => {
+    if (pendingRef.current.has(id)) return false
+    pendingRef.current.add(id)
+    setPendingDocumentIds(new Set(pendingRef.current))
+    return true
+  }, [])
+
+  const finishMutation = useCallback((id: string) => {
+    pendingRef.current.delete(id)
+    setPendingDocumentIds(new Set(pendingRef.current))
+  }, [])
+
   const handleToggleFavorite = useCallback(
     (document: KnowledgeDocumentSummary) => {
-      if (!resourceId) return
+      if (!resourceId || !beginMutation(document.id)) return
       void setKnowledgeDocumentFavorite(
         resourceId,
         document.id,
@@ -104,13 +118,15 @@ export function KnowledgeRoute({
         .catch(cause => {
           if (currentRequestKey.current === requestKey) setError(errorMessage(cause))
         })
+        .finally(() => finishMutation(document.id))
     },
-    [requestKey, resourceId, tab],
+    [beginMutation, finishMutation, requestKey, resourceId, tab],
   )
 
   const handleDelete = useCallback(() => {
     if (!resourceId || !deleteTarget) return
     const id = deleteTarget.id
+    if (!beginMutation(id)) return
     setDeleteTarget(null)
     void deleteKnowledgeDocument(resourceId, id)
       .then(() => {
@@ -122,7 +138,8 @@ export function KnowledgeRoute({
       .catch(cause => {
         if (currentRequestKey.current === requestKey) setError(errorMessage(cause))
       })
-  }, [deleteTarget, requestKey, resourceId])
+      .finally(() => finishMutation(id))
+  }, [beginMutation, deleteTarget, finishMutation, requestKey, resourceId])
 
   return (
     <div className="flex h-full min-w-0 flex-col">
@@ -151,6 +168,7 @@ export function KnowledgeRoute({
           onSortChange={setSort}
           onToggleFavorite={handleToggleFavorite}
           onDelete={setDeleteTarget}
+          pendingDocumentIds={pendingDocumentIds}
           onOpen={document => navigate(`/knowledge/${encodeURIComponent(document.id)}`)}
         />
       </main>

@@ -19,6 +19,7 @@ export type DocumentListProps = {
   onSortChange: (sort: KnowledgeDocumentListOptions['sort']) => void
   onToggleFavorite: (document: KnowledgeDocumentSummary) => void
   onDelete: (document: KnowledgeDocumentSummary) => void
+  pendingDocumentIds?: ReadonlySet<string>
   onOpen?: (document: KnowledgeDocumentSummary) => void
 }
 
@@ -38,6 +39,7 @@ export function DocumentList({
   onSortChange,
   onToggleFavorite,
   onDelete,
+  pendingDocumentIds,
   onOpen,
 }: DocumentListProps) {
   const resultLabel = `${documents.length} 个文档`
@@ -147,7 +149,8 @@ export function DocumentList({
                         type="button"
                         aria-label={document.favorite ? `取消收藏 ${document.title}` : `收藏 ${document.title}`}
                         title={document.favorite ? '取消收藏' : '收藏'}
-                        className="text-muted-foreground hover:text-foreground rounded-md p-1.5"
+                        disabled={pendingDocumentIds?.has(document.id)}
+                        className="text-muted-foreground hover:text-foreground rounded-md p-1.5 disabled:opacity-50"
                         onClick={event => {
                           event.stopPropagation()
                           onToggleFavorite(document)
@@ -163,7 +166,8 @@ export function DocumentList({
                         type="button"
                         aria-label={`删除 ${document.title}`}
                         title="删除"
-                        className="text-muted-foreground hover:text-destructive rounded-md p-1.5"
+                        disabled={pendingDocumentIds?.has(document.id)}
+                        className="text-muted-foreground hover:text-destructive rounded-md p-1.5 disabled:opacity-50"
                         onClick={event => {
                           event.stopPropagation()
                           onDelete(document)

@@ -181,6 +181,48 @@ describe('KnowledgeRoute', () => {
     expect(screen.queryByText('项目说明')).not.toBeInTheDocument()
   })
 
+  it('disables same-row actions until a delayed favorite response completes', async () => {
+    const user = userEvent.setup()
+    const favorite = deferred<KnowledgeDocumentSummary>()
+    apiMocks.setKnowledgeDocumentFavorite.mockReturnValueOnce(favorite.promise)
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([document])
+      .mockResolvedValue([{ ...document, favorite: true }])
+    renderRoute()
+    await screen.findByText('项目说明')
+
+    await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
+    expect(screen.getByRole('button', { name: '收藏 项目说明' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '删除 项目说明' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
+    expect(apiMocks.setKnowledgeDocumentFavorite).toHaveBeenCalledTimes(1)
+
+    await act(async () => { favorite.resolve({ ...document, favorite: true }) })
+    expect(await screen.findByRole('button', { name: '取消收藏 项目说明' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '删除 项目说明' })).toBeEnabled()
+  })
+
+  it('disables same-row actions until a delayed delete response completes', async () => {
+    const user = userEvent.setup()
+    const deletion = deferred<void>()
+    apiMocks.deleteKnowledgeDocument.mockReturnValueOnce(deletion.promise)
+    apiMocks.listKnowledgeDocuments.mockResolvedValueOnce([document]).mockResolvedValue([])
+    renderRoute()
+    await screen.findByText('项目说明')
+
+    await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
+    await user.click(screen.getByRole('button', { name: '确认删除' }))
+    expect(screen.getByRole('button', { name: '收藏 项目说明' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
+    expect(apiMocks.setKnowledgeDocumentFavorite).not.toHaveBeenCalled()
+
+    await act(async () => { deletion.resolve() })
+    await waitFor(() => expect(screen.queryByText('项目说明')).not.toBeInTheDocument())
+    expect(apiMocks.deleteKnowledgeDocument).toHaveBeenCalledTimes(1)
+  })
+
   it('ignores a favorite result after switching tabs', async () => {
     const user = userEvent.setup()
     const favorite = deferred<KnowledgeDocumentSummary>()

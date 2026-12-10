@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useId, useRef } from 'react'
 
 export type ConfirmDialogProps = {
   open: boolean
@@ -34,31 +34,81 @@ export function ConfirmDialog({
   busy = false,
   error,
 }: ConfirmDialogProps) {
+  const titleId = useId()
+  const descriptionId = useId()
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const cancelRef = useRef<HTMLButtonElement | null>(null)
+  const onCancelRef = useRef(onCancel)
+  const disabledRef = useRef(disabled)
+
   useEffect(() => {
-    if (!open || disabled) return
+    onCancelRef.current = onCancel
+    disabledRef.current = disabled
+  })
+
+  useEffect(() => {
+    if (!open) return
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const container = containerRef.current
+    const siblings = Array.from(document.body.children).filter(
+      element => element !== container,
+    ) as HTMLElement[]
+    const previousInert = siblings.map(element => element.hasAttribute('inert'))
+    for (const element of siblings) element.setAttribute('inert', '')
+    cancelRef.current?.focus()
+
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel()
+      if (event.key === 'Escape' && !disabledRef.current) {
+        event.preventDefault()
+        onCancelRef.current()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const focusable = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      )
+      const first = focusable[0]
+      const last = focusable.at(-1)
+      if (!first || !last) return
+      if (event.shiftKey && (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (document.activeElement === last || !dialogRef.current?.contains(document.activeElement))) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [disabled, onCancel, open])
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      siblings.forEach((element, index) => {
+        if (previousInert[index]) element.setAttribute('inert', '')
+        else element.removeAttribute('inert')
+      })
+      if (trigger?.isConnected) queueMicrotask(() => trigger.focus())
+    }
+  }, [open])
 
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div ref={containerRef} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby="confirm-dialog-title"
-        aria-describedby="confirm-dialog-description"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
         aria-busy={busy || undefined}
         className="bg-background w-full max-w-sm rounded-lg border p-5 shadow-lg"
       >
-        <h2 id="confirm-dialog-title" className="text-base font-medium">
+        <h2 id={titleId} className="text-base font-medium">
           {title}
         </h2>
-        <p id="confirm-dialog-description" className="text-muted-foreground mt-2 text-sm">
+        <p id={descriptionId} className="text-muted-foreground mt-2 text-sm">
           {description}
         </p>
         {error ? (
@@ -68,8 +118,8 @@ export function ConfirmDialog({
         ) : null}
         <div className="mt-5 flex justify-end gap-2">
           <button
+            ref={cancelRef}
             type="button"
-            autoFocus
             disabled={disabled}
             className="rounded-md border px-3 py-1.5 text-sm disabled:opacity-50"
             onClick={onCancel}

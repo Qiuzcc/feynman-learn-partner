@@ -401,7 +401,7 @@ export function KnowledgeDocExchange({
           </p>
           {run.result ? (
             <Link
-              to={`/knowledge/${run.result.documentId}`}
+              to={`/knowledge/${encodeURIComponent(run.result.documentId)}`}
               className="text-foreground mt-2.5 inline-block text-xs font-medium underline underline-offset-2"
             >
               在知识库中打开

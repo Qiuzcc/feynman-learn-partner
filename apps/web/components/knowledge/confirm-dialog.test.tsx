@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -14,8 +14,10 @@ function renderDialog(overrides: Partial<Parameters<typeof ConfirmDialog>[0]> = 
     onCancel: vi.fn(),
     ...overrides,
   }
-  render(<ConfirmDialog {...props} />)
-  return props
+  const { rerender } = render(<ConfirmDialog {...props} />)
+  return Object.assign(props, {
+    rerender: (open: boolean) => rerender(<ConfirmDialog {...props} open={open} />),
+  })
 }
 
 describe('ConfirmDialog', () => {
@@ -34,6 +36,58 @@ describe('ConfirmDialog', () => {
   it('renders nothing when closed', () => {
     renderDialog({ open: false })
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('traps Tab and Shift+Tab within the dialog', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <button type="button">背景按钮</button>
+        <ConfirmDialog
+          open
+          title="删除文档？"
+          description="无法撤销"
+          confirmLabel="删除"
+          cancelLabel="取消"
+          secondaryLabel="继续编辑"
+          onSecondary={() => {}}
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      </>,
+    )
+    const cancel = screen.getByRole('button', { name: '取消' })
+    expect(cancel).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: '继续编辑' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: '删除' })).toHaveFocus()
+    await user.tab()
+    expect(cancel).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: '删除' })).toHaveFocus()
+  })
+
+  it('makes background inert and restores focus to the trigger on close', async () => {
+    const user = userEvent.setup()
+    const background = document.createElement('div')
+    background.innerHTML = '<button type="button">背景按钮</button>'
+    document.body.append(background)
+    const trigger = background.querySelector('button')!
+    trigger.focus()
+    const props = renderDialog()
+    expect(background).toHaveAttribute('inert')
+    await user.click(screen.getByRole('button', { name: '取消' }))
+    expect(props.onCancel).toHaveBeenCalledTimes(1)
+
+    // Re-render through the returned props to simulate the controlled close.
+    props.rerender(false)
+    expect(background).not.toHaveAttribute('inert')
+    await waitFor(() => expect(trigger).toHaveFocus())
+    props.rerender(true)
+    expect(background).toHaveAttribute('inert')
+    props.rerender(false)
+    trigger.remove()
   })
 
   it('cancels on Escape', async () => {

@@ -22,6 +22,7 @@ export function MarkdownEditor({
   const rootRef = useRef<HTMLDivElement | null>(null)
   const crepeRef = useRef<Crepe | null>(null)
   const syncedReadOnlyRef = useRef(false)
+  const readyRef = useRef(false)
   const onChangeRef = useRef(onChange)
   const initialValueRef = useRef(defaultValue)
 
@@ -45,19 +46,30 @@ export function MarkdownEditor({
           }
         : {}),
     })
+    let disposed = false
+    readyRef.current = false
     crepeRef.current = crepe
     crepe.on(listener => {
       listener.markdownUpdated((_ctx, markdown) => {
-        onChangeRef.current(markdown)
+        if (!disposed) onChangeRef.current(markdown)
       })
     })
     syncedReadOnlyRef.current = readOnly
-    void crepe.create().then(() => {
-      if (syncedReadOnlyRef.current) void crepe.setReadonly(true)
-    })
+    void crepe
+      .create()
+      .then(() => {
+        if (disposed) return
+        readyRef.current = true
+        return crepe.setReadonly(syncedReadOnlyRef.current)
+      })
+      .catch(() => {
+        // Milkdown lifecycle failures must not become unhandled rejections,
+        // especially when creation settles after teardown.
+      })
 
     return () => {
-      void crepe.destroy()
+      disposed = true
+      void crepe.destroy().catch(() => {})
       crepeRef.current = null
     }
   }, [])
@@ -66,7 +78,11 @@ export function MarkdownEditor({
     if (syncedReadOnlyRef.current === readOnly) return
 
     syncedReadOnlyRef.current = readOnly
-    void crepeRef.current?.setReadonly(readOnly)
+    // The create effect owns the initial readonly update. Later changes are
+    // safe to apply once creation has completed.
+    if (crepeRef.current && readyRef.current) {
+      void Promise.resolve(crepeRef.current.setReadonly(readOnly)).catch(() => {})
+    }
   }, [readOnly])
 
   return <div ref={rootRef} className="h-full overflow-y-auto" />

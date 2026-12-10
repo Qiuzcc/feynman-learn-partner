@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react'
+import { act, render, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MarkdownEditor } from './markdown-editor'
@@ -13,6 +13,10 @@ const crepeState = vi.hoisted(() => ({
     created: number
     destroyed: number
     setReadonly: ReturnType<typeof vi.fn>
+    createGate?: Promise<void>
+    createError?: Error
+    destroyError?: Error
+    readonlyError?: Error
     changeListener: ((markdown: string) => void) | null
   }>,
 }))
@@ -28,7 +32,11 @@ vi.mock('@milkdown/crepe', () => ({
     }
     created = 0
     destroyed = 0
-    setReadonly = vi.fn().mockResolvedValue(undefined)
+    setReadonly = vi.fn(async (value: boolean) => {
+      void value
+      const state = this as unknown as { readonlyError?: Error }
+      if (state.readonlyError) throw state.readonlyError
+    })
     changeListener: ((markdown: string) => void) | null = null
 
     constructor(config: {
@@ -41,9 +49,15 @@ vi.mock('@milkdown/crepe', () => ({
     }
     async create() {
       this.created += 1
+      await Promise.resolve()
+      const state = this as unknown as { createGate?: Promise<void>; createError?: Error }
+      if (state.createGate) await state.createGate
+      if (state.createError) throw state.createError
     }
     async destroy() {
       this.destroyed += 1
+      const state = this as unknown as { destroyError?: Error }
+      if (state.destroyError) throw state.destroyError
     }
     on(
       fn: (api: {
@@ -113,7 +127,7 @@ describe('MarkdownEditor', () => {
     })
   })
 
-  it('syncs read-only changes without rebuilding Crepe', () => {
+  it('syncs read-only changes without rebuilding Crepe', async () => {
     const instanceCount = crepeState.instances.length
     const { rerender } = render(
       <MarkdownEditor defaultValue="" onChange={() => {}} />,
@@ -123,14 +137,80 @@ describe('MarkdownEditor', () => {
     rerender(
       <MarkdownEditor defaultValue="" onChange={() => {}} readOnly />,
     )
-    expect(instance.setReadonly).toHaveBeenLastCalledWith(true)
+    await waitFor(() => expect(instance.setReadonly).toHaveBeenLastCalledWith(true))
     expect(instance.created).toBe(1)
     expect(crepeState.instances).toHaveLength(instanceCount + 1)
 
     rerender(<MarkdownEditor defaultValue="" onChange={() => {}} />)
-    expect(instance.setReadonly).toHaveBeenLastCalledWith(false)
+    await waitFor(() => expect(instance.setReadonly).toHaveBeenLastCalledWith(false))
     expect(instance.created).toBe(1)
     expect(crepeState.instances).toHaveLength(instanceCount + 1)
+  })
+
+  it('waits for create before applying readonly and skips late work after unmount', async () => {
+    let resolveCreate!: () => void
+    const gate = new Promise<void>(resolve => { resolveCreate = resolve })
+    const { unmount } = render(
+      <MarkdownEditor defaultValue="" onChange={() => {}} readOnly />,
+    )
+    const instance = latest()
+    instance.createGate = gate
+    expect(instance.setReadonly).not.toHaveBeenCalled()
+
+    unmount()
+    await act(async () => { resolveCreate() })
+    expect(instance.destroyed).toBe(1)
+    expect(instance.setReadonly).not.toHaveBeenCalled()
+  })
+
+  it('applies readonly only after create resolves', async () => {
+    let resolveCreate!: () => void
+    render(<MarkdownEditor defaultValue="" onChange={() => {}} readOnly />)
+    const instance = latest()
+    instance.createGate = new Promise<void>(resolve => { resolveCreate = resolve })
+    expect(instance.setReadonly).not.toHaveBeenCalled()
+
+    await act(async () => { resolveCreate() })
+    expect(instance.setReadonly).toHaveBeenCalledExactlyOnceWith(true)
+  })
+
+  it('handles rejected lifecycle promises without invoking late readonly or change callbacks', async () => {
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    try {
+      let rejectCreate!: (error: Error) => void
+      const onChange = vi.fn()
+      const { unmount } = render(
+        <MarkdownEditor defaultValue="" onChange={onChange} readOnly />,
+      )
+      const instance = latest()
+      instance.createGate = new Promise<void>((_resolve, reject) => { rejectCreate = reject })
+      instance.destroyError = new Error('destroy failed')
+      instance.readonlyError = new Error('readonly failed')
+      unmount()
+      await act(async () => { rejectCreate(new Error('create failed')) })
+      instance.changeListener?.('late')
+      expect(onChange).not.toHaveBeenCalled()
+      expect(instance.setReadonly).not.toHaveBeenCalled()
+      expect(unhandled).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', unhandled)
+    }
+  })
+
+  it('handles readonly rejection while mounted', async () => {
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    try {
+      render(<MarkdownEditor defaultValue="" onChange={() => {}} readOnly />)
+      const instance = latest()
+      instance.readonlyError = new Error('readonly failed')
+      await act(async () => {})
+      expect(instance.setReadonly).toHaveBeenCalledWith(true)
+      expect(unhandled).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', unhandled)
+    }
   })
 
   it('forwards markdown changes to onChange', () => {

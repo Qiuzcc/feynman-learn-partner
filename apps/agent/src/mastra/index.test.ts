@@ -50,6 +50,7 @@ describe('Mastra singleton', () => {
         '/knowledge-docs/:documentId/favorite',
       ]),
     )
+    expect(paths).not.toContain('/knowledge-docs/runs/:runId/reveal')
     const cors = server?.cors
     if (!cors) throw new Error('Expected CORS configuration')
     expect(cors.origin).toEqual(['http://localhost:3000'])

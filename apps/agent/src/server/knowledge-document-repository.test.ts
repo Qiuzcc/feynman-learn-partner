@@ -113,6 +113,68 @@ describe('KnowledgeDocumentRepository', () => {
     })
   })
 
+  it.each([
+    ['empty', '', false],
+    ['one code point', '😀', true],
+    ['200,000 code points', '😀'.repeat(200_000), true],
+    ['200,001 code points', '😀'.repeat(200_001), false],
+  ] as const)('validates generated content at the persistence boundary: %s', async (_name, content, valid) => {
+    if (valid) {
+      const { documentId } = await save('run-boundary', 'Title', content)
+      expect((await repository.get(RESOURCE_ID, documentId))?.content).toBe(content)
+    } else {
+      await expect(save('run-boundary', 'Title', content)).rejects.toThrow(
+        'Content must contain 1-200000 characters',
+      )
+      await repository.init()
+      expect(await client.execute('SELECT * FROM knowledge_documents')).toMatchObject({ rows: [] })
+    }
+  })
+
+  it.each([
+    ['empty', '', false],
+    ['one code point', '😀', true],
+    ['200,000 code points', '😀'.repeat(200_000), true],
+    ['200,001 code points', '😀'.repeat(200_001), false],
+  ] as const)('applies the same content boundary to updates: %s', async (_name, content, valid) => {
+    const { documentId } = await save('run-update', 'Title', 'original')
+    if (valid) {
+      await expect(repository.update(RESOURCE_ID, documentId, { title: 'Title', content }))
+        .resolves.toMatchObject({ content })
+    } else {
+      await expect(repository.update(RESOURCE_ID, documentId, { title: 'Title', content }))
+        .rejects.toThrow('Content must contain 1-200000 characters')
+      expect(await repository.get(RESOURCE_ID, documentId)).toMatchObject({ content: 'original' })
+    }
+  })
+
+  it('lists mixed favorite/non-favorite documents in recent order for both tabs and sorts', async () => {
+    const favoriteOld = await save('favorite-old', 'Favorite old', 'body')
+    await new Promise(resolve => setTimeout(resolve, 5))
+    const plain = await save('plain', 'Plain', 'body')
+    await new Promise(resolve => setTimeout(resolve, 5))
+    const favoriteNew = await save('favorite-new', 'Favorite new', 'body')
+    await repository.setFavorite(RESOURCE_ID, favoriteOld.documentId, true)
+    await repository.setFavorite(RESOURCE_ID, favoriteNew.documentId, true)
+    await new Promise(resolve => setTimeout(resolve, 5))
+    await repository.visit(RESOURCE_ID, plain.documentId)
+
+    for (const [tab, recent, created] of [
+      ['recent', [plain.documentId, favoriteNew.documentId, favoriteOld.documentId],
+        [favoriteNew.documentId, plain.documentId, favoriteOld.documentId]],
+      ['favorites', [favoriteNew.documentId, favoriteOld.documentId],
+        [favoriteNew.documentId, favoriteOld.documentId]],
+    ] as const) {
+      for (const [sort, expected] of [['recent', recent], ['created', created]] as const) {
+        const documents = await repository.list(RESOURCE_ID, { tab, sort, query: '' })
+        expect(documents.map(document => document.id)).toEqual(expected)
+        expect(documents.map(document => document.favorite)).toEqual(
+          expected.map(id => id !== plain.documentId),
+        )
+      }
+    }
+  })
+
   it('lists all recent documents sorted by access then creation', async () => {
     const older = await save('run-old', 'Older', 'older')
     await new Promise(resolve => setTimeout(resolve, 5))

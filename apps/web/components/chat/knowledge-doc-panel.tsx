@@ -102,7 +102,7 @@ export function KnowledgeDocPanel() {
             <p className="text-sm font-medium">文档已保存</p>
             {run.result ? (
               <Link
-                to={`/knowledge/${run.result.documentId}`}
+                to={`/knowledge/${encodeURIComponent(run.result.documentId)}`}
                 className="bg-foreground text-background inline-flex h-8 items-center rounded-md px-3 text-xs font-medium hover:opacity-90"
               >
                 在知识库中打开
