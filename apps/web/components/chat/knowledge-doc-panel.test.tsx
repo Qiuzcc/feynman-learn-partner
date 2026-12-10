@@ -56,6 +56,7 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
     result: null,
     error: null,
     anchorMessageId: 'm1',
+    hasAnchor: true,
     steps: [],
     stats: { messageCount: 1, sourceCount: 0 },
     ...overrides,
@@ -324,6 +325,38 @@ describe('KnowledgeDocPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '重试' }))
     await flush()
     expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalled()
+  })
+
+  it('restores the shared edited content when remounted', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    const onClose = vi.fn()
+    const view = render(
+      <KnowledgeDocProvider
+        resourceId={RESOURCE_ID}
+        threadId={THREAD_A}
+        onOpenPanel={vi.fn()}
+      >
+        <KnowledgeDocPanel onClose={onClose} />
+      </KnowledgeDocProvider>,
+    )
+    await flush()
+
+    fireEvent.change(screen.getByTestId('md-editor'), {
+      target: { value: '# 编辑中' },
+    })
+
+    view.rerender(
+      <KnowledgeDocProvider
+        resourceId={RESOURCE_ID}
+        threadId={THREAD_A}
+        onOpenPanel={vi.fn()}
+      >
+        <KnowledgeDocPanel key="remount" onClose={onClose} />
+      </KnowledgeDocProvider>,
+    )
+    await flush()
+
+    expect(screen.getByTestId('md-editor')).toHaveValue('# 编辑中')
   })
 
   it('closes via the header button', async () => {

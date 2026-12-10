@@ -29,6 +29,7 @@ const run: KnowledgeDocRun = {
   result: null,
   error: null,
   anchorMessageId: 'm1',
+  hasAnchor: true,
   steps: [{ id: 'review-outline', status: 'waiting_user' }],
   stats: { messageCount: 1, sourceCount: 0 },
 }

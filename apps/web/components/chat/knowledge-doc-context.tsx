@@ -4,7 +4,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -32,6 +34,8 @@ export type KnowledgeDocContextValue = {
 
 export const KnowledgeDocContext =
   createContext<KnowledgeDocContextValue | null>(null)
+
+const DRAFT_DEBOUNCE_MS = 800
 
 type KnowledgeDocProviderProps = {
   resourceId: string
@@ -62,15 +66,30 @@ export function KnowledgeDocProvider({
     key: string
     content: string
   } | null>(null)
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const key = stageKey(run)
+
+  const clearDraftTimer = useCallback(() => {
+    if (!draftTimerRef.current) return
+    clearTimeout(draftTimerRef.current)
+    draftTimerRef.current = null
+  }, [])
+
+  // 切换到下一阶段/关闭时丢弃上一阶段的待写草稿。
+  useEffect(() => clearDraftTimer, [key, clearDraftTimer])
 
   const setEditorContent = useCallback(
     (content: string) => {
       if (!key) return
       setEditorDraft({ key, content })
+      clearDraftTimer()
+      draftTimerRef.current = setTimeout(() => {
+        draftTimerRef.current = null
+        void saveDraft(content)
+      }, DRAFT_DEBOUNCE_MS)
     },
-    [key],
+    [key, saveDraft, clearDraftTimer],
   )
 
   const reload = useCallback(async () => {
@@ -79,19 +98,20 @@ export function KnowledgeDocProvider({
 
   const confirm = useCallback(async () => {
     if (!run || run.status !== 'suspended' || !key) return
+    // 卡片与面板共用入口：先取消待写草稿，再由 confirm 统一落盘后 resume。
+    clearDraftTimer()
     const content =
       editorDraft?.key === key
         ? editorDraft.content
-        : run.stage === 'outline'
-          ? run.outline
-          : run.document
+        : (run.draft ??
+          (run.stage === 'outline' ? run.outline : run.document))
     if (!content) return
 
     await saveDraft(content)
     await resume(
       run.stage === 'outline' ? { outline: content } : { document: content },
     )
-  }, [run, key, editorDraft, saveDraft, resume])
+  }, [run, key, editorDraft, saveDraft, resume, clearDraftTimer])
 
   const openPanel = useCallback(() => {
     onOpenPanel()
@@ -99,6 +119,11 @@ export function KnowledgeDocProvider({
 
   const startOrOpen = useCallback(async () => {
     const latestRuns = await reloadRuns()
+    if (latestRuns === null) {
+      // 列表刷新失败：保留错误并打开面板，不能盲目启动新 run。
+      onOpenPanel()
+      return
+    }
     const latest = latestRuns[0]
     const active =
       latest !== undefined &&

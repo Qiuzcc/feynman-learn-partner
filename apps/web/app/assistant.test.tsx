@@ -108,6 +108,7 @@ function makeKnowledgeDocRun(
     result: null,
     error: null,
     anchorMessageId: 'message-assistant',
+    hasAnchor: true,
     steps: [
       { id: 'extract-history', status: 'done' },
       { id: 'generate-outline', status: 'done' },

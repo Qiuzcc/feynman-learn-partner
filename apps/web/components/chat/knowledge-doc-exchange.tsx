@@ -359,6 +359,7 @@ export function KnowledgeDocExchange({
       : null
   const content =
     editedContent ??
+    run.draft ??
     (run.stage === 'outline' ? run.outline : run.document) ??
     ''
   const pill = pillState(run, stale)
@@ -508,6 +509,7 @@ export function selectAnchoredRuns(
   messageId: string | null,
 ): KnowledgeDocRun[] {
   return runs
+    .filter(run => run.hasAnchor === true)
     .filter(run => run.anchorMessageId === messageId)
     .slice()
     .reverse()

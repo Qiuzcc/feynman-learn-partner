@@ -60,6 +60,7 @@ beforeEach(() => {
     result: null,
     error: null,
     anchorMessageId: null,
+    hasAnchor: true,
     steps: [],
     stats: { messageCount: null, sourceCount: 0 },
   })

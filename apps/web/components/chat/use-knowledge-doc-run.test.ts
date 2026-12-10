@@ -31,6 +31,7 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
     result: null,
     error: null,
     anchorMessageId: 'm1',
+    hasAnchor: true,
     steps: [],
     stats: { messageCount: 1, sourceCount: 0 },
     ...overrides,
@@ -148,6 +149,7 @@ describe('useKnowledgeDocRun', () => {
   it('loads a legacy run without anchor or message count', async () => {
     const legacy = makeRun({
       anchorMessageId: null,
+      hasAnchor: false,
       stats: { messageCount: null, sourceCount: 0 },
     })
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([legacy])
@@ -157,6 +159,23 @@ describe('useKnowledgeDocRun', () => {
 
     expect(result.current.run?.anchorMessageId).toBeNull()
     expect(result.current.run?.stats.messageCount).toBeNull()
+  })
+
+  it('returns null when reloading fails and keeps the current run', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+
+    const { result } = renderUseRun()
+    await flush()
+
+    apiMocks.listKnowledgeDocRuns.mockRejectedValueOnce(new Error('网络错误'))
+    let reloaded: KnowledgeDocRun[] | null = []
+    await act(async () => {
+      reloaded = await result.current.reload()
+    })
+
+    expect(reloaded).toBeNull()
+    expect(result.current.run?.runId).toBe('run-1')
+    expect(result.current.error).toBe('网络错误')
   })
 
   it('resume sends the payload and refreshes state', async () => {

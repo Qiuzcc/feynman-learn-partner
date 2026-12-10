@@ -42,6 +42,7 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
     result: null,
     error: null,
     anchorMessageId: 'm1',
+    hasAnchor: true,
     steps: steps(),
     stats: { messageCount: 18, sourceCount: 5 },
     ...overrides,
@@ -140,6 +141,24 @@ describe('KnowledgeDocExchange', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '确认并继续' }))
     expect(onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('previews the persisted draft when nothing was edited', () => {
+    renderCard(
+      makeRun({
+        draft: '# 标题\n## 草稿章节',
+        steps: steps({
+          'extract-history': 'done',
+          'generate-outline': 'done',
+          'review-outline': 'waiting_user',
+        }),
+      }),
+    )
+
+    expect(screen.getByText('草稿章节')).toBeInTheDocument()
+    expect(
+      screen.getByText('大纲已生成，共 1 个章节。确认后继续生成正文。'),
+    ).toBeInTheDocument()
   })
 
   it('saves the edited document from the document review', () => {
@@ -291,6 +310,20 @@ describe('KnowledgeDocExchangeSlot', () => {
         <KnowledgeDocExchangeSlot messageId="m9" />
       </KnowledgeDocContext.Provider>,
     )
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('hides legacy runs without anchor information', () => {
+    const runs = [
+      makeRun({ hasAnchor: false, anchorMessageId: null }),
+    ]
+
+    const { container } = render(
+      <KnowledgeDocContext.Provider value={makeContext(runs)}>
+        <KnowledgeDocExchangeSlot messageId={null} />
+      </KnowledgeDocContext.Provider>,
+    )
+
     expect(container).toBeEmptyDOMElement()
   })
 

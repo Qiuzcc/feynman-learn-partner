@@ -30,6 +30,8 @@ export type KnowledgeDocRun = {
   result: { filePath: string; fileName: string } | null
   error: string | null
   anchorMessageId: string | null
+  // false 表示该 run 早于锚点方案创建（payload 中没有 anchor 字段），对话区不应渲染。
+  hasAnchor: boolean
   steps: KnowledgeDocStep[]
   stats: { messageCount: number | null; sourceCount: number }
 }

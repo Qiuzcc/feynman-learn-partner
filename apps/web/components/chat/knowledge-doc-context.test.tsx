@@ -34,6 +34,7 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
     result: null,
     error: null,
     anchorMessageId: 'm1',
+    hasAnchor: true,
     steps: [
       { id: 'extract-history', status: 'done' },
       { id: 'generate-outline', status: 'done' },
@@ -136,6 +137,54 @@ describe('KnowledgeDocProvider', () => {
     )
   })
 
+  it('confirms the persisted draft when nothing was edited', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([
+      makeRun({ draft: '# 草稿大纲' }),
+    ])
+    apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+    apiMocks.saveKnowledgeDocDraft.mockResolvedValue(undefined)
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(
+      makeRun({ status: 'running', stage: 'document' }),
+    )
+
+    const harness = renderProvider()
+    await flush()
+    await act(() => harness.value.confirm())
+
+    expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
+      RESOURCE_ID,
+      'run-1',
+      '# 草稿大纲',
+    )
+    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
+      RESOURCE_ID,
+      'run-1',
+      { outline: '# 草稿大纲' },
+    )
+  })
+
+  it('cancels the pending draft save when confirming', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+    apiMocks.saveKnowledgeDocDraft.mockResolvedValue(undefined)
+    // 刷新滞后：resume 后仍返回同一阶段，阶段切换的清理不会掩盖 confirm 自身的取消。
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(makeRun())
+
+    const harness = renderProvider()
+    await flush()
+
+    act(() => harness.value.setEditorContent('# 编辑中'))
+    await act(() => harness.value.confirm())
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+
+    expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledTimes(1)
+    expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
+      RESOURCE_ID,
+      'run-1',
+      '# 编辑中',
+    )
+  })
+
   it('starts a new run when the latest run is finished', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({ status: 'success', stage: 'saved' }),
@@ -171,6 +220,20 @@ describe('KnowledgeDocProvider', () => {
     expect(apiMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
     expect(apiMocks.listKnowledgeDocRuns).toHaveBeenCalledTimes(listCalls + 1)
     expect(harness.onOpenPanel).toHaveBeenCalled()
+  })
+
+  it('does not start a run when refreshing the list fails', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
+
+    const harness = renderProvider()
+    await flush()
+
+    apiMocks.listKnowledgeDocRuns.mockRejectedValueOnce(new Error('网络错误'))
+    await act(() => harness.value.startOrOpen())
+
+    expect(apiMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
+    expect(harness.onOpenPanel).toHaveBeenCalled()
+    expect(harness.value.error).toBe('网络错误')
   })
 
   it('exposes an optional hook for standalone rendering', async () => {

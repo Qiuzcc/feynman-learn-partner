@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { MarkdownEditor } from '@/components/knowledge-doc/markdown-editor'
 import { Button } from '@/components/ui/button'
@@ -15,8 +15,6 @@ import { useKnowledgeDocContext } from './knowledge-doc-context'
 export type KnowledgeDocPanelProps = {
   onClose: () => void
 }
-
-const DRAFT_DEBOUNCE_MS = 800
 
 function badgeLabel(run: KnowledgeDocRun | null): string | null {
   if (!run) return null
@@ -38,41 +36,26 @@ export function KnowledgeDocPanel({ onClose }: KnowledgeDocPanelProps) {
     loading,
     error,
     stale,
+    editorDraft,
     setEditorContent,
     start,
     confirm,
-    saveDraft,
   } = useKnowledgeDocContext()
 
   const [busy, setBusy] = useState(false)
-  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const status = run?.status
   const stage = run?.stage
   const key = stageKey(run)
 
   const initialContent =
-    run?.draft ??
-    (stage === 'outline' ? run?.outline : run?.document) ??
-    ''
+    editorDraft && editorDraft.key === key
+      ? editorDraft.content
+      : (run?.draft ??
+        (stage === 'outline' ? run?.outline : run?.document) ??
+        '')
 
-  useEffect(
-    () => () => {
-      if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
-    },
-    [],
-  )
-
-  const handleEditorChange = useCallback(
-    (value: string) => {
-      setEditorContent(value)
-      if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
-      draftTimerRef.current = setTimeout(() => {
-        void saveDraft(value)
-      }, DRAFT_DEBOUNCE_MS)
-    },
-    [setEditorContent, saveDraft],
-  )
+  const handleEditorChange = setEditorContent
 
   const runAction = useCallback(async (action: () => Promise<void>) => {
     setBusy(true)
@@ -85,11 +68,8 @@ export function KnowledgeDocPanel({ onClose }: KnowledgeDocPanelProps) {
 
   const handleConfirm = useCallback(() => {
     if (!status || status !== 'suspended') return
-    void runAction(async () => {
-      // 先 flush 草稿再 resume：resume 失败时最近编辑仍已落盘。
-      if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
-      await confirm()
-    })
+    // Provider 的 confirm 会先 flush 草稿再 resume：resume 失败时最近编辑仍已落盘。
+    void runAction(confirm)
   }, [status, confirm, runAction])
 
   const handleStart = useCallback(() => {
