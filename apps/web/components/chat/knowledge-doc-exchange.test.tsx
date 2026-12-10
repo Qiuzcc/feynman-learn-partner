@@ -6,9 +6,12 @@ import type {
   KnowledgeDocStep,
   KnowledgeDocStepStatus,
 } from '@/lib/knowledge-doc-api'
+import { KnowledgeDocContext } from './knowledge-doc-context'
 import {
   KnowledgeDocCommandBubble,
   KnowledgeDocExchange,
+  KnowledgeDocExchangeSlot,
+  selectAnchoredRuns,
 } from './knowledge-doc-exchange'
 
 const STEP_IDS: KnowledgeDocStep['id'][] = [
@@ -233,5 +236,98 @@ describe('KnowledgeDocExchange', () => {
     render(<KnowledgeDocCommandBubble />)
     expect(screen.getByText('生成知识文档')).toBeInTheDocument()
     expect(screen.getByText('命令')).toBeInTheDocument()
+  })
+})
+
+function makeContext(runs: KnowledgeDocRun[]) {
+  return {
+    runs,
+    run: runs[0] ?? null,
+    loading: false,
+    error: null,
+    stale: false,
+    editorDraft: null,
+    setEditorContent: vi.fn(),
+    start: vi.fn().mockResolvedValue(undefined),
+    reload: vi.fn().mockResolvedValue(undefined),
+    confirm: vi.fn().mockResolvedValue(undefined),
+    saveDraft: vi.fn().mockResolvedValue(undefined),
+    startOrOpen: vi.fn().mockResolvedValue(undefined),
+    openPanel: vi.fn(),
+  }
+}
+
+describe('selectAnchoredRuns', () => {
+  it('selects runs by anchor in chronological order', () => {
+    const runs = [
+      makeRun({ runId: 'r2', anchorMessageId: 'm1' }),
+      makeRun({ runId: 'r1', anchorMessageId: 'm1' }),
+    ]
+
+    expect(selectAnchoredRuns(runs, 'm1').map(run => run.runId)).toEqual([
+      'r1',
+      'r2',
+    ])
+    expect(selectAnchoredRuns(runs, 'm2')).toEqual([])
+  })
+})
+
+describe('KnowledgeDocExchangeSlot', () => {
+  it('renders only the runs anchored to the message', () => {
+    const runs = [makeRun({ anchorMessageId: 'm1' })]
+
+    const { container, rerender } = render(
+      <KnowledgeDocContext.Provider value={makeContext(runs)}>
+        <KnowledgeDocExchangeSlot messageId="m1" />
+      </KnowledgeDocContext.Provider>,
+    )
+
+    expect(screen.getByText('生成知识文档')).toBeInTheDocument()
+    expect(screen.getByText('知识文档')).toBeInTheDocument()
+
+    rerender(
+      <KnowledgeDocContext.Provider value={makeContext(runs)}>
+        <KnowledgeDocExchangeSlot messageId="m9" />
+      </KnowledgeDocContext.Provider>,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('renders two cards for the same anchor with the older one read-only', () => {
+    const runs = [
+      makeRun({
+        runId: 'r2',
+        status: 'running',
+        stage: 'outline',
+        outline: null,
+        anchorMessageId: 'm1',
+      }),
+      makeRun({
+        runId: 'r1',
+        status: 'success',
+        stage: 'saved',
+        anchorMessageId: 'm1',
+        result: {
+          filePath: '/data/knowledge-docs/a.md',
+          fileName: 'a.md',
+        },
+      }),
+    ]
+
+    render(
+      <KnowledgeDocContext.Provider value={makeContext(runs)}>
+        <KnowledgeDocExchangeSlot messageId="m1" />
+      </KnowledgeDocContext.Provider>,
+    )
+
+    const cards = screen.getAllByText('知识文档')
+    expect(cards).toHaveLength(2)
+    expect(cards[0].closest('[data-slot="knowledge-doc-exchange"]')).not.toBeNull()
+    expect(
+      screen.getAllByTestId('kd-pill').map(pill => pill.textContent),
+    ).toEqual(['已保存', '进行中'])
+    expect(
+      screen.queryByRole('button', { name: '确认并继续' }),
+    ).not.toBeInTheDocument()
   })
 })

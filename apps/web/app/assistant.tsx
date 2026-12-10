@@ -14,6 +14,8 @@ import {
   Thread,
   type ThreadComponents,
 } from '@/components/assistant-ui/elements/thread.aui'
+import { useOptionalKnowledgeDocContext } from '@/components/chat/knowledge-doc-context'
+import { KnowledgeDocExchangeSlot } from '@/components/chat/knowledge-doc-exchange'
 import {
   HistoryPagingProvider,
   type HistoryPage,
@@ -54,13 +56,17 @@ const ThreadWithContextUsage: FC<{
   // Keep this component type stable across runs: rebuilding it when `isRunning`
   // flips would remount the indicator and drop its open panel and in-flight
   // compaction state. The run subscription lives inside `ContextUsageSlot`.
+  const knowledgeDoc = useOptionalKnowledgeDocContext()
+  const hasKnowledgeDoc = knowledgeDoc !== null
+
   const components = useMemo<ThreadComponents>(
     () => ({
       ComposerContextUsage: () => (
         <ContextUsageSlot resourceId={resourceId} threadId={threadId} />
       ),
+      ...(hasKnowledgeDoc ? { ExchangeTail: KnowledgeDocExchangeSlot } : {}),
     }),
-    [resourceId, threadId],
+    [resourceId, threadId, hasKnowledgeDoc],
   )
 
   return (

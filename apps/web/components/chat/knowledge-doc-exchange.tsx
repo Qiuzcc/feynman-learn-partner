@@ -25,6 +25,7 @@ import {
   stageKey,
 } from '@/lib/knowledge-doc-steps'
 import { cn } from '@/lib/utils'
+import { useOptionalKnowledgeDocContext } from './knowledge-doc-context'
 
 export type KnowledgeDocExchangeProps = {
   run: KnowledgeDocRun
@@ -498,6 +499,52 @@ export function KnowledgeDocCommandBubble() {
           命令
         </span>
       </div>
+    </div>
+  )
+}
+
+export function selectAnchoredRuns(
+  runs: KnowledgeDocRun[],
+  messageId: string | null,
+): KnowledgeDocRun[] {
+  return runs
+    .filter(run => run.anchorMessageId === messageId)
+    .slice()
+    .reverse()
+}
+
+export function KnowledgeDocExchangeSlot({
+  messageId,
+}: {
+  messageId: string | null
+}) {
+  const knowledgeDoc = useOptionalKnowledgeDocContext()
+  if (!knowledgeDoc) return null
+
+  const anchored = selectAnchoredRuns(knowledgeDoc.runs, messageId)
+  if (anchored.length === 0) return null
+
+  const latestId = knowledgeDoc.runs[0]?.runId
+
+  return (
+    <div className={cn('px-2 pt-2', messageId === null && 'pb-4')}>
+      {anchored.map(run => {
+        const latest = run.runId === latestId
+        return (
+          <div key={run.runId} className="flex flex-col gap-2">
+            <KnowledgeDocCommandBubble />
+            <KnowledgeDocExchange
+              run={run}
+              latest={latest}
+              stale={latest && knowledgeDoc.stale}
+              editorDraft={knowledgeDoc.editorDraft}
+              onOpenPanel={knowledgeDoc.openPanel}
+              onConfirm={knowledgeDoc.confirm}
+              onRetry={knowledgeDoc.start}
+            />
+          </div>
+        )
+      })}
     </div>
   )
 }
