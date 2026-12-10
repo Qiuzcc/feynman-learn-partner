@@ -17,6 +17,7 @@
     "@assistant-ui/react": "^0.15.38",
     "@assistant-ui/react-streamdown": "^0.3.23",
     "@base-ui/react": "^1.9.0",
+    "@milkdown/crepe": "^7.24.0",
     "@streamdown/cjk": "^1.0.5",
     "@streamdown/code": "^2.0.1",
     "@streamdown/math": "^1.0.4",
