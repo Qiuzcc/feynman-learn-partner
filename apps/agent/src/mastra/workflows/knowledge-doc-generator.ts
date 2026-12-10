@@ -1,6 +1,7 @@
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 
+import { loadPrompt } from '../prompts/load-prompt'
 import type { DocSource } from './knowledge-doc-transcript'
 
 export type KnowledgeDocGenerator = {
@@ -15,12 +16,6 @@ export type KnowledgeDocGenerator = {
     outline: string
   }): Promise<string>
 }
-
-const INSTRUCTIONS = `You turn chat conversations into knowledge documents.
-Output pure markdown only, never wrap the whole answer in code fences.
-Write in the same language as the conversation.
-For outlines: the first line is an H1 article title, followed by H2 sections with bullet points.
-For documents: follow the given outline, stay faithful to the conversation and cited sources, keep source URLs, and never invent facts.`
 
 function formatSources(sources: DocSource[]): string {
   if (sources.length === 0) return '（无）'
@@ -37,7 +32,7 @@ export function createKnowledgeDocGenerator({
   const agent = new Agent({
     id: 'knowledge-doc-writer',
     name: 'Knowledge Doc Writer',
-    instructions: INSTRUCTIONS,
+    instructions: loadPrompt('knowledge-doc-generator'),
     model,
   })
 
