@@ -13,7 +13,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
@@ -58,6 +58,13 @@ const subscribe = () => () => {}
 const getClientResourceId = () => getOrCreateResourceId()
 const getServerResourceId = () => null
 
+const CHAT_PATH_PATTERN = /^\/chat\/(.+)$/
+
+/** `/chat/<id>` → `<id>`；其它路径返回 null。 */
+function parseChatThreadId(pathname: string): string | null {
+  return CHAT_PATH_PATTERN.exec(pathname)?.[1] ?? null
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -83,6 +90,7 @@ export function ConversationsProvider({
   settleTimeoutMs?: number
 }) {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const resourceId = useSyncExternalStore(
     subscribe,
     getClientResourceId,
@@ -181,27 +189,33 @@ export function ConversationsProvider({
       initialLoadRef.current ??
       (async () => {
         let available = await listConversations(resourceId)
-        const storedId = getSelectedThreadId()
-        let nextId =
-          storedId &&
-          available.some(conversation => conversation.id === storedId)
-            ? storedId
-            : (available[0]?.id ?? null)
-
-        if (!nextId) {
-          const created = await createConversation(resourceId)
-          available = [created]
-          nextId = created.id
+        if (available.length === 0) {
+          available = [await createConversation(resourceId)]
         }
+        setConversations(available)
 
-        const history = await getConversationMessages(resourceId, nextId, {
+        // 知识库 / 设置路由只需要侧边栏列表，不解析会话、不加载消息。
+        const urlId = parseChatThreadId(pathname)
+        if (urlId === null && pathname !== '/') return
+
+        const storedId = getSelectedThreadId()
+        const target =
+          (urlId === null
+            ? undefined
+            : available.find(conversation => conversation.id === urlId)) ??
+          (storedId === null
+            ? undefined
+            : available.find(conversation => conversation.id === storedId)) ??
+          available[0]
+        if (!target) throw new Error('No conversation is available')
+
+        const history = await getConversationMessages(resourceId, target.id, {
           limit: CONVERSATION_MESSAGES_PAGE_SIZE,
         })
-        setConversations(available)
         setPage(history)
-        setLoadedThreadId(nextId)
-        setSelectedThreadId(nextId)
-        navigate(`/chat/${nextId}`, { replace: true })
+        setLoadedThreadId(target.id)
+        setSelectedThreadId(target.id)
+        navigate(`/chat/${target.id}`, { replace: true })
       })()
 
     initialLoadRef.current = load
@@ -216,7 +230,7 @@ export function ConversationsProvider({
     return () => {
       active = false
     }
-  }, [navigate, resourceId])
+  }, [navigate, pathname, resourceId])
 
   const select = useCallback(
     (threadId: string) => {
@@ -242,6 +256,43 @@ export function ConversationsProvider({
       runTransition,
     ],
   )
+
+  // URL 表达"想看哪个会话"；与已就绪的会话不一致时补齐加载。
+  //
+  // 只在 pathname 真的变了才动：select 先写 loadedThreadId 再 navigate，navigate 延迟提交期间
+  // 会出现「内容已切到 B、URL 还是 A」的中间态，那不是用户意图，不能反向切回。
+  const lastPathnameRef = useRef(pathname)
+
+  useEffect(() => {
+    if (pathname === lastPathnameRef.current) return
+    if (loading || pending || !resourceId) return
+    lastPathnameRef.current = pathname
+
+    const urlId = parseChatThreadId(pathname)
+    if (urlId === null || urlId === loadedThreadId) return
+
+    if (!conversations.some(conversation => conversation.id === urlId)) {
+      if (loadedThreadId) {
+        navigate(`/chat/${loadedThreadId}`, { replace: true })
+      } else if (conversations[0]) {
+        select(conversations[0].id)
+      } else {
+        navigate('/', { replace: true })
+      }
+      return
+    }
+
+    select(urlId)
+  }, [
+    conversations,
+    loadedThreadId,
+    loading,
+    navigate,
+    pathname,
+    pending,
+    resourceId,
+    select,
+  ])
 
   const create = useCallback(() => {
     void runTransition(async () => {

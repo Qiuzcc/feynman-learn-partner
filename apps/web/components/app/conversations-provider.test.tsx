@@ -122,9 +122,9 @@ function Probe() {
   )
 }
 
-function renderProvider() {
+function renderProvider(initialEntry = '/') {
   return render(
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <ConversationsProvider>
         <Probe />
       </ConversationsProvider>
@@ -350,5 +350,55 @@ describe('ConversationsProvider', () => {
       expect(screen.getByTestId('titles')).toHaveTextContent('Late title'),
     )
     expect(screen.getByTestId('loaded')).toHaveTextContent('thread-b')
+  })
+
+  it('loads the thread named in the url', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+
+    renderProvider('/chat/thread-b')
+
+    await waitForLoaded('thread-b')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+  })
+
+  it('replaces an unknown thread id with the loaded one', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+
+    renderProvider('/chat/thread-zzz')
+
+    await waitForLoaded('thread-a')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
+    expect(screen.getByTestId('error')).toBeEmptyDOMElement()
+  })
+
+  it('does not load anything on the knowledge route', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+
+    renderProvider('/knowledge')
+
+    await waitFor(() =>
+      expect(screen.getByTestId('titles')).toHaveTextContent('Conversation A'),
+    )
+    expect(apiMocks.getConversationMessages).not.toHaveBeenCalled()
+    expect(screen.getByTestId('loaded')).toBeEmptyDOMElement()
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
+  })
+
+  it('does not reload when the url already matches', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+
+    const { rerender } = renderProvider('/chat/thread-a')
+    await waitForLoaded('thread-a')
+
+    rerender(
+      <MemoryRouter initialEntries={['/chat/thread-a']}>
+        <ConversationsProvider>
+          <Probe />
+        </ConversationsProvider>
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(1)
   })
 })
