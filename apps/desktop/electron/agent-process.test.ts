@@ -32,9 +32,11 @@ function fakeChild(): FakeChild {
 
 afterEach(async () => {
   await Promise.all(
-    servers.splice(0).map(
-      server => new Promise<void>(resolve => server.close(() => resolve())),
-    ),
+    servers
+      .splice(0)
+      .map(
+        server => new Promise<void>(resolve => server.close(() => resolve())),
+      ),
   )
   vi.useRealTimers()
 })
@@ -48,16 +50,17 @@ describe('waitForPort', () => {
 
   it('rejects when nothing listens in time', async () => {
     const port = await listenOnEphemeralPort()
-    await new Promise<void>(resolve =>
-      servers.pop()?.close(() => resolve()),
-    )
+    await new Promise<void>(resolve => servers.pop()?.close(() => resolve()))
 
     await expect(waitForPort(port, 200)).rejects.toThrow(/did not start/)
   })
 })
 
 describe('shouldReportExit', () => {
-  const handle = { child: fakeChild(), stop: async () => {} } as unknown as AgentChild
+  const handle = {
+    child: fakeChild(),
+    stop: async () => {},
+  } as unknown as AgentChild
 
   it('reports a crash of the current agent', () => {
     expect(shouldReportExit({ quitting: false, current: handle, handle })).toBe(

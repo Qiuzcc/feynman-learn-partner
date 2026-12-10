@@ -5,7 +5,9 @@ declare global {
 }
 
 const injected =
-  typeof window !== 'undefined' ? window.__DESKTOP_CONFIG__?.mastraUrl : undefined
+  typeof window !== 'undefined'
+    ? window.__DESKTOP_CONFIG__?.mastraUrl
+    : undefined
 
 export const MASTRA_URL =
   injected !== undefined && injected.trim() !== ''

@@ -24,8 +24,7 @@ const PORT_SPAN = 100
 const AGENT_START_TIMEOUT_MS = 10_000
 
 const DEV_RENDERER_URL = process.env.DESKTOP_RENDERER_URL
-const DEV_MASTRA_URL =
-  process.env.DESKTOP_MASTRA_URL ?? 'http://localhost:4111'
+const DEV_MASTRA_URL = process.env.DESKTOP_MASTRA_URL ?? 'http://localhost:4111'
 
 const isDev = DEV_RENDERER_URL !== undefined && DEV_RENDERER_URL !== ''
 
@@ -120,7 +119,10 @@ async function restartAgent(): Promise<void> {
     }
     mainWindow?.webContents.reload()
   } catch (error) {
-    dialog.showErrorBox('Agent 重启失败', error instanceof Error ? error.message : String(error))
+    dialog.showErrorBox(
+      'Agent 重启失败',
+      error instanceof Error ? error.message : String(error),
+    )
   }
 }
 

@@ -15,9 +15,7 @@ describe('config', () => {
     vi.stubGlobal('__DESKTOP_CONFIG__', { mastraUrl: 'http://127.0.0.1:14111' })
     const { MASTRA_URL, CHAT_ENDPOINT } = await loadConfig()
     expect(MASTRA_URL).toBe('http://127.0.0.1:14111')
-    expect(CHAT_ENDPOINT).toBe(
-      'http://127.0.0.1:14111/chat/personalAssistant',
-    )
+    expect(CHAT_ENDPOINT).toBe('http://127.0.0.1:14111/chat/personalAssistant')
   })
 
   it('falls back to NEXT_PUBLIC_MASTRA_URL when nothing is injected', async () => {

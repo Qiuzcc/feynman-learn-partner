@@ -10,12 +10,13 @@ function canListen(port: number): Promise<boolean> {
   })
 }
 
-export async function pickPort(preferred: number, span: number): Promise<number> {
+export async function pickPort(
+  preferred: number,
+  span: number,
+): Promise<number> {
   for (let offset = 0; offset < span; offset += 1) {
     const candidate = preferred + offset
     if (await canListen(candidate)) return candidate
   }
-  throw new Error(
-    `No free port in range ${preferred}-${preferred + span - 1}`,
-  )
+  throw new Error(`No free port in range ${preferred}-${preferred + span - 1}`)
 }

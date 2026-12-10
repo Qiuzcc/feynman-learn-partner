@@ -75,7 +75,9 @@ export type BuildAgentEnvInput = {
   env: NodeJS.ProcessEnv
 }
 
-export function buildAgentEnv(input: BuildAgentEnvInput): Record<string, string> {
+export function buildAgentEnv(
+  input: BuildAgentEnvInput,
+): Record<string, string> {
   const env: Record<string, string> = {
     PORT: String(input.port),
     CORS_ORIGINS: input.corsOrigins,
