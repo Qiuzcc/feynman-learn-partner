@@ -2,6 +2,11 @@ packages:
   - apps/*
 
 allowBuilds:
+  electron: true
+  electron-winstaller: false
   esbuild: true
   sharp: false
   unrs-resolver: false
+
+minimumReleaseAgeExclude:
+  - electron@45.7.0

@@ -1,0 +1,21 @@
+{
+  "name": "desktop",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build:main": "node scripts/build-main.mjs",
+    "dev": "node scripts/build-main.mjs && DESKTOP_RENDERER_URL=http://localhost:3000 DESKTOP_MASTRA_URL=http://localhost:4111 electron .",
+    "package": "node scripts/package-resources.mjs && node scripts/build-main.mjs && electron-builder --mac",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

@@ -5,6 +5,9 @@ node_modules/
 .mastra/
 dist/
 coverage/
+apps/web/out/
+apps/desktop/resources/
+apps/desktop/release/
 .env
 .env.*
 !.env.example
