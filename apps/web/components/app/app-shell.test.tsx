@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssistantProps } from '@/app/assistant'
 import type { Conversation } from '@/lib/api'
@@ -731,5 +731,98 @@ describe('AppShell routing', () => {
 
     await user.click(screen.getByRole('button', { name: '设置' }))
     expect(screen.getByRole('button', { name: /会话栏/ })).toBeInTheDocument()
+  })
+})
+
+// jsdom 没有布局：Group 量到 0 宽会推迟一切布局提交（collapse/expand 都不生效）。
+// 这里用可手动触发的 ResizeObserver + 给 Group 元素一个真实矩形，让库按真实尺寸跑。
+describe('AppShell sidebar collapse persistence', () => {
+  const nativeResizeObserver = globalThis.ResizeObserver
+  const observers: Array<{ trigger: () => void }> = []
+
+  beforeEach(() => {
+    observers.length = 0
+    class SizedResizeObserver implements ResizeObserver {
+      private targets = new Set<Element>()
+      constructor(private callback: ResizeObserverCallback) {
+        observers.push({ trigger: () => this.fire() })
+      }
+      observe(target: Element) {
+        this.targets.add(target)
+      }
+      unobserve(target: Element) {
+        this.targets.delete(target)
+      }
+      disconnect() {
+        this.targets.clear()
+      }
+      private fire() {
+        if (this.targets.size === 0) return
+        const entries = [...this.targets].map(target => {
+          const rect = target.getBoundingClientRect()
+          return {
+            target,
+            contentRect: rect,
+            borderBoxSize: [{ inlineSize: rect.width, blockSize: rect.height }],
+            contentBoxSize: [
+              { inlineSize: rect.width, blockSize: rect.height },
+            ],
+            devicePixelContentBoxSize: [],
+          }
+        }) as ResizeObserverEntry[]
+        this.callback(entries, this)
+      }
+    }
+    globalThis.ResizeObserver = SizedResizeObserver
+  })
+
+  afterEach(() => {
+    globalThis.ResizeObserver = nativeResizeObserver
+  })
+
+  // 按 panel 当前的 flex 样式（flexGrow 即布局百分比）分配宽度，再触发 RO，
+  // 模拟真实浏览器里「布局提交 → 尺寸变化 → ResizeObserver 回调」的链路。
+  function sizeGroups() {
+    for (const group of document.querySelectorAll('[data-group]')) {
+      group.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800)
+    }
+    const panels = [...document.querySelectorAll<HTMLElement>('[data-panel]')]
+    const weights = panels.map(panel => {
+      const grow = Number.parseFloat(panel.style.flexGrow)
+      if (Number.isFinite(grow)) return grow
+      const basis = Number.parseFloat(panel.style.flexBasis)
+      return Number.isFinite(basis) ? basis : 1
+    })
+    const total = weights.reduce((sum, weight) => sum + weight, 0)
+    panels.forEach((panel, index) => {
+      const width = total > 0 ? Math.round((weights[index] / total) * 1000) : 0
+      panel.getBoundingClientRect = () => new DOMRect(0, 0, width, 800)
+      Object.defineProperty(panel, 'offsetWidth', {
+        value: width,
+        configurable: true,
+      })
+    })
+    for (const observer of observers) observer.trigger()
+  }
+
+  it('keeps the sidebar collapsed across a remount', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    const first = renderShell()
+    sizeGroups()
+    await waitForThread('thread-a')
+
+    // fireEvent：jsdom 里零尺寸分隔条会命中 userEvent 的 pointerdown 并启动拖拽。
+    fireEvent.click(screen.getByRole('button', { name: '收起会话栏' }))
+    sizeGroups()
+    await screen.findByRole('button', { name: '展开会话栏' })
+
+    first.unmount()
+    renderShell()
+    sizeGroups()
+    await waitForThread('thread-a')
+
+    expect(
+      screen.getByRole('button', { name: '展开会话栏' }),
+    ).toBeInTheDocument()
   })
 })

@@ -1,11 +1,13 @@
 'use client'
 
-import { useCallback, useState, useSyncExternalStore } from 'react'
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Group,
   Panel,
   useDefaultLayout,
   usePanelRef,
+  type Layout,
+  type LayoutChangedMeta,
   type PanelSize,
 } from 'react-resizable-panels'
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
@@ -84,6 +86,7 @@ function ShellLayout({ AssistantComponent }: AppShellProps) {
   } = useConversations()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const sidebarPanelRef = usePanelRef()
+  const toggleIntentRef = useRef(false)
 
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
     id: SHELL_LAYOUT_ID,
@@ -97,16 +100,30 @@ function ShellLayout({ AssistantComponent }: AppShellProps) {
   }, [])
 
   const handleToggleSidebar = useCallback(() => {
+    // 按钮点击也是用户交互，但库无法归因 imperative API 的意图，这里先标记。
+    toggleIntentRef.current = true
     if (sidebarCollapsed) sidebarPanelRef.current?.expand()
     else sidebarPanelRef.current?.collapse()
   }, [sidebarCollapsed, sidebarPanelRef])
+
+  const handleLayoutChanged = useCallback(
+    (layout: Layout, meta: LayoutChangedMeta) => {
+      if (toggleIntentRef.current) {
+        toggleIntentRef.current = false
+        onLayoutChanged(layout, { ...meta, isUserInteraction: true })
+        return
+      }
+      onLayoutChanged(layout, meta)
+    },
+    [onLayoutChanged],
+  )
 
   return (
     <div className="relative h-dvh min-w-0">
       <Group
         orientation="horizontal"
         defaultLayout={defaultLayout}
-        onLayoutChanged={onLayoutChanged}
+        onLayoutChanged={handleLayoutChanged}
         className="h-full"
       >
         <Panel
