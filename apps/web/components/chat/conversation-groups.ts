@@ -30,11 +30,7 @@ export function groupConversations(
   conversations: Conversation[],
   now: Date,
 ): ConversationGroup[] {
-  const todayStart = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-  )
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const yesterdayStart = new Date(todayStart)
   yesterdayStart.setDate(yesterdayStart.getDate() - 1)
 
