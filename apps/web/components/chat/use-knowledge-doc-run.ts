@@ -80,6 +80,15 @@ export function useKnowledgeDocRun({
 
   useEffect(() => {
     identityRef.current = { resourceId, threadId }
+    if (!threadId) {
+      setState(current => ({
+        ...current,
+        runs: [],
+        loading: false,
+        error: null,
+      }))
+      return
+    }
     let active = true
 
     const apply = (update: (current: RunState) => RunState) => {

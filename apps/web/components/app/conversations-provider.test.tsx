@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Conversation } from '@/lib/api'
 import {
   ConversationsProvider,
+  DRAFT_THREAD_ID,
   useConversations,
 } from './conversations-provider'
 
@@ -85,11 +86,26 @@ function Probe() {
       <output data-testid="loaded">{conversations.loadedThreadId ?? ''}</output>
       <output data-testid="error">{conversations.error ?? ''}</output>
       <output data-testid="pending">{String(conversations.pending)}</output>
+      <output data-testid="draft-thread" />
       <output data-testid="titles">
         {conversations.conversations.map(item => item.title).join('|')}
       </output>
       <button type="button" onClick={() => navigate('/chat/thread-b')}>
         external-b
+      </button>
+      <button type="button" onClick={() => navigate('/chat/new')}>
+        external-draft
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          void conversations.ensureDraftThread().then(id => {
+            const output = screen.getByTestId('draft-thread')
+            output.textContent = id
+          })
+        }
+      >
+        ensure-draft
       </button>
       <button type="button" onClick={() => conversations.create()}>
         create
@@ -188,12 +204,55 @@ describe('ConversationsProvider', () => {
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
   })
 
-  it('creates a conversation when the list is empty', async () => {
+  it('opens a draft without creating a conversation when the list is empty', async () => {
     renderProvider()
 
+    await waitForLoaded(DRAFT_THREAD_ID)
+    expect(apiMocks.createConversation).not.toHaveBeenCalled()
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/new')
+  })
+
+  it('creates a formal conversation only once when the draft sends', async () => {
+    const user = userEvent.setup()
+    renderProvider()
+    await waitForLoaded(DRAFT_THREAD_ID)
+
+    await user.click(screen.getByRole('button', { name: 'ensure-draft' }))
+    await user.click(screen.getByRole('button', { name: 'ensure-draft' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('draft-thread')).toHaveTextContent('thread-b'),
+    )
     await waitForLoaded('thread-b')
     expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+  })
+
+  it('keeps new chat idempotent across repeated clicks', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    renderProvider()
+    await waitForLoaded('thread-a')
+
+    await user.click(screen.getByRole('button', { name: 'create' }))
+    await user.click(screen.getByRole('button', { name: 'create' }))
+
+    await waitForLoaded(DRAFT_THREAD_ID)
+    expect(apiMocks.createConversation).not.toHaveBeenCalled()
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/new')
+  })
+
+  it('opens the draft when navigating back to its url', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    renderProvider()
+    await waitForLoaded('thread-a')
+
+    await user.click(screen.getByRole('button', { name: 'external-draft' }))
+
+    await waitForLoaded(DRAFT_THREAD_ID)
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/new')
+    expect(apiMocks.createConversation).not.toHaveBeenCalled()
   })
 
   it('stops and settles before selecting another conversation', async () => {
@@ -275,7 +334,7 @@ describe('ConversationsProvider', () => {
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
   })
 
-  it('creates a replacement when the last conversation is deleted', async () => {
+  it('opens a draft when the last conversation is deleted', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations
       .mockResolvedValueOnce([conversationA])
@@ -284,13 +343,37 @@ describe('ConversationsProvider', () => {
     renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'remove-a' }))
-    await waitForLoaded('thread-b')
+    await waitForLoaded(DRAFT_THREAD_ID)
 
     expect(apiMocks.deleteConversation).toHaveBeenCalledWith(
       expect.any(String),
       'thread-a',
     )
-    expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
+    expect(apiMocks.createConversation).not.toHaveBeenCalled()
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/new')
+  })
+
+  it('keeps the draft open when another conversation is deleted', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations
+      .mockResolvedValueOnce([conversationA, conversationB])
+      .mockResolvedValueOnce([conversationB])
+    renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'create' }))
+    await waitForLoaded(DRAFT_THREAD_ID)
+    await waitFor(() =>
+      expect(screen.getByTestId('pending')).toHaveTextContent('false'),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'remove-a' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('titles')).toHaveTextContent('Conversation B'),
+    )
+    expect(screen.getByTestId('loaded')).toHaveTextContent(DRAFT_THREAD_ID)
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/new')
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(1)
   })
 
   it('renames without stopping generation', async () => {

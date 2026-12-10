@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
 import {
@@ -13,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssistantProps } from '@/app/assistant'
 import type { Conversation } from '@/lib/api'
-import { useKnowledgeDocContext } from '@/components/chat/knowledge-doc-context'
+import { useOptionalKnowledgeDocContext } from '@/components/chat/knowledge-doc-context'
 import { AppShellContent } from './app-shell'
 
 const apiMocks = vi.hoisted(() => ({
@@ -74,6 +75,12 @@ const conversationB: Conversation = {
   updatedAt: '2026-01-02T00:00:00.000Z',
 }
 
+const conversationC: Conversation = {
+  ...conversationA,
+  id: 'thread-c',
+  title: 'Conversation C',
+}
+
 function message(id: string, text: string): UIMessage {
   return { id, role: 'user', parts: [{ type: 'text', text }] }
 }
@@ -121,7 +128,9 @@ function createStuckRuntime(): AssistantRuntime {
 
 function FakeAssistant(props: AssistantProps) {
   capturedProps.set(props.threadId, props)
-  const { openPanel } = useKnowledgeDocContext()
+  const knowledgeDoc = useOptionalKnowledgeDocContext()
+  const openPanel = knowledgeDoc?.threadId ? knowledgeDoc.openPanel : undefined
+  const [createdThreadId, setCreatedThreadId] = useState('')
   const text = props.initialMessages
     .flatMap(item => item.parts)
     .map(part => (part.type === 'text' ? part.text : ''))
@@ -134,9 +143,18 @@ function FakeAssistant(props: AssistantProps) {
       data-has-earlier={String(props.initialPage.hasMore)}
     >
       <output data-testid="initial-messages">{text}</output>
-      <button type="button" onClick={openPanel}>
-        Open knowledge doc
+      <output data-testid="created-thread">{createdThreadId}</output>
+      <button
+        type="button"
+        onClick={() => void props.beforeSend?.().then(setCreatedThreadId)}
+      >
+        Send first message
       </button>
+      {openPanel ? (
+        <button type="button" onClick={openPanel}>
+          Open knowledge doc
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={() => props.onRuntimeReady?.(activeRuntime)}
@@ -157,18 +175,21 @@ function FakeAssistant(props: AssistantProps) {
         type="button"
         onClick={() => {
           const messages = [message('user-message', 'First question')]
-          props.onFinish?.({
-            message: {
-              id: 'assistant-message',
-              role: 'assistant',
-              parts: [{ type: 'text', text: 'Answer' }],
-            },
-            messages,
-            isAbort: false,
-            isDisconnect: false,
-            isError: false,
-            finishReason: 'stop',
-          } as Parameters<NonNullable<AssistantProps['onFinish']>>[0])
+          props.onFinish?.(
+            {
+              message: {
+                id: 'assistant-message',
+                role: 'assistant',
+                parts: [{ type: 'text', text: 'Answer' }],
+              },
+              messages,
+              isAbort: false,
+              isDisconnect: false,
+              isError: false,
+              finishReason: 'stop',
+            } as Parameters<NonNullable<AssistantProps['onFinish']>>[0],
+            props.threadId,
+          )
         }}
       >
         Finish response
@@ -272,33 +293,76 @@ describe('AppShell', () => {
     )
   })
 
-  it('creates and selects a conversation when none exists', async () => {
-    apiMocks.createConversation.mockResolvedValue(conversationB)
-
+  it('opens a draft when none exists', async () => {
     renderShell()
 
+    await waitForThread('new')
+    expect(apiMocks.createConversation).not.toHaveBeenCalled()
+    expect(
+      window.localStorage.getItem('mastra-demo.selected-thread-id'),
+    ).toBeNull()
+  })
+
+  it('creates the formal conversation on the first draft send', async () => {
+    const user = userEvent.setup()
+    renderShell()
+    await waitForThread('new')
+
+    await user.click(screen.getByRole('button', { name: 'Send first message' }))
+
+    expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
+    await waitFor(() =>
+      expect(screen.getByTestId('created-thread')).toHaveTextContent(
+        'thread-b',
+      ),
+    )
     await waitForThread('thread-b')
     expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
-    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
-      'thread-b',
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+
+    await user.click(screen.getByRole('button', { name: 'Finish response' }))
+    await waitFor(() =>
+      expect(apiMocks.ensureAutoTitle).toHaveBeenCalledWith(
+        expect.any(String),
+        'thread-b',
+        'First question',
+      ),
     )
   })
 
-  it('stops and settles generation before creating a conversation', async () => {
+  it('remounts the assistant when switching away from a promoted draft', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])
-    apiMocks.createConversation.mockImplementation(async () => {
-      runtimeOrder.push('create')
-      return conversationB
-    })
+    apiMocks.createConversation.mockResolvedValue(conversationC)
+    renderShell()
+    await waitForThread('thread-a')
+
+    await user.click(screen.getByRole('button', { name: '新建会话' }))
+    await waitForThread('new')
+    await user.click(screen.getByRole('button', { name: 'Send first message' }))
+    await waitForThread('thread-c')
+    expect(screen.getByTestId('created-thread')).toHaveTextContent('thread-c')
+
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation A' }),
+    )
+    await waitForThread('thread-a')
+
+    expect(screen.getByTestId('created-thread')).toBeEmptyDOMElement()
+  })
+
+  it('stops and settles generation before opening a draft', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
 
     renderShell()
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
     await user.click(screen.getByRole('button', { name: '新建会话' }))
-    await waitForThread('thread-b')
+    await waitForThread('new')
 
-    expect(runtimeOrder).toEqual(['cancel', 'settled', 'create'])
+    expect(runtimeOrder).toEqual(['cancel', 'settled'])
+    expect(apiMocks.createConversation).not.toHaveBeenCalled()
   })
 
   it('bounds stop-and-settle when a runtime never finishes', async () => {
@@ -319,9 +383,9 @@ describe('AppShell', () => {
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
     await user.click(screen.getByRole('button', { name: '新建会话' }))
-    await waitForThread('thread-b')
+    await waitForThread('new')
 
-    expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
+    expect(apiMocks.createConversation).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Generation did not stop in time',
     )
@@ -392,18 +456,21 @@ describe('AppShell', () => {
     )
     await waitForThread('thread-b')
 
-    previousFinish?.({
-      message: {
-        id: 'late-assistant',
-        role: 'assistant',
-        parts: [{ type: 'text', text: 'Late answer' }],
-      },
-      messages: [message('late-user', 'Late question')],
-      isAbort: false,
-      isDisconnect: false,
-      isError: false,
-      finishReason: 'stop',
-    } as Parameters<NonNullable<AssistantProps['onFinish']>>[0])
+    previousFinish?.(
+      {
+        message: {
+          id: 'late-assistant',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'Late answer' }],
+        },
+        messages: [message('late-user', 'Late question')],
+        isAbort: false,
+        isDisconnect: false,
+        isError: false,
+        finishReason: 'stop',
+      } as Parameters<NonNullable<AssistantProps['onFinish']>>[0],
+      'thread-a',
+    )
 
     await waitFor(() =>
       expect(
@@ -458,7 +525,7 @@ describe('AppShell', () => {
     )
   })
 
-  it('creates a replacement when the last conversation is deleted', async () => {
+  it('opens a draft when the last conversation is deleted', async () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     apiMocks.listConversations
@@ -471,13 +538,13 @@ describe('AppShell', () => {
     await user.click(
       screen.getByRole('button', { name: '删除 Conversation A' }),
     )
-    await waitForThread('thread-b')
+    await waitForThread('new')
 
     expect(apiMocks.deleteConversation).toHaveBeenCalledWith(
       expect.any(String),
       'thread-a',
     )
-    expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
+    expect(apiMocks.createConversation).not.toHaveBeenCalled()
   })
 
   it('renames without stopping the active conversation', async () => {

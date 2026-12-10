@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { UIMessage } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KnowledgeDocProvider } from '@/components/chat/knowledge-doc-context'
@@ -89,17 +90,20 @@ beforeEach(() => {
   )
 })
 
-function renderAssistant() {
+function renderAssistant(
+  initialMessages: UIMessage[] = [],
+  threadId: string | null = 'thread-a',
+) {
   return render(
     <KnowledgeDocProvider
       resourceId="resource-a"
-      threadId="thread-a"
+      threadId={threadId}
       onOpenPanel={vi.fn()}
     >
       <Assistant
         resourceId="resource-a"
-        threadId="thread-a"
-        initialMessages={[]}
+        threadId={threadId ?? 'new'}
+        initialMessages={initialMessages}
         initialPage={{ hasMore: false, nextCursor: null }}
       />
     </KnowledgeDocProvider>,
@@ -107,15 +111,48 @@ function renderAssistant() {
 }
 
 describe('Assistant slash command', () => {
-  it('executes the knowledge doc command and clears the trigger text', async () => {
+  it('shows a disabled command in a draft without loading knowledge doc runs', async () => {
+    const user = userEvent.setup()
+    renderAssistant([], null)
+
+    const input = screen.getByLabelText('Message input')
+    await user.type(input, '/')
+
+    const item = (await screen.findByText('生成知识文档')).closest('button')
+    expect(item).toBeDisabled()
+    await user.click(item!)
+    expect(kdMocks.listKnowledgeDocRuns).not.toHaveBeenCalled()
+    expect(kdMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
+    expect(input).toHaveValue('/')
+  })
+
+  it('disables the knowledge doc command when message history is empty', async () => {
     const user = userEvent.setup()
     renderAssistant()
 
     const input = screen.getByLabelText('Message input')
     await user.type(input, '/')
 
-    const item = await screen.findByText('生成知识文档')
-    await user.click(item)
+    const item = (await screen.findByText('生成知识文档')).closest('button')
+    expect(item).toBeDisabled()
+    await user.click(item!)
+
+    expect(kdMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
+    expect(input).toHaveValue('/')
+  })
+
+  it('executes the knowledge doc command and clears the trigger text', async () => {
+    const user = userEvent.setup()
+    renderAssistant([
+      { id: 'user-1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
+    ])
+
+    const input = screen.getByLabelText('Message input')
+    await user.type(input, '/')
+
+    const item = (await screen.findByText('生成知识文档')).closest('button')
+    expect(item).toBeEnabled()
+    await user.click(item!)
 
     expect(kdMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
       'resource-a',

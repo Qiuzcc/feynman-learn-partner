@@ -2,6 +2,7 @@
 
 import {
   ComposerPrimitive,
+  useAuiState,
   type TriggerAdapter,
   type TriggerItem,
 } from '@assistant-ui/react'
@@ -34,6 +35,8 @@ const knowledgeDocSlashAdapter: TriggerAdapter = {
 export const KnowledgeDocSlashCommand: FC<{ onExecute: () => void }> = ({
   onExecute,
 }) => {
+  const disabled = useAuiState(state => state.thread.messages.length === 0)
+
   return (
     <ComposerPrimitive.TriggerPopover
       char="/"
@@ -41,7 +44,9 @@ export const KnowledgeDocSlashCommand: FC<{ onExecute: () => void }> = ({
       className="aui-composer-command-popover bg-popover text-popover-foreground absolute bottom-full left-0 z-30 mb-2 w-72 rounded-md border p-1 shadow-md"
     >
       <ComposerPrimitive.TriggerPopover.Action
-        onExecute={onExecute}
+        onExecute={() => {
+          if (!disabled) onExecute()
+        }}
         removeOnExecute
       />
       <ComposerPrimitive.TriggerPopoverItems>
@@ -51,7 +56,8 @@ export const KnowledgeDocSlashCommand: FC<{ onExecute: () => void }> = ({
               key={item.id}
               item={item}
               index={index}
-              className="aui-composer-command-item hover:bg-accent data-[highlighted]:bg-accent flex w-full flex-col items-start gap-0.5 rounded-sm px-2 py-1.5 text-start text-sm outline-none"
+              disabled={disabled}
+              className="aui-composer-command-item hover:bg-accent data-[highlighted]:bg-accent flex w-full flex-col items-start gap-0.5 rounded-sm px-2 py-1.5 text-start text-sm outline-none disabled:pointer-events-none disabled:opacity-50"
             >
               <span className="font-medium">{item.label}</span>
               {item.description ? (

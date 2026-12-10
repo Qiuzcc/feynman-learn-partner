@@ -31,8 +31,14 @@ async function send(
   resourceId: string,
   threadId: string,
   fetchImpl: typeof fetch,
+  beforeSend?: () => Promise<string>,
 ) {
-  const transport = createChatTransport({ resourceId, threadId, fetchImpl })
+  const transport = createChatTransport({
+    resourceId,
+    threadId,
+    fetchImpl,
+    beforeSend,
+  })
   await transport.sendMessages({
     chatId: threadId,
     messages,
@@ -48,6 +54,55 @@ afterEach(() => {
 })
 
 describe('chat transport', () => {
+  it('creates the thread before sending and uses the created memory id', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(emptyStreamResponse())
+    const beforeSend = vi.fn(async () => 'thread-created')
+
+    await send('resource-a', 'new', fetchImpl, beforeSend)
+
+    expect(beforeSend).toHaveBeenCalledTimes(1)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    expect(
+      JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)).memory,
+    ).toEqual({
+      resource: 'resource-a',
+      thread: 'thread-created',
+    })
+  })
+
+  it('creates the draft thread only for the first send', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(emptyStreamResponse())
+    const beforeSend = vi.fn(async () => 'thread-created')
+    const transport = createChatTransport({
+      resourceId: 'resource-a',
+      threadId: 'new',
+      fetchImpl,
+      beforeSend,
+    })
+    const request = {
+      chatId: 'new',
+      messages,
+      messageId: undefined,
+      trigger: 'submit-message' as const,
+      abortSignal: new AbortController().signal,
+    }
+
+    await transport.sendMessages(request)
+    await transport.sendMessages(request)
+
+    expect(beforeSend).toHaveBeenCalledTimes(1)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    for (const [, init] of fetchImpl.mock.calls) {
+      expect(JSON.parse(String(init?.body)).memory.thread).toBe(
+        'thread-created',
+      )
+    }
+  })
+
   it('posts only the newest message and current memory IDs to Mastra', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

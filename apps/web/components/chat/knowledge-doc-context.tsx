@@ -40,7 +40,7 @@ const DRAFT_DEBOUNCE_MS = 800
 
 type KnowledgeDocProviderProps = {
   resourceId: string
-  threadId: string
+  threadId: string | null
   onOpenPanel: () => void
   children: ReactNode
 }
@@ -62,7 +62,7 @@ export function KnowledgeDocProvider({
     resume,
     saveDraft,
     reveal,
-  } = useKnowledgeDocRun({ resourceId, threadId })
+  } = useKnowledgeDocRun({ resourceId, threadId: threadId ?? '' })
 
   const [editorDraft, setEditorDraft] = useState<{
     key: string
@@ -105,8 +105,7 @@ export function KnowledgeDocProvider({
     const content =
       editorDraft?.key === key
         ? editorDraft.content
-        : (run.draft ??
-          (run.stage === 'outline' ? run.outline : run.document))
+        : (run.draft ?? (run.stage === 'outline' ? run.outline : run.document))
     if (!content) return
 
     await saveDraft(content)
@@ -120,6 +119,7 @@ export function KnowledgeDocProvider({
   }, [onOpenPanel])
 
   const startOrOpen = useCallback(async () => {
+    if (!threadId) return
     const latestRuns = await reloadRuns()
     if (latestRuns === null) {
       // 列表刷新失败：保留错误并打开面板，不能盲目启动新 run。
@@ -132,11 +132,11 @@ export function KnowledgeDocProvider({
       (latest.status === 'running' || latest.status === 'suspended')
     if (!active) await start()
     onOpenPanel()
-  }, [reloadRuns, start, onOpenPanel])
+  }, [reloadRuns, start, onOpenPanel, threadId])
 
   const value = useMemo<KnowledgeDocContextValue>(
     () => ({
-      threadId,
+      threadId: threadId ?? '',
       runs,
       run,
       loading,
