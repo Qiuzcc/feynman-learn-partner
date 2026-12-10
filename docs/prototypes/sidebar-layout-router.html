@@ -516,13 +516,53 @@
         color: var(--foreground);
       }
 
-      /* ---------- 中栏（路由区域） ---------- */
-      .middle {
+      /* ---------- 右侧区域：整块就是一个路由出口 ---------- */
+      .main-region {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        background: var(--background);
+      }
+      .route {
+        display: none;
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+      }
+      .route[data-active='true'] {
+        display: flex;
+      }
+
+      /* 对话路由内部：对话 + 知识文档 两列 */
+      .chat-split {
+        flex: 1;
+        display: flex;
+        min-width: 0;
+        min-height: 0;
+      }
+      .chat-col {
         flex: 1;
         min-width: 0;
         display: flex;
         flex-direction: column;
-        background: var(--background);
+      }
+      .splitter {
+        flex: none;
+        width: 1px;
+        background: var(--border);
+      }
+      .doc-col {
+        width: 340px;
+        flex: 0 0 340px;
+        border-left: 1px solid var(--border);
+        background: var(--sidebar);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .doc-col[data-collapsed='true'] {
+        display: none;
       }
       .chat-header {
         height: 48px;
@@ -562,15 +602,7 @@
         min-height: 0;
         position: relative;
         overflow: hidden;
-      }
-      .route {
-        display: none;
-        height: 100%;
-        min-height: 0;
-      }
-      .route[data-active='true'] {
         display: flex;
-        flex-direction: column;
       }
 
       /* 对话路由内容 */
@@ -713,20 +745,8 @@
         color: var(--muted-foreground);
       }
 
-      /* ---------- 右侧边栏（路由区域） ---------- */
-      .right {
-        width: 340px;
-        flex: 0 0 340px;
-        border-left: 1px solid var(--border);
-        background: var(--sidebar);
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-      }
-      .right[data-hidden='true'] {
-        display: none;
-      }
-      .right-head {
+      /* ---------- 知识文档列（仅对话路由内部） ---------- */
+      .doc-head {
         height: 48px;
         flex: none;
         display: flex;
@@ -735,13 +755,13 @@
         padding: 0 8px 0 14px;
         border-bottom: 1px solid var(--border);
       }
-      .right-head .name {
+      .doc-head .name {
         flex: 1;
         font-size: 12px;
         font-weight: 500;
         letter-spacing: 0.02em;
       }
-      .right-body {
+      .doc-body {
         flex: 1;
         min-height: 0;
         overflow-y: auto;
@@ -959,107 +979,134 @@
           </div>
         </aside>
 
-        <!-- ============ 中栏：路由出口 ============ -->
-        <section class="middle zone zone-router" data-zone="路由区域 · 中栏">
-          <header class="chat-header">
-            <button class="icon-btn" title="折叠侧边栏" aria-label="折叠侧边栏">
-              <svg class="i"><use href="#i-panel-left" /></svg>
-            </button>
-            <div class="title-stack">
-              <span class="title" id="routeTitle">新会话</span>
-              <span class="sub">内容由大模型生成，请注意甄别</span>
-            </div>
-            <button class="icon-btn" id="docToggle" title="知识文档" aria-label="知识文档">
-              <svg class="i"><use href="#i-panel-right" /></svg>
-            </button>
-          </header>
+        <!-- ============ 右侧区域：整块即路由出口 ============ -->
+        <section
+          class="main-region zone zone-router"
+          data-zone="路由区域 · 整块右侧"
+        >
+          <!-- 对话路由：内部再分「对话 + 知识文档」两列 -->
+          <div class="route" data-route="chat" data-active="true">
+            <div class="chat-split">
+              <div class="chat-col">
+                <header class="chat-header">
+                  <button
+                    class="icon-btn"
+                    title="折叠侧边栏"
+                    aria-label="折叠侧边栏"
+                  >
+                    <svg class="i"><use href="#i-panel-left" /></svg>
+                  </button>
+                  <div class="title-stack">
+                    <span class="title" id="routeTitle">新会话</span>
+                    <span class="sub">内容由大模型生成，请注意甄别</span>
+                  </div>
+                  <button
+                    class="icon-btn"
+                    id="docToggle"
+                    title="知识文档"
+                    aria-label="知识文档"
+                  >
+                    <svg class="i"><use href="#i-panel-right" /></svg>
+                  </button>
+                </header>
 
-          <div class="middle-body">
-            <div class="route" data-route="chat" data-active="true">
-              <div class="messages">
-                <div class="msg user">能不能用最简单的话讲清楚，费曼学习法到底在解决什么问题？</div>
-                <div class="msg ai">
-                  <span class="who">费曼学习搭档</span>
-                  <p>
-                    一句话：它解决的是“以为自己懂了”的错觉。你合上书写不出来的部分，就是真正没懂的部分。
-                  </p>
-                  <p>
-                    具体做法是四步：选一个概念 → 用大白话讲给外行 → 卡住的地方回去补 → 再简化一遍。
-                    卡壳的位置就是知识漏洞的坐标，这比反复阅读有效得多。
-                  </p>
-                  <span class="ref">
-                    <svg class="i"><use href="#i-file" /></svg>
-                    已生成知识文档 · 费曼学习法
-                  </span>
+                <div class="messages">
+                  <div class="msg user">
+                    能不能用最简单的话讲清楚，费曼学习法到底在解决什么问题？
+                  </div>
+                  <div class="msg ai">
+                    <span class="who">费曼学习搭档</span>
+                    <p>
+                      一句话：它解决的是“以为自己懂了”的错觉。你合上书写不出来的部分，就是真正没懂的部分。
+                    </p>
+                    <p>
+                      具体做法是四步：选一个概念 → 用大白话讲给外行 → 卡住的地方回去补 →
+                      再简化一遍。卡壳的位置就是知识漏洞的坐标，这比反复阅读有效得多。
+                    </p>
+                    <span class="ref">
+                      <svg class="i"><use href="#i-file" /></svg>
+                      已生成知识文档 · 费曼学习法
+                    </span>
+                  </div>
+                  <div class="msg user">
+                    那“讲给外行听”这一步，有没有检验标准？
+                  </div>
                 </div>
-                <div class="msg user">那“讲给外行听”这一步，有没有检验标准？</div>
+                <div class="composer-wrap">
+                  <div class="composer">
+                    <span class="ph">输入问题，或输入 / 选择知识文档…</span>
+                    <button class="send" aria-label="发送">
+                      <svg class="i"><use href="#i-send" /></svg>
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div class="composer-wrap">
-                <div class="composer">
-                  <span class="ph">输入问题，或输入 / 选择知识文档…</span>
-                  <button class="send" aria-label="发送">
-                    <svg class="i"><use href="#i-send" /></svg>
+
+              <div class="splitter" aria-hidden="true"></div>
+
+              <aside class="doc-col" id="docCol">
+                <div class="doc-head">
+                  <span class="name">知识文档</span>
+                  <button
+                    class="icon-btn"
+                    id="docClose"
+                    title="收起知识文档"
+                    aria-label="收起知识文档"
+                  >
+                    <svg class="i"><use href="#i-panel-right" /></svg>
                   </button>
                 </div>
+                <div class="doc-body">
+                  <h4 class="doc-title">费曼学习法</h4>
+                  <div class="doc-meta">由本次会话生成 · 可继续编辑</div>
+                  <div class="doc-line w92"></div>
+                  <div class="doc-line"></div>
+                  <div class="doc-line w80"></div>
+                  <div class="doc-block">一句话定义</div>
+                  <div class="doc-line w92"></div>
+                  <div class="doc-line w60"></div>
+                  <div class="doc-block">为什么有效</div>
+                  <div class="doc-line"></div>
+                  <div class="doc-line w80"></div>
+                  <div class="doc-line w92"></div>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <!-- 知识库路由：占满整块右侧区域 -->
+          <div class="route" data-route="knowledge">
+            <div class="placeholder">
+              <span class="glyph"><svg class="i"><use href="#i-book" /></svg></span>
+              <h2>知识库 <span class="chip">占位 · 后续实现</span></h2>
+              <p>
+                这里是 <code>#/knowledge</code> 路由页面，占满左侧边栏之外的全部区域（不再拆中栏/右栏）。
+                列表与详情如何分布由这个页面自己决定，当前阶段只占位。
+              </p>
+              <div class="rows">
+                <div><span>文档列表（按目录 / 更新时间）</span><span>待定</span></div>
+                <div><span>文档详情 + 编辑器</span><span>待定</span></div>
               </div>
             </div>
+          </div>
 
-            <div class="route" data-route="knowledge">
-              <div class="placeholder">
-                <span class="glyph"><svg class="i"><use href="#i-book" /></svg></span>
-                <h2>知识库 <span class="chip">占位 · 后续实现</span></h2>
-                <p>
-                  这里是 <code>#/knowledge</code> 路由承载的页面。左侧“知识库”入口点击后在中栏
-                  挂载，右侧边栏可留给文档详情/预览。当前阶段只占位，不实现数据与交互。
-                </p>
-                <div class="rows">
-                  <div><span>文档列表（按目录 / 更新时间）</span><span>待定</span></div>
-                  <div><span>文档详情 + 编辑器</span><span>待定</span></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="route" data-route="settings">
-              <div class="placeholder">
-                <span class="glyph"><svg class="i"><use href="#i-settings" /></svg></span>
-                <h2>设置 <span class="chip">占位 · 后续实现</span></h2>
-                <p>
-                  这里是 <code>#/settings</code> 路由承载的页面。入口放在左下角齿轮，后续接入
-                  外观、模型、快捷键等设置项。
-                </p>
-                <div class="rows">
-                  <div><span>外观</span><span>跟随系统</span></div>
-                  <div><span>模型与连接</span><span>待定</span></div>
-                  <div><span>数据与导出</span><span>待定</span></div>
-                </div>
+          <!-- 设置路由：占满整块右侧区域 -->
+          <div class="route" data-route="settings">
+            <div class="placeholder">
+              <span class="glyph"><svg class="i"><use href="#i-settings" /></svg></span>
+              <h2>设置 <span class="chip">占位 · 后续实现</span></h2>
+              <p>
+                这里是 <code>#/settings</code> 路由页面，同样占满整块右侧区域。入口在左下角齿轮，
+                后续接入外观、模型、快捷键等设置项。
+              </p>
+              <div class="rows">
+                <div><span>外观</span><span>跟随系统</span></div>
+                <div><span>模型与连接</span><span>待定</span></div>
+                <div><span>数据与导出</span><span>待定</span></div>
               </div>
             </div>
           </div>
         </section>
-
-        <!-- ============ 右侧边栏：对话路由的子出口 ============ -->
-        <aside class="right zone zone-router" id="docPanel" data-zone="路由区域 · 右栏">
-          <div class="right-head">
-            <span class="name">知识文档</span>
-            <button class="icon-btn" title="收起" aria-label="收起">
-              <svg class="i"><use href="#i-panel-right" /></svg>
-            </button>
-          </div>
-          <div class="right-body">
-            <h4 class="doc-title">费曼学习法</h4>
-            <div class="doc-meta">由本次会话生成 · 可继续编辑</div>
-            <div class="doc-line w92"></div>
-            <div class="doc-line"></div>
-            <div class="doc-line w80"></div>
-            <div class="doc-block">一句话定义</div>
-            <div class="doc-line w92"></div>
-            <div class="doc-line w60"></div>
-            <div class="doc-block">为什么有效</div>
-            <div class="doc-line"></div>
-            <div class="doc-line w80"></div>
-            <div class="doc-line w92"></div>
-          </div>
-        </aside>
       </div>
     </div>
 
@@ -1082,13 +1129,13 @@
         </ul>
         <ul>
           <li>
-            <span class="tag router">中栏</span>主路由出口：
-            <code>#/chat/:threadId</code> / <code>#/knowledge</code> /
-            <code>#/settings</code>。
+            <span class="tag router">右侧区域</span>侧边栏之外是<b>一整块</b>路由出口，
+            不再预先切成中栏 / 右栏：<code>#/chat/:threadId</code> /
+            <code>#/knowledge</code> / <code>#/settings</code> 各自占满这块区域。
           </li>
           <li>
-            <span class="tag router">右栏</span>对话路由的子出口（知识文档）；切到知识库 /
-            设置时收起，宽度让给中栏。
+            <span class="tag router">对话路由</span>内部再分「对话 + 知识文档」两列，
+            文档列可折叠——这一层是对话页自己的事，不是全局布局。
           </li>
           <li>
             侧边栏自身不参与路由，只根据当前路由高亮对应项（会话项 / 知识库 / 设置）。
@@ -1112,8 +1159,8 @@
           删除保留二次确认。
         </li>
         <li>
-          侧边栏的可折叠 / 可拖拽宽度沿用现有 <code>react-resizable-panels</code> 的
-          sidebar panel，只是内容换成三区结构。
+          侧边栏的可折叠 / 可拖拽宽度沿用现有 <code>react-resizable-panels</code>：外层
+          Group = [侧边栏 panel] + [右侧区域 panel]，右侧 panel 内部再根据路由渲染。
         </li>
       </ul>
     </section>
@@ -1194,7 +1241,6 @@
         return { name: 'chat', id: Object.keys(THREADS)[0] ?? null }
       }
 
-      const THEME_ORDER = ['light', 'dark', 'system']
       const THEME_META = {
         light: { label: '浅色', icon: '#i-sun', next: 'dark' },
         dark: { label: '深色', icon: '#i-moon', next: 'system' },
@@ -1222,15 +1268,10 @@
         const route = parseRoute()
         const thread = route.name === 'chat' ? THREADS[route.id] : null
 
-        // 中栏路由内容
+        // 右侧区域：按当前路由只显示一个页面
         document.querySelectorAll('.route').forEach(el => {
           el.dataset.active = String(el.dataset.route === route.name)
         })
-
-        // 右栏：只有对话路由才挂载
-        document.getElementById('docPanel').dataset.hidden = String(route.name !== 'chat')
-        document.getElementById('docToggle').style.visibility =
-          route.name === 'chat' ? 'visible' : 'hidden'
 
         // 标题
         const titleMap = { knowledge: '知识库', settings: '设置' }
@@ -1286,6 +1327,15 @@
 
       document.getElementById('themeBtn').addEventListener('click', cycleTheme)
       document.getElementById('themeBtnSide').addEventListener('click', cycleTheme)
+
+      // 知识文档列：中栏列头按钮 / 文档列头按钮都能收起展开
+      const docCol = document.getElementById('docCol')
+      const toggleDoc = () => {
+        docCol.dataset.collapsed =
+          docCol.dataset.collapsed === 'true' ? 'false' : 'true'
+      }
+      document.getElementById('docToggle').addEventListener('click', toggleDoc)
+      document.getElementById('docClose').addEventListener('click', toggleDoc)
 
       window.addEventListener('hashchange', render)
 
