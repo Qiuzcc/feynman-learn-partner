@@ -93,6 +93,26 @@ describe('KnowledgeDocumentRepository', () => {
     })
   })
 
+  it('returns the original creation timestamp when retrying a save after an edit', async () => {
+    const first = await save('run-1', 'First title', 'Original content')
+    await new Promise(resolve => setTimeout(resolve, 5))
+    const edited = await repository.update(RESOURCE_ID, first.documentId, {
+      title: 'Edited title',
+      content: 'Edited content',
+    })
+    expect(edited!.updatedAt > first.savedAt).toBe(true)
+
+    const retry = await save('run-1', 'Replacement title', 'Replacement content')
+
+    expect(retry).toEqual(first)
+    expect(await repository.get(RESOURCE_ID, first.documentId)).toMatchObject({
+      createdAt: first.savedAt,
+      updatedAt: edited!.updatedAt,
+      title: 'Edited title',
+      content: 'Edited content',
+    })
+  })
+
   it('lists all recent documents sorted by access then creation', async () => {
     const older = await save('run-old', 'Older', 'older')
     await new Promise(resolve => setTimeout(resolve, 5))

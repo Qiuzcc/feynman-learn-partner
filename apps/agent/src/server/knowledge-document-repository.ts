@@ -114,10 +114,10 @@ export class KnowledgeDocumentRepository {
       ],
     })
     const result = await this.client.execute({
-      sql: 'SELECT updated_at FROM knowledge_documents WHERE run_id = ? AND resource_id = ?',
+      sql: 'SELECT created_at FROM knowledge_documents WHERE run_id = ? AND resource_id = ?',
       args: [input.runId, input.resourceId],
     })
-    const savedAt = result.rows[0]?.updated_at
+    const savedAt = result.rows[0]?.created_at
     if (!savedAt) throw new Error('Generated document was not found after save')
     return { documentId: input.runId, savedAt: String(savedAt) }
   }
