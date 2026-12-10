@@ -1,0 +1,237 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+
+import type {
+  KnowledgeDocRun,
+  KnowledgeDocStep,
+  KnowledgeDocStepStatus,
+} from '@/lib/knowledge-doc-api'
+import {
+  KnowledgeDocCommandBubble,
+  KnowledgeDocExchange,
+} from './knowledge-doc-exchange'
+
+const STEP_IDS: KnowledgeDocStep['id'][] = [
+  'extract-history',
+  'generate-outline',
+  'review-outline',
+  'generate-document',
+  'review-document',
+  'save-document',
+]
+
+function steps(
+  overrides: Partial<Record<KnowledgeDocStep['id'], KnowledgeDocStepStatus>> = {},
+): KnowledgeDocStep[] {
+  return STEP_IDS.map(id => ({ id, status: overrides[id] ?? 'pending' }))
+}
+
+function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
+  return {
+    runId: 'run-1',
+    threadId: 'thread-a',
+    status: 'suspended',
+    stage: 'outline',
+    outline: '# 标题\n## 背景与现状\n## 方案对比',
+    document: null,
+    title: null,
+    draft: null,
+    result: null,
+    error: null,
+    anchorMessageId: 'm1',
+    steps: steps(),
+    stats: { messageCount: 18, sourceCount: 5 },
+    ...overrides,
+  }
+}
+
+function renderCard(
+  run: KnowledgeDocRun,
+  options: {
+    latest?: boolean
+    editorDraft?: { key: string; content: string } | null
+  } = {},
+) {
+  const onConfirm = vi.fn().mockResolvedValue(undefined)
+  const onRetry = vi.fn().mockResolvedValue(undefined)
+  const onOpenPanel = vi.fn()
+
+  render(
+    <KnowledgeDocExchange
+      run={run}
+      latest={options.latest ?? true}
+      editorDraft={options.editorDraft ?? null}
+      onConfirm={onConfirm}
+      onRetry={onRetry}
+      onOpenPanel={onOpenPanel}
+    />,
+  )
+
+  return { onConfirm, onRetry, onOpenPanel }
+}
+
+describe('KnowledgeDocExchange', () => {
+  it('describes outline generation with message and source counts', () => {
+    renderCard(
+      makeRun({
+        status: 'running',
+        stage: 'outline',
+        outline: null,
+        steps: steps({ 'extract-history': 'done', 'generate-outline': 'running' }),
+      }),
+    )
+
+    expect(
+      screen.getByText('正在基于 18 条消息、5 个引用来源生成大纲…'),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('kd-pill')).toHaveTextContent('进行中')
+    const rendered = screen.getAllByTestId('kd-step')
+    expect(rendered.map(step => step.dataset.status)).toEqual([
+      'done',
+      'running',
+      'pending',
+      'pending',
+      'pending',
+      'pending',
+    ])
+  })
+
+  it('omits the message count clause when stats are unknown', () => {
+    renderCard(
+      makeRun({
+        status: 'running',
+        stage: 'outline',
+        outline: null,
+        stats: { messageCount: null, sourceCount: 5 },
+        steps: steps({ 'extract-history': 'done', 'generate-outline': 'running' }),
+      }),
+    )
+
+    expect(
+      screen.getByText('正在基于 5 个引用来源生成大纲…'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the outline preview and confirms the edited content', () => {
+    const { onConfirm } = renderCard(
+      makeRun({
+        steps: steps({
+          'extract-history': 'done',
+          'generate-outline': 'done',
+          'review-outline': 'waiting_user',
+        }),
+      }),
+      {
+        editorDraft: {
+          key: 'run-1:outline',
+          content: '# 标题\n## 编辑中的章节',
+        },
+      },
+    )
+
+    expect(screen.getByTestId('kd-pill')).toHaveTextContent('等待你确认')
+    expect(
+      screen.getByText('大纲已生成，共 1 个章节。确认后继续生成正文。'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('编辑中的章节')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '确认并继续' }))
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves the edited document from the document review', () => {
+    const { onConfirm } = renderCard(
+      makeRun({
+        stage: 'document',
+        document: '# 生成正文',
+        steps: steps({
+          'extract-history': 'done',
+          'generate-outline': 'done',
+          'review-outline': 'done',
+          'generate-document': 'done',
+          'review-document': 'waiting_user',
+        }),
+      }),
+    )
+
+    expect(
+      screen.getByText('正文已生成，共 4 字。确认后保存为 Markdown。'),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '保存为 Markdown' }))
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('treats a delivered card as read-only', () => {
+    const { onOpenPanel } = renderCard(
+      makeRun({
+        status: 'success',
+        stage: 'saved',
+        title: '标题',
+        result: {
+          filePath: '/data/knowledge-docs/标题.md',
+          fileName: '标题.md',
+        },
+        steps: steps({
+          'extract-history': 'done',
+          'generate-outline': 'done',
+          'review-outline': 'done',
+          'generate-document': 'done',
+          'review-document': 'done',
+          'save-document': 'done',
+        }),
+      }),
+    )
+
+    expect(screen.getByTestId('kd-pill')).toHaveTextContent('已保存')
+    expect(screen.getByText('/data/knowledge-docs/标题.md')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '确认并继续' }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '打开面板' }))
+    expect(onOpenPanel).toHaveBeenCalled()
+  })
+
+  it('offers a retry after failure', () => {
+    const { onRetry } = renderCard(
+      makeRun({
+        status: 'failed',
+        stage: null,
+        error: '模型响应超时',
+        steps: steps({ 'extract-history': 'done', 'generate-outline': 'failed' }),
+      }),
+    )
+
+    expect(screen.getByText('模型响应超时')).toBeInTheDocument()
+    expect(screen.getByTestId('kd-pill')).toHaveTextContent('失败')
+
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    expect(onRetry).toHaveBeenCalled()
+  })
+
+  it('expands and collapses a long outline preview', () => {
+    renderCard(
+      makeRun({
+        outline:
+          '# 标题\n## 一\n## 二\n## 三\n## 四\n## 五',
+        steps: steps({
+          'extract-history': 'done',
+          'generate-outline': 'done',
+          'review-outline': 'waiting_user',
+        }),
+      }),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: '展开预览' }))
+    expect(
+      screen.getByRole('button', { name: '收起预览' }),
+    ).toBeInTheDocument()
+  })
+
+  it('renders the slash command bubble', () => {
+    render(<KnowledgeDocCommandBubble />)
+    expect(screen.getByText('生成知识文档')).toBeInTheDocument()
+    expect(screen.getByText('命令')).toBeInTheDocument()
+  })
+})
