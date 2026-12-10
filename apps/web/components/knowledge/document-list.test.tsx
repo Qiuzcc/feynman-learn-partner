@@ -55,6 +55,16 @@ describe('DocumentList', () => {
     expect(within(row).queryByRole('img')).not.toBeInTheDocument()
   })
 
+  it('opens a document when its title is clicked', async () => {
+    const user = userEvent.setup()
+    const onOpen = vi.fn()
+    renderList({ onOpen })
+
+    await user.click(screen.getByRole('button', { name: '打开 项目说明' }))
+
+    expect(onOpen).toHaveBeenCalledWith(document)
+  })
+
   it('emits tab, search and sort changes', async () => {
     const user = userEvent.setup()
     const props = renderList()

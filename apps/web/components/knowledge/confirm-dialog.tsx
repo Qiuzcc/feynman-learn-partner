@@ -9,6 +9,10 @@ export type ConfirmDialogProps = {
   confirmLabel: string
   onConfirm: () => void
   onCancel: () => void
+  cancelLabel?: string
+  secondaryLabel?: string
+  onSecondary?: () => void
+  secondaryDisabled?: boolean
 }
 
 /** 列表与编辑器共用的轻量确认框；取消是默认安全操作。 */
@@ -19,6 +23,10 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   onCancel,
+  cancelLabel = '取消',
+  secondaryLabel,
+  onSecondary,
+  secondaryDisabled = false,
 }: ConfirmDialogProps) {
   useEffect(() => {
     if (!open) return
@@ -53,8 +61,18 @@ export function ConfirmDialog({
             className="rounded-md border px-3 py-1.5 text-sm"
             onClick={onCancel}
           >
-            取消
+            {cancelLabel}
           </button>
+          {secondaryLabel && onSecondary ? (
+            <button
+              type="button"
+              disabled={secondaryDisabled}
+              className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm disabled:opacity-50"
+              onClick={onSecondary}
+            >
+              {secondaryLabel}
+            </button>
+          ) : null}
           <button
             type="button"
             className="bg-destructive text-destructive-foreground rounded-md px-3 py-1.5 text-sm"

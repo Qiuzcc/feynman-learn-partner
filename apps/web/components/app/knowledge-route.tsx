@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 
 import { ChatHeader } from '@/components/chat/chat-header'
 import { PanelToggle } from '@/components/chat/panel-toggle'
@@ -30,6 +31,7 @@ export function KnowledgeRoute({
   onToggleSidebar,
 }: KnowledgeRouteProps) {
   const { resourceId } = useConversations()
+  const navigate = useNavigate()
   const [tab, setTab] = useState<KnowledgeDocumentListOptions['tab']>('recent')
   const [sort, setSort] = useState<KnowledgeDocumentListOptions['sort']>('recent')
   const [query, setQuery] = useState('')
@@ -149,6 +151,7 @@ export function KnowledgeRoute({
           onSortChange={setSort}
           onToggleFavorite={handleToggleFavorite}
           onDelete={setDeleteTarget}
+          onOpen={document => navigate(`/knowledge/${encodeURIComponent(document.id)}`)}
         />
       </main>
       <ConfirmDialog

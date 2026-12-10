@@ -19,6 +19,7 @@ export type DocumentListProps = {
   onSortChange: (sort: KnowledgeDocumentListOptions['sort']) => void
   onToggleFavorite: (document: KnowledgeDocumentSummary) => void
   onDelete: (document: KnowledgeDocumentSummary) => void
+  onOpen?: (document: KnowledgeDocumentSummary) => void
 }
 
 function formatDate(value: string): string {
@@ -37,6 +38,7 @@ export function DocumentList({
   onSortChange,
   onToggleFavorite,
   onDelete,
+  onOpen,
 }: DocumentListProps) {
   const resultLabel = `${documents.length} 个文档`
 
@@ -122,7 +124,16 @@ export function DocumentList({
                   onClick={event => event.stopPropagation()}
                 >
                   <td className="truncate px-2 py-3 font-medium" title={document.title}>
-                    {document.title}
+                    {onOpen ? (
+                      <button
+                        type="button"
+                        aria-label={`打开 ${document.title}`}
+                        className="hover:text-primary block max-w-full truncate text-left underline-offset-2 hover:underline"
+                        onClick={() => onOpen(document)}
+                      >
+                        {document.title}
+                      </button>
+                    ) : document.title}
                   </td>
                   <td className="text-muted-foreground px-2 py-3">
                     {formatDate(document.createdAt)}
