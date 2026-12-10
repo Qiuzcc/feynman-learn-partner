@@ -75,4 +75,16 @@ describe('createKnowledgeDocGenerator', () => {
     expect(body).toContain('问题内容')
     expect(body).toContain('https://example.com/source')
   })
+
+  it('sends the Chinese markdown system instructions to the model', async () => {
+    const { generator, fetchImpl } = createGenerator('# 标题')
+
+    await generator.generateOutline({
+      threadTitle: '会话标题',
+      transcript: '**用户**：问题内容',
+      sources: SOURCES,
+    })
+
+    expect(requestBody(fetchImpl)).toContain('你是知识提炼专家')
+  })
 })
