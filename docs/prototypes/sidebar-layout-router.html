@@ -235,24 +235,21 @@
         flex: none;
         border-bottom: 1px solid var(--border);
       }
-      .brand-row {
-        height: 48px;
+      /* 桌面端：红绿灯单独占一行，应用标题放到它下面 */
+      .titlebar {
+        height: 38px;
+        flex: none;
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 0 12px;
-        /* 桌面端：无标题栏，红绿灯悬在左上角，列头让出安全区 */
-        padding-left: 16px;
+        padding: 0 16px;
       }
       .traffic {
         display: flex;
-        gap: 5px;
-        margin-right: 4px;
-        opacity: 0.85;
+        gap: 6px;
       }
       .traffic span {
-        width: 9px;
-        height: 9px;
+        width: 10px;
+        height: 10px;
         border-radius: 50%;
         background: #e5e5e5;
       }
@@ -265,8 +262,13 @@
       .traffic span:nth-child(3) {
         background: #28c840;
       }
+      .brand-row {
+        display: flex;
+        align-items: center;
+        padding: 0 14px 12px;
+      }
       .brand {
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 600;
         letter-spacing: 0.01em;
         white-space: nowrap;
@@ -277,7 +279,7 @@
         display: flex;
         flex-direction: column;
         gap: 2px;
-        padding: 8px 8px 10px;
+        padding: 0 8px 10px;
       }
       .new-chat {
         appearance: none;
@@ -922,8 +924,10 @@
         <aside class="sidebar">
           <!-- ① 上区 -->
           <div class="zone zone-top" data-zone="① 上区 · 固定">
-            <div class="brand-row">
+            <div class="titlebar">
               <div class="traffic"><span></span><span></span><span></span></div>
+            </div>
+            <div class="brand-row">
               <span class="brand">费曼学习搭档</span>
             </div>
             <div class="top-actions">
@@ -1115,8 +1119,8 @@
       <div class="grid">
         <ul>
           <li>
-            <span class="tag">① 上区</span>应用标题「费曼学习搭档」→ 新建会话（主按钮）→
-            知识库入口（占位）。固定渲染，切路由不重建。
+            <span class="tag">① 上区</span>红绿灯单独一行（拖拽区）→ 应用标题「费曼学习搭档」→
+            新建会话（主按钮）→ 知识库入口（占位）。固定渲染，切路由不重建。
           </li>
           <li>
             <span class="tag">② 中区</span>区域标题「会话 + 计数」固定在顶部，列表滚动；
