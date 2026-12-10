@@ -28,6 +28,11 @@ import {
   getSelectedThreadId,
   setSelectedThreadId,
 } from '@/lib/identity'
+import {
+  listKnowledgeDocRuns,
+  startKnowledgeDocRun,
+} from '@/lib/knowledge-doc-api'
+import { KnowledgeDocPanel } from './knowledge-doc-panel'
 import { ThreadSidebar } from './thread-sidebar'
 
 type ConversationWorkspaceProps = {
@@ -77,6 +82,7 @@ export function ConversationWorkspace({
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
 
   const runtimeRef = useRef<AssistantRuntime | null>(null)
   const pendingRef = useRef(false)
@@ -235,6 +241,7 @@ export function ConversationWorkspace({
       void runTransition(async () => {
         if (!resourceId) return
         await deleteConversation(resourceId, threadId)
+        if (threadId === selectedId) setKnowledgeDocOpen(false)
         let remaining = await listConversations(resourceId)
 
         if (remaining.length === 0) {
@@ -309,6 +316,22 @@ export function ConversationWorkspace({
     runtimeRef.current = runtime
   }, [])
 
+  const handleKnowledgeDocCommand = useCallback(async () => {
+    if (!resourceId || !selectedId) return
+    setError(null)
+    try {
+      const runs = await listKnowledgeDocRuns(resourceId, selectedId)
+      const latest = runs[0]
+      const active =
+        latest !== undefined &&
+        (latest.status === 'running' || latest.status === 'suspended')
+      if (!active) await startKnowledgeDocRun(resourceId, selectedId)
+      setKnowledgeDocOpen(true)
+    } catch (cause) {
+      setError(errorMessage(cause))
+    }
+  }, [resourceId, selectedId])
+
   if (loading) {
     return <main className="h-dvh" aria-busy="true" />
   }
@@ -344,9 +367,17 @@ export function ConversationWorkspace({
             initialPage={{ hasMore: page.hasMore, nextCursor: page.nextCursor }}
             onFinish={handleFinish}
             onRuntimeReady={handleRuntimeReady}
+            onKnowledgeDocCommand={handleKnowledgeDocCommand}
           />
         )}
       </main>
+      {knowledgeDocOpen && selectedId && resourceId ? (
+        <KnowledgeDocPanel
+          resourceId={resourceId}
+          threadId={selectedId}
+          onClose={() => setKnowledgeDocOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }
