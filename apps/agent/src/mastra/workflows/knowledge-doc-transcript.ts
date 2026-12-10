@@ -1,6 +1,6 @@
 import type { UIMessage } from 'ai'
 
-export type DocSource = { title?: string; url: string }
+export type DocSource = { title?: string | undefined; url: string }
 
 type AnyPart = UIMessage['parts'][number]
 

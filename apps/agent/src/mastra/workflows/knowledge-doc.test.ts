@@ -1,0 +1,218 @@
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { Mastra } from '@mastra/core'
+import { LibSQLStore } from '@mastra/libsql'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import type { MastraDBMessage } from '@mastra/core/agent'
+import type { StorageThreadType } from '@mastra/core/memory'
+
+import type { ConversationMemory } from '../../server/conversation-service'
+import { createKnowledgeDocWorkflow } from './knowledge-doc'
+import type { KnowledgeDocGenerator } from './knowledge-doc-generator'
+
+const RESOURCE_ID = 'resource-a'
+const THREAD_ID = 'thread-a'
+
+function makeThread(overrides: Partial<StorageThreadType> = {}): StorageThreadType {
+  return {
+    id: THREAD_ID,
+    resourceId: RESOURCE_ID,
+    title: '会话标题',
+    metadata: { titleSource: 'auto' },
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  }
+}
+
+function dbMessage(id: string, role: 'user' | 'assistant', text: string): MastraDBMessage {
+  return {
+    id,
+    role,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    threadId: THREAD_ID,
+    resourceId: RESOURCE_ID,
+    content: { format: 2, parts: [{ type: 'text', text }] },
+  } as MastraDBMessage
+}
+
+class FakeMemory implements ConversationMemory {
+  thread: StorageThreadType | null = makeThread()
+  messages: MastraDBMessage[] = [
+    dbMessage('m1', 'user', '问题'),
+    dbMessage('m2', 'assistant', '回答'),
+  ]
+
+  async listThreads() {
+    return { threads: this.thread ? [this.thread] : [] }
+  }
+  async createThread(): Promise<StorageThreadType> {
+    throw new Error('not used')
+  }
+  async getThreadById() {
+    return this.thread
+  }
+  async updateThread(input: { id: string; metadata?: Record<string, unknown> }) {
+    if (!this.thread) throw new Error('missing thread')
+    this.thread = { ...this.thread, ...input }
+    return this.thread
+  }
+  async deleteThread() {}
+  async recall() {
+    return { messages: this.messages, hasMore: false }
+  }
+}
+
+function createFakeGenerator(outline = '# 生成标题\n## 章节') {
+  const calls = { outline: 0, document: 0 }
+  const generator: KnowledgeDocGenerator = {
+    async generateOutline() {
+      calls.outline += 1
+      return outline
+    },
+    async generateDocument() {
+      calls.document += 1
+      return '# 生成标题\n生成正文'
+    },
+  }
+  return { generator, calls }
+}
+
+function setup(options: { outline?: string } = {}) {
+  const memory = new FakeMemory()
+  const { generator, calls } = createFakeGenerator(options.outline)
+  const docsDir = mkdtempSync(join(tmpdir(), 'kd-wf-'))
+  const workflow = createKnowledgeDocWorkflow({
+    getMemory: async () => memory,
+    generator,
+    docsDir,
+  })
+  const storage = new LibSQLStore({
+    id: `kd-test-${randomUUID()}`,
+    url: ':memory:',
+  })
+  stores.push(storage)
+  const mastra = new Mastra({
+    storage,
+    workflows: { knowledgeDoc: workflow },
+  })
+  return { memory, calls, docsDir, workflow: mastra.getWorkflow('knowledgeDoc') }
+}
+
+const stores: LibSQLStore[] = []
+
+afterEach(async () => {
+  for (const store of stores.splice(0)) {
+    await store.close()
+  }
+})
+
+const INPUT = { resourceId: RESOURCE_ID, threadId: THREAD_ID }
+
+describe('knowledge doc workflow', () => {
+  it('suspends at generate-outline after one outline generation', async () => {
+    const { workflow, calls } = setup()
+    const run = await workflow.createRun()
+    const result = await run.start({ inputData: INPUT })
+
+    expect(result.status).toBe('suspended')
+    if (result.status !== 'suspended') throw new Error('unreachable')
+    expect(result.suspended[0]?.at(-1)).toBe('generate-outline')
+    expect(result.suspendPayload).toEqual({
+      'generate-outline': { outline: '# 生成标题\n## 章节' },
+    })
+    expect(calls.outline).toBe(1)
+    expect(calls.document).toBe(0)
+  })
+
+  it('resumes outline without regenerating and suspends at generate-document', async () => {
+    const { workflow, calls } = setup()
+    const run = await workflow.createRun()
+    await run.start({ inputData: INPUT })
+
+    const result = await run.resume({
+      step: 'generate-outline',
+      resumeData: { outline: '# 新标题\n## A' },
+    })
+
+    expect(result.status).toBe('suspended')
+    if (result.status !== 'suspended') throw new Error('unreachable')
+    expect(result.suspended[0]?.at(-1)).toBe('generate-document')
+    expect(result.suspendPayload).toMatchObject({
+      'generate-document': {
+        document: '# 生成标题\n生成正文',
+        title: '新标题',
+      },
+    })
+    expect(calls.outline).toBe(1)
+    expect(calls.document).toBe(1)
+  })
+
+  it('saves the edited document and derives file name from its H1', async () => {
+    const { workflow, docsDir } = setup()
+    const run = await workflow.createRun()
+    await run.start({ inputData: INPUT })
+    await run.resume({
+      step: 'generate-outline',
+      resumeData: { outline: '# 新标题\n## A' },
+    })
+
+    const result = await run.resume({
+      step: 'generate-document',
+      resumeData: { document: '# 最终标题\n编辑后正文' },
+    })
+
+    expect(result.status).toBe('success')
+    if (result.status !== 'success') throw new Error('unreachable')
+    expect(result.result.fileName).toBe('最终标题.md')
+    expect(result.result.filePath).toBe(join(docsDir, '最终标题.md'))
+    expect(readFileSync(result.result.filePath, 'utf8')).toBe(
+      '# 最终标题\n编辑后正文',
+    )
+    expect(result.result.savedAt).toEqual(expect.any(String))
+  })
+
+  it('fails with a readable error for an empty conversation', async () => {
+    const { workflow, memory } = setup()
+    memory.messages = []
+    const run = await workflow.createRun()
+    const result = await run.start({ inputData: INPUT })
+
+    expect(result.status).toBe('failed')
+    if (result.status !== 'failed') throw new Error('unreachable')
+    expect(result.error.message).toContain('会话暂无可生成的内容')
+  })
+
+  it('fails when the thread belongs to another resource', async () => {
+    const { workflow } = setup()
+    const run = await workflow.createRun()
+    const result = await run.start({
+      inputData: { resourceId: 'resource-b', threadId: THREAD_ID },
+    })
+
+    expect(result.status).toBe('failed')
+    if (result.status !== 'failed') throw new Error('unreachable')
+    expect(result.error.message).toContain('Conversation not found')
+  })
+
+  it('falls back to thread title when the outline has no H1', async () => {
+    const { workflow } = setup({ outline: '## 只有章节' })
+    const run = await workflow.createRun()
+    await run.start({ inputData: INPUT })
+    await run.resume({
+      step: 'generate-outline',
+      resumeData: { outline: '## 只有章节' },
+    })
+    const result = await run.resume({
+      step: 'generate-document',
+      resumeData: { document: '无标题正文' },
+    })
+
+    expect(result.status).toBe('success')
+    if (result.status !== 'success') throw new Error('unreachable')
+    expect(result.result.fileName).toBe('会话标题.md')
+  })
+})
