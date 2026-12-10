@@ -1,0 +1,19 @@
+appId: com.example.mastra-demo
+productName: Mastra Demo
+directories:
+  output: release
+files:
+  - dist/**
+  - package.json
+extraResources:
+  - from: resources/web
+    to: web
+  - from: resources/agent
+    to: agent
+asar: true
+mac:
+  category: public.app-category.productivity
+  identity: null
+  target:
+    - dmg
+    - dir

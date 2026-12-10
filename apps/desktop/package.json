@@ -1,5 +1,8 @@
 {
   "name": "desktop",
+  "version": "0.1.0",
+  "description": "Electron shell for the Mastra personal assistant",
+  "author": "mastra-demo",
   "private": true,
   "type": "module",
   "main": "dist/main.cjs",
