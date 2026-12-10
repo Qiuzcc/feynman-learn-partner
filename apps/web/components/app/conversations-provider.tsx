@@ -234,7 +234,11 @@ export function ConversationsProvider({
 
   const select = useCallback(
     (threadId: string) => {
-      if (threadId === loadedThreadId) return
+      if (threadId === loadedThreadId) {
+        // 内容已经是这个会话（例如从知识库 / 设置点回来）：只把 URL 拉回对话路由，不重拉、不打断生成。
+        navigate(`/chat/${threadId}`)
+        return
+      }
       void runTransition(async () => {
         if (!resourceId) return
         const history = await getConversationMessages(resourceId, threadId, {

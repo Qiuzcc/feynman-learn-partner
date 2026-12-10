@@ -1,0 +1,177 @@
+'use client'
+
+import { useCallback, useState, useSyncExternalStore } from 'react'
+import {
+  Group,
+  Panel,
+  useDefaultLayout,
+  usePanelRef,
+  type PanelSize,
+} from 'react-resizable-panels'
+import { HashRouter, Navigate, Route, Routes } from 'react-router'
+
+import type { AssistantProps } from '@/app/assistant'
+import { ThreadSidebar } from '@/components/chat/thread-sidebar'
+import { workspaceLayoutStorage } from '@/components/chat/workspace-layout-storage'
+import { WorkspaceSeparator } from '@/components/chat/workspace-separator'
+import { ChatRoute } from './chat-route'
+import {
+  ConversationsProvider,
+  useConversations,
+} from './conversations-provider'
+import { KnowledgePlaceholder } from './knowledge-placeholder'
+import { SettingsPlaceholder } from './settings-placeholder'
+
+const SIDEBAR_PANEL_ID = 'sidebar'
+const CONTENT_PANEL_ID = 'content'
+const SHELL_LAYOUT_ID = 'app-shell'
+const PANEL_IDS = [SIDEBAR_PANEL_ID, CONTENT_PANEL_ID]
+
+export type AppShellProps = {
+  AssistantComponent?: React.ComponentType<AssistantProps>
+  settleTimeoutMs?: number
+}
+
+const subscribeMounted = () => () => {}
+const getMountedOnClient = () => true
+const getMountedOnServer = () => false
+
+/** 应用外壳：hash 路由 + 左侧固定边栏 + 右侧整块路由区域。 */
+export function AppShell({
+  AssistantComponent,
+  settleTimeoutMs,
+}: AppShellProps) {
+  // HashRouter 渲染期读 window.location，服务端渲染会 hydration 不一致；
+  // 挂载前先给一个占位，与工作区原来的 loading 分支写法一致。
+  const mounted = useSyncExternalStore(
+    subscribeMounted,
+    getMountedOnClient,
+    getMountedOnServer,
+  )
+  if (!mounted) return <main className="h-dvh" aria-busy="true" />
+
+  return (
+    <HashRouter>
+      <AppShellContent
+        AssistantComponent={AssistantComponent}
+        settleTimeoutMs={settleTimeoutMs}
+      />
+    </HashRouter>
+  )
+}
+
+/** 不含 Router 的外壳，测试里包 MemoryRouter 使用。 */
+export function AppShellContent({
+  AssistantComponent,
+  settleTimeoutMs,
+}: AppShellProps) {
+  return (
+    <ConversationsProvider settleTimeoutMs={settleTimeoutMs}>
+      <ShellLayout AssistantComponent={AssistantComponent} />
+    </ConversationsProvider>
+  )
+}
+
+function ShellLayout({ AssistantComponent }: AppShellProps) {
+  const {
+    conversations,
+    loadedThreadId,
+    pending,
+    create,
+    select,
+    rename,
+    remove,
+  } = useConversations()
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const sidebarPanelRef = usePanelRef()
+
+  const { defaultLayout, onLayoutChanged } = useDefaultLayout({
+    id: SHELL_LAYOUT_ID,
+    panelIds: PANEL_IDS,
+    onlySaveAfterUserInteractions: true,
+    storage: workspaceLayoutStorage,
+  })
+
+  const handleSidebarResize = useCallback((size: PanelSize) => {
+    setSidebarCollapsed(size.asPercentage <= 0)
+  }, [])
+
+  const handleToggleSidebar = useCallback(() => {
+    if (sidebarCollapsed) sidebarPanelRef.current?.expand()
+    else sidebarPanelRef.current?.collapse()
+  }, [sidebarCollapsed, sidebarPanelRef])
+
+  return (
+    <div className="relative h-dvh min-w-0">
+      <Group
+        orientation="horizontal"
+        defaultLayout={defaultLayout}
+        onLayoutChanged={onLayoutChanged}
+        className="h-full"
+      >
+        <Panel
+          id={SIDEBAR_PANEL_ID}
+          defaultSize={272}
+          minSize={200}
+          maxSize={480}
+          collapsible
+          collapsedSize={0}
+          groupResizeBehavior="preserve-pixel-size"
+          panelRef={sidebarPanelRef}
+          onResize={handleSidebarResize}
+          className="h-full"
+        >
+          <ThreadSidebar
+            conversations={conversations}
+            selectedId={loadedThreadId}
+            pending={pending}
+            onNew={create}
+            onSelect={select}
+            onRename={rename}
+            onDelete={remove}
+          />
+        </Panel>
+
+        <WorkspaceSeparator />
+
+        <Panel id={CONTENT_PANEL_ID} minSize={360} className="h-full">
+          <Routes>
+            <Route
+              path="/"
+              element={<main className="h-full" aria-busy="true" />}
+            />
+            <Route
+              path="/chat/:threadId"
+              element={
+                <ChatRoute
+                  AssistantComponent={AssistantComponent}
+                  sidebarCollapsed={sidebarCollapsed}
+                  onToggleSidebar={handleToggleSidebar}
+                />
+              }
+            />
+            <Route
+              path="/knowledge"
+              element={
+                <KnowledgePlaceholder
+                  sidebarCollapsed={sidebarCollapsed}
+                  onToggleSidebar={handleToggleSidebar}
+                />
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <SettingsPlaceholder
+                  sidebarCollapsed={sidebarCollapsed}
+                  onToggleSidebar={handleToggleSidebar}
+                />
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Panel>
+      </Group>
+    </div>
+  )
+}

@@ -1,5 +1,5 @@
-import { ConversationWorkspace } from '@/components/chat/conversation-workspace'
+import { AppShell } from '@/components/app/app-shell'
 
 export default function Home() {
-  return <ConversationWorkspace />
+  return <AppShell />
 }
