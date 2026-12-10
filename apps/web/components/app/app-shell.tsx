@@ -74,6 +74,24 @@ export function AppShellContent({
   )
 }
 
+/** 首屏解析中的 `/` 路由；首屏加载失败时错误必须可见，不能停在永久空白。 */
+function RootRoute() {
+  const { error } = useConversations()
+  if (error) {
+    return (
+      <main className="flex h-full items-start justify-center p-4">
+        <div
+          role="alert"
+          className="bg-destructive/10 text-destructive rounded-md border p-3 text-sm"
+        >
+          {error}
+        </div>
+      </main>
+    )
+  }
+  return <main className="h-full" aria-busy="true" />
+}
+
 function ShellLayout({ AssistantComponent }: AppShellProps) {
   const {
     conversations,
@@ -153,10 +171,7 @@ function ShellLayout({ AssistantComponent }: AppShellProps) {
 
         <Panel id={CONTENT_PANEL_ID} minSize={360} className="h-full">
           <Routes>
-            <Route
-              path="/"
-              element={<main className="h-full" aria-busy="true" />}
-            />
+            <Route path="/" element={<RootRoute />} />
             <Route
               path="/chat/:threadId"
               element={

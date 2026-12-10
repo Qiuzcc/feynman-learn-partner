@@ -102,6 +102,10 @@ function createRuntime(): AssistantRuntime {
         }, 0)
       },
     },
+    // 测试工具：模拟一次线程活动（发消息/生成中）的状态通知。
+    notifyActivity: () => {
+      for (const listener of listeners) listener()
+    },
   } as unknown as AssistantRuntime
 }
 
@@ -138,6 +142,16 @@ function FakeAssistant(props: AssistantProps) {
         onClick={() => props.onRuntimeReady?.(activeRuntime)}
       >
         Register runtime
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          (
+            activeRuntime as unknown as { notifyActivity: () => void }
+          ).notifyActivity()
+        }
+      >
+        Simulate activity
       </button>
       <button
         type="button"
@@ -236,6 +250,18 @@ describe('AppShell', () => {
       'mastra-demo.resource-id',
       'mastra-demo.selected-thread-id',
     ])
+  })
+
+  it('shows an alert when the initial load fails', async () => {
+    apiMocks.listConversations.mockRejectedValue(
+      new Error('Backend unavailable'),
+    )
+
+    renderShell()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Backend unavailable',
+    )
   })
 
   it('creates and selects a conversation when none exists', async () => {
@@ -717,6 +743,45 @@ describe('AppShell routing', () => {
     await waitForThread('thread-a')
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
     expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(loadsBefore)
+    expect(runtimeOrder).toEqual([])
+  })
+
+  it('reloads messages when returning to a conversation that had activity', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    apiMocks.getConversationMessages.mockImplementation(async (_r, id) => ({
+      messages: [message(`history-${id}`, `History ${id}`)],
+      hasMore: false,
+      nextCursor: null,
+    }))
+    renderShell()
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    await user.click(screen.getByRole('button', { name: 'Simulate activity' }))
+
+    await user.click(screen.getByRole('button', { name: '知识库' }))
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
+
+    apiMocks.getConversationMessages.mockImplementation(async () => ({
+      messages: [message('fresh', 'Fresh answer')],
+      hasMore: false,
+      nextCursor: null,
+    }))
+    const loadsBefore = apiMocks.getConversationMessages.mock.calls.length
+    runtimeOrder = []
+
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation A' }),
+    )
+
+    await waitForThread('thread-a')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
+    expect(apiMocks.getConversationMessages.mock.calls.length).toBe(
+      loadsBefore + 1,
+    )
+    expect(screen.getByTestId('initial-messages')).toHaveTextContent(
+      'Fresh answer',
+    )
     expect(runtimeOrder).toEqual([])
   })
 

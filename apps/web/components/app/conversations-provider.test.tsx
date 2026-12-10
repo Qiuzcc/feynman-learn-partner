@@ -2,7 +2,7 @@ import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Conversation } from '@/lib/api'
@@ -78,6 +78,7 @@ function LocationProbe() {
 
 function Probe() {
   const conversations = useConversations()
+  const navigate = useNavigate()
 
   return (
     <div>
@@ -87,6 +88,9 @@ function Probe() {
       <output data-testid="titles">
         {conversations.conversations.map(item => item.title).join('|')}
       </output>
+      <button type="button" onClick={() => navigate('/chat/thread-b')}>
+        external-b
+      </button>
       <button type="button" onClick={() => conversations.create()}>
         create
       </button>
@@ -223,6 +227,26 @@ describe('ConversationsProvider', () => {
     )
     expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
+  })
+
+  it('replaces the url back to the loaded thread when an external navigation fails to load', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    apiMocks.getConversationMessages
+      .mockResolvedValueOnce({ messages: [], hasMore: false, nextCursor: null })
+      .mockRejectedValueOnce(new Error('History unavailable'))
+
+    renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'external-b' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('pathname')).toHaveTextContent(
+        '/chat/thread-a',
+      ),
+    )
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
+    expect(screen.getByTestId('error')).toHaveTextContent('History unavailable')
   })
 
   it('stops and settles before deleting and picks the next conversation', async () => {

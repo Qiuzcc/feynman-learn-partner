@@ -18,7 +18,7 @@ type ThreadSidebarProps = {
   /** 分组基准时间，默认当前时间；测试注入固定时钟。 */
   now?: Date
   onNew: () => void | Promise<void>
-  onSelect: (threadId: string) => void | Promise<void>
+  onSelect: (threadId: string) => void | Promise<unknown>
   onRename: (threadId: string, title: string) => boolean | Promise<boolean>
   onDelete: (threadId: string) => void | Promise<void>
 }

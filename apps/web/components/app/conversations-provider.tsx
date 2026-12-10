@@ -42,7 +42,7 @@ export type ConversationsContextValue = {
   pending: boolean
   error: string | null
   create: () => void
-  select: (threadId: string) => void
+  select: (threadId: string) => Promise<boolean>
   rename: (threadId: string, title: string) => Promise<boolean>
   remove: (threadId: string) => void
   registerRuntime: (runtime: AssistantRuntime | null) => void
@@ -108,6 +108,9 @@ export function ConversationsProvider({
   const [error, setError] = useState<string | null>(null)
 
   const runtimeRef = useRef<AssistantRuntime | null>(null)
+  const runtimeUnsubscribeRef = useRef<() => void>(() => {})
+  /** 上次加载后 runtime 有过活动（发消息/生成）；切回时需要静默重拉。 */
+  const dirtyRef = useRef(false)
   const pendingRef = useRef(false)
   const initialLoadRef = useRef<Promise<void> | null>(null)
   const titleRequestedRef = useRef(new Set<string>())
@@ -142,8 +145,8 @@ export function ConversationsProvider({
   }, [settleTimeoutMs])
 
   const runTransition = useCallback(
-    async (operation: () => Promise<void>) => {
-      if (!resourceId || pendingRef.current) return
+    async (operation: () => Promise<void>): Promise<boolean> => {
+      if (!resourceId || pendingRef.current) return false
       pendingRef.current = true
       setPending(true)
       setError(null)
@@ -154,8 +157,10 @@ export function ConversationsProvider({
           setError('Generation did not stop in time; continuing the transition')
         }
         await operation()
+        return true
       } catch (cause) {
         setError(errorMessage(cause))
+        return false
       } finally {
         pendingRef.current = false
         setPending(false)
@@ -177,6 +182,7 @@ export function ConversationsProvider({
       setPage(nextPage)
       setLoadedThreadId(conversation.id)
       setSelectedThreadId(conversation.id)
+      dirtyRef.current = false
     },
     [],
   )
@@ -233,13 +239,27 @@ export function ConversationsProvider({
   }, [navigate, pathname, resourceId])
 
   const select = useCallback(
-    (threadId: string) => {
+    async (threadId: string): Promise<boolean> => {
       if (threadId === loadedThreadId) {
-        // 内容已经是这个会话（例如从知识库 / 设置点回来）：只把 URL 拉回对话路由，不重拉、不打断生成。
+        // 内容已经是这个会话（例如从知识库 / 设置点回来）：不重拉、不打断生成。
+        // 但切走前若有过活动，runtime 里的新消息不在 page 里，需静默重拉后再回去，
+        // 否则重建的 Assistant 会拿旧 initialMessages，用户刚发的消息从界面消失。
+        if (dirtyRef.current && resourceId && !runtimeRef.current) {
+          return runTransition(async () => {
+            const history = await getConversationMessages(
+              resourceId,
+              threadId,
+              { limit: CONVERSATION_MESSAGES_PAGE_SIZE },
+            )
+            dirtyRef.current = false
+            setPage(history)
+            navigate(`/chat/${threadId}`)
+          })
+        }
         navigate(`/chat/${threadId}`)
-        return
+        return true
       }
-      void runTransition(async () => {
+      return runTransition(async () => {
         if (!resourceId) return
         const history = await getConversationMessages(resourceId, threadId, {
           limit: CONVERSATION_MESSAGES_PAGE_SIZE,
@@ -286,7 +306,14 @@ export function ConversationsProvider({
       return
     }
 
-    select(urlId)
+    void select(urlId).then(ok => {
+      // 外部 URL 变化引发的加载失败：replace 回已就绪的会话，避免 URL 与内容永久错位。
+      if (!ok) {
+        navigate(loadedThreadId ? `/chat/${loadedThreadId}` : '/', {
+          replace: true,
+        })
+      }
+    })
   }, [
     conversations,
     loadedThreadId,
@@ -334,6 +361,7 @@ export function ConversationsProvider({
         setPage(history)
         setLoadedThreadId(next.id)
         setSelectedThreadId(next.id)
+        dirtyRef.current = false
         navigate(`/chat/${next.id}`)
       })
     },
@@ -387,7 +415,19 @@ export function ConversationsProvider({
   )
 
   const registerRuntime = useCallback((runtime: AssistantRuntime | null) => {
+    runtimeUnsubscribeRef.current()
+    runtimeUnsubscribeRef.current = () => {}
     runtimeRef.current = runtime
+    if (!runtime) return
+
+    // 监听线程活动：发过消息/生成过的会话，切走再切回时需要重拉最新消息。
+    const initialCount = runtime.thread.getState().messages?.length ?? 0
+    runtimeUnsubscribeRef.current = runtime.thread.subscribe(() => {
+      const state = runtime.thread.getState()
+      if (state.isRunning || (state.messages?.length ?? 0) > initialCount) {
+        dirtyRef.current = true
+      }
+    })
   }, [])
 
   const value = useMemo<ConversationsContextValue>(
