@@ -1,0 +1,224 @@
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { KnowledgeDocRun } from '@/lib/knowledge-doc-api'
+import { useKnowledgeDocRun } from './use-knowledge-doc-run'
+
+const apiMocks = vi.hoisted(() => ({
+  listKnowledgeDocRuns: vi.fn(),
+  getKnowledgeDocRun: vi.fn(),
+  startKnowledgeDocRun: vi.fn(),
+  resumeKnowledgeDocRun: vi.fn(),
+  saveKnowledgeDocDraft: vi.fn(),
+}))
+
+vi.mock('@/lib/knowledge-doc-api', () => apiMocks)
+
+const RESOURCE_ID = 'resource-a'
+const THREAD_A = 'thread-a'
+const THREAD_B = 'thread-b'
+
+function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
+  return {
+    runId: 'run-1',
+    threadId: THREAD_A,
+    status: 'suspended',
+    stage: 'outline',
+    outline: '# 标题',
+    document: null,
+    title: null,
+    draft: null,
+    result: null,
+    error: null,
+    ...overrides,
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  for (const mock of Object.values(apiMocks)) mock.mockReset()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+async function flush() {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0)
+  })
+}
+
+function renderUseRun(threadId = THREAD_A) {
+  return renderHook(
+    (props: { threadId: string }) =>
+      useKnowledgeDocRun({ resourceId: RESOURCE_ID, threadId: props.threadId }),
+    { initialProps: { threadId } },
+  )
+}
+
+describe('useKnowledgeDocRun', () => {
+  it('loads the latest run for the thread', async () => {
+    const run = makeRun()
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([run])
+
+    const { result } = renderUseRun()
+    await flush()
+
+    expect(result.current.loading).toBe(false)
+    expect(result.current.run).toEqual(run)
+    expect(result.current.error).toBeNull()
+    expect(apiMocks.listKnowledgeDocRuns).toHaveBeenCalledWith(
+      RESOURCE_ID,
+      THREAD_A,
+    )
+  })
+
+  it('reports no run when the thread has none', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
+
+    const { result } = renderUseRun()
+    await flush()
+
+    expect(result.current.loading).toBe(false)
+    expect(result.current.run).toBeNull()
+  })
+
+  it('polls while running and stops once suspended', async () => {
+    const running = makeRun({ status: 'running', stage: 'outline', outline: null })
+    const suspended = makeRun()
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([running])
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(suspended)
+
+    const { result } = renderUseRun()
+    await flush()
+    expect(result.current.run?.status).toBe('running')
+
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(apiMocks.getKnowledgeDocRun).toHaveBeenCalledTimes(1)
+    expect(result.current.run).toEqual(suspended)
+
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(apiMocks.getKnowledgeDocRun).toHaveBeenCalledTimes(1)
+  })
+
+  it('start creates a run and refreshes state', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
+    apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-new' })
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(
+      makeRun({ runId: 'run-new', status: 'running', outline: null }),
+    )
+
+    const { result } = renderUseRun()
+    await flush()
+
+    await act(() => result.current.start())
+    expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
+      RESOURCE_ID,
+      THREAD_A,
+    )
+    expect(result.current.run?.runId).toBe('run-new')
+  })
+
+  it('resume sends the payload and refreshes state', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(
+      makeRun({ status: 'running', stage: 'document' }),
+    )
+
+    const { result } = renderUseRun()
+    await flush()
+    expect(result.current.run?.status).toBe('suspended')
+
+    await act(() => result.current.resume({ outline: '# 新标题' }))
+    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
+      RESOURCE_ID,
+      'run-1',
+      { outline: '# 新标题' },
+    )
+    expect(result.current.run?.status).toBe('running')
+  })
+
+  it('saveDraft forwards content', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    apiMocks.saveKnowledgeDocDraft.mockResolvedValue(undefined)
+
+    const { result } = renderUseRun()
+    await flush()
+    expect(result.current.run).not.toBeNull()
+
+    await act(() => result.current.saveDraft('草稿'))
+    expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
+      RESOURCE_ID,
+      'run-1',
+      '草稿',
+    )
+  })
+
+  it('ignores late responses from a previous thread', async () => {
+    let resolveA: (runs: KnowledgeDocRun[]) => void = () => {}
+    const pendingA = new Promise<KnowledgeDocRun[]>(resolve => {
+      resolveA = resolve
+    })
+    const runB = makeRun({ runId: 'run-b', threadId: THREAD_B })
+    apiMocks.listKnowledgeDocRuns.mockImplementation(
+      (_resourceId: string, threadId: string) =>
+        threadId === THREAD_A ? pendingA : Promise.resolve([runB]),
+    )
+
+    const { result, rerender } = renderUseRun()
+    rerender({ threadId: THREAD_B })
+    await flush()
+    expect(result.current.run).toEqual(runB)
+
+    await act(async () => {
+      resolveA([makeRun()])
+      await Promise.resolve()
+    })
+    expect(result.current.run).toEqual(runB)
+  })
+
+  it('flags a long-running generation as stale and clears on suspend', async () => {
+    const running = makeRun({ status: 'running', outline: null })
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([running])
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(running)
+
+    const { result } = renderUseRun()
+    await flush()
+    expect(result.current.run?.status).toBe('running')
+    expect(result.current.stale).toBe(false)
+
+    await act(() => vi.advanceTimersByTimeAsync(121_500))
+    expect(result.current.stale).toBe(true)
+
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(makeRun())
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(result.current.stale).toBe(false)
+  })
+
+  it('surfaces load errors', async () => {
+    apiMocks.listKnowledgeDocRuns.mockRejectedValue(new Error('网络错误'))
+
+    const { result } = renderUseRun()
+    await flush()
+
+    expect(result.current.loading).toBe(false)
+    expect(result.current.error).toBe('网络错误')
+  })
+
+  it('stops polling after unmount', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([
+      makeRun({ status: 'running', outline: null }),
+    ])
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(makeRun())
+
+    const { unmount } = renderUseRun()
+    await flush()
+    expect(apiMocks.listKnowledgeDocRuns).toHaveBeenCalled()
+    unmount()
+
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(apiMocks.getKnowledgeDocRun).not.toHaveBeenCalled()
+  })
+})
