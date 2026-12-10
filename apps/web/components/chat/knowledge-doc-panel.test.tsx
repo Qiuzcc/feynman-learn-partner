@@ -11,6 +11,7 @@ const apiMocks = vi.hoisted(() => ({
   startKnowledgeDocRun: vi.fn(),
   resumeKnowledgeDocRun: vi.fn(),
   saveKnowledgeDocDraft: vi.fn(),
+  revealKnowledgeDocRun: vi.fn(),
 }))
 
 vi.mock('@/lib/knowledge-doc-api', () => apiMocks)
@@ -70,17 +71,15 @@ async function flush() {
 }
 
 function renderPanel(threadId = THREAD_A) {
-  const onClose = vi.fn()
-  const view = render(
+  return render(
     <KnowledgeDocProvider
       resourceId={RESOURCE_ID}
       threadId={threadId}
       onOpenPanel={vi.fn()}
     >
-      <KnowledgeDocPanel onClose={onClose} />
+      <KnowledgeDocPanel />
     </KnowledgeDocProvider>,
   )
-  return { ...view, onClose }
 }
 
 beforeEach(() => {
@@ -89,6 +88,7 @@ beforeEach(() => {
   apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-new' })
   apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
   apiMocks.saveKnowledgeDocDraft.mockResolvedValue(undefined)
+  apiMocks.revealKnowledgeDocRun.mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -96,20 +96,13 @@ afterEach(() => {
 })
 
 describe('KnowledgeDocPanel', () => {
-  it('shows an empty state that starts a run', async () => {
+  it('points at the chat card instead of offering actions', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
-    apiMocks.getKnowledgeDocRun.mockResolvedValue(
-      makeRun({ status: 'running', outline: null }),
-    )
     renderPanel()
     await flush()
 
-    fireEvent.click(screen.getByRole('button', { name: '开始生成' }))
-    await flush()
-    expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
-      RESOURCE_ID,
-      THREAD_A,
-    )
+    expect(screen.getByText(/对话区的卡片/)).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('shows the stage from the six-step timeline', async () => {
@@ -155,15 +148,15 @@ describe('KnowledgeDocPanel', () => {
     expect(screen.getByText('正在生成文档…')).toBeInTheDocument()
   })
 
-  it('loads the outline into the editor for review', async () => {
+  it('loads the outline into the editor for review without confirm actions', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
     renderPanel()
     await flush()
 
     expect(screen.getByTestId('md-editor')).toHaveValue('# 生成大纲')
     expect(
-      screen.getByRole('button', { name: '确认大纲并生成文档' }),
-    ).toBeInTheDocument()
+      screen.queryByRole('button', { name: '确认大纲并生成文档' }),
+    ).not.toBeInTheDocument()
   })
 
   it('prefers the persisted draft over the generated outline', async () => {
@@ -195,52 +188,7 @@ describe('KnowledgeDocPanel', () => {
     )
   })
 
-  it('confirms the outline with the edited content', async () => {
-    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-    apiMocks.getKnowledgeDocRun.mockResolvedValue(
-      makeRun({ status: 'running', stage: 'document' }),
-    )
-    renderPanel()
-    await flush()
-
-    fireEvent.change(screen.getByTestId('md-editor'), {
-      target: { value: '# 新大纲' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: '确认大纲并生成文档' }))
-    await flush()
-
-    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
-      RESOURCE_ID,
-      'run-1',
-      { outline: '# 新大纲' },
-    )
-  })
-
-  it('flushes the draft before resuming on confirm', async () => {
-    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-    apiMocks.getKnowledgeDocRun.mockResolvedValue(
-      makeRun({ status: 'running', stage: 'document' }),
-    )
-    renderPanel()
-    await flush()
-
-    fireEvent.change(screen.getByTestId('md-editor'), {
-      target: { value: '# 新大纲' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: '确认大纲并生成文档' }))
-    await flush()
-
-    expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
-      RESOURCE_ID,
-      'run-1',
-      '# 新大纲',
-    )
-    expect(
-      apiMocks.saveKnowledgeDocDraft.mock.invocationCallOrder[0],
-    ).toBeLessThan(apiMocks.resumeKnowledgeDocRun.mock.invocationCallOrder[0])
-  })
-
-  it('saves the edited document from the document stage', async () => {
+  it('saves edits from the document stage as drafts', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({
         stage: 'document',
@@ -248,9 +196,6 @@ describe('KnowledgeDocPanel', () => {
         document: '# 生成正文',
       }),
     ])
-    apiMocks.getKnowledgeDocRun.mockResolvedValue(
-      makeRun({ status: 'running', stage: 'document' }),
-    )
     renderPanel()
     await flush()
 
@@ -258,17 +203,16 @@ describe('KnowledgeDocPanel', () => {
     fireEvent.change(screen.getByTestId('md-editor'), {
       target: { value: '# 最终正文' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '保存为 Markdown' }))
-    await flush()
+    await act(() => vi.advanceTimersByTimeAsync(800))
 
-    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
+    expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
       RESOURCE_ID,
       'run-1',
-      { document: '# 最终正文' },
+      '# 最终正文',
     )
   })
 
-  it('shows the saved path and offers regeneration', async () => {
+  it('reveals the saved document folder when the path is clicked', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({
         status: 'success',
@@ -282,16 +226,16 @@ describe('KnowledgeDocPanel', () => {
     renderPanel()
     await flush()
 
-    expect(screen.getByText('/data/knowledge-docs/标题.md')).toBeInTheDocument()
-    apiMocks.getKnowledgeDocRun.mockResolvedValue(
-      makeRun({ runId: 'run-new', status: 'running', outline: null }),
-    )
-    fireEvent.click(screen.getByRole('button', { name: '重新生成' }))
+    fireEvent.click(screen.getByRole('button', { name: '打开所在文件夹' }))
     await flush()
-    expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalled()
+
+    expect(apiMocks.revealKnowledgeDocRun).toHaveBeenCalledWith(
+      RESOURCE_ID,
+      'run-1',
+    )
   })
 
-  it('shows failure details and retries with a new run', async () => {
+  it('shows failure details without retry actions', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({ status: 'failed', stage: null, error: '会话暂无可生成的内容' }),
     ])
@@ -299,15 +243,10 @@ describe('KnowledgeDocPanel', () => {
     await flush()
 
     expect(screen.getByText('会话暂无可生成的内容')).toBeInTheDocument()
-    apiMocks.getKnowledgeDocRun.mockResolvedValue(
-      makeRun({ runId: 'run-new', status: 'running', outline: null }),
-    )
-    fireEvent.click(screen.getByRole('button', { name: '重试' }))
-    await flush()
-    expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalled()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('offers retry when generation appears stalled', async () => {
+  it('explains a stalled generation without retry actions', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({ status: 'running', outline: null }),
     ])
@@ -318,25 +257,20 @@ describe('KnowledgeDocPanel', () => {
     await flush()
 
     await act(() => vi.advanceTimersByTimeAsync(121_500))
-    expect(screen.getByText('生成似乎已中断')).toBeInTheDocument()
-    apiMocks.getKnowledgeDocRun.mockResolvedValue(
-      makeRun({ runId: 'run-new', status: 'running', outline: null }),
-    )
-    fireEvent.click(screen.getByRole('button', { name: '重试' }))
-    await flush()
-    expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalled()
+
+    expect(screen.getByText(/生成似乎已中断/)).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('restores the shared edited content when remounted', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-    const onClose = vi.fn()
     const view = render(
       <KnowledgeDocProvider
         resourceId={RESOURCE_ID}
         threadId={THREAD_A}
         onOpenPanel={vi.fn()}
       >
-        <KnowledgeDocPanel onClose={onClose} />
+        <KnowledgeDocPanel />
       </KnowledgeDocProvider>,
     )
     await flush()
@@ -351,7 +285,7 @@ describe('KnowledgeDocPanel', () => {
         threadId={THREAD_A}
         onOpenPanel={vi.fn()}
       >
-        <KnowledgeDocPanel key="remount" onClose={onClose} />
+        <KnowledgeDocPanel key="remount" />
       </KnowledgeDocProvider>,
     )
     await flush()
@@ -359,13 +293,14 @@ describe('KnowledgeDocPanel', () => {
     expect(screen.getByTestId('md-editor')).toHaveValue('# 编辑中')
   })
 
-  it('closes via the header button', async () => {
-    apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
-    const { onClose } = renderPanel()
+  it('renders no close button in the header', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    renderPanel()
     await flush()
 
-    fireEvent.click(screen.getByRole('button', { name: '关闭知识文档面板' }))
-    expect(onClose).toHaveBeenCalled()
+    expect(
+      screen.queryByRole('button', { name: '关闭知识文档面板' }),
+    ).not.toBeInTheDocument()
   })
 
   it('reloads for a new thread', async () => {
@@ -383,7 +318,7 @@ describe('KnowledgeDocPanel', () => {
         threadId="thread-b"
         onOpenPanel={vi.fn()}
       >
-        <KnowledgeDocPanel onClose={vi.fn()} />
+        <KnowledgeDocPanel />
       </KnowledgeDocProvider>,
     )
     await flush()

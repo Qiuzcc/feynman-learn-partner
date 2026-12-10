@@ -10,6 +10,7 @@ const apiMocks = vi.hoisted(() => ({
   startKnowledgeDocRun: vi.fn(),
   resumeKnowledgeDocRun: vi.fn(),
   saveKnowledgeDocDraft: vi.fn(),
+  revealKnowledgeDocRun: vi.fn(),
 }))
 
 vi.mock('@/lib/knowledge-doc-api', () => apiMocks)
@@ -211,6 +212,20 @@ describe('useKnowledgeDocRun', () => {
       RESOURCE_ID,
       'run-1',
       '草稿',
+    )
+  })
+
+  it('reveal forwards the run id to the API', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    apiMocks.revealKnowledgeDocRun.mockResolvedValue(undefined)
+
+    const { result } = renderUseRun()
+    await flush()
+
+    await act(() => result.current.reveal('run-1'))
+    expect(apiMocks.revealKnowledgeDocRun).toHaveBeenCalledWith(
+      RESOURCE_ID,
+      'run-1',
     )
   })
 

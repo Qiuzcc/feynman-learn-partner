@@ -3,6 +3,7 @@
 import {
   CheckIcon,
   FileTextIcon,
+  FolderOpenIcon,
   RotateCwIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
@@ -35,6 +36,7 @@ export type KnowledgeDocExchangeProps = {
   onOpenPanel: () => void
   onConfirm: () => Promise<void>
   onRetry: () => Promise<void>
+  onReveal: () => void
 }
 
 const STEP_IDS: KnowledgeDocStep['id'][] = [
@@ -314,14 +316,31 @@ function DocumentPreviewBlock({ content }: { content: string }) {
   )
 }
 
-function PathChip({ path }: { path: string }) {
+function PathChip({
+  path,
+  onReveal,
+}: {
+  path: string
+  onReveal: () => void
+}) {
   const [copied, setCopied] = useState(false)
 
   return (
     <div className="bg-muted/40 mt-2.5 flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
-      <code className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-[11px]">
-        {path}
-      </code>
+      <button
+        type="button"
+        aria-label="打开所在文件夹"
+        className="group flex min-w-0 flex-1 items-center gap-1.5 text-left"
+        onClick={onReveal}
+      >
+        <FolderOpenIcon
+          className="text-muted-foreground size-3 shrink-0"
+          aria-hidden
+        />
+        <code className="text-muted-foreground min-w-0 truncate font-mono text-[11px] group-hover:text-foreground group-hover:underline">
+          {path}
+        </code>
+      </button>
       <button
         type="button"
         className="text-foreground shrink-0 text-[11px]"
@@ -350,6 +369,7 @@ export function KnowledgeDocExchange({
   onOpenPanel,
   onConfirm,
   onRetry,
+  onReveal,
 }: KnowledgeDocExchangeProps) {
   const steps = resolvedSteps(run)
   const active = activeStepIndex({ ...run, steps })
@@ -421,7 +441,9 @@ export function KnowledgeDocExchange({
             <span className="text-border">·</span>
             <span>6 / 6 步完成</span>
           </p>
-          {run.result?.filePath ? <PathChip path={run.result.filePath} /> : null}
+          {run.result?.filePath ? (
+            <PathChip path={run.result.filePath} onReveal={onReveal} />
+          ) : null}
         </>
       ) : (
         <>
@@ -543,6 +565,7 @@ export function KnowledgeDocExchangeSlot({
               onOpenPanel={knowledgeDoc.openPanel}
               onConfirm={knowledgeDoc.confirm}
               onRetry={knowledgeDoc.start}
+              onReveal={() => void knowledgeDoc.reveal(run.runId)}
             />
           </div>
         )

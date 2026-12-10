@@ -29,6 +29,7 @@ const kdMocks = vi.hoisted(() => ({
   startKnowledgeDocRun: vi.fn(),
   resumeKnowledgeDocRun: vi.fn(),
   saveKnowledgeDocDraft: vi.fn(),
+  revealKnowledgeDocRun: vi.fn(),
 }))
 
 vi.mock('@/lib/knowledge-doc-api', () => kdMocks)

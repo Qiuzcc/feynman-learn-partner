@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { KnowledgeDocRun } from './knowledge-doc-api'
-import {
-  STEP_LABELS,
-  activeStepIndex,
-  stageKey,
-} from './knowledge-doc-steps'
+import { STEP_LABELS, activeStepIndex, stageKey } from './knowledge-doc-steps'
 
 function makeStepRun(
   overrides: Partial<KnowledgeDocRun> = {},

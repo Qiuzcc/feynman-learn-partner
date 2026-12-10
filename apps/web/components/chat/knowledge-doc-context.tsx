@@ -28,6 +28,7 @@ export type KnowledgeDocContextValue = {
   reload: () => Promise<void>
   confirm: () => Promise<void>
   saveDraft: (content: string) => Promise<void>
+  reveal: (runId: string) => Promise<void>
   startOrOpen: () => Promise<void>
   openPanel: () => void
 }
@@ -60,6 +61,7 @@ export function KnowledgeDocProvider({
     reload: reloadRuns,
     resume,
     saveDraft,
+    reveal,
   } = useKnowledgeDocRun({ resourceId, threadId })
 
   const [editorDraft, setEditorDraft] = useState<{
@@ -146,6 +148,7 @@ export function KnowledgeDocProvider({
       reload,
       confirm,
       saveDraft,
+      reveal,
       startOrOpen,
       openPanel,
     }),
@@ -162,6 +165,7 @@ export function KnowledgeDocProvider({
       reload,
       confirm,
       saveDraft,
+      reveal,
       startOrOpen,
       openPanel,
     ],

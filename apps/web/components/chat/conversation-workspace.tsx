@@ -498,9 +498,7 @@ export function ConversationWorkspace({
               onResize={handleDocResize}
               className="h-full"
             >
-              <KnowledgeDocPanel
-                onClose={() => setKnowledgeDocOpen(false)}
-              />
+              <KnowledgeDocPanel />
             </Panel>
           </>
         ) : null}

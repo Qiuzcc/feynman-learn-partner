@@ -1,9 +1,8 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { FolderOpenIcon } from 'lucide-react'
 
 import { MarkdownEditor } from '@/components/knowledge-doc/markdown-editor'
-import { Button } from '@/components/ui/button'
 import type { KnowledgeDocRun } from '@/lib/knowledge-doc-api'
 import {
   STEP_LABELS,
@@ -11,10 +10,6 @@ import {
   stageKey,
 } from '@/lib/knowledge-doc-steps'
 import { useKnowledgeDocContext } from './knowledge-doc-context'
-
-export type KnowledgeDocPanelProps = {
-  onClose: () => void
-}
 
 function badgeLabel(run: KnowledgeDocRun | null): string | null {
   if (!run) return null
@@ -30,19 +25,9 @@ function badgeLabel(run: KnowledgeDocRun | null): string | null {
   return '失败'
 }
 
-export function KnowledgeDocPanel({ onClose }: KnowledgeDocPanelProps) {
-  const {
-    run,
-    loading,
-    error,
-    stale,
-    editorDraft,
-    setEditorContent,
-    start,
-    confirm,
-  } = useKnowledgeDocContext()
-
-  const [busy, setBusy] = useState(false)
+export function KnowledgeDocPanel() {
+  const { run, loading, error, stale, editorDraft, setEditorContent, reveal } =
+    useKnowledgeDocContext()
 
   const status = run?.status
   const stage = run?.stage
@@ -55,32 +40,9 @@ export function KnowledgeDocPanel({ onClose }: KnowledgeDocPanelProps) {
         (stage === 'outline' ? run?.outline : run?.document) ??
         '')
 
-  const handleEditorChange = setEditorContent
-
-  const runAction = useCallback(async (action: () => Promise<void>) => {
-    setBusy(true)
-    try {
-      await action()
-    } finally {
-      setBusy(false)
-    }
-  }, [])
-
-  const handleConfirm = useCallback(() => {
-    if (!status || status !== 'suspended') return
-    // Provider 的 confirm 会先 flush 草稿再 resume：resume 失败时最近编辑仍已落盘。
-    void runAction(confirm)
-  }, [status, confirm, runAction])
-
-  const handleStart = useCallback(() => {
-    void runAction(start)
-  }, [start, runAction])
-
-  const disabled = busy || loading
-
   return (
     <aside className="bg-background flex h-full min-w-0 flex-col">
-      <header className="flex h-12 shrink-0 items-center justify-between border-b px-4">
+      <header className="flex h-12 shrink-0 items-center border-b px-4">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold">知识文档</h2>
           {run ? (
@@ -89,14 +51,6 @@ export function KnowledgeDocPanel({ onClose }: KnowledgeDocPanelProps) {
             </span>
           ) : null}
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label="关闭知识文档面板"
-          onClick={onClose}
-        >
-          关闭
-        </Button>
       </header>
 
       {error ? (
@@ -116,12 +70,10 @@ export function KnowledgeDocPanel({ onClose }: KnowledgeDocPanelProps) {
         ) : !run ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <p className="text-muted-foreground text-sm">
-              从当前会话生成一篇知识文档：先产出大纲，确认后生成正文，最后保存为
-              Markdown。
+              从当前会话生成一篇知识文档：在对话输入框输入
+              <span className="text-foreground font-mono"> / </span>
+              生成知识文档，再用对话区的卡片完成确认与保存。
             </p>
-            <Button onClick={handleStart} disabled={disabled}>
-              开始生成
-            </Button>
           </div>
         ) : run.status === 'running' ? (
           <div className="flex h-full flex-col items-center justify-center gap-3">
@@ -129,51 +81,57 @@ export function KnowledgeDocPanel({ onClose }: KnowledgeDocPanelProps) {
               {run.stage === 'document' ? '正在生成文档…' : '正在生成大纲…'}
             </p>
             {stale ? (
-              <>
-                <p className="text-destructive text-sm">生成似乎已中断</p>
-                <Button
-                  variant="outline"
-                  onClick={handleStart}
-                  disabled={disabled}
-                >
-                  重试
-                </Button>
-              </>
+              <p className="text-destructive text-sm">
+                生成似乎已中断，可在对话区的卡片中重试。
+              </p>
             ) : null}
           </div>
         ) : run.status === 'suspended' ? (
-          <MarkdownEditor
-            key={key ?? run.runId}
-            defaultValue={initialContent}
-            onChange={handleEditorChange}
-          />
+          <>
+            <MarkdownEditor
+              key={key ?? run.runId}
+              defaultValue={initialContent}
+              onChange={setEditorContent}
+            />
+            <p className="text-muted-foreground mt-3 text-xs">
+              编辑会自动保存为草稿；在对话区的卡片中确认后继续。
+            </p>
+          </>
         ) : run.status === 'success' ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <p className="text-sm font-medium">文档已保存</p>
-            <code className="bg-muted max-w-full rounded-md px-3 py-2 text-xs break-all">
-              {run.result?.filePath}
-            </code>
-            <Button variant="outline" onClick={handleStart} disabled={disabled}>
-              重新生成
-            </Button>
+            {run.result?.filePath ? (
+              <button
+                type="button"
+                aria-label="打开所在文件夹"
+                className="bg-muted hover:bg-accent flex max-w-full items-center gap-1.5 rounded-md border px-3 py-2"
+                onClick={() => void reveal(run.runId)}
+              >
+                <FolderOpenIcon className="size-3 shrink-0" aria-hidden />
+                <code className="truncate text-xs">
+                  {run.result.filePath}
+                </code>
+              </button>
+            ) : null}
+            <p className="text-muted-foreground text-xs">
+              点击路径可在访达中打开所在目录。
+            </p>
           </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <p className="text-destructive text-sm">
               {run.error ?? '生成失败'}
             </p>
-            <Button variant="outline" onClick={handleStart} disabled={disabled}>
-              重试
-            </Button>
+            <p className="text-muted-foreground text-xs">
+              可以在对话区的卡片中重试。
+            </p>
           </div>
         )}
       </div>
 
       {status === 'suspended' ? (
-        <footer className="flex shrink-0 items-center justify-end border-t px-4 py-2">
-          <Button size="sm" onClick={handleConfirm} disabled={disabled}>
-            {stage === 'outline' ? '确认大纲并生成文档' : '保存为 Markdown'}
-          </Button>
+        <footer className="text-muted-foreground shrink-0 border-t px-4 py-2 text-xs">
+          确认与保存操作在对话区的卡片上完成。
         </footer>
       ) : null}
     </aside>

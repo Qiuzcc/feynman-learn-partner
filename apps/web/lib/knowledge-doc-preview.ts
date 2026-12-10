@@ -39,8 +39,7 @@ export function documentPreview(markdown: string): {
 }
 
 export function countCharacters(markdown: string): number {
-  return Array.from(markdown.replace(/[#>*`-]/g, '').replace(/\s+/g, ''))
-    .length
+  return Array.from(markdown.replace(/[#>*`-]/g, '').replace(/\s+/g, '')).length
 }
 
 export function formatCount(value: number): string {

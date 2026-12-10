@@ -1,11 +1,7 @@
 import { request } from './api'
 
 export type KnowledgeDocStepStatus =
-  | 'pending'
-  | 'running'
-  | 'waiting_user'
-  | 'done'
-  | 'failed'
+  'pending' | 'running' | 'waiting_user' | 'done' | 'failed'
 
 export type KnowledgeDocStep = {
   id:
@@ -91,6 +87,21 @@ export async function resumeKnowledgeDocRun(
     {
       method: 'POST',
       body: JSON.stringify({ resourceId, ...payload }),
+    },
+    fetchImpl,
+  )
+}
+
+export async function revealKnowledgeDocRun(
+  resourceId: string,
+  runId: string,
+  fetchImpl?: typeof fetch,
+): Promise<void> {
+  await request<void>(
+    `/knowledge-docs/runs/${encodeURIComponent(runId)}/reveal`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ resourceId }),
     },
     fetchImpl,
   )

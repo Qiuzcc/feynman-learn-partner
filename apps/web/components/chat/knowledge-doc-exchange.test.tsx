@@ -59,6 +59,7 @@ function renderCard(
   const onConfirm = vi.fn().mockResolvedValue(undefined)
   const onRetry = vi.fn().mockResolvedValue(undefined)
   const onOpenPanel = vi.fn()
+  const onReveal = vi.fn()
 
   render(
     <KnowledgeDocExchange
@@ -68,10 +69,11 @@ function renderCard(
       onConfirm={onConfirm}
       onRetry={onRetry}
       onOpenPanel={onOpenPanel}
+      onReveal={onReveal}
     />,
   )
 
-  return { onConfirm, onRetry, onOpenPanel }
+  return { onConfirm, onRetry, onOpenPanel, onReveal }
 }
 
 describe('KnowledgeDocExchange', () => {
@@ -232,6 +234,23 @@ describe('KnowledgeDocExchange', () => {
     expect(onRetry).toHaveBeenCalled()
   })
 
+  it('reveals the saved document folder from the path', () => {
+    const { onReveal } = renderCard(
+      makeRun({
+        status: 'success',
+        stage: 'saved',
+        title: '标题',
+        result: {
+          filePath: '/data/knowledge-docs/标题.md',
+          fileName: '标题.md',
+        },
+      }),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: '打开所在文件夹' }))
+    expect(onReveal).toHaveBeenCalledTimes(1)
+  })
+
   it('expands and collapses a long outline preview', () => {
     renderCard(
       makeRun({
@@ -272,6 +291,7 @@ function makeContext(runs: KnowledgeDocRun[]) {
     reload: vi.fn().mockResolvedValue(undefined),
     confirm: vi.fn().mockResolvedValue(undefined),
     saveDraft: vi.fn().mockResolvedValue(undefined),
+    reveal: vi.fn().mockResolvedValue(undefined),
     startOrOpen: vi.fn().mockResolvedValue(undefined),
     openPanel: vi.fn(),
   }

@@ -40,17 +40,13 @@ vi.mock('./knowledge-doc-panel', async () => {
   const { useEffect } = await import('react')
   const { useKnowledgeDocContext } = await import('./knowledge-doc-context')
   return {
-    KnowledgeDocPanel: ({ onClose }: { onClose: () => void }) => {
+    KnowledgeDocPanel: () => {
       const { threadId } = useKnowledgeDocContext()
       useEffect(() => {
         panelMounts.count += 1
       }, [])
       return (
-        <div data-testid="knowledge-doc-panel" data-thread={threadId}>
-          <button type="button" onClick={onClose}>
-            Close panel
-          </button>
-        </div>
+        <div data-testid="knowledge-doc-panel" data-thread={threadId} />
       )
     },
   }
@@ -570,7 +566,6 @@ describe('ConversationWorkspace', () => {
   })
 
   it('adds a separator and a third panel while the knowledge doc is open', async () => {
-    const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])
     kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
     kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
@@ -585,10 +580,6 @@ describe('ConversationWorkspace', () => {
     expect(
       screen.getByRole('button', { name: /知识文档面板/ }),
     ).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Close panel' }))
-    expect(screen.getAllByRole('separator')).toHaveLength(1)
-    expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
   })
 })
 
@@ -617,17 +608,6 @@ describe('ConversationWorkspace knowledge doc panel', () => {
       'thread-a',
     )
     expect(panelMounts.count).toBe(1)
-  })
-
-  it('closes the panel from its close control', async () => {
-    const user = userEvent.setup()
-    apiMocks.listConversations.mockResolvedValue([conversationA])
-    renderWorkspace()
-    await waitForThread('thread-a')
-    openPanel()
-
-    await user.click(screen.getByRole('button', { name: 'Close panel' }))
-    expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
   })
 
   it('closes the panel when the current conversation is deleted', async () => {
