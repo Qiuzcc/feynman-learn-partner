@@ -9,7 +9,11 @@ import {
   type ConversationMemory,
 } from './conversation-service'
 
-const resourceIdSchema = z.string().trim().min(1, 'resourceId is required').max(128)
+const resourceIdSchema = z
+  .string()
+  .trim()
+  .min(1, 'resourceId is required')
+  .max(128)
 const createBodySchema = z.object({ resourceId: resourceIdSchema })
 const renameBodySchema = z.object({
   resourceId: resourceIdSchema,
@@ -94,17 +98,17 @@ export function createConversationRoutes(getMemory: GetMemory): ApiRoute[] {
       method: 'POST',
       handler: handle(getMemory, async (service, c) => {
         const body = parseWith(createBodySchema, await parseJson(c))
-        return c.json({ conversation: await service.create(body.resourceId) }, 201)
+        return c.json(
+          { conversation: await service.create(body.resourceId) },
+          201,
+        )
       }),
     }),
     registerApiRoute('/conversations/:threadId', {
       method: 'GET',
       handler: handle(getMemory, async (service, c) =>
         c.json({
-          conversation: await service.get(
-            queryResourceId(c),
-            pathThreadId(c),
-          ),
+          conversation: await service.get(queryResourceId(c), pathThreadId(c)),
         }),
       ),
     }),

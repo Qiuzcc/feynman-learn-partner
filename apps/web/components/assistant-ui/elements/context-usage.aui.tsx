@@ -5,11 +5,7 @@ import { CircleGauge } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import {
-  compactContext,
-  getContextUsage,
-  type ContextUsage,
-} from '@/lib/api'
+import { compactContext, getContextUsage, type ContextUsage } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const RING_RADIUS = 11
@@ -41,7 +37,10 @@ const usageTone = (percent: number): Tone => {
 const formatTokens = (tokens: number): string => tokens.toLocaleString('en-US')
 
 const formatRelativeTime = (iso: string, now: number): string => {
-  const minutes = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000))
+  const minutes = Math.max(
+    0,
+    Math.round((now - new Date(iso).getTime()) / 60_000),
+  )
   if (minutes < 1) return '刚刚'
   if (minutes < 60) return `${minutes} 分钟前`
   const hours = Math.round(minutes / 60)
