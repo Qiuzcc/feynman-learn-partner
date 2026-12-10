@@ -139,7 +139,7 @@ export function createKnowledgeDocWorkflow({
     inputSchema: z.object({
       resourceId: z.string(),
       threadId: z.string(),
-      anchorMessageId: z.string().optional(),
+      anchorMessageId: z.string().nullish(),
     }),
     outputSchema: z.object({
       filePath: z.string(),

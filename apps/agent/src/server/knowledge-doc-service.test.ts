@@ -121,7 +121,7 @@ function setup() {
     getMemory: async () => memory,
     getWorkflow: () => registered,
   })
-  return { memory, service, docsDir, releaseOutline }
+  return { memory, service, docsDir, workflow: registered, releaseOutline }
 }
 
 async function waitForRun(
@@ -171,7 +171,40 @@ describe('KnowledgeDocService', () => {
     const run = await startSuspendedOutline(service)
 
     expect(run.anchorMessageId).toBe('m1')
+    expect(run.hasAnchor).toBe(true)
     expect(run.stats).toEqual({ messageCount: 1, sourceCount: 0 })
+  })
+
+  it('marks runs without anchor info as legacy', async () => {
+    const { service, workflow, releaseOutline } = setup()
+    releaseOutline()
+    const created = await workflow.createRun({ resourceId: RESOURCE_ID })
+    await created.startAsync({
+      inputData: { resourceId: RESOURCE_ID, threadId: THREAD_ID },
+    })
+
+    const run = await waitForRun(
+      service,
+      created.runId,
+      item => item.status === 'suspended',
+    )
+    expect(run.anchorMessageId).toBeNull()
+    expect(run.hasAnchor).toBe(false)
+  })
+
+  it('keeps an explicit null anchor for an empty conversation', async () => {
+    const { service, memory, releaseOutline } = setup()
+    releaseOutline()
+    memory.messages = []
+
+    const { runId } = await service.start(RESOURCE_ID, THREAD_ID)
+    const run = await waitForRun(
+      service,
+      runId,
+      item => item.status === 'failed',
+    )
+    expect(run.anchorMessageId).toBeNull()
+    expect(run.hasAnchor).toBe(true)
   })
 
   it('maps the six-step timeline across stages', async () => {

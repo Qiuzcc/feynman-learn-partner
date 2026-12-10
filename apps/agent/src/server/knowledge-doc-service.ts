@@ -40,6 +40,8 @@ export type KnowledgeDocRun = {
   result: { filePath: string; fileName: string } | null
   error: string | null
   anchorMessageId: string | null
+  // false 表示该 run 早于锚点方案创建（payload 中没有 anchor 字段），对话区不应渲染。
+  hasAnchor: boolean
   steps: KnowledgeDocStep[]
   stats: { messageCount: number | null; sourceCount: number }
 }
@@ -112,12 +114,9 @@ export class KnowledgeDocService {
 
     const workflow = this.deps.getWorkflow()
     const run = await workflow.createRun({ resourceId })
+    // 空会话也要写入显式 null：与早于锚点方案的旧 run（payload 无该字段）区分。
     await run.startAsync({
-      inputData: {
-        resourceId,
-        threadId,
-        ...(anchorMessageId === null ? {} : { anchorMessageId }),
-      },
+      inputData: { resourceId, threadId, anchorMessageId },
     })
     return { runId: run.runId }
   }
@@ -360,6 +359,10 @@ export class KnowledgeDocService {
       typeof state.payload?.anchorMessageId === 'string'
         ? state.payload.anchorMessageId
         : null
+    const hasAnchor =
+      state.payload !== undefined &&
+      state.payload !== null &&
+      'anchorMessageId' in state.payload
 
     let draft: string | null = null
     if (status === 'suspended' && threadId) {
@@ -390,6 +393,7 @@ export class KnowledgeDocService {
           ? (state.error?.message ?? 'Workflow failed')
           : null,
       anchorMessageId,
+      hasAnchor,
       steps: this.buildSteps(state),
       stats,
     }

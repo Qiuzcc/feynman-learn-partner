@@ -143,6 +143,16 @@ describe('knowledge doc workflow', () => {
     expect(calls.document).toBe(0)
   })
 
+  it('accepts an explicit null anchor', async () => {
+    const { workflow } = setup()
+    const run = await workflow.createRun()
+    const result = await run.start({
+      inputData: { ...INPUT, anchorMessageId: null },
+    })
+
+    expect(result.status).toBe('suspended')
+  })
+
   it('accepts an anchor message id and reports message count', async () => {
     const { workflow } = setup()
     const run = await workflow.createRun()
