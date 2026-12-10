@@ -4,56 +4,57 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { MarkdownEditor } from '@/components/knowledge-doc/markdown-editor'
 import { Button } from '@/components/ui/button'
-import { useKnowledgeDocRun } from './use-knowledge-doc-run'
+import type { KnowledgeDocRun } from '@/lib/knowledge-doc-api'
+import {
+  STEP_LABELS,
+  activeStepIndex,
+  stageKey,
+} from '@/lib/knowledge-doc-steps'
+import { useKnowledgeDocContext } from './knowledge-doc-context'
 
 export type KnowledgeDocPanelProps = {
-  resourceId: string
-  threadId: string
   onClose: () => void
 }
 
 const DRAFT_DEBOUNCE_MS = 800
 
-const STAGE_LABEL: Record<string, string> = {
-  outline: '大纲',
-  document: '正文',
-  saved: '已保存',
+function badgeLabel(run: KnowledgeDocRun | null): string | null {
+  if (!run) return null
+  if (run.status === 'running') {
+    const step = run.steps[activeStepIndex(run)]
+    if (step) return `${STEP_LABELS[step.id]}中`
+    return run.stage === 'document' ? '生成正文中' : '生成大纲中'
+  }
+  if (run.status === 'suspended') {
+    return run.stage === 'document' ? '等待确认正文' : '等待确认大纲'
+  }
+  if (run.status === 'success') return '已保存'
+  return '失败'
 }
 
-export function KnowledgeDocPanel({
-  resourceId,
-  threadId,
-  onClose,
-}: KnowledgeDocPanelProps) {
-  const { run, loading, error, stale, start, resume, saveDraft } =
-    useKnowledgeDocRun({ resourceId, threadId })
+export function KnowledgeDocPanel({ onClose }: KnowledgeDocPanelProps) {
+  const {
+    run,
+    loading,
+    error,
+    stale,
+    setEditorContent,
+    start,
+    confirm,
+    saveDraft,
+  } = useKnowledgeDocContext()
 
-  const [editorState, setEditorState] = useState<{
-    key: string
-    content: string
-  } | null>(null)
   const [busy, setBusy] = useState(false)
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const runId = run?.runId
   const status = run?.status
   const stage = run?.stage
-  const draft = run?.draft
-  const outline = run?.outline
-  const document = run?.document
+  const key = stageKey(run)
 
-  const suspendedKey =
-    status === 'suspended' && runId ? `${runId}:${stage}` : null
-  if (suspendedKey !== null && editorState?.key !== suspendedKey) {
-    setEditorState({
-      key: suspendedKey,
-      content: draft ?? (stage === 'outline' ? outline : document) ?? '',
-    })
-  }
-  const content =
-    suspendedKey !== null && editorState?.key === suspendedKey
-      ? editorState.content
-      : ''
+  const initialContent =
+    run?.draft ??
+    (stage === 'outline' ? run?.outline : run?.document) ??
+    ''
 
   useEffect(
     () => () => {
@@ -64,19 +65,16 @@ export function KnowledgeDocPanel({
 
   const handleEditorChange = useCallback(
     (value: string) => {
-      setEditorState(current =>
-        current ? { ...current, content: value } : current,
-      )
+      setEditorContent(value)
       if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
       draftTimerRef.current = setTimeout(() => {
         void saveDraft(value)
       }, DRAFT_DEBOUNCE_MS)
     },
-    [saveDraft],
+    [setEditorContent, saveDraft],
   )
 
   const runAction = useCallback(async (action: () => Promise<void>) => {
-    if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
     setBusy(true)
     try {
       await action()
@@ -86,15 +84,13 @@ export function KnowledgeDocPanel({
   }, [])
 
   const handleConfirm = useCallback(() => {
-    if (!stage) return
+    if (!status || status !== 'suspended') return
     void runAction(async () => {
       // 先 flush 草稿再 resume：resume 失败时最近编辑仍已落盘。
-      if (content) await saveDraft(content)
-      await resume(
-        stage === 'outline' ? { outline: content } : { document: content },
-      )
+      if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
+      await confirm()
     })
-  }, [stage, content, saveDraft, resume, runAction])
+  }, [status, confirm, runAction])
 
   const handleStart = useCallback(() => {
     void runAction(start)
@@ -107,9 +103,9 @@ export function KnowledgeDocPanel({
       <header className="flex h-12 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold">知识文档</h2>
-          {stage ? (
+          {run ? (
             <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs">
-              {STAGE_LABEL[stage] ?? stage}
+              {badgeLabel(run)}
             </span>
           ) : null}
         </div>
@@ -167,8 +163,8 @@ export function KnowledgeDocPanel({
           </div>
         ) : run.status === 'suspended' ? (
           <MarkdownEditor
-            key={suspendedKey ?? run.runId}
-            defaultValue={content}
+            key={key ?? run.runId}
+            defaultValue={initialContent}
             onChange={handleEditorChange}
           />
         ) : run.status === 'success' ? (
@@ -193,10 +189,10 @@ export function KnowledgeDocPanel({
         )}
       </div>
 
-      {run?.status === 'suspended' ? (
+      {status === 'suspended' ? (
         <footer className="flex shrink-0 items-center justify-end border-t px-4 py-2">
           <Button size="sm" onClick={handleConfirm} disabled={disabled}>
-            {run.stage === 'outline' ? '确认大纲并生成文档' : '保存为 Markdown'}
+            {stage === 'outline' ? '确认大纲并生成文档' : '保存为 Markdown'}
           </Button>
         </footer>
       ) : null}

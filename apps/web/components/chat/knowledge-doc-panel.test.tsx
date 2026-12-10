@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { KnowledgeDocRun } from '@/lib/knowledge-doc-api'
+import { KnowledgeDocProvider } from './knowledge-doc-context'
 import { KnowledgeDocPanel } from './knowledge-doc-panel'
 
 const apiMocks = vi.hoisted(() => ({
@@ -70,11 +71,13 @@ async function flush() {
 function renderPanel(threadId = THREAD_A) {
   const onClose = vi.fn()
   const view = render(
-    <KnowledgeDocPanel
+    <KnowledgeDocProvider
       resourceId={RESOURCE_ID}
       threadId={threadId}
-      onClose={onClose}
-    />,
+      onOpenPanel={vi.fn()}
+    >
+      <KnowledgeDocPanel onClose={onClose} />
+    </KnowledgeDocProvider>,
   )
   return { ...view, onClose }
 }
@@ -106,6 +109,28 @@ describe('KnowledgeDocPanel', () => {
       RESOURCE_ID,
       THREAD_A,
     )
+  })
+
+  it('shows the stage from the six-step timeline', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([
+      makeRun({
+        status: 'suspended',
+        stage: 'document',
+        document: '# 正文',
+        steps: [
+          { id: 'extract-history', status: 'done' },
+          { id: 'generate-outline', status: 'done' },
+          { id: 'review-outline', status: 'done' },
+          { id: 'generate-document', status: 'done' },
+          { id: 'review-document', status: 'waiting_user' },
+          { id: 'save-document', status: 'pending' },
+        ],
+      }),
+    ])
+    renderPanel()
+    await flush()
+
+    expect(screen.getByText('等待确认正文')).toBeInTheDocument()
   })
 
   it('shows outline generation progress without an editor', async () => {
@@ -320,11 +345,13 @@ describe('KnowledgeDocPanel', () => {
       makeRun({ runId: 'run-2', threadId: 'thread-b', outline: '# 另一篇' }),
     ])
     rerender(
-      <KnowledgeDocPanel
+      <KnowledgeDocProvider
         resourceId={RESOURCE_ID}
         threadId="thread-b"
-        onClose={vi.fn()}
-      />,
+        onOpenPanel={vi.fn()}
+      >
+        <KnowledgeDocPanel onClose={vi.fn()} />
+      </KnowledgeDocProvider>,
     )
     await flush()
 
