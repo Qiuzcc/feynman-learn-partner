@@ -1,25 +1,41 @@
-import { render } from '@testing-library/react'
+import { render, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MarkdownEditor } from './markdown-editor'
 
 const crepeState = vi.hoisted(() => ({
   instances: [] as Array<{
-    config: { root?: unknown; defaultValue?: unknown }
+    config: {
+      root?: unknown
+      defaultValue?: unknown
+      features?: Record<string, boolean>
+    }
     created: number
     destroyed: number
+    setReadonly: ReturnType<typeof vi.fn>
     changeListener: ((markdown: string) => void) | null
   }>,
 }))
 
 vi.mock('@milkdown/crepe', () => ({
   Crepe: class {
-    config: { root?: unknown; defaultValue?: unknown }
+    static Feature = { Toolbar: 'Toolbar', BlockEdit: 'BlockEdit' }
+
+    config: {
+      root?: unknown
+      defaultValue?: unknown
+      features?: Record<string, boolean>
+    }
     created = 0
     destroyed = 0
+    setReadonly = vi.fn().mockResolvedValue(undefined)
     changeListener: ((markdown: string) => void) | null = null
 
-    constructor(config: { root?: unknown; defaultValue?: unknown }) {
+    constructor(config: {
+      root?: unknown
+      defaultValue?: unknown
+      features?: Record<string, boolean>
+    }) {
       this.config = config
       crepeState.instances.push(this)
     }
@@ -61,6 +77,60 @@ describe('MarkdownEditor', () => {
     expect(instance.created).toBe(1)
     expect(instance.config.defaultValue).toBe('# 标题')
     expect(instance.config.root).toBeInstanceOf(HTMLElement)
+  })
+
+  it('keeps the default Crepe features and read-only state', () => {
+    render(<MarkdownEditor defaultValue="" onChange={() => {}} />)
+
+    const instance = latest()
+    expect(instance.config.features).toBeUndefined()
+    expect(instance.setReadonly).not.toHaveBeenCalled()
+  })
+
+  it('disables Toolbar in minimal mode', () => {
+    render(
+      <MarkdownEditor defaultValue="" onChange={() => {}} minimal />,
+    )
+
+    expect(latest().config.features?.Toolbar).toBe(false)
+  })
+
+  it('disables BlockEdit in minimal mode', () => {
+    render(
+      <MarkdownEditor defaultValue="" onChange={() => {}} minimal />,
+    )
+
+    expect(latest().config.features?.BlockEdit).toBe(false)
+  })
+
+  it('sets read-only mode after creating Crepe', async () => {
+    render(
+      <MarkdownEditor defaultValue="" onChange={() => {}} readOnly />,
+    )
+
+    await waitFor(() => {
+      expect(latest().setReadonly).toHaveBeenCalledExactlyOnceWith(true)
+    })
+  })
+
+  it('syncs read-only changes without rebuilding Crepe', () => {
+    const instanceCount = crepeState.instances.length
+    const { rerender } = render(
+      <MarkdownEditor defaultValue="" onChange={() => {}} />,
+    )
+    const instance = latest()
+
+    rerender(
+      <MarkdownEditor defaultValue="" onChange={() => {}} readOnly />,
+    )
+    expect(instance.setReadonly).toHaveBeenLastCalledWith(true)
+    expect(instance.created).toBe(1)
+    expect(crepeState.instances).toHaveLength(instanceCount + 1)
+
+    rerender(<MarkdownEditor defaultValue="" onChange={() => {}} />)
+    expect(instance.setReadonly).toHaveBeenLastCalledWith(false)
+    expect(instance.created).toBe(1)
+    expect(crepeState.instances).toHaveLength(instanceCount + 1)
   })
 
   it('forwards markdown changes to onChange', () => {
