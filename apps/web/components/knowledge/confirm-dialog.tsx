@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
 
 export type ConfirmDialogProps = {
   open: boolean
@@ -49,7 +50,10 @@ export function ConfirmDialog({
 
   useEffect(() => {
     if (!open) return
-    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const trigger =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
     const container = containerRef.current
     const siblings = Array.from(document.body.children).filter(
       element => element !== container,
@@ -73,10 +77,18 @@ export function ConfirmDialog({
       const first = focusable[0]
       const last = focusable.at(-1)
       if (!first || !last) return
-      if (event.shiftKey && (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))) {
+      if (
+        event.shiftKey &&
+        (document.activeElement === first ||
+          !dialogRef.current?.contains(document.activeElement))
+      ) {
         event.preventDefault()
         last.focus()
-      } else if (!event.shiftKey && (document.activeElement === last || !dialogRef.current?.contains(document.activeElement))) {
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === last ||
+          !dialogRef.current?.contains(document.activeElement))
+      ) {
         event.preventDefault()
         first.focus()
       }
@@ -92,10 +104,13 @@ export function ConfirmDialog({
     }
   }, [open])
 
-  if (!open) return null
+  if (!open || typeof document === 'undefined') return null
 
-  return (
-    <div ref={containerRef} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+  return createPortal(
+    <div
+      ref={containerRef}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+    >
       <div
         ref={dialogRef}
         role="alertdialog"
@@ -112,7 +127,10 @@ export function ConfirmDialog({
           {description}
         </p>
         {error ? (
-          <div role="alert" className="bg-destructive/10 text-destructive mt-3 rounded-md border p-3 text-sm">
+          <div
+            role="alert"
+            className="bg-destructive/10 text-destructive mt-3 rounded-md border p-3 text-sm"
+          >
             {error}
           </div>
         ) : null}
@@ -146,6 +164,7 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

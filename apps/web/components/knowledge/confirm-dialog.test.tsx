@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ConfirmDialog } from './confirm-dialog'
 
-function renderDialog(overrides: Partial<Parameters<typeof ConfirmDialog>[0]> = {}) {
+function renderDialog(
+  overrides: Partial<Parameters<typeof ConfirmDialog>[0]> = {},
+) {
   const props = {
     open: true,
     title: '删除文档？',
@@ -16,7 +18,8 @@ function renderDialog(overrides: Partial<Parameters<typeof ConfirmDialog>[0]> = 
   }
   const { rerender } = render(<ConfirmDialog {...props} />)
   return Object.assign(props, {
-    rerender: (open: boolean) => rerender(<ConfirmDialog {...props} open={open} />),
+    rerender: (open: boolean) =>
+      rerender(<ConfirmDialog {...props} open={open} />),
   })
 }
 
@@ -88,6 +91,26 @@ describe('ConfirmDialog', () => {
     expect(background).toHaveAttribute('inert')
     props.rerender(false)
     trigger.remove()
+  })
+
+  it('does not make the dialog inert through its React root', () => {
+    const { container } = render(
+      <>
+        <button type="button">背景按钮</button>
+        <ConfirmDialog
+          open
+          title="删除文档？"
+          description="无法撤销"
+          confirmLabel="删除"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      </>,
+    )
+
+    const dialog = screen.getByRole('alertdialog')
+    expect(container).toHaveAttribute('inert')
+    expect(dialog.closest('[inert]')).toBeNull()
   })
 
   it('cancels on Escape', async () => {
