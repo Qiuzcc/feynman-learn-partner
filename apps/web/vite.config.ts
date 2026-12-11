@@ -1,0 +1,31 @@
+import { fileURLToPath } from 'node:url'
+
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+const desktop = process.env.DESKTOP_BUILD === '1'
+
+export default defineConfig({
+  // 桌面用 app://mastra-shell/index.html 加载，只有相对路径能解析到 assets。
+  base: './',
+  // .env 在仓库根，与 agent 共用；只有 VITE_ 前缀的变量会暴露给客户端。
+  envDir: fileURLToPath(new URL('../../', import.meta.url)),
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('.', import.meta.url)),
+    },
+  },
+  // 端口是跨端契约：pnpm dev:desktop 用 wait-on tcp:3000 等渲染进程。
+  server: { port: 3000, strictPort: true },
+  preview: { port: 3000, strictPort: true },
+  build: {
+    // desktop/scripts/package-resources.mjs 只读 apps/web/out。
+    outDir: 'out',
+    emptyOutDir: true,
+  },
+  define: {
+    'import.meta.env.VITE_DESKTOP_BUILD': JSON.stringify(desktop ? '1' : ''),
+  },
+})

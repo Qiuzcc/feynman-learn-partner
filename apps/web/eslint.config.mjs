@@ -1,18 +1,45 @@
+import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
-import nextVitals from 'eslint-config-next/core-web-vitals'
-import nextTs from 'eslint-config-next/typescript'
+import reactHooks from 'eslint-plugin-react-hooks'
+import reactRefresh from 'eslint-plugin-react-refresh'
+import globals from 'globals'
+import tseslint from 'typescript-eslint'
 
-const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
-  // Override default ignores of eslint-config-next.
-  globalIgnores([
-    // Default ignores of eslint-config-next:
-    '.next/**',
-    'out/**',
-    'build/**',
-    'next-env.d.ts',
-  ]),
+export default defineConfig([
+  // .next 是迁移前的 Next 产物，仍留在磁盘上，不参与 lint。
+  globalIgnores(['.next/**', 'out/**', 'dist/**', 'coverage/**']),
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [
+      js.configs.recommended,
+      tseslint.configs.recommended,
+      reactHooks.configs.flat['recommended-latest'],
+      reactRefresh.configs.vite,
+    ],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: globals.browser,
+    },
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+        },
+      ],
+      // TanStack Virtual 的 useVirtualizer 返回值无法安全 memo，是已知库限制。
+      'react-hooks/incompatible-library': 'warn',
+      // 本项目约定 context / 常量 / 类型与组件同文件（如 knowledge-doc-context），
+      // 该规则只影响 fast refresh 粒度，不影响正确性，故关闭。
+      'react-refresh/only-export-components': 'off',
+    },
+  },
+  {
+    files: ['*.config.ts', '*.config.mjs', 'vitest.setup.ts'],
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
+    },
+  },
 ])
-
-export default eslintConfig

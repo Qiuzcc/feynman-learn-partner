@@ -276,7 +276,9 @@ const formatUnknownValue = (value: unknown, space?: number): string => {
 
     const json = JSON.stringify(value, null, space)
     if (json !== undefined) return json
-  } catch {}
+  } catch {
+    // 循环引用等无法 JSON 序列化的值，走下面的 String 兜底。
+  }
 
   try {
     return String(value)

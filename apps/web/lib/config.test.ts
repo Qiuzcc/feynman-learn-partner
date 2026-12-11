@@ -18,8 +18,8 @@ describe('config', () => {
     expect(CHAT_ENDPOINT).toBe('http://127.0.0.1:14111/chat/personalAssistant')
   })
 
-  it('falls back to NEXT_PUBLIC_MASTRA_URL when nothing is injected', async () => {
-    vi.stubEnv('NEXT_PUBLIC_MASTRA_URL', 'https://agent.example.com')
+  it('falls back to VITE_MASTRA_URL when nothing is injected', async () => {
+    vi.stubEnv('VITE_MASTRA_URL', 'https://agent.example.com')
     const { MASTRA_URL } = await loadConfig()
     expect(MASTRA_URL).toBe('https://agent.example.com')
   })
@@ -31,13 +31,13 @@ describe('config', () => {
 
   it('ignores a blank injected URL', async () => {
     vi.stubGlobal('__DESKTOP_CONFIG__', { mastraUrl: '   ' })
-    vi.stubEnv('NEXT_PUBLIC_MASTRA_URL', 'https://agent.example.com')
+    vi.stubEnv('VITE_MASTRA_URL', 'https://agent.example.com')
     const { MASTRA_URL } = await loadConfig()
     expect(MASTRA_URL).toBe('https://agent.example.com')
   })
 
   it('reads the desktop flag from the build-time env', async () => {
-    vi.stubEnv('NEXT_PUBLIC_DESKTOP_BUILD', '1')
+    vi.stubEnv('VITE_DESKTOP_BUILD', '1')
     const { IS_DESKTOP } = await loadConfig()
     expect(IS_DESKTOP).toBe(true)
   })

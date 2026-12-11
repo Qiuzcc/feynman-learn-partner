@@ -13,9 +13,10 @@
 # testing
 /coverage
 
-# next.js
+# build output（.next 为迁移前的 Next 产物，仍留在磁盘上）
 /.next/
 /out/
+/dist/
 
 # production
 /build
@@ -38,4 +39,3 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts

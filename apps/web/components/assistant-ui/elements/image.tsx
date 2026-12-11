@@ -97,9 +97,13 @@ const defaultFilenameFromImage = (image: string): string => {
     let basename = encodedBasename
     try {
       basename = decodeURIComponent(encodedBasename)
-    } catch {}
+    } catch {
+      // 非法百分号编码时保留原样，交给下面的扩展名判断。
+    }
     if (/\.(png|jpe?g|webp|gif|svg)$/i.test(basename)) return basename
-  } catch {}
+  } catch {
+    // 不是合法 URL（如 data: 或裸 base64）时用默认文件名。
+  }
   return 'image.png'
 }
 
@@ -577,6 +581,7 @@ function RegenerateButton({
         try {
           await onRegenerate()
         } catch {
+          // 失败由上层 run 状态呈现，这里只保证按钮恢复可点。
         } finally {
           setIsRegenerating(false)
         }
