@@ -90,14 +90,15 @@ export function buildTranscript(messages: UIMessage[]): {
 
     for (const part of message.parts) {
       if (
-        part.type === 'tool-web-search' &&
+        (part.type === 'tool-web-search' ||
+          part.type === 'tool-webSearchTool') &&
         part.state === 'output-available'
       ) {
         const extracted = searchLines(part.output)
         lines.push(...extracted.lines)
         addSources(extracted.sources)
       } else if (
-        part.type === 'tool-web-fetch' &&
+        (part.type === 'tool-web-fetch' || part.type === 'tool-webFetchTool') &&
         part.state === 'output-available'
       ) {
         const extracted = fetchLines(part.input, part.output)
