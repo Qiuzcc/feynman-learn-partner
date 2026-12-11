@@ -7,8 +7,15 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig([
-  // .next 是迁移前的 Next 产物，仍留在磁盘上，不参与 lint。
-  globalIgnores(['.next/**', 'out/**', 'dist/**', 'coverage/**']),
+  // .next 是迁移前的 Next 产物，仍留在磁盘上，不参与 lint；
+  // routeTree.gen.ts 由 @tanstack/router-plugin 生成，提交但不受控格式。
+  globalIgnores([
+    '.next/**',
+    'out/**',
+    'dist/**',
+    'coverage/**',
+    'src/routeTree.gen.ts',
+  ]),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

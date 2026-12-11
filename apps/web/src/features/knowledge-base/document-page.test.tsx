@@ -1,10 +1,19 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  useNavigate,
+  useRouter,
+} from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { KnowledgeDocumentDetail } from '@/features/knowledge-base/api'
-import { KnowledgeDocumentRoute } from './document-page'
+import { DocumentPage } from './document-page'
 
 const apiMocks = vi.hoisted(() => ({
   visitKnowledgeDocument: vi.fn(),
@@ -50,40 +59,70 @@ const document: KnowledgeDocumentDetail = {
 
 function NavigationProbe() {
   const navigate = useNavigate()
+  const router = useRouter()
   return (
     <>
-      <button type="button" onClick={() => navigate(-1)}>
+      <button type="button" onClick={() => router.history.back()}>
         浏览器后退
       </button>
-      <button type="button" onClick={() => navigate('/knowledge/doc-2')}>
+      <button
+        type="button"
+        onClick={() =>
+          navigate({
+            to: '/knowledge/$documentId',
+            params: { documentId: 'doc-2' },
+          })
+        }
+      >
         打开新文档
       </button>
     </>
   )
 }
 
-function renderRoute(entry = '/knowledge/doc-1') {
-  return render(
-    <MemoryRouter
-      initialEntries={
-        entry === '/knowledge' ? ['/', '/knowledge', entry] : [entry]
-      }
-    >
-      <Routes>
-        <Route
-          path="/knowledge/:documentId"
-          element={
-            <KnowledgeDocumentRoute
-              sidebarCollapsed={false}
-              onToggleSidebar={vi.fn()}
-            />
-          }
-        />
-        <Route path="/knowledge" element={<div>知识库列表</div>} />
-      </Routes>
-      <NavigationProbe />
-    </MemoryRouter>,
-  )
+async function renderRoute(entry = '/knowledge/doc-1') {
+  const rootRoute = createRootRoute({
+    component: () => (
+      <>
+        <Outlet />
+        <NavigationProbe />
+      </>
+    ),
+  })
+  const listRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/knowledge',
+    component: () => <div>知识库列表</div>,
+  })
+  const documentRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/knowledge/$documentId',
+    component: DocumentRouteComponent,
+  })
+  function DocumentRouteComponent() {
+    const { documentId } = documentRoute.useParams()
+    return (
+      <DocumentPage
+        documentId={documentId}
+        sidebarCollapsed={false}
+        onToggleSidebar={vi.fn()}
+      />
+    )
+  }
+  const routeTree = rootRoute.addChildren([listRoute, documentRoute])
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({
+      initialEntries:
+        entry === '/knowledge' ? ['/', '/knowledge', entry] : [entry],
+    }),
+  })
+  const result = render(<RouterProvider router={router} />)
+  // TanStack 首轮匹配是异步 load 管线，等它提交后才能断言。
+  await act(async () => {
+    await router.load()
+  })
+  return result
 }
 
 beforeEach(() => {
@@ -94,7 +133,7 @@ beforeEach(() => {
 
 describe('KnowledgeDocumentRoute', () => {
   it('visits and renders the document in readonly mode by default', async () => {
-    renderRoute()
+    await renderRoute()
     expect(
       await screen.findByRole('textbox', { name: '文档正文' }),
     ).toHaveValue(document.content)
@@ -113,7 +152,7 @@ describe('KnowledgeDocumentRoute', () => {
   })
 
   it('reloads a document by id on a direct or refreshed route', async () => {
-    const first = renderRoute('/knowledge/doc-2')
+    const first = await renderRoute('/knowledge/doc-2')
     expect(
       await screen.findByRole('textbox', { name: '文档正文' }),
     ).toHaveValue(document.content)
@@ -123,7 +162,7 @@ describe('KnowledgeDocumentRoute', () => {
     )
     first.unmount()
     apiMocks.visitKnowledgeDocument.mockClear()
-    renderRoute('/knowledge/doc-2')
+    await renderRoute('/knowledge/doc-2')
     expect(
       await screen.findByRole('textbox', { name: '文档正文' }),
     ).toHaveValue(document.content)
@@ -136,7 +175,7 @@ describe('KnowledgeDocumentRoute', () => {
   it('shows an error and a way back when the document is missing or belongs to another resource', async () => {
     const user = userEvent.setup()
     apiMocks.visitKnowledgeDocument.mockRejectedValue(new Error('文档不存在'))
-    renderRoute()
+    await renderRoute()
     expect(await screen.findByRole('alert')).toHaveTextContent('文档不存在')
     expect(screen.queryByTestId('markdown-editor')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '返回' }))
@@ -150,7 +189,7 @@ describe('KnowledgeDocumentRoute', () => {
       content: '# 新内容',
       title: '新内容',
     })
-    renderRoute()
+    await renderRoute()
     const editor = await screen.findByRole('textbox', { name: '文档正文' })
     await user.click(screen.getByRole('button', { name: '编辑' }))
     expect(screen.getByRole('button', { name: '更新' })).toBeDisabled()
@@ -178,7 +217,7 @@ describe('KnowledgeDocumentRoute', () => {
         resolveUpdate = resolve
       }),
     )
-    renderRoute()
+    await renderRoute()
     const editor = await screen.findByRole('textbox', { name: '文档正文' })
     await user.click(screen.getByRole('button', { name: '编辑' }))
     await user.type(editor, '未保存')
@@ -225,7 +264,7 @@ describe('KnowledgeDocumentRoute', () => {
         ...document,
         content: `${document.content}未保存`,
       })
-    renderRoute()
+    await renderRoute()
     const editor = await screen.findByRole('textbox', { name: '文档正文' })
     await user.click(screen.getByRole('button', { name: '编辑' }))
     await user.type(editor, '未保存')
@@ -248,7 +287,7 @@ describe('KnowledgeDocumentRoute', () => {
 
   it('does not intercept browser back with unsaved changes', async () => {
     const user = userEvent.setup()
-    renderRoute('/knowledge')
+    await renderRoute('/knowledge')
     await user.click(screen.getByRole('button', { name: '打开新文档' }))
     await user.click(await screen.findByRole('button', { name: '编辑' }))
     await user.type(screen.getByRole('textbox', { name: '文档正文' }), '未保存')
@@ -262,7 +301,7 @@ describe('KnowledgeDocumentRoute', () => {
     apiMocks.visitKnowledgeDocument
       .mockResolvedValueOnce(document)
       .mockResolvedValueOnce({ ...document, id: 'doc-2', content: '# 新文档' })
-    renderRoute()
+    await renderRoute()
     await user.click(await screen.findByRole('button', { name: '编辑' }))
     await user.click(screen.getByRole('button', { name: '打开新文档' }))
 
@@ -284,7 +323,7 @@ describe('KnowledgeDocumentRoute', () => {
         }),
       )
       .mockResolvedValueOnce({ ...document, id: 'doc-2', content: '# 新文档' })
-    renderRoute()
+    await renderRoute()
     await user.click(screen.getByRole('button', { name: '打开新文档' }))
     expect(
       await screen.findByRole('textbox', { name: '文档正文' }),

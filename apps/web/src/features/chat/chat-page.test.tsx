@@ -1,13 +1,13 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
+import { renderWithProbeRouter } from '@/test/router'
 import type { AssistantProps } from '@/features/chat/assistant'
 import { useKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 import type { Conversation } from '@/features/chat/api'
-import { ChatRoute } from './chat-page'
+import { ChatPage } from './chat-page'
 import {
   ConversationsContext,
   type ConversationsContextValue,
@@ -80,30 +80,21 @@ function createValue(
   }
 }
 
-function renderRoute(value: ConversationsContextValue) {
-  return render(
-    <MemoryRouter initialEntries={['/chat/thread-a']}>
-      <ConversationsContext.Provider value={value}>
-        <Routes>
-          <Route
-            path="/chat/:threadId"
-            element={
-              <ChatRoute
-                AssistantComponent={FakeAssistant}
-                sidebarCollapsed={false}
-                onToggleSidebar={() => {}}
-              />
-            }
-          />
-        </Routes>
-      </ConversationsContext.Provider>
-    </MemoryRouter>,
+async function renderRoute(value: ConversationsContextValue) {
+  return renderWithProbeRouter(
+    <ConversationsContext.Provider value={value}>
+      <ChatPage
+        AssistantComponent={FakeAssistant}
+        sidebarCollapsed={false}
+        onToggleSidebar={() => {}}
+      />
+    </ConversationsContext.Provider>,
   )
 }
 
 describe('ChatRoute', () => {
-  it('renders the header, the assistant and no doc separator by default', () => {
-    renderRoute(createValue())
+  it('renders the header, the assistant and no doc separator by default', async () => {
+    await renderRoute(createValue())
 
     const header = screen.getByTestId('chat-header')
     expect(within(header).getByText('Conversation A')).toBeInTheDocument()
@@ -117,7 +108,7 @@ describe('ChatRoute', () => {
 
   it('mounts the knowledge doc panel on command and adds a separator', async () => {
     const user = userEvent.setup()
-    renderRoute(createValue())
+    await renderRoute(createValue())
 
     await user.click(screen.getByRole('button', { name: 'Open knowledge doc' }))
 
@@ -131,28 +122,19 @@ describe('ChatRoute', () => {
   it('keeps the panel open and follows the selected conversation', async () => {
     const user = userEvent.setup()
     const value = createValue()
-    const { rerender } = renderRoute(value)
+    const view = await renderRoute(value)
 
     await user.click(screen.getByRole('button', { name: 'Open knowledge doc' }))
-    rerender(
-      <MemoryRouter initialEntries={['/chat/thread-b']}>
-        <ConversationsContext.Provider
-          value={{ ...value, loadedThreadId: 'thread-b' }}
-        >
-          <Routes>
-            <Route
-              path="/chat/:threadId"
-              element={
-                <ChatRoute
-                  AssistantComponent={FakeAssistant}
-                  sidebarCollapsed={false}
-                  onToggleSidebar={() => {}}
-                />
-              }
-            />
-          </Routes>
-        </ConversationsContext.Provider>
-      </MemoryRouter>,
+    view.rerenderUi(
+      <ConversationsContext.Provider
+        value={{ ...value, loadedThreadId: 'thread-b' }}
+      >
+        <ChatPage
+          AssistantComponent={FakeAssistant}
+          sidebarCollapsed={false}
+          onToggleSidebar={() => {}}
+        />
+      </ConversationsContext.Provider>,
     )
 
     expect(screen.getByTestId('knowledge-doc-panel')).toHaveAttribute(
@@ -164,47 +146,38 @@ describe('ChatRoute', () => {
   it('closes the panel when the previous thread was deleted', async () => {
     const user = userEvent.setup()
     const value = createValue()
-    const { rerender } = renderRoute(value)
+    const view = await renderRoute(value)
 
     await user.click(screen.getByRole('button', { name: 'Open knowledge doc' }))
-    rerender(
-      <MemoryRouter initialEntries={['/chat/thread-b']}>
-        <ConversationsContext.Provider
-          value={{
-            ...value,
-            loadedThreadId: 'thread-b',
-            conversations: [conversationB],
-          }}
-        >
-          <Routes>
-            <Route
-              path="/chat/:threadId"
-              element={
-                <ChatRoute
-                  AssistantComponent={FakeAssistant}
-                  sidebarCollapsed={false}
-                  onToggleSidebar={() => {}}
-                />
-              }
-            />
-          </Routes>
-        </ConversationsContext.Provider>
-      </MemoryRouter>,
+    view.rerenderUi(
+      <ConversationsContext.Provider
+        value={{
+          ...value,
+          loadedThreadId: 'thread-b',
+          conversations: [conversationB],
+        }}
+      >
+        <ChatPage
+          AssistantComponent={FakeAssistant}
+          sidebarCollapsed={false}
+          onToggleSidebar={() => {}}
+        />
+      </ConversationsContext.Provider>,
     )
 
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
   })
 
-  it('shows the fallback title for an unknown thread', () => {
-    renderRoute(createValue({ conversations: [] }))
+  it('shows the fallback title for an unknown thread', async () => {
+    await renderRoute(createValue({ conversations: [] }))
 
     expect(
       within(screen.getByTestId('chat-header')).getByText('新会话'),
     ).toBeInTheDocument()
   })
 
-  it('renders a busy placeholder while pending', () => {
-    const { container } = renderRoute(createValue({ pending: true }))
+  it('renders a busy placeholder while pending', async () => {
+    const { container } = await renderRoute(createValue({ pending: true }))
 
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
@@ -213,7 +186,7 @@ describe('ChatRoute', () => {
   it('clears the registered runtime on unmount', async () => {
     const user = userEvent.setup()
     const registerRuntime = vi.fn()
-    const { unmount } = renderRoute(createValue({ registerRuntime }))
+    const { unmount } = await renderRoute(createValue({ registerRuntime }))
 
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
     expect(registerRuntime).toHaveBeenLastCalledWith(activeRuntime)

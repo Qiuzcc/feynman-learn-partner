@@ -1,5 +1,4 @@
 import { render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { ChatHeader } from '@/components/workspace/chat-header'
@@ -8,12 +7,10 @@ import { SettingsPlaceholder } from '@/routes/settings/-settings-placeholder'
 describe('placeholder pages', () => {
   it('renders the settings placeholder', () => {
     render(
-      <MemoryRouter>
-        <SettingsPlaceholder
-          sidebarCollapsed={false}
-          onToggleSidebar={() => {}}
-        />
-      </MemoryRouter>,
+      <SettingsPlaceholder
+        sidebarCollapsed={false}
+        onToggleSidebar={() => {}}
+      />,
     )
 
     expect(

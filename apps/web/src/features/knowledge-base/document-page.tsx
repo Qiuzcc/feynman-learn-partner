@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate } from '@tanstack/react-router'
 
 import { ChatHeader } from '@/components/workspace/chat-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
@@ -12,7 +12,8 @@ import {
 } from '@/features/knowledge-base/api'
 import { useConversations } from '@/features/chat/conversations-provider'
 
-export type KnowledgeDocumentRouteProps = {
+export type DocumentPageProps = {
+  documentId: string
   sidebarCollapsed: boolean
   onToggleSidebar: () => void
 }
@@ -21,11 +22,11 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export function KnowledgeDocumentRoute({
+export function DocumentPage({
+  documentId,
   sidebarCollapsed,
   onToggleSidebar,
-}: KnowledgeDocumentRouteProps) {
-  const { documentId = '' } = useParams()
+}: DocumentPageProps) {
   const navigate = useNavigate()
   const { resourceId } = useConversations()
   const [document, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
@@ -89,7 +90,7 @@ export function KnowledgeDocumentRoute({
       setDraft(updated.content)
       setIsEditing(false)
       setConfirmOpen(false)
-      if (returnAfter) navigate('/knowledge')
+      if (returnAfter) navigate({ to: '/knowledge' })
     } catch (cause) {
       if (!isCurrent()) return
       setError(errorMessage(cause))
@@ -101,7 +102,7 @@ export function KnowledgeDocumentRoute({
   const back = () => {
     if (saving) return
     if (isEditing && dirty) setConfirmOpen(true)
-    else navigate('/knowledge')
+    else navigate({ to: '/knowledge' })
   }
 
   const loaded = loadedKey === requestKey
@@ -142,7 +143,7 @@ export function KnowledgeDocumentRoute({
             onContinueEditing={() => setConfirmOpen(false)}
             onDiscard={() => {
               setConfirmOpen(false)
-              navigate('/knowledge')
+              navigate({ to: '/knowledge' })
             }}
             onSaveAndReturn={() => void save(true)}
           />
@@ -155,7 +156,7 @@ export function KnowledgeDocumentRoute({
             <button
               type="button"
               className="mt-3 rounded-md border px-3 py-1.5 text-sm"
-              onClick={() => navigate('/knowledge')}
+              onClick={() => navigate({ to: '/knowledge' })}
             >
               返回
             </button>

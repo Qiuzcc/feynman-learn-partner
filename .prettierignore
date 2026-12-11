@@ -12,3 +12,4 @@ pnpm-lock.yaml
 .superpowers
 .qoder
 docs/superpowers
+apps/web/src/routeTree.gen.ts

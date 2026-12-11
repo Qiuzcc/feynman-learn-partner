@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import {
   Group,
   Panel,
@@ -8,90 +8,21 @@ import {
   type LayoutChangedMeta,
   type PanelSize,
 } from 'react-resizable-panels'
-import { HashRouter, Navigate, Route, Routes } from 'react-router'
+import { Outlet } from '@tanstack/react-router'
 
-import type { AssistantProps } from '@/features/chat/assistant'
 import { ThreadSidebar } from '@/features/chat/thread-sidebar'
+import { WorkspaceLayoutProvider } from '@/components/workspace/workspace-context'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
-import { ChatRoute } from '@/features/chat/chat-page'
-import {
-  ConversationsProvider,
-  useConversations,
-} from '@/features/chat/conversations-provider'
-import { KnowledgeDocumentRoute } from '@/features/knowledge-base/document-page'
-import { KnowledgeRoute } from '@/features/knowledge-base/knowledge-page'
-import { SettingsPlaceholder } from '@/routes/settings/-settings-placeholder'
+import { useConversations } from '@/features/chat/conversations-provider'
 
 const SIDEBAR_PANEL_ID = 'sidebar'
 const CONTENT_PANEL_ID = 'content'
 const SHELL_LAYOUT_ID = 'app-shell'
 const PANEL_IDS = [SIDEBAR_PANEL_ID, CONTENT_PANEL_ID]
 
-export type AppShellProps = {
-  AssistantComponent?: React.ComponentType<AssistantProps>
-  settleTimeoutMs?: number
-}
-
-const subscribeMounted = () => () => {}
-const getMountedOnClient = () => true
-const getMountedOnServer = () => false
-
-/** 应用外壳：hash 路由 + 左侧固定边栏 + 右侧整块路由区域。 */
-export function AppShell({
-  AssistantComponent,
-  settleTimeoutMs,
-}: AppShellProps) {
-  // HashRouter 渲染期读 window.location，服务端渲染会 hydration 不一致；
-  // 挂载前先给一个占位，与工作区原来的 loading 分支写法一致。
-  const mounted = useSyncExternalStore(
-    subscribeMounted,
-    getMountedOnClient,
-    getMountedOnServer,
-  )
-  if (!mounted) return <main className="h-dvh" aria-busy="true" />
-
-  return (
-    <HashRouter>
-      <AppShellContent
-        AssistantComponent={AssistantComponent}
-        settleTimeoutMs={settleTimeoutMs}
-      />
-    </HashRouter>
-  )
-}
-
-/** 不含 Router 的外壳，测试里包 MemoryRouter 使用。 */
-export function AppShellContent({
-  AssistantComponent,
-  settleTimeoutMs,
-}: AppShellProps) {
-  return (
-    <ConversationsProvider settleTimeoutMs={settleTimeoutMs}>
-      <ShellLayout AssistantComponent={AssistantComponent} />
-    </ConversationsProvider>
-  )
-}
-
-/** 首屏解析中的 `/` 路由；首屏加载失败时错误必须可见，不能停在永久空白。 */
-function RootRoute() {
-  const { error } = useConversations()
-  if (error) {
-    return (
-      <main className="flex h-full items-start justify-center p-4">
-        <div
-          role="alert"
-          className="bg-destructive/10 text-destructive rounded-md border p-3 text-sm"
-        >
-          {error}
-        </div>
-      </main>
-    )
-  }
-  return <main className="h-full" aria-busy="true" />
-}
-
-function ShellLayout({ AssistantComponent }: AppShellProps) {
+/** 应用外壳：左侧固定边栏 + 右侧整块路由区域（文件路由经 Outlet 渲染）。 */
+export function AppShell() {
   const {
     conversations,
     loadedThreadId,
@@ -169,47 +100,12 @@ function ShellLayout({ AssistantComponent }: AppShellProps) {
         <WorkspaceSeparator />
 
         <Panel id={CONTENT_PANEL_ID} minSize={360} className="h-full">
-          <Routes>
-            <Route path="/" element={<RootRoute />} />
-            <Route
-              path="/chat/:threadId"
-              element={
-                <ChatRoute
-                  AssistantComponent={AssistantComponent}
-                  sidebarCollapsed={sidebarCollapsed}
-                  onToggleSidebar={handleToggleSidebar}
-                />
-              }
-            />
-            <Route
-              path="/knowledge"
-              element={
-                <KnowledgeRoute
-                  sidebarCollapsed={sidebarCollapsed}
-                  onToggleSidebar={handleToggleSidebar}
-                />
-              }
-            />
-            <Route
-              path="/knowledge/:documentId"
-              element={
-                <KnowledgeDocumentRoute
-                  sidebarCollapsed={sidebarCollapsed}
-                  onToggleSidebar={handleToggleSidebar}
-                />
-              }
-            />
-            <Route
-              path="/settings"
-              element={
-                <SettingsPlaceholder
-                  sidebarCollapsed={sidebarCollapsed}
-                  onToggleSidebar={handleToggleSidebar}
-                />
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <WorkspaceLayoutProvider
+            sidebarCollapsed={sidebarCollapsed}
+            onToggleSidebar={handleToggleSidebar}
+          >
+            <Outlet />
+          </WorkspaceLayoutProvider>
         </Panel>
       </Group>
     </div>

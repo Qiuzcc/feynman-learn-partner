@@ -1,17 +1,10 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderWithProbeRouter } from '@/test/router'
 import type { KnowledgeDocumentSummary } from '@/features/knowledge-base/api'
-import { KnowledgeRoute } from './knowledge-page'
+import { KnowledgePage } from './knowledge-page'
 
 const apiMocks = vi.hoisted(() => ({
   listKnowledgeDocuments: vi.fn(),
@@ -45,14 +38,12 @@ const document: KnowledgeDocumentSummary = {
   lastAccessedAt: '2026-01-02T00:00:00.000Z',
 }
 
-function renderRoute(collapsed = false, onToggleSidebar = vi.fn()) {
-  render(
-    <MemoryRouter>
-      <KnowledgeRoute
-        sidebarCollapsed={collapsed}
-        onToggleSidebar={onToggleSidebar}
-      />
-    </MemoryRouter>,
+async function renderRoute(collapsed = false, onToggleSidebar = vi.fn()) {
+  await renderWithProbeRouter(
+    <KnowledgePage
+      sidebarCollapsed={collapsed}
+      onToggleSidebar={onToggleSidebar}
+    />,
   )
   return onToggleSidebar
 }
@@ -75,7 +66,7 @@ afterEach(() => {
 
 describe('KnowledgeRoute', () => {
   it('loads all documents for the provider resourceId and renders the page header', async () => {
-    renderRoute()
+    await renderRoute()
 
     expect(await screen.findByText('项目说明')).toBeInTheDocument()
     expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledWith('resource-1', {
@@ -91,7 +82,7 @@ describe('KnowledgeRoute', () => {
 
   it('expands the sidebar from a collapsed header', async () => {
     const user = userEvent.setup()
-    const onToggleSidebar = renderRoute(true)
+    const onToggleSidebar = await renderRoute(true)
 
     await user.click(screen.getByRole('button', { name: '展开会话栏' }))
     expect(onToggleSidebar).toHaveBeenCalledTimes(1)
@@ -99,7 +90,7 @@ describe('KnowledgeRoute', () => {
 
   it('requests favorites immediately and created sorting immediately', async () => {
     const user = userEvent.setup()
-    renderRoute()
+    await renderRoute()
     await screen.findByText('项目说明')
     apiMocks.listKnowledgeDocuments.mockClear()
 
@@ -128,7 +119,7 @@ describe('KnowledgeRoute', () => {
 
   it('debounces search by 250ms', async () => {
     vi.useFakeTimers()
-    renderRoute()
+    await renderRoute()
     await act(async () => {})
     apiMocks.listKnowledgeDocuments.mockClear()
 
@@ -151,7 +142,7 @@ describe('KnowledgeRoute', () => {
 
   it('updates a row after favoriting', async () => {
     const user = userEvent.setup()
-    renderRoute()
+    await renderRoute()
     await screen.findByText('项目说明')
     apiMocks.listKnowledgeDocuments.mockResolvedValue([
       { ...document, favorite: true },
@@ -170,7 +161,7 @@ describe('KnowledgeRoute', () => {
 
   it('confirms deletion, cancels without a request and removes the row on confirmation', async () => {
     const user = userEvent.setup()
-    renderRoute()
+    await renderRoute()
     await screen.findByText('项目说明')
 
     await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
@@ -199,7 +190,7 @@ describe('KnowledgeRoute', () => {
       .mockResolvedValueOnce([document])
       .mockReturnValueOnce(olderList.promise)
       .mockResolvedValueOnce([updated])
-    renderRoute()
+    await renderRoute()
     await screen.findByText('项目说明')
     await user.selectOptions(
       screen.getByRole('combobox', { name: '排序方式' }),
@@ -226,7 +217,7 @@ describe('KnowledgeRoute', () => {
       .mockResolvedValueOnce([document])
       .mockReturnValueOnce(olderList.promise)
       .mockResolvedValueOnce([])
-    renderRoute()
+    await renderRoute()
     await screen.findByText('项目说明')
     await user.selectOptions(
       screen.getByRole('combobox', { name: '排序方式' }),
@@ -253,7 +244,7 @@ describe('KnowledgeRoute', () => {
     apiMocks.listKnowledgeDocuments
       .mockResolvedValueOnce([document])
       .mockResolvedValue([{ ...document, favorite: true }])
-    renderRoute()
+    await renderRoute()
     await screen.findByText('项目说明')
 
     await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
@@ -280,7 +271,7 @@ describe('KnowledgeRoute', () => {
     apiMocks.listKnowledgeDocuments
       .mockResolvedValueOnce([document])
       .mockResolvedValue([])
-    renderRoute()
+    await renderRoute()
     await screen.findByText('项目说明')
 
     await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
@@ -305,7 +296,7 @@ describe('KnowledgeRoute', () => {
     apiMocks.listKnowledgeDocuments
       .mockResolvedValueOnce([document])
       .mockResolvedValueOnce([document])
-    renderRoute()
+    await renderRoute()
     await screen.findByText('项目说明')
 
     await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
@@ -328,10 +319,8 @@ describe('KnowledgeRoute', () => {
     const favorite = deferred<KnowledgeDocumentSummary>()
     const otherDocument = { ...document, id: 'doc-2', title: '其他资源文档' }
     apiMocks.setKnowledgeDocumentFavorite.mockReturnValueOnce(favorite.promise)
-    const { rerender } = render(
-      <MemoryRouter>
-        <KnowledgeRoute sidebarCollapsed={false} onToggleSidebar={vi.fn()} />
-      </MemoryRouter>,
+    const view = await renderWithProbeRouter(
+      <KnowledgePage sidebarCollapsed={false} onToggleSidebar={vi.fn()} />,
     )
     await screen.findByText('项目说明')
 
@@ -339,10 +328,8 @@ describe('KnowledgeRoute', () => {
     conversationState.resourceId = 'resource-2'
     apiMocks.listKnowledgeDocuments.mockResolvedValueOnce([otherDocument])
     // Rerender with the provider's next resource, as navigation would.
-    rerender(
-      <MemoryRouter>
-        <KnowledgeRoute sidebarCollapsed={false} onToggleSidebar={vi.fn()} />
-      </MemoryRouter>,
+    view.rerenderUi(
+      <KnowledgePage sidebarCollapsed={false} onToggleSidebar={vi.fn()} />,
     )
     await screen.findByText('其他资源文档')
     const listCalls = apiMocks.listKnowledgeDocuments.mock.calls.length
@@ -368,7 +355,7 @@ describe('KnowledgeRoute', () => {
           }),
       )
       .mockResolvedValueOnce([{ ...document, id: 'doc-2', title: '新结果' }])
-    renderRoute()
+    await renderRoute()
     await act(async () => {})
     const input = screen.getByRole('searchbox', { name: '搜索文档' })
 

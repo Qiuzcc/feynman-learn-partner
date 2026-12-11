@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate } from '@tanstack/react-router'
 
 import { ChatHeader } from '@/components/workspace/chat-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
@@ -21,7 +21,7 @@ import {
 } from '@/features/knowledge-base/api'
 import { useConversations } from '@/features/chat/conversations-provider'
 
-export type KnowledgeRouteProps = {
+export type KnowledgePageProps = {
   sidebarCollapsed: boolean
   onToggleSidebar: () => void
 }
@@ -30,10 +30,10 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export function KnowledgeRoute({
+export function KnowledgePage({
   sidebarCollapsed,
   onToggleSidebar,
-}: KnowledgeRouteProps) {
+}: KnowledgePageProps) {
   const { resourceId } = useConversations()
   const navigate = useNavigate()
   const [tab, setTab] = useState<KnowledgeDocumentListOptions['tab']>('recent')
@@ -180,7 +180,10 @@ export function KnowledgeRoute({
           onDelete={setDeleteTarget}
           pendingDocumentIds={pendingDocumentIds}
           onOpen={document =>
-            navigate(`/knowledge/${encodeURIComponent(document.id)}`)
+            navigate({
+              to: '/knowledge/$documentId',
+              params: { documentId: document.id },
+            })
           }
         />
       </main>

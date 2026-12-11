@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link } from '@tanstack/react-router'
 
 import { MarkdownEditor } from '@/components/markdown/markdown-editor'
 import type { KnowledgeDocRun } from '@/features/knowledge-doc/api'
@@ -100,7 +100,8 @@ export function KnowledgeDocPanel() {
             <p className="text-sm font-medium">文档已保存</p>
             {run.result ? (
               <Link
-                to={`/knowledge/${encodeURIComponent(run.result.documentId)}`}
+                to="/knowledge/$documentId"
+                params={{ documentId: run.result.documentId }}
                 className="bg-foreground text-background inline-flex h-8 items-center rounded-md px-3 text-xs font-medium hover:opacity-90"
               >
                 在知识库中打开

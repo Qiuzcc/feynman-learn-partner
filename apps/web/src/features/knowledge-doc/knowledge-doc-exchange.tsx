@@ -5,7 +5,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link } from '@tanstack/react-router'
 
 import type {
   KnowledgeDocRun,
@@ -391,7 +391,8 @@ export function KnowledgeDocExchange({
           </p>
           {run.result ? (
             <Link
-              to={`/knowledge/${encodeURIComponent(run.result.documentId)}`}
+              to="/knowledge/$documentId"
+              params={{ documentId: run.result.documentId }}
               className="text-foreground mt-2.5 inline-block text-xs font-medium underline underline-offset-2"
             >
               在知识库中打开

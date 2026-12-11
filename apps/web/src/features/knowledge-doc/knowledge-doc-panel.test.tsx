@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router'
 
+import { renderWithProbeRouter } from '@/test/router'
 import type { KnowledgeDocRun } from '@/features/knowledge-doc/api'
 import { KnowledgeDocProvider } from './knowledge-doc-context'
 import { KnowledgeDocPanel } from './knowledge-doc-panel'
@@ -70,16 +70,14 @@ async function flush() {
   })
 }
 
-function renderPanel(threadId = THREAD_A) {
-  return render(
+async function renderPanel(threadId = THREAD_A) {
+  return renderWithProbeRouter(
     <KnowledgeDocProvider
       resourceId={RESOURCE_ID}
       threadId={threadId}
       onOpenPanel={vi.fn()}
     >
-      <MemoryRouter>
-        <KnowledgeDocPanel />
-      </MemoryRouter>
+      <KnowledgeDocPanel />
     </KnowledgeDocProvider>,
   )
 }
@@ -99,7 +97,7 @@ afterEach(() => {
 describe('KnowledgeDocPanel', () => {
   it('points at the chat card instead of offering actions', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(screen.getByText(/对话区的卡片/)).toBeInTheDocument()
@@ -122,7 +120,7 @@ describe('KnowledgeDocPanel', () => {
         ],
       }),
     ])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(screen.getByText('等待确认正文')).toBeInTheDocument()
@@ -132,7 +130,7 @@ describe('KnowledgeDocPanel', () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({ status: 'running', stage: 'outline', outline: null }),
     ])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(screen.getByText('正在生成大纲…')).toBeInTheDocument()
@@ -143,7 +141,7 @@ describe('KnowledgeDocPanel', () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({ status: 'running', stage: 'document' }),
     ])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(screen.getByText('正在生成文档…')).toBeInTheDocument()
@@ -151,7 +149,7 @@ describe('KnowledgeDocPanel', () => {
 
   it('loads the outline into the editor for review without confirm actions', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(screen.getByTestId('md-editor')).toHaveValue('# 生成大纲')
@@ -164,7 +162,7 @@ describe('KnowledgeDocPanel', () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({ draft: '# 草稿大纲' }),
     ])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(screen.getByTestId('md-editor')).toHaveValue('# 草稿大纲')
@@ -172,7 +170,7 @@ describe('KnowledgeDocPanel', () => {
 
   it('debounces draft saves while editing', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     fireEvent.change(screen.getByTestId('md-editor'), {
@@ -197,7 +195,7 @@ describe('KnowledgeDocPanel', () => {
         document: '# 生成正文',
       }),
     ])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(screen.getByTestId('md-editor')).toHaveValue('# 生成正文')
@@ -221,7 +219,7 @@ describe('KnowledgeDocPanel', () => {
         result: { documentId: 'doc-1' },
       }),
     ])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(
@@ -240,7 +238,7 @@ describe('KnowledgeDocPanel', () => {
         result: { documentId: 'doc/with spaces?#😀' },
       }),
     ])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(
@@ -255,7 +253,7 @@ describe('KnowledgeDocPanel', () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({ status: 'success', stage: 'saved', result: null }),
     ])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(screen.getByText('文档已保存')).toBeInTheDocument()
@@ -268,7 +266,7 @@ describe('KnowledgeDocPanel', () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({ status: 'failed', stage: null, error: '会话暂无可生成的内容' }),
     ])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(screen.getByText('会话暂无可生成的内容')).toBeInTheDocument()
@@ -282,7 +280,7 @@ describe('KnowledgeDocPanel', () => {
     apiMocks.getKnowledgeDocRun.mockResolvedValue(
       makeRun({ status: 'running', outline: null }),
     )
-    renderPanel()
+    await renderPanel()
     await flush()
 
     await act(() => vi.advanceTimersByTimeAsync(121_500))
@@ -324,7 +322,7 @@ describe('KnowledgeDocPanel', () => {
 
   it('renders no close button in the header', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-    renderPanel()
+    await renderPanel()
     await flush()
 
     expect(
@@ -334,7 +332,7 @@ describe('KnowledgeDocPanel', () => {
 
   it('reloads for a new thread', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-    const { rerender } = renderPanel()
+    const { rerender } = await renderPanel()
     await flush()
     expect(screen.getByTestId('md-editor')).toHaveValue('# 生成大纲')
 

@@ -28,18 +28,18 @@ const CHAT_PANEL_ID = 'chat'
 const DOC_PANEL_ID = 'knowledge-doc'
 const CHAT_LAYOUT_ID = 'chat-workspace'
 
-export type ChatRouteProps = {
+export type ChatPageProps = {
   AssistantComponent?: ComponentType<AssistantProps>
   sidebarCollapsed: boolean
   onToggleSidebar: () => void
 }
 
 /** 对话路由页：列头 + 「对话 / 知识文档」双列；状态与切换流程都在 ConversationsProvider。 */
-export function ChatRoute({
+export function ChatPage({
   AssistantComponent = Assistant,
   sidebarCollapsed,
   onToggleSidebar,
-}: ChatRouteProps) {
+}: ChatPageProps) {
   const {
     resourceId,
     conversations,

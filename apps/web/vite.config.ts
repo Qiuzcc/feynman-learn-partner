@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 
+import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -11,7 +12,7 @@ export default defineConfig({
   base: './',
   // .env 在仓库根，与 agent 共用；只有 VITE_ 前缀的变量会暴露给客户端。
   envDir: fileURLToPath(new URL('../../', import.meta.url)),
-  plugins: [react(), tailwindcss()],
+  plugins: [tanstackRouter({ target: 'react' }), react(), tailwindcss()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router'
 
+import { renderWithProbeRouter } from '@/test/router'
 import type {
   KnowledgeDocRun,
   KnowledgeDocStep,
@@ -52,7 +52,7 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
   }
 }
 
-function renderCard(
+async function renderCard(
   run: KnowledgeDocRun,
   options: {
     latest?: boolean
@@ -63,25 +63,23 @@ function renderCard(
   const onRetry = vi.fn().mockResolvedValue(undefined)
   const onOpenPanel = vi.fn()
 
-  render(
-    <MemoryRouter>
-      <KnowledgeDocExchange
-        run={run}
-        latest={options.latest ?? true}
-        editorDraft={options.editorDraft ?? null}
-        onConfirm={onConfirm}
-        onRetry={onRetry}
-        onOpenPanel={onOpenPanel}
-      />
-    </MemoryRouter>,
+  await renderWithProbeRouter(
+    <KnowledgeDocExchange
+      run={run}
+      latest={options.latest ?? true}
+      editorDraft={options.editorDraft ?? null}
+      onConfirm={onConfirm}
+      onRetry={onRetry}
+      onOpenPanel={onOpenPanel}
+    />,
   )
 
   return { onConfirm, onRetry, onOpenPanel }
 }
 
 describe('KnowledgeDocExchange', () => {
-  it('describes outline generation with message and source counts', () => {
-    renderCard(
+  it('describes outline generation with message and source counts', async () => {
+    await renderCard(
       makeRun({
         status: 'running',
         stage: 'outline',
@@ -108,8 +106,8 @@ describe('KnowledgeDocExchange', () => {
     ])
   })
 
-  it('omits the message count clause when stats are unknown', () => {
-    renderCard(
+  it('omits the message count clause when stats are unknown', async () => {
+    await renderCard(
       makeRun({
         status: 'running',
         stage: 'outline',
@@ -127,8 +125,8 @@ describe('KnowledgeDocExchange', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the outline preview and confirms the edited content', () => {
-    const { onConfirm } = renderCard(
+  it('shows the outline preview and confirms the edited content', async () => {
+    const { onConfirm } = await renderCard(
       makeRun({
         steps: steps({
           'extract-history': 'done',
@@ -154,8 +152,8 @@ describe('KnowledgeDocExchange', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
-  it('previews the persisted draft when nothing was edited', () => {
-    renderCard(
+  it('previews the persisted draft when nothing was edited', async () => {
+    await renderCard(
       makeRun({
         draft: '# 标题\n## 草稿章节',
         steps: steps({
@@ -172,8 +170,8 @@ describe('KnowledgeDocExchange', () => {
     ).toBeInTheDocument()
   })
 
-  it('saves the edited document from the document review', () => {
-    const { onConfirm } = renderCard(
+  it('saves the edited document from the document review', async () => {
+    const { onConfirm } = await renderCard(
       makeRun({
         stage: 'document',
         document: '# 生成正文',
@@ -195,8 +193,8 @@ describe('KnowledgeDocExchange', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
-  it('treats a delivered card as read-only', () => {
-    const { onOpenPanel } = renderCard(
+  it('treats a delivered card as read-only', async () => {
+    const { onOpenPanel } = await renderCard(
       makeRun({
         status: 'success',
         stage: 'saved',
@@ -225,8 +223,8 @@ describe('KnowledgeDocExchange', () => {
     expect(onOpenPanel).toHaveBeenCalled()
   })
 
-  it('encodes the document id in the knowledge base link', () => {
-    renderCard(
+  it('encodes the document id in the knowledge base link', async () => {
+    await renderCard(
       makeRun({
         status: 'success',
         stage: 'saved',
@@ -242,8 +240,8 @@ describe('KnowledgeDocExchange', () => {
     )
   })
 
-  it('offers a retry after failure', () => {
-    const { onRetry } = renderCard(
+  it('offers a retry after failure', async () => {
+    const { onRetry } = await renderCard(
       makeRun({
         status: 'failed',
         stage: null,
@@ -262,8 +260,8 @@ describe('KnowledgeDocExchange', () => {
     expect(onRetry).toHaveBeenCalled()
   })
 
-  it('omits the knowledge base link when the run has no document result', () => {
-    renderCard(
+  it('omits the knowledge base link when the run has no document result', async () => {
+    await renderCard(
       makeRun({
         status: 'success',
         stage: 'saved',
@@ -280,8 +278,8 @@ describe('KnowledgeDocExchange', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('expands and collapses a long outline preview', () => {
-    renderCard(
+  it('expands and collapses a long outline preview', async () => {
+    await renderCard(
       makeRun({
         outline: '# 标题\n## 一\n## 二\n## 三\n## 四\n## 五',
         steps: steps({
@@ -296,7 +294,7 @@ describe('KnowledgeDocExchange', () => {
     expect(screen.getByRole('button', { name: '收起预览' })).toBeInTheDocument()
   })
 
-  it('renders the slash command bubble', () => {
+  it('renders the slash command bubble', async () => {
     render(<KnowledgeDocCommandBubble />)
     expect(screen.getByText('生成知识文档')).toBeInTheDocument()
     expect(screen.getByText('命令')).toBeInTheDocument()
@@ -323,7 +321,7 @@ function makeContext(runs: KnowledgeDocRun[]) {
 }
 
 describe('selectAnchoredRuns', () => {
-  it('selects runs by anchor in chronological order', () => {
+  it('selects runs by anchor in chronological order', async () => {
     const runs = [
       makeRun({ runId: 'r2', anchorMessageId: 'm1' }),
       makeRun({ runId: 'r1', anchorMessageId: 'm1' }),
@@ -338,7 +336,7 @@ describe('selectAnchoredRuns', () => {
 })
 
 describe('KnowledgeDocExchangeSlot', () => {
-  it('renders only the runs anchored to the message', () => {
+  it('renders only the runs anchored to the message', async () => {
     const runs = [makeRun({ anchorMessageId: 'm1' })]
 
     const { container, rerender } = render(
@@ -358,7 +356,7 @@ describe('KnowledgeDocExchangeSlot', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('hides legacy runs without anchor information', () => {
+  it('hides legacy runs without anchor information', async () => {
     const runs = [makeRun({ hasAnchor: false, anchorMessageId: null })]
 
     const { container } = render(
@@ -370,7 +368,7 @@ describe('KnowledgeDocExchangeSlot', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('renders two cards for the same anchor with the older one read-only', () => {
+  it('renders two cards for the same anchor with the older one read-only', async () => {
     const runs = [
       makeRun({
         runId: 'r2',
@@ -388,12 +386,10 @@ describe('KnowledgeDocExchangeSlot', () => {
       }),
     ]
 
-    render(
-      <MemoryRouter>
-        <KnowledgeDocContext.Provider value={makeContext(runs)}>
-          <KnowledgeDocExchangeSlot messageId="m1" />
-        </KnowledgeDocContext.Provider>
-      </MemoryRouter>,
+    await renderWithProbeRouter(
+      <KnowledgeDocContext.Provider value={makeContext(runs)}>
+        <KnowledgeDocExchangeSlot messageId="m1" />
+      </KnowledgeDocContext.Provider>,
     )
 
     const cards = screen.getAllByText('知识文档')

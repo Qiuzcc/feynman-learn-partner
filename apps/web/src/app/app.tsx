@@ -1,11 +1,14 @@
-import { AppShell } from '@/app/app-shell'
+import { RouterProvider } from '@tanstack/react-router'
+
 import { ThemeProvider } from '@/components/theme/theme-provider'
 
-/** 应用根：主题提供者 + 外壳（路由由 AppShell 内的 HashRouter 承载）。 */
+import { router } from './router'
+
+/** 应用根：主题提供者 + Hash History 路由（Provider 在 routes/__root）。 */
 export function App() {
   return (
     <ThemeProvider>
-      <AppShell />
+      <RouterProvider router={router} />
     </ThemeProvider>
   )
 }

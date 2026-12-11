@@ -1,8 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router'
+import { useLocation } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { renderWithProbeRouter } from '@/test/router'
 import type { Conversation } from '@/features/chat/api'
 import { ThreadSidebar } from './thread-sidebar'
 
@@ -33,7 +34,7 @@ function LocationProbe() {
   return <output data-testid="pathname">{pathname}</output>
 }
 
-function renderSidebar(
+async function renderSidebar(
   options: {
     pending?: boolean
     items?: Conversation[]
@@ -47,8 +48,8 @@ function renderSidebar(
     onDelete: vi.fn(),
   }
 
-  const { unmount } = render(
-    <MemoryRouter initialEntries={['/chat/thread-a']}>
+  const { unmount } = await renderWithProbeRouter(
+    <>
       <ThreadSidebar
         conversations={options.items ?? conversations}
         selectedId={
@@ -59,7 +60,8 @@ function renderSidebar(
         {...handlers}
       />
       <LocationProbe />
-    </MemoryRouter>,
+    </>,
+    { initialEntries: ['/chat/thread-a'] },
   )
 
   return { ...handlers, unmount }
@@ -70,8 +72,8 @@ afterEach(() => {
 })
 
 describe('ThreadSidebar', () => {
-  it('renders the three zones', () => {
-    renderSidebar()
+  it('renders the three zones', async () => {
+    await renderSidebar()
 
     const top = screen.getByTestId('sidebar-top')
     const middle = screen.getByTestId('sidebar-middle')
@@ -93,15 +95,15 @@ describe('ThreadSidebar', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the conversation count in the zone title', () => {
-    renderSidebar()
+  it('shows the conversation count in the zone title', async () => {
+    await renderSidebar()
 
     expect(
       within(screen.getByTestId('sidebar-middle')).getByText('2'),
     ).toBeInTheDocument()
   })
 
-  it('groups conversations by day and hides empty groups', () => {
+  it('groups conversations by day and hides empty groups', async () => {
     const items = [
       conversation('today', 'Today chat', new Date(2026, 11, 10, 9, 0, 0)),
       conversation(
@@ -112,21 +114,21 @@ describe('ThreadSidebar', () => {
       conversation('earlier', 'Earlier chat', new Date(2026, 11, 1, 20, 0, 0)),
     ]
 
-    const { unmount } = renderSidebar({ items })
+    const { unmount } = await renderSidebar({ items })
     const middle = screen.getByTestId('sidebar-middle')
     expect(within(middle).getByText('今天')).toBeInTheDocument()
     expect(within(middle).getByText('昨天')).toBeInTheDocument()
     expect(within(middle).getByText('更早')).toBeInTheDocument()
     unmount()
 
-    renderSidebar({ items: [items[0]!, items[2]!] })
+    await renderSidebar({ items: [items[0]!, items[2]!] })
     expect(
       within(screen.getByTestId('sidebar-middle')).queryByText('昨天'),
     ).not.toBeInTheDocument()
   })
 
-  it('keeps the actions reachable and only visible on the selected row', () => {
-    renderSidebar()
+  it('keeps the actions reachable and only visible on the selected row', async () => {
+    await renderSidebar()
 
     const selectedActions = screen.getByRole('button', {
       name: '重命名 Conversation A',
@@ -145,7 +147,7 @@ describe('ThreadSidebar', () => {
   it('opens a conversation, renames inline and deletes after confirmation', async () => {
     const user = userEvent.setup()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    const handlers = renderSidebar()
+    const handlers = await renderSidebar()
 
     await user.click(
       screen.getByRole('button', { name: '打开 Conversation B' }),
@@ -180,14 +182,14 @@ describe('ThreadSidebar', () => {
 
   it('creates a conversation', async () => {
     const user = userEvent.setup()
-    const handlers = renderSidebar()
+    const handlers = await renderSidebar()
 
     await user.click(screen.getByRole('button', { name: '新建会话' }))
     expect(handlers.onNew).toHaveBeenCalledTimes(1)
   })
 
-  it('disables actions while pending', () => {
-    renderSidebar({ pending: true })
+  it('disables actions while pending', async () => {
+    await renderSidebar({ pending: true })
 
     expect(screen.getByRole('button', { name: '新建会话' })).toBeDisabled()
     expect(
@@ -203,7 +205,7 @@ describe('ThreadSidebar', () => {
 
   it('navigates to the knowledge base and settings routes', async () => {
     const user = userEvent.setup()
-    renderSidebar()
+    await renderSidebar()
 
     await user.click(screen.getByRole('button', { name: '知识库' }))
     expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')

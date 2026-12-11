@@ -1,10 +1,11 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderWithProbeRouter } from '@/test/router'
 import type { Conversation } from '@/features/chat/api'
 import {
   ConversationsProvider,
@@ -90,10 +91,23 @@ function Probe() {
       <output data-testid="titles">
         {conversations.conversations.map(item => item.title).join('|')}
       </output>
-      <button type="button" onClick={() => navigate('/chat/thread-b')}>
+      <button
+        type="button"
+        onClick={() =>
+          navigate({ to: '/chat/$threadId', params: { threadId: 'thread-b' } })
+        }
+      >
         external-b
       </button>
-      <button type="button" onClick={() => navigate('/chat/new')}>
+      <button
+        type="button"
+        onClick={() =>
+          navigate({
+            to: '/chat/$threadId',
+            params: { threadId: DRAFT_THREAD_ID },
+          })
+        }
+      >
         external-draft
       </button>
       <button
@@ -142,14 +156,15 @@ function Probe() {
   )
 }
 
-function renderProvider(initialEntry = '/') {
-  return render(
-    <MemoryRouter initialEntries={[initialEntry]}>
+async function renderProvider(initialEntry = '/') {
+  return renderWithProbeRouter(
+    <>
       <ConversationsProvider>
         <Probe />
       </ConversationsProvider>
       <LocationProbe />
-    </MemoryRouter>,
+    </>,
+    { initialEntries: [initialEntry] },
   )
 }
 
@@ -182,7 +197,7 @@ describe('ConversationsProvider', () => {
     window.localStorage.setItem('mastra-demo.selected-thread-id', 'thread-a')
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
-    renderProvider()
+    await renderProvider()
 
     await waitForLoaded('thread-a')
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
@@ -198,14 +213,14 @@ describe('ConversationsProvider', () => {
     window.localStorage.setItem('mastra-demo.selected-thread-id', 'thread-zzz')
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
-    renderProvider()
+    await renderProvider()
 
     await waitForLoaded('thread-a')
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
   })
 
   it('opens a draft without creating a conversation when the list is empty', async () => {
-    renderProvider()
+    await renderProvider()
 
     await waitForLoaded(DRAFT_THREAD_ID)
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
@@ -214,7 +229,7 @@ describe('ConversationsProvider', () => {
 
   it('creates a formal conversation only once when the draft sends', async () => {
     const user = userEvent.setup()
-    renderProvider()
+    await renderProvider()
     await waitForLoaded(DRAFT_THREAD_ID)
 
     await user.click(screen.getByRole('button', { name: 'ensure-draft' }))
@@ -231,7 +246,7 @@ describe('ConversationsProvider', () => {
   it('keeps new chat idempotent across repeated clicks', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
 
     await user.click(screen.getByRole('button', { name: 'create' }))
@@ -245,7 +260,7 @@ describe('ConversationsProvider', () => {
   it('opens the draft when navigating back to its url', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
 
     await user.click(screen.getByRole('button', { name: 'external-draft' }))
@@ -259,7 +274,7 @@ describe('ConversationsProvider', () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
     order = []
     await user.click(screen.getByRole('button', { name: 'register-runtime' }))
@@ -277,7 +292,7 @@ describe('ConversationsProvider', () => {
       .mockResolvedValueOnce({ messages: [], hasMore: false, nextCursor: null })
       .mockRejectedValueOnce(new Error('History unavailable'))
 
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'select-b' }))
 
@@ -295,7 +310,7 @@ describe('ConversationsProvider', () => {
       .mockResolvedValueOnce({ messages: [], hasMore: false, nextCursor: null })
       .mockRejectedValueOnce(new Error('History unavailable'))
 
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'external-b' }))
 
@@ -323,7 +338,7 @@ describe('ConversationsProvider', () => {
       order.push('delete')
     })
 
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
     order = []
     await user.click(screen.getByRole('button', { name: 'register-runtime' }))
@@ -340,7 +355,7 @@ describe('ConversationsProvider', () => {
       .mockResolvedValueOnce([conversationA])
       .mockResolvedValueOnce([])
 
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'remove-a' }))
     await waitForLoaded(DRAFT_THREAD_ID)
@@ -358,7 +373,7 @@ describe('ConversationsProvider', () => {
     apiMocks.listConversations
       .mockResolvedValueOnce([conversationA, conversationB])
       .mockResolvedValueOnce([conversationB])
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'create' }))
     await waitForLoaded(DRAFT_THREAD_ID)
@@ -384,7 +399,7 @@ describe('ConversationsProvider', () => {
       title: 'Renamed',
     })
 
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
     order = []
     await user.click(screen.getByRole('button', { name: 'register-runtime' }))
@@ -404,7 +419,7 @@ describe('ConversationsProvider', () => {
       title: 'First question',
     })
 
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'auto-title' }))
     await waitFor(() =>
@@ -428,7 +443,7 @@ describe('ConversationsProvider', () => {
       title: 'Manual title',
     })
 
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'rename' }))
     await waitFor(() =>
@@ -447,7 +462,7 @@ describe('ConversationsProvider', () => {
       title: 'Late title',
     })
 
-    renderProvider()
+    await renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'select-b' }))
     await waitForLoaded('thread-b')
@@ -462,7 +477,7 @@ describe('ConversationsProvider', () => {
   it('loads the thread named in the url', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
-    renderProvider('/chat/thread-b')
+    await renderProvider('/chat/thread-b')
 
     await waitForLoaded('thread-b')
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
@@ -471,7 +486,7 @@ describe('ConversationsProvider', () => {
   it('replaces an unknown thread id with the loaded one', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
-    renderProvider('/chat/thread-zzz')
+    await renderProvider('/chat/thread-zzz')
 
     await waitForLoaded('thread-a')
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
@@ -481,7 +496,7 @@ describe('ConversationsProvider', () => {
   it('does not load anything on the knowledge route', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
-    renderProvider('/knowledge')
+    await renderProvider('/knowledge')
 
     await waitFor(() =>
       expect(screen.getByTestId('titles')).toHaveTextContent('Conversation A'),
@@ -494,18 +509,63 @@ describe('ConversationsProvider', () => {
   it('does not reload when the url already matches', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
-    const { rerender } = renderProvider('/chat/thread-a')
+    const view = await renderProvider('/chat/thread-a')
     await waitForLoaded('thread-a')
 
-    rerender(
-      <MemoryRouter initialEntries={['/chat/thread-a']}>
+    view.rerenderUi(
+      <>
         <ConversationsProvider>
           <Probe />
         </ConversationsProvider>
         <LocationProbe />
-      </MemoryRouter>,
+      </>,
     )
 
     expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(1)
+  })
+
+  it('resolves a thread id containing percent encoding from the url', async () => {
+    const percentThread = { ...conversationB, id: '100%' }
+    apiMocks.listConversations.mockResolvedValue([conversationA, percentThread])
+
+    await renderProvider('/chat/100%25')
+
+    await waitForLoaded('100%')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/100%25')
+  })
+
+  it('keeps a single history entry when the draft is promoted with replace', async () => {
+    const user = userEvent.setup()
+    const view = await renderProvider()
+    await waitForLoaded(DRAFT_THREAD_ID)
+    const lengthAfterDraft = view.router.history.length
+
+    await user.click(screen.getByRole('button', { name: 'ensure-draft' }))
+    await waitForLoaded('thread-b')
+
+    expect(view.router.history.length).toBe(lengthAfterDraft)
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+  })
+
+  it('replaces the failed external navigation without growing the history', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    apiMocks.getConversationMessages
+      .mockResolvedValueOnce({ messages: [], hasMore: false, nextCursor: null })
+      .mockRejectedValueOnce(new Error('History unavailable'))
+
+    const view = await renderProvider()
+    await waitForLoaded('thread-a')
+    const lengthBefore = view.router.history.length
+
+    await user.click(screen.getByRole('button', { name: 'external-b' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('pathname')).toHaveTextContent(
+        '/chat/thread-a',
+      ),
+    )
+
+    expect(view.router.history.length).toBe(lengthBefore + 1)
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
   })
 })

@@ -11,7 +11,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate } from '@tanstack/react-router'
 
 import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
@@ -66,6 +66,18 @@ function parseChatThreadId(pathname: string): string | null {
   return CHAT_PATH_PATTERN.exec(pathname)?.[1] ?? null
 }
 
+/**
+ * 历史实现不解码 pathname（memory 与 hash 都返回原始编码），而 Router 对
+ * params 编码一次。这里解码一次还原 id，解码失败（如裸 `%`）退回原值。
+ */
+function decodePathname(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname)
+  } catch {
+    return pathname
+  }
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -91,7 +103,10 @@ export function ConversationsProvider({
   settleTimeoutMs?: number
 }) {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname: rawPathname } = useLocation()
+  // 与 parseChatThreadId 及“已在目标 URL”比较共用解码后的 pathname，
+  // 避免编码过的 id 与原始 id 比较失败导致重复 push。
+  const pathname = useMemo(() => decodePathname(rawPathname), [rawPathname])
   const resourceId = useSyncExternalStore(
     subscribe,
     getClientResourceId,
@@ -198,7 +213,7 @@ export function ConversationsProvider({
     setSelectedThreadId(null)
     dirtyRef.current = false
     if (pathname !== `/chat/${DRAFT_THREAD_ID}`) {
-      navigate(`/chat/${DRAFT_THREAD_ID}`)
+      navigate({ to: '/chat/$threadId', params: { threadId: DRAFT_THREAD_ID } })
     }
   }, [navigate, pathname])
 
@@ -216,7 +231,11 @@ export function ConversationsProvider({
         hasMore: false,
         nextCursor: null,
       })
-      navigate(`/chat/${created.id}`, { replace: true })
+      navigate({
+        to: '/chat/$threadId',
+        params: { threadId: created.id },
+        replace: true,
+      })
       return created.id
     })()
     draftCreationRef.current = creation
@@ -262,7 +281,11 @@ export function ConversationsProvider({
         setPage(history)
         setLoadedThreadId(target.id)
         setSelectedThreadId(target.id)
-        navigate(`/chat/${target.id}`, { replace: true })
+        navigate({
+          to: '/chat/$threadId',
+          params: { threadId: target.id },
+          replace: true,
+        })
       })()
 
     initialLoadRef.current = load
@@ -294,11 +317,13 @@ export function ConversationsProvider({
             )
             dirtyRef.current = false
             setPage(history)
-            if (pathname !== `/chat/${threadId}`) navigate(`/chat/${threadId}`)
+            if (pathname !== `/chat/${threadId}`)
+              navigate({ to: '/chat/$threadId', params: { threadId } })
           })
         }
         // 已在当前会话的 URL 上时不再 navigate，避免重复 push history 条目。
-        if (pathname !== `/chat/${threadId}`) navigate(`/chat/${threadId}`)
+        if (pathname !== `/chat/${threadId}`)
+          navigate({ to: '/chat/$threadId', params: { threadId } })
         return true
       }
       return runTransition(async () => {
@@ -310,7 +335,7 @@ export function ConversationsProvider({
         if (!conversation)
           throw new Error('Conversation is no longer available')
         applyConversation(conversation, history)
-        navigate(`/chat/${threadId}`)
+        navigate({ to: '/chat/$threadId', params: { threadId } })
       })
     },
     [
@@ -346,11 +371,15 @@ export function ConversationsProvider({
 
     if (!conversations.some(conversation => conversation.id === urlId)) {
       if (loadedThreadId) {
-        navigate(`/chat/${loadedThreadId}`, { replace: true })
+        navigate({
+          to: '/chat/$threadId',
+          params: { threadId: loadedThreadId },
+          replace: true,
+        })
       } else if (conversations[0]) {
         select(conversations[0].id)
       } else {
-        navigate('/', { replace: true })
+        navigate({ to: '/', replace: true })
       }
       return
     }
@@ -358,9 +387,15 @@ export function ConversationsProvider({
     void select(urlId).then(ok => {
       // 外部 URL 变化引发的加载失败：replace 回已就绪的会话，避免 URL 与内容永久错位。
       if (!ok) {
-        navigate(loadedThreadId ? `/chat/${loadedThreadId}` : '/', {
-          replace: true,
-        })
+        navigate(
+          loadedThreadId
+            ? {
+                to: '/chat/$threadId',
+                params: { threadId: loadedThreadId },
+                replace: true,
+              }
+            : { to: '/', replace: true },
+        )
       }
     })
   }, [
@@ -414,7 +449,8 @@ export function ConversationsProvider({
         setLoadedThreadId(next.id)
         setSelectedThreadId(next.id)
         dirtyRef.current = false
-        if (onChatRoute) navigate(`/chat/${next.id}`)
+        if (onChatRoute)
+          navigate({ to: '/chat/$threadId', params: { threadId: next.id } })
       })
     },
     [loadedThreadId, navigate, openDraft, pathname, resourceId, runTransition],

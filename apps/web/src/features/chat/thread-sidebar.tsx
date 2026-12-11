@@ -1,6 +1,6 @@
 import { BookOpen, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate } from '@tanstack/react-router'
 
 import { ThemeSwitch } from '@/components/theme/theme-switch'
 import { Button } from '@/components/ui/button'
@@ -88,7 +88,7 @@ export function ThreadSidebar({
               'hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm',
               pathname === '/knowledge' && 'bg-accent font-medium',
             )}
-            onClick={() => navigate('/knowledge')}
+            onClick={() => navigate({ to: '/knowledge' })}
           >
             <BookOpen aria-hidden="true" className="text-muted-foreground" />
             知识库
@@ -241,7 +241,7 @@ export function ThreadSidebar({
           aria-label="设置"
           title="设置"
           aria-current={pathname === '/settings' ? 'page' : undefined}
-          onClick={() => navigate('/settings')}
+          onClick={() => navigate({ to: '/settings' })}
         >
           <Settings aria-hidden="true" />
         </Button>
