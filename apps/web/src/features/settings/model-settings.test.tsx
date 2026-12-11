@@ -128,6 +128,10 @@ describe('ModelSettings', () => {
     expect(
       await screen.findByRole('dialog', { name: '添加模型' }),
     ).toBeInTheDocument()
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: '供应商' }),
+      'openai',
+    )
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)
     await user.click(screen.getAllByRole('checkbox')[1]!)
     await user.type(screen.getByLabelText('API Key'), 'new-key')
@@ -158,6 +162,10 @@ describe('ModelSettings', () => {
     expect(
       await screen.findByRole('dialog', { name: '添加模型' }),
     ).toBeInTheDocument()
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: '供应商' }),
+      'openai',
+    )
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)
     await user.click(screen.getAllByRole('checkbox')[1]!)
     await user.type(screen.getByLabelText('API Key'), 'new-key')

@@ -87,7 +87,7 @@ export class SettingsService {
   private async testModels(
     apiKey: string,
     input: CreateModelsInput,
-  ): Promise<void> {
+  ): Promise<ModelTestResult[]> {
     const results = await this.modelTester({
       apiKey,
       models: input.models.map(model => ({
@@ -99,6 +99,7 @@ export class SettingsService {
     if (failure && !failure.success) {
       throw new SettingsConnectionError(failure.error)
     }
+    return results
   }
 
   private validateCustomReasoning(input: {
@@ -145,12 +146,18 @@ export class SettingsService {
     const uniqueModels = [
       ...new Map(modelsToTest.map(model => [model.modelId, model])).values(),
     ]
-    await this.testModels(apiKey, { ...input, models: uniqueModels })
-    const created = await this.repository.createModels({ ...input, apiKey })
-    const connectionId = created.models[0]?.connectionId
-    if (!connectionId) throw new Error('Created models are missing')
+    const results = await this.testModels(apiKey, {
+      ...input,
+      models: uniqueModels,
+    })
+    const successfulModelIds = results
+      .filter(result => result.success)
+      .map(result => result.modelId)
     return this.toResponse(
-      await this.repository.recordSuccessfulModelTests(connectionId),
+      await this.repository.createModels(
+        { ...input, apiKey },
+        successfulModelIds,
+      ),
     )
   }
 
@@ -168,7 +175,7 @@ export class SettingsService {
     }
     // Every update acts as a connection re-test. A supplied key will replace
     // the shared key, so all siblings must pass before the repository writes.
-    await this.testModels(apiKey, {
+    const results = await this.testModels(apiKey, {
       providerId: model.providerId,
       providerName: model.providerName,
       baseUrl: model.baseUrl,
@@ -179,9 +186,12 @@ export class SettingsService {
     const update = { ...input }
     // A blank key means "keep the existing key", just like an omitted key.
     if (!update.apiKey?.trim()) delete update.apiKey
-    await this.repository.updateModel(id, update)
     return this.toResponse(
-      await this.repository.recordSuccessfulModelTests(model.connectionId),
+      await this.repository.updateModel(
+        id,
+        update,
+        results.filter(result => result.success).map(result => result.modelId),
+      ),
     )
   }
 

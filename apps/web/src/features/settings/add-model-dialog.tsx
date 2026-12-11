@@ -100,9 +100,7 @@ export function AddModelDialog({
     }
   }, [open, providerPresets])
 
-  const provider = enabledPresets.find(
-    preset => preset.id === (providerId || enabledPresets[0]?.id),
-  )
+  const provider = enabledPresets.find(preset => preset.id === providerId)
   const existingModelIds = new Set(
     provider
       ? existingModels

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { createClient } from '@libsql/client'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -71,6 +72,25 @@ const modelInput = {
   models: [{ modelId: 'deepseek-chat' }],
 } satisfies CreateModelsInput
 
+async function failSuccessfulStatusWrites(operation: 'INSERT' | 'UPDATE') {
+  await repository.getSnapshot()
+  const client = createClient({
+    url: `file:${join(directory, 'settings.db')}`,
+  })
+  try {
+    await client.executeMultiple(`
+      CREATE TRIGGER fail_successful_status
+      BEFORE ${operation} ON model_entries
+      WHEN NEW.status = 'connected'
+      BEGIN
+        SELECT RAISE(ABORT, 'injected status write failure');
+      END;
+    `)
+  } finally {
+    client.close()
+  }
+}
+
 describe('settings routes', () => {
   it('returns presets and only configured indicators, never API keys', async () => {
     await repository.createModels({
@@ -103,10 +123,12 @@ describe('settings routes', () => {
       return input.models.map(({ modelId }) => ({ modelId, success: true }))
     })
     const createModels = repository.createModels.bind(repository)
-    vi.spyOn(repository, 'createModels').mockImplementation(async input => {
-      events.push('save')
-      return createModels(input)
-    })
+    vi.spyOn(repository, 'createModels').mockImplementation(
+      async (input, tested) => {
+        events.push('save')
+        return createModels(input, tested)
+      },
+    )
 
     const response = await request('/settings/models', 'POST', modelInput)
 
@@ -179,10 +201,7 @@ describe('settings routes', () => {
   it('does not rotate an existing connection key when an existing sibling model fails', async () => {
     const snapshot = await repository.createModels({
       ...modelInput,
-      models: [
-        { modelId: 'deepseek-chat' },
-        { modelId: 'deepseek-reasoner' },
-      ],
+      models: [{ modelId: 'deepseek-chat' }, { modelId: 'deepseek-reasoner' }],
     })
     modelTester.mockImplementation(async (input): Promise<ModelTestResult[]> =>
       input.models.map(({ modelId }): ModelTestResult =>
@@ -219,8 +238,91 @@ describe('settings routes', () => {
     expect(
       await repository.getConnectionApiKey(snapshot.connections[0]!.id),
     ).toBe('sk-secret')
-    expect((await repository.getSnapshot()).models.map(model => model.modelId))
-      .toEqual(['deepseek-chat', 'deepseek-reasoner'])
+    expect(
+      (await repository.getSnapshot()).models.map(model => model.modelId),
+    ).toEqual(['deepseek-chat', 'deepseek-reasoner'])
+  })
+
+  it('preserves failed and untested siblings when adding without key rotation', async () => {
+    const snapshot = await repository.createModels(modelInput)
+    const client = createClient({
+      url: `file:${join(directory, 'settings.db')}`,
+    })
+    try {
+      await client.execute({
+        sql: `INSERT INTO model_entries
+          (id, connection_id, provider_id, provider_name, base_url, model_id,
+           status, last_tested_at, last_error)
+          VALUES (?, ?, ?, ?, ?, ?, 'error', '2026-01-01T00:00:00.000Z', 'Old failure')`,
+        args: [
+          'failed-sibling',
+          snapshot.connections[0]!.id,
+          modelInput.providerId,
+          modelInput.providerName,
+          modelInput.baseUrl,
+          'failed-model',
+        ],
+      })
+    } finally {
+      client.close()
+    }
+    const before = await repository.getSnapshot()
+
+    const response = await request('/settings/models', 'POST', {
+      ...modelInput,
+      apiKey: undefined,
+      models: [{ modelId: 'deepseek-reasoner' }],
+    })
+
+    expect(response.status).toBe(200)
+    expect(modelTester).toHaveBeenCalledWith({
+      apiKey: 'sk-secret',
+      models: [{ modelId: 'deepseek-reasoner', baseUrl: modelInput.baseUrl }],
+    })
+    const after = await repository.getSnapshot()
+    expect(
+      after.models.find(model => model.modelId === 'deepseek-chat'),
+    ).toEqual(before.models.find(model => model.modelId === 'deepseek-chat'))
+    expect(
+      after.models.find(model => model.modelId === 'failed-model'),
+    ).toEqual(before.models.find(model => model.modelId === 'failed-model'))
+    expect(
+      after.models.find(model => model.modelId === 'deepseek-reasoner'),
+    ).toMatchObject({
+      status: 'connected',
+      lastTestedAt: expect.any(String),
+    })
+  })
+
+  it('rolls back model creation when persisting connected status fails', async () => {
+    await failSuccessfulStatusWrites('INSERT')
+
+    const response = await request('/settings/models', 'POST', modelInput)
+
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ error: 'Internal server error' })
+    expect(await repository.isEmpty()).toBe(true)
+  })
+
+  it('rolls back model metadata and key changes when connected status fails', async () => {
+    const before = await repository.createModels(modelInput)
+    await failSuccessfulStatusWrites('UPDATE')
+
+    const response = await request(
+      `/settings/models/${before.models[0]!.id}`,
+      'PUT',
+      {
+        displayName: 'Should roll back',
+        apiKey: 'sk-rotated',
+      },
+    )
+
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ error: 'Internal server error' })
+    expect(await repository.getSnapshot()).toEqual(before)
+    expect(
+      await repository.getConnectionApiKey(before.connections[0]!.id),
+    ).toBe('sk-secret')
   })
 
   it('rejects creation with non-empty custom model reasoning levels', async () => {
@@ -350,10 +452,7 @@ describe('settings routes', () => {
   it('tests every model on a shared connection before rotating its key', async () => {
     const snapshot = await repository.createModels({
       ...modelInput,
-      models: [
-        { modelId: 'deepseek-chat' },
-        { modelId: 'deepseek-reasoner' },
-      ],
+      models: [{ modelId: 'deepseek-chat' }, { modelId: 'deepseek-reasoner' }],
     })
     const id = snapshot.models[0]!.id
 
@@ -374,10 +473,7 @@ describe('settings routes', () => {
   it('does not rotate a shared key when an existing sibling model fails', async () => {
     const snapshot = await repository.createModels({
       ...modelInput,
-      models: [
-        { modelId: 'deepseek-chat' },
-        { modelId: 'deepseek-reasoner' },
-      ],
+      models: [{ modelId: 'deepseek-chat' }, { modelId: 'deepseek-reasoner' }],
     })
     const id = snapshot.models[0]!.id
     modelTester.mockImplementation(async (input): Promise<ModelTestResult[]> =>
@@ -595,10 +691,7 @@ describe('settings routes', () => {
   it('deletes a non-default model', async () => {
     const snapshot = await repository.createModels({
       ...modelInput,
-      models: [
-        { modelId: 'deepseek-chat' },
-        { modelId: 'deepseek-reasoner' },
-      ],
+      models: [{ modelId: 'deepseek-chat' }, { modelId: 'deepseek-reasoner' }],
     })
 
     const response = await request(

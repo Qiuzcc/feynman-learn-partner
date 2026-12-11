@@ -287,8 +287,7 @@ export class SettingsRepository {
       sql: 'SELECT web_search_api_key FROM app_settings WHERE id = 1',
     })
     const row = result.rows[0] as
-      | Pick<AppSettingsRow, 'web_search_api_key'>
-      | undefined
+      Pick<AppSettingsRow, 'web_search_api_key'> | undefined
     return row?.web_search_api_key ? String(row.web_search_api_key) : null
   }
 
@@ -415,7 +414,10 @@ export class SettingsRepository {
     }
   }
 
-  async createModels(input: CreateModelsInput): Promise<SettingsSnapshot> {
+  async createModels(
+    input: CreateModelsInput,
+    successfulModelIds: string[] = [],
+  ): Promise<SettingsSnapshot> {
     if (!input.models.length) throw new Error('At least one model is required')
     for (const model of input.models) {
       validateContextWindow(model.contextWindow)
@@ -423,6 +425,8 @@ export class SettingsRepository {
     }
 
     const transaction = await this.beginTransaction()
+    const testedAt = new Date().toISOString()
+    const successful = new Set(successfulModelIds)
     try {
       const existing = await transaction.execute({
         sql: 'SELECT id, api_key FROM model_connections WHERE provider_id = ? AND base_url = ?',
@@ -452,11 +456,12 @@ export class SettingsRepository {
       }
 
       for (const model of input.models) {
+        const tested = successful.has(model.modelId)
         await transaction.execute({
           sql: `INSERT INTO model_entries
             (id, connection_id, provider_id, provider_name, base_url, model_id,
-             display_name, context_window, reasoning_levels)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             display_name, context_window, reasoning_levels, status, last_tested_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           args: [
             randomUUID(),
             String(connectionId),
@@ -467,7 +472,17 @@ export class SettingsRepository {
             model.displayName ?? null,
             model.contextWindow ?? null,
             JSON.stringify(model.reasoningLevels ?? []),
+            tested ? 'connected' : 'untested',
+            tested ? testedAt : null,
           ],
+        })
+      }
+      if (successfulModelIds.length) {
+        const placeholders = successfulModelIds.map(() => '?').join(', ')
+        await transaction.execute({
+          sql: `UPDATE model_entries SET status = 'connected', last_tested_at = ?,
+                last_error = NULL WHERE connection_id = ? AND model_id IN (${placeholders})`,
+          args: [testedAt, String(connectionId), ...successfulModelIds],
         })
       }
       await transaction.commit()
@@ -481,10 +496,12 @@ export class SettingsRepository {
   async updateModel(
     id: string,
     input: UpdateModelInput,
+    successfulModelIds: string[] = [],
   ): Promise<SettingsSnapshot> {
     validateContextWindow(input.contextWindow)
     validateReasoningLevels(input.reasoningLevels ?? [])
     const transaction = await this.beginTransaction()
+    const testedAt = new Date().toISOString()
     try {
       const existing = await transaction.execute({
         sql: 'SELECT connection_id FROM model_entries WHERE id = ?',
@@ -513,20 +530,19 @@ export class SettingsRepository {
           args: [input.apiKey, String(connectionId)],
         })
       }
+      if (successfulModelIds.length) {
+        const placeholders = successfulModelIds.map(() => '?').join(', ')
+        await transaction.execute({
+          sql: `UPDATE model_entries SET status = 'connected', last_tested_at = ?,
+                last_error = NULL WHERE connection_id = ? AND model_id IN (${placeholders})`,
+          args: [testedAt, String(connectionId), ...successfulModelIds],
+        })
+      }
       await transaction.commit()
     } catch (error) {
       await transaction.rollback()
       throw error
     }
-    return this.getSnapshot()
-  }
-
-  async recordSuccessfulModelTests(connectionId: string): Promise<SettingsSnapshot> {
-    await this.client.execute({
-      sql: `UPDATE model_entries SET status = 'connected', last_tested_at = ?
-            WHERE connection_id = ?`,
-      args: [new Date().toISOString(), connectionId],
-    })
     return this.getSnapshot()
   }
 

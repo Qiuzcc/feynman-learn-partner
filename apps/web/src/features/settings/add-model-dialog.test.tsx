@@ -81,10 +81,37 @@ function existingModel(modelId: string): ModelEntry {
 }
 
 describe('AddModelDialog', () => {
+  it('keeps the provider placeholder selected until an explicit choice', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    await screen.findByRole('option', { name: 'DeepSeek' })
+
+    expect(screen.getByRole('combobox', { name: '供应商' })).toHaveValue('')
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('API Key'), 'secret-key')
+    expect(screen.getByRole('button', { name: '保存模型' })).toBeDisabled()
+
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
+    expect(screen.getByRole('combobox', { name: '供应商' })).toHaveValue(
+      'deepseek',
+    )
+    expect(
+      screen.getByRole('checkbox', { name: /deepseek-chat/ }),
+    ).toBeEnabled()
+    expect(screen.getByRole('button', { name: '保存模型' })).toBeDisabled()
+  })
+
   it('loads presets, supports multi-select and toggles API key visibility', async () => {
     const user = userEvent.setup()
     renderDialog()
 
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
     const firstModel = await screen.findByRole('checkbox', {
       name: /deepseek-chat/,
     })
@@ -124,6 +151,10 @@ describe('AddModelDialog', () => {
       ],
     })
 
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
     const checkboxes = await screen.findAllByRole('checkbox')
     expect(checkboxes).toHaveLength(2)
     for (const checkbox of checkboxes) expect(checkbox).toBeDisabled()
@@ -138,6 +169,10 @@ describe('AddModelDialog', () => {
     const user = userEvent.setup()
     renderDialog({ models: [existingModel('deepseek-chat')] })
 
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
     expect(
       await screen.findByRole('checkbox', { name: /deepseek-chat/ }),
     ).toBeDisabled()
@@ -159,12 +194,17 @@ describe('AddModelDialog', () => {
   })
 
   it('filters models loaded with presets by the matching connection', async () => {
+    const user = userEvent.setup()
     apiMocks.getSettings.mockResolvedValue({
       ...snapshot,
       models: [existingModel('deepseek-chat')],
     })
     render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />)
 
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
     expect(
       await screen.findByRole('checkbox', { name: /deepseek-chat/ }),
     ).toBeDisabled()
@@ -182,6 +222,10 @@ describe('AddModelDialog', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('offline')
     await user.click(screen.getByRole('button', { name: '重试' }))
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
     expect(
       await screen.findByRole('checkbox', { name: /deepseek-chat/ }),
     ).toBeEnabled()
@@ -190,6 +234,10 @@ describe('AddModelDialog', () => {
   it('offers only context window in custom advanced configuration', async () => {
     const user = userEvent.setup()
     renderDialog()
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
     await screen.findByRole('checkbox', { name: /deepseek-chat/ })
 
     await user.click(screen.getByRole('tab', { name: '自定义' }))
@@ -213,6 +261,10 @@ describe('AddModelDialog', () => {
   it('trims and deduplicates custom model IDs and sends only custom context window', async () => {
     const user = userEvent.setup()
     renderDialog()
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
     await screen.findByRole('checkbox', { name: /deepseek-chat/ })
     await user.click(screen.getByRole('tab', { name: '自定义' }))
 
@@ -248,6 +300,10 @@ describe('AddModelDialog', () => {
     const { props } = renderDialog()
     const save = screen.getByRole('button', { name: '保存模型' })
     expect(save).toBeDisabled()
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
     await screen.findByRole('checkbox', { name: /deepseek-chat/ })
     await user.click(screen.getByRole('checkbox', { name: /deepseek-chat/ }))
     await user.type(screen.getByLabelText('API Key'), 'secret-key')
@@ -272,6 +328,10 @@ describe('AddModelDialog', () => {
     const user = userEvent.setup()
     apiMocks.createModels.mockRejectedValueOnce(new Error('模型测试失败'))
     const { props } = renderDialog()
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
     await screen.findByRole('checkbox', { name: /deepseek-chat/ })
     await user.click(screen.getByRole('checkbox', { name: /deepseek-chat/ }))
     await user.type(screen.getByLabelText('API Key'), 'secret-key')
@@ -293,6 +353,10 @@ describe('AddModelDialog', () => {
     const user = userEvent.setup()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const { props } = renderDialog()
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
     await screen.findByRole('checkbox', { name: /deepseek-chat/ })
     await user.type(screen.getByLabelText('API Key'), 'secret-key')
 
@@ -306,6 +370,10 @@ describe('AddModelDialog', () => {
   it('calls onSaved then onClose after a successful save', async () => {
     const user = userEvent.setup()
     const { props } = renderDialog()
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
     await screen.findByRole('checkbox', { name: /deepseek-chat/ })
     await user.click(screen.getByRole('checkbox', { name: /deepseek-chat/ }))
     await user.type(screen.getByLabelText('API Key'), 'secret-key')
