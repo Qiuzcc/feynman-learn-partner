@@ -1,4 +1,4 @@
-import { BookOpen, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
+import { BookOpen, Pencil, Settings, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 
@@ -8,6 +8,7 @@ import type { Conversation } from '@/features/chat/api'
 import { IS_DESKTOP } from '@/lib/config'
 import { cn } from '@/lib/utils'
 import { groupConversations } from './conversation-groups'
+import { NewConversationButton } from './new-conversation-button'
 
 type ThreadSidebarProps = {
   conversations: Conversation[]
@@ -72,15 +73,7 @@ export function ThreadSidebar({
           <span className="text-sm font-semibold">费曼学习搭档</span>
         </div>
         <div className="flex flex-col gap-0.5 px-2 pb-2.5">
-          <Button
-            type="button"
-            className="w-full justify-start gap-2"
-            disabled={pending}
-            onClick={() => void onNew()}
-          >
-            <Plus aria-hidden="true" />
-            新建会话
-          </Button>
+          <NewConversationButton pending={pending} onNew={onNew} />
           <button
             type="button"
             aria-current={pathname === '/knowledge' ? 'page' : undefined}
