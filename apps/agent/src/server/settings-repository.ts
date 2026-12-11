@@ -521,6 +521,15 @@ export class SettingsRepository {
     return this.getSnapshot()
   }
 
+  async recordSuccessfulModelTests(connectionId: string): Promise<SettingsSnapshot> {
+    await this.client.execute({
+      sql: `UPDATE model_entries SET status = 'connected', last_tested_at = ?
+            WHERE connection_id = ?`,
+      args: [new Date().toISOString(), connectionId],
+    })
+    return this.getSnapshot()
+  }
+
   async deleteModel(id: string): Promise<SettingsSnapshot> {
     const transaction = await this.beginTransaction()
     try {

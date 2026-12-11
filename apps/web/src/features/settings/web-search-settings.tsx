@@ -22,8 +22,6 @@ export function WebSearchSettings() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
-    setLoadError(null)
     try {
       const settings = await getSettings()
       setConfigured(settings.webSearch.apiKeyConfigured)
@@ -40,8 +38,30 @@ export function WebSearchSettings() {
   }, [])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    let active = true
+    void getSettings()
+      .then(next => {
+        if (active) {
+          setConfigured(next.webSearch.apiKeyConfigured)
+          setStatus(next.webSearch.status)
+          setLastTestedAt(next.webSearch.lastTestedAt)
+          setLastError(next.webSearch.lastError)
+        }
+      })
+      .catch(reason => {
+        if (active) {
+          setLoadError(
+            reason instanceof Error ? reason.message : '加载 Web Search 失败',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   async function save() {
     if ((!apiKey.trim() && !configured) || saving) return
@@ -82,7 +102,11 @@ export function WebSearchSettings() {
             <Button
               className="w-fit"
               variant="outline"
-              onClick={() => void load()}
+              onClick={() => {
+                setLoading(true)
+                setLoadError(null)
+                void load()
+              }}
             >
               重试
             </Button>

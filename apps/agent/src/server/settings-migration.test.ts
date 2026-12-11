@@ -117,6 +117,28 @@ describe('settings import CLI', () => {
     }
   })
 
+  it('loads the workspace root .env when run from the agent package', () => {
+    const cliDirectory = mkdtempSync(join(tmpdir(), 'settings-import-cli-'))
+    const databasePath = join(cliDirectory, 'package-cwd.db')
+    const cliEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      MASTRA_STORAGE_URL: `file:${databasePath}`,
+    }
+    delete cliEnv.OPENAI_API_KEY
+    delete cliEnv.MODEL_ID
+    try {
+      const result = spawnSync(process.execPath, [tsxCli, cliPath], {
+        cwd: fileURLToPath(new URL('../..', import.meta.url)),
+        env: cliEnv,
+        encoding: 'utf8',
+      })
+      expect(result.status, result.stderr).toBe(0)
+      expect(result.stdout).toContain('imported=true, backfilledThreads=0')
+    } finally {
+      rmSync(cliDirectory, { recursive: true, force: true })
+    }
+  })
+
   it('exits with a nonzero status when .env cannot be loaded', () => {
     const cliDirectory = mkdtempSync(join(tmpdir(), 'settings-import-cli-'))
     try {

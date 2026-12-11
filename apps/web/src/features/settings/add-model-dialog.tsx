@@ -51,7 +51,7 @@ export function AddModelDialog({
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [apiKey, setApiKey] = useState('')
   const [showKey, setShowKey] = useState(false)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(!providerPresets)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -64,8 +64,6 @@ export function AddModelDialog({
   )
 
   const loadPresets = useCallback(async () => {
-    setLoading(true)
-    setLoadError(null)
     try {
       const settings = await getSettings()
       setLoadedPresets(settings.providerPresets)
@@ -78,23 +76,33 @@ export function AddModelDialog({
   }, [])
 
   useEffect(() => {
-    if (!open) return
-    setMode('provider')
-    setProviderId('')
-    setSelectedModels([])
-    setBaseUrl('')
-    setModelNames('')
-    setContextWindow('')
-    setAdvancedOpen(false)
-    setApiKey('')
-    setShowKey(false)
-    setError(null)
-    setLoadError(null)
-    if (!providerPresets) void loadPresets()
-    else setLoading(false)
-  }, [open, providerPresets, loadPresets])
+    if (!open || providerPresets) return
+    let active = true
+    void getSettings()
+      .then(next => {
+        if (active) {
+          setLoadedPresets(next.providerPresets)
+          setLoadedModels(next.models)
+        }
+      })
+      .catch(reason => {
+        if (active) {
+          setLoadError(
+            reason instanceof Error ? reason.message : '加载供应商失败',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [open, providerPresets])
 
-  const provider = enabledPresets.find(preset => preset.id === providerId)
+  const provider = enabledPresets.find(
+    preset => preset.id === (providerId || enabledPresets[0]?.id),
+  )
   const existingModelIds = new Set(
     provider
       ? existingModels
@@ -109,9 +117,6 @@ export function AddModelDialog({
   const availableModelCount =
     provider?.models.filter(model => !existingModelIds.has(model.id)).length ??
     0
-  useEffect(() => {
-    if (!provider && enabledPresets[0]) setProviderId(enabledPresets[0].id)
-  }, [provider, enabledPresets])
   const customModels = [
     ...new Set(
       modelNames
@@ -120,10 +125,9 @@ export function AddModelDialog({
         .filter(Boolean),
     ),
   ]
-  let validCustomUrl = false
+  let validCustomUrl: boolean
   try {
-    const url = new URL(baseUrl)
-    validCustomUrl = url.protocol === 'http:' || url.protocol === 'https:'
+    validCustomUrl = ['http:', 'https:'].includes(new URL(baseUrl).protocol)
   } catch {
     validCustomUrl = false
   }
@@ -251,7 +255,11 @@ export function AddModelDialog({
               type="button"
               variant="outline"
               className="w-fit"
-              onClick={() => void loadPresets()}
+              onClick={() => {
+                setLoading(true)
+                setLoadError(null)
+                void loadPresets()
+              }}
             >
               重试
             </Button>
@@ -262,7 +270,7 @@ export function AddModelDialog({
               供应商
               <select
                 className="h-9 rounded-md border bg-background px-2"
-                value={providerId}
+                value={provider?.id ?? ''}
                 disabled={saving}
                 onChange={event => selectProvider(event.target.value)}
               >

@@ -120,7 +120,13 @@ describe('settings routes', () => {
     const body = await response.json()
     expect(body).toMatchObject({
       providerPresets: PROVIDER_PRESETS,
-      models: [{ modelId: 'deepseek-chat' }],
+      models: [
+        {
+          modelId: 'deepseek-chat',
+          status: 'connected',
+          lastTestedAt: expect.any(String),
+        },
+      ],
       connections: [{ apiKeyConfigured: true }],
     })
     expect(events).toEqual(['test', 'save'])
@@ -282,7 +288,14 @@ describe('settings routes', () => {
     ).toBe('sk-secret')
     const body = await response.json()
     expect(body).toMatchObject({
-      models: [{ id, displayName: 'My model' }],
+      models: [
+        {
+          id,
+          displayName: 'My model',
+          status: 'connected',
+          lastTestedAt: expect.any(String),
+        },
+      ],
     })
     expect(JSON.stringify(body)).not.toContain('sk-secret')
   })

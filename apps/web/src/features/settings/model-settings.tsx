@@ -28,8 +28,6 @@ export function ModelSettings() {
   const [actionError, setActionError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
-    setError(null)
     try {
       setSettings(await getSettings())
     } catch (reason) {
@@ -40,8 +38,23 @@ export function ModelSettings() {
   }, [])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    let active = true
+    void getSettings()
+      .then(next => {
+        if (active) setSettings(next)
+      })
+      .catch(reason => {
+        if (active) {
+          setError(reason instanceof Error ? reason.message : '加载模型失败')
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   async function runAction(
     id: string,
@@ -155,7 +168,11 @@ export function ModelSettings() {
             <Button
               className="w-fit"
               variant="outline"
-              onClick={() => void load()}
+              onClick={() => {
+                setLoading(true)
+                setError(null)
+                void load()
+              }}
             >
               重试
             </Button>
@@ -229,14 +246,16 @@ export function ModelSettings() {
         )}
       </div>
 
-      <AddModelDialog
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        onSaved={() => void load()}
-        providerPresets={settings?.providerPresets}
-        connections={settings?.connections}
-        models={settings?.models}
-      />
+      {addOpen && (
+        <AddModelDialog
+          open={addOpen}
+          onClose={() => setAddOpen(false)}
+          onSaved={() => void load()}
+          providerPresets={settings?.providerPresets}
+          connections={settings?.connections}
+          models={settings?.models}
+        />
+      )}
 
       <Dialog
         open={editing !== null}

@@ -146,8 +146,11 @@ export class SettingsService {
       ...new Map(modelsToTest.map(model => [model.modelId, model])).values(),
     ]
     await this.testModels(apiKey, { ...input, models: uniqueModels })
+    const created = await this.repository.createModels({ ...input, apiKey })
+    const connectionId = created.models[0]?.connectionId
+    if (!connectionId) throw new Error('Created models are missing')
     return this.toResponse(
-      await this.repository.createModels({ ...input, apiKey }),
+      await this.repository.recordSuccessfulModelTests(connectionId),
     )
   }
 
@@ -176,7 +179,10 @@ export class SettingsService {
     const update = { ...input }
     // A blank key means "keep the existing key", just like an omitted key.
     if (!update.apiKey?.trim()) delete update.apiKey
-    return this.toResponse(await this.repository.updateModel(id, update))
+    await this.repository.updateModel(id, update)
+    return this.toResponse(
+      await this.repository.recordSuccessfulModelTests(model.connectionId),
+    )
   }
 
   async deleteModel(id: string): Promise<SettingsResponse> {

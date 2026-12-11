@@ -35,8 +35,6 @@ export function ConversationSettings() {
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
-    setError(null)
     try {
       const next = await getSettings()
       setSettings(next)
@@ -49,8 +47,28 @@ export function ConversationSettings() {
   }, [])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    let active = true
+    void getSettings()
+      .then(next => {
+        if (active) {
+          setSettings(next)
+          setDraft(draftFromSettings(next))
+        }
+      })
+      .catch(reason => {
+        if (active) {
+          setError(
+            reason instanceof Error ? reason.message : '加载会话配置失败',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const models = useMemo(
     () => settings?.models.filter(model => model.status === 'connected') ?? [],
@@ -122,7 +140,11 @@ export function ConversationSettings() {
             <Button
               className="w-fit"
               variant="outline"
-              onClick={() => void load()}
+              onClick={() => {
+                setLoading(true)
+                setError(null)
+                void load()
+              }}
             >
               重试
             </Button>

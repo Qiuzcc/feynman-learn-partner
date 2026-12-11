@@ -1,3 +1,6 @@
+import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
+
 import { LibSQLStore } from '@mastra/libsql'
 import { Memory } from '@mastra/memory'
 
@@ -6,7 +9,12 @@ import { runSettingsMigration } from '../server/settings-migration'
 import { SettingsRepository } from '../server/settings-repository'
 
 async function main(): Promise<void> {
-  process.loadEnvFile('.env')
+  const packageDirectory = fileURLToPath(new URL('../..', import.meta.url))
+  const envPath =
+    resolve(process.cwd()) === resolve(packageDirectory)
+      ? fileURLToPath(new URL('../../../../.env', import.meta.url))
+      : '.env'
+  process.loadEnvFile(envPath)
   const storageUrl = resolveStorageUrl(
     process.env.MASTRA_STORAGE_URL ?? 'file:./data/mastra.db',
   )
