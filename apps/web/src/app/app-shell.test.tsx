@@ -31,13 +31,28 @@ vi.mock('@/features/chat/assistant', () => ({ Assistant: FakeAssistant }))
 
 vi.mock('@/features/chat/chat-runtime-host', async () => {
   const { useEffect } = await import('react')
+  const { createPortal } = await import('react-dom')
+  const { useChatRuntimeViewTarget } = await import(
+    '@/features/chat/chat-runtime-view-context'
+  )
   const { useConversations: useConversationsContext } = await import(
     '@/features/chat/conversations-provider'
   )
   return {
     ChatRuntimeHost: () => {
-      const { records, attachRuntime, updateRuntimeRunning, markThreadDirty } =
-        useConversationsContext()
+      const {
+        resourceId,
+        records,
+        activeRuntimeKey,
+        canStartRun,
+        attachRuntime,
+        updateRuntimeRunning,
+        markThreadDirty,
+      } = useConversationsContext()
+      const { target } = useChatRuntimeViewTarget()
+      const active = records.find(
+        record => record.runtimeKey === activeRuntimeKey,
+      )
       useEffect(() => {
         for (const record of records) {
           if (record.runtime) continue
@@ -50,7 +65,17 @@ vi.mock('@/features/chat/chat-runtime-host', async () => {
           })
         }
       }, [attachRuntime, markThreadDirty, records, updateRuntimeRunning])
-      return null
+      return target && active?.runtime ? (
+        createPortal(
+          <FakeAssistant
+            resourceId={resourceId ?? ''}
+            threadId={active.threadId}
+            initialPage={active.initialPage}
+            canStartRun={canStartRun}
+          />,
+          target.element,
+        )
+      ) : null
     },
   }
 })
@@ -193,7 +218,7 @@ function FakeAssistant(props: AssistantProps) {
     .flatMap(item => item.parts)
     .map(part => (part.type === 'text' ? part.text : ''))
     .join('|')
-  const testRuntime = props.runtime as unknown as {
+  const testRuntime = record?.runtime as unknown as {
     start: () => void
     notifyActivity: () => void
   }
@@ -226,7 +251,7 @@ function FakeAssistant(props: AssistantProps) {
         type="button"
         onClick={() => {
           testRuntime.start()
-          if (record) attachRuntime(record.runtimeKey, props.runtime)
+          if (record?.runtime) attachRuntime(record.runtimeKey, record.runtime)
         }}
       >
         Register runtime

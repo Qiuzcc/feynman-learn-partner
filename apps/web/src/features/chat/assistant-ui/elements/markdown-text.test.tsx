@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Assistant } from '@/features/chat/assistant'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
+import { AssistantRuntimeProvider } from '@assistant-ui/react'
 import { renderableMessages } from '@/features/chat/renderable-messages'
 
 vi.mock('@tanstack/react-virtual', () => ({
@@ -58,13 +59,14 @@ function MarkdownAssistant({ initialMessages }: { initialMessages: UIMessage[] }
     messages: renderableMessages(initialMessages),
   })
   return (
-    <Assistant
-      resourceId="resource-markdown"
-      threadId="thread-markdown"
-      runtime={runtime}
-      initialPage={{ hasMore: false, nextCursor: null }}
-      canStartRun
-    />
+    <AssistantRuntimeProvider runtime={runtime}>
+      <Assistant
+        resourceId="resource-markdown"
+        threadId="thread-markdown"
+        initialPage={{ hasMore: false, nextCursor: null }}
+        canStartRun
+      />
+    </AssistantRuntimeProvider>
   )
 }
 

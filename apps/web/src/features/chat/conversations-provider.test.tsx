@@ -165,12 +165,6 @@ function Probe() {
       </button>
       <button
         type="button"
-        onClick={() => conversations.registerRuntime(activeRuntime)}
-      >
-        register-runtime
-      </button>
-      <button
-        type="button"
         onClick={() => {
           conversations.attachRuntime('thread-a', activeRuntime)
           activeRuntime.thread.subscribe(() =>
@@ -458,7 +452,7 @@ describe('ConversationsProvider', () => {
     await renderProvider()
     await waitForLoaded('thread-a')
     order = []
-    await user.click(screen.getByRole('button', { name: 'register-runtime' }))
+    await user.click(screen.getByRole('button', { name: 'attach-a' }))
     await user.click(screen.getByRole('button', { name: 'rename' }))
 
     await waitFor(() =>

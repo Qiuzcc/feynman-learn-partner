@@ -1,8 +1,4 @@
-import {
-  AssistantRuntimeProvider,
-  useAuiState,
-  type AssistantRuntime,
-} from '@assistant-ui/react'
+import { useAuiState } from '@assistant-ui/react'
 import { useMemo, type FC } from 'react'
 
 import { ContextUsageIndicator } from '@/features/chat/assistant-ui/elements/context-usage.aui'
@@ -21,7 +17,6 @@ import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
 export type AssistantProps = {
   resourceId: string
   threadId: string
-  runtime: AssistantRuntime
   initialPage: HistoryPage
   canStartRun: boolean
 }
@@ -92,26 +87,23 @@ const ThreadWithContextUsage: FC<{
 export const Assistant = ({
   resourceId,
   threadId,
-  runtime,
   initialPage,
   canStartRun,
 }: AssistantProps) => {
   return (
-    <AssistantRuntimeProvider runtime={runtime}>
-      <HistoryPagingProvider
-        resourceId={resourceId}
-        threadId={threadId}
-        initialPage={initialPage}
-      >
-        <div className="h-full min-h-0 min-w-0 flex-1">
-          <ThreadWithContextUsage
-            resourceId={resourceId}
-            threadId={threadId}
-            canSend={canStartRun}
-            sendDisabledReason={canStartRun ? undefined : RUN_LIMIT_MESSAGE}
-          />
-        </div>
-      </HistoryPagingProvider>
-    </AssistantRuntimeProvider>
+    <HistoryPagingProvider
+      resourceId={resourceId}
+      threadId={threadId}
+      initialPage={initialPage}
+    >
+      <div className="h-full min-h-0 min-w-0 flex-1">
+        <ThreadWithContextUsage
+          resourceId={resourceId}
+          threadId={threadId}
+          canSend={canStartRun}
+          sendDisabledReason={canStartRun ? undefined : RUN_LIMIT_MESSAGE}
+        />
+      </div>
+    </HistoryPagingProvider>
   )
 }

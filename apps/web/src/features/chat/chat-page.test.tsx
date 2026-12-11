@@ -8,10 +8,44 @@ import type { AssistantProps } from '@/features/chat/assistant'
 import { useKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 import type { Conversation } from '@/features/chat/api'
 import { ChatPage } from './chat-page'
+import { ChatRuntimeHost } from './chat-runtime-host'
+import { ChatRuntimeViewProvider } from './chat-runtime-view-context'
+import { KnowledgeDocBridge } from './knowledge-doc-bridge'
 import {
   ConversationsContext,
   type ConversationsContextValue,
 } from './conversations-provider'
+
+vi.mock('./chat-runtime-host', async () => {
+  const { createPortal } = await import('react-dom')
+  const { useChatRuntimeViewTarget } = await import(
+    './chat-runtime-view-context'
+  )
+  const { useConversations: useConversationsContext } = await import(
+    './conversations-provider'
+  )
+  return {
+    ChatRuntimeHost: () => {
+      const { records, activeRuntimeKey, canStartRun } =
+        useConversationsContext()
+      const { target } = useChatRuntimeViewTarget()
+      const active = records.find(
+        record => record.runtimeKey === activeRuntimeKey,
+      )
+      return target && active?.runtime ? (
+        createPortal(
+          <FakeAssistant
+            resourceId="resource-a"
+            threadId={active.threadId}
+            initialPage={active.initialPage}
+            canStartRun={canStartRun}
+          />,
+          target.element,
+        )
+      ) : null
+    },
+  }
+})
 
 vi.mock('@/features/knowledge-doc/knowledge-doc-panel', async () => {
   const { useKnowledgeDocContext: useContext } =
@@ -44,11 +78,7 @@ function FakeAssistant(props: AssistantProps) {
   const { openPanel } = useKnowledgeDocContext()
 
   return (
-    <section
-      data-testid="assistant"
-      data-thread-id={props.threadId}
-      data-runtime={props.runtime}
-    >
+    <section data-testid="assistant" data-thread-id={props.threadId}>
       <button type="button" onClick={openPanel}>
         Open knowledge doc
       </button>
@@ -83,7 +113,7 @@ function createValue(
         initialPage: { hasMore: false, nextCursor: null },
       },
     ],
-    activeRuntimeKey: null,
+    activeRuntimeKey: 'thread-a',
     runningRuntimeKeys: [],
     runningThreadIds: [],
     runningCount: 0,
@@ -105,12 +135,17 @@ function createValue(
 async function renderRoute(value: ConversationsContextValue) {
   return renderWithProbeRouter(
     <ConversationsContext.Provider value={value}>
-      <ChatPage
-        AssistantComponent={FakeAssistant}
-        sidebarCollapsed={false}
-        onToggleSidebar={() => {}}
-      />
+      <KnowledgeDocBridge>
+        <ChatRuntimeViewProvider>
+          <ChatRuntimeHost />
+          <ChatPage
+            sidebarCollapsed={false}
+            onToggleSidebar={() => {}}
+          />
+        </ChatRuntimeViewProvider>
+      </KnowledgeDocBridge>
     </ConversationsContext.Provider>,
+    { initialEntries: ['/chat/thread-a'] },
   )
 }
 
@@ -151,11 +186,15 @@ describe('ChatRoute', () => {
       <ConversationsContext.Provider
         value={{ ...value, loadedThreadId: 'thread-b' }}
       >
-        <ChatPage
-          AssistantComponent={FakeAssistant}
-          sidebarCollapsed={false}
-          onToggleSidebar={() => {}}
-        />
+        <KnowledgeDocBridge>
+          <ChatRuntimeViewProvider>
+            <ChatRuntimeHost />
+            <ChatPage
+              sidebarCollapsed={false}
+              onToggleSidebar={() => {}}
+            />
+          </ChatRuntimeViewProvider>
+        </KnowledgeDocBridge>
       </ConversationsContext.Provider>,
     )
 
@@ -179,11 +218,15 @@ describe('ChatRoute', () => {
           conversations: [conversationB],
         }}
       >
-        <ChatPage
-          AssistantComponent={FakeAssistant}
-          sidebarCollapsed={false}
-          onToggleSidebar={() => {}}
-        />
+        <KnowledgeDocBridge>
+          <ChatRuntimeViewProvider>
+            <ChatRuntimeHost />
+            <ChatPage
+              sidebarCollapsed={false}
+              onToggleSidebar={() => {}}
+            />
+          </ChatRuntimeViewProvider>
+        </KnowledgeDocBridge>
       </ConversationsContext.Provider>,
     )
 
@@ -209,10 +252,7 @@ describe('ChatRoute', () => {
     const detachRuntime = vi.fn()
     const { unmount } = await renderRoute(createValue({ detachRuntime }))
 
-    expect(screen.getByTestId('assistant')).toHaveAttribute(
-      'data-runtime',
-      '[object Object]',
-    )
+    expect(screen.getByTestId('assistant')).toBeInTheDocument()
     unmount()
     expect(detachRuntime).not.toHaveBeenCalled()
   })

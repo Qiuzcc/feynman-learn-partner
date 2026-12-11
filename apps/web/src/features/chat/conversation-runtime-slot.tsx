@@ -1,5 +1,10 @@
+import { AssistantRuntimeProvider } from '@assistant-ui/react'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+
+import { Assistant } from './assistant'
+import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 
 import { createChatTransport } from './chat-transport'
 import {
@@ -22,9 +27,11 @@ export function ConversationRuntimeSlot({
   runtimeKey,
   threadId,
   initialMessages,
+  initialPage,
 }: ConversationRuntimeSlotProps) {
   const {
     resourceId,
+    canStartRun,
     ensureDraftThread,
     autoTitle,
     markThreadDirty,
@@ -35,6 +42,8 @@ export function ConversationRuntimeSlot({
     releaseRun,
   } = useConversations()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
+  const { target } = useChatRuntimeViewTarget()
+  const viewTarget = target?.runtimeKey === runtimeKey ? target.element : null
 
   const beforeSend = useCallback(async () => {
     if (!tryReserveRun(runtimeKey, threadId)) {
@@ -96,5 +105,19 @@ export function ConversationRuntimeSlot({
     })
   }, [markThreadDirty, runtime, runtimeKey, threadId, updateRuntimeRunning])
 
-  return null
+  return (
+    <AssistantRuntimeProvider runtime={runtime}>
+      {viewTarget
+        ? createPortal(
+            <Assistant
+              resourceId={resourceId ?? ''}
+              threadId={resolvedThreadId}
+              initialPage={initialPage}
+              canStartRun={canStartRun}
+            />,
+            viewTarget,
+          )
+        : null}
+    </AssistantRuntimeProvider>
+  )
 }

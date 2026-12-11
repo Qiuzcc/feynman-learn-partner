@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react'
-import type { AssistantRuntime } from '@assistant-ui/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Assistant } from './assistant'
@@ -15,17 +14,6 @@ vi.mock('@assistant-ui/ai-sdk', () => ({
 }))
 
 vi.mock('@assistant-ui/react', () => ({
-  AssistantRuntimeProvider: ({
-    children,
-    runtime,
-  }: {
-    children: React.ReactNode
-    runtime: AssistantRuntime
-  }) => (
-    <div data-testid="runtime-provider" data-runtime={runtime}>
-      {children}
-    </div>
-  ),
   useAuiState: vi.fn(),
 }))
 
@@ -56,22 +44,17 @@ beforeEach(() => {
 })
 
 describe('Assistant', () => {
-  it('renders the supplied runtime without creating a new one', () => {
-    const runtime = { id: 'runtime-a' } as unknown as AssistantRuntime
+  it('renders the thread view without creating a new runtime', () => {
     render(
       <Assistant
         resourceId="resource-a"
         threadId="thread-a"
-        runtime={runtime}
         initialPage={{ hasMore: true, nextCursor: 'cursor-a' }}
         canStartRun
       />,
     )
 
-    expect(screen.getByTestId('runtime-provider')).toHaveAttribute(
-      'data-runtime',
-      '[object Object]',
-    )
+    expect(screen.getByTestId('thread')).toBeInTheDocument()
     expect(mocks.useChatRuntime).not.toHaveBeenCalled()
     expect(mocks.history).toHaveBeenCalledWith({
       hasMore: true,
@@ -84,7 +67,6 @@ describe('Assistant', () => {
       <Assistant
         resourceId="resource-a"
         threadId="thread-a"
-        runtime={{ id: 'runtime-a' } as unknown as AssistantRuntime}
         initialPage={{ hasMore: false, nextCursor: null }}
         canStartRun={false}
       />,

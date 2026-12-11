@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,6 +20,39 @@ vi.mock('@assistant-ui/ai-sdk', () => ({
 
 vi.mock('./chat-transport', () => ({
   createChatTransport: mocks.createChatTransport,
+}))
+
+vi.mock('@assistant-ui/react', () => ({
+  AssistantRuntimeProvider: ({
+    children,
+    runtime,
+  }: {
+    children: React.ReactNode
+    runtime: AssistantRuntime
+  }) => (
+    <div data-testid="slot-runtime-provider" data-runtime={runtime}>
+      {children}
+    </div>
+  ),
+}))
+
+vi.mock('@tanstack/react-router', () => ({
+  useLocation: () => ({ pathname: '/chat/new' }),
+}))
+
+vi.mock('./chat-runtime-view-context', () => ({
+  useChatRuntimeViewTarget: () => {
+    const element = document.getElementById('chat-runtime-view')
+    return {
+      target: element
+        ? { runtimeKey: 'draft:1', element: element as HTMLDivElement }
+        : null,
+    }
+  },
+}))
+
+vi.mock('./assistant', () => ({
+  Assistant: () => <div data-testid="assistant-view" />,
 }))
 
 type RuntimeOptions = {
@@ -104,6 +137,24 @@ beforeEach(() => {
 })
 
 describe('ConversationRuntimeSlot', () => {
+  it('hosts the runtime inside an assistant provider while hidden', () => {
+    renderSlot()
+    expect(screen.getByTestId('slot-runtime-provider')).toHaveAttribute(
+      'data-runtime',
+      '[object Object]',
+    )
+  })
+
+  it('portals the visible view into the chat runtime target', async () => {
+    const target = document.createElement('div')
+    target.id = 'chat-runtime-view'
+    document.body.append(target)
+    renderSlot()
+
+    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
+    target.remove()
+  })
+
   it('attaches its runtime on mount', () => {
     const value = contextValue()
     renderSlot(value)

@@ -3,6 +3,8 @@ import { createRootRoute } from '@tanstack/react-router'
 import { AppShell } from '@/app/app-shell'
 import { ConversationsProvider } from '@/features/chat/conversations-provider'
 import { ChatRuntimeHost } from '@/features/chat/chat-runtime-host'
+import { KnowledgeDocBridge } from '@/features/chat/knowledge-doc-bridge'
+import { ChatRuntimeViewProvider } from '@/features/chat/chat-runtime-view-context'
 
 export const Route = createRootRoute({
   component: RootComponent,
@@ -12,8 +14,12 @@ export const Route = createRootRoute({
 function RootComponent() {
   return (
     <ConversationsProvider>
-      <ChatRuntimeHost />
-      <AppShell />
+      <KnowledgeDocBridge>
+        <ChatRuntimeViewProvider>
+          <ChatRuntimeHost />
+          <AppShell />
+        </ChatRuntimeViewProvider>
+      </KnowledgeDocBridge>
     </ConversationsProvider>
   )
 }

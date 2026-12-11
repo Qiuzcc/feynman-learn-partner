@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KnowledgeDocProvider } from '@/features/knowledge-doc/knowledge-doc-context'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
+import { AssistantRuntimeProvider } from '@assistant-ui/react'
 import { Assistant } from './assistant'
 import { renderableMessages } from './renderable-messages'
 
@@ -105,13 +106,14 @@ function AssistantHarness({
     messages: renderableMessages(initialMessages),
   })
   return (
-    <Assistant
-      resourceId="resource-a"
-      threadId={threadId}
-      runtime={runtime}
-      initialPage={{ hasMore: false, nextCursor: null }}
-      canStartRun={canStartRun}
-    />
+    <AssistantRuntimeProvider runtime={runtime}>
+      <Assistant
+        resourceId="resource-a"
+        threadId={threadId}
+        initialPage={{ hasMore: false, nextCursor: null }}
+        canStartRun={canStartRun}
+      />
+    </AssistantRuntimeProvider>
   )
 }
 
