@@ -10,7 +10,9 @@ import {
 } from 'react-resizable-panels'
 import { Outlet } from '@tanstack/react-router'
 
-import { ThreadSidebar } from '@/features/chat/thread-sidebar'
+import { AppSidebar } from './app-sidebar'
+import { ConversationList } from '@/features/chat/conversation-list'
+import { NewConversationButton } from '@/features/chat/new-conversation-button'
 import { WorkspaceLayoutProvider } from '@/components/workspace/workspace-context'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
@@ -86,15 +88,18 @@ export function AppShell() {
           onResize={handleSidebarResize}
           className="h-full"
         >
-          <ThreadSidebar
-            conversations={conversations}
-            selectedId={loadedThreadId}
-            pending={pending}
-            onNew={create}
-            onSelect={select}
-            onRename={rename}
-            onDelete={remove}
-          />
+          <AppSidebar
+            primaryAction={<NewConversationButton pending={pending} onNew={create} />}
+          >
+            <ConversationList
+              conversations={conversations}
+              selectedId={loadedThreadId}
+              pending={pending}
+              onSelect={select}
+              onRename={rename}
+              onDelete={remove}
+            />
+          </AppSidebar>
         </Panel>
 
         <WorkspaceSeparator />
