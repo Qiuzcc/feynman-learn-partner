@@ -2,6 +2,7 @@ import { createRootRoute } from '@tanstack/react-router'
 
 import { AppShell } from '@/app/app-shell'
 import { ConversationsProvider } from '@/features/chat/conversations-provider'
+import { ChatRuntimeHost } from '@/features/chat/chat-runtime-host'
 
 export const Route = createRootRoute({
   component: RootComponent,
@@ -11,6 +12,7 @@ export const Route = createRootRoute({
 function RootComponent() {
   return (
     <ConversationsProvider>
+      <ChatRuntimeHost />
       <AppShell />
     </ConversationsProvider>
   )

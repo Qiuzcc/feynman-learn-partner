@@ -3,9 +3,7 @@ import {
   useAuiState,
   type AssistantRuntime,
 } from '@assistant-ui/react'
-import { useChatRuntime } from '@assistant-ui/ai-sdk'
-import type { ChatInit, UIMessage } from 'ai'
-import { useEffect, useMemo, useState, type FC } from 'react'
+import { useMemo, type FC } from 'react'
 
 import { ContextUsageIndicator } from '@/features/chat/assistant-ui/elements/context-usage.aui'
 import {
@@ -18,20 +16,14 @@ import {
   HistoryPagingProvider,
   type HistoryPage,
 } from '@/features/chat/history-paging'
-import { createChatTransport } from '@/features/chat/chat-transport'
-import { renderableMessages } from '@/features/chat/renderable-messages'
+import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
 
 export type AssistantProps = {
   resourceId: string
   threadId: string
-  initialMessages: UIMessage[]
+  runtime: AssistantRuntime
   initialPage: HistoryPage
-  beforeSend?: () => Promise<string>
-  onFinish?: (
-    options: Parameters<NonNullable<ChatInit<UIMessage>['onFinish']>>[0],
-    threadId: string,
-  ) => void
-  onRuntimeReady?: (runtime: AssistantRuntime) => void
+  canStartRun: boolean
 }
 
 const ContextUsageSlot: FC<{ resourceId: string; threadId: string }> = ({
@@ -52,7 +44,14 @@ const ContextUsageSlot: FC<{ resourceId: string; threadId: string }> = ({
 const ThreadWithContextUsage: FC<{
   resourceId: string
   threadId: string
-}> = ({ resourceId, threadId }) => {
+  canSend: boolean
+  sendDisabledReason?: string
+}> = ({
+  resourceId,
+  threadId,
+  canSend,
+  sendDisabledReason,
+}) => {
   // Keep this component type stable across runs: rebuilding it when `isRunning`
   // flips would remount the indicator and drop its open panel and in-flight
   // compaction state. The run subscription lives inside `ContextUsageSlot`.
@@ -84,6 +83,8 @@ const ThreadWithContextUsage: FC<{
     <Thread
       components={components}
       onKnowledgeDocCommand={onKnowledgeDocCommand}
+      canSend={canSend}
+      sendDisabledReason={sendDisabledReason}
     />
   )
 }
@@ -91,43 +92,10 @@ const ThreadWithContextUsage: FC<{
 export const Assistant = ({
   resourceId,
   threadId,
-  initialMessages,
+  runtime,
   initialPage,
-  beforeSend,
-  onFinish,
-  onRuntimeReady,
+  canStartRun,
 }: AssistantProps) => {
-  const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
-  const transport = useMemo(
-    () =>
-      createChatTransport({
-        resourceId,
-        threadId,
-        beforeSend: beforeSend
-          ? async () => {
-              const id = await beforeSend()
-              setResolvedThreadId(id)
-              return id
-            }
-          : undefined,
-      }),
-    [resourceId, threadId, beforeSend],
-  )
-  const messages = useMemo(
-    () => renderableMessages(initialMessages),
-    [initialMessages],
-  )
-  const runtime = useChatRuntime({
-    id: threadId,
-    messages,
-    transport,
-    onFinish: options => onFinish?.(options, resolvedThreadId),
-  })
-
-  useEffect(() => {
-    onRuntimeReady?.(runtime)
-  }, [onRuntimeReady, runtime])
-
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <HistoryPagingProvider
@@ -136,7 +104,12 @@ export const Assistant = ({
         initialPage={initialPage}
       >
         <div className="h-full min-h-0 min-w-0 flex-1">
-          <ThreadWithContextUsage resourceId={resourceId} threadId={threadId} />
+          <ThreadWithContextUsage
+            resourceId={resourceId}
+            threadId={threadId}
+            canSend={canStartRun}
+            sendDisabledReason={canStartRun ? undefined : RUN_LIMIT_MESSAGE}
+          />
         </div>
       </HistoryPagingProvider>
     </AssistantRuntimeProvider>

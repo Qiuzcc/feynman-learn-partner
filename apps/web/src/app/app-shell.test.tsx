@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithRouter } from '@/test/router'
 import type { AssistantProps } from '@/features/chat/assistant'
 import type { Conversation } from '@/features/chat/api'
+import { useConversations } from '@/features/chat/conversations-provider'
 import { useOptionalKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 
 const apiMocks = vi.hoisted(() => ({
@@ -27,6 +28,32 @@ vi.mock('@/features/chat/api', () => ({
 
 // 通过真实 routeTree 渲染时，ChatPage 默认使用的 Assistant 从 mock 注入。
 vi.mock('@/features/chat/assistant', () => ({ Assistant: FakeAssistant }))
+
+vi.mock('@/features/chat/chat-runtime-host', async () => {
+  const { useEffect } = await import('react')
+  const { useConversations: useConversationsContext } = await import(
+    '@/features/chat/conversations-provider'
+  )
+  return {
+    ChatRuntimeHost: () => {
+      const { records, attachRuntime, updateRuntimeRunning, markThreadDirty } =
+        useConversationsContext()
+      useEffect(() => {
+        for (const record of records) {
+          if (record.runtime) continue
+          const runtime = runtimeFor(record.threadId)
+          attachRuntime(record.runtimeKey, runtime)
+          runtime.thread.subscribe(() => {
+            const state = runtime.thread.getState()
+            updateRuntimeRunning(record.runtimeKey, state.isRunning)
+            if (state.isRunning) markThreadDirty(record.threadId)
+          })
+        }
+      }, [attachRuntime, markThreadDirty, records, updateRuntimeRunning])
+      return null
+    },
+  }
+})
 
 const kdMocks = vi.hoisted(() => ({
   listKnowledgeDocRuns: vi.fn(),
@@ -97,16 +124,15 @@ function message(id: string, text: string): UIMessage {
   return { id, role: 'user', parts: [{ type: 'text', text }] }
 }
 
-/** 与 ConversationsProvider 默认一致的停止等待超时。 */
-const DEFAULT_SETTLE_TIMEOUT_MS = 5_000
-
-const capturedProps = new Map<string, AssistantProps>()
-let activeRuntime: AssistantRuntime
+const runtimeByThread = new Map<string, AssistantRuntime>()
 let runtimeOrder: string[]
 
-function createRuntime(): AssistantRuntime {
-  let running = true
+function createRuntime(label: string): AssistantRuntime {
+  let running = false
   const listeners = new Set<() => void>()
+  const notify = () => {
+    for (const listener of listeners) listener()
+  }
 
   return {
     thread: {
@@ -116,19 +142,29 @@ function createRuntime(): AssistantRuntime {
         return () => listeners.delete(listener)
       },
       cancelRun: () => {
-        runtimeOrder.push('cancel')
+        runtimeOrder.push(`cancel:${label}`)
         setTimeout(() => {
-          runtimeOrder.push('settled')
+          runtimeOrder.push(`settled:${label}`)
           running = false
-          for (const listener of listeners) listener()
+          notify()
         }, 0)
       },
     },
-    // 测试工具：模拟一次线程活动（发消息/生成中）的状态通知。
-    notifyActivity: () => {
-      for (const listener of listeners) listener()
+    start: () => {
+      running = true
+      notify()
     },
+    notifyActivity: notify,
   } as unknown as AssistantRuntime
+}
+
+function runtimeFor(threadId: string) {
+  let runtime = runtimeByThread.get(threadId)
+  if (!runtime) {
+    runtime = createRuntime(threadId)
+    runtimeByThread.set(threadId, runtime)
+  }
+  return runtime
 }
 
 function createStuckRuntime(): AssistantRuntime {
@@ -142,26 +178,38 @@ function createStuckRuntime(): AssistantRuntime {
 }
 
 function FakeAssistant(props: AssistantProps) {
-  capturedProps.set(props.threadId, props)
   const knowledgeDoc = useOptionalKnowledgeDocContext()
+  const {
+    records,
+    ensureDraftThread,
+    autoTitle,
+    attachRuntime,
+    markThreadDirty,
+  } = useConversations()
   const openPanel = knowledgeDoc?.threadId ? knowledgeDoc.openPanel : undefined
   const [createdThreadId, setCreatedThreadId] = useState('')
-  const text = props.initialMessages
+  const record = records.find(item => item.threadId === props.threadId)
+  const text = (record?.initialMessages ?? [])
     .flatMap(item => item.parts)
     .map(part => (part.type === 'text' ? part.text : ''))
     .join('|')
+  const testRuntime = props.runtime as unknown as {
+    start: () => void
+    notifyActivity: () => void
+  }
 
   return (
     <section
       data-testid="assistant"
       data-thread-id={props.threadId}
+      data-runtime-key={record?.runtimeKey}
       data-has-earlier={String(props.initialPage.hasMore)}
     >
       <output data-testid="initial-messages">{text}</output>
       <output data-testid="created-thread">{createdThreadId}</output>
       <button
         type="button"
-        onClick={() => void props.beforeSend?.().then(setCreatedThreadId)}
+        onClick={() => void ensureDraftThread().then(setCreatedThreadId)}
       >
         Send first message
       </button>
@@ -172,40 +220,29 @@ function FakeAssistant(props: AssistantProps) {
       ) : null}
       <button
         type="button"
-        onClick={() => props.onRuntimeReady?.(activeRuntime)}
+        onClick={() => {
+          testRuntime.start()
+          if (record) attachRuntime(record.runtimeKey, props.runtime)
+        }}
       >
         Register runtime
       </button>
       <button
         type="button"
-        onClick={() =>
-          (
-            activeRuntime as unknown as { notifyActivity: () => void }
-          ).notifyActivity()
-        }
+        onClick={() => {
+          markThreadDirty(props.threadId)
+          testRuntime.notifyActivity()
+        }}
       >
         Simulate activity
       </button>
       <button
         type="button"
-        onClick={() => {
-          const messages = [message('user-message', 'First question')]
-          props.onFinish?.(
-            {
-              message: {
-                id: 'assistant-message',
-                role: 'assistant',
-                parts: [{ type: 'text', text: 'Answer' }],
-              },
-              messages,
-              isAbort: false,
-              isDisconnect: false,
-              isError: false,
-              finishReason: 'stop',
-            } as Parameters<NonNullable<AssistantProps['onFinish']>>[0],
-            props.threadId,
-          )
-        }}
+        onClick={() =>
+          void autoTitle(props.threadId, [
+            message('user-message', 'First question'),
+          ])
+        }
       >
         Finish response
       </button>
@@ -226,24 +263,6 @@ async function waitForThread(threadId: string) {
   )
 }
 
-/**
- * RTL 的 waitFor 在 vitest fake timers 下不生效（轮询 setTimeout 被 mock）。
- * fake timers 用例改用本循环：边推进时钟边轮询，模拟 waitFor 的行为。
- */
-async function waitForThreadWithTimers(threadId: string) {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(50)
-    })
-    if (
-      screen.queryByTestId('assistant')?.getAttribute('data-thread-id') ===
-      threadId
-    )
-      return
-  }
-  throw new Error(`assistant did not reach thread ${threadId}`)
-}
-
 // 任何用例中途失败都不能把 fake timers 泄漏给后续用例。
 afterEach(() => {
   vi.useRealTimers()
@@ -251,9 +270,8 @@ afterEach(() => {
 
 beforeEach(() => {
   window.localStorage.clear()
-  capturedProps.clear()
+  runtimeByThread.clear()
   runtimeOrder = []
-  activeRuntime = createRuntime()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
   apiMocks.listConversations.mockResolvedValue([])
   apiMocks.createConversation.mockResolvedValue(conversationB)
@@ -392,34 +410,26 @@ describe('AppShell', () => {
     await user.click(screen.getByRole('button', { name: '新建会话' }))
     await waitForThread('new')
 
-    expect(runtimeOrder).toEqual(['cancel', 'settled'])
+    expect(runtimeOrder).toEqual([])
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
   })
 
-  it('bounds stop-and-settle when a runtime never finishes', async () => {
-    vi.useFakeTimers()
-    // userEvent 在 fake timers 下的内部等待不推进时钟，这里用 fireEvent。
-    activeRuntime = createStuckRuntime()
+  it('keeps generation running when opening a new chat', async () => {
+    const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])
-    apiMocks.createConversation.mockResolvedValue(conversationB)
+    runtimeByThread.set('thread-a', createStuckRuntime())
 
     await renderShell()
-    await waitForThreadWithTimers('thread-a')
-    fireEvent.click(screen.getByRole('button', { name: 'Register runtime' }))
-    fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(DEFAULT_SETTLE_TIMEOUT_MS)
-    })
-    await waitForThreadWithTimers('new')
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: '新建会话' }))
+    await waitForThread('new')
 
+    expect(runtimeOrder).not.toContain('cancel:thread-a')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Generation did not stop in time',
-    )
-    expect(screen.getByRole('button', { name: '新建会话' })).toBeEnabled()
   })
 
-  it('stops generation before loading another conversation', async () => {
+  it('keeps generation running while loading another conversation', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
     apiMocks.getConversationMessages.mockImplementation(
@@ -446,12 +456,7 @@ describe('AppShell', () => {
     )
     await waitForThread('thread-b')
 
-    expect(runtimeOrder).toEqual([
-      'load:thread-a',
-      'cancel',
-      'settled',
-      'load:thread-b',
-    ])
+    expect(runtimeOrder).toEqual(['load:thread-a', 'load:thread-b'])
     expect(screen.getByTestId('initial-messages')).toHaveTextContent(
       'History B',
     )
@@ -470,34 +475,24 @@ describe('AppShell', () => {
         nextCursor: null,
       }),
     )
-    apiMocks.ensureAutoTitle.mockResolvedValue({
-      ...conversationA,
-      title: 'Late title',
-    })
+    let resolveTitle!: (value: Conversation) => void
+    apiMocks.ensureAutoTitle.mockReturnValue(
+      new Promise<Conversation>(resolve => {
+        resolveTitle = resolve
+      }),
+    )
 
     await renderShell()
     await waitForThread('thread-a')
-    const previousFinish = capturedProps.get('thread-a')?.onFinish
+    await user.click(screen.getByRole('button', { name: 'Finish response' }))
     await user.click(
       screen.getByRole('button', { name: '打开 Conversation B' }),
     )
     await waitForThread('thread-b')
 
-    previousFinish?.(
-      {
-        message: {
-          id: 'late-assistant',
-          role: 'assistant',
-          parts: [{ type: 'text', text: 'Late answer' }],
-        },
-        messages: [message('late-user', 'Late question')],
-        isAbort: false,
-        isDisconnect: false,
-        isError: false,
-        finishReason: 'stop',
-      } as Parameters<NonNullable<AssistantProps['onFinish']>>[0],
-      'thread-a',
-    )
+    await act(async () => {
+      resolveTitle({ ...conversationA, title: 'Late title' })
+    })
 
     await waitFor(() =>
       expect(
@@ -507,7 +502,7 @@ describe('AppShell', () => {
     expect(apiMocks.ensureAutoTitle).toHaveBeenCalledWith(
       expect.any(String),
       'thread-a',
-      'Late question',
+      'First question',
     )
     expect(
       screen.getByRole('button', { name: '打开 Conversation B' }),
@@ -544,7 +539,7 @@ describe('AppShell', () => {
     )
     await waitForThread('thread-b')
 
-    expect(runtimeOrder).toEqual(['cancel', 'settled', 'delete'])
+    expect(runtimeOrder).toEqual(['cancel:thread-a', 'settled:thread-a', 'delete'])
     expect(apiMocks.getConversationMessages).toHaveBeenLastCalledWith(
       expect.any(String),
       'thread-b',
@@ -786,6 +781,54 @@ describe('AppShell knowledge doc panel', () => {
 })
 
 describe('AppShell routing', () => {
+  it('keeps A running through knowledge and a switch to B', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    const view = await renderShell()
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    runtimeOrder = []
+
+    await user.click(screen.getByRole('button', { name: '知识库' }))
+    expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation B' }),
+    )
+    await waitForThread('thread-b')
+    expect(runtimeOrder).not.toContain('cancel:thread-a')
+
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation A' }),
+    )
+    await waitForThread('thread-a')
+    expect(screen.getByTestId('assistant')).toHaveAttribute(
+      'data-runtime-key',
+      'thread-a',
+    )
+    expect(view.router.state.location.pathname).toBe('/chat/thread-a')
+  })
+
+  it('keeps the runtime when browser back returns from knowledge', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    const view = await renderShell()
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    runtimeOrder = []
+
+    await user.click(screen.getByRole('button', { name: '知识库' }))
+    await act(async () => {
+      await view.router.history.back()
+    })
+    await waitForThread('thread-a')
+
+    expect(runtimeOrder).not.toContain('cancel:thread-a')
+    expect(screen.getByTestId('assistant')).toHaveAttribute(
+      'data-runtime-key',
+      'thread-a',
+    )
+  })
+
   it('navigates to the knowledge route without rendering the assistant', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])
@@ -899,7 +942,7 @@ describe('AppShell routing', () => {
     expect(runtimeOrder).toEqual([])
   })
 
-  it('reloads messages when returning to a conversation that had activity', async () => {
+  it('reuses the runtime when returning to a conversation that had activity', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])
     apiMocks.getConversationMessages.mockImplementation(async (_r, id) => ({
@@ -929,11 +972,13 @@ describe('AppShell routing', () => {
 
     await waitForThread('thread-a')
     expect(view.router.state.location.pathname).toBe('/chat/thread-a')
-    expect(apiMocks.getConversationMessages.mock.calls.length).toBe(
-      loadsBefore + 1,
-    )
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(loadsBefore)
     expect(screen.getByTestId('initial-messages')).toHaveTextContent(
-      'Fresh answer',
+      'History thread-a',
+    )
+    expect(screen.getByTestId('assistant')).toHaveAttribute(
+      'data-runtime-key',
+      'thread-a',
     )
     expect(runtimeOrder).toEqual([])
   })

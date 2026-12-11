@@ -44,48 +44,19 @@ export function ChatPage({
     resourceId,
     conversations,
     loadedThreadId,
-    page,
     pending,
     error,
-    registerRuntime,
-    autoTitle,
-    ensureDraftThread,
+    records,
+    canStartRun,
   } = useConversations()
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
   const [docCollapsed, setDocCollapsed] = useState(false)
   const docPanelRef = usePanelRef()
   const previousThreadIdRef = useRef(loadedThreadId)
-  const [assistantIdentity, setAssistantIdentity] = useState<{
-    threadId: string | null
-    key: string | null
-    promotedDraftId: string | null
-  }>({ threadId: loadedThreadId, key: loadedThreadId, promotedDraftId: null })
   const isDraft = loadedThreadId === DRAFT_THREAD_ID
-
-  // 草稿发送后切换正式 ID 时保留 runtime，避免首条消息被重新挂载清空。
-  if (assistantIdentity.threadId !== loadedThreadId) {
-    if (isDraft) {
-      setAssistantIdentity({
-        threadId: loadedThreadId,
-        key: DRAFT_THREAD_ID,
-        promotedDraftId: null,
-      })
-    } else if (assistantIdentity.key === DRAFT_THREAD_ID) {
-      setAssistantIdentity({
-        threadId: loadedThreadId,
-        key: DRAFT_THREAD_ID,
-        promotedDraftId: loadedThreadId,
-      })
-    } else if (assistantIdentity.promotedDraftId !== loadedThreadId) {
-      setAssistantIdentity({
-        threadId: loadedThreadId,
-        key: loadedThreadId,
-        promotedDraftId: null,
-      })
-    } else {
-      setAssistantIdentity({ ...assistantIdentity, threadId: loadedThreadId })
-    }
-  }
+  const runtimeRecord = records.find(
+    record => record.threadId === loadedThreadId,
+  )
 
   const docPanelMounted =
     knowledgeDocOpen &&
@@ -126,9 +97,6 @@ export function ChatPage({
       setKnowledgeDocOpen(false)
     }
   }, [conversations, isDraft, loadedThreadId])
-
-  // 离开对话路由时注销 runtime，避免之后 stopAndSettle 去取消已卸载的实例。
-  useEffect(() => () => registerRuntime(null), [registerRuntime])
 
   const title =
     conversations.find(conversation => conversation.id === loadedThreadId)
@@ -176,23 +144,15 @@ export function ChatPage({
                 {error}
               </div>
             ) : null}
-            {pending || !loadedThreadId ? (
+            {pending || !loadedThreadId || !runtimeRecord?.runtime ? (
               <div className="flex-1" aria-busy="true" />
             ) : (
               <AssistantComponent
-                key={assistantIdentity.key ?? loadedThreadId}
                 resourceId={resourceId ?? ''}
                 threadId={loadedThreadId}
-                beforeSend={isDraft ? ensureDraftThread : undefined}
-                initialMessages={page.messages}
-                initialPage={{
-                  hasMore: page.hasMore,
-                  nextCursor: page.nextCursor,
-                }}
-                onFinish={(options, threadId) =>
-                  void autoTitle(threadId, options.messages)
-                }
-                onRuntimeReady={registerRuntime}
+                runtime={runtimeRecord.runtime}
+                initialPage={runtimeRecord.initialPage}
+                canStartRun={canStartRun}
               />
             )}
           </main>

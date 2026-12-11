@@ -52,7 +52,6 @@ function contextValue(
     select: vi.fn(),
     rename: vi.fn(async () => true),
     remove: vi.fn(),
-    registerRuntime: vi.fn(),
     markThreadDirty: vi.fn(),
     records: [],
     activeRuntimeKey: 'draft:1',

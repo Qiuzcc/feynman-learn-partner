@@ -4,7 +4,9 @@ import type { UIMessage } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KnowledgeDocProvider } from '@/features/knowledge-doc/knowledge-doc-context'
+import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import { Assistant } from './assistant'
+import { renderableMessages } from './renderable-messages'
 
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: (options: { count: number }) => ({
@@ -89,6 +91,28 @@ beforeEach(() => {
   )
 })
 
+function AssistantHarness({
+  initialMessages,
+  threadId,
+}: {
+  initialMessages: UIMessage[]
+  threadId: string
+}) {
+  const runtime = useChatRuntime({
+    id: threadId,
+    messages: renderableMessages(initialMessages),
+  })
+  return (
+    <Assistant
+      resourceId="resource-a"
+      threadId={threadId}
+      runtime={runtime}
+      initialPage={{ hasMore: false, nextCursor: null }}
+      canStartRun
+    />
+  )
+}
+
 function renderAssistant(
   initialMessages: UIMessage[] = [],
   threadId: string | null = 'thread-a',
@@ -99,11 +123,9 @@ function renderAssistant(
       threadId={threadId}
       onOpenPanel={vi.fn()}
     >
-      <Assistant
-        resourceId="resource-a"
-        threadId={threadId ?? 'new'}
+      <AssistantHarness
         initialMessages={initialMessages}
-        initialPage={{ hasMore: false, nextCursor: null }}
+        threadId={threadId ?? 'new'}
       />
     </KnowledgeDocProvider>,
   )

@@ -44,15 +44,13 @@ function FakeAssistant(props: AssistantProps) {
   const { openPanel } = useKnowledgeDocContext()
 
   return (
-    <section data-testid="assistant" data-thread-id={props.threadId}>
+    <section
+      data-testid="assistant"
+      data-thread-id={props.threadId}
+      data-runtime={props.runtime}
+    >
       <button type="button" onClick={openPanel}>
         Open knowledge doc
-      </button>
-      <button
-        type="button"
-        onClick={() => props.onRuntimeReady?.(activeRuntime)}
-      >
-        Register runtime
       </button>
     </section>
   )
@@ -74,9 +72,17 @@ function createValue(
     select: vi.fn(),
     rename: vi.fn(async () => true),
     remove: vi.fn(),
-    registerRuntime: vi.fn(),
     markThreadDirty: vi.fn(),
-    records: [],
+    records: [
+      {
+        runtimeKey: 'thread-a',
+        threadId: 'thread-a',
+        runtime: activeRuntime,
+        isRunning: false,
+        initialMessages: [],
+        initialPage: { hasMore: false, nextCursor: null },
+      },
+    ],
     activeRuntimeKey: null,
     runningRuntimeKeys: [],
     runningThreadIds: [],
@@ -199,15 +205,15 @@ describe('ChatRoute', () => {
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
   })
 
-  it('clears the registered runtime on unmount', async () => {
-    const user = userEvent.setup()
-    const registerRuntime = vi.fn()
-    const { unmount } = await renderRoute(createValue({ registerRuntime }))
+  it('does not detach the persistent runtime on unmount', async () => {
+    const detachRuntime = vi.fn()
+    const { unmount } = await renderRoute(createValue({ detachRuntime }))
 
-    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
-    expect(registerRuntime).toHaveBeenLastCalledWith(activeRuntime)
-
+    expect(screen.getByTestId('assistant')).toHaveAttribute(
+      'data-runtime',
+      '[object Object]',
+    )
     unmount()
-    expect(registerRuntime).toHaveBeenLastCalledWith(null)
+    expect(detachRuntime).not.toHaveBeenCalled()
   })
 })

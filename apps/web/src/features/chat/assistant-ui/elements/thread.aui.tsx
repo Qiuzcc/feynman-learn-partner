@@ -166,6 +166,8 @@ export type ThreadProps = {
   components?: ThreadComponents | undefined
   autoFocus?: boolean | undefined
   onKnowledgeDocCommand?: (() => void) | undefined
+  canSend?: boolean
+  sendDisabledReason?: string
 }
 
 const EMPTY_COMPONENTS: ThreadComponents = {}

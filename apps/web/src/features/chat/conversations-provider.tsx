@@ -1,4 +1,3 @@
-import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
 import {
   createContext,
@@ -50,7 +49,6 @@ export type ConversationsContextValue = ChatRuntimeRegistry & {
   select: (threadId: string) => Promise<boolean>
   rename: (threadId: string, title: string) => Promise<boolean>
   remove: (threadId: string) => void
-  registerRuntime: (runtime: AssistantRuntime | null) => void
   markThreadDirty: (threadId: string) => void
   autoTitle: (threadId: string, messages: UIMessage[]) => Promise<void>
 }
@@ -128,8 +126,6 @@ export function ConversationsProvider({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const runtimeRef = useRef<AssistantRuntime | null>(null)
-  const runtimeUnsubscribeRef = useRef<() => void>(() => {})
   const registry = useChatRuntimeRegistry()
   const {
     records,
@@ -140,8 +136,6 @@ export function ConversationsProvider({
     detachAll,
   } = registry
   const dirtyThreadIdsRef = useRef(new Set<string>())
-  /** 上次加载后 runtime 有过活动（发消息/生成）；切回时需要静默重拉。 */
-  const dirtyRef = useRef(false)
   const pendingRef = useRef(false)
   const initialLoadRef = useRef<Promise<void> | null>(null)
   const titleRequestedRef = useRef(new Set<string>())
@@ -586,22 +580,6 @@ export function ConversationsProvider({
     [resourceId],
   )
 
-  const registerRuntime = useCallback((runtime: AssistantRuntime | null) => {
-    runtimeUnsubscribeRef.current()
-    runtimeUnsubscribeRef.current = () => {}
-    runtimeRef.current = runtime
-    if (!runtime) return
-
-    // 监听线程活动：发过消息/生成过的会话，切走再切回时需要重拉最新消息。
-    const initialCount = runtime.thread.getState().messages?.length ?? 0
-    runtimeUnsubscribeRef.current = runtime.thread.subscribe(() => {
-      const state = runtime.thread.getState()
-      if (state.isRunning || (state.messages?.length ?? 0) > initialCount) {
-        dirtyRef.current = true
-      }
-    })
-  }, [])
-
   const markThreadDirty = useCallback((threadId: string) => {
     dirtyThreadIdsRef.current.add(threadId)
   }, [])
@@ -623,7 +601,6 @@ export function ConversationsProvider({
       select,
       rename,
       remove,
-      registerRuntime,
       markThreadDirty,
       autoTitle,
     }),
@@ -638,7 +615,6 @@ export function ConversationsProvider({
       markThreadDirty,
       page,
       pending,
-      registerRuntime,
       registry,
       remove,
       rename,

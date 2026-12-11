@@ -3,6 +3,8 @@ import { render, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Assistant } from '@/features/chat/assistant'
+import { useChatRuntime } from '@assistant-ui/ai-sdk'
+import { renderableMessages } from '@/features/chat/renderable-messages'
 
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
@@ -50,6 +52,22 @@ if (!('getBBox' in SVGElement.prototype)) {
   })
 }
 
+function MarkdownAssistant({ initialMessages }: { initialMessages: UIMessage[] }) {
+  const runtime = useChatRuntime({
+    id: 'thread-markdown',
+    messages: renderableMessages(initialMessages),
+  })
+  return (
+    <Assistant
+      resourceId="resource-markdown"
+      threadId="thread-markdown"
+      runtime={runtime}
+      initialPage={{ hasMore: false, nextCursor: null }}
+      canStartRun
+    />
+  )
+}
+
 function renderMarkdown(text: string) {
   const initialMessages: UIMessage[] = [
     {
@@ -60,12 +78,7 @@ function renderMarkdown(text: string) {
   ]
 
   return render(
-    <Assistant
-      resourceId="resource-markdown"
-      threadId="thread-markdown"
-      initialMessages={initialMessages}
-      initialPage={{ hasMore: false, nextCursor: null }}
-    />,
+    <MarkdownAssistant initialMessages={initialMessages} />,
   )
 }
 
