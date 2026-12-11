@@ -48,7 +48,7 @@ function message(id: string, text: string): UIMessage {
 
 let order: string[]
 
-function createRuntime(): AssistantRuntime {
+function createRuntime(label = 'runtime'): AssistantRuntime {
   let running = true
   const listeners = new Set<() => void>()
 
@@ -60,9 +60,9 @@ function createRuntime(): AssistantRuntime {
         return () => listeners.delete(listener)
       },
       cancelRun: () => {
-        order.push('cancel')
+        order.push(`cancel:${label}`)
         setTimeout(() => {
-          order.push('settled')
+          order.push(`settled:${label}`)
           running = false
           for (const listener of listeners) listener()
         }, 0)
@@ -72,6 +72,7 @@ function createRuntime(): AssistantRuntime {
 }
 
 let activeRuntime: AssistantRuntime
+let runtimeB: AssistantRuntime
 
 function LocationProbe() {
   const { pathname } = useLocation()
@@ -90,6 +91,13 @@ function Probe() {
       <output data-testid="draft-thread" />
       <output data-testid="titles">
         {conversations.conversations.map(item => item.title).join('|')}
+      </output>
+      <output data-testid="active-key">{conversations.activeRuntimeKey ?? ''}</output>
+      <output data-testid="runtime-keys">
+        {conversations.records.map(item => item.runtimeKey).join('|')}
+      </output>
+      <output data-testid="running-threads">
+        {conversations.runningThreadIds.join('|')}
       </output>
       <button
         type="button"
@@ -127,6 +135,15 @@ function Probe() {
       <button type="button" onClick={() => conversations.select('thread-b')}>
         select-b
       </button>
+      <button type="button" onClick={() => void conversations.select('thread-a')}>
+        select-a
+      </button>
+      <button
+        type="button"
+        onClick={() => navigate({ to: '/knowledge' })}
+      >
+        knowledge
+      </button>
       <button type="button" onClick={() => conversations.remove('thread-a')}>
         remove-a
       </button>
@@ -151,6 +168,43 @@ function Probe() {
         onClick={() => conversations.registerRuntime(activeRuntime)}
       >
         register-runtime
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          conversations.attachRuntime('thread-a', activeRuntime)
+          activeRuntime.thread.subscribe(() =>
+            conversations.updateRuntimeRunning(
+              'thread-a',
+              activeRuntime.thread.getState().isRunning,
+            ),
+          )
+        }}
+      >
+        attach-a
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          conversations.attachRuntime('thread-b', runtimeB)
+          runtimeB.thread.subscribe(() =>
+            conversations.updateRuntimeRunning(
+              'thread-b',
+              runtimeB.thread.getState().isRunning,
+            ),
+          )
+        }}
+      >
+        attach-b
+      </button>
+      <button type="button" onClick={() => activeRuntime.thread.cancelRun()}>
+        stop-a
+      </button>
+      <button
+        type="button"
+        onClick={() => conversations.markThreadDirty('thread-a')}
+      >
+        dirty-a
       </button>
     </div>
   )
@@ -177,7 +231,8 @@ async function waitForLoaded(threadId: string) {
 beforeEach(() => {
   window.localStorage.clear()
   order = []
-  activeRuntime = createRuntime()
+  activeRuntime = createRuntime('thread-a')
+  runtimeB = createRuntime('thread-b')
   for (const mock of Object.values(apiMocks)) mock.mockReset()
   apiMocks.listConversations.mockResolvedValue([])
   apiMocks.createConversation.mockResolvedValue(conversationB)
@@ -270,18 +325,19 @@ describe('ConversationsProvider', () => {
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
   })
 
-  it('stops and settles before selecting another conversation', async () => {
+  it('switches from A to B without cancelling A', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
     await renderProvider()
     await waitForLoaded('thread-a')
     order = []
-    await user.click(screen.getByRole('button', { name: 'register-runtime' }))
+    await user.click(screen.getByRole('button', { name: 'attach-a' }))
     await user.click(screen.getByRole('button', { name: 'select-b' }))
     await waitForLoaded('thread-b')
 
-    expect(order).toEqual(['cancel', 'settled', 'load:thread-b'])
+    expect(order).toEqual(['load:thread-b'])
+    expect(screen.getByTestId('running-threads')).toHaveTextContent('thread-a')
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
   })
 
@@ -341,11 +397,11 @@ describe('ConversationsProvider', () => {
     await renderProvider()
     await waitForLoaded('thread-a')
     order = []
-    await user.click(screen.getByRole('button', { name: 'register-runtime' }))
+    await user.click(screen.getByRole('button', { name: 'attach-a' }))
     await user.click(screen.getByRole('button', { name: 'remove-a' }))
     await waitForLoaded('thread-b')
 
-    expect(order).toEqual(['cancel', 'settled', 'delete'])
+    expect(order).toEqual(['cancel:thread-a', 'settled:thread-a', 'delete'])
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
   })
 
@@ -545,6 +601,115 @@ describe('ConversationsProvider', () => {
 
     expect(view.router.history.length).toBe(lengthAfterDraft)
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+  })
+
+  it('returns to a running conversation without reloading', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'attach-a' }))
+    await user.click(screen.getByRole('button', { name: 'select-b' }))
+    await waitForLoaded('thread-b')
+    const loadsBefore = apiMocks.getConversationMessages.mock.calls.length
+
+    await user.click(screen.getByRole('button', { name: 'select-a' }))
+    await waitForLoaded('thread-a')
+
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(loadsBefore)
+    expect(screen.getByTestId('active-key')).toHaveTextContent('thread-a')
+    expect(screen.getByTestId('running-threads')).toHaveTextContent('thread-a')
+  })
+
+  it('reloads a completed background conversation', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'attach-a' }))
+    await user.click(screen.getByRole('button', { name: 'dirty-a' }))
+    await user.click(screen.getByRole('button', { name: 'select-b' }))
+    await waitForLoaded('thread-b')
+    await user.click(screen.getByRole('button', { name: 'stop-a' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('running-threads')).toBeEmptyDOMElement(),
+    )
+    const loadsBefore = apiMocks.getConversationMessages.mock.calls.length
+
+    await user.click(screen.getByRole('button', { name: 'select-a' }))
+    await waitForLoaded('thread-a')
+
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(loadsBefore + 1)
+  })
+
+  it('keeps a promoted draft runtime and uses a new key for the next draft', async () => {
+    const user = userEvent.setup()
+    await renderProvider()
+    await waitForLoaded(DRAFT_THREAD_ID)
+    const firstKey = screen.getByTestId('active-key').textContent
+    expect(firstKey).toMatch(/^draft:/)
+
+    await user.click(screen.getByRole('button', { name: 'ensure-draft' }))
+    await waitForLoaded('thread-b')
+    expect(screen.getByTestId('active-key')).toHaveTextContent(firstKey ?? '')
+
+    await user.click(screen.getByRole('button', { name: 'create' }))
+    await waitForLoaded(DRAFT_THREAD_ID)
+    expect(screen.getByTestId('active-key').textContent).toMatch(/^draft:/)
+    expect(screen.getByTestId('active-key').textContent).not.toBe(firstKey)
+  })
+
+  it('deletes only the target background runtime', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations
+      .mockResolvedValueOnce([conversationA, conversationB])
+      .mockResolvedValueOnce([conversationB])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'attach-a' }))
+    await user.click(screen.getByRole('button', { name: 'select-b' }))
+    await waitForLoaded('thread-b')
+    await user.click(screen.getByRole('button', { name: 'attach-b' }))
+    order = []
+
+    await user.click(screen.getByRole('button', { name: 'remove-a' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('titles')).not.toHaveTextContent('Conversation A'),
+    )
+    expect(order).toContain('cancel:thread-a')
+    expect(order).not.toContain('cancel:thread-b')
+    expect(screen.getByTestId('running-threads')).toHaveTextContent('thread-b')
+  })
+
+  it('does not cancel runtimes when opening the knowledge route', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'attach-a' }))
+    order = []
+
+    await user.click(screen.getByRole('button', { name: 'knowledge' }))
+
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
+    expect(order).toEqual([])
+    expect(screen.getByTestId('running-threads')).toHaveTextContent('thread-a')
+  })
+
+  it('keeps the active runtime when it stops', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'attach-a' }))
+
+    await user.click(screen.getByRole('button', { name: 'stop-a' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('running-threads')).toBeEmptyDOMElement(),
+    )
+    expect(screen.getByTestId('runtime-keys')).toHaveTextContent('thread-a')
   })
 
   it('replaces the failed external navigation without growing the history', async () => {

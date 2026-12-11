@@ -131,6 +131,14 @@ export function ConversationsProvider({
   const runtimeRef = useRef<AssistantRuntime | null>(null)
   const runtimeUnsubscribeRef = useRef<() => void>(() => {})
   const registry = useChatRuntimeRegistry()
+  const {
+    records,
+    activateRuntime,
+    setActiveRuntimeKey,
+    updateRuntimeThread,
+    detachRuntime,
+    detachAll,
+  } = registry
   const dirtyThreadIdsRef = useRef(new Set<string>())
   /** 上次加载后 runtime 有过活动（发消息/生成）；切回时需要静默重拉。 */
   const dirtyRef = useRef(false)
@@ -139,11 +147,15 @@ export function ConversationsProvider({
   const titleRequestedRef = useRef(new Set<string>())
   const manualTitleRef = useRef(new Set<string>())
   const draftCreationRef = useRef<Promise<string> | null>(null)
+  const draftSequenceRef = useRef(0)
+  const draftRuntimeKeyRef = useRef<string | null>(null)
 
-  const stopAndSettle = useCallback(async (): Promise<boolean> => {
-    const runtime = runtimeRef.current
-    runtimeRef.current = null
-    if (!runtime || !runtime.thread.getState().isRunning) return false
+  const stopAndSettle = useCallback(
+    async (runtimeKey: string): Promise<boolean> => {
+      const runtime = records.find(
+        record => record.runtimeKey === runtimeKey,
+      )?.runtime
+      if (!runtime || !runtime.thread.getState().isRunning) return false
 
     return new Promise<boolean>(resolve => {
       let finished = false
@@ -166,7 +178,7 @@ export function ConversationsProvider({
       }
       runtime.thread.cancelRun()
     })
-  }, [settleTimeoutMs])
+  }, [records, settleTimeoutMs])
 
   const runTransition = useCallback(
     async (operation: () => Promise<void>): Promise<boolean> => {
@@ -176,10 +188,6 @@ export function ConversationsProvider({
       setError(null)
 
       try {
-        const timedOut = await stopAndSettle()
-        if (timedOut) {
-          setError('Generation did not stop in time; continuing the transition')
-        }
         await operation()
         return true
       } catch (cause) {
@@ -190,11 +198,15 @@ export function ConversationsProvider({
         setPending(false)
       }
     },
-    [resourceId, stopAndSettle],
+    [resourceId],
   )
 
   const applyConversation = useCallback(
-    (conversation: Conversation, nextPage: ConversationMessagesPage) => {
+    (
+      conversation: Conversation,
+      nextPage: ConversationMessagesPage,
+      runtimeKey = conversation.id,
+    ) => {
       setConversations(current => {
         const exists = current.some(item => item.id === conversation.id)
         return exists
@@ -203,26 +215,48 @@ export function ConversationsProvider({
             )
           : [conversation, ...current]
       })
+      activateRuntime({
+        runtimeKey,
+        threadId: conversation.id,
+        runtime: null,
+        isRunning: false,
+        initialMessages: nextPage.messages,
+        initialPage: {
+          hasMore: nextPage.hasMore,
+          nextCursor: nextPage.nextCursor,
+        },
+      })
       setPage(nextPage)
       setLoadedThreadId(conversation.id)
       setSelectedThreadId(conversation.id)
-      dirtyRef.current = false
+      dirtyThreadIdsRef.current.delete(conversation.id)
     },
-    [],
+    [activateRuntime],
   )
 
   const openDraft = useCallback(() => {
+    if (loadedThreadId === DRAFT_THREAD_ID) return
+    const runtimeKey = `draft:${++draftSequenceRef.current}`
+    draftRuntimeKeyRef.current = runtimeKey
     setConversations(current =>
       current.filter(conversation => conversation.id !== DRAFT_THREAD_ID),
     )
+    activateRuntime({
+      runtimeKey,
+      threadId: DRAFT_THREAD_ID,
+      runtime: null,
+      isRunning: false,
+      initialMessages: [],
+      initialPage: { hasMore: false, nextCursor: null },
+    })
     setPage({ messages: [], hasMore: false, nextCursor: null })
     setLoadedThreadId(DRAFT_THREAD_ID)
     setSelectedThreadId(null)
-    dirtyRef.current = false
+    dirtyThreadIdsRef.current.delete(DRAFT_THREAD_ID)
     if (pathname !== `/chat/${DRAFT_THREAD_ID}`) {
       navigate({ to: '/chat/$threadId', params: { threadId: DRAFT_THREAD_ID } })
     }
-  }, [navigate, pathname])
+  }, [activateRuntime, loadedThreadId, navigate, pathname])
 
   const ensureDraftThread = useCallback(async (): Promise<string> => {
     if (loadedThreadId && loadedThreadId !== DRAFT_THREAD_ID) {
@@ -232,12 +266,19 @@ export function ConversationsProvider({
     if (!resourceId) throw new Error('Resource is not ready')
 
     const creation = (async () => {
+      const runtimeKey = draftRuntimeKeyRef.current
+      if (!runtimeKey) throw new Error('Draft runtime is not ready')
       const created = await createConversation(resourceId)
-      applyConversation(created, {
-        messages: [],
-        hasMore: false,
-        nextCursor: null,
-      })
+      updateRuntimeThread(runtimeKey, created.id)
+      applyConversation(
+        created,
+        {
+          messages: [],
+          hasMore: false,
+          nextCursor: null,
+        },
+        runtimeKey,
+      )
       navigate({
         to: '/chat/$threadId',
         params: { threadId: created.id },
@@ -251,7 +292,13 @@ export function ConversationsProvider({
     } finally {
       draftCreationRef.current = null
     }
-  }, [applyConversation, loadedThreadId, navigate, resourceId])
+  }, [
+    applyConversation,
+    loadedThreadId,
+    navigate,
+    resourceId,
+    updateRuntimeThread,
+  ])
 
   useEffect(() => {
     if (!resourceId) return
@@ -285,9 +332,7 @@ export function ConversationsProvider({
         const history = await getConversationMessages(resourceId, target.id, {
           limit: CONVERSATION_MESSAGES_PAGE_SIZE,
         })
-        setPage(history)
-        setLoadedThreadId(target.id)
-        setSelectedThreadId(target.id)
+        applyConversation(target, history)
         navigate({
           to: '/chat/$threadId',
           params: { threadId: target.id },
@@ -307,32 +352,43 @@ export function ConversationsProvider({
     return () => {
       active = false
     }
-  }, [navigate, openDraft, pathname, resourceId])
+  }, [applyConversation, navigate, openDraft, pathname, resourceId])
 
   const select = useCallback(
     async (threadId: string): Promise<boolean> => {
+      const existing = records.find(record => record.threadId === threadId)
+      if (existing) {
+        setActiveRuntimeKey(existing.runtimeKey)
+        setLoadedThreadId(threadId)
+        setSelectedThreadId(threadId)
+        if (pathname !== `/chat/${threadId}`)
+          navigate({ to: '/chat/$threadId', params: { threadId } })
+        return true
+      }
+
       if (threadId === loadedThreadId) {
-        // 内容已经是这个会话（例如从知识库 / 设置点回来）：不重拉、不打断生成。
-        // 但切走前若有过活动，runtime 里的新消息不在 page 里，需静默重拉后再回去，
-        // 否则重建的 Assistant 会拿旧 initialMessages，用户刚发的消息从界面消失。
-        if (dirtyRef.current && resourceId && !runtimeRef.current) {
+        if (dirtyThreadIdsRef.current.has(threadId) && resourceId) {
           return runTransition(async () => {
             const history = await getConversationMessages(
               resourceId,
               threadId,
               { limit: CONVERSATION_MESSAGES_PAGE_SIZE },
             )
-            dirtyRef.current = false
-            setPage(history)
+            const conversation = conversations.find(
+              item => item.id === threadId,
+            )
+            if (!conversation)
+              throw new Error('Conversation is no longer available')
+            applyConversation(conversation, history)
             if (pathname !== `/chat/${threadId}`)
               navigate({ to: '/chat/$threadId', params: { threadId } })
           })
         }
-        // 已在当前会话的 URL 上时不再 navigate，避免重复 push history 条目。
         if (pathname !== `/chat/${threadId}`)
           navigate({ to: '/chat/$threadId', params: { threadId } })
         return true
       }
+
       return runTransition(async () => {
         if (!resourceId) return
         const history = await getConversationMessages(resourceId, threadId, {
@@ -351,8 +407,10 @@ export function ConversationsProvider({
       loadedThreadId,
       navigate,
       pathname,
+      records,
       resourceId,
       runTransition,
+      setActiveRuntimeKey,
     ],
   )
 
@@ -418,17 +476,19 @@ export function ConversationsProvider({
   ])
 
   const create = useCallback(() => {
-    void runTransition(async () => {
-      if (loadedThreadId === DRAFT_THREAD_ID) return
-      openDraft()
-    })
-  }, [loadedThreadId, openDraft, runTransition])
+    if (loadedThreadId === DRAFT_THREAD_ID) return
+    openDraft()
+  }, [loadedThreadId, openDraft])
 
   const remove = useCallback(
     (threadId: string) => {
       void runTransition(async () => {
         if (!resourceId) return
+        const target = records.find(record => record.threadId === threadId)
+        if (target) await stopAndSettle(target.runtimeKey)
         await deleteConversation(resourceId, threadId)
+        if (target) detachRuntime(target.runtimeKey)
+        dirtyThreadIdsRef.current.delete(threadId)
         const remaining = await listConversations(resourceId)
         setConversations(remaining)
 
@@ -448,19 +508,36 @@ export function ConversationsProvider({
           remaining.find(conversation => conversation.id === loadedThreadId) ??
           remaining[0]
         if (!next) throw new Error('No conversation is available')
-
-        const history = await getConversationMessages(resourceId, next.id, {
-          limit: CONVERSATION_MESSAGES_PAGE_SIZE,
-        })
-        setPage(history)
-        setLoadedThreadId(next.id)
-        setSelectedThreadId(next.id)
-        dirtyRef.current = false
+        const nextRuntime = records.find(
+          record => record.threadId === next.id && record.runtimeKey !== target?.runtimeKey,
+        )
+        if (nextRuntime) {
+          setActiveRuntimeKey(nextRuntime.runtimeKey)
+          setLoadedThreadId(next.id)
+          setSelectedThreadId(next.id)
+        } else {
+          const history = await getConversationMessages(resourceId, next.id, {
+            limit: CONVERSATION_MESSAGES_PAGE_SIZE,
+          })
+          applyConversation(next, history)
+        }
         if (onChatRoute)
           navigate({ to: '/chat/$threadId', params: { threadId: next.id } })
       })
     },
-    [loadedThreadId, navigate, openDraft, pathname, resourceId, runTransition],
+    [
+      applyConversation,
+      detachRuntime,
+      loadedThreadId,
+      navigate,
+      openDraft,
+      pathname,
+      records,
+      resourceId,
+      runTransition,
+      setActiveRuntimeKey,
+      stopAndSettle,
+    ],
   )
 
   const rename = useCallback(
@@ -528,6 +605,8 @@ export function ConversationsProvider({
   const markThreadDirty = useCallback((threadId: string) => {
     dirtyThreadIdsRef.current.add(threadId)
   }, [])
+
+  useEffect(() => () => detachAll(), [detachAll])
 
   const value = useMemo<ConversationsContextValue>(
     () => ({
