@@ -7,7 +7,7 @@ import {
 } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
-import { ChatHeader } from '@/components/workspace/chat-header'
+import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { ConfirmDialog } from '@/features/knowledge-base/confirm-dialog'
 import { DocumentList } from '@/features/knowledge-base/document-list'
@@ -153,7 +153,7 @@ export function KnowledgePage({
 
   return (
     <div className="flex h-full min-w-0 flex-col">
-      <ChatHeader
+      <PageHeader
         title="知识库"
         subtitle=""
         reserveTrafficLights={IS_DESKTOP && sidebarCollapsed}

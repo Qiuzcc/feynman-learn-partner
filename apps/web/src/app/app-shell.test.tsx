@@ -693,7 +693,7 @@ describe('AppShell', () => {
     await renderShell()
     await waitForThread('thread-a')
 
-    const header = screen.getByTestId('chat-header')
+    const header = screen.getByTestId('page-header')
     expect(within(header).getByText('Conversation A')).toBeInTheDocument()
     expect(
       within(header).getByText('内容由大模型生成，请注意甄别'),

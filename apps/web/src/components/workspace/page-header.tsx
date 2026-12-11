@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 
 const DEFAULT_SUBTITLE = '内容由大模型生成，请注意甄别'
 
-export type ChatHeaderProps = {
+export type PageHeaderProps = {
   title: string
   /** 副标题；默认是免责小字，传空串则不渲染（知识库 / 设置这类页面用）。 */
   subtitle?: string
@@ -14,16 +14,16 @@ export type ChatHeaderProps = {
   reserveTrafficLights?: boolean
 }
 
-export function ChatHeader({
+export function PageHeader({
   title,
   subtitle = DEFAULT_SUBTITLE,
   leading,
   trailing,
   reserveTrafficLights = false,
-}: ChatHeaderProps) {
+}: PageHeaderProps) {
   return (
     <header
-      data-testid="chat-header"
+      data-testid="page-header"
       className={cn(
         'flex h-12 shrink-0 items-center gap-2 border-b pr-2 [-webkit-app-region:drag]',
         reserveTrafficLights ? 'pl-20' : 'pl-2',

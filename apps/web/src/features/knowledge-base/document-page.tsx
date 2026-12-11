@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
-import { ChatHeader } from '@/components/workspace/chat-header'
+import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { DocumentEditor } from '@/features/knowledge-base/document-editor'
 import { IS_DESKTOP } from '@/lib/config'
@@ -110,7 +110,7 @@ export function DocumentPage({
 
   return (
     <div className="flex h-full min-w-0 flex-col">
-      <ChatHeader
+      <PageHeader
         title={currentDocument?.title ?? '知识库'}
         subtitle=""
         reserveTrafficLights={IS_DESKTOP && sidebarCollapsed}

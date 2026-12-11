@@ -96,7 +96,7 @@ describe('ChatRoute', () => {
   it('renders the header, the assistant and no doc separator by default', async () => {
     await renderRoute(createValue())
 
-    const header = screen.getByTestId('chat-header')
+    const header = screen.getByTestId('page-header')
     expect(within(header).getByText('Conversation A')).toBeInTheDocument()
     expect(
       within(header).getByText('内容由大模型生成，请注意甄别'),
@@ -172,7 +172,7 @@ describe('ChatRoute', () => {
     await renderRoute(createValue({ conversations: [] }))
 
     expect(
-      within(screen.getByTestId('chat-header')).getByText('新会话'),
+      within(screen.getByTestId('page-header')).getByText('新会话'),
     ).toBeInTheDocument()
   })
 

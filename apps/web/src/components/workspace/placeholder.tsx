@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 
-import { ChatHeader } from '@/components/workspace/chat-header'
+import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { IS_DESKTOP } from '@/lib/config'
 
@@ -27,7 +27,7 @@ export function Placeholder({
 }) {
   return (
     <div className="flex h-full min-w-0 flex-col">
-      <ChatHeader
+      <PageHeader
         title={title}
         subtitle=""
         reserveTrafficLights={IS_DESKTOP && sidebarCollapsed}

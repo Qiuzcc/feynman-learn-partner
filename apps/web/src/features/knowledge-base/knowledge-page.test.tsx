@@ -75,7 +75,7 @@ describe('KnowledgeRoute', () => {
       sort: 'recent',
     })
     expect(
-      within(screen.getByTestId('chat-header')).getByText('知识库'),
+      within(screen.getByTestId('page-header')).getByText('知识库'),
     ).toBeInTheDocument()
     expect(screen.queryByText('占位 · 后续实现')).not.toBeInTheDocument()
   })

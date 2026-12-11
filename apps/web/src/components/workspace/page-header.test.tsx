@@ -1,13 +1,13 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { ChatHeader } from './chat-header'
+import { PageHeader } from './page-header'
 
-describe('ChatHeader', () => {
+describe('PageHeader', () => {
   it('shows the conversation title and the generated-content disclaimer', () => {
-    render(<ChatHeader title="Mastra workflow 编排记录" />)
+    render(<PageHeader title="Mastra workflow 编排记录" />)
 
-    const header = screen.getByTestId('chat-header')
+    const header = screen.getByTestId('page-header')
     expect(
       within(header).getByText('Mastra workflow 编排记录'),
     ).toBeInTheDocument()
@@ -18,7 +18,7 @@ describe('ChatHeader', () => {
 
   it('renders the leading and trailing slots', () => {
     render(
-      <ChatHeader
+      <PageHeader
         title="标题"
         leading={<button type="button">左侧开关</button>}
         trailing={<button type="button">右侧开关</button>}

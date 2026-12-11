@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { ChatHeader } from '@/components/workspace/chat-header'
+import { PageHeader } from '@/components/workspace/page-header'
 import { SettingsPlaceholder } from '@/routes/settings/-settings-placeholder'
 
 describe('placeholder pages', () => {
@@ -14,7 +14,7 @@ describe('placeholder pages', () => {
     )
 
     expect(
-      within(screen.getByTestId('chat-header')).getByText('设置'),
+      within(screen.getByTestId('page-header')).getByText('设置'),
     ).toBeInTheDocument()
     expect(screen.getByText('占位 · 后续实现')).toBeInTheDocument()
     expect(
@@ -23,7 +23,7 @@ describe('placeholder pages', () => {
   })
 
   it('keeps the disclaimer as the default subtitle', () => {
-    render(<ChatHeader title="x" />)
+    render(<PageHeader title="x" />)
 
     expect(screen.getByText('内容由大模型生成，请注意甄别')).toBeInTheDocument()
   })

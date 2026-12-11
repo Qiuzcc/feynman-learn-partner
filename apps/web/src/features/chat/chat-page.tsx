@@ -15,7 +15,7 @@ import {
 } from 'react-resizable-panels'
 
 import { Assistant, type AssistantProps } from '@/features/chat/assistant'
-import { ChatHeader } from '@/components/workspace/chat-header'
+import { PageHeader } from '@/components/workspace/page-header'
 import { KnowledgeDocProvider } from '@/features/knowledge-doc/knowledge-doc-context'
 import { KnowledgeDocPanel } from '@/features/knowledge-doc/knowledge-doc-panel'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
@@ -143,7 +143,7 @@ export function ChatPage({
     >
       <Panel id={CHAT_PANEL_ID} minSize={360} className="h-full">
         <div className="flex h-full min-w-0 flex-col">
-          <ChatHeader
+          <PageHeader
             title={title}
             reserveTrafficLights={IS_DESKTOP && sidebarCollapsed}
             leading={
