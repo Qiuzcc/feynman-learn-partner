@@ -48,6 +48,11 @@ describe('Mastra singleton', () => {
         '/knowledge-docs/:documentId',
         '/knowledge-docs/:documentId/visit',
         '/knowledge-docs/:documentId/favorite',
+        '/settings',
+        '/settings/models',
+        '/settings/models/:id',
+        '/settings/web-search',
+        '/settings/conversation-defaults',
       ]),
     )
     expect(paths).not.toContain('/knowledge-docs/runs/:runId/reveal')

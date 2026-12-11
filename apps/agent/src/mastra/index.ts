@@ -6,6 +6,9 @@ import { createContextRoutes } from '../server/context-routes'
 import { createKnowledgeDocRoutes } from '../server/knowledge-doc-routes'
 import { createKnowledgeDocumentRoutes } from '../server/knowledge-document-routes'
 import { KnowledgeDocumentRepository } from '../server/knowledge-document-repository'
+import { SettingsRepository } from '../server/settings-repository'
+import { createSettingsRoutes } from '../server/settings-routes'
+import { SettingsService } from '../server/settings-service'
 import { createPersonalAssistant } from './agents/personal-assistant'
 import { createChatRoute } from './chat-route'
 import { resolveCorsOrigins } from './cors'
@@ -29,6 +32,8 @@ export const storage = new LibSQLStore({
 })
 export const knowledgeDocumentRepository: KnowledgeDocumentRepository =
   new KnowledgeDocumentRepository(storageUrl)
+export const settingsRepository = new SettingsRepository({ url: storageUrl })
+export const settingsService = new SettingsService(settingsRepository)
 export const agentMemory = createAgentMemory(storage, model)
 export const personalAssistant = createPersonalAssistant({
   memory: agentMemory,
@@ -63,6 +68,7 @@ export const mastra = new Mastra({
         getWorkflow: () => knowledgeDocWorkflow,
       }),
       ...createKnowledgeDocumentRoutes(knowledgeDocumentRepository),
+      ...createSettingsRoutes(settingsService),
     ],
   },
 })

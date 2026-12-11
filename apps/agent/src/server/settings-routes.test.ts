@@ -1,0 +1,387 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { Hono } from 'hono'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  SettingsService,
+  type SettingsServiceOptions,
+} from './settings-service'
+import {
+  SettingsRepository,
+  type CreateModelsInput,
+} from './settings-repository'
+import { createSettingsRoutes } from './settings-routes'
+import { PROVIDER_PRESETS } from './provider-presets'
+import type { ModelTestInput, ModelTestResult } from './model-connection-tester'
+
+let directory: string
+let repository: SettingsRepository
+let modelTester: ReturnType<
+  typeof vi.fn<(input: ModelTestInput) => Promise<ModelTestResult[]>>
+>
+let webSearchTester: ReturnType<typeof vi.fn<(apiKey: string) => Promise<void>>>
+let app: Hono
+
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), 'settings-routes-'))
+  repository = new SettingsRepository({
+    url: `file:${join(directory, 'settings.db')}`,
+  })
+  modelTester = vi.fn(async (input: ModelTestInput) =>
+    input.models.map(({ modelId }) => ({ modelId, success: true })),
+  )
+  webSearchTester = vi.fn(async () => undefined)
+  const options: SettingsServiceOptions = {
+    modelTester,
+    webSearchTester,
+  }
+  const service = new SettingsService(repository, options)
+  app = new Hono()
+  for (const route of createSettingsRoutes(service)) {
+    if (!('handler' in route)) throw new Error('Expected a Hono route handler')
+    app.on([route.method], route.path, route.handler)
+  }
+})
+
+afterEach(() => {
+  repository.close()
+  rmSync(directory, { recursive: true, force: true })
+})
+
+function request(path: string, method = 'GET', body?: unknown) {
+  return app.request(path, {
+    method,
+    ...(body === undefined
+      ? {}
+      : {
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+  })
+}
+
+const modelInput = {
+  providerId: 'deepseek',
+  providerName: 'DeepSeek',
+  baseUrl: 'https://api.deepseek.com',
+  apiKey: 'sk-secret',
+  models: [{ modelId: 'deepseek-chat', reasoningLevels: ['standard'] }],
+} satisfies CreateModelsInput
+
+describe('settings routes', () => {
+  it('returns presets and only configured indicators, never API keys', async () => {
+    await repository.createModels({
+      providerId: 'deepseek',
+      providerName: 'DeepSeek',
+      baseUrl: 'https://api.deepseek.com',
+      apiKey: 'sk-secret',
+      models: [{ modelId: 'deepseek-chat' }],
+    })
+    await repository.saveWebSearchKey('sk-search-secret')
+
+    const response = await request('/settings')
+
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body).toMatchObject({
+      providerPresets: PROVIDER_PRESETS,
+      models: [{ modelId: 'deepseek-chat' }],
+      connections: [{ apiKeyConfigured: true }],
+      webSearch: { apiKeyConfigured: true },
+    })
+    expect(JSON.stringify(body)).not.toContain('sk-secret')
+    expect(JSON.stringify(body)).not.toContain('sk-search-secret')
+  })
+
+  it('tests every model before atomically creating models', async () => {
+    const events: string[] = []
+    modelTester.mockImplementation(async input => {
+      events.push('test')
+      return input.models.map(({ modelId }) => ({ modelId, success: true }))
+    })
+    const createModels = repository.createModels.bind(repository)
+    vi.spyOn(repository, 'createModels').mockImplementation(async input => {
+      events.push('save')
+      return createModels(input)
+    })
+
+    const response = await request('/settings/models', 'POST', modelInput)
+
+    expect(response.status).toBe(200)
+    expect(modelTester).toHaveBeenCalledWith({
+      apiKey: 'sk-secret',
+      models: [
+        { modelId: 'deepseek-chat', baseUrl: 'https://api.deepseek.com' },
+      ],
+    })
+    const body = await response.json()
+    expect(body).toMatchObject({
+      providerPresets: PROVIDER_PRESETS,
+      models: [{ modelId: 'deepseek-chat' }],
+      connections: [{ apiKeyConfigured: true }],
+    })
+    expect(events).toEqual(['test', 'save'])
+    expect(JSON.stringify(body)).not.toContain('sk-secret')
+  })
+
+  it('returns 502 and persists nothing when any model test fails', async () => {
+    modelTester.mockResolvedValue([
+      { modelId: 'deepseek-chat', success: true },
+      {
+        modelId: 'deepseek-reasoner',
+        success: false,
+        error: 'Invalid key [redacted]',
+      },
+    ])
+    const create = vi.spyOn(repository, 'createModels')
+
+    const response = await request('/settings/models', 'POST', {
+      ...modelInput,
+      models: [...modelInput.models, { modelId: 'deepseek-reasoner' }],
+    })
+
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ error: 'Invalid key [redacted]' })
+    expect(create).not.toHaveBeenCalled()
+    expect(await repository.isEmpty()).toBe(true)
+  })
+
+  it('reuses the stored key when adding a model to an existing connection', async () => {
+    await repository.createModels({
+      ...modelInput,
+      models: [{ modelId: 'deepseek-chat' }],
+    })
+
+    const response = await request('/settings/models', 'POST', {
+      ...modelInput,
+      apiKey: undefined,
+      models: [{ modelId: 'deepseek-reasoner' }],
+    })
+
+    expect(response.status).toBe(200)
+    expect(modelTester).toHaveBeenCalledWith({
+      apiKey: 'sk-secret',
+      models: [
+        { modelId: 'deepseek-reasoner', baseUrl: 'https://api.deepseek.com' },
+      ],
+    })
+  })
+
+  it('rejects creation without any usable API key', async () => {
+    const response = await request('/settings/models', 'POST', {
+      ...modelInput,
+      apiKey: '',
+    })
+
+    expect(response.status).toBe(400)
+    expect(modelTester).not.toHaveBeenCalled()
+    expect(await repository.isEmpty()).toBe(true)
+  })
+
+  it('updates model metadata without testing or changing the key', async () => {
+    const snapshot = await repository.createModels(modelInput)
+    const id = snapshot.models[0]!.id
+
+    const response = await request(`/settings/models/${id}`, 'PUT', {
+      displayName: 'My model',
+      contextWindow: null,
+    })
+
+    expect(response.status).toBe(200)
+    expect(modelTester).not.toHaveBeenCalled()
+    expect(
+      await repository.getConnectionApiKey(snapshot.connections[0]!.id),
+    ).toBe('sk-secret')
+    const body = await response.json()
+    expect(body).toMatchObject({
+      models: [{ id, displayName: 'My model' }],
+    })
+    expect(JSON.stringify(body)).not.toContain('sk-secret')
+  })
+
+  it('tests a rotated key before updating the model', async () => {
+    const snapshot = await repository.createModels(modelInput)
+    const id = snapshot.models[0]!.id
+
+    const response = await request(`/settings/models/${id}`, 'PUT', {
+      apiKey: 'sk-rotated',
+    })
+
+    expect(response.status, await response.clone().text()).toBe(200)
+    expect(modelTester).toHaveBeenCalledWith({
+      apiKey: 'sk-rotated',
+      models: [
+        { modelId: 'deepseek-chat', baseUrl: 'https://api.deepseek.com' },
+      ],
+    })
+    expect(
+      await repository.getConnectionApiKey(snapshot.connections[0]!.id),
+    ).toBe('sk-rotated')
+  })
+
+  it('keeps the stored key when an update sends a blank key', async () => {
+    const snapshot = await repository.createModels(modelInput)
+    const id = snapshot.models[0]!.id
+
+    const response = await request(`/settings/models/${id}`, 'PUT', {
+      apiKey: '   ',
+    })
+
+    expect(response.status).toBe(200)
+    expect(modelTester).not.toHaveBeenCalled()
+    expect(
+      await repository.getConnectionApiKey(snapshot.connections[0]!.id),
+    ).toBe('sk-secret')
+  })
+
+  it('does not update a model when its new key fails testing', async () => {
+    const snapshot = await repository.createModels(modelInput)
+    const id = snapshot.models[0]!.id
+    modelTester.mockResolvedValue([
+      { modelId: 'deepseek-chat', success: false, error: 'Unauthorized' },
+    ])
+    const update = vi.spyOn(repository, 'updateModel')
+
+    const response = await request(`/settings/models/${id}`, 'PUT', {
+      apiKey: 'sk-invalid',
+      displayName: 'Should not persist',
+    })
+
+    expect(response.status).toBe(502)
+    expect(update).not.toHaveBeenCalled()
+    expect(
+      await repository.getConnectionApiKey(snapshot.connections[0]!.id),
+    ).toBe('sk-secret')
+  })
+
+  it('tests web search before saving its key', async () => {
+    const events: string[] = []
+    webSearchTester.mockImplementation(async () => {
+      events.push('test')
+    })
+    const saveWebSearchKey = repository.saveWebSearchKey.bind(repository)
+    vi.spyOn(repository, 'saveWebSearchKey').mockImplementation(
+      async apiKey => {
+        events.push('save')
+        return saveWebSearchKey(apiKey)
+      },
+    )
+
+    const response = await request('/settings/web-search', 'PUT', {
+      apiKey: 'sk-search-secret',
+    })
+
+    expect(response.status).toBe(200)
+    expect(webSearchTester).toHaveBeenCalledWith('sk-search-secret')
+    expect(events).toEqual(['test', 'save'])
+    const body = await response.json()
+    expect(body).toMatchObject({
+      webSearch: { apiKeyConfigured: true },
+    })
+    expect(JSON.stringify(body)).not.toContain('sk-search-secret')
+  })
+
+  it('returns 502 and does not save a failing web search key', async () => {
+    webSearchTester.mockRejectedValue(new Error('Search unauthorized'))
+    const save = vi.spyOn(repository, 'saveWebSearchKey')
+
+    const response = await request('/settings/web-search', 'PUT', {
+      apiKey: 'sk-invalid',
+    })
+
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ error: 'Search unauthorized' })
+    expect(save).not.toHaveBeenCalled()
+    expect(await repository.isEmpty()).toBe(true)
+  })
+
+  it('returns 409 when deleting the default model', async () => {
+    const snapshot = await repository.createModels(modelInput)
+    const id = snapshot.models[0]!.id
+    await repository.saveConversationDefaults({ modelEntryId: id })
+
+    const response = await request(`/settings/models/${id}`, 'DELETE')
+
+    expect(response.status).toBe(409)
+    expect((await repository.getSnapshot()).models).toHaveLength(1)
+  })
+
+  it('deletes a non-default model', async () => {
+    const snapshot = await repository.createModels({
+      ...modelInput,
+      models: [{ modelId: 'deepseek-chat' }, { modelId: 'deepseek-reasoner' }],
+    })
+
+    const response = await request(
+      `/settings/models/${snapshot.models[1]!.id}`,
+      'DELETE',
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      models: [{ modelId: 'deepseek-chat' }],
+    })
+  })
+
+  it('rejects an unsupported context usage tier with 400', async () => {
+    const snapshot = await repository.createModels(modelInput)
+
+    const response = await request('/settings/conversation-defaults', 'PUT', {
+      modelEntryId: snapshot.models[0]!.id,
+      contextUsageLimit: 300_000,
+    })
+
+    expect(response.status).toBe(400)
+    expect(
+      (await repository.getSnapshot()).conversationDefaults.modelEntryId,
+    ).toBeNull()
+  })
+
+  it('saves conversation defaults for custom models without reasoning', async () => {
+    const snapshot = await repository.createModels(modelInput)
+    const id = snapshot.models[0]!.id
+
+    const response = await request('/settings/conversation-defaults', 'PUT', {
+      modelEntryId: id,
+      reasoningLevel: 'off',
+      contextUsageLimit: null,
+    })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      conversationDefaults: {
+        modelEntryId: id,
+        reasoningLevel: 'off',
+        contextUsageLimit: null,
+      },
+    })
+  })
+
+  it.each([
+    ['/settings/models', 'POST', { models: [] }],
+    ['/settings/models', 'POST', { ...modelInput, models: [{ modelId: '' }] }],
+    ['/settings/web-search', 'PUT', { apiKey: '   ' }],
+    ['/settings/conversation-defaults', 'PUT', { modelEntryId: 'missing' }],
+    ['/settings/models/missing', 'PUT', { displayName: 'No' }],
+    ['/settings/models/missing', 'DELETE', undefined],
+  ])('returns 400 for invalid input %s %s', async (path, method, body) => {
+    const response = await request(path, method, body)
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: expect.any(String) })
+  })
+
+  it('returns 400 for malformed JSON', async () => {
+    const response = await app.request('/settings/web-search', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: '{',
+    })
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: 'Invalid JSON body' })
+  })
+})
