@@ -256,7 +256,7 @@ git commit -m "refactor(web): reorganize modules into features and shared compon
   - `routes/*`：每个文件 `export const Route = createFileRoute('<routeId>')`，页面通过 `useWorkspaceLayout()` 组装 props。
   - `test/router.tsx`：`renderWithRouter(options?: { initialEntries?: string[] })` 用真实 routeTree + createMemoryHistory 渲染；`renderWithProbeRouter(ui, options?)` 用最小根路由树渲染任意 UI。
 
-- [ ] **Step 1: 添加依赖与 Vite 插件**
+- [x] **Step 1: 添加依赖与 Vite 插件**
 
 ```bash
 pnpm --filter web add @tanstack/react-router
@@ -265,7 +265,7 @@ pnpm --filter web add -D @tanstack/router-plugin
 
 `vite.config.ts` 在 `react()` 之前插入 `tanstackRouter({ target: 'react' })`（不设置 autoCodeSplitting）。
 
-- [ ] **Step 2: 创建 Router 与 Workspace Context**
+- [x] **Step 2: 创建 Router 与 Workspace Context**
 
 `src/app/router.tsx`：
 
@@ -284,7 +284,7 @@ declare module '@tanstack/react-router' {
 
 `src/components/workspace/workspace-context.tsx` 按 Interfaces 实现 Context + Provider + hook，Provider 使用 `useMemo` 组装 value。
 
-- [ ] **Step 3: 创建全局布局与页面路由**
+- [x] **Step 3: 创建全局布局与页面路由**
 
 - `src/features/chat/landing-page.tsx`：把当前 `app-shell.tsx` 中 `RootRoute` 的逻辑原样迁入，无 props。
 - `src/routes/__root.tsx`：`createRootRoute`，component 为 `ConversationsProvider → AppShell → Outlet`。
@@ -295,7 +295,7 @@ declare module '@tanstack/react-router' {
 - `src/routes/settings/index.tsx`：import `./-settings-placeholder` 的内容组装占位页。
 - `src/routes/$.tsx`：从 `@tanstack/react-router` 导入 `redirect`；`beforeLoad: () => { throw redirect({ to: '/', replace: true }) }`，component 返回 null。
 
-- [ ] **Step 4: 精简 AppShell**
+- [x] **Step 4: 精简 AppShell**
 
 `src/app/app-shell.tsx` 删除 `HashRouter/Routes/Route/Navigate` import、`RootRoute`（已迁出）、AssistantComponent prop 与旧 mounted guard；右侧 Panel 内容改为：
 
@@ -310,11 +310,11 @@ declare module '@tanstack/react-router' {
 
 保留 `Group/Panel` 布局、`ShellLayout` 内部状态、`handleSidebarResize/handleToggleSidebar/handleLayoutChanged` 和全部布局常量。
 
-- [ ] **Step 5: 重写 app.tsx**
+- [x] **Step 5: 重写 app.tsx**
 
 `src/app/app.tsx`：`<ThemeProvider><RouterProvider router={router} /></ThemeProvider>`；`src/main.tsx` 在 Task 2 已改为 `from './app/app'`，此处不需再动 import。
 
-- [ ] **Step 6: 迁移生产代码导航 API**
+- [x] **Step 6: 迁移生产代码导航 API**
 
 - `features/chat/conversations-provider.tsx`：`useNavigate/useLocation` 改从 `@tanstack/react-router` 导入；所有 `navigate('/chat/<id>', { replace })` 改为 `navigate({ to: '/chat/$threadId', params: { threadId: id }, replace: true })`，`navigate('/', { replace })` 改为 `navigate({ to: '/', replace: true })`；保留 `parseChatThreadId` 与“已在目标 URL 时不重复 push”判断。
 - `features/chat/thread-sidebar.tsx`：`navigate('/knowledge')`、`navigate('/settings')` 改为对象形式。
@@ -322,7 +322,7 @@ declare module '@tanstack/react-router' {
 - `features/knowledge-base/document-page.tsx`：删除 `useParams`，改用 prop `documentId`；`navigate('/knowledge')` 改对象形式。
 - `features/knowledge-doc/knowledge-doc-{panel,exchange}.tsx`：`Link` 改 `@tanstack/react-router`，动态目标用 `to + params`，删除手动编码。
 
-- [ ] **Step 7: 生成 routeTree 并跑通构建**
+- [x] **Step 7: 生成 routeTree 并跑通构建**
 
 ```bash
 pnpm --filter web build
@@ -330,7 +330,7 @@ pnpm --filter web build
 
 Expected: 退出码 0，生成 `src/routeTree.gen.ts` 且 `apps/web/out` 产生静态产物。
 
-- [ ] **Step 8: 建立测试 Router 工具**
+- [x] **Step 8: 建立测试 Router 工具**
 
 按 Interfaces 实现 `src/test/router.tsx`：
 
@@ -338,7 +338,7 @@ Expected: 退出码 0，生成 `src/routeTree.gen.ts` 且 `apps/web/out` 产生�
 - `renderWithProbeRouter`：`createRootRoute({ component: () => ui })` + 子路径 `path: '*'` 同渲染 `ui`，再组装 routeTree 与 memory router。
 - 每个测试新建实例；helper 不 mock 业务 API。
 
-- [ ] **Step 9: 迁移测试**
+- [x] **Step 9: 迁移测试**
 
 逐个替换 9 个测试文件（app-shell、conversations-provider、chat-page、knowledge-page、document-page、placeholders、thread-sidebar、knowledge-doc-panel、knowledge-doc-exchange）：
 
@@ -347,20 +347,20 @@ Expected: 退出码 0，生成 `src/routeTree.gen.ts` 且 `apps/web/out` 产生�
 - `conversations-provider.test.tsx`：用 `renderWithProbeRouter` 挂 Provider + Probe，探针使用 TanStack hooks。
 - 其余页面测试把导航断言更新为对象化路径与 params。
 
-- [ ] **Step 10: 新增 Review Focus 回归用例**
+- [x] **Step 10: 新增 Review Focus 回归用例**
 
 - `app-shell.test.tsx`：未知 hash 直接 replace 到 `/`，无循环、无无效页面渲染；跨 chat → knowledge → 返回后 Provider/侧栏不重建。
 - `conversations-provider.test.tsx`：replace 场景（删除会话、失败回退、草稿晋升）后 `router.state.location` 与历史长度断言不产生多余条目。
 - `knowledge-page/document-page` 或 `app-shell.test.tsx`：`documentId` 含空格与中文时，Link 打开后 `Route.useParams()` 拿到原值，URL 中只编码一次。
 - `chat-page.test.tsx`：`threadId` 含 `%` 时导航后 provider 解析出原 id。
 
-- [ ] **Step 11: 更新忽略配置并移除 react-router**
+- [x] **Step 11: 更新忽略配置并移除 react-router**
 
 - `eslint.config.mjs`：`globalIgnores` 增加 `'src/routeTree.gen.ts'`。
 - 根 `.prettierignore`：增加 `apps/web/src/routeTree.gen.ts`。
 - `grep -rn "react-router" apps/web/src apps/web/*.ts apps/web/*.mjs` 确认无命中后 `pnpm --filter web remove react-router`。
 
-- [ ] **Step 12: 验证**
+- [x] **Step 12: 验证**
 
 ```bash
 pnpm --filter web test
@@ -373,7 +373,7 @@ pnpm exec prettier --check "apps/web/src/**/*.{ts,tsx}" "apps/web/*.{ts,tsx,mjs,
 
 Expected: test 全绿（含新增回归用例）、typecheck 0 错误、lint 0 errors / 存量 warning、两种构建退出码 0；Prettier 对本次触碰文件 0 差异（routeTree.gen.ts 已在 Step 11 加入 .prettierignore，若该 glob 仍命中生成文件，则用 `--ignore-path .prettierignore` 显式排除后再验证）。
 
-- [ ] **Step 13: Commit**
+- [x] **Step 13: Commit**
 
 ```bash
 git add apps/web .prettierignore
@@ -392,7 +392,7 @@ git commit -m "refactor(web): migrate routing to TanStack Router with file-based
 **Interfaces:**
 - Consumes: Task 3 的全部产物。
 
-- [ ] **Step 1: 全仓验证**
+- [x] **Step 1: 全仓验证**
 
 ```bash
 pnpm test
@@ -401,15 +401,15 @@ pnpm typecheck
 
 Expected: 退出码 0，web 之外的应用用例数与基线一致。
 
-- [ ] **Step 2: Web 运行验收**
+- [x] **Step 2: Web 运行验收**
 
 启动 dev server，逐项检查：`/#/`、`/#/chat/new`、既有 threadId、不存在 threadId、`/#/knowledge`、`/#/knowledge/<id>`、`/#/settings`、未知 hash 的直达、刷新、前进后退；无 console error、未处理 rejection 或导航循环。
 
-- [ ] **Step 3: 桌面运行验收**
+- [x] **Step 3: 桌面运行验收**
 
 用 `build:desktop` 产物检查：`out/index.html` 存在、资源相对路径、`app://mastra-shell/index.html#/chat/<id>` 等深链接可用、刷新不 404、`window.__DESKTOP_CONFIG__` 注入与 Agent 请求正常、desktop 打包脚本无需修改。
 
-- [ ] **Step 4: 干净 checkout 可用性验证**
+- [x] **Step 4: 干净 checkout 可用性验证**
 
 ```bash
 git ls-files apps/web/src/routeTree.gen.ts
@@ -420,6 +420,6 @@ pnpm --filter web typecheck
 
 Expected：生成文件已被跟踪且与工作区一致（构建后无 diff），test/typecheck 直接通过，无需启动 dev server。不做 stash/clean 等破坏性操作。
 
-- [ ] **Step 5: 收尾**
+- [x] **Step 5: 收尾**
 
 若 Step 1～4 无代码变化：不制造空 commit，直接汇报验收证据。若发现缺陷：先写失败回归测试，再修复，按缺陷独立 commit（message 以 `fix(web):` 开头），并重跑全部验证链。
