@@ -1,0 +1,172 @@
+import { Pencil, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+
+import { cn } from '@/lib/utils'
+import type { Conversation } from './api'
+import { groupConversations } from './conversation-groups'
+
+type ConversationListProps = {
+  conversations: Conversation[]
+  selectedId: string | null
+  pending: boolean
+  /** 分组基准时间，默认当前时间；测试注入固定时钟。 */
+  now?: Date
+  onSelect: (threadId: string) => void | Promise<unknown>
+  onRename: (threadId: string, title: string) => boolean | Promise<boolean>
+  onDelete: (threadId: string) => void | Promise<void>
+}
+
+const ICON_BUTTON_CLASS =
+  'text-muted-foreground hover:bg-background hover:text-foreground grid size-7 place-items-center rounded-md disabled:opacity-50'
+
+export function ConversationList({
+  conversations,
+  selectedId,
+  pending,
+  now,
+  onSelect,
+  onRename,
+  onDelete,
+}: ConversationListProps) {
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [title, setTitle] = useState('')
+
+  const groups = useMemo(
+    () => groupConversations(conversations, now ?? new Date()),
+    [conversations, now],
+  )
+
+  const startRename = (conversation: Conversation) => {
+    setEditingId(conversation.id)
+    setTitle(conversation.title)
+  }
+
+  const submitRename = async (threadId: string) => {
+    const normalized = title.trim()
+    if (!normalized) return
+    const renamed = await onRename(threadId, normalized)
+    if (renamed === false) return
+    setEditingId(null)
+  }
+
+  return (
+    <>
+      <div className="text-muted-foreground flex flex-none items-center justify-between px-3.5 pt-3 pb-1.5 text-[11px] tracking-wide uppercase">
+        <span>会话</span>
+        <span>{conversations.length}</span>
+      </div>
+      <nav
+        aria-label="会话列表"
+        className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+      >
+        {groups.map(group => (
+          <section key={group.key}>
+            <div className="bg-sidebar text-muted-foreground sticky top-0 z-10 px-2 py-1.5 text-[11px]">
+              {group.label}
+            </div>
+            <ul className="space-y-0.5">
+              {group.items.map(conversation => {
+                const isEditing = editingId === conversation.id
+                const isSelected = conversation.id === selectedId
+
+                return (
+                  <li key={conversation.id}>
+                    {isEditing ? (
+                      <form
+                        className="space-y-2 p-1"
+                        onSubmit={event => {
+                          event.preventDefault()
+                          void submitRename(conversation.id)
+                        }}
+                      >
+                        <input
+                          aria-label="会话标题"
+                          className="border-input bg-background w-full rounded-md border px-2 py-1 text-sm"
+                          value={title}
+                          disabled={pending}
+                          onChange={event => setTitle(event.target.value)}
+                          autoFocus
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="submit"
+                            className="bg-primary text-primary-foreground rounded-md px-2 py-1 text-xs disabled:opacity-50"
+                            disabled={pending}
+                          >
+                            保存标题
+                          </button>
+                          <button
+                            type="button"
+                            className="rounded-md px-2 py-1 text-xs"
+                            disabled={pending}
+                            onClick={() => setEditingId(null)}
+                          >
+                            取消改名
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="group flex items-center gap-1 rounded-md px-1">
+                        <button
+                          type="button"
+                          aria-label={`打开 ${conversation.title}`}
+                          aria-current={isSelected ? 'page' : undefined}
+                          className={cn(
+                            'min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-start text-sm disabled:opacity-50',
+                            isSelected && 'bg-accent font-medium',
+                          )}
+                          disabled={pending}
+                          onClick={() => void onSelect(conversation.id)}
+                        >
+                          {conversation.title}
+                        </button>
+                        <span
+                          className={cn(
+                            'flex shrink-0 transition-opacity',
+                            isSelected
+                              ? 'opacity-100'
+                              : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+                          )}
+                        >
+                          <button
+                            type="button"
+                            aria-label={`重命名 ${conversation.title}`}
+                            title={`重命名 ${conversation.title}`}
+                            className={ICON_BUTTON_CLASS}
+                            disabled={pending}
+                            onClick={() => startRename(conversation)}
+                          >
+                            <Pencil aria-hidden="true" className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`删除 ${conversation.title}`}
+                            title={`删除 ${conversation.title}`}
+                            className={cn(
+                              ICON_BUTTON_CLASS,
+                              'hover:text-destructive',
+                            )}
+                            disabled={pending}
+                            onClick={() => {
+                              if (
+                                window.confirm(`删除「${conversation.title}」？`)
+                              ) {
+                                void onDelete(conversation.id)
+                              }
+                            }}
+                          >
+                            <Trash2 aria-hidden="true" className="size-3.5" />
+                          </button>
+                        </span>
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
+      </nav>
+    </>
+  )
+}
