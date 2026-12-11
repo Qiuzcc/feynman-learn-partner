@@ -1,0 +1,100 @@
+import { useChatRuntime } from '@assistant-ui/ai-sdk'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+
+import { createChatTransport } from './chat-transport'
+import {
+  DRAFT_THREAD_ID,
+  useConversations,
+} from './conversations-provider'
+import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
+import { renderableMessages } from './renderable-messages'
+import type { HistoryPage } from './history-paging'
+import type { UIMessage } from 'ai'
+
+export type ConversationRuntimeSlotProps = {
+  runtimeKey: string
+  threadId: string
+  initialMessages: UIMessage[]
+  initialPage: HistoryPage
+}
+
+export function ConversationRuntimeSlot({
+  runtimeKey,
+  threadId,
+  initialMessages,
+}: ConversationRuntimeSlotProps) {
+  const {
+    resourceId,
+    ensureDraftThread,
+    autoTitle,
+    markThreadDirty,
+    attachRuntime,
+    updateRuntimeRunning,
+    detachRuntime,
+    tryReserveRun,
+    releaseRun,
+  } = useConversations()
+  const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
+
+  const beforeSend = useCallback(async () => {
+    if (!tryReserveRun(runtimeKey, threadId)) {
+      throw new Error(RUN_LIMIT_MESSAGE)
+    }
+    try {
+      if (threadId !== DRAFT_THREAD_ID) return threadId
+      const id = await ensureDraftThread()
+      setResolvedThreadId(id)
+      return id
+    } catch (error) {
+      releaseRun(runtimeKey)
+      throw error
+    }
+  }, [
+    ensureDraftThread,
+    releaseRun,
+    runtimeKey,
+    threadId,
+    tryReserveRun,
+  ])
+
+  const transport = useMemo(
+    () => createChatTransport({ resourceId: resourceId ?? '', threadId, beforeSend }),
+    [beforeSend, resourceId, threadId],
+  )
+  const messages = useMemo(
+    () => renderableMessages(initialMessages),
+    [initialMessages],
+  )
+
+  const runtime = useChatRuntime({
+    id: runtimeKey,
+    messages,
+    transport,
+    onFinish: options => {
+      releaseRun(runtimeKey)
+      void autoTitle(resolvedThreadId, options.messages)
+    },
+    onError: () => releaseRun(runtimeKey),
+  })
+
+  useEffect(() => {
+    attachRuntime(runtimeKey, runtime)
+    return () => detachRuntime(runtimeKey)
+  }, [attachRuntime, detachRuntime, runtime, runtimeKey])
+
+  useEffect(() => {
+    const initialCount = runtime.thread.getState().messages?.length ?? 0
+    return runtime.thread.subscribe(() => {
+      const state = runtime.thread.getState()
+      updateRuntimeRunning(runtimeKey, state.isRunning)
+      if (
+        state.isRunning ||
+        (state.messages?.length ?? 0) > initialCount
+      ) {
+        markThreadDirty(threadId)
+      }
+    })
+  }, [markThreadDirty, runtime, runtimeKey, threadId, updateRuntimeRunning])
+
+  return null
+}
