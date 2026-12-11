@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { AssistantProps } from '@/app/assistant'
+import type { AssistantProps } from '@/components/chat/assistant'
 import { useKnowledgeDocContext } from '@/components/chat/knowledge-doc-context'
 import type { Conversation } from '@/lib/api'
 import { ChatRoute } from './chat-route'

@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AssistantProps } from '@/app/assistant'
+import type { AssistantProps } from '@/components/chat/assistant'
 import type { Conversation } from '@/lib/api'
 import { useOptionalKnowledgeDocContext } from '@/components/chat/knowledge-doc-context'
 import { AppShellContent } from './app-shell'

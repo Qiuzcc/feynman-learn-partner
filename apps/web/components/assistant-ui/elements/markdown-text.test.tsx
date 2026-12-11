@@ -2,7 +2,7 @@ import type { UIMessage } from 'ai'
 import { render, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { Assistant } from '@/app/assistant'
+import { Assistant } from '@/components/chat/assistant'
 
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({

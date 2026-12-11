@@ -16,7 +16,7 @@ import {
   type PanelSize,
 } from 'react-resizable-panels'
 
-import { Assistant, type AssistantProps } from '@/app/assistant'
+import { Assistant, type AssistantProps } from '@/components/chat/assistant'
 import { ChatHeader } from '@/components/chat/chat-header'
 import { KnowledgeDocProvider } from '@/components/chat/knowledge-doc-context'
 import { KnowledgeDocPanel } from '@/components/chat/knowledge-doc-panel'

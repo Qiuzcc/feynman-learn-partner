@@ -12,7 +12,7 @@ import {
 } from 'react-resizable-panels'
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
 
-import type { AssistantProps } from '@/app/assistant'
+import type { AssistantProps } from '@/components/chat/assistant'
 import { ThreadSidebar } from '@/components/chat/thread-sidebar'
 import { workspaceLayoutStorage } from '@/components/chat/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/chat/workspace-separator'
