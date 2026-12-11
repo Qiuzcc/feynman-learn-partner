@@ -68,7 +68,7 @@ const modelInput = {
   providerName: 'DeepSeek',
   baseUrl: 'https://api.deepseek.com',
   apiKey: 'sk-secret',
-  models: [{ modelId: 'deepseek-chat', reasoningLevels: ['standard'] }],
+  models: [{ modelId: 'deepseek-chat' }],
 } satisfies CreateModelsInput
 
 describe('settings routes', () => {
@@ -170,6 +170,86 @@ describe('settings routes', () => {
     })
   })
 
+  it('does not rotate an existing connection key when an existing sibling model fails', async () => {
+    const snapshot = await repository.createModels({
+      ...modelInput,
+      models: [
+        { modelId: 'deepseek-chat' },
+        { modelId: 'deepseek-reasoner' },
+      ],
+    })
+    modelTester.mockImplementation(async (input): Promise<ModelTestResult[]> =>
+      input.models.map(({ modelId }): ModelTestResult =>
+        modelId === 'deepseek-reasoner'
+          ? {
+              modelId,
+              success: false,
+              error: 'Sibling model rejected the key',
+            }
+          : { modelId, success: true },
+      ),
+    )
+    const create = vi.spyOn(repository, 'createModels')
+
+    const response = await request('/settings/models', 'POST', {
+      ...modelInput,
+      apiKey: 'sk-rotated',
+      models: [{ modelId: 'deepseek-flash' }],
+    })
+
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({
+      error: 'Sibling model rejected the key',
+    })
+    expect(modelTester).toHaveBeenCalledWith({
+      apiKey: 'sk-rotated',
+      models: [
+        { modelId: 'deepseek-chat', baseUrl: modelInput.baseUrl },
+        { modelId: 'deepseek-reasoner', baseUrl: modelInput.baseUrl },
+        { modelId: 'deepseek-flash', baseUrl: modelInput.baseUrl },
+      ],
+    })
+    expect(create).not.toHaveBeenCalled()
+    expect(
+      await repository.getConnectionApiKey(snapshot.connections[0]!.id),
+    ).toBe('sk-secret')
+    expect((await repository.getSnapshot()).models.map(model => model.modelId))
+      .toEqual(['deepseek-chat', 'deepseek-reasoner'])
+  })
+
+  it('rejects creation with non-empty custom model reasoning levels', async () => {
+    const create = vi.spyOn(repository, 'createModels')
+
+    const response = await request('/settings/models', 'POST', {
+      ...modelInput,
+      models: [{ modelId: 'custom-model', reasoningLevels: ['standard'] }],
+    })
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({
+      error: 'Custom models do not support reasoning levels',
+    })
+    expect(create).not.toHaveBeenCalled()
+    expect(modelTester).not.toHaveBeenCalled()
+    expect(await repository.isEmpty()).toBe(true)
+  })
+
+  it('rejects creation when any custom model has non-empty reasoning levels', async () => {
+    const create = vi.spyOn(repository, 'createModels')
+
+    const response = await request('/settings/models', 'POST', {
+      ...modelInput,
+      models: [
+        { modelId: 'custom-model' },
+        { modelId: 'another-custom-model', reasoningLevels: ['deep'] },
+      ],
+    })
+
+    expect(response.status).toBe(400)
+    expect(create).not.toHaveBeenCalled()
+    expect(await repository.isEmpty()).toBe(true)
+  })
+
   it('rejects creation without any usable API key', async () => {
     const response = await request('/settings/models', 'POST', {
       ...modelInput,
@@ -220,6 +300,101 @@ describe('settings routes', () => {
     expect(
       await repository.getConnectionApiKey(snapshot.connections[0]!.id),
     ).toBe('sk-rotated')
+  })
+
+  it('tests every model on a shared connection before rotating its key', async () => {
+    const snapshot = await repository.createModels({
+      ...modelInput,
+      models: [
+        { modelId: 'deepseek-chat' },
+        { modelId: 'deepseek-reasoner' },
+      ],
+    })
+    const id = snapshot.models[0]!.id
+
+    const response = await request(`/settings/models/${id}`, 'PUT', {
+      apiKey: 'sk-rotated',
+    })
+
+    expect(response.status).toBe(200)
+    expect(modelTester).toHaveBeenCalledWith({
+      apiKey: 'sk-rotated',
+      models: [
+        { modelId: 'deepseek-chat', baseUrl: modelInput.baseUrl },
+        { modelId: 'deepseek-reasoner', baseUrl: modelInput.baseUrl },
+      ],
+    })
+  })
+
+  it('does not rotate a shared key when an existing sibling model fails', async () => {
+    const snapshot = await repository.createModels({
+      ...modelInput,
+      models: [
+        { modelId: 'deepseek-chat' },
+        { modelId: 'deepseek-reasoner' },
+      ],
+    })
+    const id = snapshot.models[0]!.id
+    modelTester.mockImplementation(async (input): Promise<ModelTestResult[]> =>
+      input.models.map(({ modelId }): ModelTestResult =>
+        modelId === 'deepseek-reasoner'
+          ? {
+              modelId,
+              success: false,
+              error: 'Sibling model rejected the key',
+            }
+          : { modelId, success: true },
+      ),
+    )
+    const update = vi.spyOn(repository, 'updateModel')
+
+    const response = await request(`/settings/models/${id}`, 'PUT', {
+      apiKey: 'sk-rotated',
+      displayName: 'Should not persist',
+    })
+
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({
+      error: 'Sibling model rejected the key',
+    })
+    expect(update).not.toHaveBeenCalled()
+    expect(
+      await repository.getConnectionApiKey(snapshot.connections[0]!.id),
+    ).toBe('sk-secret')
+    expect((await repository.getSnapshot()).models).toEqual(snapshot.models)
+  })
+
+  it('rejects updates with non-empty custom model reasoning levels', async () => {
+    const snapshot = await repository.createModels(modelInput)
+    const id = snapshot.models[0]!.id
+    const update = vi.spyOn(repository, 'updateModel')
+
+    const response = await request(`/settings/models/${id}`, 'PUT', {
+      reasoningLevels: ['standard'],
+    })
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({
+      error: 'Custom models do not support reasoning levels',
+    })
+    expect(update).not.toHaveBeenCalled()
+    expect(modelTester).not.toHaveBeenCalled()
+    expect((await repository.getSnapshot()).models).toEqual(snapshot.models)
+  })
+
+  it('clears custom model reasoning levels when an empty list is sent', async () => {
+    const snapshot = await repository.createModels({
+      ...modelInput,
+      models: [{ modelId: 'deepseek-chat', reasoningLevels: ['standard'] }],
+    })
+    const id = snapshot.models[0]!.id
+
+    const response = await request(`/settings/models/${id}`, 'PUT', {
+      reasoningLevels: [],
+    })
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).models[0].reasoningLevels).toEqual([])
   })
 
   it('keeps the stored key when an update sends a blank key', async () => {
@@ -372,6 +547,28 @@ describe('settings routes', () => {
 
     expect(response.status).toBe(400)
     expect(await response.json()).toEqual({ error: expect.any(String) })
+  })
+
+  it('returns 500 for an unexpected repository failure', async () => {
+    vi.spyOn(repository, 'getSnapshot').mockRejectedValue(
+      new Error('database unavailable'),
+    )
+
+    const response = await request('/settings')
+
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ error: 'Internal server error' })
+  })
+
+  it('returns 500 when a model write fails unexpectedly', async () => {
+    vi.spyOn(repository, 'createModels').mockRejectedValue(
+      new Error('database unavailable'),
+    )
+
+    const response = await request('/settings/models', 'POST', modelInput)
+
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ error: 'Internal server error' })
   })
 
   it('returns 400 for malformed JSON', async () => {

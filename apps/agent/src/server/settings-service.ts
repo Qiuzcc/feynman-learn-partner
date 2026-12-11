@@ -99,10 +99,21 @@ export class SettingsService {
     }
   }
 
+  private validateCustomReasoning(input: {
+    reasoningLevels?: ReasoningLevel[]
+  }): void {
+    if (input.reasoningLevels?.length) {
+      throw new SettingsValidationError(
+        'Custom models do not support reasoning levels',
+      )
+    }
+  }
+
   async createModels(input: CreateModelsInput): Promise<SettingsResponse> {
     if (!input.models.length) {
       throw new SettingsValidationError('At least one model is required')
     }
+    for (const model of input.models) this.validateCustomReasoning(model)
     const snapshot = await this.repository.getSnapshot()
     const connection = snapshot.connections.find(
       connection =>
@@ -118,37 +129,46 @@ export class SettingsService {
       throw new SettingsValidationError('API key is required')
     }
 
-    await this.testModels(apiKey, input)
-    try {
-      return this.toResponse(
-        await this.repository.createModels({ ...input, apiKey }),
-      )
-    } catch (error) {
-      throw this.repositoryError(error)
-    }
+    // A supplied key replaces the shared connection key, so every model that
+    // will use it must pass before the repository writes anything.
+    const modelsToTest =
+      connection && input.apiKey?.trim()
+        ? [
+            ...snapshot.models
+              .filter(model => model.connectionId === connection.id)
+              .map(model => ({ modelId: model.modelId })),
+            ...input.models,
+          ]
+        : input.models
+    const uniqueModels = [
+      ...new Map(modelsToTest.map(model => [model.modelId, model])).values(),
+    ]
+    await this.testModels(apiKey, { ...input, models: uniqueModels })
+    return this.toResponse(
+      await this.repository.createModels({ ...input, apiKey }),
+    )
   }
 
   async updateModel(
     id: string,
     input: UpdateModelInput,
   ): Promise<SettingsResponse> {
-    const { model } = await this.requireModel(id)
+    this.validateCustomReasoning(input)
+    const { snapshot, model } = await this.requireModel(id)
     if (input.apiKey?.trim()) {
       await this.testModels(input.apiKey, {
         providerId: model.providerId,
         providerName: model.providerName,
         baseUrl: model.baseUrl,
-        models: [{ modelId: model.modelId }],
+        models: snapshot.models
+          .filter(sibling => sibling.connectionId === model.connectionId)
+          .map(sibling => ({ modelId: sibling.modelId })),
       })
     }
-    try {
-      const update = { ...input }
-      // A blank key means "keep the existing key", just like an omitted key.
-      if (!update.apiKey?.trim()) delete update.apiKey
-      return this.toResponse(await this.repository.updateModel(id, update))
-    } catch (error) {
-      throw this.repositoryError(error)
-    }
+    const update = { ...input }
+    // A blank key means "keep the existing key", just like an omitted key.
+    if (!update.apiKey?.trim()) delete update.apiKey
+    return this.toResponse(await this.repository.updateModel(id, update))
   }
 
   async deleteModel(id: string): Promise<SettingsResponse> {
@@ -156,11 +176,7 @@ export class SettingsService {
     if (snapshot.conversationDefaults.modelEntryId === id) {
       throw new SettingsConflictError('Cannot delete the default model')
     }
-    try {
-      return this.toResponse(await this.repository.deleteModel(id))
-    } catch (error) {
-      throw this.repositoryError(error)
-    }
+    return this.toResponse(await this.repository.deleteModel(id))
   }
 
   async saveWebSearch(apiKey: string): Promise<SettingsResponse> {
@@ -176,11 +192,7 @@ export class SettingsService {
           : 'Web search connection test failed',
       )
     }
-    try {
-      return this.toResponse(await this.repository.saveWebSearchKey(apiKey))
-    } catch (error) {
-      throw this.repositoryError(error)
-    }
+    return this.toResponse(await this.repository.saveWebSearchKey(apiKey))
   }
 
   async saveConversationDefaults(
@@ -205,23 +217,12 @@ export class SettingsService {
       throw new SettingsValidationError('Invalid reasoning level')
     }
     await this.requireModel(input.modelEntryId)
-    try {
-      return this.toResponse(
-        await this.repository.saveConversationDefaults(input),
-      )
-    } catch (error) {
-      throw this.repositoryError(error)
-    }
+    return this.toResponse(
+      await this.repository.saveConversationDefaults(input),
+    )
   }
 
   getConnectionApiKey(connectionId: string): Promise<string | null> {
     return this.repository.getConnectionApiKey(connectionId)
-  }
-
-  private repositoryError(error: unknown): Error {
-    if (error instanceof Error) {
-      return new SettingsValidationError(error.message)
-    }
-    return new SettingsValidationError('Invalid settings input')
   }
 }
