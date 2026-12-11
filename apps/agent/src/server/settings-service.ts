@@ -157,16 +157,22 @@ export class SettingsService {
   ): Promise<SettingsResponse> {
     this.validateCustomReasoning(input)
     const { snapshot, model } = await this.requireModel(id)
-    if (input.apiKey?.trim()) {
-      await this.testModels(input.apiKey, {
-        providerId: model.providerId,
-        providerName: model.providerName,
-        baseUrl: model.baseUrl,
-        models: snapshot.models
-          .filter(sibling => sibling.connectionId === model.connectionId)
-          .map(sibling => ({ modelId: sibling.modelId })),
-      })
+    const apiKey = input.apiKey?.trim()
+      ? input.apiKey
+      : ((await this.repository.getConnectionApiKey(model.connectionId)) ?? '')
+    if (!apiKey) {
+      throw new SettingsValidationError('API key is required')
     }
+    // Every update acts as a connection re-test. A supplied key will replace
+    // the shared key, so all siblings must pass before the repository writes.
+    await this.testModels(apiKey, {
+      providerId: model.providerId,
+      providerName: model.providerName,
+      baseUrl: model.baseUrl,
+      models: snapshot.models
+        .filter(sibling => sibling.connectionId === model.connectionId)
+        .map(sibling => ({ modelId: sibling.modelId })),
+    })
     const update = { ...input }
     // A blank key means "keep the existing key", just like an omitted key.
     if (!update.apiKey?.trim()) delete update.apiKey

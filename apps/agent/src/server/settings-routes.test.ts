@@ -261,7 +261,7 @@ describe('settings routes', () => {
     expect(await repository.isEmpty()).toBe(true)
   })
 
-  it('updates model metadata without testing or changing the key', async () => {
+  it('tests the stored key before updating model metadata without changing it', async () => {
     const snapshot = await repository.createModels(modelInput)
     const id = snapshot.models[0]!.id
 
@@ -271,7 +271,12 @@ describe('settings routes', () => {
     })
 
     expect(response.status).toBe(200)
-    expect(modelTester).not.toHaveBeenCalled()
+    expect(modelTester).toHaveBeenCalledWith({
+      apiKey: 'sk-secret',
+      models: [
+        { modelId: 'deepseek-chat', baseUrl: 'https://api.deepseek.com' },
+      ],
+    })
     expect(
       await repository.getConnectionApiKey(snapshot.connections[0]!.id),
     ).toBe('sk-secret')
@@ -280,6 +285,33 @@ describe('settings routes', () => {
       models: [{ id, displayName: 'My model' }],
     })
     expect(JSON.stringify(body)).not.toContain('sk-secret')
+  })
+
+  it('does not update a model when testing its stored key fails', async () => {
+    const snapshot = await repository.createModels(modelInput)
+    const id = snapshot.models[0]!.id
+    modelTester.mockResolvedValue([
+      { modelId: 'deepseek-chat', success: false, error: 'Unauthorized' },
+    ])
+    const update = vi.spyOn(repository, 'updateModel')
+
+    const response = await request(`/settings/models/${id}`, 'PUT', {
+      displayName: 'Should not persist',
+    })
+
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ error: 'Unauthorized' })
+    expect(modelTester).toHaveBeenCalledWith({
+      apiKey: 'sk-secret',
+      models: [
+        { modelId: 'deepseek-chat', baseUrl: 'https://api.deepseek.com' },
+      ],
+    })
+    expect(update).not.toHaveBeenCalled()
+    expect((await repository.getSnapshot()).models).toEqual(snapshot.models)
+    expect(
+      await repository.getConnectionApiKey(snapshot.connections[0]!.id),
+    ).toBe('sk-secret')
   })
 
   it('tests a rotated key before updating the model', async () => {
@@ -406,7 +438,12 @@ describe('settings routes', () => {
     })
 
     expect(response.status).toBe(200)
-    expect(modelTester).not.toHaveBeenCalled()
+    expect(modelTester).toHaveBeenCalledWith({
+      apiKey: 'sk-secret',
+      models: [
+        { modelId: 'deepseek-chat', baseUrl: 'https://api.deepseek.com' },
+      ],
+    })
     expect(
       await repository.getConnectionApiKey(snapshot.connections[0]!.id),
     ).toBe('sk-secret')
@@ -487,7 +524,10 @@ describe('settings routes', () => {
   it('deletes a non-default model', async () => {
     const snapshot = await repository.createModels({
       ...modelInput,
-      models: [{ modelId: 'deepseek-chat' }, { modelId: 'deepseek-reasoner' }],
+      models: [
+        { modelId: 'deepseek-chat' },
+        { modelId: 'deepseek-reasoner' },
+      ],
     })
 
     const response = await request(
