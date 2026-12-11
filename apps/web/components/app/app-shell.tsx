@@ -21,7 +21,8 @@ import {
   ConversationsProvider,
   useConversations,
 } from './conversations-provider'
-import { KnowledgePlaceholder } from './knowledge-placeholder'
+import { KnowledgeDocumentRoute } from './knowledge-document-route'
+import { KnowledgeRoute } from './knowledge-route'
 import { SettingsPlaceholder } from './settings-placeholder'
 
 const SIDEBAR_PANEL_ID = 'sidebar'
@@ -185,7 +186,16 @@ function ShellLayout({ AssistantComponent }: AppShellProps) {
             <Route
               path="/knowledge"
               element={
-                <KnowledgePlaceholder
+                <KnowledgeRoute
+                  sidebarCollapsed={sidebarCollapsed}
+                  onToggleSidebar={handleToggleSidebar}
+                />
+              }
+            />
+            <Route
+              path="/knowledge/:documentId"
+              element={
+                <KnowledgeDocumentRoute
                   sidebarCollapsed={sidebarCollapsed}
                   onToggleSidebar={handleToggleSidebar}
                 />

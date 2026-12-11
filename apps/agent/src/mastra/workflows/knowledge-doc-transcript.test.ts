@@ -88,6 +88,34 @@ describe('buildTranscript', () => {
     expect(sources).toEqual([{ title: 'B', url: 'https://b' }])
   })
 
+  it('extracts sources from Mastra tool aliases produced by toAISdkMessages', () => {
+    const { transcript, sources } = buildTranscript([
+      message('m1', 'assistant', [
+        {
+          type: 'tool-webSearchTool',
+          toolCallId: 'call-search-alias',
+          state: 'output-available',
+          input: { query: 'q' },
+          output: { results: [{ title: 'T', url: 'https://a', snippet: 'S' }] },
+        } as Part,
+        {
+          type: 'tool-webFetchTool',
+          toolCallId: 'call-fetch-alias',
+          state: 'output-available',
+          input: { url: 'https://b' },
+          output: { title: 'B', content: 'C' },
+        } as Part,
+      ]),
+    ])
+
+    expect(transcript).toContain('**引用（web-search）**：T https://a')
+    expect(transcript).toContain('**引用（web-fetch）**：B（https://b）')
+    expect(sources).toEqual([
+      { title: 'T', url: 'https://a' },
+      { title: 'B', url: 'https://b' },
+    ])
+  })
+
   it('collects source-url parts and dedupes sources by url', () => {
     const { transcript, sources } = buildTranscript([
       message('m1', 'assistant', [

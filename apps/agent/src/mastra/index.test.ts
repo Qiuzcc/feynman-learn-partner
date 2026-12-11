@@ -44,11 +44,21 @@ describe('Mastra singleton', () => {
         '/knowledge-docs/runs/:runId',
         '/knowledge-docs/runs/:runId/resume',
         '/knowledge-docs/runs/:runId/draft',
+        '/knowledge-docs',
+        '/knowledge-docs/:documentId',
+        '/knowledge-docs/:documentId/visit',
+        '/knowledge-docs/:documentId/favorite',
       ]),
     )
+    expect(paths).not.toContain('/knowledge-docs/runs/:runId/reveal')
     const cors = server?.cors
     if (!cors) throw new Error('Expected CORS configuration')
     expect(cors.origin).toEqual(['http://localhost:3000'])
+  })
+
+  it('exports the knowledge document repository', async () => {
+    const module = await import('./index')
+    expect(module.knowledgeDocumentRepository).toBeDefined()
   })
 
   it('registers the knowledge doc workflow', async () => {

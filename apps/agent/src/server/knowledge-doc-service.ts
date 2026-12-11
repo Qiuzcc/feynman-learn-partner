@@ -33,7 +33,7 @@ export type KnowledgeDocRun = {
   document: string | null
   title: string | null
   draft: string | null
-  result: { filePath: string; fileName: string } | null
+  result: { documentId: string } | null
   error: string | null
   anchorMessageId: string | null
   // false 表示该 run 早于锚点方案创建（payload 中没有 anchor 字段），对话区不应渲染。
@@ -59,7 +59,6 @@ type KnowledgeDocServiceDeps = {
   // Workflow exposes a builder `.then`, so it must never be returned from an
   // async function: promise assimilation would call workflow.then(resolve).
   getWorkflow: () => KnowledgeDocWorkflow
-  revealPath: (filePath: string) => void
 }
 
 type DraftMetadata = { runId: string; content: string }
@@ -196,17 +195,6 @@ export class KnowledgeDocService {
         [DRAFT_METADATA_KEY]: { runId, content },
       },
     })
-  }
-
-  async reveal(resourceId: string, runId: string): Promise<void> {
-    const state = await this.ownedRun(resourceId, runId)
-    if (state.status !== 'success') throw new KnowledgeDocConflictError()
-
-    const filePath = state.result?.filePath
-    if (typeof filePath !== 'string' || filePath === '') {
-      throw new ConversationNotFoundError()
-    }
-    this.deps.revealPath(filePath)
   }
 
   private async ownedThread(
@@ -380,6 +368,8 @@ export class KnowledgeDocService {
       if (stored?.runId === state.runId) draft = stored.content
     }
 
+    const documentId = state.result?.documentId
+
     return {
       runId: state.runId,
       threadId,
@@ -390,11 +380,10 @@ export class KnowledgeDocService {
       title,
       draft,
       result:
-        status === 'success' && state.result
-          ? {
-              filePath: String(state.result.filePath ?? ''),
-              fileName: String(state.result.fileName ?? ''),
-            }
+        status === 'success' &&
+        typeof documentId === 'string' &&
+        documentId !== ''
+          ? { documentId }
           : null,
       error:
         status === 'failed'

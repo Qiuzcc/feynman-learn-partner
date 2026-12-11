@@ -3,11 +3,11 @@
 import {
   CheckIcon,
   FileTextIcon,
-  FolderOpenIcon,
   RotateCwIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 
 import type {
   KnowledgeDocRun,
@@ -36,7 +36,6 @@ export type KnowledgeDocExchangeProps = {
   onOpenPanel: () => void
   onConfirm: () => Promise<void>
   onRetry: () => Promise<void>
-  onReveal: () => void
 }
 
 const STEP_IDS: KnowledgeDocStep['id'][] = [
@@ -112,18 +111,16 @@ function describeRun(run: KnowledgeDocRun, content: string): string {
       return '正在整理本会话的内容…'
     case 'generate-outline': {
       const clause = statsClause(run)
-      return clause
-        ? `正在基于 ${clause}生成大纲…`
-        : '正在生成大纲…'
+      return clause ? `正在基于 ${clause}生成大纲…` : '正在生成大纲…'
     }
     case 'review-outline':
       return `大纲已生成，共 ${outlineSections(content).length} 个章节。确认后继续生成正文。`
     case 'generate-document':
       return '正在按确认后的大纲生成正文…'
     case 'review-document':
-      return `正文已生成，共 ${formatCount(countCharacters(content))} 字。确认后保存为 Markdown。`
+      return `正文已生成，共 ${formatCount(countCharacters(content))} 字。确认后保存到知识库。`
     case 'save-document':
-      return '正在写入本地文件…'
+      return '正在保存到知识库…'
   }
 }
 
@@ -142,8 +139,7 @@ function pillState(
 
 const PILL_CLASS: Record<'primary' | 'danger' | 'muted', string> = {
   primary: 'border-foreground bg-foreground text-background',
-  danger:
-    'border-destructive/40 bg-destructive/10 text-destructive',
+  danger: 'border-destructive/40 bg-destructive/10 text-destructive',
   muted: 'border-border bg-muted text-muted-foreground',
 }
 
@@ -203,8 +199,7 @@ function Stepper({ run }: { run: KnowledgeDocRun }) {
               step.status === 'done' &&
                 'border-foreground bg-foreground text-background',
               step.status === 'failed' && 'border-destructive text-destructive',
-              (step.status === 'running' ||
-                step.status === 'waiting_user') &&
+              (step.status === 'running' || step.status === 'waiting_user') &&
                 'border-foreground',
               step.status === 'pending' && 'border-border',
             )}
@@ -225,11 +220,7 @@ function Stepper({ run }: { run: KnowledgeDocRun }) {
   )
 }
 
-function OutlinePreview({
-  content,
-}: {
-  content: string
-}) {
+function OutlinePreview({ content }: { content: string }) {
   const sections = outlineSections(content)
   const [expanded, setExpanded] = useState(false)
   const canExpand = sections.length > 3
@@ -316,46 +307,6 @@ function DocumentPreviewBlock({ content }: { content: string }) {
   )
 }
 
-function PathChip({
-  path,
-  onReveal,
-}: {
-  path: string
-  onReveal: () => void
-}) {
-  const [copied, setCopied] = useState(false)
-
-  return (
-    <div className="bg-muted/40 mt-2.5 flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
-      <button
-        type="button"
-        aria-label="打开所在文件夹"
-        className="group flex min-w-0 flex-1 items-center gap-1.5 text-left"
-        onClick={onReveal}
-      >
-        <FolderOpenIcon
-          className="text-muted-foreground size-3 shrink-0"
-          aria-hidden
-        />
-        <code className="text-muted-foreground min-w-0 truncate font-mono text-[11px] group-hover:text-foreground group-hover:underline">
-          {path}
-        </code>
-      </button>
-      <button
-        type="button"
-        className="text-foreground shrink-0 text-[11px]"
-        onClick={() => {
-          void navigator.clipboard?.writeText(path)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1400)
-        }}
-      >
-        {copied ? '已复制' : '复制路径'}
-      </button>
-    </div>
-  )
-}
-
 const GHOST_BUTTON =
   'text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs'
 const PRIMARY_BUTTON =
@@ -369,7 +320,6 @@ export function KnowledgeDocExchange({
   onOpenPanel,
   onConfirm,
   onRetry,
-  onReveal,
 }: KnowledgeDocExchangeProps) {
   const steps = resolvedSteps(run)
   const active = activeStepIndex({ ...run, steps })
@@ -441,8 +391,13 @@ export function KnowledgeDocExchange({
             <span className="text-border">·</span>
             <span>6 / 6 步完成</span>
           </p>
-          {run.result?.filePath ? (
-            <PathChip path={run.result.filePath} onReveal={onReveal} />
+          {run.result ? (
+            <Link
+              to={`/knowledge/${encodeURIComponent(run.result.documentId)}`}
+              className="text-foreground mt-2.5 inline-block text-xs font-medium underline underline-offset-2"
+            >
+              在知识库中打开
+            </Link>
           ) : null}
         </>
       ) : (
@@ -497,7 +452,7 @@ export function KnowledgeDocExchange({
               className={PRIMARY_BUTTON}
               onClick={() => void onConfirm()}
             >
-              {run.stage === 'outline' ? '确认并继续' : '保存为 Markdown'}
+              {run.stage === 'outline' ? '确认并继续' : '保存到知识库'}
             </button>
           </>
         ) : (
@@ -565,7 +520,6 @@ export function KnowledgeDocExchangeSlot({
               onOpenPanel={knowledgeDoc.openPanel}
               onConfirm={knowledgeDoc.confirm}
               onRetry={knowledgeDoc.start}
-              onReveal={() => void knowledgeDoc.reveal(run.runId)}
             />
           </div>
         )

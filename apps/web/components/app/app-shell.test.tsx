@@ -42,6 +42,22 @@ const kdMocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/knowledge-doc-api', () => kdMocks)
 
+const knowledgeMocks = vi.hoisted(() => ({
+  visitKnowledgeDocument: vi.fn(),
+  updateKnowledgeDocument: vi.fn(),
+  listKnowledgeDocuments: vi.fn(),
+  setKnowledgeDocumentFavorite: vi.fn(),
+  deleteKnowledgeDocument: vi.fn(),
+}))
+
+vi.mock('@/lib/knowledge-base-api', () => knowledgeMocks)
+
+vi.mock('@/components/knowledge-doc/markdown-editor', () => ({
+  MarkdownEditor: ({ defaultValue }: { defaultValue: string }) => (
+    <div data-testid="markdown-editor">{defaultValue}</div>
+  ),
+}))
+
 const panelMounts = vi.hoisted(() => ({ count: 0 }))
 
 vi.mock('@/components/chat/knowledge-doc-panel', async () => {
@@ -249,6 +265,13 @@ beforeEach(() => {
   for (const mock of Object.values(kdMocks)) mock.mockReset()
   kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
   kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+  for (const mock of Object.values(knowledgeMocks)) mock.mockReset()
+  knowledgeMocks.listKnowledgeDocuments.mockResolvedValue([])
+  knowledgeMocks.visitKnowledgeDocument.mockResolvedValue({
+    id: 'doc-1', title: '项目说明', content: '# 项目说明', favorite: false,
+    createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+    lastAccessedAt: '2026-01-02T00:00:00.000Z',
+  })
 })
 
 describe('AppShell', () => {
@@ -770,6 +793,36 @@ describe('AppShell routing', () => {
     expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: '搜索文档' })).toBeInTheDocument()
+    expect(screen.queryByText('占位 · 后续实现')).not.toBeInTheDocument()
+    expect(knowledgeMocks.listKnowledgeDocuments).toHaveBeenCalledWith(expect.any(String), {
+      tab: 'recent', query: '', sort: 'recent',
+    })
+  })
+
+  it('opens the document editor from the knowledge list', async () => {
+    const user = userEvent.setup()
+    knowledgeMocks.listKnowledgeDocuments.mockResolvedValue([{
+      id: 'doc-1', title: '项目说明', favorite: false,
+      createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+      lastAccessedAt: '2026-01-02T00:00:00.000Z',
+    }])
+    renderShell('/knowledge')
+
+    await user.click(await screen.findByRole('button', { name: '打开 项目说明' }))
+
+    expect(await screen.findByRole('button', { name: '编辑' })).toBeInTheDocument()
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge/doc-1')
+  })
+
+  it('renders the document editor at a direct knowledge document url', async () => {
+    renderShell('/knowledge/doc-1')
+
+    expect(await screen.findByRole('button', { name: '编辑' })).toBeInTheDocument()
+    expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith(expect.any(String), 'doc-1')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge/doc-1')
+    expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /会话栏/ })).toBeInTheDocument()
   })
 
   it('navigates to the settings route', async () => {

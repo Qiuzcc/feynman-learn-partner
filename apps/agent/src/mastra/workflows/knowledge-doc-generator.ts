@@ -10,7 +10,7 @@ const KNOWLEDGE_DOC_GENERATOR_INSTRUCTIONS = `# 角色和任务
 - 基于用户和 AI 的对话消息 + 引用资料（可选）+ 知识大纲，按照给定的大纲结构，使用消息 + 资料的内容填充详细的内容，输出一篇完整的文档。
 
 # 输出风格
-- 如果要求输出的是知识大纲：按两层无序列表的格式输出，第一层代表一级标题，第二层代表二级标题；
+- 如果要求输出的是知识大纲：按两层无序列表的格式输出，第一层代表一级标题，第二层代表二级标题；知识节点的数量保持克制，避免过于分散；
 - 如果要求输出的是文档：则按照一级标题、二级标题、正文的结构输出。
 
 # 约束
@@ -52,7 +52,7 @@ export function createKnowledgeDocGenerator({
   return {
     async generateOutline({ threadTitle, transcript, sources }) {
       const result = await agent.generate(
-        `请基于以下会话生成知识文档的内容大纲（H1 文章标题 + H2 章节要点）。
+        `请基于以下会话生成知识文档的内容大纲。
 
 会话标题：${threadTitle}
 
