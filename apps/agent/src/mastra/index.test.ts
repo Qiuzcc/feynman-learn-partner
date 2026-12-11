@@ -10,14 +10,12 @@ let storage: { close(): Promise<void> }
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'mastra-index-'))
   process.env.MASTRA_STORAGE_URL = `file:${join(directory, 'mastra.db')}`
-  process.env.MODEL_ID = 'gpt-4o-mini'
 })
 
 afterAll(async () => {
   await storage?.close()
   await rm(directory, { recursive: true, force: true })
   delete process.env.MASTRA_STORAGE_URL
-  delete process.env.MODEL_ID
 })
 
 describe('Mastra singleton', () => {
@@ -59,6 +57,14 @@ describe('Mastra singleton', () => {
     const cors = server?.cors
     if (!cors) throw new Error('Expected CORS configuration')
     expect(cors.origin).toEqual(['http://localhost:3000'])
+  })
+
+  it('does not fall back to an environment model without runtime context', async () => {
+    const module = await import('./index')
+
+    await expect(module.personalAssistant.getModel()).rejects.toThrow(
+      /runtime config/i,
+    )
   })
 
   it('returns 409 when creating a conversation without a default model', async () => {

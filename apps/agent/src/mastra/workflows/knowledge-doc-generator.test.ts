@@ -1,7 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { ConversationRuntimeConfig } from '../../server/settings-types'
 import { createOpenAICompatibleModel } from '../model'
 import { createKnowledgeDocGenerator } from './knowledge-doc-generator'
+
+const RUNTIME_CONFIG: ConversationRuntimeConfig = {
+  modelEntryId: 'model-a',
+  connectionId: 'connection-a',
+  providerId: 'deepseek',
+  providerName: 'DeepSeek',
+  baseUrl: 'http://test.local',
+  modelId: 'test-model',
+  contextUsageLimit: 200_000,
+}
 
 function completionResponse(content: string): Response {
   return new Response(
@@ -25,13 +36,20 @@ function completionResponse(content: string): Response {
 function createGenerator(content: string) {
   const fetchImpl = vi
     .fn<typeof fetch>()
-    .mockResolvedValue(completionResponse(content))
-  const model = createOpenAICompatibleModel({
-    baseURL: 'http://test.local',
-    modelId: 'test-model',
+    .mockImplementation(() => Promise.resolve(completionResponse(content)))
+  const createModel = vi.fn((config: ConversationRuntimeConfig) =>
+    createOpenAICompatibleModel({
+      baseURL: config.baseUrl,
+      modelId: config.modelId,
+      providerName: config.providerName,
+      fetchImpl,
+    }),
+  )
+  return {
+    generator: createKnowledgeDocGenerator({ createModel }),
+    createModel,
     fetchImpl,
-  })
-  return { generator: createKnowledgeDocGenerator({ model }), fetchImpl }
+  }
 }
 
 function requestBody(
@@ -51,6 +69,7 @@ describe('createKnowledgeDocGenerator', () => {
       threadTitle: '会话标题',
       transcript: '**用户**：问题内容',
       sources: SOURCES,
+      runtimeConfig: RUNTIME_CONFIG,
     })
 
     expect(outline).toBe('# 标题\n## 章节')
@@ -67,6 +86,7 @@ describe('createKnowledgeDocGenerator', () => {
       transcript: '**用户**：问题内容',
       sources: SOURCES,
       outline: '# 标题\n## 章节甲',
+      runtimeConfig: RUNTIME_CONFIG,
     })
 
     expect(document).toBe('# 标题\n正文')
@@ -76,6 +96,27 @@ describe('createKnowledgeDocGenerator', () => {
     expect(body).toContain('https://example.com/source')
   })
 
+  it('creates each generator Agent from the supplied runtime config', async () => {
+    const { generator, createModel } = createGenerator('# 标题')
+
+    await generator.generateOutline({
+      threadTitle: '会话标题',
+      transcript: '**用户**：问题内容',
+      sources: SOURCES,
+      runtimeConfig: RUNTIME_CONFIG,
+    })
+    await generator.generateDocument({
+      transcript: '**用户**：问题内容',
+      sources: SOURCES,
+      outline: '# 标题',
+      runtimeConfig: RUNTIME_CONFIG,
+    })
+
+    expect(createModel).toHaveBeenCalledTimes(2)
+    expect(createModel).toHaveBeenNthCalledWith(1, RUNTIME_CONFIG)
+    expect(createModel).toHaveBeenNthCalledWith(2, RUNTIME_CONFIG)
+  })
+
   it('sends the Chinese markdown system instructions to the model', async () => {
     const { generator, fetchImpl } = createGenerator('# 标题')
 
@@ -83,6 +124,7 @@ describe('createKnowledgeDocGenerator', () => {
       threadTitle: '会话标题',
       transcript: '**用户**：问题内容',
       sources: SOURCES,
+      runtimeConfig: RUNTIME_CONFIG,
     })
 
     expect(requestBody(fetchImpl)).toContain('你是知识提炼专家')

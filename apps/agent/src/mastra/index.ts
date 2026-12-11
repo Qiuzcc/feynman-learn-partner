@@ -13,7 +13,7 @@ import { createPersonalAssistant } from './agents/personal-assistant'
 import { createChatRoute } from './chat-route'
 import { resolveCorsOrigins } from './cors'
 import { createAgentMemory } from './memory'
-import { createModelFromEnvironment } from './model'
+import { createRuntimeModel, resolveRuntimeModel } from './model-registry'
 import { resolveStorageUrl } from './storage-url'
 import { createKnowledgeDocGenerator } from './workflows/knowledge-doc-generator'
 import { createKnowledgeDocWorkflow } from './workflows/knowledge-doc'
@@ -24,8 +24,6 @@ const storageUrl = resolveStorageUrl(
   process.env.MASTRA_STORAGE_URL ?? DEFAULT_STORAGE_URL,
 )
 
-const model = createModelFromEnvironment()
-
 export const storage = new LibSQLStore({
   id: 'mastra-storage',
   url: storageUrl,
@@ -34,10 +32,10 @@ export const knowledgeDocumentRepository: KnowledgeDocumentRepository =
   new KnowledgeDocumentRepository(storageUrl)
 export const settingsRepository = new SettingsRepository({ url: storageUrl })
 export const settingsService = new SettingsService(settingsRepository)
-export const agentMemory = createAgentMemory(storage, model)
+export const agentMemory = createAgentMemory(storage, resolveRuntimeModel)
 export const personalAssistant = createPersonalAssistant({
   memory: agentMemory,
-  model,
+  model: resolveRuntimeModel,
 })
 
 const getMemory = async () => {
@@ -48,7 +46,15 @@ const getMemory = async () => {
 
 export const knowledgeDocWorkflow = createKnowledgeDocWorkflow({
   getMemory,
-  generator: createKnowledgeDocGenerator({ model }),
+  generator: createKnowledgeDocGenerator({
+    createModel: async config => {
+      const apiKey = await settingsService.getConnectionApiKey(
+        config.connectionId,
+      )
+      if (!apiKey) throw new Error('Runtime API key is missing')
+      return createRuntimeModel(config, apiKey)
+    },
+  }),
   saveDocument: input =>
     knowledgeDocumentRepository.saveGeneratedDocument(input),
 })

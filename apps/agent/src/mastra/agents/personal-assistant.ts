@@ -1,5 +1,5 @@
 import { Agent } from '@mastra/core/agent'
-import type { MastraModelConfig } from '@mastra/core/llm'
+import type { AgentConfig } from '@mastra/core/agent'
 import type { Memory } from '@mastra/memory'
 
 import { webFetchTool } from '../tools/web-fetch'
@@ -15,7 +15,7 @@ If a web tool fails, explain the failure clearly and continue with the informati
 
 type PersonalAssistantOptions = {
   memory: Memory
-  model: MastraModelConfig
+  model: AgentConfig['model']
 }
 
 export function createPersonalAssistant({

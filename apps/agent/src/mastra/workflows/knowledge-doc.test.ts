@@ -8,6 +8,7 @@ import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 
 import type { ConversationMemory } from '../../server/conversation-service'
+import type { ConversationRuntimeConfig } from '../../server/settings-types'
 import {
   createKnowledgeDocWorkflow,
   type SaveKnowledgeDocument,
@@ -16,6 +17,16 @@ import type { KnowledgeDocGenerator } from './knowledge-doc-generator'
 
 const RESOURCE_ID = 'resource-a'
 const THREAD_ID = 'thread-a'
+const RUNTIME_CONFIG: ConversationRuntimeConfig = {
+  modelEntryId: 'model-a',
+  connectionId: 'connection-a',
+  providerId: 'deepseek',
+  providerName: 'DeepSeek',
+  baseUrl: 'https://api.deepseek.com/v1',
+  modelId: 'deepseek-chat',
+  reasoningLevel: 'standard',
+  contextUsageLimit: 400_000,
+}
 
 function makeThread(
   overrides: Partial<StorageThreadType> = {},
@@ -24,7 +35,7 @@ function makeThread(
     id: THREAD_ID,
     resourceId: RESOURCE_ID,
     title: '会话标题',
-    metadata: { titleSource: 'auto' },
+    metadata: { titleSource: 'auto', runtimeConfig: RUNTIME_CONFIG },
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
@@ -77,14 +88,25 @@ class FakeMemory implements ConversationMemory {
 }
 
 function createFakeGenerator(outline = '# 生成标题\n## 章节') {
-  const calls = { outline: 0, document: 0 }
+  const calls = {
+    outline: 0,
+    document: 0,
+    outlineInputs: [] as Parameters<
+      KnowledgeDocGenerator['generateOutline']
+    >[0][],
+    documentInputs: [] as Parameters<
+      KnowledgeDocGenerator['generateDocument']
+    >[0][],
+  }
   const generator: KnowledgeDocGenerator = {
-    async generateOutline() {
+    async generateOutline(input) {
       calls.outline += 1
+      calls.outlineInputs.push(input)
       return outline
     },
-    async generateDocument() {
+    async generateDocument(input) {
       calls.document += 1
+      calls.documentInputs.push(input)
       return '# 生成标题\n生成正文'
     },
   }
@@ -154,6 +176,39 @@ describe('knowledge doc workflow', () => {
     })
     expect(calls.outline).toBe(1)
     expect(calls.document).toBe(0)
+  })
+
+  it('passes the thread runtime snapshot to both generator calls', async () => {
+    const { workflow, calls } = setup()
+    const run = await workflow.createRun()
+    await run.start({ inputData: INPUT })
+    await run.resume({
+      step: 'generate-outline',
+      resumeData: { outline: '# 新标题\n## A' },
+    })
+
+    expect(calls.outlineInputs[0]?.runtimeConfig).toEqual(RUNTIME_CONFIG)
+    expect(calls.documentInputs[0]?.runtimeConfig).toEqual(RUNTIME_CONFIG)
+
+    const state = await workflow.getWorkflowRunById(run.runId)
+    const extracted = createWorkflowStateReader(state!).getStepOutput<{
+      runtimeConfig: ConversationRuntimeConfig
+    }>('extract-history')
+    const single = Array.isArray(extracted) ? extracted.at(-1) : extracted
+    expect(single?.runtimeConfig).toEqual(RUNTIME_CONFIG)
+  })
+
+  it('fails clearly when the thread has no runtime snapshot', async () => {
+    const { workflow, memory, calls } = setup()
+    memory.thread = makeThread({ metadata: { titleSource: 'auto' } })
+    const run = await workflow.createRun()
+
+    const result = await run.start({ inputData: INPUT })
+
+    expect(result.status).toBe('failed')
+    if (result.status !== 'failed') throw new Error('unreachable')
+    expect(result.error.message).toContain('请先在设置页配置默认模型')
+    expect(calls.outline).toBe(0)
   })
 
   it('accepts an explicit null anchor', async () => {

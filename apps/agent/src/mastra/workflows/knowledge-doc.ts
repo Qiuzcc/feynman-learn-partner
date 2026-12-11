@@ -3,9 +3,11 @@ import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import { z } from 'zod'
 
 import {
+  ConversationConfigurationError,
   ConversationNotFoundError,
   type ConversationMemory,
 } from '../../server/conversation-service'
+import type { ConversationRuntimeConfig } from '../../server/settings-types'
 import type { KnowledgeDocGenerator } from './knowledge-doc-generator'
 import {
   buildTranscript,
@@ -22,12 +24,26 @@ const sourceSchema = z.object({
   url: z.string(),
 })
 
+const runtimeConfigSchema = z
+  .object({
+    modelEntryId: z.string(),
+    connectionId: z.string(),
+    providerId: z.string(),
+    providerName: z.string(),
+    baseUrl: z.string(),
+    modelId: z.string(),
+    reasoningLevel: z.enum(['off', 'standard', 'deep']).optional(),
+    contextUsageLimit: z.number().nullable(),
+  })
+  .transform(config => config as ConversationRuntimeConfig)
+
 const extractedSchema = z.object({
   resourceId: z.string(),
   threadId: z.string(),
   threadTitle: z.string(),
   transcript: z.string(),
   sources: z.array(sourceSchema),
+  runtimeConfig: runtimeConfigSchema,
   messageCount: z.number().optional(),
 })
 
@@ -65,6 +81,12 @@ export function createKnowledgeDocWorkflow({
       if (!thread || thread.resourceId !== inputData.resourceId) {
         throw new ConversationNotFoundError()
       }
+      if (!thread.metadata?.runtimeConfig) {
+        throw new ConversationConfigurationError()
+      }
+      const runtimeConfig = runtimeConfigSchema.parse(
+        thread.metadata.runtimeConfig,
+      ) as ConversationRuntimeConfig
 
       const { messages } = await memory.recall({
         threadId: inputData.threadId,
@@ -87,6 +109,7 @@ export function createKnowledgeDocWorkflow({
         threadTitle: thread.title ?? '新会话',
         transcript,
         sources,
+        runtimeConfig,
         messageCount,
       }
     },
