@@ -25,7 +25,9 @@ const STEP_IDS: KnowledgeDocStep['id'][] = [
 ]
 
 function steps(
-  overrides: Partial<Record<KnowledgeDocStep['id'], KnowledgeDocStepStatus>> = {},
+  overrides: Partial<
+    Record<KnowledgeDocStep['id'], KnowledgeDocStepStatus>
+  > = {},
 ): KnowledgeDocStep[] {
   return STEP_IDS.map(id => ({ id, status: overrides[id] ?? 'pending' }))
 }
@@ -84,7 +86,10 @@ describe('KnowledgeDocExchange', () => {
         status: 'running',
         stage: 'outline',
         outline: null,
-        steps: steps({ 'extract-history': 'done', 'generate-outline': 'running' }),
+        steps: steps({
+          'extract-history': 'done',
+          'generate-outline': 'running',
+        }),
       }),
     )
 
@@ -110,7 +115,10 @@ describe('KnowledgeDocExchange', () => {
         stage: 'outline',
         outline: null,
         stats: { messageCount: null, sourceCount: 5 },
-        steps: steps({ 'extract-history': 'done', 'generate-outline': 'running' }),
+        steps: steps({
+          'extract-history': 'done',
+          'generate-outline': 'running',
+        }),
       }),
     )
 
@@ -180,10 +188,10 @@ describe('KnowledgeDocExchange', () => {
     )
 
     expect(
-      screen.getByText('正文已生成，共 4 字。确认后保存为 Markdown。'),
+      screen.getByText('正文已生成，共 4 字。确认后保存到知识库。'),
     ).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '保存为 Markdown' }))
+    fireEvent.click(screen.getByRole('button', { name: '保存到知识库' }))
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
@@ -218,14 +226,19 @@ describe('KnowledgeDocExchange', () => {
   })
 
   it('encodes the document id in the knowledge base link', () => {
-    renderCard(makeRun({
-      status: 'success',
-      stage: 'saved',
-      result: { documentId: 'doc/with spaces?#😀' },
-    }))
+    renderCard(
+      makeRun({
+        status: 'success',
+        stage: 'saved',
+        result: { documentId: 'doc/with spaces?#😀' },
+      }),
+    )
 
-    expect(screen.getByRole('link', { name: '在知识库中打开' })).toHaveAttribute(
-      'href', '/knowledge/doc%2Fwith%20spaces%3F%23%F0%9F%98%80',
+    expect(
+      screen.getByRole('link', { name: '在知识库中打开' }),
+    ).toHaveAttribute(
+      'href',
+      '/knowledge/doc%2Fwith%20spaces%3F%23%F0%9F%98%80',
     )
   })
 
@@ -235,7 +248,10 @@ describe('KnowledgeDocExchange', () => {
         status: 'failed',
         stage: null,
         error: '模型响应超时',
-        steps: steps({ 'extract-history': 'done', 'generate-outline': 'failed' }),
+        steps: steps({
+          'extract-history': 'done',
+          'generate-outline': 'failed',
+        }),
       }),
     )
 
@@ -259,14 +275,15 @@ describe('KnowledgeDocExchange', () => {
     expect(
       screen.queryByRole('link', { name: '在知识库中打开' }),
     ).not.toBeInTheDocument()
-    expect(screen.queryByText(/复制路径|打开所在文件夹/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/复制路径|打开所在文件夹/),
+    ).not.toBeInTheDocument()
   })
 
   it('expands and collapses a long outline preview', () => {
     renderCard(
       makeRun({
-        outline:
-          '# 标题\n## 一\n## 二\n## 三\n## 四\n## 五',
+        outline: '# 标题\n## 一\n## 二\n## 三\n## 四\n## 五',
         steps: steps({
           'extract-history': 'done',
           'generate-outline': 'done',
@@ -276,9 +293,7 @@ describe('KnowledgeDocExchange', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: '展开预览' }))
-    expect(
-      screen.getByRole('button', { name: '收起预览' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '收起预览' })).toBeInTheDocument()
   })
 
   it('renders the slash command bubble', () => {
@@ -344,9 +359,7 @@ describe('KnowledgeDocExchangeSlot', () => {
   })
 
   it('hides legacy runs without anchor information', () => {
-    const runs = [
-      makeRun({ hasAnchor: false, anchorMessageId: null }),
-    ]
+    const runs = [makeRun({ hasAnchor: false, anchorMessageId: null })]
 
     const { container } = render(
       <KnowledgeDocContext.Provider value={makeContext(runs)}>
@@ -385,7 +398,9 @@ describe('KnowledgeDocExchangeSlot', () => {
 
     const cards = screen.getAllByText('知识文档')
     expect(cards).toHaveLength(2)
-    expect(cards[0].closest('[data-slot="knowledge-doc-exchange"]')).not.toBeNull()
+    expect(
+      cards[0].closest('[data-slot="knowledge-doc-exchange"]'),
+    ).not.toBeNull()
     expect(
       screen.getAllByTestId('kd-pill').map(pill => pill.textContent),
     ).toEqual(['已保存', '进行中'])

@@ -111,16 +111,14 @@ function describeRun(run: KnowledgeDocRun, content: string): string {
       return '正在整理本会话的内容…'
     case 'generate-outline': {
       const clause = statsClause(run)
-      return clause
-        ? `正在基于 ${clause}生成大纲…`
-        : '正在生成大纲…'
+      return clause ? `正在基于 ${clause}生成大纲…` : '正在生成大纲…'
     }
     case 'review-outline':
       return `大纲已生成，共 ${outlineSections(content).length} 个章节。确认后继续生成正文。`
     case 'generate-document':
       return '正在按确认后的大纲生成正文…'
     case 'review-document':
-      return `正文已生成，共 ${formatCount(countCharacters(content))} 字。确认后保存为 Markdown。`
+      return `正文已生成，共 ${formatCount(countCharacters(content))} 字。确认后保存到知识库。`
     case 'save-document':
       return '正在保存到知识库…'
   }
@@ -141,8 +139,7 @@ function pillState(
 
 const PILL_CLASS: Record<'primary' | 'danger' | 'muted', string> = {
   primary: 'border-foreground bg-foreground text-background',
-  danger:
-    'border-destructive/40 bg-destructive/10 text-destructive',
+  danger: 'border-destructive/40 bg-destructive/10 text-destructive',
   muted: 'border-border bg-muted text-muted-foreground',
 }
 
@@ -202,8 +199,7 @@ function Stepper({ run }: { run: KnowledgeDocRun }) {
               step.status === 'done' &&
                 'border-foreground bg-foreground text-background',
               step.status === 'failed' && 'border-destructive text-destructive',
-              (step.status === 'running' ||
-                step.status === 'waiting_user') &&
+              (step.status === 'running' || step.status === 'waiting_user') &&
                 'border-foreground',
               step.status === 'pending' && 'border-border',
             )}
@@ -224,11 +220,7 @@ function Stepper({ run }: { run: KnowledgeDocRun }) {
   )
 }
 
-function OutlinePreview({
-  content,
-}: {
-  content: string
-}) {
+function OutlinePreview({ content }: { content: string }) {
   const sections = outlineSections(content)
   const [expanded, setExpanded] = useState(false)
   const canExpand = sections.length > 3
@@ -460,7 +452,7 @@ export function KnowledgeDocExchange({
               className={PRIMARY_BUTTON}
               onClick={() => void onConfirm()}
             >
-              {run.stage === 'outline' ? '确认并继续' : '保存为 Markdown'}
+              {run.stage === 'outline' ? '确认并继续' : '保存到知识库'}
             </button>
           </>
         ) : (
