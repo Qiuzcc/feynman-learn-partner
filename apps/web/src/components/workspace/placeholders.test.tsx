@@ -1,27 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { PageHeader } from '@/components/workspace/page-header'
-import { SettingsPlaceholder } from '@/routes/settings/-settings-placeholder'
 
 describe('placeholder pages', () => {
-  it('renders the settings placeholder', () => {
-    render(
-      <SettingsPlaceholder
-        sidebarCollapsed={false}
-        onToggleSidebar={() => {}}
-      />,
-    )
-
-    expect(
-      within(screen.getByTestId('page-header')).getByText('设置'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('占位 · 后续实现')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: '收起会话栏' }),
-    ).toBeInTheDocument()
-  })
-
   it('keeps the disclaimer as the default subtitle', () => {
     render(<PageHeader title="x" />)
 

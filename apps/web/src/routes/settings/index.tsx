@@ -1,18 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router'
-
-import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
-import { SettingsPlaceholder } from './-settings-placeholder'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/settings/')({
-  component: SettingsRouteComponent,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/models', replace: true })
+  },
 })
-
-function SettingsRouteComponent() {
-  const layout = useWorkspaceLayout()
-  return (
-    <SettingsPlaceholder
-      sidebarCollapsed={layout.sidebarCollapsed}
-      onToggleSidebar={layout.onToggleSidebar}
-    />
-  )
-}

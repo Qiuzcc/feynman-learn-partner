@@ -19,6 +19,7 @@ const apiMocks = vi.hoisted(() => ({
   renameConversation: vi.fn(),
   ensureAutoTitle: vi.fn(),
   deleteConversation: vi.fn(),
+  getContextUsage: vi.fn(),
 }))
 
 vi.mock('@/features/chat/api', () => ({
@@ -315,6 +316,11 @@ beforeEach(() => {
   apiMocks.renameConversation.mockResolvedValue(conversationA)
   apiMocks.ensureAutoTitle.mockResolvedValue(conversationA)
   apiMocks.deleteConversation.mockResolvedValue(undefined)
+  apiMocks.getContextUsage.mockReset().mockResolvedValue({
+    enabled: false,
+    messageTokens: 0,
+    messageThreshold: 0,
+  })
   for (const mock of Object.values(kdMocks)) mock.mockReset()
   kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
   kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
@@ -964,8 +970,13 @@ describe('AppShell routing', () => {
 
     await user.click(screen.getByRole('button', { name: '设置' }))
 
-    expect(view.router.state.location.pathname).toBe('/settings')
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/models'),
+    )
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: '模型管理' }),
+    ).toBeInTheDocument()
   })
 
   it('selects a conversation by url', async () => {
