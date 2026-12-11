@@ -4,11 +4,13 @@ import { useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { Conversation } from './api'
 import { groupConversations } from './conversation-groups'
+import { RunningIndicator } from './running-indicator'
 
 type ConversationListProps = {
   conversations: Conversation[]
   selectedId: string | null
   pending: boolean
+  runningThreadIds?: string[]
   /** 分组基准时间，默认当前时间；测试注入固定时钟。 */
   now?: Date
   onSelect: (threadId: string) => void | Promise<unknown>
@@ -23,6 +25,7 @@ export function ConversationList({
   conversations,
   selectedId,
   pending,
+  runningThreadIds = [],
   now,
   onSelect,
   onRename,
@@ -71,9 +74,13 @@ export function ConversationList({
 
                 return (
                   <li key={conversation.id}>
-                    {isEditing ? (
-                      <form
-                        className="space-y-2 p-1"
+                    <div className="group flex items-center gap-1 rounded-md px-1">
+                      {runningThreadIds.includes(conversation.id) ? (
+                        <RunningIndicator />
+                      ) : null}
+                      {isEditing ? (
+                        <form
+                          className="min-w-0 flex-1 space-y-2 p-1"
                         onSubmit={event => {
                           event.preventDefault()
                           void submitRename(conversation.id)
@@ -106,7 +113,7 @@ export function ConversationList({
                         </div>
                       </form>
                     ) : (
-                      <div className="group flex items-center gap-1 rounded-md px-1">
+                      <>
                         <button
                           type="button"
                           aria-label={`打开 ${conversation.title}`}
@@ -158,8 +165,9 @@ export function ConversationList({
                             <Trash2 aria-hidden="true" className="size-3.5" />
                           </button>
                         </span>
-                      </div>
-                    )}
+                        </>
+                      )}
+                    </div>
                   </li>
                 )
               })}

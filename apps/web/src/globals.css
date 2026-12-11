@@ -52,6 +52,18 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --animate-running-breathe: running-breathe 1.25s ease-in-out infinite;
+  @keyframes running-breathe {
+    0%,
+    100% {
+      transform: scaleY(0.55);
+      opacity: 0.55;
+    }
+    50% {
+      transform: scaleY(1);
+      opacity: 1;
+    }
+  }
   @keyframes collapsible-down {
     from {
       height: 0;

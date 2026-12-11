@@ -32,6 +32,7 @@ function renderConversationList(
     pending?: boolean
     items?: Conversation[]
     selectedId?: string | null
+    runningThreadIds?: string[]
     onRename?: Mock<
       (threadId: string, title: string) => boolean | Promise<boolean>
     >
@@ -52,6 +53,7 @@ function renderConversationList(
         options.selectedId === undefined ? 'thread-a' : options.selectedId
       }
       pending={options.pending ?? false}
+      runningThreadIds={options.runningThreadIds ?? []}
       now={NOW}
       {...handlers}
     />,
@@ -180,6 +182,38 @@ describe('ConversationList', () => {
 
     expect(onRename).toHaveBeenCalledWith('thread-a', 'Renamed conversation')
     expect(screen.getByRole('textbox', { name: '会话标题' })).toBeInTheDocument()
+  })
+
+  it('shows the running icon to the left of a background conversation title', () => {
+    renderConversationList({ runningThreadIds: ['thread-b'] })
+
+    const button = screen.getByRole('button', { name: '打开 Conversation B' })
+    const icon = screen.getByRole('img', { name: '运行中' })
+    expect(icon.nextElementSibling).toBe(button)
+    expect(button).toHaveAccessibleName('打开 Conversation B')
+    expect(
+      screen.queryByRole('img', { name: '运行中' }),
+    ).toBeInTheDocument()
+  })
+
+  it('does not show the icon for an idle conversation', () => {
+    renderConversationList()
+    expect(screen.queryByRole('img', { name: '运行中' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the icon and editing actions separate', async () => {
+    const user = userEvent.setup()
+    renderConversationList({ runningThreadIds: ['thread-a'] })
+
+    await user.click(
+      screen.getByRole('button', { name: '重命名 Conversation A' }),
+    )
+
+    expect(screen.getByRole('img', { name: '运行中' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '会话标题' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '保存标题' }),
+    ).toBeInTheDocument()
   })
 
   it('keeps the conversation navigation scrollable', () => {

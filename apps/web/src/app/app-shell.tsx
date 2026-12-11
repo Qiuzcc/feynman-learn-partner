@@ -33,6 +33,7 @@ export function AppShell() {
     select,
     rename,
     remove,
+    runningThreadIds,
   } = useConversations()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const sidebarPanelRef = usePanelRef()
@@ -95,6 +96,7 @@ export function AppShell() {
               conversations={conversations}
               selectedId={loadedThreadId}
               pending={pending}
+              runningThreadIds={runningThreadIds}
               onSelect={select}
               onRename={rename}
               onDelete={remove}

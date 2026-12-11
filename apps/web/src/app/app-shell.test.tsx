@@ -715,6 +715,7 @@ describe('AppShell', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       '已有 3 个会话正在生成，请先停止其中一个会话后再发送。',
     )
+    expect(screen.getAllByRole('img', { name: '运行中' })).toHaveLength(3)
   })
 
   it('shows the selected conversation title and disclaimer in the chat header', async () => {
