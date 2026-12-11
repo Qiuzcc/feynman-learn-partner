@@ -180,15 +180,15 @@ git commit -m "refactor(web): move application source under src"
   - `components/workspace`：`ChatHeader/ChatHeaderProps`、`PanelToggle`、`WorkspaceSeparator`、`workspaceLayoutStorage`、`Placeholder/PlaceholderPageProps`。
   - `components/markdown`：`MarkdownEditor`（props 不变）。
 
-- [ ] **Step 1: 执行目录平移**
+- [x] **Step 1: 执行目录平移**
 
 按 Files 列表分组执行 `git mv`（先 `mkdir -p` 目标目录，含 `src/app`、`src/routes/settings`）。`src/components/app/`、`src/components/chat/`、`src/components/knowledge/`、`src/components/knowledge-doc/` 清空后目录不再保留。
 
-- [ ] **Step 2: 提取 lib/request.ts**
+- [x] **Step 2: 提取 lib/request.ts**
 
 从 `src/features/chat/api.ts` 中把 `request`、`ConversationApiError`、`MAX_ERROR_LENGTH` 及 fetch/错误处理逻辑原样移入 `src/lib/request.ts`；`api.ts` 改为 `import { request, ConversationApiError } from '@/lib/request'` 并 re-export 两者，保持外部导入不变。
 
-- [ ] **Step 3: 更新全部 import**
+- [x] **Step 3: 更新全部 import**
 
 逐一更新以下路径（可用 grep 全仓确认无遗漏）：
 
@@ -208,7 +208,7 @@ git commit -m "refactor(web): move application source under src"
 - `src/main.tsx`：`from './app'` 改为 `from './app/app'`；`src/app/app.test.tsx` 与 `app.tsx` 同目录，App import 保持 `from './app'` 不变。
 - `src/app/app.test.tsx` 的 `vi.mock('@/components/app/app-shell', ...)` 改为 `vi.mock('./app-shell', ...)`。
 
-- [ ] **Step 4: 验证**
+- [x] **Step 4: 验证**
 
 ```bash
 pnpm exec prettier --check "apps/web/src/**/*.{ts,tsx}" "apps/web/*.{ts,tsx,mjs,json}" "apps/web/index.html"
@@ -219,7 +219,7 @@ pnpm --filter web lint
 
 Expected: Prettier 0 差异；其余与 Task 1 结果一致，仅路径变化。
 
-- [ ] **Step 5: 确认边界**
+- [x] **Step 5: 确认边界**
 
 ```bash
 grep -rn "components/app\|components/chat\|components/knowledge\|components/assistant-ui" apps/web/src --include="*.ts" --include="*.tsx" | grep -v ".test."
@@ -227,7 +227,7 @@ grep -rn "components/app\|components/chat\|components/knowledge\|components/assi
 
 Expected: 除注释/历史说明外无生产 import 命中。
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/web
