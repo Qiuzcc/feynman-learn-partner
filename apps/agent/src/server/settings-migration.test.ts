@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { createClient, type Client } from '@libsql/client'
 import { LibSQLStore } from '@mastra/libsql'
 import { Memory } from '@mastra/memory'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { runSettingsMigration } from './settings-migration'
 import { SettingsRepository } from './settings-repository'
@@ -57,6 +57,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   await memory.settled()
   await storage.close()
   repository.close()
@@ -126,6 +127,49 @@ describe('settings import CLI', () => {
       rmSync(cliDirectory, { recursive: true, force: true })
     }
   })
+
+  it('exits nonzero without changing thread metadata when settings already exist', async () => {
+    const created = await repository.createModels({
+      providerId: 'existing',
+      providerName: 'Existing',
+      baseUrl: 'https://existing.example.com/v1',
+      apiKey: 'sk-existing',
+      models: [{ modelId: 'existing-model' }],
+    })
+    await repository.saveConversationDefaults({
+      modelEntryId: created.models[0]!.id,
+    })
+    const historicalBefore = await memory.getThreadById({
+      threadId: 'historical-thread',
+    })
+    const snapshottedBefore = await memory.getThreadById({
+      threadId: 'snapshotted-thread',
+    })
+    const cliDirectory = mkdtempSync(join(tmpdir(), 'settings-import-cli-'))
+    writeFileSync(
+      join(cliDirectory, '.env'),
+      [
+        `MASTRA_STORAGE_URL=${url}`,
+        `OPENAI_API_KEY=${env.OPENAI_API_KEY}`,
+        `MODEL_ID=${env.MODEL_ID}`,
+      ].join('\n'),
+    )
+
+    try {
+      const result = runCli(cliDirectory)
+
+      expect(result.status).not.toBe(0)
+      expect(result.stderr).toContain('Settings migration failed')
+      expect(
+        await memory.getThreadById({ threadId: 'historical-thread' }),
+      ).toEqual(historicalBefore)
+      expect(
+        await memory.getThreadById({ threadId: 'snapshotted-thread' }),
+      ).toEqual(snapshottedBefore)
+    } finally {
+      rmSync(cliDirectory, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('runSettingsMigration', () => {
@@ -173,7 +217,7 @@ describe('runSettingsMigration', () => {
     expect(webSearchKey).toBe(env.DEEPSEEK_API_KEY)
   })
 
-  it('refuses to overwrite non-empty settings', async () => {
+  it('refuses immediately without changing thread metadata when settings are non-empty', async () => {
     const created = await repository.createModels({
       providerId: 'existing',
       providerName: 'Existing',
@@ -187,11 +231,87 @@ describe('runSettingsMigration', () => {
       contextUsageLimit: 400_000,
     })
     const snapshot = await repository.getSnapshot()
+    const historicalBefore = await memory.getThreadById({
+      threadId: 'historical-thread',
+    })
+    const snapshottedBefore = await memory.getThreadById({
+      threadId: 'snapshotted-thread',
+    })
 
-    const result = await runSettingsMigration({ repository, memory, env })
+    await expect(
+      runSettingsMigration({ repository, memory, env }),
+    ).rejects.toThrow(/already configured/i)
 
-    expect(result).toEqual({ imported: false, backfilledThreads: 1 })
     expect(await repository.getSnapshot()).toEqual(snapshot)
+    expect(
+      await memory.getThreadById({ threadId: 'historical-thread' }),
+    ).toEqual(historicalBefore)
+    expect(
+      await memory.getThreadById({ threadId: 'snapshotted-thread' }),
+    ).toEqual(snapshottedBefore)
+  })
+
+  it('leaves settings empty and can retry after thread backfill fails', async () => {
+    await memory.createThread({
+      threadId: 'second-historical-thread',
+      resourceId: 'resource-a',
+      metadata: { existing: 'second' },
+    })
+    const updateThread = memory.updateThread.bind(memory)
+    let updates = 0
+    vi.spyOn(memory, 'updateThread').mockImplementation(async input => {
+      updates += 1
+      if (updates === 2) throw new Error('forced backfill failure')
+      return updateThread(input)
+    })
+
+    await expect(
+      runSettingsMigration({ repository, memory, env }),
+    ).rejects.toThrow(/forced backfill failure/i)
+
+    expect(await repository.isEmpty()).toBe(true)
+    const threadIds = ['historical-thread', 'second-historical-thread']
+    const metadata = await Promise.all(
+      threadIds.map(async threadId =>
+        (await memory.getThreadById({ threadId }))?.metadata,
+      ),
+    )
+    expect(metadata.filter(item => item?.runtimeConfig != null)).toHaveLength(1)
+    expect(metadata.filter(item => item?.runtimeConfig == null)).toHaveLength(1)
+
+    await expect(
+      runSettingsMigration({ repository, memory, env }),
+    ).resolves.toEqual({ imported: true, backfilledThreads: 1 })
+    expect(await repository.isEmpty()).toBe(false)
+  })
+
+  it('rolls back a failed initial import and can retry safely', async () => {
+    await repository.getSnapshot()
+    await client.execute(`
+      CREATE TRIGGER reject_initial_defaults
+      BEFORE UPDATE OF default_model_id ON app_settings
+      WHEN NEW.default_model_id IS NOT NULL
+      BEGIN SELECT RAISE(ABORT, 'forced initial import failure'); END
+    `)
+
+    await expect(
+      runSettingsMigration({ repository, memory, env }),
+    ).rejects.toThrow(/forced initial import failure/i)
+
+    expect(await repository.isEmpty()).toBe(true)
+    expect((await repository.getSnapshot()).models).toEqual([])
+    expect((await repository.getSnapshot()).connections).toEqual([])
+    expect(
+      (await memory.getThreadById({ threadId: 'historical-thread' }))
+        ?.metadata?.runtimeConfig,
+    ).toBeDefined()
+
+    await client.execute('DROP TRIGGER reject_initial_defaults')
+
+    await expect(
+      runSettingsMigration({ repository, memory, env }),
+    ).resolves.toEqual({ imported: true, backfilledThreads: 0 })
+    expect(await repository.isEmpty()).toBe(false)
   })
 
   it('backfills historical threads with the imported default runtime config', async () => {

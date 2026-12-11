@@ -37,6 +37,21 @@ export type CreateModelsInput = {
   models: CreateModelInput[]
 }
 
+export type InitialSettingsImportInput = {
+  connectionId: string
+  modelEntryId: string
+  providerId: string
+  providerName: string
+  baseUrl: string
+  apiKey: string
+  modelId: string
+  conversationDefaults: {
+    reasoningLevel?: ReasoningLevel
+    contextUsageLimit?: number | null
+  }
+  webSearchApiKey?: string
+}
+
 export type UpdateModelInput = {
   displayName?: string
   contextWindow?: number | null
@@ -272,6 +287,86 @@ export class SettingsRepository {
     `)
     const row = result.rows[0]
     return !row?.has_connections && !row?.has_models && !row?.has_web_search
+  }
+
+  async importInitialSettings(
+    input: InitialSettingsImportInput,
+  ): Promise<SettingsSnapshot> {
+    const contextUsageLimit =
+      input.conversationDefaults.contextUsageLimit === undefined
+        ? DEFAULT_CONTEXT_LIMIT
+        : input.conversationDefaults.contextUsageLimit
+    if (
+      contextUsageLimit !== null &&
+      !CONTEXT_LIMIT_TIERS.some(tier => tier === contextUsageLimit)
+    ) {
+      throw new Error('Unsupported context usage limit')
+    }
+    const reasoningLevel =
+      input.conversationDefaults.reasoningLevel ?? 'standard'
+    if (!REASONING_LEVELS.has(reasoningLevel)) {
+      throw new Error('Invalid reasoning level')
+    }
+    if (input.webSearchApiKey !== undefined && !input.webSearchApiKey.trim()) {
+      throw new Error('Web search API key is required')
+    }
+
+    const transaction = await this.beginTransaction()
+    try {
+      const existing = await transaction.execute(`
+        SELECT
+          EXISTS (SELECT 1 FROM model_connections) AS has_connections,
+          EXISTS (SELECT 1 FROM model_entries) AS has_models,
+          EXISTS (SELECT 1 FROM app_settings WHERE id = 1 AND web_search_api_key IS NOT NULL) AS has_web_search
+      `)
+      const row = existing.rows[0]
+      if (row?.has_connections || row?.has_models || row?.has_web_search) {
+        throw new Error('Settings are already configured')
+      }
+
+      await transaction.execute({
+        sql: `INSERT INTO model_connections
+          (id, provider_id, provider_name, base_url, api_key) VALUES (?, ?, ?, ?, ?)`,
+        args: [
+          input.connectionId,
+          input.providerId,
+          input.providerName,
+          input.baseUrl,
+          input.apiKey,
+        ],
+      })
+      await transaction.execute({
+        sql: `INSERT INTO model_entries
+          (id, connection_id, provider_id, provider_name, base_url, model_id,
+           display_name, context_window, reasoning_levels)
+          VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, '[]')`,
+        args: [
+          input.modelEntryId,
+          input.connectionId,
+          input.providerId,
+          input.providerName,
+          input.baseUrl,
+          input.modelId,
+        ],
+      })
+      await transaction.execute({
+        sql: `UPDATE app_settings SET default_model_id = ?, default_reasoning_level = ?,
+          context_usage_limit = ? WHERE id = 1`,
+        args: [input.modelEntryId, reasoningLevel, contextUsageLimit],
+      })
+      if (input.webSearchApiKey !== undefined) {
+        await transaction.execute({
+          sql: `UPDATE app_settings SET web_search_api_key = ?, web_search_status = 'untested',
+            web_search_last_tested_at = NULL, web_search_last_error = NULL WHERE id = 1`,
+          args: [input.webSearchApiKey],
+        })
+      }
+      await transaction.commit()
+    } catch (error) {
+      await transaction.rollback()
+      throw error
+    }
+    return this.getSnapshot()
   }
 
   async getConversationRuntimeConfig(): Promise<ConversationRuntimeConfig> {
