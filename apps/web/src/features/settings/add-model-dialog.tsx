@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -21,6 +21,7 @@ export type AddModelDialogProps = {
   onSaved: (settings: SettingsResponse) => void
   providerPresets?: ProviderPreset[]
   connections?: ModelConnectionSummary[]
+  models?: SettingsResponse['models']
 }
 
 type Mode = 'provider' | 'custom'
@@ -35,8 +36,12 @@ export function AddModelDialog({
   onSaved,
   providerPresets,
   connections = [],
+  models,
 }: AddModelDialogProps) {
   const [loadedPresets, setLoadedPresets] = useState<ProviderPreset[]>([])
+  const [loadedModels, setLoadedModels] = useState<SettingsResponse['models']>(
+    [],
+  )
   const [mode, setMode] = useState<Mode>('provider')
   const [providerId, setProviderId] = useState('')
   const [selectedModels, setSelectedModels] = useState<string[]>([])
@@ -52,10 +57,25 @@ export function AddModelDialog({
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const presets = providerPresets ?? loadedPresets
+  const existingModels = models ?? loadedModels
   const enabledPresets = useMemo(
     () => presets.filter(preset => preset.enabled),
     [presets],
   )
+
+  const loadPresets = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const settings = await getSettings()
+      setLoadedPresets(settings.providerPresets)
+      setLoadedModels(settings.models)
+    } catch (reason) {
+      setLoadError(reason instanceof Error ? reason.message : '加载供应商失败')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -70,28 +90,25 @@ export function AddModelDialog({
     setShowKey(false)
     setError(null)
     setLoadError(null)
-    if (providerPresets) return
-    let active = true
-    setLoading(true)
-    getSettings()
-      .then(settings => {
-        if (active) setLoadedPresets(settings.providerPresets)
-      })
-      .catch(reason => {
-        if (active)
-          setLoadError(
-            reason instanceof Error ? reason.message : '加载供应商失败',
-          )
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [open, providerPresets])
+    if (!providerPresets) void loadPresets()
+    else setLoading(false)
+  }, [open, providerPresets, loadPresets])
 
   const provider = enabledPresets.find(preset => preset.id === providerId)
+  const existingModelIds = new Set(
+    provider
+      ? existingModels
+          .filter(
+            model =>
+              model.providerId === provider.id &&
+              model.baseUrl === provider.baseUrl,
+          )
+          .map(model => model.modelId)
+      : [],
+  )
+  const availableModelCount =
+    provider?.models.filter(model => !existingModelIds.has(model.id)).length ??
+    0
   useEffect(() => {
     if (!provider && enabledPresets[0]) setProviderId(enabledPresets[0].id)
   }, [provider, enabledPresets])
@@ -123,7 +140,7 @@ export function AddModelDialog({
     mode === 'provider'
       ? Boolean(
           provider &&
-          selectedModels.length > 0 &&
+          selectedModels.some(modelId => !existingModelIds.has(modelId)) &&
           (apiKey.trim() || hasStoredKey),
         )
       : Boolean(
@@ -165,7 +182,9 @@ export function AddModelDialog({
               providerName: provider.displayName,
               baseUrl: provider.baseUrl,
               apiKey: apiKey.trim() || undefined,
-              models: selectedModels.map(modelId => ({ modelId })),
+              models: selectedModels
+                .filter(modelId => !existingModelIds.has(modelId))
+                .map(modelId => ({ modelId })),
             }
           : {
               providerId: 'custom',
@@ -226,9 +245,17 @@ export function AddModelDialog({
         {loading ? (
           <p role="status">加载中…</p>
         ) : loadError ? (
-          <p role="alert" className="text-destructive">
-            {loadError}
-          </p>
+          <div role="alert" className="grid gap-3 text-sm text-destructive">
+            <p>{loadError}</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-fit"
+              onClick={() => void loadPresets()}
+            >
+              重试
+            </Button>
+          </div>
         ) : mode === 'provider' ? (
           <div className="grid gap-4">
             <label className="grid gap-1.5 text-sm font-medium">
@@ -250,6 +277,11 @@ export function AddModelDialog({
             {provider && (
               <fieldset className="grid gap-2" disabled={saving}>
                 <legend className="mb-1 text-sm font-medium">选择模型</legend>
+                {availableModelCount === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    该供应商下的模型均已添加
+                  </p>
+                )}
                 {provider.models.map(model => (
                   <label
                     key={model.id}
@@ -257,7 +289,11 @@ export function AddModelDialog({
                   >
                     <input
                       type="checkbox"
-                      checked={selectedModels.includes(model.id)}
+                      checked={
+                        !existingModelIds.has(model.id) &&
+                        selectedModels.includes(model.id)
+                      }
+                      disabled={existingModelIds.has(model.id)}
                       onChange={event =>
                         setSelectedModels(current =>
                           event.target.checked
@@ -267,6 +303,9 @@ export function AddModelDialog({
                       }
                     />
                     <span>{model.id}</span>
+                    {existingModelIds.has(model.id) && (
+                      <span className="text-muted-foreground">已添加</span>
+                    )}
                     <span className="ml-auto text-muted-foreground">
                       {formatContextWindow(model.contextWindow)}
                     </span>

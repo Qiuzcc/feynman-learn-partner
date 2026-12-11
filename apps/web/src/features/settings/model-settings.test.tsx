@@ -129,7 +129,7 @@ describe('ModelSettings', () => {
       await screen.findByRole('dialog', { name: '添加模型' }),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)
-    await user.click(screen.getAllByRole('checkbox')[0]!)
+    await user.click(screen.getAllByRole('checkbox')[1]!)
     await user.type(screen.getByLabelText('API Key'), 'new-key')
     await user.click(screen.getByRole('button', { name: '保存模型' }))
 
@@ -141,7 +141,7 @@ describe('ModelSettings', () => {
     expect(apiMocks.createModels).toHaveBeenCalledWith(
       expect.objectContaining({
         providerId: 'openai',
-        models: [{ modelId: 'gpt-5' }],
+        models: [{ modelId: 'gpt-5-mini' }],
         apiKey: 'new-key',
       }),
     )
@@ -159,7 +159,7 @@ describe('ModelSettings', () => {
       await screen.findByRole('dialog', { name: '添加模型' }),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)
-    await user.click(screen.getAllByRole('checkbox')[0]!)
+    await user.click(screen.getAllByRole('checkbox')[1]!)
     await user.type(screen.getByLabelText('API Key'), 'new-key')
     await user.click(screen.getByRole('button', { name: '保存模型' }))
 
@@ -171,22 +171,46 @@ describe('ModelSettings', () => {
     expect(apiMocks.getSettings).toHaveBeenCalledTimes(1)
   })
 
-  it('re-tests a row through save and removes a model after confirmation', async () => {
+  it('re-tests a row through an idempotent update without creating a model', async () => {
     const user = userEvent.setup()
+    apiMocks.updateModel.mockResolvedValue({
+      ...snapshot,
+      models: [{ ...snapshot.models[0]!, status: 'connected' }],
+    })
     render(<ModelSettings />)
     await screen.findByText('gpt-5')
 
     await user.click(screen.getByRole('button', { name: '测试连接 gpt-5' }))
     await waitFor(() =>
-      expect(apiMocks.createModels).toHaveBeenCalledWith(
-        expect.objectContaining({
-          providerId: 'openai',
-          providerName: 'OpenAI',
-          baseUrl: 'https://api.openai.com/v1',
-          models: [{ modelId: 'gpt-5' }],
-        }),
-      ),
+      expect(apiMocks.updateModel).toHaveBeenCalledWith('model-1', {
+        displayName: 'GPT-5',
+        contextWindow: 400000,
+        reasoningLevels: ['standard', 'deep'],
+      }),
     )
+    expect(apiMocks.createModels).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { label: 'zero', value: '0' },
+    { label: 'negative', value: '-1' },
+    { label: 'fractional', value: '1.5' },
+  ])('disables edit save for a $label context window', async ({ value }) => {
+    const user = userEvent.setup()
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
+    await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
+    const context = screen.getByLabelText('上下文窗口')
+    await user.clear(context)
+    await user.type(context, value)
+
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+  })
+
+  it('removes a model after confirmation', async () => {
+    const user = userEvent.setup()
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
 
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: '删除 gpt-5' }))

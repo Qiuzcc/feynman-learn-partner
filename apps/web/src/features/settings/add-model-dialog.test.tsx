@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AddModelDialog } from './add-model-dialog'
-import type { SettingsResponse } from './types'
+import type { ModelEntry, SettingsResponse } from './types'
 
 const apiMocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
@@ -55,10 +55,29 @@ beforeEach(() => {
   apiMocks.createModels.mockResolvedValue(snapshot)
 })
 
-function renderDialog() {
-  const props = { open: true, onClose: vi.fn(), onSaved: vi.fn() }
+function renderDialog(settings: Partial<SettingsResponse> = {}) {
+  const props = {
+    open: true,
+    onClose: vi.fn(),
+    onSaved: vi.fn(),
+    providerPresets: snapshot.providerPresets,
+    ...settings,
+  }
   const view = render(<AddModelDialog {...props} />)
   return { ...view, props }
+}
+
+function existingModel(modelId: string): ModelEntry {
+  return {
+    id: `model-${modelId}`,
+    connectionId: 'connection-1',
+    providerId: 'deepseek',
+    providerName: 'DeepSeek',
+    baseUrl: 'https://api.deepseek.com/v1',
+    modelId,
+    reasoningLevels: [],
+    status: 'connected' as const,
+  }
 }
 
 describe('AddModelDialog', () => {
@@ -94,6 +113,78 @@ describe('AddModelDialog', () => {
         ],
       }),
     )
+  })
+
+  it('disables all models and save when every preset model is already added', async () => {
+    const user = userEvent.setup()
+    renderDialog({
+      models: [
+        existingModel('deepseek-chat'),
+        existingModel('deepseek-reasoner'),
+      ],
+    })
+
+    const checkboxes = await screen.findAllByRole('checkbox')
+    expect(checkboxes).toHaveLength(2)
+    for (const checkbox of checkboxes) expect(checkbox).toBeDisabled()
+    expect(screen.getByRole('button', { name: '保存模型' })).toBeDisabled()
+    expect(screen.getByText('该供应商下的模型均已添加')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('API Key'), 'secret-key')
+    expect(screen.getByRole('button', { name: '保存模型' })).toBeDisabled()
+    expect(apiMocks.createModels).not.toHaveBeenCalled()
+  })
+
+  it('allows only available models when some preset models already exist', async () => {
+    const user = userEvent.setup()
+    renderDialog({ models: [existingModel('deepseek-chat')] })
+
+    expect(
+      await screen.findByRole('checkbox', { name: /deepseek-chat/ }),
+    ).toBeDisabled()
+    const available = screen.getByRole('checkbox', {
+      name: /deepseek-reasoner/,
+    })
+    expect(available).toBeEnabled()
+    await user.click(available)
+    await user.type(screen.getByLabelText('API Key'), 'secret-key')
+    await user.click(screen.getByRole('button', { name: '保存模型' }))
+
+    await waitFor(() =>
+      expect(apiMocks.createModels).toHaveBeenCalledWith(
+        expect.objectContaining({
+          models: [{ modelId: 'deepseek-reasoner' }],
+        }),
+      ),
+    )
+  })
+
+  it('filters models loaded with presets by the matching connection', async () => {
+    apiMocks.getSettings.mockResolvedValue({
+      ...snapshot,
+      models: [existingModel('deepseek-chat')],
+    })
+    render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />)
+
+    expect(
+      await screen.findByRole('checkbox', { name: /deepseek-chat/ }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('checkbox', { name: /deepseek-reasoner/ }),
+    ).toBeEnabled()
+  })
+
+  it('retries loading provider presets after a failure', async () => {
+    const user = userEvent.setup()
+    apiMocks.getSettings
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(snapshot)
+    render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('offline')
+    await user.click(screen.getByRole('button', { name: '重试' }))
+    expect(
+      await screen.findByRole('checkbox', { name: /deepseek-chat/ }),
+    ).toBeEnabled()
   })
 
   it('offers only context window in custom advanced configuration', async () => {

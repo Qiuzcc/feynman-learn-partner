@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { AddModelDialog } from './add-model-dialog'
-import { createModels, deleteModel, getSettings, updateModel } from './api'
+import { deleteModel, getSettings, updateModel } from './api'
 import type { ModelEntry, SettingsResponse } from './types'
 
 function formatContextWindow(value?: number) {
@@ -62,11 +62,10 @@ export function ModelSettings() {
 
   function testConnection(model: ModelEntry) {
     void runAction(model.id, () =>
-      createModels({
-        providerId: model.providerId,
-        providerName: model.providerName,
-        baseUrl: model.baseUrl,
-        models: [{ modelId: model.modelId }],
+      updateModel(model.id, {
+        displayName: model.displayName,
+        contextWindow: model.contextWindow,
+        reasoningLevels: model.reasoningLevels,
       }),
     )
   }
@@ -78,8 +77,12 @@ export function ModelSettings() {
     setActionError(null)
   }
 
+  const validEditContext =
+    !editContext ||
+    (Number.isInteger(Number(editContext)) && Number(editContext) > 0)
+
   async function saveEdit() {
-    if (!editing || busyId) return
+    if (!editing || busyId || !validEditContext) return
     setBusyId(editing.id)
     setActionError(null)
     try {
@@ -232,6 +235,7 @@ export function ModelSettings() {
         onSaved={() => void load()}
         providerPresets={settings?.providerPresets}
         connections={settings?.connections}
+        models={settings?.models}
       />
 
       <Dialog
@@ -285,9 +289,7 @@ export function ModelSettings() {
             </Button>
             <Button
               disabled={
-                !editName.trim() ||
-                Boolean(busyId) ||
-                Boolean(editContext && Number(editContext) <= 0)
+                !editName.trim() || Boolean(busyId) || !validEditContext
               }
               onClick={() => void saveEdit()}
             >
