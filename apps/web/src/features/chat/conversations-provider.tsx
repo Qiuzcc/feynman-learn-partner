@@ -25,6 +25,10 @@ import {
   type ConversationMessagesPage,
 } from '@/features/chat/api'
 import {
+  useChatRuntimeRegistry,
+  type ChatRuntimeRegistry,
+} from './chat-runtime-registry'
+import {
   getOrCreateResourceId,
   getSelectedThreadId,
   setSelectedThreadId,
@@ -32,7 +36,7 @@ import {
 
 export const DRAFT_THREAD_ID = 'new'
 
-export type ConversationsContextValue = {
+export type ConversationsContextValue = ChatRuntimeRegistry & {
   resourceId: string | null
   conversations: Conversation[]
   /** 消息已经就绪的会话；URL 表达"想看哪个"，这里表达"内容是哪个"。 */
@@ -47,6 +51,7 @@ export type ConversationsContextValue = {
   rename: (threadId: string, title: string) => Promise<boolean>
   remove: (threadId: string) => void
   registerRuntime: (runtime: AssistantRuntime | null) => void
+  markThreadDirty: (threadId: string) => void
   autoTitle: (threadId: string, messages: UIMessage[]) => Promise<void>
 }
 
@@ -125,6 +130,8 @@ export function ConversationsProvider({
 
   const runtimeRef = useRef<AssistantRuntime | null>(null)
   const runtimeUnsubscribeRef = useRef<() => void>(() => {})
+  const registry = useChatRuntimeRegistry()
+  const dirtyThreadIdsRef = useRef(new Set<string>())
   /** 上次加载后 runtime 有过活动（发消息/生成）；切回时需要静默重拉。 */
   const dirtyRef = useRef(false)
   const pendingRef = useRef(false)
@@ -518,8 +525,13 @@ export function ConversationsProvider({
     })
   }, [])
 
+  const markThreadDirty = useCallback((threadId: string) => {
+    dirtyThreadIdsRef.current.add(threadId)
+  }, [])
+
   const value = useMemo<ConversationsContextValue>(
     () => ({
+      ...registry,
       resourceId,
       conversations,
       loadedThreadId,
@@ -533,6 +545,7 @@ export function ConversationsProvider({
       rename,
       remove,
       registerRuntime,
+      markThreadDirty,
       autoTitle,
     }),
     [
@@ -543,9 +556,11 @@ export function ConversationsProvider({
       error,
       loadedThreadId,
       loading,
+      markThreadDirty,
       page,
       pending,
       registerRuntime,
+      registry,
       remove,
       rename,
       resourceId,
