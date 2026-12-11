@@ -1,8 +1,17 @@
 import { Hono } from 'hono'
 import { uiMessageChunkSchema } from 'ai'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
+import type { ConversationMemory } from '../server/conversation-service'
+import type { SettingsService } from '../server/settings-service'
 import { createChatRoute } from './chat-route'
+
+const singleton = vi.hoisted(() => ({ mastra: undefined as unknown }))
+vi.mock('./index', () => ({
+  get mastra() {
+    return singleton.mastra
+  },
+}))
 
 function sseFrames(body: string): unknown[] {
   return body
@@ -50,14 +59,29 @@ describe('chat route', () => {
       getEditor: () => undefined,
       getLogger: () => undefined,
     }
-    const route = createChatRoute()
+    singleton.mastra = mastra
+    const memory = {
+      getThreadById: async () => ({
+        id: 'thread-1',
+        resourceId: 'resource-1',
+        metadata: {
+          runtimeConfig: {
+            connectionId: 'connection-1',
+            providerId: 'custom',
+            providerName: 'Custom',
+            baseUrl: 'https://api.example.com/v1',
+            modelId: 'custom-model',
+          },
+        },
+      }),
+    } as unknown as ConversationMemory
+    const settings = {
+      getConnectionApiKey: async () => 'current-secret-key',
+    } as unknown as SettingsService
+    const route = createChatRoute(async () => memory, settings)
     if (!('handler' in route)) throw new Error('Expected a Hono route handler')
 
-    const app = new Hono<{ Variables: { mastra: typeof mastra } }>()
-    app.use('*', async (context, next) => {
-      context.set('mastra', mastra)
-      await next()
-    })
+    const app = new Hono()
     app.on(['POST'], route.path, route.handler as never)
 
     const response = await app.request('/chat/personalAssistant', {
@@ -71,6 +95,7 @@ describe('chat route', () => {
             parts: [{ type: 'text', text: 'Search DeepSeek' }],
           },
         ],
+        memory: { resource: 'resource-1', thread: 'thread-1' },
       }),
     })
     const frames = sseFrames(await response.text())
