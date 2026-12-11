@@ -92,12 +92,6 @@ export function ThreadSidebar({
           >
             <BookOpen aria-hidden="true" className="text-muted-foreground" />
             知识库
-            <span
-              aria-hidden="true"
-              className="text-muted-foreground ml-auto rounded-full border border-dashed px-1.5 py-0.5 text-[10px] leading-none"
-            >
-              占位
-            </span>
           </button>
         </div>
       </div>
