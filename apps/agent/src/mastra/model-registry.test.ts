@@ -122,6 +122,19 @@ describe('reasoning provider options', () => {
       }),
     ).toBeUndefined()
   })
+
+  it.each(['standard', 'deep'] as const)(
+    'omits reasoning options for custom models even with a historical %s level',
+    reasoningLevel => {
+      expect(
+        toReasoningProviderOptions({
+          ...RUNTIME_CONFIG,
+          providerId: 'custom',
+          reasoningLevel,
+        }),
+      ).toBeUndefined()
+    },
+  )
 })
 
 describe('memory options', () => {

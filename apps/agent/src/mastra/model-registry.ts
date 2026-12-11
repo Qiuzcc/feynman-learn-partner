@@ -42,6 +42,9 @@ export async function resolveRuntimeModel({
 export function toReasoningProviderOptions(
   config: ConversationRuntimeConfig,
 ): Record<string, unknown> | undefined {
+  if (config.providerId === 'custom') {
+    return undefined
+  }
   if (config.reasoningLevel === 'standard') {
     return { openaiCompatible: { reasoningEffort: 'medium' } }
   }
