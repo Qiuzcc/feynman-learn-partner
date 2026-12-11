@@ -61,7 +61,7 @@ export const mastra = new Mastra({
     cors: { origin: resolveCorsOrigins(process.env.CORS_ORIGINS) },
     apiRoutes: [
       createChatRoute(),
-      ...createConversationRoutes(getMemory),
+      ...createConversationRoutes(getMemory, () => settingsService),
       ...createContextRoutes(getMemory),
       ...createKnowledgeDocRoutes({
         getMemory,

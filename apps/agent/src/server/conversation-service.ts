@@ -3,6 +3,8 @@ import type { StorageThreadType } from '@mastra/core/memory'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import type { UIMessage } from 'ai'
 
+import type { ConversationRuntimeConfig } from './settings-types'
+
 const NEW_CONVERSATION_TITLE = '新会话'
 const MAX_TITLE_CHARACTERS = 80
 const AUTO_TITLE_CHARACTERS = 30
@@ -53,6 +55,19 @@ export type ConversationMemory = {
   }): Promise<{ messages: MastraDBMessage[]; hasMore: boolean }>
 }
 
+export type ConversationSettingsProvider = {
+  getConversationRuntimeConfig(): Promise<ConversationRuntimeConfig>
+}
+
+export class ConversationConfigurationError extends Error {
+  readonly status = 409
+
+  constructor() {
+    super('请先在设置页配置默认模型')
+    this.name = 'ConversationConfigurationError'
+  }
+}
+
 export class ConversationNotFoundError extends Error {
   readonly status = 404
 
@@ -82,7 +97,10 @@ function toDTO(thread: StorageThreadType): ConversationDTO {
 }
 
 export class ConversationService {
-  constructor(private readonly memory: ConversationMemory) {}
+  constructor(
+    private readonly memory: ConversationMemory,
+    private readonly settings: ConversationSettingsProvider,
+  ) {}
 
   async list(resourceId: string): Promise<ConversationDTO[]> {
     const { threads } = await this.memory.listThreads({
@@ -102,11 +120,12 @@ export class ConversationService {
   }
 
   async create(resourceId: string): Promise<ConversationDTO> {
+    const runtimeConfig = await this.settings.getConversationRuntimeConfig()
     const created = await this.memory.createThread({
       threadId: crypto.randomUUID(),
       resourceId,
       title: NEW_CONVERSATION_TITLE,
-      metadata: { titleSource: 'auto' },
+      metadata: { titleSource: 'auto', runtimeConfig },
     })
     return toDTO(created)
   }

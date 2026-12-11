@@ -61,6 +61,31 @@ describe('Mastra singleton', () => {
     expect(cors.origin).toEqual(['http://localhost:3000'])
   })
 
+  it('returns 409 when creating a conversation without a default model', async () => {
+    const module = await import('./index')
+    const server = module.mastra.getServer()
+    const route = server?.apiRoutes?.find(
+      route => route.path === '/conversations' && route.method === 'POST',
+    )
+    if (!route || !('handler' in route)) {
+      throw new Error('Expected the conversation POST handler')
+    }
+    const { Hono } = await import('hono')
+    const app = new Hono()
+    app.on(['POST'], route.path, route.handler)
+
+    const response = await app.request('/conversations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resourceId: 'resource-a' }),
+    })
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({
+      error: '请先在设置页配置默认模型',
+    })
+  })
+
   it('exports the knowledge document repository', async () => {
     const module = await import('./index')
     expect(module.knowledgeDocumentRepository).toBeDefined()

@@ -10,6 +10,17 @@ import { createAgentMemory } from '../mastra/memory'
 import { createOpenAICompatibleModel } from '../mastra/model'
 
 const directories: string[] = []
+const SETTINGS = {
+  getConversationRuntimeConfig: async () => ({
+    modelEntryId: 'model-a',
+    connectionId: 'connection-a',
+    providerId: 'openai',
+    providerName: 'OpenAI',
+    baseUrl: 'http://localhost:1/v1',
+    modelId: 'test-model',
+    contextUsageLimit: 200_000,
+  }),
+}
 
 afterEach(async () => {
   await Promise.all(
@@ -34,7 +45,7 @@ describe('ConversationService with real Mastra memory', () => {
         modelId: 'test-model',
       }),
     )
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     const created = await service.create('resource-a')
     await expect(service.list('resource-a')).resolves.toEqual([
@@ -49,7 +60,10 @@ describe('ConversationService with real Mastra memory', () => {
     expect(renamed.title).toBe('Manual title')
     expect(
       (await memory.getThreadById({ threadId: created.id }))?.metadata,
-    ).toEqual({ titleSource: 'manual' })
+    ).toEqual({
+      titleSource: 'manual',
+      runtimeConfig: await SETTINGS.getConversationRuntimeConfig(),
+    })
 
     await memory.saveMessages({
       messages: [
@@ -103,7 +117,7 @@ describe('ConversationService with real Mastra memory', () => {
         modelId: 'test-model',
       }),
     )
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     const created = await service.create('resource-a')
     await memory.saveMessages({

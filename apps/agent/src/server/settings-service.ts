@@ -11,8 +11,10 @@ import {
   type CreateModelsInput,
   type UpdateModelInput,
 } from './settings-repository'
+import { ConversationConfigurationError } from './conversation-service'
 import {
   CONTEXT_LIMIT_TIERS,
+  type ConversationRuntimeConfig,
   type ReasoningLevel,
   type SettingsResponse,
   type SettingsSnapshot,
@@ -220,6 +222,14 @@ export class SettingsService {
     return this.toResponse(
       await this.repository.saveConversationDefaults(input),
     )
+  }
+
+  async getConversationRuntimeConfig(): Promise<ConversationRuntimeConfig> {
+    const snapshot = await this.repository.getSnapshot()
+    if (!snapshot.conversationDefaults.modelEntryId) {
+      throw new ConversationConfigurationError()
+    }
+    return this.repository.getConversationRuntimeConfig()
   }
 
   getConnectionApiKey(connectionId: string): Promise<string | null> {
