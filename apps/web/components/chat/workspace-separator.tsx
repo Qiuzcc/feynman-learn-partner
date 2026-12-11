@@ -1,5 +1,3 @@
-'use client'
-
 import { Separator } from 'react-resizable-panels'
 
 /** 三栏之间的分隔条：1px 视觉线 + hover/focus 高亮，拖拽热区由库负责。 */

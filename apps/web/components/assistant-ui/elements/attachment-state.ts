@@ -1,5 +1,3 @@
-'use client'
-
 import { useAui, useAuiState } from '@assistant-ui/react'
 import { useAttachmentSrc } from '@/hooks/use-attachment-src'
 

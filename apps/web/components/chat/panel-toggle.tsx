@@ -1,5 +1,3 @@
-'use client'
-
 import { PanelLeft, PanelRight } from 'lucide-react'
 
 const LABELS = {

@@ -1,5 +1,3 @@
-'use client'
-
 import { Crepe } from '@milkdown/crepe'
 import { useEffect, useRef } from 'react'
 

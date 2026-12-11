@@ -1,5 +1,3 @@
-'use client'
-
 import { Settings } from 'lucide-react'
 
 import { Placeholder, type PlaceholderPageProps } from './placeholder'

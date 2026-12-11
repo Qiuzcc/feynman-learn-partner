@@ -1,5 +1,3 @@
-'use client'
-
 import { BookOpen, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'

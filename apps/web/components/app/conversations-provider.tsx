@@ -1,5 +1,3 @@
-'use client'
-
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
 import {

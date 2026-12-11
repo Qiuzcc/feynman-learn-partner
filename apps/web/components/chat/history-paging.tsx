@@ -1,5 +1,3 @@
-'use client'
-
 import { useAISDKChat } from '@assistant-ui/ai-sdk'
 import type { UIMessage } from 'ai'
 import {

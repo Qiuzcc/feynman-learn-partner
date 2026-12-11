@@ -1,5 +1,3 @@
-'use client'
-
 import { Search, Star, Trash2 } from 'lucide-react'
 
 import type {

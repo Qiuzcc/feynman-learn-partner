@@ -1,5 +1,3 @@
-'use client'
-
 import { Button } from '@/components/ui/button'
 import { useThemeCycle, type ThemePreference } from './use-theme-cycle'
 

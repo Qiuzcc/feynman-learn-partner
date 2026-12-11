@@ -1,5 +1,3 @@
-'use client'
-
 import { ArrowLeft } from 'lucide-react'
 
 import { MarkdownEditor } from '@/components/knowledge-doc/markdown-editor'
