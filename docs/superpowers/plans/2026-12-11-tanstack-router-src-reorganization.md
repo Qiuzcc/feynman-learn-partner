@@ -60,11 +60,11 @@
 **Interfaces:**
 - Produces: 无。
 
-- [ ] **Step 1: 核对设计文档状态**
+- [x] **Step 1: 核对设计文档状态**
 
 Read `docs/superpowers/specs/2026-12-11-tanstack-router-src-reorganization-design.md`，确认首行标题下状态为 `已确认`。
 
-- [ ] **Step 2: 提交设计文档与计划**
+- [x] **Step 2: 提交设计文档与计划**
 
 ```bash
 git add docs/superpowers/specs/2026-12-11-tanstack-router-src-reorganization-design.md docs/superpowers/plans/2026-12-11-tanstack-router-src-reorganization.md
@@ -92,7 +92,7 @@ Expected: `git status --short` 干净。
 - Consumes: 无。
 - Produces: `@` 别名在 TypeScript、Vite、Vitest 中均指向 `apps/web/src`；入口为 `/src/main.tsx`；测试 setup 为 `src/test/setup.ts`。目录相对导入保持不变，因此 Task 1 不需要改任何源码 import。
 
-- [ ] **Step 1: 平移文件**
+- [x] **Step 1: 平移文件**
 
 ```bash
 cd apps/web
@@ -107,7 +107,7 @@ git mv lib src/lib
 git mv hooks src/hooks
 ```
 
-- [ ] **Step 2: 更新入口与配置**
+- [x] **Step 2: 更新入口与配置**
 
 - `index.html`：`<script type="module" src="/main.tsx">` 改为 `/src/main.tsx`；主题注释中 `components/theme/theme-provider.tsx` 改为 `src/components/theme/theme-provider.tsx`。
 - `tsconfig.json`：`"paths": { "@/*": ["./src/*"] }`。
@@ -115,7 +115,7 @@ git mv hooks src/hooks
 - `vitest.config.ts`：alias `'@'` 指向 `./src`；`setupFiles` 改为 `['./src/test/setup.ts']`；同步两处 alias 的注释。
 - `components.json`：`"css": "src/globals.css"`。
 
-- [ ] **Step 3: 验证**
+- [x] **Step 3: 验证**
 
 ```bash
 pnpm exec prettier --check "apps/web/src/**/*.{ts,tsx}" "apps/web/*.{ts,tsx,mjs,json}" "apps/web/index.html"
@@ -126,7 +126,7 @@ pnpm --filter web lint
 
 Expected: Prettier 对本次触碰文件 0 差异；test 全绿、typecheck 0 错误、lint 0 errors / 存量 warning 不变。
 
-- [ ] **Step 4: 检查残留**
+- [x] **Step 4: 检查残留**
 
 ```bash
 git status --short
@@ -134,7 +134,7 @@ git status --short
 
 Expected: 只有 Step 1/2 涉及的 rename 与配置修改，不存在新建的 `apps/web` 根级 `*.tsx`（根配置除外）。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/web

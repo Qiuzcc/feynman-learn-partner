@@ -79,7 +79,9 @@ export function MarkdownEditor({
     // The create effect owns the initial readonly update. Later changes are
     // safe to apply once creation has completed.
     if (crepeRef.current && readyRef.current) {
-      void Promise.resolve(crepeRef.current.setReadonly(readOnly)).catch(() => {})
+      void Promise.resolve(crepeRef.current.setReadonly(readOnly)).catch(
+        () => {},
+      )
     }
   }, [readOnly])
 

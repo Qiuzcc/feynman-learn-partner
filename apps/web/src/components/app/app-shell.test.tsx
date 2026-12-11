@@ -268,8 +268,12 @@ beforeEach(() => {
   for (const mock of Object.values(knowledgeMocks)) mock.mockReset()
   knowledgeMocks.listKnowledgeDocuments.mockResolvedValue([])
   knowledgeMocks.visitKnowledgeDocument.mockResolvedValue({
-    id: 'doc-1', title: '项目说明', content: '# 项目说明', favorite: false,
-    createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+    id: 'doc-1',
+    title: '项目说明',
+    content: '# 项目说明',
+    favorite: false,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
     lastAccessedAt: '2026-01-02T00:00:00.000Z',
   })
 })
@@ -793,33 +797,54 @@ describe('AppShell routing', () => {
     expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
-    expect(screen.getByRole('searchbox', { name: '搜索文档' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('searchbox', { name: '搜索文档' }),
+    ).toBeInTheDocument()
     expect(screen.queryByText('占位 · 后续实现')).not.toBeInTheDocument()
-    expect(knowledgeMocks.listKnowledgeDocuments).toHaveBeenCalledWith(expect.any(String), {
-      tab: 'recent', query: '', sort: 'recent',
-    })
+    expect(knowledgeMocks.listKnowledgeDocuments).toHaveBeenCalledWith(
+      expect.any(String),
+      {
+        tab: 'recent',
+        query: '',
+        sort: 'recent',
+      },
+    )
   })
 
   it('opens the document editor from the knowledge list', async () => {
     const user = userEvent.setup()
-    knowledgeMocks.listKnowledgeDocuments.mockResolvedValue([{
-      id: 'doc-1', title: '项目说明', favorite: false,
-      createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
-      lastAccessedAt: '2026-01-02T00:00:00.000Z',
-    }])
+    knowledgeMocks.listKnowledgeDocuments.mockResolvedValue([
+      {
+        id: 'doc-1',
+        title: '项目说明',
+        favorite: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        lastAccessedAt: '2026-01-02T00:00:00.000Z',
+      },
+    ])
     renderShell('/knowledge')
 
-    await user.click(await screen.findByRole('button', { name: '打开 项目说明' }))
+    await user.click(
+      await screen.findByRole('button', { name: '打开 项目说明' }),
+    )
 
-    expect(await screen.findByRole('button', { name: '编辑' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: '编辑' }),
+    ).toBeInTheDocument()
     expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge/doc-1')
   })
 
   it('renders the document editor at a direct knowledge document url', async () => {
     renderShell('/knowledge/doc-1')
 
-    expect(await screen.findByRole('button', { name: '编辑' })).toBeInTheDocument()
-    expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith(expect.any(String), 'doc-1')
+    expect(
+      await screen.findByRole('button', { name: '编辑' }),
+    ).toBeInTheDocument()
+    expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
+      expect.any(String),
+      'doc-1',
+    )
     expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge/doc-1')
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /会话栏/ })).toBeInTheDocument()

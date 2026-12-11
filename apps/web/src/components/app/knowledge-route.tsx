@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useNavigate } from 'react-router'
 
 import { ChatHeader } from '@/components/chat/chat-header'
@@ -31,7 +37,8 @@ export function KnowledgeRoute({
   const { resourceId } = useConversations()
   const navigate = useNavigate()
   const [tab, setTab] = useState<KnowledgeDocumentListOptions['tab']>('recent')
-  const [sort, setSort] = useState<KnowledgeDocumentListOptions['sort']>('recent')
+  const [sort, setSort] =
+    useState<KnowledgeDocumentListOptions['sort']>('recent')
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [documents, setDocuments] = useState<KnowledgeDocumentSummary[]>([])
@@ -39,10 +46,13 @@ export function KnowledgeRoute({
   const requestKey = JSON.stringify([resourceId, tab, debouncedQuery, sort])
   const loading = loadedKey !== requestKey
   const [error, setError] = useState<string | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<KnowledgeDocumentSummary | null>(null)
+  const [deleteTarget, setDeleteTarget] =
+    useState<KnowledgeDocumentSummary | null>(null)
   const [reloadVersion, setReloadVersion] = useState(0)
   const currentRequestKey = useRef(requestKey)
-  const [pendingDocumentIds, setPendingDocumentIds] = useState<Set<string>>(() => new Set())
+  const [pendingDocumentIds, setPendingDocumentIds] = useState<Set<string>>(
+    () => new Set(),
+  )
   const pendingRef = useRef(new Set<string>())
 
   useLayoutEffect(() => {
@@ -114,7 +124,8 @@ export function KnowledgeRoute({
           setReloadVersion(version => version + 1)
         })
         .catch(cause => {
-          if (currentRequestKey.current === requestKey) setError(errorMessage(cause))
+          if (currentRequestKey.current === requestKey)
+            setError(errorMessage(cause))
         })
         .finally(() => finishMutation(document.id))
     },
@@ -134,7 +145,8 @@ export function KnowledgeRoute({
         setReloadVersion(version => version + 1)
       })
       .catch(cause => {
-        if (currentRequestKey.current === requestKey) setError(errorMessage(cause))
+        if (currentRequestKey.current === requestKey)
+          setError(errorMessage(cause))
       })
       .finally(() => finishMutation(id))
   }, [beginMutation, deleteTarget, finishMutation, requestKey, resourceId])
@@ -167,7 +179,9 @@ export function KnowledgeRoute({
           onToggleFavorite={handleToggleFavorite}
           onDelete={setDeleteTarget}
           pendingDocumentIds={pendingDocumentIds}
-          onOpen={document => navigate(`/knowledge/${encodeURIComponent(document.id)}`)}
+          onOpen={document =>
+            navigate(`/knowledge/${encodeURIComponent(document.id)}`)
+          }
         />
       </main>
       <ConfirmDialog

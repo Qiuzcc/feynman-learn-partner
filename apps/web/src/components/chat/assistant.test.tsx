@@ -177,9 +177,7 @@ describe('Assistant', () => {
       makeKnowledgeDocRun({ anchorMessageId: 'message-missing' }),
     ])
 
-    await waitFor(() =>
-      expect(kdMocks.listKnowledgeDocRuns).toHaveBeenCalled(),
-    )
+    await waitFor(() => expect(kdMocks.listKnowledgeDocRuns).toHaveBeenCalled())
     expect(screen.queryByText('知识文档')).not.toBeInTheDocument()
   })
 

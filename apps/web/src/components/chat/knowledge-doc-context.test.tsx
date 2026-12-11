@@ -237,9 +237,8 @@ describe('KnowledgeDocProvider', () => {
   })
 
   it('exposes an optional hook for standalone rendering', async () => {
-    const { useOptionalKnowledgeDocContext } = await import(
-      './knowledge-doc-context'
-    )
+    const { useOptionalKnowledgeDocContext } =
+      await import('./knowledge-doc-context')
     const Probe = () => {
       const value = useOptionalKnowledgeDocContext()
       return <span>{value === null ? 'no-provider' : 'provider'}</span>

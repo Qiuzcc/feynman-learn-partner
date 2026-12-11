@@ -78,7 +78,9 @@ export function DocumentList({
           aria-label="排序方式"
           value={sort}
           onChange={event =>
-            onSortChange(event.target.value as KnowledgeDocumentListOptions['sort'])
+            onSortChange(
+              event.target.value as KnowledgeDocumentListOptions['sort'],
+            )
           }
           className="rounded-md border bg-transparent px-2 py-2 text-sm"
         >
@@ -92,12 +94,17 @@ export function DocumentList({
 
       <div className="min-h-0 flex-1 overflow-auto p-4">
         {error ? (
-          <div role="alert" className="bg-destructive/10 text-destructive rounded-md border p-3 text-sm">
+          <div
+            role="alert"
+            className="bg-destructive/10 text-destructive rounded-md border p-3 text-sm"
+          >
             {error}
           </div>
         ) : null}
         {loading ? (
-          <p role="status" className="text-muted-foreground text-sm">正在加载文档</p>
+          <p role="status" className="text-muted-foreground text-sm">
+            正在加载文档
+          </p>
         ) : null}
         {!loading && !error && documents.length === 0 ? (
           <p className="text-muted-foreground text-sm">
@@ -108,9 +115,15 @@ export function DocumentList({
           <table className="w-full table-fixed text-left text-sm">
             <thead>
               <tr className="border-b">
-                <th scope="col" className="px-2 py-2 font-medium">标题</th>
-                <th scope="col" className="w-32 px-2 py-2 font-medium">创建时间</th>
-                <th scope="col" className="w-32 px-2 py-2 font-medium">最近访问</th>
+                <th scope="col" className="px-2 py-2 font-medium">
+                  标题
+                </th>
+                <th scope="col" className="w-32 px-2 py-2 font-medium">
+                  创建时间
+                </th>
+                <th scope="col" className="w-32 px-2 py-2 font-medium">
+                  最近访问
+                </th>
                 <th scope="col" className="w-20 px-2 py-2">
                   <span className="sr-only">操作</span>
                 </th>
@@ -123,7 +136,10 @@ export function DocumentList({
                   className="hover:bg-muted/50 border-b"
                   onClick={event => event.stopPropagation()}
                 >
-                  <td className="truncate px-2 py-3 font-medium" title={document.title}>
+                  <td
+                    className="truncate px-2 py-3 font-medium"
+                    title={document.title}
+                  >
                     {onOpen ? (
                       <button
                         type="button"
@@ -133,7 +149,9 @@ export function DocumentList({
                       >
                         {document.title}
                       </button>
-                    ) : document.title}
+                    ) : (
+                      document.title
+                    )}
                   </td>
                   <td className="text-muted-foreground px-2 py-3">
                     {formatDate(document.createdAt)}
@@ -145,7 +163,11 @@ export function DocumentList({
                     <div className="flex justify-end gap-1">
                       <button
                         type="button"
-                        aria-label={document.favorite ? `取消收藏 ${document.title}` : `收藏 ${document.title}`}
+                        aria-label={
+                          document.favorite
+                            ? `取消收藏 ${document.title}`
+                            : `收藏 ${document.title}`
+                        }
                         title={document.favorite ? '取消收藏' : '收藏'}
                         disabled={pendingDocumentIds?.has(document.id)}
                         className="text-muted-foreground hover:text-foreground rounded-md p-1.5 disabled:opacity-50"

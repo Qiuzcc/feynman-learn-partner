@@ -38,7 +38,10 @@ export function DocumentEditor({
   onSaveAndReturn,
 }: DocumentEditorProps) {
   return (
-    <section className="flex h-full min-w-0 flex-col" aria-label="知识库文档编辑器">
+    <section
+      className="flex h-full min-w-0 flex-col"
+      aria-label="知识库文档编辑器"
+    >
       <div className="flex items-center justify-between border-b p-2">
         <button
           type="button"
@@ -61,7 +64,10 @@ export function DocumentEditor({
         </button>
       </div>
       {error && !confirmOpen ? (
-        <div role="alert" className="bg-destructive/10 text-destructive m-3 rounded-md border p-3 text-sm">
+        <div
+          role="alert"
+          className="bg-destructive/10 text-destructive m-3 rounded-md border p-3 text-sm"
+        >
           {error}
         </div>
       ) : null}

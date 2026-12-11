@@ -23,8 +23,16 @@ vi.mock('@milkdown/crepe', () => ({
     }
     async create() {}
     async destroy() {}
-    on(fn: (api: { markdownUpdated: (cb: (ctx: unknown, markdown: string) => void) => void }) => void) {
-      fn({ markdownUpdated: cb => { this.change = markdown => cb(null, markdown) } })
+    on(
+      fn: (api: {
+        markdownUpdated: (cb: (ctx: unknown, markdown: string) => void) => void
+      }) => void,
+    ) {
+      fn({
+        markdownUpdated: cb => {
+          this.change = markdown => cb(null, markdown)
+        },
+      })
     }
   },
 }))
@@ -80,16 +88,22 @@ function Harness({
     onEdit: () => setIsEditing(true),
     onChange: setDraft,
     onUpdate: () => void save(draft, false),
-    onBack: () => dirty && isEditing ? setConfirmOpen(true) : back(),
+    onBack: () => (dirty && isEditing ? setConfirmOpen(true) : back()),
     onContinueEditing: () => setConfirmOpen(false),
-    onDiscard: () => { setDraft(document.content); setConfirmOpen(false); back() },
+    onDiscard: () => {
+      setDraft(document.content)
+      setConfirmOpen(false)
+      back()
+    },
     onSaveAndReturn: () => void save(draft, true),
   }
   return <DocumentEditor {...props} />
 }
 
 function change(markdown: string) {
-  act(() => { crepeState.instances.at(-1)?.change?.(markdown) })
+  act(() => {
+    crepeState.instances.at(-1)?.change?.(markdown)
+  })
 }
 
 beforeEach(() => {
@@ -100,7 +114,9 @@ describe('DocumentEditor', () => {
   it('starts readonly with an edit action', async () => {
     render(<Harness />)
     expect(screen.getByRole('button', { name: '编辑' })).toBeEnabled()
-    expect(screen.queryByRole('button', { name: '更新' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '更新' }),
+    ).not.toBeInTheDocument()
     await act(async () => {})
     expect(crepeState.instances.at(-1)?.setReadonly).toHaveBeenCalledWith(true)
   })
@@ -116,7 +132,9 @@ describe('DocumentEditor', () => {
     change(document.content)
     expect(update).toBeDisabled()
     await act(async () => {})
-    expect(crepeState.instances.at(-1)?.setReadonly).toHaveBeenLastCalledWith(false)
+    expect(crepeState.instances.at(-1)?.setReadonly).toHaveBeenLastCalledWith(
+      false,
+    )
   })
 
   it('patches the changed draft and returns to readonly', async () => {
@@ -127,7 +145,9 @@ describe('DocumentEditor', () => {
     change('# 新标题')
     await user.click(screen.getByRole('button', { name: '更新' }))
     expect(update).toHaveBeenCalledWith('# 新标题')
-    expect(await screen.findByRole('button', { name: '编辑' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: '编辑' }),
+    ).toBeInTheDocument()
   })
 
   it('continues editing without losing the draft', async () => {
@@ -168,13 +188,20 @@ describe('DocumentEditor', () => {
     await user.click(screen.getByRole('button', { name: '保存并返回' }))
     expect(update).toHaveBeenCalledWith('# 保存后返回')
     expect(back).toHaveBeenCalledTimes(1)
-    expect(update.mock.invocationCallOrder[0]).toBeLessThan(back.mock.invocationCallOrder[0]!)
+    expect(update.mock.invocationCallOrder[0]).toBeLessThan(
+      back.mock.invocationCallOrder[0]!,
+    )
   })
 
   it('shows update errors and stays on the page', async () => {
     const user = userEvent.setup()
     const back = vi.fn()
-    render(<Harness update={vi.fn().mockRejectedValue(new Error('保存失败'))} back={back} />)
+    render(
+      <Harness
+        update={vi.fn().mockRejectedValue(new Error('保存失败'))}
+        back={back}
+      />,
+    )
     await user.click(screen.getByRole('button', { name: '编辑' }))
     change('# 未保存')
     await user.click(screen.getByRole('button', { name: '更新' }))
@@ -186,7 +213,12 @@ describe('DocumentEditor', () => {
   it('stays in the editor with an error when save-and-return fails', async () => {
     const user = userEvent.setup()
     const back = vi.fn()
-    render(<Harness update={vi.fn().mockRejectedValue(new Error('保存失败'))} back={back} />)
+    render(
+      <Harness
+        update={vi.fn().mockRejectedValue(new Error('保存失败'))}
+        back={back}
+      />,
+    )
     await user.click(screen.getByRole('button', { name: '编辑' }))
     change('# 未保存')
     await user.click(screen.getByRole('button', { name: '返回' }))

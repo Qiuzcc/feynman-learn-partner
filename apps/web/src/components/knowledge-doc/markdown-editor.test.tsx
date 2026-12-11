@@ -50,7 +50,10 @@ vi.mock('@milkdown/crepe', () => ({
     async create() {
       this.created += 1
       await Promise.resolve()
-      const state = this as unknown as { createGate?: Promise<void>; createError?: Error }
+      const state = this as unknown as {
+        createGate?: Promise<void>
+        createError?: Error
+      }
       if (state.createGate) await state.createGate
       if (state.createError) throw state.createError
     }
@@ -102,25 +105,19 @@ describe('MarkdownEditor', () => {
   })
 
   it('disables Toolbar in minimal mode', () => {
-    render(
-      <MarkdownEditor defaultValue="" onChange={() => {}} minimal />,
-    )
+    render(<MarkdownEditor defaultValue="" onChange={() => {}} minimal />)
 
     expect(latest().config.features?.Toolbar).toBe(false)
   })
 
   it('disables BlockEdit in minimal mode', () => {
-    render(
-      <MarkdownEditor defaultValue="" onChange={() => {}} minimal />,
-    )
+    render(<MarkdownEditor defaultValue="" onChange={() => {}} minimal />)
 
     expect(latest().config.features?.BlockEdit).toBe(false)
   })
 
   it('sets read-only mode after creating Crepe', async () => {
-    render(
-      <MarkdownEditor defaultValue="" onChange={() => {}} readOnly />,
-    )
+    render(<MarkdownEditor defaultValue="" onChange={() => {}} readOnly />)
 
     await waitFor(() => {
       expect(latest().setReadonly).toHaveBeenCalledExactlyOnceWith(true)
@@ -134,22 +131,26 @@ describe('MarkdownEditor', () => {
     )
     const instance = latest()
 
-    rerender(
-      <MarkdownEditor defaultValue="" onChange={() => {}} readOnly />,
+    rerender(<MarkdownEditor defaultValue="" onChange={() => {}} readOnly />)
+    await waitFor(() =>
+      expect(instance.setReadonly).toHaveBeenLastCalledWith(true),
     )
-    await waitFor(() => expect(instance.setReadonly).toHaveBeenLastCalledWith(true))
     expect(instance.created).toBe(1)
     expect(crepeState.instances).toHaveLength(instanceCount + 1)
 
     rerender(<MarkdownEditor defaultValue="" onChange={() => {}} />)
-    await waitFor(() => expect(instance.setReadonly).toHaveBeenLastCalledWith(false))
+    await waitFor(() =>
+      expect(instance.setReadonly).toHaveBeenLastCalledWith(false),
+    )
     expect(instance.created).toBe(1)
     expect(crepeState.instances).toHaveLength(instanceCount + 1)
   })
 
   it('waits for create before applying readonly and skips late work after unmount', async () => {
     let resolveCreate!: () => void
-    const gate = new Promise<void>(resolve => { resolveCreate = resolve })
+    const gate = new Promise<void>(resolve => {
+      resolveCreate = resolve
+    })
     const { unmount } = render(
       <MarkdownEditor defaultValue="" onChange={() => {}} readOnly />,
     )
@@ -158,7 +159,9 @@ describe('MarkdownEditor', () => {
     expect(instance.setReadonly).not.toHaveBeenCalled()
 
     unmount()
-    await act(async () => { resolveCreate() })
+    await act(async () => {
+      resolveCreate()
+    })
     expect(instance.destroyed).toBe(1)
     expect(instance.setReadonly).not.toHaveBeenCalled()
   })
@@ -167,10 +170,14 @@ describe('MarkdownEditor', () => {
     let resolveCreate!: () => void
     render(<MarkdownEditor defaultValue="" onChange={() => {}} readOnly />)
     const instance = latest()
-    instance.createGate = new Promise<void>(resolve => { resolveCreate = resolve })
+    instance.createGate = new Promise<void>(resolve => {
+      resolveCreate = resolve
+    })
     expect(instance.setReadonly).not.toHaveBeenCalled()
 
-    await act(async () => { resolveCreate() })
+    await act(async () => {
+      resolveCreate()
+    })
     expect(instance.setReadonly).toHaveBeenCalledExactlyOnceWith(true)
   })
 
@@ -184,11 +191,15 @@ describe('MarkdownEditor', () => {
         <MarkdownEditor defaultValue="" onChange={onChange} readOnly />,
       )
       const instance = latest()
-      instance.createGate = new Promise<void>((_resolve, reject) => { rejectCreate = reject })
+      instance.createGate = new Promise<void>((_resolve, reject) => {
+        rejectCreate = reject
+      })
       instance.destroyError = new Error('destroy failed')
       instance.readonlyError = new Error('readonly failed')
       unmount()
-      await act(async () => { rejectCreate(new Error('create failed')) })
+      await act(async () => {
+        rejectCreate(new Error('create failed'))
+      })
       instance.changeListener?.('late')
       expect(onChange).not.toHaveBeenCalled()
       expect(instance.setReadonly).not.toHaveBeenCalled()

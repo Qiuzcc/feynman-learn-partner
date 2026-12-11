@@ -120,7 +120,10 @@ describe('knowledge document API client', () => {
       'http://localhost:4111/knowledge-docs/document%2Fa/favorite',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PATCH')
-    expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID, favorite })
+    expect(requestBody(fetchImpl)).toEqual({
+      resourceId: RESOURCE_ID,
+      favorite,
+    })
   })
 
   it('deletes a document using the resource query and accepts 204', async () => {

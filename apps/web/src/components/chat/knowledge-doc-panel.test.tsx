@@ -234,13 +234,20 @@ describe('KnowledgeDocPanel', () => {
 
   it('encodes the document id in the knowledge base link', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
-      makeRun({ status: 'success', stage: 'saved', result: { documentId: 'doc/with spaces?#😀' } }),
+      makeRun({
+        status: 'success',
+        stage: 'saved',
+        result: { documentId: 'doc/with spaces?#😀' },
+      }),
     ])
     renderPanel()
     await flush()
 
-    expect(screen.getByRole('link', { name: '在知识库中打开' })).toHaveAttribute(
-      'href', '/knowledge/doc%2Fwith%20spaces%3F%23%F0%9F%98%80',
+    expect(
+      screen.getByRole('link', { name: '在知识库中打开' }),
+    ).toHaveAttribute(
+      'href',
+      '/knowledge/doc%2Fwith%20spaces%3F%23%F0%9F%98%80',
     )
   })
 

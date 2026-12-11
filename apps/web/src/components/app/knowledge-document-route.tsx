@@ -123,7 +123,9 @@ export function KnowledgeDocumentRoute({
       />
       <main className="min-h-0 flex-1">
         {!loaded ? (
-          <p role="status" className="text-muted-foreground p-4 text-sm">正在加载文档</p>
+          <p role="status" className="text-muted-foreground p-4 text-sm">
+            正在加载文档
+          </p>
         ) : currentDocument ? (
           <DocumentEditor
             document={currentDocument}
@@ -145,7 +147,10 @@ export function KnowledgeDocumentRoute({
             onSaveAndReturn={() => void save(true)}
           />
         ) : error ? (
-          <div role="alert" className="bg-destructive/10 text-destructive m-4 rounded-md border p-3 text-sm">
+          <div
+            role="alert"
+            className="bg-destructive/10 text-destructive m-4 rounded-md border p-3 text-sm"
+          >
             <p>{error}</p>
             <button
               type="button"

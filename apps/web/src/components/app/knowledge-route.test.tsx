@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,7 +48,10 @@ const document: KnowledgeDocumentSummary = {
 function renderRoute(collapsed = false, onToggleSidebar = vi.fn()) {
   render(
     <MemoryRouter>
-      <KnowledgeRoute sidebarCollapsed={collapsed} onToggleSidebar={onToggleSidebar} />
+      <KnowledgeRoute
+        sidebarCollapsed={collapsed}
+        onToggleSidebar={onToggleSidebar}
+      />
     </MemoryRouter>,
   )
   return onToggleSidebar
@@ -52,7 +62,10 @@ beforeEach(() => {
   conversationState.resourceId = 'resource-1'
   for (const mock of Object.values(apiMocks)) mock.mockReset()
   apiMocks.listKnowledgeDocuments.mockResolvedValue([document])
-  apiMocks.setKnowledgeDocumentFavorite.mockResolvedValue({ ...document, favorite: true })
+  apiMocks.setKnowledgeDocumentFavorite.mockResolvedValue({
+    ...document,
+    favorite: true,
+  })
   apiMocks.deleteKnowledgeDocument.mockResolvedValue(undefined)
 })
 
@@ -66,9 +79,13 @@ describe('KnowledgeRoute', () => {
 
     expect(await screen.findByText('项目说明')).toBeInTheDocument()
     expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledWith('resource-1', {
-      tab: 'recent', query: '', sort: 'recent',
+      tab: 'recent',
+      query: '',
+      sort: 'recent',
     })
-    expect(within(screen.getByTestId('chat-header')).getByText('知识库')).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('chat-header')).getByText('知识库'),
+    ).toBeInTheDocument()
     expect(screen.queryByText('占位 · 后续实现')).not.toBeInTheDocument()
   })
 
@@ -87,13 +104,26 @@ describe('KnowledgeRoute', () => {
     apiMocks.listKnowledgeDocuments.mockClear()
 
     await user.click(screen.getByRole('tab', { name: '收藏' }))
-    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith('resource-1', {
-      tab: 'favorites', query: '', sort: 'recent',
-    })
-    await user.selectOptions(screen.getByRole('combobox', { name: '排序方式' }), 'created')
-    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith('resource-1', {
-      tab: 'favorites', query: '', sort: 'created',
-    })
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith(
+      'resource-1',
+      {
+        tab: 'favorites',
+        query: '',
+        sort: 'recent',
+      },
+    )
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: '排序方式' }),
+      'created',
+    )
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith(
+      'resource-1',
+      {
+        tab: 'favorites',
+        query: '',
+        sort: 'created',
+      },
+    )
   })
 
   it('debounces search by 250ms', async () => {
@@ -105,11 +135,17 @@ describe('KnowledgeRoute', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: '搜索文档' }), {
       target: { value: '合同' },
     })
-    await act(async () => { await vi.advanceTimersByTimeAsync(249) })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(249)
+    })
     expect(apiMocks.listKnowledgeDocuments).not.toHaveBeenCalled()
-    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
     expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledWith('resource-1', {
-      tab: 'recent', query: '合同', sort: 'recent',
+      tab: 'recent',
+      query: '合同',
+      sort: 'recent',
     })
   })
 
@@ -117,11 +153,19 @@ describe('KnowledgeRoute', () => {
     const user = userEvent.setup()
     renderRoute()
     await screen.findByText('项目说明')
-    apiMocks.listKnowledgeDocuments.mockResolvedValue([{ ...document, favorite: true }])
+    apiMocks.listKnowledgeDocuments.mockResolvedValue([
+      { ...document, favorite: true },
+    ])
 
     await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
-    expect(await screen.findByRole('button', { name: '取消收藏 项目说明' })).toBeInTheDocument()
-    expect(apiMocks.setKnowledgeDocumentFavorite).toHaveBeenCalledWith('resource-1', 'doc-1', true)
+    expect(
+      await screen.findByRole('button', { name: '取消收藏 项目说明' }),
+    ).toBeInTheDocument()
+    expect(apiMocks.setKnowledgeDocumentFavorite).toHaveBeenCalledWith(
+      'resource-1',
+      'doc-1',
+      true,
+    )
   })
 
   it('confirms deletion, cancels without a request and removes the row on confirmation', async () => {
@@ -138,8 +182,13 @@ describe('KnowledgeRoute', () => {
     await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
     apiMocks.listKnowledgeDocuments.mockResolvedValue([])
     await user.click(screen.getByRole('button', { name: '确认删除' }))
-    await waitFor(() => expect(screen.queryByText('项目说明')).not.toBeInTheDocument())
-    expect(apiMocks.deleteKnowledgeDocument).toHaveBeenCalledWith('resource-1', 'doc-1')
+    await waitFor(() =>
+      expect(screen.queryByText('项目说明')).not.toBeInTheDocument(),
+    )
+    expect(apiMocks.deleteKnowledgeDocument).toHaveBeenCalledWith(
+      'resource-1',
+      'doc-1',
+    )
   })
 
   it('reloads after favoriting so an older in-flight list cannot restore stale data', async () => {
@@ -152,12 +201,21 @@ describe('KnowledgeRoute', () => {
       .mockResolvedValueOnce([updated])
     renderRoute()
     await screen.findByText('项目说明')
-    await user.selectOptions(screen.getByRole('combobox', { name: '排序方式' }), 'created')
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: '排序方式' }),
+      'created',
+    )
 
     await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
-    expect(await screen.findByRole('button', { name: '取消收藏 项目说明' })).toBeInTheDocument()
-    await act(async () => { olderList.resolve([document]) })
-    expect(screen.getByRole('button', { name: '取消收藏 项目说明' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: '取消收藏 项目说明' }),
+    ).toBeInTheDocument()
+    await act(async () => {
+      olderList.resolve([document])
+    })
+    expect(
+      screen.getByRole('button', { name: '取消收藏 项目说明' }),
+    ).toBeInTheDocument()
     expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(3)
   })
 
@@ -170,14 +228,21 @@ describe('KnowledgeRoute', () => {
       .mockResolvedValueOnce([])
     renderRoute()
     await screen.findByText('项目说明')
-    await user.selectOptions(screen.getByRole('combobox', { name: '排序方式' }), 'created')
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: '排序方式' }),
+      'created',
+    )
 
     await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
     await user.click(screen.getByRole('button', { name: '确认删除' }))
-    await waitFor(() => expect(screen.queryByText('项目说明')).not.toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.queryByText('项目说明')).not.toBeInTheDocument(),
+    )
     expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(3)
 
-    await act(async () => { olderList.resolve([document]) })
+    await act(async () => {
+      olderList.resolve([document])
+    })
     expect(screen.queryByText('项目说明')).not.toBeInTheDocument()
   })
 
@@ -199,8 +264,12 @@ describe('KnowledgeRoute', () => {
     await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
     expect(apiMocks.setKnowledgeDocumentFavorite).toHaveBeenCalledTimes(1)
 
-    await act(async () => { favorite.resolve({ ...document, favorite: true }) })
-    expect(await screen.findByRole('button', { name: '取消收藏 项目说明' })).toBeEnabled()
+    await act(async () => {
+      favorite.resolve({ ...document, favorite: true })
+    })
+    expect(
+      await screen.findByRole('button', { name: '取消收藏 项目说明' }),
+    ).toBeEnabled()
     expect(screen.getByRole('button', { name: '删除 项目说明' })).toBeEnabled()
   })
 
@@ -208,7 +277,9 @@ describe('KnowledgeRoute', () => {
     const user = userEvent.setup()
     const deletion = deferred<void>()
     apiMocks.deleteKnowledgeDocument.mockReturnValueOnce(deletion.promise)
-    apiMocks.listKnowledgeDocuments.mockResolvedValueOnce([document]).mockResolvedValue([])
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([document])
+      .mockResolvedValue([])
     renderRoute()
     await screen.findByText('项目说明')
 
@@ -218,8 +289,12 @@ describe('KnowledgeRoute', () => {
     await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
     expect(apiMocks.setKnowledgeDocumentFavorite).not.toHaveBeenCalled()
 
-    await act(async () => { deletion.resolve() })
-    await waitFor(() => expect(screen.queryByText('项目说明')).not.toBeInTheDocument())
+    await act(async () => {
+      deletion.resolve()
+    })
+    await waitFor(() =>
+      expect(screen.queryByText('项目说明')).not.toBeInTheDocument(),
+    )
     expect(apiMocks.deleteKnowledgeDocument).toHaveBeenCalledTimes(1)
   })
 
@@ -235,10 +310,16 @@ describe('KnowledgeRoute', () => {
 
     await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
     await user.click(screen.getByRole('tab', { name: '收藏' }))
-    await act(async () => { favorite.resolve({ ...document, favorite: true }) })
+    await act(async () => {
+      favorite.resolve({ ...document, favorite: true })
+    })
 
-    expect(screen.getByRole('button', { name: '收藏 项目说明' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '取消收藏 项目说明' })).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '收藏 项目说明' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '取消收藏 项目说明' }),
+    ).not.toBeInTheDocument()
     expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(2)
   })
 
@@ -266,7 +347,9 @@ describe('KnowledgeRoute', () => {
     await screen.findByText('其他资源文档')
     const listCalls = apiMocks.listKnowledgeDocuments.mock.calls.length
 
-    await act(async () => { favorite.reject(new Error('旧资源收藏失败')) })
+    await act(async () => {
+      favorite.reject(new Error('旧资源收藏失败'))
+    })
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByText('其他资源文档')).toBeInTheDocument()
@@ -278,19 +361,30 @@ describe('KnowledgeRoute', () => {
     let resolveOld: (value: KnowledgeDocumentSummary[]) => void = () => {}
     apiMocks.listKnowledgeDocuments
       .mockResolvedValueOnce([document])
-      .mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve }))
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveOld = resolve
+          }),
+      )
       .mockResolvedValueOnce([{ ...document, id: 'doc-2', title: '新结果' }])
     renderRoute()
     await act(async () => {})
     const input = screen.getByRole('searchbox', { name: '搜索文档' })
 
     fireEvent.change(input, { target: { value: '旧词' } })
-    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250)
+    })
     fireEvent.change(input, { target: { value: '新词' } })
-    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250)
+    })
     expect(screen.getByText('新结果')).toBeInTheDocument()
 
-    await act(async () => { resolveOld([{ ...document, title: '迟到结果' }]) })
+    await act(async () => {
+      resolveOld([{ ...document, title: '迟到结果' }])
+    })
     expect(screen.getByText('新结果')).toBeInTheDocument()
     expect(screen.queryByText('迟到结果')).not.toBeInTheDocument()
   })
