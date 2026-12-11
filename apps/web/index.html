@@ -8,6 +8,16 @@
       name="description"
       content="本地优先的 Mastra 个人助理：对话、知识库与知识文档生成。"
     />
+    <script>
+      // 首帧前定主题，避免暗色用户先看到浅色再闪成暗色（主 chunk 较大，闪烁会被放大）。
+      // key 必须与 components/theme/theme-provider.tsx 的 THEME_STORAGE_KEY 一致。
+      var t = localStorage.getItem('mastra-demo.theme') || 'system'
+      var dark =
+        t === 'dark' ||
+        (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+      document.documentElement.classList.toggle('dark', dark)
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+    </script>
   </head>
   <body>
     <div id="root"></div>

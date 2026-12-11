@@ -17,9 +17,10 @@ export default defineConfig({
       '@': fileURLToPath(new URL('.', import.meta.url)),
     },
   },
-  // 端口是跨端契约：pnpm dev:desktop 用 wait-on tcp:3000 等渲染进程。
-  server: { port: 3000, strictPort: true },
-  preview: { port: 3000, strictPort: true },
+  // 端口与地址是跨端契约：pnpm dev:desktop 用 wait-on tcp:127.0.0.1:3000。
+  // Vite 默认 host 'localhost' 在本机只绑 ::1，会让该 wait-on 永远等不到。
+  server: { host: '127.0.0.1', port: 3000, strictPort: true },
+  preview: { host: '127.0.0.1', port: 3000, strictPort: true },
   build: {
     // desktop/scripts/package-resources.mjs 只读 apps/web/out。
     outDir: 'out',

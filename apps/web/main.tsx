@@ -7,5 +7,6 @@ import { App } from './app'
 const container = document.getElementById('root')
 if (!container) throw new Error('缺少 #root 挂载点')
 
-// 不包 StrictMode：runtime 注册与草稿会话创建依赖 effect 只跑一次。
+// 不包 StrictMode：与生产行为对齐（StrictMode 在 prod 是 no-op）。
+// 已知债务：部分 effect 非幂等，Next dev 曾默认双调用；开启前需先修。
 createRoot(container).render(<App />)

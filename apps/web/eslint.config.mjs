@@ -1,5 +1,6 @@
 import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import react from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import globals from 'globals'
@@ -16,6 +17,8 @@ export default defineConfig([
       reactHooks.configs.flat['recommended-latest'],
       reactRefresh.configs.vite,
     ],
+    plugins: { react },
+    settings: { react: { version: 'detect' } },
     languageOptions: {
       ecmaVersion: 2022,
       globals: globals.browser,
@@ -34,6 +37,11 @@ export default defineConfig([
       // 本项目约定 context / 常量 / 类型与组件同文件（如 knowledge-doc-context），
       // 该规则只影响 fast refresh 粒度，不影响正确性，故关闭。
       'react-refresh/only-export-components': 'off',
+      // 迁移前由 eslint-config-next/core-web-vitals 提供，这里显式保留有价值的几条。
+      'react/jsx-key': 'error',
+      'react/jsx-no-target-blank': 'error',
+      'react/jsx-no-duplicate-props': 'error',
+      'react/no-unescaped-entities': 'error',
     },
   },
   {
