@@ -1,10 +1,52 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { PROVIDER_PRESETS } from './provider-presets'
 import {
   CONTEXT_LIMIT_TIERS,
   DEFAULT_CONTEXT_LIMIT,
+  type ConversationRuntimeConfig,
+  type ReasoningLevel,
   getAvailableContextLimits,
 } from './settings-types'
+
+describe('ConversationRuntimeConfig', () => {
+  it('allows custom models to omit reasoning strength', () => {
+    const config: ConversationRuntimeConfig = {
+      modelEntryId: 'custom-model-entry',
+      connectionId: 'custom-connection',
+      providerId: 'custom',
+      providerName: 'Custom',
+      baseUrl: 'https://example.com/v1',
+      modelId: 'custom-model',
+      contextUsageLimit: null,
+    }
+
+    expect(config.reasoningLevel).toBeUndefined()
+    expectTypeOf<
+      NonNullable<ConversationRuntimeConfig['reasoningLevel']>
+    >().toEqualTypeOf<ReasoningLevel>()
+  })
+
+  it('accepts a valid reasoning strength for provider models', () => {
+    const config: ConversationRuntimeConfig = {
+      modelEntryId: 'provider-model-entry',
+      connectionId: 'provider-connection',
+      providerId: 'deepseek',
+      providerName: 'DeepSeek',
+      baseUrl: 'https://api.deepseek.com/v1',
+      modelId: 'deepseek-chat',
+      reasoningLevel: 'standard',
+      contextUsageLimit: 200_000,
+    }
+
+    expect(config.reasoningLevel).toBe('standard')
+    const invalidConfig: ConversationRuntimeConfig = {
+      ...config,
+      // @ts-expect-error Provider models must specify a valid reasoning level.
+      reasoningLevel: 'invalid',
+    }
+    expect(invalidConfig).toBeDefined()
+  })
+})
 
 describe('getAvailableContextLimits', () => {
   it('only offers tiers within the model context window', () => {

@@ -71,7 +71,8 @@ export type ConversationRuntimeConfig = {
   providerName: string
   baseUrl: string
   modelId: string
-  reasoningLevel: ReasoningLevel
+  /** Omitted for custom models, which do not support thinking-strength options. */
+  reasoningLevel?: ReasoningLevel
   contextUsageLimit: number | null
 }
 
