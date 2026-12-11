@@ -1,0 +1,249 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { getSettings, saveConversationDefaults } from './api'
+import {
+  DEFAULT_CONTEXT_LIMIT,
+  getAvailableContextLimits,
+} from './model-options'
+import type { ReasoningLevel, SettingsResponse } from './types'
+
+const reasoningLabels: Record<ReasoningLevel, string> = {
+  off: '关闭',
+  standard: '标准',
+  deep: '深度',
+}
+
+function contextLabel(limit: number) {
+  if (limit === 1_024_000) return '1M'
+  return `${limit / 1000}K`
+}
+
+type Draft = {
+  modelEntryId: string
+  reasoningLevel?: ReasoningLevel
+  contextUsageLimit: number | null
+}
+
+export function ConversationSettings() {
+  const [settings, setSettings] = useState<SettingsResponse | null>(null)
+  const [draft, setDraft] = useState<Draft>({
+    modelEntryId: '',
+    contextUsageLimit: null,
+  })
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const next = await getSettings()
+      setSettings(next)
+      setDraft(draftFromSettings(next))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '加载会话配置失败')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const models = useMemo(
+    () => settings?.models.filter(model => model.status === 'connected') ?? [],
+    [settings],
+  )
+  const selectedModel = models.find(model => model.id === draft.modelEntryId)
+  const reasoningLevels = selectedModel?.reasoningLevels ?? []
+  const showReasoning =
+    selectedModel?.providerId !== 'custom' && reasoningLevels.length > 0
+  const contextLimits = getAvailableContextLimits(
+    selectedModel?.contextWindow ?? null,
+  )
+
+  function selectModel(modelEntryId: string) {
+    const model = models.find(item => item.id === modelEntryId)
+    const limits = getAvailableContextLimits(model?.contextWindow ?? null)
+    setDraft({
+      modelEntryId,
+      reasoningLevel:
+        model && model.providerId !== 'custom' && model.reasoningLevels.length
+          ? model.reasoningLevels.includes('standard')
+            ? 'standard'
+            : model.reasoningLevels[0]
+          : undefined,
+      contextUsageLimit: limits.includes(DEFAULT_CONTEXT_LIMIT)
+        ? DEFAULT_CONTEXT_LIMIT
+        : null,
+    })
+    setError(null)
+  }
+
+  async function save() {
+    if (!draft.modelEntryId || saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      const next = await saveConversationDefaults({
+        modelEntryId: draft.modelEntryId,
+        ...(showReasoning ? { reasoningLevel: draft.reasoningLevel } : {}),
+        contextUsageLimit: contextLimits.length
+          ? draft.contextUsageLimit
+          : null,
+      })
+      setSettings(next)
+      setDraft(draftFromSettings(next))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '保存失败，请重试')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="mx-auto max-w-[880px]">
+      <div className="mb-6">
+        <h1 className="text-lg font-medium">会话配置</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          设置仅应用于新建会话，不改变已有会话。
+        </p>
+      </div>
+      <div className="rounded-xl border bg-card p-5">
+        {loading ? (
+          <p role="status" className="py-6 text-sm text-muted-foreground">
+            加载中…
+          </p>
+        ) : error && !settings ? (
+          <div role="alert" className="grid gap-3 py-6 text-sm">
+            <p className="text-destructive">{error}</p>
+            <Button
+              className="w-fit"
+              variant="outline"
+              onClick={() => void load()}
+            >
+              重试
+            </Button>
+          </div>
+        ) : (
+          <div className="grid gap-4">
+            <label className="grid gap-1.5 text-sm font-medium">
+              默认模型
+              <select
+                className="h-9 rounded-md border bg-background px-2"
+                value={draft.modelEntryId}
+                disabled={saving}
+                onChange={event => selectModel(event.target.value)}
+              >
+                <option value="">请选择默认模型</option>
+                {models.map(model => (
+                  <option key={model.id} value={model.id}>
+                    {model.providerName} · {model.modelId}
+                    {model.displayName ? ` · ${model.displayName}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {showReasoning && (
+              <label className="grid gap-1.5 text-sm font-medium">
+                思考强度
+                <select
+                  className="h-9 rounded-md border bg-background px-2"
+                  value={draft.reasoningLevel ?? 'standard'}
+                  disabled={saving}
+                  onChange={event =>
+                    setDraft(current => ({
+                      ...current,
+                      reasoningLevel: event.target.value as ReasoningLevel,
+                    }))
+                  }
+                >
+                  {reasoningLevels.map(level => (
+                    <option key={level} value={level}>
+                      {reasoningLabels[level]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {contextLimits.length > 0 && (
+              <label className="grid gap-1.5 text-sm font-medium">
+                上下文窗口用量上限
+                <select
+                  className="h-9 rounded-md border bg-background px-2"
+                  value={draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT}
+                  disabled={saving}
+                  onChange={event =>
+                    setDraft(current => ({
+                      ...current,
+                      contextUsageLimit: Number(event.target.value),
+                    }))
+                  }
+                >
+                  {contextLimits.map(limit => (
+                    <option key={limit} value={limit}>
+                      {contextLabel(limit)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {models.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                暂无已连接的模型，请先在模型管理中配置。
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                disabled={!settings || saving}
+                onClick={() => {
+                  if (settings) setDraft(draftFromSettings(settings))
+                  setError(null)
+                }}
+              >
+                恢复默认
+              </Button>
+              <Button
+                disabled={!draft.modelEntryId || saving}
+                onClick={() => void save()}
+              >
+                {saving ? '保存中…' : '保存设置'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function draftFromSettings(settings: SettingsResponse): Draft {
+  const defaults = settings.conversationDefaults
+  const model = settings.models.find(
+    item => item.id === defaults.modelEntryId && item.status === 'connected',
+  )
+  const limits = getAvailableContextLimits(model?.contextWindow ?? null)
+  const supportsReasoning =
+    model && model.providerId !== 'custom' && model.reasoningLevels.length > 0
+  return {
+    modelEntryId: model?.id ?? '',
+    reasoningLevel: supportsReasoning
+      ? model.reasoningLevels.includes(defaults.reasoningLevel)
+        ? defaults.reasoningLevel
+        : 'standard'
+      : undefined,
+    contextUsageLimit: limits.includes(defaults.contextUsageLimit ?? 0)
+      ? defaults.contextUsageLimit
+      : limits.includes(DEFAULT_CONTEXT_LIMIT)
+        ? DEFAULT_CONTEXT_LIMIT
+        : null,
+  }
+}
