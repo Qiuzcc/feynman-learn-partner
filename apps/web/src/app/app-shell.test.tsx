@@ -238,7 +238,9 @@ function FakeAssistant(props: AssistantProps) {
       {!props.canStartRun ? <div role="alert">已有 3 个会话正在生成，请先停止其中一个会话后再发送。</div> : null}
       <button
         type="button"
-        onClick={() => void ensureDraftThread().then(setCreatedThreadId)}
+        onClick={() =>
+          void ensureDraftThread(record?.runtimeKey ?? '').then(setCreatedThreadId)
+        }
       >
         Send first message
       </button>

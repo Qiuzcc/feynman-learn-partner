@@ -92,6 +92,8 @@ function contextValue(
     runningThreadIds: [],
     runningCount: 0,
     canStartRun: true,
+    getRuntimeForThread: vi.fn(() => null),
+    isRuntimeActive: vi.fn(() => false),
     activateRuntime: vi.fn(),
     setActiveRuntimeKey: vi.fn(),
     attachRuntime: vi.fn(),
@@ -180,6 +182,23 @@ describe('ConversationRuntimeSlot', () => {
       for (const listener of listeners) listener()
     })
     expect(value.markThreadDirty).toHaveBeenCalledWith('new')
+  })
+
+  it('updates the registry only when running state changes', () => {
+    const value = contextValue()
+    renderSlot(value)
+
+    act(() => {
+      state = { isRunning: true, messages: [] }
+      for (const listener of listeners) listener()
+    })
+    act(() => {
+      state = { isRunning: true, messages: [] }
+      for (const listener of listeners) listener()
+    })
+
+    expect(value.updateRuntimeRunning).toHaveBeenCalledTimes(1)
+    expect(value.updateRuntimeRunning).toHaveBeenCalledWith('draft:1', true)
   })
 
   it('unsubscribes and detaches on unmount', () => {

@@ -51,7 +51,7 @@ export function ConversationRuntimeSlot({
     }
     try {
       if (threadId !== DRAFT_THREAD_ID) return threadId
-      const id = await ensureDraftThread()
+      const id = await ensureDraftThread(runtimeKey)
       setResolvedThreadId(id)
       return id
     } catch (error) {
@@ -93,9 +93,13 @@ export function ConversationRuntimeSlot({
 
   useEffect(() => {
     const initialCount = runtime.thread.getState().messages?.length ?? 0
+    let lastRunning = runtime.thread.getState().isRunning
     return runtime.thread.subscribe(() => {
       const state = runtime.thread.getState()
-      updateRuntimeRunning(runtimeKey, state.isRunning)
+      if (state.isRunning !== lastRunning) {
+        lastRunning = state.isRunning
+        updateRuntimeRunning(runtimeKey, state.isRunning)
+      }
       if (
         state.isRunning ||
         (state.messages?.length ?? 0) > initialCount

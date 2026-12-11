@@ -45,7 +45,7 @@ export type ConversationsContextValue = ChatRuntimeRegistry & {
   pending: boolean
   error: string | null
   create: () => void
-  ensureDraftThread: () => Promise<string>
+  ensureDraftThread: (runtimeKey: string) => Promise<string>
   select: (threadId: string) => Promise<boolean>
   rename: (threadId: string, title: string) => Promise<boolean>
   remove: (threadId: string) => void
@@ -134,13 +134,15 @@ export function ConversationsProvider({
     updateRuntimeThread,
     detachRuntime,
     detachAll,
+    getRuntimeForThread,
+    isRuntimeActive,
   } = registry
   const dirtyThreadIdsRef = useRef(new Set<string>())
   const pendingRef = useRef(false)
   const initialLoadRef = useRef<Promise<void> | null>(null)
   const titleRequestedRef = useRef(new Set<string>())
   const manualTitleRef = useRef(new Set<string>())
-  const draftCreationRef = useRef<Promise<string> | null>(null)
+  const draftCreationRef = useRef(new Map<string, Promise<string>>())
   const draftSequenceRef = useRef(0)
   const draftRuntimeKeyRef = useRef<string | null>(null)
 
@@ -252,47 +254,59 @@ export function ConversationsProvider({
     }
   }, [activateRuntime, loadedThreadId, navigate, pathname])
 
-  const ensureDraftThread = useCallback(async (): Promise<string> => {
-    if (loadedThreadId && loadedThreadId !== DRAFT_THREAD_ID) {
-      return loadedThreadId
-    }
-    if (draftCreationRef.current) return draftCreationRef.current
-    if (!resourceId) throw new Error('Resource is not ready')
+  const ensureDraftThread = useCallback(
+    async (runtimeKey: string): Promise<string> => {
+      const activeRecord = getRuntimeForThread(loadedThreadId ?? '')
+      if (
+        activeRecord?.runtimeKey === runtimeKey &&
+        activeRecord.threadId !== DRAFT_THREAD_ID
+      ) {
+        return activeRecord.threadId
+      }
+      const existing = draftCreationRef.current.get(runtimeKey)
+      if (existing) return existing
+      if (!resourceId) throw new Error('Resource is not ready')
 
-    const creation = (async () => {
-      const runtimeKey = draftRuntimeKeyRef.current
-      if (!runtimeKey) throw new Error('Draft runtime is not ready')
-      const created = await createConversation(resourceId)
-      updateRuntimeThread(runtimeKey, created.id)
-      applyConversation(
-        created,
-        {
-          messages: [],
-          hasMore: false,
-          nextCursor: null,
-        },
-        runtimeKey,
-      )
-      navigate({
-        to: '/chat/$threadId',
-        params: { threadId: created.id },
-        replace: true,
-      })
-      return created.id
-    })()
-    draftCreationRef.current = creation
-    try {
-      return await creation
-    } finally {
-      draftCreationRef.current = null
-    }
-  }, [
-    applyConversation,
-    loadedThreadId,
-    navigate,
-    resourceId,
-    updateRuntimeThread,
-  ])
+      const creation = (async () => {
+        const created = await createConversation(resourceId)
+        updateRuntimeThread(runtimeKey, created.id)
+        setConversations(current => {
+          const exists = current.some(item => item.id === created.id)
+          return exists
+            ? current.map(item => (item.id === created.id ? created : item))
+            : [created, ...current]
+        })
+        dirtyThreadIdsRef.current.delete(created.id)
+        if (isRuntimeActive(runtimeKey)) {
+          setPage({ messages: [], hasMore: false, nextCursor: null })
+          setLoadedThreadId(created.id)
+          setSelectedThreadId(created.id)
+          navigate({
+            to: '/chat/$threadId',
+            params: { threadId: created.id },
+            replace: true,
+          })
+        }
+        return created.id
+      })()
+      draftCreationRef.current.set(runtimeKey, creation)
+      try {
+        return await creation
+      } finally {
+        if (draftCreationRef.current.get(runtimeKey) === creation) {
+          draftCreationRef.current.delete(runtimeKey)
+        }
+      }
+    },
+    [
+      getRuntimeForThread,
+      isRuntimeActive,
+      loadedThreadId,
+      navigate,
+      resourceId,
+      updateRuntimeThread,
+    ],
+  )
 
   useEffect(() => {
     if (!resourceId) return
@@ -350,7 +364,7 @@ export function ConversationsProvider({
 
   const select = useCallback(
     async (threadId: string): Promise<boolean> => {
-      const existing = records.find(record => record.threadId === threadId)
+      const existing = getRuntimeForThread(threadId)
       if (existing) {
         setActiveRuntimeKey(existing.runtimeKey)
         setLoadedThreadId(threadId)
@@ -398,10 +412,10 @@ export function ConversationsProvider({
     [
       applyConversation,
       conversations,
+      getRuntimeForThread,
       loadedThreadId,
       navigate,
       pathname,
-      records,
       resourceId,
       runTransition,
       setActiveRuntimeKey,
@@ -478,8 +492,16 @@ export function ConversationsProvider({
     (threadId: string) => {
       void runTransition(async () => {
         if (!resourceId) return
-        const target = records.find(record => record.threadId === threadId)
-        if (target) await stopAndSettle(target.runtimeKey)
+        const target = getRuntimeForThread(threadId)
+        if (target) {
+          const timedOut = await stopAndSettle(target.runtimeKey)
+          if (timedOut) {
+            setError(
+              'Generation did not stop in time; conversation was not deleted',
+            )
+            return
+          }
+        }
         await deleteConversation(resourceId, threadId)
         if (target) detachRuntime(target.runtimeKey)
         dirtyThreadIdsRef.current.delete(threadId)
@@ -502,9 +524,7 @@ export function ConversationsProvider({
           remaining.find(conversation => conversation.id === loadedThreadId) ??
           remaining[0]
         if (!next) throw new Error('No conversation is available')
-        const nextRuntime = records.find(
-          record => record.threadId === next.id && record.runtimeKey !== target?.runtimeKey,
-        )
+        const nextRuntime = getRuntimeForThread(next.id)
         if (nextRuntime) {
           setActiveRuntimeKey(nextRuntime.runtimeKey)
           setLoadedThreadId(next.id)
@@ -525,8 +545,8 @@ export function ConversationsProvider({
       loadedThreadId,
       navigate,
       openDraft,
+      getRuntimeForThread,
       pathname,
-      records,
       resourceId,
       runTransition,
       setActiveRuntimeKey,

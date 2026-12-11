@@ -24,6 +24,8 @@ export type ChatRuntimeRegistry = {
   runningThreadIds: string[]
   runningCount: number
   canStartRun: boolean
+  getRuntimeForThread: (threadId: string) => ChatRuntimeRecord | null
+  isRuntimeActive: (runtimeKey: string) => boolean
   activateRuntime: (record: ChatRuntimeRecord) => void
   setActiveRuntimeKey: (runtimeKey: string) => void
   attachRuntime: (runtimeKey: string, runtime: AssistantRuntime) => void
@@ -57,6 +59,17 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
       setReservations([...reservationsRef.current])
       setRecords(retained)
     },
+    [],
+  )
+
+  const getRuntimeForThread = useCallback(
+    (threadId: string) =>
+      recordsRef.current.find(record => record.threadId === threadId) ?? null,
+    [],
+  )
+
+  const isRuntimeActive = useCallback(
+    (runtimeKey: string) => activeRuntimeKeyRef.current === runtimeKey,
     [],
   )
 
@@ -110,6 +123,10 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
 
   const updateRuntimeRunning = useCallback(
     (runtimeKey: string, isRunning: boolean) => {
+      const current = recordsRef.current.find(
+        record => record.runtimeKey === runtimeKey,
+      )
+      if (!current || current.isRunning === isRunning) return
       if (isRunning) reservationsRef.current.delete(runtimeKey)
       else reservationsRef.current.delete(runtimeKey)
       commit(
@@ -218,6 +235,8 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
       runningThreadIds,
       runningCount: runningRuntimeKeys.length,
       canStartRun: runningRuntimeKeys.length < MAX_CONCURRENT_RUNS,
+      getRuntimeForThread,
+      isRuntimeActive,
       activateRuntime,
       setActiveRuntimeKey,
       attachRuntime,
@@ -234,6 +253,8 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
       attachRuntime,
       detachAll,
       detachRuntime,
+      getRuntimeForThread,
+      isRuntimeActive,
       records,
       releaseRun,
       runningRuntimeKeys,

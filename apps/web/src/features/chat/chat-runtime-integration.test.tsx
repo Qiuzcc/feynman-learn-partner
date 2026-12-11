@@ -1,0 +1,142 @@
+import { useState } from 'react'
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { renderWithProbeRouter } from '@/test/router'
+import { ChatPage } from './chat-page'
+import { ChatRuntimeHost } from './chat-runtime-host'
+import { ChatRuntimeViewProvider } from './chat-runtime-view-context'
+import { ConversationsProvider } from './conversations-provider'
+import { KnowledgeDocBridge } from './knowledge-doc-bridge'
+
+const apiMocks = vi.hoisted(() => ({
+  listConversations: vi.fn(),
+  createConversation: vi.fn(),
+  getConversationMessages: vi.fn(),
+  renameConversation: vi.fn(),
+  ensureAutoTitle: vi.fn(),
+  deleteConversation: vi.fn(),
+}))
+
+vi.mock('./api', async importOriginal => ({
+  ...(await importOriginal<typeof import('./api')>()),
+  ...apiMocks,
+  CONVERSATION_MESSAGES_PAGE_SIZE: 50,
+}))
+
+vi.mock('@/features/knowledge-doc/api', () => ({
+  listKnowledgeDocRuns: vi.fn(() => new Promise(() => {})),
+  getKnowledgeDocRun: vi.fn(),
+  startKnowledgeDocRun: vi.fn(),
+  resumeKnowledgeDocRun: vi.fn(),
+  saveKnowledgeDocDraft: vi.fn(),
+}))
+
+vi.mock('@/features/chat/assistant-ui/elements/context-usage.aui', () => ({
+  ContextUsageIndicator: () => null,
+}))
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: index,
+        start: index * 160,
+        size: 160,
+        measureElement: () => {},
+        scrollToIndex: () => {},
+      })),
+    getTotalSize: () => count * 160,
+    measureElement: () => {},
+    scrollToIndex: () => {},
+    range: { startIndex: 0, endIndex: Math.max(count - 1, 0) },
+  }),
+}))
+
+const conversation = {
+  id: 'thread-a',
+  resourceId: 'resource-a',
+  title: 'Conversation A',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+}
+
+function Harness() {
+  const [showChat, setShowChat] = useState(true)
+  return (
+    <>
+      <button type="button" onClick={() => setShowChat(value => !value)}>
+        Toggle chat
+      </button>
+      {showChat ? (
+        <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+      ) : null}
+    </>
+  )
+}
+
+beforeEach(() => {
+  for (const mock of Object.values(apiMocks)) mock.mockReset()
+  apiMocks.listConversations.mockResolvedValue([conversation])
+  apiMocks.getConversationMessages.mockResolvedValue({
+    messages: [
+      {
+        id: 'message-a',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Persistent message' }],
+      },
+    ],
+    hasMore: false,
+    nextCursor: null,
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            usage: {
+              enabled: true,
+              messageTokens: 0,
+              messageThreshold: 6000,
+              observationTokens: 0,
+              observationThreshold: 40000,
+              isCompacting: false,
+              canCompact: false,
+              lastObservedAt: null,
+              generationCount: 0,
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    ),
+  )
+})
+
+describe('persistent runtime view integration', () => {
+  it('keeps rendered messages when the real chat view unmounts and remounts', async () => {
+    const user = userEvent.setup()
+    await renderWithProbeRouter(
+      <ConversationsProvider>
+        <KnowledgeDocBridge>
+          <ChatRuntimeViewProvider>
+            <ChatRuntimeHost />
+            <Harness />
+          </ChatRuntimeViewProvider>
+        </KnowledgeDocBridge>
+      </ConversationsProvider>,
+      { initialEntries: ['/chat/thread-a'] },
+    )
+
+    expect(await screen.findByText('Persistent message')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }))
+    expect(screen.queryByText('Persistent message')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Toggle chat' }))
+
+    expect(await screen.findByText('Persistent message')).toBeInTheDocument()
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(1)
+  })
+})

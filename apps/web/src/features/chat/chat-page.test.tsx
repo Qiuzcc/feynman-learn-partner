@@ -118,6 +118,8 @@ function createValue(
     runningThreadIds: [],
     runningCount: 0,
     canStartRun: true,
+    getRuntimeForThread: vi.fn(() => null),
+    isRuntimeActive: vi.fn(() => false),
     activateRuntime: vi.fn(),
     setActiveRuntimeKey: vi.fn(),
     attachRuntime: vi.fn(),

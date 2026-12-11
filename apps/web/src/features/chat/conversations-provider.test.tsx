@@ -71,6 +71,16 @@ function createRuntime(label = 'runtime'): AssistantRuntime {
   } as unknown as AssistantRuntime
 }
 
+function createStuckRuntime(): AssistantRuntime {
+  return {
+    thread: {
+      getState: () => ({ isRunning: true }),
+      subscribe: () => () => {},
+      cancelRun: () => {},
+    },
+  } as unknown as AssistantRuntime
+}
+
 let activeRuntime: AssistantRuntime
 let runtimeB: AssistantRuntime
 
@@ -95,6 +105,11 @@ function Probe() {
       <output data-testid="active-key">{conversations.activeRuntimeKey ?? ''}</output>
       <output data-testid="runtime-keys">
         {conversations.records.map(item => item.runtimeKey).join('|')}
+      </output>
+      <output data-testid="runtime-threads">
+        {conversations.records
+          .map(item => `${item.runtimeKey}:${item.threadId}`)
+          .join('|')}
       </output>
       <output data-testid="running-threads">
         {conversations.runningThreadIds.join('|')}
@@ -121,10 +136,18 @@ function Probe() {
       <button
         type="button"
         onClick={() =>
-          void conversations.ensureDraftThread().then(id => {
+          void (async () => {
+            const runtimeKey = conversations.activeRuntimeKey ?? ''
+            if (runtimeKey) {
+              conversations.tryReserveRun(
+                runtimeKey,
+                conversations.loadedThreadId ?? 'new',
+              )
+            }
+            const id = await conversations.ensureDraftThread(runtimeKey)
             const output = screen.getByTestId('draft-thread')
             output.textContent = id
-          })
+          })()
         }
       >
         ensure-draft
@@ -204,10 +227,13 @@ function Probe() {
   )
 }
 
-async function renderProvider(initialEntry = '/') {
+async function renderProvider(
+  initialEntry = '/',
+  settleTimeoutMs?: number,
+) {
   return renderWithProbeRouter(
     <>
-      <ConversationsProvider>
+      <ConversationsProvider settleTimeoutMs={settleTimeoutMs}>
         <Probe />
       </ConversationsProvider>
       <LocationProbe />
@@ -373,6 +399,45 @@ describe('ConversationsProvider', () => {
     expect(screen.getByTestId('error')).toHaveTextContent('History unavailable')
   })
 
+  it('keeps concurrent draft creations isolated by runtime key', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    let resolveFirst!: (value: Conversation) => void
+    const firstCreation = new Promise<Conversation>(resolve => {
+      resolveFirst = resolve
+    })
+    apiMocks.createConversation
+      .mockImplementationOnce(() => firstCreation)
+      .mockResolvedValueOnce(conversationB)
+
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'create' }))
+    await waitForLoaded(DRAFT_THREAD_ID)
+    await user.click(screen.getByRole('button', { name: 'ensure-draft' }))
+
+    await user.click(screen.getByRole('button', { name: 'select-a' }))
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'create' }))
+    await waitForLoaded(DRAFT_THREAD_ID)
+    await user.click(screen.getByRole('button', { name: 'ensure-draft' }))
+    await waitForLoaded('thread-b')
+
+    resolveFirst(conversationA)
+
+    await waitFor(() =>
+      expect(screen.getByTestId('titles')).toHaveTextContent('Conversation A'),
+    )
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-b')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+    expect(screen.getByTestId('runtime-threads')).toHaveTextContent(
+      'draft:1:thread-a',
+    )
+    expect(screen.getByTestId('runtime-threads')).toHaveTextContent(
+      'draft:2:thread-b',
+    )
+  })
+
   it('stops and settles before deleting and picks the next conversation', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations
@@ -397,6 +462,25 @@ describe('ConversationsProvider', () => {
 
     expect(order).toEqual(['cancel:thread-a', 'settled:thread-a', 'delete'])
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+  })
+
+  it('does not delete a conversation when cancellation times out', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    activeRuntime = createStuckRuntime()
+    await renderProvider('/', 10)
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'attach-a' }))
+
+    await user.click(screen.getByRole('button', { name: 'remove-a' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('error')).toHaveTextContent(
+        'Generation did not stop in time; conversation was not deleted',
+      ),
+    )
+    expect(apiMocks.deleteConversation).not.toHaveBeenCalled()
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
   })
 
   it('opens a draft when the last conversation is deleted', async () => {

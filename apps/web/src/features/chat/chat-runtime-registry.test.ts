@@ -141,6 +141,33 @@ describe('useChatRuntimeRegistry', () => {
     expect(result.current.runningThreadIds).toEqual(['thread-a'])
   })
 
+  it('looks up live records atomically instead of from a stale snapshot', () => {
+    const { result } = renderHook(() => useChatRuntimeRegistry())
+    act(() => {
+      result.current.activateRuntime(record('a'))
+      result.current.attachRuntime('a', runtime(true))
+      result.current.updateRuntimeRunning('a', true)
+      result.current.activateRuntime(record('b'))
+    })
+    const staleRecords = result.current.records
+
+    act(() => result.current.updateRuntimeRunning('a', false))
+
+    expect(staleRecords.some(item => item.runtimeKey === 'a')).toBe(true)
+    expect(result.current.getRuntimeForThread('a')).toBeNull()
+    expect(result.current.getRuntimeForThread('b')).not.toBeNull()
+  })
+
+  it('does not replace the records snapshot for an unchanged running state', () => {
+    const { result } = renderHook(() => useChatRuntimeRegistry())
+    act(() => result.current.activateRuntime(record('a')))
+    const before = result.current.records
+
+    act(() => result.current.updateRuntimeRunning('a', false))
+
+    expect(result.current.records).toBe(before)
+  })
+
   it('cancels every running runtime when detached', () => {
     const { result } = renderHook(() => useChatRuntimeRegistry())
     const a = runtime(true)

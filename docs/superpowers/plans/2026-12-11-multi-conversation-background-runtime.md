@@ -560,13 +560,14 @@ git commit -m "docs(chat): 记录多会话后台运行验证结果"
 
 ## 验证记录
 
-- `pnpm --filter web test`：45 个测试文件、331 个测试全部通过。
+- `pnpm --filter web test`：46 个测试文件、337 个测试全部通过。
 - `pnpm --filter web typecheck`：通过。
 - `pnpm --filter web lint`：0 errors；保留 `markdown-editor.tsx` 与 `virtual-message-list.tsx` 两条既有 warning。
 - `pnpm --filter web build`：通过；保留既有大 chunk 提示。
 - 旧引用检查：`registerRuntime`、`runtimeRef`、`assistantIdentity`、`ThreadSidebar`、`thread-sidebar` 均无匹配。
 - 浏览器冒烟：chat 生成中切到知识库，侧栏运行图标持续存在；返回原会话后 runtime 未重建；生成结束后图标自动消失。
 - 桌面端红绿灯与真实多会话并行生成的桌面专项检查：未验证。
+- 独立评审修复：草稿创建按 runtimeKey 隔离；running 仅在状态变化时更新；删除取消超时则中止；会话选择使用原子 registry 查询；新增真实 provider/portal 集成测试。
 
 ## Final Review Checklist
 
