@@ -1,0 +1,116 @@
+import { render, screen } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
+import type { AssistantRuntime } from '@assistant-ui/react'
+import { describe, expect, it, vi } from 'vitest'
+
+import {
+  ConversationsContext,
+  type ConversationsContextValue,
+} from './conversations-provider'
+import {
+  useChatRuntimeRegistry,
+  type ChatRuntimeRecord,
+} from './chat-runtime-registry'
+import { ChatRuntimeHost } from './chat-runtime-host'
+
+vi.mock('./conversation-runtime-slot', () => ({
+  ConversationRuntimeSlot: ({ runtimeKey }: { runtimeKey: string }) => (
+    <div data-testid={`slot-${runtimeKey}`} />
+  ),
+}))
+
+function record(
+  runtimeKey: string,
+  overrides: Partial<ChatRuntimeRecord> = {},
+): ChatRuntimeRecord {
+  return {
+    runtimeKey,
+    threadId: runtimeKey,
+    runtime: null,
+    isRunning: false,
+    initialMessages: [],
+    initialPage: { hasMore: false, nextCursor: null },
+    ...overrides,
+  }
+}
+
+function contextValue(
+  registry: ReturnType<typeof useChatRuntimeRegistry>,
+): ConversationsContextValue {
+  return {
+    ...registry,
+    resourceId: 'resource-a',
+    conversations: [],
+    loadedThreadId: null,
+    page: { messages: [], hasMore: false, nextCursor: null },
+    loading: false,
+    pending: false,
+    error: null,
+    create: vi.fn(),
+    ensureDraftThread: vi.fn(async () => 'thread-a'),
+    select: vi.fn(),
+    rename: vi.fn(async () => true),
+    remove: vi.fn(),
+    markThreadDirty: vi.fn(),
+    autoTitle: vi.fn(async () => {}),
+  }
+}
+
+function renderHost(value: ConversationsContextValue) {
+  return render(
+    <ConversationsContext.Provider value={value}>
+      <ChatRuntimeHost />
+    </ConversationsContext.Provider>,
+  )
+}
+
+describe('ChatRuntimeHost', () => {
+  it('renders the active runtime', () => {
+    const { result } = renderHook(() => useChatRuntimeRegistry())
+    act(() => result.current.activateRuntime(record('a')))
+
+    renderHost(contextValue(result.current))
+    expect(screen.getByTestId('slot-a')).toBeInTheDocument()
+  })
+
+  it('keeps a background running runtime mounted', () => {
+    const { result } = renderHook(() => useChatRuntimeRegistry())
+    act(() => {
+      result.current.activateRuntime(record('a'))
+      result.current.attachRuntime('a', {
+        thread: { getState: () => ({ isRunning: true }) },
+      } as unknown as AssistantRuntime)
+      result.current.activateRuntime(record('b'))
+    })
+
+    renderHost(contextValue(result.current))
+    expect(screen.getByTestId('slot-a')).toBeInTheDocument()
+    expect(screen.getByTestId('slot-b')).toBeInTheDocument()
+  })
+
+  it('does not render an inactive stopped runtime', () => {
+    const { result } = renderHook(() => useChatRuntimeRegistry())
+    renderHost(
+      contextValue({
+        ...result.current,
+        records: [record('a'), record('b')],
+        activeRuntimeKey: 'b',
+      }),
+    )
+
+    expect(screen.queryByTestId('slot-a')).not.toBeInTheDocument()
+    expect(screen.getByTestId('slot-b')).toBeInTheDocument()
+  })
+
+  it('keeps a reserved runtime mounted before it starts running', () => {
+    const { result } = renderHook(() => useChatRuntimeRegistry())
+    act(() => {
+      result.current.activateRuntime(record('a'))
+      result.current.tryReserveRun('a', 'a')
+      result.current.activateRuntime(record('b'))
+    })
+
+    renderHost(contextValue(result.current))
+    expect(screen.getByTestId('slot-a')).toBeInTheDocument()
+  })
+})

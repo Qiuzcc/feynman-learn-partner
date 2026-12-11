@@ -1,18 +1,60 @@
+import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
-import nextVitals from 'eslint-config-next/core-web-vitals'
-import nextTs from 'eslint-config-next/typescript'
+import react from 'eslint-plugin-react'
+import reactHooks from 'eslint-plugin-react-hooks'
+import reactRefresh from 'eslint-plugin-react-refresh'
+import globals from 'globals'
+import tseslint from 'typescript-eslint'
 
-const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
-  // Override default ignores of eslint-config-next.
+export default defineConfig([
+  // .next 是迁移前的 Next 产物，仍留在磁盘上，不参与 lint；
+  // routeTree.gen.ts 由 @tanstack/router-plugin 生成，提交但不受控格式。
   globalIgnores([
-    // Default ignores of eslint-config-next:
     '.next/**',
     'out/**',
-    'build/**',
-    'next-env.d.ts',
+    'dist/**',
+    'coverage/**',
+    'src/routeTree.gen.ts',
   ]),
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [
+      js.configs.recommended,
+      tseslint.configs.recommended,
+      reactHooks.configs.flat['recommended-latest'],
+      reactRefresh.configs.vite,
+    ],
+    plugins: { react },
+    settings: { react: { version: 'detect' } },
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: globals.browser,
+    },
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+        },
+      ],
+      // TanStack Virtual 的 useVirtualizer 返回值无法安全 memo，是已知库限制。
+      'react-hooks/incompatible-library': 'warn',
+      // 本项目约定 context / 常量 / 类型与组件同文件（如 knowledge-doc-context），
+      // 该规则只影响 fast refresh 粒度，不影响正确性，故关闭。
+      'react-refresh/only-export-components': 'off',
+      // 迁移前由 eslint-config-next/core-web-vitals 提供，这里显式保留有价值的几条。
+      'react/jsx-key': 'error',
+      'react/jsx-no-target-blank': 'error',
+      'react/jsx-no-duplicate-props': 'error',
+      'react/no-unescaped-entities': 'error',
+    },
+  },
+  {
+    files: ['*.config.ts', '*.config.mjs', 'vitest.setup.ts'],
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
+    },
+  },
 ])
-
-export default eslintConfig

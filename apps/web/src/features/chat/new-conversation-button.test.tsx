@@ -1,0 +1,21 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+
+import { NewConversationButton } from './new-conversation-button'
+
+describe('NewConversationButton', () => {
+  it('calls onNew when clicked', async () => {
+    const onNew = vi.fn()
+    const user = userEvent.setup()
+    render(<NewConversationButton pending={false} onNew={onNew} />)
+
+    await user.click(screen.getByRole('button', { name: '新建会话' }))
+    expect(onNew).toHaveBeenCalledTimes(1)
+  })
+
+  it('disables the action while pending', () => {
+    render(<NewConversationButton pending onNew={vi.fn()} />)
+    expect(screen.getByRole('button', { name: '新建会话' })).toBeDisabled()
+  })
+})

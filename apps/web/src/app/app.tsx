@@ -1,0 +1,14 @@
+import { RouterProvider } from '@tanstack/react-router'
+
+import { ThemeProvider } from '@/components/theme/theme-provider'
+
+import { router } from './router'
+
+/** 应用根：主题提供者 + Hash History 路由（Provider 在 routes/__root）。 */
+export function App() {
+  return (
+    <ThemeProvider>
+      <RouterProvider router={router} />
+    </ThemeProvider>
+  )
+}
