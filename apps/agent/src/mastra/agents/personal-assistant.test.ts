@@ -21,6 +21,7 @@ describe('personal assistant', () => {
     const agent = createPersonalAssistant({
       memory,
       model: resolveRuntimeModel,
+      getWebSearchApiKey: async () => null,
     })
 
     const tools = await agent.listTools()
@@ -42,6 +43,7 @@ describe('personal assistant', () => {
     const agent = createPersonalAssistant({
       memory,
       model: resolveRuntimeModel,
+      getWebSearchApiKey: async () => null,
     })
     const runtimeConfig: ConversationRuntimeConfig = {
       modelEntryId: 'model-a',
@@ -74,6 +76,7 @@ describe('personal assistant', () => {
     const agent = createPersonalAssistant({
       memory,
       model: resolveRuntimeModel,
+      getWebSearchApiKey: async () => null,
     })
 
     expect(String(await agent.getInstructions())).toBe(

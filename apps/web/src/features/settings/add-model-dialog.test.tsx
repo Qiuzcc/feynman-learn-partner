@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { ConversationApiError } from '@/lib/request'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -38,11 +39,13 @@ const snapshot: SettingsResponse = {
           id: 'deepseek-chat',
           displayName: 'DeepSeek Chat',
           contextWindow: 200000,
+          reasoningLevels: ['off', 'standard'],
         },
         {
           id: 'deepseek-reasoner',
           displayName: 'DeepSeek Reasoner',
           contextWindow: 400000,
+          reasoningLevels: ['standard', 'deep'],
         },
       ],
     },
@@ -135,8 +138,16 @@ describe('AddModelDialog', () => {
         baseUrl: 'https://api.deepseek.com/v1',
         apiKey: 'secret-key',
         models: [
-          { modelId: 'deepseek-chat' },
-          { modelId: 'deepseek-reasoner' },
+          {
+            modelId: 'deepseek-chat',
+            contextWindow: 200000,
+            reasoningLevels: ['off', 'standard'],
+          },
+          {
+            modelId: 'deepseek-reasoner',
+            contextWindow: 400000,
+            reasoningLevels: ['standard', 'deep'],
+          },
         ],
       }),
     )
@@ -187,7 +198,13 @@ describe('AddModelDialog', () => {
     await waitFor(() =>
       expect(apiMocks.createModels).toHaveBeenCalledWith(
         expect.objectContaining({
-          models: [{ modelId: 'deepseek-reasoner' }],
+          models: [
+            {
+              modelId: 'deepseek-reasoner',
+              contextWindow: 400000,
+              reasoningLevels: ['standard', 'deep'],
+            },
+          ],
         }),
       ),
     )
@@ -347,6 +364,40 @@ describe('AddModelDialog', () => {
     expect(
       within(dialog).getByRole('button', { name: '保存模型' }),
     ).toBeEnabled()
+  })
+
+  it('renders sanitized per-model batch failures', async () => {
+    const user = userEvent.setup()
+    apiMocks.createModels.mockRejectedValueOnce(
+      new ConversationApiError('reasoner failed', 502, [
+        { modelId: 'deepseek-chat', success: true },
+        {
+          modelId: 'deepseek-reasoner',
+          success: false,
+          error: 'quota exhausted',
+        },
+      ]),
+    )
+    renderDialog()
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: '供应商' }),
+      'deepseek',
+    )
+    await user.click(
+      await screen.findByRole('checkbox', { name: /deepseek-chat/ }),
+    )
+    await user.click(
+      screen.getByRole('checkbox', { name: /deepseek-reasoner/ }),
+    )
+    await user.type(screen.getByLabelText('API Key'), 'secret-key')
+    await user.click(screen.getByRole('button', { name: '保存模型' }))
+    const results = await screen.findByRole('list', { name: '逐模型测试结果' })
+    expect(
+      within(results).getByText(/deepseek-chat：连接成功/),
+    ).toBeInTheDocument()
+    expect(
+      within(results).getByText(/deepseek-reasoner：quota exhausted/),
+    ).toBeInTheDocument()
   })
 
   it('asks before discarding entered values and keeps the dialog when cancelled', async () => {

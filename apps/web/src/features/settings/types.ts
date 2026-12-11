@@ -1,6 +1,10 @@
 export type ReasoningLevel = 'off' | 'standard' | 'deep'
 export type ModelStatus = 'connected' | 'untested' | 'error'
 
+export type ModelTestResult =
+  | { modelId: string; success: true }
+  | { modelId: string; success: false; error: string }
+
 export type ProviderModelPreset = {
   id: string
   displayName?: string

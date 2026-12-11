@@ -546,6 +546,39 @@ export class SettingsRepository {
     return this.getSnapshot()
   }
 
+  /** Persist test outcomes only, leaving metadata and secrets untouched. */
+  async recordModelTestResults(
+    connectionId: string,
+    results: Array<
+      | { modelId: string; success: true }
+      | { modelId: string; success: false; error: string }
+    >,
+  ): Promise<void> {
+    if (!results.length) return
+    await this.init()
+    const testedAt = new Date().toISOString()
+    const transaction = await this.beginTransaction()
+    try {
+      for (const result of results) {
+        await transaction.execute({
+          sql: `UPDATE model_entries SET status = ?, last_tested_at = ?, last_error = ?
+            WHERE connection_id = ? AND model_id = ?`,
+          args: [
+            result.success ? 'connected' : 'error',
+            testedAt,
+            result.success ? null : result.error,
+            connectionId,
+            result.modelId,
+          ],
+        })
+      }
+      await transaction.commit()
+    } catch (error) {
+      await transaction.rollback()
+      throw error
+    }
+  }
+
   async deleteModel(id: string): Promise<SettingsSnapshot> {
     const transaction = await this.beginTransaction()
     try {

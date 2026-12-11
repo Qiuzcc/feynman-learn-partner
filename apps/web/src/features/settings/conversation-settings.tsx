@@ -191,26 +191,36 @@ export function ConversationSettings() {
               </label>
             )}
             {contextLimits.length > 0 && (
-              <label className="grid gap-1.5 text-sm font-medium">
-                上下文窗口用量上限
-                <select
-                  className="h-9 rounded-md border bg-background px-2"
-                  value={draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT}
-                  disabled={saving}
-                  onChange={event =>
-                    setDraft(current => ({
-                      ...current,
-                      contextUsageLimit: Number(event.target.value),
-                    }))
-                  }
-                >
-                  {contextLimits.map(limit => (
-                    <option key={limit} value={limit}>
-                      {contextLabel(limit)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="grid gap-1.5">
+                <label className="grid gap-1.5 text-sm font-medium">
+                  上下文窗口用量上限
+                  <select
+                    className="h-9 rounded-md border bg-background px-2"
+                    value={draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT}
+                    disabled={saving}
+                    onChange={event =>
+                      setDraft(current => ({
+                        ...current,
+                        contextUsageLimit: Number(event.target.value),
+                      }))
+                    }
+                  >
+                    {contextLimits.map(limit => (
+                      <option key={limit} value={limit}>
+                        {contextLabel(limit)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  当前模型窗口 {contextLabel(selectedModel!.contextWindow!)}
+                  ，已选择{' '}
+                  {contextLabel(
+                    draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT,
+                  )}{' '}
+                  作为历史上限
+                </p>
+              </div>
             )}
             {models.length === 0 && (
               <p className="text-sm text-muted-foreground">

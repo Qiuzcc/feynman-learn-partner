@@ -83,7 +83,13 @@ function errorResponse(c: Context, error: unknown): Response {
     return c.json({ error: error.message }, 400)
   }
   if (error instanceof SettingsConnectionError) {
-    return c.json({ error: error.message }, 502)
+    return c.json(
+      {
+        error: error.message,
+        ...(error.results ? { results: error.results } : {}),
+      },
+      502,
+    )
   }
   if (error instanceof SettingsConflictError) {
     return c.json({ error: error.message }, 409)

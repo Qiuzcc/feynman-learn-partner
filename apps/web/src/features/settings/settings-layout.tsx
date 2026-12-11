@@ -1,4 +1,4 @@
-import { Outlet } from '@tanstack/react-router'
+import { Outlet, useLocation } from '@tanstack/react-router'
 
 import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
@@ -14,6 +14,15 @@ export function SettingsLayout({
   sidebarCollapsed,
   onToggleSidebar,
 }: SettingsLayoutProps) {
+  const { pathname } = useLocation()
+  const activeIndex = Math.max(
+    0,
+    [
+      '/settings/models',
+      '/settings/web-search',
+      '/settings/conversation',
+    ].indexOf(pathname),
+  )
   return (
     <section className="flex h-full min-h-0 flex-col">
       <PageHeader
@@ -28,7 +37,12 @@ export function SettingsLayout({
         }
       />
       <SettingsTabs />
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+      <div
+        id={`settings-panel-${activeIndex}`}
+        role="tabpanel"
+        aria-labelledby={`settings-tab-${activeIndex}`}
+        className="min-h-0 flex-1 overflow-y-auto p-7 md:px-[42px] md:py-[34px]"
+      >
         <Outlet />
       </div>
     </section>

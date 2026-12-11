@@ -24,6 +24,11 @@ export function ModelSettings() {
   const [editing, setEditing] = useState<ModelEntry | null>(null)
   const [editName, setEditName] = useState('')
   const [editContext, setEditContext] = useState('')
+  const [editReasoning, setEditReasoning] = useState<
+    ModelEntry['reasoningLevels']
+  >([])
+  const [editKey, setEditKey] = useState('')
+  const [showEditKey, setShowEditKey] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -87,6 +92,9 @@ export function ModelSettings() {
     setEditing(model)
     setEditName(model.displayName ?? model.modelId)
     setEditContext(model.contextWindow?.toString() ?? '')
+    setEditReasoning(model.reasoningLevels)
+    setEditKey('')
+    setShowEditKey(false)
     setActionError(null)
   }
 
@@ -103,6 +111,10 @@ export function ModelSettings() {
         await updateModel(editing.id, {
           displayName: editName.trim(),
           contextWindow: editContext ? Number(editContext) : null,
+          ...(editing.providerId === 'custom'
+            ? {}
+            : { reasoningLevels: editReasoning }),
+          ...(editKey.trim() ? { apiKey: editKey } : {}),
         }),
       )
       setEditing(null)
@@ -257,66 +269,151 @@ export function ModelSettings() {
         />
       )}
 
-      <Dialog
-        open={editing !== null}
-        onOpenChange={nextOpen => {
-          if (!nextOpen && !busyId) setEditing(null)
-        }}
-      >
-        <DialogContent className="max-w-[440px]" showCloseButton={!busyId}>
-          <DialogHeader>
-            <DialogTitle>编辑模型</DialogTitle>
-            <DialogDescription>
-              模型名称与上下文窗口仅影响当前模型。
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4">
-            <label className="grid gap-1.5 text-sm font-medium">
-              模型名称
-              <input
-                className="h-9 rounded-md border bg-background px-2"
-                value={editName}
+      {editing && (
+        <Dialog
+          open={editing !== null}
+          onOpenChange={nextOpen => {
+            if (!nextOpen && !busyId) {
+              if (window.confirm('有未保存的修改，确定关闭吗？'))
+                setEditing(null)
+            }
+          }}
+        >
+          <DialogContent className="max-w-[440px]" showCloseButton={!busyId}>
+            <DialogHeader>
+              <DialogTitle>编辑模型</DialogTitle>
+              <DialogDescription>
+                模型名称与能力仅影响当前模型；密钥属于连接级配置。
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4">
+              <label className="grid gap-1.5 text-sm font-medium">
+                模型名称
+                <input
+                  className="h-9 rounded-md border bg-background px-2"
+                  value={editName}
+                  disabled={Boolean(busyId)}
+                  onChange={event => setEditName(event.target.value)}
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm font-medium">
+                上下文窗口
+                <input
+                  className="h-9 rounded-md border bg-background px-2"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={editContext}
+                  disabled={Boolean(busyId)}
+                  onChange={event => setEditContext(event.target.value)}
+                />
+              </label>
+              {editing.providerId !== 'custom' && (
+                <fieldset className="grid gap-2">
+                  <legend className="text-sm font-medium">模型能力</legend>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={editReasoning.includes('off')}
+                      disabled={Boolean(busyId)}
+                      onChange={event =>
+                        setEditReasoning(current =>
+                          event.target.checked
+                            ? [...current, 'off']
+                            : current.filter(level => level !== 'off'),
+                        )
+                      }
+                    />
+                    关闭
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={editReasoning.includes('standard')}
+                      disabled={Boolean(busyId)}
+                      onChange={event =>
+                        setEditReasoning(current =>
+                          event.target.checked
+                            ? [...current, 'standard']
+                            : current.filter(level => level !== 'standard'),
+                        )
+                      }
+                    />
+                    标准
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={editReasoning.includes('deep')}
+                      disabled={Boolean(busyId)}
+                      onChange={event =>
+                        setEditReasoning(current =>
+                          event.target.checked
+                            ? [...current, 'deep']
+                            : current.filter(level => level !== 'deep'),
+                        )
+                      }
+                    />
+                    深度
+                  </label>
+                </fieldset>
+              )}
+              <label className="grid gap-1.5 text-sm font-medium">
+                API Key
+                <div className="flex gap-2">
+                  <input
+                    className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2"
+                    type={showEditKey ? 'text' : 'password'}
+                    value={editKey}
+                    disabled={Boolean(busyId)}
+                    autoComplete="off"
+                    placeholder="已配置，留空则不修改"
+                    onChange={event => setEditKey(event.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={Boolean(busyId)}
+                    onClick={() => setShowEditKey(current => !current)}
+                  >
+                    {showEditKey ? '隐藏 API Key' : '显示 API Key'}
+                  </Button>
+                </div>
+              </label>
+              {editKey && (
+                <p className="text-sm text-muted-foreground">
+                  轮换密钥会影响此连接下的所有模型。
+                </p>
+              )}
+              {actionError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {actionError}
+                </p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
                 disabled={Boolean(busyId)}
-                onChange={event => setEditName(event.target.value)}
-              />
-            </label>
-            <label className="grid gap-1.5 text-sm font-medium">
-              上下文窗口
-              <input
-                className="h-9 rounded-md border bg-background px-2"
-                type="number"
-                min="1"
-                step="1"
-                value={editContext}
-                disabled={Boolean(busyId)}
-                onChange={event => setEditContext(event.target.value)}
-              />
-            </label>
-            {actionError && (
-              <p role="alert" className="text-sm text-destructive">
-                {actionError}
-              </p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={Boolean(busyId)}
-              onClick={() => setEditing(null)}
-            >
-              取消
-            </Button>
-            <Button
-              disabled={
-                !editName.trim() || Boolean(busyId) || !validEditContext
-              }
-              onClick={() => void saveEdit()}
-            >
-              保存
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                onClick={() => {
+                  if (window.confirm('有未保存的修改，确定关闭吗？'))
+                    setEditing(null)
+                }}
+              >
+                取消
+              </Button>
+              <Button
+                disabled={
+                  !editName.trim() || Boolean(busyId) || !validEditContext
+                }
+                onClick={() => void saveEdit()}
+              >
+                保存
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </section>
   )
 }

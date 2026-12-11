@@ -21,17 +21,33 @@ const toolInputSchema = z.object({
   oriQuestion: webSearchInputSchema.shape.oriQuestion,
 })
 
-export const webSearchTool = createTool({
-  id: 'web-search',
-  description:
-    'Search the live web with DeepSeek and return structured results with source URLs. Use this for current or external facts.',
-  inputSchema: toolInputSchema,
-  outputSchema: z.object({
-    results: z.array(searchResultSchema),
-  }),
-  execute: async input =>
-    createDeepSeekClient().search({
-      ...input,
-      count: input.count ?? 5,
+export type WebSearchToolOptions = {
+  getApiKey: () => Promise<string | null>
+  fetchImpl?: typeof fetch
+}
+
+export function createWebSearchTool({
+  getApiKey,
+  fetchImpl,
+}: WebSearchToolOptions) {
+  return createTool({
+    id: 'web-search',
+    description:
+      'Search the live web with DeepSeek and return structured results with source URLs. Use this for current or external facts.',
+    inputSchema: toolInputSchema,
+    outputSchema: z.object({
+      results: z.array(searchResultSchema),
     }),
-})
+    execute: async input => {
+      const apiKey = await getApiKey()
+      if (!apiKey) throw new Error('Web search API key is not configured')
+      return createDeepSeekClient({
+        apiKey,
+        ...(fetchImpl ? { fetchImpl } : {}),
+      }).search({
+        ...input,
+        count: input.count ?? 5,
+      })
+    },
+  })
+}

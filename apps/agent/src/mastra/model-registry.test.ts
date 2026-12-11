@@ -144,11 +144,9 @@ describe('memory options', () => {
     })
   })
 
-  it('keeps the existing threshold when the snapshot has no limit', () => {
+  it('does not override the memory threshold when the snapshot has no limit', () => {
     expect(
       toMemoryOptions({ ...RUNTIME_CONFIG, contextUsageLimit: null }),
-    ).toEqual({
-      observationalMemory: { messageTokens: 128_000 },
-    })
+    ).toEqual({})
   })
 })

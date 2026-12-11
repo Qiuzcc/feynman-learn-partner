@@ -50,7 +50,9 @@ describe('settings routes and layout', () => {
 
     const header = await screen.findByTestId('page-header')
     expect(within(header).getByText('设置')).toBeInTheDocument()
-    expect(within(header).queryByText('内容由大模型生成，请注意甄别')).toBeNull()
+    expect(
+      within(header).queryByText('内容由大模型生成，请注意甄别'),
+    ).toBeNull()
     expect(header.querySelector('.items-center')).not.toBeNull()
     expect(screen.queryByText(/已保存|保存状态/)).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: '面包屑' })).toBeNull()
@@ -63,24 +65,57 @@ describe('settings routes and layout', () => {
     })
     await screen.findByRole('heading', { name: '模型管理' })
 
-    expect(screen.getByRole('link', { name: '模型管理' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    expect(screen.getByRole('tab', { name: '模型管理' })).toHaveAttribute(
+      'aria-selected',
+      'true',
     )
-    expect(screen.getByRole('link', { name: 'Web Search' })).not.toHaveAttribute(
-      'aria-current',
+    expect(screen.getByRole('tab', { name: 'Web Search' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    )
+    expect(screen.getByRole('tabpanel')).toHaveAttribute(
+      'aria-labelledby',
+      'settings-tab-0',
     )
 
-    await user.click(screen.getByRole('link', { name: '会话配置' }))
+    await user.click(screen.getByRole('tab', { name: '会话配置' }))
 
     await screen.findByRole('heading', { name: '会话配置' })
     expect(view.router.state.location.pathname).toBe('/settings/conversation')
-    expect(screen.getByRole('link', { name: '会话配置' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    expect(screen.getByRole('tab', { name: '会话配置' })).toHaveAttribute(
+      'aria-selected',
+      'true',
     )
-    expect(screen.getByRole('link', { name: '模型管理' })).not.toHaveAttribute(
-      'aria-current',
+    expect(screen.getByRole('tab', { name: '模型管理' })).toHaveAttribute(
+      'aria-selected',
+      'false',
     )
+    expect(screen.getByRole('tabpanel')).toHaveAttribute(
+      'aria-labelledby',
+      'settings-tab-2',
+    )
+  })
+
+  it('supports arrow, Home and End keyboard navigation with roving focus', async () => {
+    const user = userEvent.setup()
+    const view = await renderWithRouter({
+      initialEntries: ['/settings/models'],
+    })
+    await screen.findByRole('heading', { name: '模型管理' })
+    screen.getByRole('tab', { name: '模型管理' }).focus()
+    await user.keyboard('{ArrowRight}')
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Web Search' })).toHaveFocus(),
+    )
+    expect(view.router.state.location.pathname).toBe('/settings/web-search')
+    await user.keyboard('{End}')
+    expect(view.router.state.location.pathname).toBe('/settings/conversation')
+    await user.keyboard('{Home}')
+    expect(view.router.state.location.pathname).toBe('/settings/models')
+    await user.keyboard('{ArrowLeft}')
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: '会话配置' })).toHaveFocus(),
+    )
+    expect(view.router.state.location.pathname).toBe('/settings/conversation')
   })
 })

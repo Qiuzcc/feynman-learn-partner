@@ -8,11 +8,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { ConversationApiError } from '@/lib/request'
 import { createModels, getSettings } from './api'
 import type {
   ModelConnectionSummary,
   ProviderPreset,
   SettingsResponse,
+  ModelTestResult,
 } from './types'
 
 export type AddModelDialogProps = {
@@ -54,6 +56,7 @@ export function AddModelDialog({
   const [loading, setLoading] = useState(!providerPresets)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [batchResults, setBatchResults] = useState<ModelTestResult[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const presets = providerPresets ?? loadedPresets
@@ -175,6 +178,7 @@ export function AddModelDialog({
     if (!valid || saving) return
     setSaving(true)
     setError(null)
+    setBatchResults([])
     try {
       const context = contextWindow ? Number(contextWindow) : undefined
       const input =
@@ -186,7 +190,20 @@ export function AddModelDialog({
               apiKey: apiKey.trim() || undefined,
               models: selectedModels
                 .filter(modelId => !existingModelIds.has(modelId))
-                .map(modelId => ({ modelId })),
+                .map(modelId => {
+                  const preset = provider.models.find(
+                    candidate => candidate.id === modelId,
+                  )!
+                  return {
+                    modelId,
+                    ...(preset.contextWindow !== undefined
+                      ? { contextWindow: preset.contextWindow }
+                      : {}),
+                    ...(preset.reasoningLevels !== undefined
+                      ? { reasoningLevels: preset.reasoningLevels }
+                      : {}),
+                  }
+                }),
             }
           : {
               providerId: 'custom',
@@ -203,6 +220,12 @@ export function AddModelDialog({
       onClose()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '保存失败，请重试')
+      if (
+        reason instanceof ConversationApiError &&
+        Array.isArray(reason.results)
+      ) {
+        setBatchResults(reason.results as ModelTestResult[])
+      }
     } finally {
       setSaving(false)
     }
@@ -417,6 +440,20 @@ export function AddModelDialog({
           <p className="text-sm text-muted-foreground">
             轮换密钥会影响此连接下的所有模型。
           </p>
+        )}
+        {batchResults.length > 0 && (
+          <ul aria-label="逐模型测试结果" className="grid gap-1 text-sm">
+            {batchResults.map(result => (
+              <li
+                key={result.modelId}
+                className={
+                  result.success ? 'text-muted-foreground' : 'text-destructive'
+                }
+              >
+                {result.modelId}：{result.success ? '连接成功' : result.error}
+              </li>
+            ))}
+          </ul>
         )}
         {error && (
           <p role="alert" className="text-sm text-destructive">

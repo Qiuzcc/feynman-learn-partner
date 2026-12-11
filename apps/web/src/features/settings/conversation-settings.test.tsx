@@ -100,6 +100,9 @@ describe('ConversationSettings', () => {
     expect(screen.getAllByRole('option', { name: '200K' })).toHaveLength(1)
     expect(screen.getAllByRole('option', { name: '400K' })).toHaveLength(1)
     expect(screen.getAllByRole('option', { name: '1M' })).toHaveLength(1)
+    expect(
+      screen.getByText('当前模型窗口 1M，已选择 200K 作为历史上限'),
+    ).toBeInTheDocument()
   })
 
   it('filters context tiers to those within a 500K model window', async () => {
@@ -113,6 +116,9 @@ describe('ConversationSettings', () => {
     expect(screen.getAllByRole('option', { name: '400K' })).toHaveLength(1)
     expect(screen.queryByRole('option', { name: '1M' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('思考强度')).not.toBeInTheDocument()
+    expect(
+      screen.getByText('当前模型窗口 500K，已选择 200K 作为历史上限'),
+    ).toBeInTheDocument()
   })
 
   it('hides context tiers for a 128K model and saves a null limit', async () => {

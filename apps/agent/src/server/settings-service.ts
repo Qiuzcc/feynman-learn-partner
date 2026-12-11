@@ -31,10 +31,12 @@ export class SettingsValidationError extends Error {
 
 export class SettingsConnectionError extends Error {
   readonly status = 502
+  readonly results?: ModelTestResult[]
 
-  constructor(message: string) {
+  constructor(message: string, results?: ModelTestResult[]) {
     super(message)
     this.name = 'SettingsConnectionError'
+    if (results) this.results = results
   }
 }
 
@@ -84,22 +86,35 @@ export class SettingsService {
     return { snapshot, model }
   }
 
+  private sanitizeResults(
+    results: ModelTestResult[],
+    apiKey: string,
+  ): ModelTestResult[] {
+    return results.map(result =>
+      result.success
+        ? { modelId: result.modelId, success: true }
+        : {
+            modelId: result.modelId,
+            success: false,
+            error: result.error.split(apiKey).join('[redacted]').slice(0, 500),
+          },
+    )
+  }
+
   private async testModels(
     apiKey: string,
     input: CreateModelsInput,
   ): Promise<ModelTestResult[]> {
-    const results = await this.modelTester({
+    return this.sanitizeResults(
+      await this.modelTester({
+        apiKey,
+        models: input.models.map(model => ({
+          modelId: model.modelId,
+          baseUrl: input.baseUrl,
+        })),
+      }),
       apiKey,
-      models: input.models.map(model => ({
-        modelId: model.modelId,
-        baseUrl: input.baseUrl,
-      })),
-    })
-    const failure = results.find(result => !result.success)
-    if (failure && !failure.success) {
-      throw new SettingsConnectionError(failure.error)
-    }
-    return results
+    )
   }
 
   private validateCustomReasoning(input: {
@@ -116,7 +131,9 @@ export class SettingsService {
     if (!input.models.length) {
       throw new SettingsValidationError('At least one model is required')
     }
-    for (const model of input.models) this.validateCustomReasoning(model)
+    if (input.providerId === 'custom') {
+      for (const model of input.models) this.validateCustomReasoning(model)
+    }
     const snapshot = await this.repository.getSnapshot()
     const connection = snapshot.connections.find(
       connection =>
@@ -150,6 +167,10 @@ export class SettingsService {
       ...input,
       models: uniqueModels,
     })
+    const failure = results.find(result => !result.success)
+    if (failure && !failure.success) {
+      throw new SettingsConnectionError(failure.error, results)
+    }
     const successfulModelIds = results
       .filter(result => result.success)
       .map(result => result.modelId)
@@ -165,8 +186,8 @@ export class SettingsService {
     id: string,
     input: UpdateModelInput,
   ): Promise<SettingsResponse> {
-    this.validateCustomReasoning(input)
     const { snapshot, model } = await this.requireModel(id)
+    if (model.providerId === 'custom') this.validateCustomReasoning(input)
     const apiKey = input.apiKey?.trim()
       ? input.apiKey
       : ((await this.repository.getConnectionApiKey(model.connectionId)) ?? '')
@@ -183,6 +204,13 @@ export class SettingsService {
         .filter(sibling => sibling.connectionId === model.connectionId)
         .map(sibling => ({ modelId: sibling.modelId })),
     })
+    const failure = results.find(result => !result.success)
+    if (failure && !failure.success) {
+      // Persist only test status for the models actually tested. Metadata and
+      // key rotation must not be applied after a failed re-test.
+      await this.repository.recordModelTestResults(model.connectionId, results)
+      throw new SettingsConnectionError(failure.error, results)
+    }
     const update = { ...input }
     // A blank key means "keep the existing key", just like an omitted key.
     if (!update.apiKey?.trim()) delete update.apiKey
@@ -257,6 +285,10 @@ export class SettingsService {
       throw new ConversationConfigurationError()
     }
     return this.repository.getConversationRuntimeConfig()
+  }
+
+  getWebSearchApiKey(): Promise<string | null> {
+    return this.repository.getWebSearchApiKey()
   }
 
   getConnectionApiKey(connectionId: string): Promise<string | null> {

@@ -36,6 +36,7 @@ export const agentMemory = createAgentMemory(storage, resolveRuntimeModel)
 export const personalAssistant = createPersonalAssistant({
   memory: agentMemory,
   model: resolveRuntimeModel,
+  getWebSearchApiKey: () => settingsService.getWebSearchApiKey(),
 })
 
 const getMemory = async () => {

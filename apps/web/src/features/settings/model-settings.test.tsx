@@ -145,7 +145,7 @@ describe('ModelSettings', () => {
     expect(apiMocks.createModels).toHaveBeenCalledWith(
       expect.objectContaining({
         providerId: 'openai',
-        models: [{ modelId: 'gpt-5-mini' }],
+        models: [{ modelId: 'gpt-5-mini', contextWindow: 200000 }],
         apiKey: 'new-key',
       }),
     )
@@ -199,6 +199,46 @@ describe('ModelSettings', () => {
     expect(apiMocks.createModels).not.toHaveBeenCalled()
   })
 
+  it('edits capabilities and rotates a masked shared key', async () => {
+    const user = userEvent.setup()
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
+    await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
+    const key = screen.getByLabelText('API Key')
+    expect(key).toHaveAttribute('type', 'password')
+    expect(key).toHaveValue('')
+    await user.click(screen.getByRole('checkbox', { name: '关闭' }))
+    await user.type(key, 'rotated-key')
+    expect(
+      screen.getByText(/轮换密钥会影响此连接下的所有模型/),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '显示 API Key' }))
+    expect(key).toHaveAttribute('type', 'text')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() =>
+      expect(apiMocks.updateModel).toHaveBeenCalledWith('model-1', {
+        displayName: 'GPT-5',
+        contextWindow: 400000,
+        reasoningLevels: ['standard', 'deep', 'off'],
+        apiKey: 'rotated-key',
+      }),
+    )
+  })
+
+  it('omits the API key when editing with a blank key', async () => {
+    const user = userEvent.setup()
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
+    await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() =>
+      expect(apiMocks.updateModel).toHaveBeenCalledWith(
+        'model-1',
+        expect.not.objectContaining({ apiKey: expect.anything() }),
+      ),
+    )
+  })
+
   it.each([
     { label: 'zero', value: '0' },
     { label: 'negative', value: '-1' },
@@ -231,7 +271,6 @@ describe('ModelSettings', () => {
   })
 
   it('prevents deleting the default model', async () => {
-    const user = userEvent.setup()
     apiMocks.getSettings.mockResolvedValue({
       ...snapshot,
       conversationDefaults: {

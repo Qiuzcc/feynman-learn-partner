@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react'
 import { Link, useLocation } from '@tanstack/react-router'
 
 import { cn } from '@/lib/utils'
@@ -10,25 +11,58 @@ const TABS = [
 
 export function SettingsTabs() {
   const { pathname } = useLocation()
+  const activeIndex = Math.max(
+    0,
+    TABS.findIndex(tab => tab.to === pathname),
+  )
+
+  function handleKeyDown(
+    event: KeyboardEvent<HTMLAnchorElement>,
+    index: number,
+  ) {
+    let nextIndex: number
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length
+    else if (event.key === 'ArrowLeft')
+      nextIndex = (index - 1 + TABS.length) % TABS.length
+    else if (event.key === 'Home') nextIndex = 0
+    else if (event.key === 'End') nextIndex = TABS.length - 1
+    else return
+    event.preventDefault()
+    const tabs =
+      event.currentTarget.parentElement?.querySelectorAll<HTMLAnchorElement>(
+        '[role="tab"]',
+      )
+    tabs?.[nextIndex]?.click()
+    window.setTimeout(() => tabs?.[nextIndex]?.focus(), 0)
+  }
 
   return (
     <nav
       aria-label="设置标签"
-      className="border-b px-4"
+      className="shrink-0 border-b px-4 sm:px-6 md:px-[42px]"
     >
-      <div className="flex gap-6 overflow-x-auto">
-        {TABS.map(tab => {
-          const active = pathname === tab.to
+      <div
+        role="tablist"
+        aria-label="设置分类"
+        className="flex gap-6 overflow-x-auto"
+      >
+        {TABS.map((tab, index) => {
+          const active = index === activeIndex
           return (
             <Link
               key={tab.to}
               to={tab.to}
-              aria-current={active ? 'page' : undefined}
+              role="tab"
+              id={`settings-tab-${index}`}
+              aria-controls={`settings-panel-${index}`}
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              onKeyDown={event => handleKeyDown(event, index)}
               className={cn(
-                'shrink-0 border-b-2 px-1 py-3 text-sm transition-colors',
+                'shrink-0 border-b-2 px-1 py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                 active
                   ? 'border-primary text-foreground font-medium'
-                  : 'text-muted-foreground hover:text-foreground border-transparent',
+                  : 'border-transparent text-muted-foreground hover:text-foreground',
               )}
             >
               {tab.label}

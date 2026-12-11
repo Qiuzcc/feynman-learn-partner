@@ -55,11 +55,11 @@ export function toReasoningProviderOptions(
 }
 
 export function toMemoryOptions(config: ConversationRuntimeConfig): {
-  observationalMemory: { messageTokens: number }
+  observationalMemory?: { messageTokens: number }
 } {
-  return {
-    observationalMemory: {
-      messageTokens: config.contextUsageLimit ?? OBSERVATION_MESSAGE_TOKENS,
-    },
-  }
+  // null means no configured override: keep the memory singleton's intentional
+  // default rather than treating the historical usage limit as a threshold.
+  return config.contextUsageLimit === null
+    ? {}
+    : { observationalMemory: { messageTokens: config.contextUsageLimit } }
 }

@@ -172,9 +172,68 @@ describe('settings routes', () => {
     })
 
     expect(response.status).toBe(502)
-    expect(await response.json()).toEqual({ error: 'Invalid key [redacted]' })
+    expect(await response.json()).toEqual({
+      error: 'Invalid key [redacted]',
+      results: [
+        { modelId: 'deepseek-chat', success: true },
+        {
+          modelId: 'deepseek-reasoner',
+          success: false,
+          error: 'Invalid key [redacted]',
+        },
+      ],
+    })
     expect(create).not.toHaveBeenCalled()
     expect(await repository.isEmpty()).toBe(true)
+  })
+
+  it('preserves preset capabilities and sanitizes per-model batch failures', async () => {
+    modelTester.mockResolvedValue([
+      {
+        modelId: 'reasoner',
+        success: false,
+        error: 'bad sk-secret [redacted] sk-secret',
+      },
+    ])
+    const response = await request('/settings/models', 'POST', {
+      ...modelInput,
+      models: [
+        {
+          modelId: 'reasoner',
+          contextWindow: 400_000,
+          reasoningLevels: ['off', 'standard', 'deep'],
+        },
+      ],
+    })
+    expect(response.status, await response.clone().text()).toBe(502)
+    expect(await response.json()).toEqual({
+      error: 'bad [redacted] [redacted] [redacted]',
+      results: [
+        {
+          modelId: 'reasoner',
+          success: false,
+          error: 'bad [redacted] [redacted] [redacted]',
+        },
+      ],
+    })
+    expect(await repository.isEmpty()).toBe(true)
+
+    modelTester.mockResolvedValue([{ modelId: 'reasoner', success: true }])
+    const success = await request('/settings/models', 'POST', {
+      ...modelInput,
+      models: [
+        {
+          modelId: 'reasoner',
+          contextWindow: 400_000,
+          reasoningLevels: ['off', 'standard', 'deep'],
+        },
+      ],
+    })
+    expect(success.status).toBe(200)
+    expect((await success.json()).models[0]).toMatchObject({
+      contextWindow: 400_000,
+      reasoningLevels: ['off', 'standard', 'deep'],
+    })
   })
 
   it('reuses the stored key when adding a model to an existing connection', async () => {
@@ -225,6 +284,15 @@ describe('settings routes', () => {
     expect(response.status).toBe(502)
     expect(await response.json()).toEqual({
       error: 'Sibling model rejected the key',
+      results: [
+        { modelId: 'deepseek-chat', success: true },
+        {
+          modelId: 'deepseek-reasoner',
+          success: false,
+          error: 'Sibling model rejected the key',
+        },
+        { modelId: 'deepseek-flash', success: true },
+      ],
     })
     expect(modelTester).toHaveBeenCalledWith({
       apiKey: 'sk-rotated',
@@ -330,6 +398,7 @@ describe('settings routes', () => {
 
     const response = await request('/settings/models', 'POST', {
       ...modelInput,
+      providerId: 'custom',
       models: [{ modelId: 'custom-model', reasoningLevels: ['standard'] }],
     })
 
@@ -347,6 +416,7 @@ describe('settings routes', () => {
 
     const response = await request('/settings/models', 'POST', {
       ...modelInput,
+      providerId: 'custom',
       models: [
         { modelId: 'custom-model' },
         { modelId: 'another-custom-model', reasoningLevels: ['deep'] },
@@ -415,7 +485,12 @@ describe('settings routes', () => {
     })
 
     expect(response.status).toBe(502)
-    expect(await response.json()).toEqual({ error: 'Unauthorized' })
+    expect(await response.json()).toEqual({
+      error: 'Unauthorized',
+      results: [
+        { modelId: 'deepseek-chat', success: false, error: 'Unauthorized' },
+      ],
+    })
     expect(modelTester).toHaveBeenCalledWith({
       apiKey: 'sk-secret',
       models: [
@@ -423,7 +498,14 @@ describe('settings routes', () => {
       ],
     })
     expect(update).not.toHaveBeenCalled()
-    expect((await repository.getSnapshot()).models).toEqual(snapshot.models)
+    const after = await repository.getSnapshot()
+    expect(after.models[0]).toMatchObject({
+      id,
+      status: 'error',
+      lastTestedAt: expect.any(String),
+      lastError: 'Unauthorized',
+    })
+    expect(after.models[0]).not.toHaveProperty('displayName')
     expect(
       await repository.getConnectionApiKey(snapshot.connections[0]!.id),
     ).toBe('sk-secret')
@@ -497,16 +579,41 @@ describe('settings routes', () => {
     expect(response.status).toBe(502)
     expect(await response.json()).toEqual({
       error: 'Sibling model rejected the key',
+      results: [
+        { modelId: 'deepseek-chat', success: true },
+        {
+          modelId: 'deepseek-reasoner',
+          success: false,
+          error: 'Sibling model rejected the key',
+        },
+      ],
     })
     expect(update).not.toHaveBeenCalled()
     expect(
       await repository.getConnectionApiKey(snapshot.connections[0]!.id),
     ).toBe('sk-secret')
-    expect((await repository.getSnapshot()).models).toEqual(snapshot.models)
+    const after = await repository.getSnapshot()
+    expect(after.models).toEqual([
+      expect.objectContaining({
+        modelId: 'deepseek-chat',
+        status: 'connected',
+        lastTestedAt: expect.any(String),
+      }),
+      expect.objectContaining({
+        modelId: 'deepseek-reasoner',
+        status: 'error',
+        lastError: 'Sibling model rejected the key',
+        lastTestedAt: expect.any(String),
+      }),
+    ])
+    expect(after.models[1]).not.toHaveProperty('displayName')
   })
 
   it('rejects updates with non-empty custom model reasoning levels', async () => {
-    const snapshot = await repository.createModels(modelInput)
+    const snapshot = await repository.createModels({
+      ...modelInput,
+      providerId: 'custom',
+    })
     const id = snapshot.models[0]!.id
     const update = vi.spyOn(repository, 'updateModel')
 
@@ -523,7 +630,7 @@ describe('settings routes', () => {
     expect((await repository.getSnapshot()).models).toEqual(snapshot.models)
   })
 
-  it('clears custom model reasoning levels when an empty list is sent', async () => {
+  it('clears provider model reasoning levels when an empty list is sent', async () => {
     const snapshot = await repository.createModels({
       ...modelInput,
       models: [{ modelId: 'deepseek-chat', reasoningLevels: ['standard'] }],
