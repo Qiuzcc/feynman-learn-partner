@@ -94,9 +94,11 @@ beforeEach(() => {
 function AssistantHarness({
   initialMessages,
   threadId,
+  canStartRun = true,
 }: {
   initialMessages: UIMessage[]
   threadId: string
+  canStartRun?: boolean
 }) {
   const runtime = useChatRuntime({
     id: threadId,
@@ -108,7 +110,7 @@ function AssistantHarness({
       threadId={threadId}
       runtime={runtime}
       initialPage={{ hasMore: false, nextCursor: null }}
-      canStartRun
+      canStartRun={canStartRun}
     />
   )
 }
@@ -116,6 +118,7 @@ function AssistantHarness({
 function renderAssistant(
   initialMessages: UIMessage[] = [],
   threadId: string | null = 'thread-a',
+  canStartRun = true,
 ) {
   return render(
     <KnowledgeDocProvider
@@ -126,12 +129,23 @@ function renderAssistant(
       <AssistantHarness
         initialMessages={initialMessages}
         threadId={threadId ?? 'new'}
+        canStartRun={canStartRun}
       />
     </KnowledgeDocProvider>,
   )
 }
 
 describe('Assistant slash command', () => {
+  it('disables the composer and shows the reason at the run limit', () => {
+    renderAssistant([], 'thread-a', false)
+
+    expect(screen.getByLabelText('Message input')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled()
+    expect(
+      screen.getByText('已有 3 个会话正在生成，请先停止其中一个会话后再发送。'),
+    ).toBeInTheDocument()
+  })
+
   it('shows a disabled command in a draft without loading knowledge doc runs', async () => {
     const user = userEvent.setup()
     renderAssistant([], null)

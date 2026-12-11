@@ -164,4 +164,14 @@ describe('ConversationRuntimeSlot', () => {
     options.onError()
     expect(value.releaseRun).toHaveBeenCalledWith('draft:1')
   })
+
+  it('rejects a send before draft creation when the run limit is full', async () => {
+    const value = contextValue({ tryReserveRun: vi.fn(() => false) })
+    renderSlot(value)
+    const transport =
+      mocks.createChatTransport.mock.calls[0]?.[0] as TransportOptions
+
+    await expect(transport.beforeSend?.()).rejects.toThrow('已有 3 个会话')
+    expect(value.ensureDraftThread).not.toHaveBeenCalled()
+  })
 })

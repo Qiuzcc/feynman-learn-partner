@@ -212,6 +212,8 @@ export const Thread: FC<ThreadProps> = ({
   components = EMPTY_COMPONENTS,
   autoFocus = true,
   onKnowledgeDocCommand,
+  canSend = true,
+  sendDisabledReason,
 }) => {
   const isEmpty = useAuiState(isNewChatView)
 
@@ -221,6 +223,8 @@ export const Thread: FC<ThreadProps> = ({
         isEmpty={isEmpty}
         autoFocus={autoFocus}
         onKnowledgeDocCommand={onKnowledgeDocCommand}
+        canSend={canSend}
+        sendDisabledReason={sendDisabledReason}
       />
     </ThreadComponentsContext.Provider>
   )
@@ -236,7 +240,15 @@ const ThreadRoot: FC<{
   isEmpty: boolean
   autoFocus: boolean
   onKnowledgeDocCommand?: (() => void) | undefined
-}> = ({ isEmpty, autoFocus, onKnowledgeDocCommand }) => {
+  canSend: boolean
+  sendDisabledReason?: string
+}> = ({
+  isEmpty,
+  autoFocus,
+  onKnowledgeDocCommand,
+  canSend,
+  sendDisabledReason,
+}) => {
   const { Welcome = ThreadWelcome, ExchangeTail } = useContext(
     ThreadComponentsContext,
   )
@@ -301,9 +313,11 @@ const ThreadRoot: FC<{
             <Composer
               autoFocus={autoFocus}
               onKnowledgeDocCommand={onKnowledgeDocCommand}
+              canSend={canSend}
+              sendDisabledReason={sendDisabledReason}
             />
             <AuiIf condition={s => isNewChatView(s) && s.composer.isEmpty}>
-              <ThreadSuggestions />
+              <ThreadSuggestions canSend={canSend} />
             </AuiIf>
           </ThreadPrimitive.ViewportFooter>
         </div>
@@ -464,17 +478,17 @@ const ThreadWelcome: FC = () => {
   )
 }
 
-const ThreadSuggestions: FC = () => {
+const ThreadSuggestions: FC<{ canSend: boolean }> = ({ canSend }) => {
   return (
     <div className="aui-thread-welcome-suggestions flex w-full flex-col">
       <ThreadPrimitive.Suggestions>
-        {() => <ThreadSuggestionItem />}
+        {() => <ThreadSuggestionItem canSend={canSend} />}
       </ThreadPrimitive.Suggestions>
     </div>
   )
 }
 
-const ThreadSuggestionItem: FC = () => {
+const ThreadSuggestionItem: FC<{ canSend: boolean }> = ({ canSend }) => {
   return (
     <div className="aui-thread-welcome-suggestion-display fade-in slide-in-from-bottom-2 animate-in fill-mode-both duration-200">
       <SuggestionPrimitive.Trigger
@@ -482,6 +496,7 @@ const ThreadSuggestionItem: FC = () => {
         render={
           <button
             type="button"
+            disabled={!canSend}
             className="aui-thread-welcome-suggestion group hover:bg-foreground/[0.03] focus-visible:ring-ring/50 flex w-full items-baseline gap-2.5 rounded-md px-2 py-2 text-start text-sm transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none"
           />
         }
@@ -504,7 +519,14 @@ const ThreadSuggestionItem: FC = () => {
 const Composer: FC<{
   autoFocus: boolean
   onKnowledgeDocCommand?: (() => void) | undefined
-}> = ({ autoFocus, onKnowledgeDocCommand }) => {
+  canSend: boolean
+  sendDisabledReason?: string
+}> = ({
+  autoFocus,
+  onKnowledgeDocCommand,
+  canSend,
+  sendDisabledReason,
+}) => {
   return (
     <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col">
       <ComposerPrimitive.TriggerPopoverRoot>
@@ -527,15 +549,21 @@ const Composer: FC<{
             autoFocus={autoFocus}
             enterKeyHint="send"
             aria-label="Message input"
+            disabled={!canSend}
           />
-          <ComposerAction />
+          <ComposerAction canSend={canSend} />
+          {!canSend && sendDisabledReason ? (
+            <p role="alert" className="text-destructive px-2.5 pb-1 text-xs">
+              {sendDisabledReason}
+            </p>
+          ) : null}
         </ComposerPrimitive.AttachmentDropzone>
       </ComposerPrimitive.TriggerPopoverRoot>
     </ComposerPrimitive.Root>
   )
 }
 
-const ComposerAction: FC = () => {
+const ComposerAction: FC<{ canSend: boolean }> = ({ canSend }) => {
   const { ComposerExtra, ComposerContextUsage } = useContext(
     ThreadComponentsContext,
   )
@@ -612,6 +640,7 @@ const ComposerAction: FC = () => {
                 size="icon"
                 className="aui-composer-send size-7 rounded-full"
                 aria-label="Send message"
+                disabled={!canSend}
               />
             }
           >

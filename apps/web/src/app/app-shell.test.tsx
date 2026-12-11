@@ -207,6 +207,10 @@ function FakeAssistant(props: AssistantProps) {
     >
       <output data-testid="initial-messages">{text}</output>
       <output data-testid="created-thread">{createdThreadId}</output>
+      <button type="button" disabled={!props.canStartRun}>
+        Send message
+      </button>
+      {!props.canStartRun ? <div role="alert">已有 3 个会话正在生成，请先停止其中一个会话后再发送。</div> : null}
       <button
         type="button"
         onClick={() => void ensureDraftThread().then(setCreatedThreadId)}
@@ -679,6 +683,37 @@ describe('AppShell', () => {
     )
     expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
       'thread-a',
+    )
+  })
+
+  it('disables sending when three conversations are running', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([
+      conversationA,
+      conversationB,
+      conversationC,
+    ])
+    await renderShell()
+    await waitForThread('thread-a')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation B' }),
+    )
+    await waitForThread('thread-b')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation C' }),
+    )
+    await waitForThread('thread-c')
+    await user.click(screen.getByRole('button', { name: 'Register runtime' }))
+    await user.click(
+      screen.getByRole('button', { name: '打开 Conversation A' }),
+    )
+    await waitForThread('thread-a')
+
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '已有 3 个会话正在生成，请先停止其中一个会话后再发送。',
     )
   })
 
