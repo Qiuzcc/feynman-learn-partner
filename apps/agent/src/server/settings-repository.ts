@@ -277,6 +277,21 @@ export class SettingsRepository {
     return row ? String(row.api_key) : null
   }
 
+  /**
+   * Server-only secret accessor for outbound web search requests.
+   * Never include the returned key in snapshots or other client-facing DTOs.
+   */
+  async getWebSearchApiKey(): Promise<string | null> {
+    await this.init()
+    const result = await this.client.execute({
+      sql: 'SELECT web_search_api_key FROM app_settings WHERE id = 1',
+    })
+    const row = result.rows[0] as
+      | Pick<AppSettingsRow, 'web_search_api_key'>
+      | undefined
+    return row?.web_search_api_key ? String(row.web_search_api_key) : null
+  }
+
   async isEmpty(): Promise<boolean> {
     await this.init()
     const result = await this.client.execute(`
@@ -536,9 +551,9 @@ export class SettingsRepository {
     if (!apiKey.trim()) throw new Error('Web search API key is required')
     await this.init()
     await this.client.execute({
-      sql: `UPDATE app_settings SET web_search_api_key = ?, web_search_status = 'untested',
-        web_search_last_tested_at = NULL, web_search_last_error = NULL WHERE id = 1`,
-      args: [apiKey],
+      sql: `UPDATE app_settings SET web_search_api_key = ?, web_search_status = 'connected',
+        web_search_last_tested_at = ?, web_search_last_error = NULL WHERE id = 1`,
+      args: [apiKey, new Date().toISOString()],
     })
     return this.getSnapshot()
   }

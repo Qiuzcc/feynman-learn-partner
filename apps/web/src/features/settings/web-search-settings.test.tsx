@@ -102,6 +102,42 @@ describe('WebSearchSettings', () => {
     expect(screen.getByRole('button', { name: '保存' })).toBeEnabled()
   })
 
+  it('saves an already configured blank key and shows the refreshed status', async () => {
+    const user = userEvent.setup()
+    apiMocks.getSettings.mockResolvedValue({
+      ...snapshot,
+      webSearch: {
+        ...snapshot.webSearch,
+        apiKeyConfigured: true,
+        status: 'error',
+        lastError: '搜索权限不足',
+        lastTestedAt: '2026-12-10T10:00:00.000Z',
+      },
+    })
+    apiMocks.saveWebSearch.mockResolvedValue({
+      ...snapshot,
+      webSearch: {
+        ...snapshot.webSearch,
+        apiKeyConfigured: true,
+        status: 'connected',
+        lastTestedAt: '2026-12-11T10:00:00.000Z',
+      },
+    })
+    render(<WebSearchSettings />)
+
+    expect(await screen.findByText('搜索权限不足')).toBeInTheDocument()
+    const save = screen.getByRole('button', { name: '保存' })
+    expect(save).toBeEnabled()
+    await user.click(save)
+
+    await waitFor(() =>
+      expect(apiMocks.saveWebSearch).toHaveBeenCalledWith({ apiKey: '' }),
+    )
+    expect(await screen.findByText('连接正常')).toBeInTheDocument()
+    expect(screen.queryByText('搜索权限不足')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('API Key')).toHaveValue('')
+  })
+
   it('shows an unconfigured state and disables empty saves', async () => {
     render(<WebSearchSettings />)
 

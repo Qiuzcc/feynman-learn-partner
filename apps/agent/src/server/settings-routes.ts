@@ -44,7 +44,8 @@ const updateModelSchema = z.object({
   apiKey: z.string().max(4096).optional(),
 })
 const webSearchSchema = z.object({
-  apiKey: z.string().trim().min(1).max(4096),
+  // Blank is valid when retesting an already configured key.
+  apiKey: z.string().max(4096),
 })
 const conversationDefaultsSchema = z.object({
   modelEntryId: z.string().trim().min(1).max(128),

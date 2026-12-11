@@ -491,9 +491,67 @@ describe('settings routes', () => {
     expect(events).toEqual(['test', 'save'])
     const body = await response.json()
     expect(body).toMatchObject({
-      webSearch: { apiKeyConfigured: true },
+      webSearch: {
+        apiKeyConfigured: true,
+        status: 'connected',
+        lastTestedAt: expect.any(String),
+      },
     })
+    expect(body.webSearch).not.toHaveProperty('lastError')
     expect(JSON.stringify(body)).not.toContain('sk-search-secret')
+    expect((await request('/settings')).status).toBe(200)
+    expect((await repository.getSnapshot()).webSearch).toEqual(body.webSearch)
+  })
+
+  it('tests and preserves the stored web search key when the submitted key is blank', async () => {
+    await repository.saveWebSearchKey('sk-search-secret')
+    const previous = await repository.getSnapshot()
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-11T12:00:00.000Z'))
+    try {
+      const response = await request('/settings/web-search', 'PUT', {
+        apiKey: '   ',
+      })
+
+      expect(response.status).toBe(200)
+      expect(webSearchTester).toHaveBeenCalledWith('sk-search-secret')
+      const body = await response.json()
+      expect(body).toMatchObject({
+        webSearch: {
+          apiKeyConfigured: true,
+          status: 'connected',
+          lastTestedAt: '2026-12-11T12:00:00.000Z',
+        },
+      })
+      expect(body.webSearch).not.toHaveProperty('lastError')
+      expect(JSON.stringify(body)).not.toContain('sk-search-secret')
+      expect((await repository.getSnapshot()).webSearch).toEqual(body.webSearch)
+      expect(await repository.getWebSearchApiKey()).toBe('sk-search-secret')
+      expect(previous.webSearch.lastTestedAt).not.toBe(
+        body.webSearch.lastTestedAt,
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('returns 502 and preserves the stored web search key when its blank retest fails', async () => {
+    await repository.saveWebSearchKey('sk-search-secret')
+    const previous = await repository.getSnapshot()
+    webSearchTester.mockRejectedValue(new Error('Search unauthorized'))
+    const save = vi.spyOn(repository, 'saveWebSearchKey')
+
+    const response = await request('/settings/web-search', 'PUT', {
+      apiKey: '',
+    })
+
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ error: 'Search unauthorized' })
+    expect(save).not.toHaveBeenCalled()
+    expect((await repository.getSnapshot()).webSearch).toEqual(
+      previous.webSearch,
+    )
+    expect(await repository.getWebSearchApiKey()).toBe('sk-search-secret')
   })
 
   it('returns 502 and does not save a failing web search key', async () => {

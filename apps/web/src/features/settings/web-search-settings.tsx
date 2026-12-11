@@ -44,7 +44,7 @@ export function WebSearchSettings() {
   }, [load])
 
   async function save() {
-    if (!apiKey.trim() || saving) return
+    if ((!apiKey.trim() && !configured) || saving) return
     setSaving(true)
     setError(null)
     try {
@@ -144,7 +144,7 @@ export function WebSearchSettings() {
             )}
             <div>
               <Button
-                disabled={!apiKey.trim() || saving}
+                disabled={(!apiKey.trim() && !configured) || saving}
                 onClick={() => void save()}
               >
                 {saving ? '保存中…' : '保存'}

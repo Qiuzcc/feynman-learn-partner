@@ -343,7 +343,8 @@ describe('SettingsRepository', () => {
     expect(snapshot.webSearch).toEqual({
       provider: 'deepseek',
       apiKeyConfigured: true,
-      status: 'untested',
+      status: 'connected',
+      lastTestedAt: expect.any(String),
     })
     expect(JSON.stringify(snapshot)).not.toContain('sk-web-secret')
     expect(await repository.isEmpty()).toBe(false)

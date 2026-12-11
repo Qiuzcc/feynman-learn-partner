@@ -188,11 +188,16 @@ export class SettingsService {
   }
 
   async saveWebSearch(apiKey: string): Promise<SettingsResponse> {
-    if (!apiKey.trim()) {
+    // A blank key retests and preserves the configured secret, matching model
+    // connection updates. An unconfigured search still requires a new key.
+    const key = apiKey.trim()
+      ? apiKey
+      : ((await this.repository.getWebSearchApiKey()) ?? '')
+    if (!key) {
       throw new SettingsValidationError('Web search API key is required')
     }
     try {
-      await this.webSearchTester(apiKey)
+      await this.webSearchTester(key)
     } catch (error) {
       throw new SettingsConnectionError(
         error instanceof Error
@@ -200,7 +205,7 @@ export class SettingsService {
           : 'Web search connection test failed',
       )
     }
-    return this.toResponse(await this.repository.saveWebSearchKey(apiKey))
+    return this.toResponse(await this.repository.saveWebSearchKey(key))
   }
 
   async saveConversationDefaults(
