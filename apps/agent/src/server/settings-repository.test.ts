@@ -1,8 +1,8 @@
-import { createClient, type Client } from '@libsql/client'
+import { createClient, type Client, type Transaction } from '@libsql/client'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SettingsRepository } from './settings-repository'
 
@@ -19,6 +19,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   repository.close()
   client.close()
   rmSync(directory, { recursive: true, force: true })
@@ -39,6 +40,27 @@ function createModels(
     apiKey: 'sk-secret',
     models,
   })
+}
+
+function delayRollbackCompletion(): () => boolean {
+  let completed = false
+  const prototype = Object.getPrototypeOf(client) as Client
+  const originalTransaction = prototype.transaction as (
+    mode: 'write',
+  ) => Promise<Transaction>
+  vi.spyOn(prototype, 'transaction').mockImplementation(async function (
+    this: Client,
+  ) {
+    const transaction = await originalTransaction.call(this, 'write')
+    const rollback = transaction.rollback.bind(transaction)
+    vi.spyOn(transaction, 'rollback').mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      await rollback()
+      completed = true
+    })
+    return transaction
+  })
+  return () => completed
 }
 
 describe('SettingsRepository', () => {
@@ -127,6 +149,52 @@ describe('SettingsRepository', () => {
       snapshot.connections.map(connection => connection.baseUrl),
     ).toContain('https://api.deepseek.com/v1')
   })
+
+  it('exposes the connection API key only through the server-only accessor', async () => {
+    const snapshot = await createModels()
+    const connectionId = snapshot.connections[0]!.id
+
+    expect(await repository.getConnectionApiKey(connectionId)).toBe('sk-secret')
+    expect(await repository.getConnectionApiKey('missing')).toBeNull()
+    expect(await repository.getSnapshot()).toEqual(snapshot)
+    expect(JSON.stringify(await repository.getSnapshot())).not.toContain(
+      'sk-secret',
+    )
+  })
+
+  it.each([
+    {
+      operation: 'createModels',
+      fail: (
+        snapshot: Awaited<ReturnType<SettingsRepository['createModels']>>,
+      ) =>
+        repository.createModels({
+          providerId: 'deepseek',
+          providerName: 'DeepSeek',
+          baseUrl: 'https://api.deepseek.com',
+          models: [{ modelId: snapshot.models[0]!.modelId }],
+        }),
+    },
+    {
+      operation: 'updateModel',
+      fail: () => repository.updateModel('missing', { displayName: 'No' }),
+    },
+    {
+      operation: 'deleteModel',
+      fail: () => repository.deleteModel('missing'),
+    },
+  ])(
+    'awaits rollback before rejecting a failed $operation operation',
+    async ({ fail }) => {
+      const snapshot = await createModels()
+      const rollbackCompleted = delayRollbackCompletion()
+
+      await expect(fail(snapshot)).rejects.toThrow()
+
+      expect(rollbackCompleted()).toBe(true)
+      expect(await repository.getSnapshot()).toEqual(snapshot)
+    },
+  )
 
   it('rolls back all models and the new connection when any insert fails', async () => {
     await repository.getSnapshot()

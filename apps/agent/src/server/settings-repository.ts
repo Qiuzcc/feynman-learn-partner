@@ -248,6 +248,20 @@ export class SettingsRepository {
     }
   }
 
+  /**
+   * Server-only secret accessor for outbound provider requests.
+   * Never include the returned key in snapshots or other client-facing DTOs.
+   */
+  async getConnectionApiKey(connectionId: string): Promise<string | null> {
+    await this.init()
+    const result = await this.client.execute({
+      sql: 'SELECT api_key FROM model_connections WHERE id = ?',
+      args: [connectionId],
+    })
+    const row = result.rows[0] as Pick<ConnectionRow, 'api_key'> | undefined
+    return row ? String(row.api_key) : null
+  }
+
   async isEmpty(): Promise<boolean> {
     await this.init()
     const result = await this.client.execute(`
@@ -348,7 +362,7 @@ export class SettingsRepository {
       }
       await transaction.commit()
     } catch (error) {
-      transaction.rollback()
+      await transaction.rollback()
       throw error
     }
     return this.getSnapshot()
@@ -391,7 +405,7 @@ export class SettingsRepository {
       }
       await transaction.commit()
     } catch (error) {
-      transaction.rollback()
+      await transaction.rollback()
       throw error
     }
     return this.getSnapshot()
@@ -417,7 +431,7 @@ export class SettingsRepository {
       })
       await transaction.commit()
     } catch (error) {
-      transaction.rollback()
+      await transaction.rollback()
       throw error
     }
     return this.getSnapshot()
