@@ -1,0 +1,218 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ModelSettings } from './model-settings'
+import type { SettingsResponse } from './types'
+
+const apiMocks = vi.hoisted(() => ({
+  getSettings: vi.fn(),
+  createModels: vi.fn(),
+  updateModel: vi.fn(),
+  deleteModel: vi.fn(),
+}))
+
+vi.mock('./api', () => apiMocks)
+
+const snapshot: SettingsResponse = {
+  models: [
+    {
+      id: 'model-1',
+      connectionId: 'connection-1',
+      providerId: 'openai',
+      providerName: 'OpenAI',
+      baseUrl: 'https://api.openai.com/v1',
+      modelId: 'gpt-5',
+      displayName: 'GPT-5',
+      contextWindow: 400000,
+      reasoningLevels: ['standard', 'deep'],
+      status: 'connected',
+    },
+  ],
+  connections: [
+    {
+      id: 'connection-1',
+      providerId: 'openai',
+      providerName: 'OpenAI',
+      baseUrl: 'https://api.openai.com/v1',
+      apiKeyConfigured: true,
+    },
+  ],
+  webSearch: {
+    provider: 'deepseek',
+    apiKeyConfigured: false,
+    status: 'untested',
+  },
+  conversationDefaults: {
+    modelEntryId: null,
+    reasoningLevel: 'standard',
+    contextUsageLimit: null,
+  },
+  providerPresets: [
+    {
+      id: 'openai',
+      displayName: 'OpenAI',
+      shortName: 'OpenAI',
+      baseUrl: 'https://api.openai.com/v1',
+      apiKeyUrl: 'https://example.com/keys',
+      enabled: true,
+      models: [
+        { id: 'gpt-5', displayName: 'GPT-5', contextWindow: 400000 },
+        { id: 'gpt-5-mini', displayName: 'GPT-5 mini', contextWindow: 200000 },
+      ],
+    },
+  ],
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  apiMocks.getSettings.mockResolvedValue(snapshot)
+  apiMocks.createModels.mockResolvedValue(snapshot)
+  apiMocks.updateModel.mockResolvedValue(snapshot)
+  apiMocks.deleteModel.mockResolvedValue({
+    ...snapshot,
+    models: [],
+    connections: [],
+    conversationDefaults: {
+      ...snapshot.conversationDefaults,
+      modelEntryId: null,
+    },
+  })
+})
+
+describe('ModelSettings', () => {
+  it('renders a minimal model card without icons, headers, capability or status columns', async () => {
+    const { container } = render(<ModelSettings />)
+
+    expect(await screen.findByText('gpt-5')).toBeInTheDocument()
+    expect(screen.getByText(/OpenAI/)).toBeInTheDocument()
+    expect(screen.getByText(/400K/)).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader')).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByText('模型能力')).not.toBeInTheDocument()
+    expect(screen.queryByText('状态')).not.toBeInTheDocument()
+    expect(container.querySelector('img, svg')).toBeNull()
+    expect(screen.queryByText(/大部分连接正常/)).not.toBeInTheDocument()
+  })
+
+  it.each([snapshot, { ...snapshot, models: [] }])(
+    'has exactly one add-model entry, including when empty',
+    async settings => {
+      apiMocks.getSettings.mockResolvedValue(settings)
+      render(<ModelSettings />)
+
+      await screen.findByRole('button', { name: '添加模型' })
+      expect(screen.getAllByRole('button', { name: '添加模型' })).toHaveLength(
+        1,
+      )
+    },
+  )
+
+  it('shows a retryable error when loading fails', async () => {
+    const user = userEvent.setup()
+    apiMocks.getSettings.mockRejectedValueOnce(new Error('offline'))
+    render(<ModelSettings />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('offline')
+    apiMocks.getSettings.mockResolvedValueOnce(snapshot)
+    await user.click(screen.getByRole('button', { name: '重试' }))
+    expect(await screen.findByText('gpt-5')).toBeInTheDocument()
+  })
+
+  it('closes the add dialog and refreshes the list after saving', async () => {
+    const user = userEvent.setup()
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
+
+    await user.click(screen.getByRole('button', { name: '添加模型' }))
+    expect(
+      await screen.findByRole('dialog', { name: '添加模型' }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    await user.click(screen.getAllByRole('checkbox')[0]!)
+    await user.type(screen.getByLabelText('API Key'), 'new-key')
+    await user.click(screen.getByRole('button', { name: '保存模型' }))
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: '添加模型' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(apiMocks.createModels).toHaveBeenCalledWith(
+      expect.objectContaining({
+        providerId: 'openai',
+        models: [{ modelId: 'gpt-5' }],
+        apiKey: 'new-key',
+      }),
+    )
+    expect(apiMocks.getSettings).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the dialog and entered key visible when saving fails', async () => {
+    const user = userEvent.setup()
+    apiMocks.createModels.mockRejectedValueOnce(new Error('连接失败'))
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
+
+    await user.click(screen.getByRole('button', { name: '添加模型' }))
+    expect(
+      await screen.findByRole('dialog', { name: '添加模型' }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    await user.click(screen.getAllByRole('checkbox')[0]!)
+    await user.type(screen.getByLabelText('API Key'), 'new-key')
+    await user.click(screen.getByRole('button', { name: '保存模型' }))
+
+    const dialog = screen.getByRole('dialog', { name: '添加模型' })
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '连接失败',
+    )
+    expect(within(dialog).getByLabelText('API Key')).toHaveValue('new-key')
+    expect(apiMocks.getSettings).toHaveBeenCalledTimes(1)
+  })
+
+  it('re-tests a row through save and removes a model after confirmation', async () => {
+    const user = userEvent.setup()
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
+
+    await user.click(screen.getByRole('button', { name: '测试连接 gpt-5' }))
+    await waitFor(() =>
+      expect(apiMocks.createModels).toHaveBeenCalledWith(
+        expect.objectContaining({
+          providerId: 'openai',
+          providerName: 'OpenAI',
+          baseUrl: 'https://api.openai.com/v1',
+          models: [{ modelId: 'gpt-5' }],
+        }),
+      ),
+    )
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await user.click(screen.getByRole('button', { name: '删除 gpt-5' }))
+    expect(confirm).toHaveBeenCalledWith('确定删除模型 gpt-5？')
+    await waitFor(() =>
+      expect(apiMocks.deleteModel).toHaveBeenCalledWith('model-1'),
+    )
+    confirm.mockRestore()
+    expect(await screen.findByText('还没有添加模型')).toBeInTheDocument()
+  })
+
+  it('prevents deleting the default model', async () => {
+    const user = userEvent.setup()
+    apiMocks.getSettings.mockResolvedValue({
+      ...snapshot,
+      conversationDefaults: {
+        ...snapshot.conversationDefaults,
+        modelEntryId: 'model-1',
+      },
+    })
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
+
+    expect(screen.getByRole('button', { name: '删除 gpt-5' })).toBeDisabled()
+    expect(
+      screen.getByText('默认模型不可删除，请先在会话配置中更换'),
+    ).toBeInTheDocument()
+  })
+})

@@ -1,0 +1,401 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { createModels, getSettings } from './api'
+import type {
+  ModelConnectionSummary,
+  ProviderPreset,
+  SettingsResponse,
+} from './types'
+
+export type AddModelDialogProps = {
+  open: boolean
+  onClose: () => void
+  onSaved: (settings: SettingsResponse) => void
+  providerPresets?: ProviderPreset[]
+  connections?: ModelConnectionSummary[]
+}
+
+type Mode = 'provider' | 'custom'
+
+function formatContextWindow(value?: number) {
+  return value ? `${Math.round(value / 1000)}K` : ''
+}
+
+export function AddModelDialog({
+  open,
+  onClose,
+  onSaved,
+  providerPresets,
+  connections = [],
+}: AddModelDialogProps) {
+  const [loadedPresets, setLoadedPresets] = useState<ProviderPreset[]>([])
+  const [mode, setMode] = useState<Mode>('provider')
+  const [providerId, setProviderId] = useState('')
+  const [selectedModels, setSelectedModels] = useState<string[]>([])
+  const [baseUrl, setBaseUrl] = useState('')
+  const [modelNames, setModelNames] = useState('')
+  const [contextWindow, setContextWindow] = useState('')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [apiKey, setApiKey] = useState('')
+  const [showKey, setShowKey] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const presets = providerPresets ?? loadedPresets
+  const enabledPresets = useMemo(
+    () => presets.filter(preset => preset.enabled),
+    [presets],
+  )
+
+  useEffect(() => {
+    if (!open) return
+    setMode('provider')
+    setProviderId('')
+    setSelectedModels([])
+    setBaseUrl('')
+    setModelNames('')
+    setContextWindow('')
+    setAdvancedOpen(false)
+    setApiKey('')
+    setShowKey(false)
+    setError(null)
+    setLoadError(null)
+    if (providerPresets) return
+    let active = true
+    setLoading(true)
+    getSettings()
+      .then(settings => {
+        if (active) setLoadedPresets(settings.providerPresets)
+      })
+      .catch(reason => {
+        if (active)
+          setLoadError(
+            reason instanceof Error ? reason.message : '加载供应商失败',
+          )
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [open, providerPresets])
+
+  const provider = enabledPresets.find(preset => preset.id === providerId)
+  useEffect(() => {
+    if (!provider && enabledPresets[0]) setProviderId(enabledPresets[0].id)
+  }, [provider, enabledPresets])
+  const customModels = [
+    ...new Set(
+      modelNames
+        .split(',')
+        .map(name => name.trim())
+        .filter(Boolean),
+    ),
+  ]
+  let validCustomUrl = false
+  try {
+    const url = new URL(baseUrl)
+    validCustomUrl = url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    validCustomUrl = false
+  }
+  const hasStoredKey = connections.some(
+    connection =>
+      connection.providerId === (provider?.id ?? 'custom') &&
+      connection.baseUrl === (provider?.baseUrl ?? baseUrl) &&
+      connection.apiKeyConfigured,
+  )
+  const validContext =
+    !contextWindow ||
+    (Number.isInteger(Number(contextWindow)) && Number(contextWindow) > 0)
+  const valid =
+    mode === 'provider'
+      ? Boolean(
+          provider &&
+          selectedModels.length > 0 &&
+          (apiKey.trim() || hasStoredKey),
+        )
+      : Boolean(
+          validCustomUrl &&
+          customModels.length > 0 &&
+          validContext &&
+          (apiKey.trim() || hasStoredKey),
+        )
+  const dirty = Boolean(
+    apiKey ||
+    modelNames ||
+    baseUrl ||
+    contextWindow ||
+    selectedModels.length > 0,
+  )
+
+  function requestClose() {
+    if (saving) return
+    if (dirty && !window.confirm('有未保存的内容，确定关闭吗？')) return
+    onClose()
+  }
+
+  function selectProvider(id: string) {
+    setProviderId(id)
+    setSelectedModels([])
+    setError(null)
+  }
+
+  async function save() {
+    if (!valid || saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      const context = contextWindow ? Number(contextWindow) : undefined
+      const input =
+        mode === 'provider' && provider
+          ? {
+              providerId: provider.id,
+              providerName: provider.displayName,
+              baseUrl: provider.baseUrl,
+              apiKey: apiKey.trim() || undefined,
+              models: selectedModels.map(modelId => ({ modelId })),
+            }
+          : {
+              providerId: 'custom',
+              providerName: '自定义',
+              baseUrl: baseUrl.trim(),
+              apiKey: apiKey.trim() || undefined,
+              models: customModels.map(modelId => ({
+                modelId,
+                ...(context !== undefined ? { contextWindow: context } : {}),
+              })),
+            }
+      const settings = await createModels(input)
+      onSaved(settings)
+      onClose()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '保存失败，请重试')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={nextOpen => {
+        if (!nextOpen) requestClose()
+      }}
+    >
+      <DialogContent className="max-w-[620px]" showCloseButton={!saving}>
+        <DialogHeader>
+          <DialogTitle>添加模型</DialogTitle>
+          <DialogDescription>
+            保存时自动测试连接，测试通过后才会保存模型。
+          </DialogDescription>
+        </DialogHeader>
+        <div
+          className="flex gap-1 border-b"
+          role="tablist"
+          aria-label="添加方式"
+        >
+          {(['provider', 'custom'] as const).map(value => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={mode === value}
+              disabled={saving}
+              className="border-b-2 px-3 py-2 text-sm disabled:opacity-50 aria-selected:border-primary aria-selected:font-medium"
+              onClick={() => {
+                setMode(value)
+                setError(null)
+              }}
+            >
+              {value === 'provider' ? '按供应商添加' : '自定义'}
+            </button>
+          ))}
+        </div>
+        {loading ? (
+          <p role="status">加载中…</p>
+        ) : loadError ? (
+          <p role="alert" className="text-destructive">
+            {loadError}
+          </p>
+        ) : mode === 'provider' ? (
+          <div className="grid gap-4">
+            <label className="grid gap-1.5 text-sm font-medium">
+              供应商
+              <select
+                className="h-9 rounded-md border bg-background px-2"
+                value={providerId}
+                disabled={saving}
+                onChange={event => selectProvider(event.target.value)}
+              >
+                <option value="">请选择供应商</option>
+                {enabledPresets.map(preset => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.displayName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {provider && (
+              <fieldset className="grid gap-2" disabled={saving}>
+                <legend className="mb-1 text-sm font-medium">选择模型</legend>
+                {provider.models.map(model => (
+                  <label
+                    key={model.id}
+                    className="flex items-center gap-2 rounded-md border p-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedModels.includes(model.id)}
+                      onChange={event =>
+                        setSelectedModels(current =>
+                          event.target.checked
+                            ? [...current, model.id]
+                            : current.filter(id => id !== model.id),
+                        )
+                      }
+                    />
+                    <span>{model.id}</span>
+                    <span className="ml-auto text-muted-foreground">
+                      {formatContextWindow(model.contextWindow)}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {provider?.apiKeyUrl && (
+              <a
+                className="text-sm underline"
+                href={provider.apiKeyUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                获取 {provider.displayName} API Key
+              </a>
+            )}
+          </div>
+        ) : (
+          <div className="grid gap-4">
+            <label className="grid gap-1.5 text-sm font-medium">
+              Base URL
+              <input
+                className="h-9 rounded-md border bg-background px-2"
+                value={baseUrl}
+                disabled={saving}
+                aria-invalid={Boolean(baseUrl) && !validCustomUrl}
+                onChange={event => setBaseUrl(event.target.value)}
+                placeholder="https://api.example.com/v1"
+              />
+            </label>
+            {baseUrl && !validCustomUrl && (
+              <p role="alert" className="text-sm text-destructive">
+                请输入合法的 HTTP/HTTPS URL
+              </p>
+            )}
+            <label className="grid gap-1.5 text-sm font-medium">
+              模型名称
+              <input
+                className="h-9 rounded-md border bg-background px-2"
+                value={modelNames}
+                disabled={saving}
+                onChange={event => setModelNames(event.target.value)}
+                placeholder="多个模型使用逗号分隔"
+              />
+            </label>
+            <button
+              type="button"
+              className="w-fit text-sm underline"
+              aria-expanded={advancedOpen}
+              disabled={saving}
+              onClick={() => setAdvancedOpen(current => !current)}
+            >
+              高级配置（可选）
+            </button>
+            {advancedOpen && (
+              <label className="grid gap-1.5 text-sm font-medium">
+                上下文窗口
+                <input
+                  className="h-9 rounded-md border bg-background px-2"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={contextWindow}
+                  disabled={saving}
+                  aria-invalid={
+                    Boolean(contextWindow) &&
+                    (!Number.isInteger(Number(contextWindow)) ||
+                      Number(contextWindow) <= 0)
+                  }
+                  onChange={event => setContextWindow(event.target.value)}
+                  placeholder="例如 128000"
+                />
+              </label>
+            )}
+          </div>
+        )}
+        <label className="grid gap-1.5 text-sm font-medium">
+          API Key
+          <div className="flex gap-2">
+            <input
+              className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2"
+              type={showKey ? 'text' : 'password'}
+              value={apiKey}
+              disabled={saving}
+              autoComplete="off"
+              onChange={event => setApiKey(event.target.value)}
+              placeholder={
+                hasStoredKey ? '已配置，留空则不修改' : '请输入 API Key'
+              }
+            />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() => setShowKey(current => !current)}
+            >
+              {showKey ? '隐藏 API Key' : '显示 API Key'}
+            </Button>
+          </div>
+        </label>
+        {hasStoredKey && apiKey && (
+          <p className="text-sm text-muted-foreground">
+            轮换密钥会影响此连接下的所有模型。
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={requestClose}
+          >
+            取消
+          </Button>
+          <Button
+            type="button"
+            disabled={!valid || saving || loading}
+            onClick={save}
+          >
+            {saving ? '保存中…' : '保存模型'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

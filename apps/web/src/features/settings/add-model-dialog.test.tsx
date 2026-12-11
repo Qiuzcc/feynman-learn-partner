@@ -1,0 +1,229 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { AddModelDialog } from './add-model-dialog'
+import type { SettingsResponse } from './types'
+
+const apiMocks = vi.hoisted(() => ({
+  getSettings: vi.fn(),
+  createModels: vi.fn(),
+}))
+
+vi.mock('./api', () => apiMocks)
+
+const snapshot: SettingsResponse = {
+  models: [],
+  connections: [],
+  webSearch: {
+    provider: 'deepseek',
+    apiKeyConfigured: false,
+    status: 'untested',
+  },
+  conversationDefaults: {
+    modelEntryId: null,
+    reasoningLevel: 'standard',
+    contextUsageLimit: null,
+  },
+  providerPresets: [
+    {
+      id: 'deepseek',
+      displayName: 'DeepSeek',
+      shortName: 'DeepSeek',
+      baseUrl: 'https://api.deepseek.com/v1',
+      apiKeyUrl: 'https://example.com/keys',
+      enabled: true,
+      models: [
+        {
+          id: 'deepseek-chat',
+          displayName: 'DeepSeek Chat',
+          contextWindow: 200000,
+        },
+        {
+          id: 'deepseek-reasoner',
+          displayName: 'DeepSeek Reasoner',
+          contextWindow: 400000,
+        },
+      ],
+    },
+  ],
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  apiMocks.getSettings.mockResolvedValue(snapshot)
+  apiMocks.createModels.mockResolvedValue(snapshot)
+})
+
+function renderDialog() {
+  const props = { open: true, onClose: vi.fn(), onSaved: vi.fn() }
+  const view = render(<AddModelDialog {...props} />)
+  return { ...view, props }
+}
+
+describe('AddModelDialog', () => {
+  it('loads presets, supports multi-select and toggles API key visibility', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+
+    const firstModel = await screen.findByRole('checkbox', {
+      name: /deepseek-chat/,
+    })
+    await user.click(firstModel)
+    await user.click(
+      screen.getByRole('checkbox', { name: /deepseek-reasoner/ }),
+    )
+    const key = screen.getByLabelText('API Key')
+    expect(key).toHaveAttribute('type', 'password')
+    await user.type(key, 'secret-key')
+    await user.click(screen.getByRole('button', { name: '显示 API Key' }))
+    expect(key).toHaveAttribute('type', 'text')
+    await user.click(screen.getByRole('button', { name: '隐藏 API Key' }))
+    expect(key).toHaveAttribute('type', 'password')
+
+    await user.click(screen.getByRole('button', { name: '保存模型' }))
+    await waitFor(() =>
+      expect(apiMocks.createModels).toHaveBeenCalledWith({
+        providerId: 'deepseek',
+        providerName: 'DeepSeek',
+        baseUrl: 'https://api.deepseek.com/v1',
+        apiKey: 'secret-key',
+        models: [
+          { modelId: 'deepseek-chat' },
+          { modelId: 'deepseek-reasoner' },
+        ],
+      }),
+    )
+  })
+
+  it('offers only context window in custom advanced configuration', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    await screen.findByRole('checkbox', { name: /deepseek-chat/ })
+
+    await user.click(screen.getByRole('tab', { name: '自定义' }))
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/思考强度/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/推理/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '测试连接' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('上下文窗口')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /高级配置/ }))
+    const contextWindow = screen.getByLabelText('上下文窗口')
+    expect(contextWindow).toHaveAttribute('type', 'number')
+    expect(screen.queryByLabelText(/思考强度/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '测试连接' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('trims and deduplicates custom model IDs and sends only custom context window', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    await screen.findByRole('checkbox', { name: /deepseek-chat/ })
+    await user.click(screen.getByRole('tab', { name: '自定义' }))
+
+    await user.type(
+      screen.getByLabelText('Base URL'),
+      'https://models.example.com/v1',
+    )
+    await user.type(
+      screen.getByLabelText('模型名称'),
+      ' local-model , cloud-model, local-model ',
+    )
+    await user.click(screen.getByRole('button', { name: /高级配置/ }))
+    await user.type(screen.getByLabelText('上下文窗口'), '64000')
+    await user.type(screen.getByLabelText('API Key'), 'custom-key')
+    await user.click(screen.getByRole('button', { name: '保存模型' }))
+
+    await waitFor(() =>
+      expect(apiMocks.createModels).toHaveBeenCalledWith({
+        providerId: 'custom',
+        providerName: '自定义',
+        baseUrl: 'https://models.example.com/v1',
+        apiKey: 'custom-key',
+        models: [
+          { modelId: 'local-model', contextWindow: 64000 },
+          { modelId: 'cloud-model', contextWindow: 64000 },
+        ],
+      }),
+    )
+  })
+
+  it('disables save until required fields are valid and prevents duplicate submission', async () => {
+    const user = userEvent.setup()
+    const { props } = renderDialog()
+    const save = screen.getByRole('button', { name: '保存模型' })
+    expect(save).toBeDisabled()
+    await screen.findByRole('checkbox', { name: /deepseek-chat/ })
+    await user.click(screen.getByRole('checkbox', { name: /deepseek-chat/ }))
+    await user.type(screen.getByLabelText('API Key'), 'secret-key')
+    expect(save).toBeEnabled()
+
+    let resolveSave!: (value: SettingsResponse) => void
+    apiMocks.createModels.mockReturnValueOnce(
+      new Promise(resolve => {
+        resolveSave = resolve
+      }),
+    )
+    await user.click(save)
+    expect(save).toBeDisabled()
+    expect(save).toHaveTextContent('保存中')
+    await user.click(save)
+    expect(apiMocks.createModels).toHaveBeenCalledTimes(1)
+    resolveSave(snapshot)
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1))
+  })
+
+  it('shows save errors, retains input and keeps the dialog open', async () => {
+    const user = userEvent.setup()
+    apiMocks.createModels.mockRejectedValueOnce(new Error('模型测试失败'))
+    const { props } = renderDialog()
+    await screen.findByRole('checkbox', { name: /deepseek-chat/ })
+    await user.click(screen.getByRole('checkbox', { name: /deepseek-chat/ }))
+    await user.type(screen.getByLabelText('API Key'), 'secret-key')
+    await user.click(screen.getByRole('button', { name: '保存模型' }))
+
+    const dialog = screen.getByRole('dialog', { name: '添加模型' })
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '模型测试失败',
+    )
+    expect(within(dialog).getByLabelText('API Key')).toHaveValue('secret-key')
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(props.onSaved).not.toHaveBeenCalled()
+    expect(
+      within(dialog).getByRole('button', { name: '保存模型' }),
+    ).toBeEnabled()
+  })
+
+  it('asks before discarding entered values and keeps the dialog when cancelled', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { props } = renderDialog()
+    await screen.findByRole('checkbox', { name: /deepseek-chat/ })
+    await user.type(screen.getByLabelText('API Key'), 'secret-key')
+
+    await user.click(screen.getByRole('button', { name: '取消' }))
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: '添加模型' })).toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
+  it('calls onSaved then onClose after a successful save', async () => {
+    const user = userEvent.setup()
+    const { props } = renderDialog()
+    await screen.findByRole('checkbox', { name: /deepseek-chat/ })
+    await user.click(screen.getByRole('checkbox', { name: /deepseek-chat/ }))
+    await user.type(screen.getByLabelText('API Key'), 'secret-key')
+    await user.click(screen.getByRole('button', { name: '保存模型' }))
+
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalledWith(snapshot))
+    expect(props.onClose).toHaveBeenCalledTimes(1)
+    expect(props.onSaved.mock.invocationCallOrder[0]).toBeLessThan(
+      props.onClose.mock.invocationCallOrder[0]!,
+    )
+  })
+})
