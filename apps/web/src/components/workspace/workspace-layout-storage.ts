@@ -7,10 +7,18 @@ import type { LayoutStorage } from 'react-resizable-panels'
 export const workspaceLayoutStorage: LayoutStorage = {
   getItem(key) {
     if (typeof window === 'undefined') return null
-    return window.localStorage.getItem(key)
+    try {
+      return window.localStorage.getItem(key)
+    } catch {
+      return null
+    }
   },
   setItem(key, value) {
     if (typeof window === 'undefined') return
-    window.localStorage.setItem(key, value)
+    try {
+      window.localStorage.setItem(key, value)
+    } catch {
+      // 布局持久化失败不应影响应用启动。
+    }
   },
 }

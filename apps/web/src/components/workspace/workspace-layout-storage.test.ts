@@ -25,4 +25,20 @@ describe('workspaceLayoutStorage', () => {
     expect(() => workspaceLayoutStorage.setItem('probe', '1')).not.toThrow()
     expect(workspaceLayoutStorage.getItem('probe')).toBeNull()
   })
+
+  it('returns null when reading storage throws', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+
+    expect(workspaceLayoutStorage.getItem('probe')).toBeNull()
+  })
+
+  it('ignores write failures', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+
+    expect(() => workspaceLayoutStorage.setItem('probe', '1')).not.toThrow()
+  })
 })
