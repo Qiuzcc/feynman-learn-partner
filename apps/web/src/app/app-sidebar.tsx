@@ -22,9 +22,9 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
       <div data-testid="sidebar-top" className="flex-none border-b">
         <div
           className={cn(
-            'flex h-9 items-center [-webkit-app-region:drag]',
+            'flex items-center [-webkit-app-region:drag]',
             // 桌面端无标题栏，红绿灯悬在窗口左上角，这一行给它们让位。
-            IS_DESKTOP && 'pl-4',
+            IS_DESKTOP ? 'h-12 pl-4' : 'h-9',
           )}
         />
         <div className="flex items-center gap-2.5 px-3.5 pb-3">
@@ -48,7 +48,7 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
             <BookOpen
               aria-hidden="true"
               className={cn(
-                'text-muted-foreground',
+                'size-4 text-muted-foreground',
                 pathname === '/knowledge' && 'text-primary',
               )}
             />

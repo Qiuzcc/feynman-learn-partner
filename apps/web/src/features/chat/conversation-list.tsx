@@ -54,7 +54,7 @@ export function ConversationList({
 
   return (
     <>
-      <div className="text-muted-foreground flex flex-none items-center justify-between px-3.5 pt-3 pb-1.5 text-caption tracking-wide uppercase">
+      <div className="text-muted-foreground flex flex-none items-center justify-between px-3.5 pt-5 pb-1.5 text-caption tracking-wide uppercase">
         <span>会话</span>
         <span>{conversations.length}</span>
       </div>

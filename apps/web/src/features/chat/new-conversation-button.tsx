@@ -19,7 +19,7 @@ export function NewConversationButton({
       disabled={pending}
       onClick={() => void onNew()}
     >
-      <MessageCircle aria-hidden="true" />
+      <MessageCircle aria-hidden="true" className="size-4" />
       新建会话
     </Button>
   )
