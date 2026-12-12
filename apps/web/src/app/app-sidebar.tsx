@@ -28,7 +28,7 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
             isDesktopWindowed ? 'h-14 pl-4' : 'h-8',
           )}
         />
-        <div className="flex items-center gap-2.5 px-3.5 pb-3">
+        <div className="flex items-center gap-2.5 px-4 pb-3">
           <span className="grid size-7 place-items-center rounded-[9px] bg-primary-soft text-primary">
             <Sparkles aria-hidden="true" className="size-4" />
           </span>

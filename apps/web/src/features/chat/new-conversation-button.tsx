@@ -15,7 +15,7 @@ export function NewConversationButton({
     <Button
       type="button"
       variant="ghost"
-      className="hover:bg-accent w-full justify-start gap-2 px-2 py-1.5 text-body font-normal text-foreground hover:text-foreground"
+      className="hover:bg-accent w-full justify-start gap-2 border-0 px-2 py-1.5 text-body font-normal text-foreground hover:text-foreground"
       disabled={pending}
       onClick={() => void onNew()}
     >
