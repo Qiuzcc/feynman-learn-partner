@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { DocumentEditor } from '@/features/knowledge-base/document-editor'
-import { IS_DESKTOP } from '@/lib/config'
+import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import type { KnowledgeDocumentDetail } from '@mastra-demo/contracts'
 import {
   updateKnowledgeDocument,
@@ -28,6 +28,7 @@ export function DocumentPage({
   onToggleSidebar,
 }: DocumentPageProps) {
   const navigate = useNavigate()
+  const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const { resourceId } = useConversations()
   const [document, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
   const [draft, setDraft] = useState('')
@@ -113,7 +114,7 @@ export function DocumentPage({
       <PageHeader
         title={currentDocument?.title ?? '知识库'}
         subtitle=""
-        reserveTrafficLights={IS_DESKTOP && sidebarCollapsed}
+        reserveTrafficLights={reserveTrafficLights}
         leading={
           <PanelToggle
             side="left"

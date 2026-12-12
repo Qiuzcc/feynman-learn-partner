@@ -12,7 +12,7 @@ import { KnowledgeDocPanel } from '@/features/knowledge-doc/knowledge-doc-panel'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
-import { IS_DESKTOP } from '@/lib/config'
+import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import { DRAFT_THREAD_ID, useConversations } from './conversations-provider'
 import { useKnowledgeDocPanelRequest } from './knowledge-doc-bridge'
 import { useChatRuntimeViewRef } from './chat-runtime-view-context'
@@ -87,6 +87,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
   const title =
     conversations.find(conversation => conversation.id === loadedThreadId)
       ?.title ?? '新会话'
+  const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
 
   const content = (
     <Group
@@ -99,7 +100,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
         <div className="flex h-full min-w-0 flex-col">
           <PageHeader
             title={title}
-            reserveTrafficLights={IS_DESKTOP && sidebarCollapsed}
+            reserveTrafficLights={reserveTrafficLights}
             leading={
               <PanelToggle
                 side="left"
