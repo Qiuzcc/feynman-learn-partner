@@ -138,14 +138,7 @@ export function ConversationList({
                           >
                             {conversation.title}
                           </button>
-                          <span
-                            className={cn(
-                              'flex shrink-0 transition-opacity',
-                              isSelected
-                                ? 'opacity-100'
-                                : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
-                            )}
-                          >
+                          <span className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                             <button
                               type="button"
                               aria-label={`重命名 ${conversation.title}`}
