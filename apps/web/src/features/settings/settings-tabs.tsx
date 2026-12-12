@@ -60,7 +60,7 @@ export function SettingsTabs() {
               tabIndex={active ? 0 : -1}
               onKeyDown={event => handleKeyDown(event, index)}
               className={cn(
-                'shrink-0 border-b-2 px-1 py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                'shrink-0 border-b-2 px-1 py-3 text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                 active
                   ? 'border-primary text-foreground font-medium'
                   : 'border-transparent text-muted-foreground hover:text-foreground',

@@ -258,7 +258,7 @@ export function AddModelDialog({
               role="tab"
               aria-selected={mode === value}
               disabled={saving}
-              className="border-b-2 px-3 py-2 text-sm disabled:opacity-50 aria-selected:border-primary aria-selected:font-medium"
+              className="border-b-2 px-3 py-2 text-body disabled:opacity-50 aria-selected:border-primary aria-selected:font-medium"
               onClick={() => {
                 setMode(value)
                 setError(null)
@@ -271,7 +271,7 @@ export function AddModelDialog({
         {loading ? (
           <p role="status">加载中…</p>
         ) : loadError ? (
-          <div role="alert" className="grid gap-3 text-sm text-destructive">
+          <div role="alert" className="grid gap-3 text-meta text-destructive">
             <p>{loadError}</p>
             <Button
               type="button"
@@ -288,7 +288,7 @@ export function AddModelDialog({
           </div>
         ) : mode === 'provider' ? (
           <div className="grid gap-4">
-            <label className="grid gap-1.5 text-sm font-medium">
+            <label className="grid gap-1.5 text-body font-medium">
               供应商
               <select
                 className="h-9 rounded-md border bg-background px-2"
@@ -306,16 +306,16 @@ export function AddModelDialog({
             </label>
             {provider && (
               <fieldset className="grid gap-2" disabled={saving}>
-                <legend className="mb-1 text-sm font-medium">选择模型</legend>
+                <legend className="mb-1 text-body font-medium">选择模型</legend>
                 {availableModelCount === 0 && (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-meta text-muted-foreground">
                     该供应商下的模型均已添加
                   </p>
                 )}
                 {provider.models.map(model => (
                   <label
                     key={model.id}
-                    className="flex items-center gap-2 rounded-md border p-2 text-sm"
+                    className="flex items-center gap-2 rounded-md border p-2 text-body"
                   >
                     <input
                       type="checkbox"
@@ -346,7 +346,7 @@ export function AddModelDialog({
           </div>
         ) : (
           <div className="grid gap-4">
-            <label className="grid gap-1.5 text-sm font-medium">
+            <label className="grid gap-1.5 text-body font-medium">
               Base URL
               <input
                 className="h-9 rounded-md border bg-background px-2"
@@ -358,11 +358,11 @@ export function AddModelDialog({
               />
             </label>
             {baseUrl && !validCustomUrl && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-meta text-destructive">
                 请输入合法的 HTTP/HTTPS URL
               </p>
             )}
-            <label className="grid gap-1.5 text-sm font-medium">
+            <label className="grid gap-1.5 text-body font-medium">
               模型名称
               <input
                 className="h-9 rounded-md border bg-background px-2"
@@ -374,7 +374,7 @@ export function AddModelDialog({
             </label>
             <button
               type="button"
-              className="w-fit text-sm underline"
+              className="w-fit text-meta underline"
               aria-expanded={advancedOpen}
               disabled={saving}
               onClick={() => setAdvancedOpen(current => !current)}
@@ -382,7 +382,7 @@ export function AddModelDialog({
               高级配置（可选）
             </button>
             {advancedOpen && (
-              <label className="grid gap-1.5 text-sm font-medium">
+              <label className="grid gap-1.5 text-body font-medium">
                 上下文窗口
                 <input
                   className="h-9 rounded-md border bg-background px-2"
@@ -405,12 +405,15 @@ export function AddModelDialog({
         )}
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between gap-3">
-            <label htmlFor="add-model-api-key" className="text-sm font-medium">
+            <label
+              htmlFor="add-model-api-key"
+              className="text-body font-medium"
+            >
               API Key
             </label>
             {mode === 'provider' && provider?.apiKeyUrl && (
               <a
-                className="text-sm underline"
+                className="text-meta underline"
                 href={provider.apiKeyUrl}
                 target="_blank"
                 rel="noreferrer"
@@ -448,12 +451,12 @@ export function AddModelDialog({
           </div>
         </div>
         {hasStoredKey && apiKey && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-meta text-muted-foreground">
             轮换密钥会影响此连接下的所有模型。
           </p>
         )}
         {batchResults.length > 0 && (
-          <ul aria-label="逐模型测试结果" className="grid gap-1 text-sm">
+          <ul aria-label="逐模型测试结果" className="grid gap-1 text-meta">
             {batchResults.map(result => (
               <li
                 key={result.modelId}
@@ -467,7 +470,7 @@ export function AddModelDialog({
           </ul>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-meta text-destructive">
             {error}
           </p>
         )}

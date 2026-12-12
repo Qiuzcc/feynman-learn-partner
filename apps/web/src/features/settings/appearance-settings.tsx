@@ -28,14 +28,14 @@ export function AppearanceSettings() {
   return (
     <section className="mx-auto max-w-[880px]">
       <div className="mb-6">
-        <h1 className="text-lg font-medium">外观</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <h1 className="text-title font-medium">外观</h1>
+        <p className="mt-1 text-meta text-muted-foreground">
           调整整个应用的显示比例，设置会自动保存。
         </p>
       </div>
 
       <fieldset className="rounded-xl border bg-card p-5">
-        <legend className="px-1 text-sm font-medium">字号</legend>
+        <legend className="px-1 text-body font-medium">字号</legend>
         <div className="grid gap-3">
           <div className="flex flex-wrap gap-2">
             {FONT_SIZE_OPTIONS.map(option => {
@@ -52,7 +52,7 @@ export function AppearanceSettings() {
                   />
                   <span
                     className={cn(
-                      'block rounded-md border px-3 py-2 text-sm transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2',
+                      'block rounded-md border px-3 py-2 text-body transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2',
                       selected
                         ? 'border-primary bg-muted text-foreground'
                         : 'border-border text-muted-foreground hover:text-foreground',
@@ -67,7 +67,7 @@ export function AppearanceSettings() {
           <p
             role="status"
             aria-live="polite"
-            className="min-h-5 text-xs text-muted-foreground"
+            className="min-h-5 text-caption text-muted-foreground"
           >
             {feedback}
           </p>
