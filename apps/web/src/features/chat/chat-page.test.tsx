@@ -1,12 +1,12 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
 import type { AssistantProps } from '@/features/chat/assistant'
 import { useKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
-import type { ConversationDTO } from '@mastra-demo/contracts'
+import type { ConversationDTO, KnowledgeDocRun } from '@mastra-demo/contracts'
 import { ChatPage } from './chat-page'
 import { ChatRuntimeHost } from './chat-runtime-host'
 import { ChatRuntimeViewProvider } from './chat-runtime-view-context'
@@ -54,6 +54,51 @@ vi.mock('@/features/knowledge-doc/knowledge-doc-panel', async () => {
       return <div data-testid="knowledge-doc-panel" data-thread={threadId} />
     },
   }
+})
+
+const knowledgeDocApiMocks = vi.hoisted(() => ({
+  listKnowledgeDocRuns: vi.fn(),
+  getKnowledgeDocRun: vi.fn(),
+  startKnowledgeDocRun: vi.fn(),
+  resumeKnowledgeDocRun: vi.fn(),
+  saveKnowledgeDocDraft: vi.fn(),
+}))
+
+vi.mock('@/features/knowledge-doc/api', () => knowledgeDocApiMocks)
+
+function makeRun(
+  threadId: string,
+  overrides: Partial<KnowledgeDocRun> = {},
+): KnowledgeDocRun {
+  return {
+    runId: `run-${threadId}`,
+    threadId,
+    status: 'suspended',
+    stage: 'outline',
+    outline: '# 会话大纲',
+    document: null,
+    title: null,
+    draft: null,
+    result: null,
+    error: null,
+    anchorMessageId: 'm1',
+    hasAnchor: true,
+    steps: [
+      { id: 'extract-history', status: 'done' },
+      { id: 'generate-outline', status: 'done' },
+      { id: 'review-outline', status: 'waiting_user' },
+      { id: 'generate-document', status: 'pending' },
+      { id: 'review-document', status: 'pending' },
+      { id: 'save-document', status: 'pending' },
+    ],
+    stats: { messageCount: 1, sourceCount: 0 },
+    ...overrides,
+  }
+}
+
+beforeEach(() => {
+  for (const mock of Object.values(knowledgeDocApiMocks)) mock.mockReset()
+  knowledgeDocApiMocks.listKnowledgeDocRuns.mockResolvedValue([])
 })
 
 const conversationA: ConversationDTO = {
@@ -164,12 +209,15 @@ describe('ChatRoute', () => {
     expect(screen.getByTestId('knowledge-doc-panel')).toBeInTheDocument()
     expect(screen.getAllByRole('separator')).toHaveLength(1)
     expect(
-      screen.getByRole('button', { name: '收起知识文档面板' }),
-    ).toBeInTheDocument()
+      screen.queryByRole('button', { name: '收起知识文档面板' }),
+    ).not.toBeInTheDocument()
   })
 
   it('keeps the panel open and follows the selected conversation', async () => {
     const user = userEvent.setup()
+    knowledgeDocApiMocks.listKnowledgeDocRuns.mockImplementation(
+      async (_resourceId: string, threadId: string) => [makeRun(threadId)],
+    )
     const value = createValue()
     const view = await renderRoute(value)
 
@@ -187,7 +235,7 @@ describe('ChatRoute', () => {
       </ConversationsContext.Provider>,
     )
 
-    expect(screen.getByTestId('knowledge-doc-panel')).toHaveAttribute(
+    expect(await screen.findByTestId('knowledge-doc-panel')).toHaveAttribute(
       'data-thread',
       'thread-b',
     )
@@ -195,6 +243,9 @@ describe('ChatRoute', () => {
 
   it('closes the panel when the previous thread was deleted', async () => {
     const user = userEvent.setup()
+    knowledgeDocApiMocks.listKnowledgeDocRuns.mockImplementation(
+      async (_resourceId: string, threadId: string) => [makeRun(threadId)],
+    )
     const value = createValue()
     const view = await renderRoute(value)
 
@@ -217,6 +268,81 @@ describe('ChatRoute', () => {
     )
 
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: '展开知识文档面板' }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the toggle from persisted content and keeps it after collapsing', async () => {
+    const user = userEvent.setup()
+    knowledgeDocApiMocks.listKnowledgeDocRuns.mockResolvedValue([
+      makeRun('thread-a'),
+    ])
+    await renderRoute(createValue())
+
+    const expand = await screen.findByRole('button', {
+      name: '展开知识文档面板',
+    })
+    expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
+
+    await user.click(expand)
+    expect(screen.getByTestId('knowledge-doc-panel')).toBeInTheDocument()
+    const collapse = screen.getByRole('button', {
+      name: '收起知识文档面板',
+    })
+    await user.click(collapse)
+
+    expect(
+      screen.getByRole('button', { name: '展开知识文档面板' }),
+    ).toBeInTheDocument()
+  })
+
+  it('derives toggle visibility from each conversation content', async () => {
+    knowledgeDocApiMocks.listKnowledgeDocRuns.mockImplementation(
+      async (_resourceId: string, threadId: string) =>
+        threadId === 'thread-a' ? [makeRun(threadId)] : [],
+    )
+    const value = createValue()
+    const view = await renderRoute(value)
+
+    expect(
+      await screen.findByRole('button', { name: '展开知识文档面板' }),
+    ).toBeInTheDocument()
+
+    view.rerenderUi(
+      <ConversationsContext.Provider
+        value={{ ...value, loadedThreadId: 'thread-b' }}
+      >
+        <KnowledgeDocBridge>
+          <ChatRuntimeViewProvider>
+            <ChatRuntimeHost />
+            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+          </ChatRuntimeViewProvider>
+        </KnowledgeDocBridge>
+      </ConversationsContext.Provider>,
+    )
+
+    expect(
+      screen.queryByRole('button', { name: '展开知识文档面板' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '收起知识文档面板' }),
+    ).not.toBeInTheDocument()
+
+    view.rerenderUi(
+      <ConversationsContext.Provider value={value}>
+        <KnowledgeDocBridge>
+          <ChatRuntimeViewProvider>
+            <ChatRuntimeHost />
+            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+          </ChatRuntimeViewProvider>
+        </KnowledgeDocBridge>
+      </ConversationsContext.Provider>,
+    )
+
+    expect(
+      await screen.findByRole('button', { name: '展开知识文档面板' }),
+    ).toBeInTheDocument()
   })
 
   it('renders a busy placeholder while pending', async () => {

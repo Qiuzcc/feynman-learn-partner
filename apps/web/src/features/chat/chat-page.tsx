@@ -8,7 +8,9 @@ import {
 } from 'react-resizable-panels'
 
 import { PageHeader } from '@/components/workspace/page-header'
+import { useKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 import { KnowledgeDocPanel } from '@/features/knowledge-doc/knowledge-doc-panel'
+import { stageKey } from '@/features/knowledge-doc/knowledge-doc-steps'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
@@ -43,6 +45,22 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
     pending || !runtimeRecord?.runtime ? null : runtimeRecord.runtimeKey,
   )
 
+  const knowledgeDoc = useKnowledgeDocContext()
+  const docKey = stageKey(knowledgeDoc.run)
+  const docContent =
+    (knowledgeDoc.editorDraft?.key === docKey
+      ? knowledgeDoc.editorDraft.content
+      : null) ??
+    knowledgeDoc.run?.draft ??
+    (knowledgeDoc.run?.stage === 'outline'
+      ? knowledgeDoc.run.outline
+      : knowledgeDoc.run?.document) ??
+    ''
+  const canShowDocPanel =
+    !isDraft &&
+    loadedThreadId !== null &&
+    resourceId !== null &&
+    docContent.trim().length > 0
   const docPanelMounted =
     knowledgeDocOpen &&
     !isDraft &&
@@ -109,15 +127,24 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
               />
             }
             trailing={
-              docPanelMounted ? (
+              canShowDocPanel ? (
                 <PanelToggle
                   side="right"
-                  collapsed={docCollapsed}
-                  onToggle={() =>
-                    docCollapsed
-                      ? docPanelRef.current?.expand()
-                      : docPanelRef.current?.collapse()
-                  }
+                  collapsed={!docPanelMounted || docCollapsed}
+                  onToggle={() => {
+                    if (!docPanelMounted) {
+                      setDocCollapsed(false)
+                      setKnowledgeDocOpen(true)
+                      return
+                    }
+                    if (docCollapsed) {
+                      docPanelRef.current?.expand()
+                      setDocCollapsed(false)
+                    } else {
+                      docPanelRef.current?.collapse()
+                      setDocCollapsed(true)
+                    }
+                  }}
                 />
               ) : null
             }

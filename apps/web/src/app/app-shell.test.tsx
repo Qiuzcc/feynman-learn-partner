@@ -772,8 +772,8 @@ describe('AppShell', () => {
     expect(screen.getAllByRole('separator')).toHaveLength(2)
     expect(screen.getByTestId('knowledge-doc-panel')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /知识文档面板/ }),
-    ).toBeInTheDocument()
+      screen.queryByRole('button', { name: /知识文档面板/ }),
+    ).not.toBeInTheDocument()
   })
 })
 
