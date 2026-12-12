@@ -18,12 +18,10 @@ import {
 
 vi.mock('./chat-runtime-host', async () => {
   const { createPortal } = await import('react-dom')
-  const { useChatRuntimeViewTarget } = await import(
-    './chat-runtime-view-context'
-  )
-  const { useConversations: useConversationsContext } = await import(
-    './conversations-provider'
-  )
+  const { useChatRuntimeViewTarget } =
+    await import('./chat-runtime-view-context')
+  const { useConversations: useConversationsContext } =
+    await import('./conversations-provider')
   return {
     ChatRuntimeHost: () => {
       const { records, activeRuntimeKey, canStartRun } =
@@ -32,17 +30,17 @@ vi.mock('./chat-runtime-host', async () => {
       const active = records.find(
         record => record.runtimeKey === activeRuntimeKey,
       )
-      return target && active?.runtime ? (
-        createPortal(
-          <FakeAssistant
-            resourceId="resource-a"
-            threadId={active.threadId}
-            initialPage={active.initialPage}
-            canStartRun={canStartRun}
-          />,
-          target.element,
-        )
-      ) : null
+      return target && active?.runtime
+        ? createPortal(
+            <FakeAssistant
+              resourceId="resource-a"
+              threadId={active.threadId}
+              initialPage={active.initialPage}
+              canStartRun={canStartRun}
+            />,
+            target.element,
+          )
+        : null
     },
   }
 })
@@ -140,10 +138,7 @@ async function renderRoute(value: ConversationsContextValue) {
       <KnowledgeDocBridge>
         <ChatRuntimeViewProvider>
           <ChatRuntimeHost />
-          <ChatPage
-            sidebarCollapsed={false}
-            onToggleSidebar={() => {}}
-          />
+          <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
         </ChatRuntimeViewProvider>
       </KnowledgeDocBridge>
     </ConversationsContext.Provider>,
@@ -191,10 +186,7 @@ describe('ChatRoute', () => {
         <KnowledgeDocBridge>
           <ChatRuntimeViewProvider>
             <ChatRuntimeHost />
-            <ChatPage
-              sidebarCollapsed={false}
-              onToggleSidebar={() => {}}
-            />
+            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
           </ChatRuntimeViewProvider>
         </KnowledgeDocBridge>
       </ConversationsContext.Provider>,
@@ -223,10 +215,7 @@ describe('ChatRoute', () => {
         <KnowledgeDocBridge>
           <ChatRuntimeViewProvider>
             <ChatRuntimeHost />
-            <ChatPage
-              sidebarCollapsed={false}
-              onToggleSidebar={() => {}}
-            />
+            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
           </ChatRuntimeViewProvider>
         </KnowledgeDocBridge>
       </ConversationsContext.Provider>,

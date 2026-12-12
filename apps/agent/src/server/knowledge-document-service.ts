@@ -58,7 +58,9 @@ export class KnowledgeDocumentService {
     try {
       validateKnowledgeDocumentContent(content)
     } catch {
-      throw new ConversationValidationError('Content must contain 1-200000 characters')
+      throw new ConversationValidationError(
+        'Content must contain 1-200000 characters',
+      )
     }
     const oldDocument = await this.requireDocument(
       await this.repository.get(resourceId, documentId),
@@ -87,7 +89,9 @@ export class KnowledgeDocumentService {
     }
   }
 
-  private requireDocument(document: KnowledgeDocumentDetail | null): KnowledgeDocumentDetail {
+  private requireDocument(
+    document: KnowledgeDocumentDetail | null,
+  ): KnowledgeDocumentDetail {
     if (!document) throw new ConversationNotFoundError()
     return document
   }

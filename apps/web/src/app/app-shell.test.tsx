@@ -33,12 +33,10 @@ vi.mock('@/features/chat/assistant', () => ({ Assistant: FakeAssistant }))
 vi.mock('@/features/chat/chat-runtime-host', async () => {
   const { useEffect } = await import('react')
   const { createPortal } = await import('react-dom')
-  const { useChatRuntimeViewTarget } = await import(
-    '@/features/chat/chat-runtime-view-context'
-  )
-  const { useConversations: useConversationsContext } = await import(
-    '@/features/chat/conversations-provider'
-  )
+  const { useChatRuntimeViewTarget } =
+    await import('@/features/chat/chat-runtime-view-context')
+  const { useConversations: useConversationsContext } =
+    await import('@/features/chat/conversations-provider')
   return {
     ChatRuntimeHost: () => {
       const {
@@ -66,17 +64,17 @@ vi.mock('@/features/chat/chat-runtime-host', async () => {
           })
         }
       }, [attachRuntime, markThreadDirty, records, updateRuntimeRunning])
-      return target && active?.runtime ? (
-        createPortal(
-          <FakeAssistant
-            resourceId={resourceId ?? ''}
-            threadId={active.threadId}
-            initialPage={active.initialPage}
-            canStartRun={canStartRun}
-          />,
-          target.element,
-        )
-      ) : null
+      return target && active?.runtime
+        ? createPortal(
+            <FakeAssistant
+              resourceId={resourceId ?? ''}
+              threadId={active.threadId}
+              initialPage={active.initialPage}
+              canStartRun={canStartRun}
+            />,
+            target.element,
+          )
+        : null
     },
   }
 })
@@ -236,11 +234,17 @@ function FakeAssistant(props: AssistantProps) {
       <button type="button" disabled={!props.canStartRun}>
         Send message
       </button>
-      {!props.canStartRun ? <div role="alert">已有 3 个会话正在生成，请先停止其中一个会话后再发送。</div> : null}
+      {!props.canStartRun ? (
+        <div role="alert">
+          已有 3 个会话正在生成，请先停止其中一个会话后再发送。
+        </div>
+      ) : null}
       <button
         type="button"
         onClick={() =>
-          void ensureDraftThread(record?.runtimeKey ?? '').then(setCreatedThreadId)
+          void ensureDraftThread(record?.runtimeKey ?? '').then(
+            setCreatedThreadId,
+          )
         }
       >
         Send first message
@@ -576,7 +580,11 @@ describe('AppShell', () => {
     )
     await waitForThread('thread-b')
 
-    expect(runtimeOrder).toEqual(['cancel:thread-a', 'settled:thread-a', 'delete'])
+    expect(runtimeOrder).toEqual([
+      'cancel:thread-a',
+      'settled:thread-a',
+      'delete',
+    ])
     expect(apiMocks.getConversationMessages).toHaveBeenLastCalledWith(
       expect.any(String),
       'thread-b',

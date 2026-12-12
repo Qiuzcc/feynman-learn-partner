@@ -156,28 +156,30 @@ export function ConversationsProvider({
       )?.runtime
       if (!runtime || !runtime.thread.getState().isRunning) return false
 
-    return new Promise<boolean>(resolve => {
-      let finished = false
-      let unsubscribe = () => {}
-      const finish = (timedOut: boolean) => {
-        if (finished) return
-        finished = true
-        clearTimeout(timeout)
-        unsubscribe()
-        resolve(timedOut)
-      }
-      const timeout = setTimeout(() => finish(true), settleTimeoutMs)
+      return new Promise<boolean>(resolve => {
+        let finished = false
+        let unsubscribe = () => {}
+        const finish = (timedOut: boolean) => {
+          if (finished) return
+          finished = true
+          clearTimeout(timeout)
+          unsubscribe()
+          resolve(timedOut)
+        }
+        const timeout = setTimeout(() => finish(true), settleTimeoutMs)
 
-      unsubscribe = runtime.thread.subscribe(() => {
-        if (!runtime.thread.getState().isRunning) finish(false)
+        unsubscribe = runtime.thread.subscribe(() => {
+          if (!runtime.thread.getState().isRunning) finish(false)
+        })
+        if (!runtime.thread.getState().isRunning) {
+          finish(false)
+          return
+        }
+        runtime.thread.cancelRun()
       })
-      if (!runtime.thread.getState().isRunning) {
-        finish(false)
-        return
-      }
-      runtime.thread.cancelRun()
-    })
-  }, [records, settleTimeoutMs])
+    },
+    [records, settleTimeoutMs],
+  )
 
   const runTransition = useCallback(
     async (operation: () => Promise<void>): Promise<boolean> => {

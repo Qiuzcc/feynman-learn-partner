@@ -165,7 +165,9 @@ describe('ConversationList', () => {
     renderConversationList({ items: [] })
     expect(screen.getByText('0')).toBeInTheDocument()
     expect(
-      screen.getByRole('navigation', { name: '会话列表' }).querySelector('section'),
+      screen
+        .getByRole('navigation', { name: '会话列表' })
+        .querySelector('section'),
     ).toBeNull()
   })
 
@@ -174,14 +176,18 @@ describe('ConversationList', () => {
     const user = userEvent.setup()
     renderConversationList({ onRename })
 
-    await user.click(screen.getByRole('button', { name: '重命名 Conversation A' }))
+    await user.click(
+      screen.getByRole('button', { name: '重命名 Conversation A' }),
+    )
     const input = screen.getByRole('textbox', { name: '会话标题' })
     await user.clear(input)
     await user.type(input, 'Renamed conversation')
     await user.click(screen.getByRole('button', { name: '保存标题' }))
 
     expect(onRename).toHaveBeenCalledWith('thread-a', 'Renamed conversation')
-    expect(screen.getByRole('textbox', { name: '会话标题' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: '会话标题' }),
+    ).toBeInTheDocument()
   })
 
   it('shows the running icon to the left of a background conversation title', () => {
@@ -191,14 +197,14 @@ describe('ConversationList', () => {
     const icon = screen.getByRole('img', { name: '运行中' })
     expect(icon.nextElementSibling).toBe(button)
     expect(button).toHaveAccessibleName('打开 Conversation B')
-    expect(
-      screen.queryByRole('img', { name: '运行中' }),
-    ).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: '运行中' })).toBeInTheDocument()
   })
 
   it('does not show the icon for an idle conversation', () => {
     renderConversationList()
-    expect(screen.queryByRole('img', { name: '运行中' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('img', { name: '运行中' }),
+    ).not.toBeInTheDocument()
   })
 
   it('keeps the icon and editing actions separate', async () => {
@@ -210,10 +216,10 @@ describe('ConversationList', () => {
     )
 
     expect(screen.getByRole('img', { name: '运行中' })).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: '会话标题' })).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: '保存标题' }),
+      screen.getByRole('textbox', { name: '会话标题' }),
     ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '保存标题' })).toBeInTheDocument()
   })
 
   it('keeps the conversation navigation scrollable', () => {

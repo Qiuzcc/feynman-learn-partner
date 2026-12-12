@@ -227,7 +227,9 @@ describe('ConversationSettings', () => {
 
     await user.click(screen.getByRole('button', { name: '保存设置' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('会话配置已保存')
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '会话配置已保存',
+    )
   })
 
   it('restores the persisted defaults without saving immediately', async () => {

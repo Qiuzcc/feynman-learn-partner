@@ -115,7 +115,10 @@ export function WebSearchSettings() {
         ) : (
           <div className="mt-4 grid gap-4">
             <div className="grid gap-1.5">
-              <label htmlFor="web-search-api-key" className="text-sm font-medium">
+              <label
+                htmlFor="web-search-api-key"
+                className="text-sm font-medium"
+              >
                 API Key
               </label>
               <div className="relative">

@@ -176,7 +176,13 @@ export class KnowledgeDocumentRepository {
     await this.client.execute({
       sql: `UPDATE knowledge_documents SET title = ?, content = ?, updated_at = ?
         WHERE id = ? AND resource_id = ?`,
-      args: [input.title, input.content, new Date().toISOString(), documentId, resourceId],
+      args: [
+        input.title,
+        input.content,
+        new Date().toISOString(),
+        documentId,
+        resourceId,
+      ],
     })
     return this.get(resourceId, documentId)
   }

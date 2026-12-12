@@ -7,7 +7,9 @@ import type {
   UpdateModelInput,
 } from '@mastra-demo/contracts'
 
-export function getSettings(fetchImpl?: typeof fetch): Promise<SettingsResponse> {
+export function getSettings(
+  fetchImpl?: typeof fetch,
+): Promise<SettingsResponse> {
   return request<SettingsResponse>('/settings', { method: 'GET' }, fetchImpl)
 }
 

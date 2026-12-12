@@ -20,7 +20,9 @@ let app: Hono
 
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'knowledge-document-routes-'))
-  repository = new KnowledgeDocumentRepository(`file:${join(directory, 'knowledge.db')}`)
+  repository = new KnowledgeDocumentRepository(
+    `file:${join(directory, 'knowledge.db')}`,
+  )
   app = new Hono()
   for (const route of createKnowledgeDocumentRoutes(repository)) {
     if (!('handler' in route)) throw new Error('Expected a Hono route handler')
@@ -56,7 +58,9 @@ describe('knowledge document routes', () => {
     const { documentId } = await save('run-1', 'Needle title', 'body')
     await save('run-2', 'Other', 'body')
 
-    const defaults = await app.request(`/knowledge-docs?resourceId=${RESOURCE_ID}`)
+    const defaults = await app.request(
+      `/knowledge-docs?resourceId=${RESOURCE_ID}`,
+    )
     expect(defaults.status).toBe(200)
     expect(await defaults.json()).toEqual({
       documents: expect.arrayContaining([
@@ -119,7 +123,9 @@ describe('knowledge document routes', () => {
     })
 
     expect(response.status).toBe(200)
-    const { document } = (await response.json()) as { document: KnowledgeDocumentDetail }
+    const { document } = (await response.json()) as {
+      document: KnowledgeDocumentDetail
+    }
     expect(document).toMatchObject({ id: documentId, content: 'Body' })
     expect(document.lastAccessedAt > savedAt).toBe(true)
   })
@@ -167,38 +173,52 @@ describe('knowledge document routes', () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
-      document: expect.objectContaining({ title: 'Old title', content: 'body only' }),
+      document: expect.objectContaining({
+        title: 'Old title',
+        content: 'body only',
+      }),
     })
   })
 
-  it.each(['', 'x'.repeat(200_001)])('rejects invalid update content %#', async content => {
-    const { documentId } = await save('run-1', 'Old title', 'old')
+  it.each(['', 'x'.repeat(200_001)])(
+    'rejects invalid update content %#',
+    async content => {
+      const { documentId } = await save('run-1', 'Old title', 'old')
 
-    const response = await patch(`/knowledge-docs/${documentId}`, {
-      resourceId: RESOURCE_ID,
-      content,
-    })
+      const response = await patch(`/knowledge-docs/${documentId}`, {
+        resourceId: RESOURCE_ID,
+        content,
+      })
 
-    expect(response.status).toBe(400)
-    expect(await repository.get(RESOURCE_ID, documentId)).toMatchObject({ content: 'old' })
-  })
+      expect(response.status).toBe(400)
+      expect(await repository.get(RESOURCE_ID, documentId)).toMatchObject({
+        content: 'old',
+      })
+    },
+  )
 
   it('maps missing and foreign updates to 404', async () => {
     const { documentId } = await save('run-1', 'Title', 'Body')
 
     expect(
-      (await patch(`/knowledge-docs/${documentId}`, {
-        resourceId: OTHER_RESOURCE_ID,
-        content: 'changed',
-      })).status,
+      (
+        await patch(`/knowledge-docs/${documentId}`, {
+          resourceId: OTHER_RESOURCE_ID,
+          content: 'changed',
+        })
+      ).status,
     ).toBe(404)
     expect(
-      (await patch('/knowledge-docs/missing', {
-        resourceId: RESOURCE_ID,
-        content: 'changed',
-      })).status,
+      (
+        await patch('/knowledge-docs/missing', {
+          resourceId: RESOURCE_ID,
+          content: 'changed',
+        })
+      ).status,
     ).toBe(404)
-    expect(await repository.get(RESOURCE_ID, documentId)).toMatchObject({ content: 'Body' })
+    expect(await repository.get(RESOURCE_ID, documentId)).toMatchObject({
+      content: 'Body',
+    })
   })
 
   it('sets and clears a favorite', async () => {
@@ -224,19 +244,25 @@ describe('knowledge document routes', () => {
       { resourceId: RESOURCE_ID },
       { resourceId: '', favorite: true },
     ]) {
-      expect((await patch(`/knowledge-docs/${documentId}/favorite`, body)).status).toBe(400)
+      expect(
+        (await patch(`/knowledge-docs/${documentId}/favorite`, body)).status,
+      ).toBe(400)
     }
     expect(
-      (await patch(`/knowledge-docs/${documentId}/favorite`, {
-        resourceId: OTHER_RESOURCE_ID,
-        favorite: true,
-      })).status,
+      (
+        await patch(`/knowledge-docs/${documentId}/favorite`, {
+          resourceId: OTHER_RESOURCE_ID,
+          favorite: true,
+        })
+      ).status,
     ).toBe(404)
     expect(
-      (await patch('/knowledge-docs/missing/favorite', {
-        resourceId: RESOURCE_ID,
-        favorite: true,
-      })).status,
+      (
+        await patch('/knowledge-docs/missing/favorite', {
+          resourceId: RESOURCE_ID,
+          favorite: true,
+        })
+      ).status,
     ).toBe(404)
   })
 
@@ -250,16 +276,26 @@ describe('knowledge document routes', () => {
     expect(deleted.status).toBe(204)
     expect(await deleted.text()).toBe('')
     expect(
-      (await app.request(`/knowledge-docs/${documentId}?resourceId=${RESOURCE_ID}`, {
-        method: 'DELETE',
-      })).status,
+      (
+        await app.request(
+          `/knowledge-docs/${documentId}?resourceId=${RESOURCE_ID}`,
+          {
+            method: 'DELETE',
+          },
+        )
+      ).status,
     ).toBe(404)
 
     const foreignId = (await save('run-2', 'Other', 'body')).documentId
     expect(
-      (await app.request(`/knowledge-docs/${foreignId}?resourceId=${OTHER_RESOURCE_ID}`, {
-        method: 'DELETE',
-      })).status,
+      (
+        await app.request(
+          `/knowledge-docs/${foreignId}?resourceId=${OTHER_RESOURCE_ID}`,
+          {
+            method: 'DELETE',
+          },
+        )
+      ).status,
     ).toBe(404)
     expect(await repository.get(RESOURCE_ID, foreignId)).not.toBeNull()
   })

@@ -281,9 +281,7 @@ export function ModelSettings() {
                       aria-label={`删除 ${model.modelId}`}
                       title="删除"
                       onClick={() => {
-                        if (
-                          window.confirm(`确定删除模型 ${model.modelId}？`)
-                        )
+                        if (window.confirm(`确定删除模型 ${model.modelId}？`))
                           void remove(model)
                       }}
                     >

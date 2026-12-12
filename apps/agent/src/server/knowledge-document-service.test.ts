@@ -20,7 +20,9 @@ let service: KnowledgeDocumentService
 
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'knowledge-document-service-'))
-  repository = new KnowledgeDocumentRepository(`file:${join(directory, 'knowledge.db')}`)
+  repository = new KnowledgeDocumentRepository(
+    `file:${join(directory, 'knowledge.db')}`,
+  )
   service = new KnowledgeDocumentService(repository)
 })
 
@@ -114,9 +116,9 @@ describe('KnowledgeDocumentService', () => {
     const { documentId, savedAt } = await save('run-1', 'Private', 'secret')
     await new Promise(resolve => setTimeout(resolve, 5))
 
-    await expect(service.visit(OTHER_RESOURCE_ID, documentId)).rejects.toBeInstanceOf(
-      ConversationNotFoundError,
-    )
+    await expect(
+      service.visit(OTHER_RESOURCE_ID, documentId),
+    ).rejects.toBeInstanceOf(ConversationNotFoundError)
     await expect(service.visit(RESOURCE_ID, 'missing')).rejects.toBeInstanceOf(
       ConversationNotFoundError,
     )
@@ -125,20 +127,27 @@ describe('KnowledgeDocumentService', () => {
     })
   })
 
-  it.each(['', 'x'.repeat(200_001)])('rejects invalid content length %#', async content => {
-    const { documentId } = await save('run-1', 'Original', 'original')
+  it.each(['', 'x'.repeat(200_001)])(
+    'rejects invalid content length %#',
+    async content => {
+      const { documentId } = await save('run-1', 'Original', 'original')
 
-    await expect(service.update(RESOURCE_ID, documentId, content)).rejects.toBeInstanceOf(
-      ConversationValidationError,
-    )
-    expect((await repository.get(RESOURCE_ID, documentId))?.content).toBe('original')
-  })
+      await expect(
+        service.update(RESOURCE_ID, documentId, content),
+      ).rejects.toBeInstanceOf(ConversationValidationError)
+      expect((await repository.get(RESOURCE_ID, documentId))?.content).toBe(
+        'original',
+      )
+    },
+  )
 
   it('counts Unicode code points rather than UTF-16 code units at the content limit', async () => {
     const { documentId } = await save('run-1', 'Original', 'original')
     const content = '😀'.repeat(200_000)
 
-    await expect(service.update(RESOURCE_ID, documentId, content)).resolves.toMatchObject({
+    await expect(
+      service.update(RESOURCE_ID, documentId, content),
+    ).resolves.toMatchObject({
       content,
     })
   })
@@ -148,7 +157,10 @@ describe('KnowledgeDocumentService', () => {
 
     await expect(
       service.update(RESOURCE_ID, documentId, '## Section\n# New title\nbody'),
-    ).resolves.toMatchObject({ title: 'New title', content: '## Section\n# New title\nbody' })
+    ).resolves.toMatchObject({
+      title: 'New title',
+      content: '## Section\n# New title\nbody',
+    })
   })
 
   it('preserves the old title when the new content has no H1', async () => {
@@ -156,7 +168,10 @@ describe('KnowledgeDocumentService', () => {
 
     await expect(
       service.update(RESOURCE_ID, documentId, '## Section\nbody'),
-    ).resolves.toMatchObject({ title: 'Old title', content: '## Section\nbody' })
+    ).resolves.toMatchObject({
+      title: 'Old title',
+      content: '## Section\nbody',
+    })
   })
 
   it('maps missing and foreign updates to not found', async () => {
@@ -165,41 +180,49 @@ describe('KnowledgeDocumentService', () => {
     await expect(
       service.update(OTHER_RESOURCE_ID, documentId, '# Changed'),
     ).rejects.toBeInstanceOf(ConversationNotFoundError)
-    await expect(service.update(RESOURCE_ID, 'missing', '# Changed')).rejects.toBeInstanceOf(
-      ConversationNotFoundError,
+    await expect(
+      service.update(RESOURCE_ID, 'missing', '# Changed'),
+    ).rejects.toBeInstanceOf(ConversationNotFoundError)
+    expect((await repository.get(RESOURCE_ID, documentId))?.content).toBe(
+      'original',
     )
-    expect((await repository.get(RESOURCE_ID, documentId))?.content).toBe('original')
   })
 
   it('sets both favorite states and maps missing or foreign documents to not found', async () => {
     const { documentId } = await save('run-1', 'Title', 'body')
 
-    await expect(service.setFavorite(RESOURCE_ID, documentId, true)).resolves.toMatchObject({
+    await expect(
+      service.setFavorite(RESOURCE_ID, documentId, true),
+    ).resolves.toMatchObject({
       favorite: true,
     })
-    await expect(service.setFavorite(RESOURCE_ID, documentId, false)).resolves.toMatchObject({
+    await expect(
+      service.setFavorite(RESOURCE_ID, documentId, false),
+    ).resolves.toMatchObject({
       favorite: false,
     })
     await expect(
       service.setFavorite(OTHER_RESOURCE_ID, documentId, true),
     ).rejects.toBeInstanceOf(ConversationNotFoundError)
-    await expect(service.setFavorite(RESOURCE_ID, 'missing', true)).rejects.toBeInstanceOf(
-      ConversationNotFoundError,
-    )
+    await expect(
+      service.setFavorite(RESOURCE_ID, 'missing', true),
+    ).rejects.toBeInstanceOf(ConversationNotFoundError)
   })
 
   it('deletes owned documents and maps repeated or foreign deletes to not found', async () => {
     const { documentId } = await save('run-1', 'Title', 'body')
 
-    await expect(service.delete(RESOURCE_ID, documentId)).resolves.toBeUndefined()
-    await expect(service.delete(RESOURCE_ID, documentId)).rejects.toBeInstanceOf(
-      ConversationNotFoundError,
-    )
+    await expect(
+      service.delete(RESOURCE_ID, documentId),
+    ).resolves.toBeUndefined()
+    await expect(
+      service.delete(RESOURCE_ID, documentId),
+    ).rejects.toBeInstanceOf(ConversationNotFoundError)
 
     const foreignId = (await save('run-2', 'Other', 'other')).documentId
-    await expect(service.delete(OTHER_RESOURCE_ID, foreignId)).rejects.toBeInstanceOf(
-      ConversationNotFoundError,
-    )
+    await expect(
+      service.delete(OTHER_RESOURCE_ID, foreignId),
+    ).rejects.toBeInstanceOf(ConversationNotFoundError)
     expect(await repository.get(RESOURCE_ID, foreignId)).not.toBeNull()
   })
 })

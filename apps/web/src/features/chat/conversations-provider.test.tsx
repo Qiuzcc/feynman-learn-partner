@@ -102,7 +102,9 @@ function Probe() {
       <output data-testid="titles">
         {conversations.conversations.map(item => item.title).join('|')}
       </output>
-      <output data-testid="active-key">{conversations.activeRuntimeKey ?? ''}</output>
+      <output data-testid="active-key">
+        {conversations.activeRuntimeKey ?? ''}
+      </output>
       <output data-testid="runtime-keys">
         {conversations.records.map(item => item.runtimeKey).join('|')}
       </output>
@@ -158,13 +160,13 @@ function Probe() {
       <button type="button" onClick={() => conversations.select('thread-b')}>
         select-b
       </button>
-      <button type="button" onClick={() => void conversations.select('thread-a')}>
-        select-a
-      </button>
       <button
         type="button"
-        onClick={() => navigate({ to: '/knowledge' })}
+        onClick={() => void conversations.select('thread-a')}
       >
+        select-a
+      </button>
+      <button type="button" onClick={() => navigate({ to: '/knowledge' })}>
         knowledge
       </button>
       <button type="button" onClick={() => conversations.remove('thread-a')}>
@@ -227,10 +229,7 @@ function Probe() {
   )
 }
 
-async function renderProvider(
-  initialEntry = '/',
-  settleTimeoutMs?: number,
-) {
+async function renderProvider(initialEntry = '/', settleTimeoutMs?: number) {
   return renderWithProbeRouter(
     <>
       <ConversationsProvider settleTimeoutMs={settleTimeoutMs}>
@@ -717,7 +716,9 @@ describe('ConversationsProvider', () => {
     await user.click(screen.getByRole('button', { name: 'select-a' }))
     await waitForLoaded('thread-a')
 
-    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(loadsBefore + 1)
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(
+      loadsBefore + 1,
+    )
   })
 
   it('keeps a promoted draft runtime and uses a new key for the next draft', async () => {
@@ -753,7 +754,9 @@ describe('ConversationsProvider', () => {
     await user.click(screen.getByRole('button', { name: 'remove-a' }))
 
     await waitFor(() =>
-      expect(screen.getByTestId('titles')).not.toHaveTextContent('Conversation A'),
+      expect(screen.getByTestId('titles')).not.toHaveTextContent(
+        'Conversation A',
+      ),
     )
     expect(order).toContain('cancel:thread-a')
     expect(order).not.toContain('cancel:thread-b')
