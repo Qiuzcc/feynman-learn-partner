@@ -124,8 +124,8 @@ export function ConversationList({
                             aria-label={`打开 ${conversation.title}`}
                             aria-current={isSelected ? 'page' : undefined}
                             className={cn(
-                              'min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-start text-body text-foreground disabled:opacity-50',
-                              isSelected && 'font-medium',
+                              'min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-start text-body text-muted-foreground disabled:opacity-50',
+                              isSelected && 'font-medium text-foreground',
                             )}
                             disabled={pending}
                             onClick={() => void onSelect(conversation.id)}

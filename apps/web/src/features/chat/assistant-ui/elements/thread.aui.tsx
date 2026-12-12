@@ -636,7 +636,7 @@ const ComposerAction: FC<{ canSend: boolean }> = ({ canSend }) => {
                 type="button"
                 variant="default"
                 size="icon"
-                className="aui-composer-send size-7 rounded-full"
+                className="aui-composer-send hover:bg-primary-hover size-7 rounded-full"
                 aria-label="Send message"
                 disabled={!canSend}
               />

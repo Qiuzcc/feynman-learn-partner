@@ -30,8 +30,8 @@ export function PageHeader({
       )}
     >
       {leading}
-      <div className="flex min-w-0 flex-1 flex-col items-center justify-center leading-tight">
-        <span className="max-w-full truncate text-title font-medium">
+      <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 leading-tight">
+        <span className="max-w-full truncate text-title font-semibold">
           {title}
         </span>
         {subtitle ? (
