@@ -185,3 +185,10 @@ export function ConversationList({
     </>
   )
 }
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'size-1.5 shrink-0 rounded-full bg-muted-foreground/50',
+                          isSelected && 'bg-primary',
+                        )}
+                      />
