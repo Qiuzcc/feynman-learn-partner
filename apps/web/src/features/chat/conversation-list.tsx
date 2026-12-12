@@ -54,7 +54,7 @@ export function ConversationList({
 
   return (
     <>
-      <div className="text-muted-foreground flex flex-none items-center justify-between px-3.5 pt-3 pb-1.5 text-xs tracking-wide uppercase">
+      <div className="text-muted-foreground flex flex-none items-center justify-between px-3.5 pt-3 pb-1.5 text-caption tracking-wide uppercase">
         <span>会话</span>
         <span>{conversations.length}</span>
       </div>
@@ -64,7 +64,7 @@ export function ConversationList({
       >
         {groups.map(group => (
           <section key={group.key}>
-            <div className="bg-sidebar text-muted-foreground sticky top-0 z-10 px-2 py-1.5 text-xs">
+            <div className="bg-sidebar text-muted-foreground sticky top-0 z-10 px-2 py-1.5 text-caption">
               {group.label}
             </div>
             <ul className="space-y-0.5">
@@ -88,7 +88,7 @@ export function ConversationList({
                         >
                           <input
                             aria-label="会话标题"
-                            className="border-input bg-background w-full rounded-md border px-2 py-1 text-sm"
+                            className="border-input bg-background w-full rounded-md border px-2 py-1 text-body"
                             value={title}
                             disabled={pending}
                             onChange={event => setTitle(event.target.value)}
@@ -97,14 +97,14 @@ export function ConversationList({
                           <div className="flex gap-2">
                             <button
                               type="submit"
-                              className="bg-primary text-primary-foreground rounded-md px-2 py-1 text-xs disabled:opacity-50"
+                              className="bg-primary text-primary-foreground rounded-md px-2 py-1 text-meta disabled:opacity-50"
                               disabled={pending}
                             >
                               保存标题
                             </button>
                             <button
                               type="button"
-                              className="rounded-md px-2 py-1 text-xs"
+                              className="rounded-md px-2 py-1 text-meta"
                               disabled={pending}
                               onClick={() => setEditingId(null)}
                             >
@@ -119,7 +119,7 @@ export function ConversationList({
                             aria-label={`打开 ${conversation.title}`}
                             aria-current={isSelected ? 'page' : undefined}
                             className={cn(
-                              'min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-start text-sm disabled:opacity-50',
+                              'min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-start text-body disabled:opacity-50',
                               isSelected && 'bg-accent font-medium',
                             )}
                             disabled={pending}

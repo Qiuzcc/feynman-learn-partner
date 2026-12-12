@@ -28,7 +28,7 @@ export function ThemeSwitch() {
       onClick={cycle}
     >
       <Icon aria-hidden="true" />
-      {CURRENT_LABEL[current]}
+      <span className="text-caption">{CURRENT_LABEL[current]}</span>
     </Button>
   )
 }

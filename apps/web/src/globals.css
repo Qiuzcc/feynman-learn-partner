@@ -28,6 +28,14 @@
   --text-xl--line-height: calc(1.75 / 1.25);
   --text-2xl: 1.5rem;
   --text-2xl--line-height: calc(2 / 1.5);
+  --text-title: var(--text-lg);
+  --text-title--line-height: var(--text-lg--line-height);
+  --text-body: var(--text-base);
+  --text-body--line-height: var(--text-base--line-height);
+  --text-meta: var(--text-sm);
+  --text-meta--line-height: var(--text-sm--line-height);
+  --text-caption: var(--text-xs);
+  --text-caption--line-height: var(--text-xs--line-height);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
