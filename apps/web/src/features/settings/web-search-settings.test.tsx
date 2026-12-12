@@ -57,7 +57,7 @@ describe('WebSearchSettings', () => {
     render(<WebSearchSettings />)
 
     expect(await screen.findByText('搜索权限不足')).toBeInTheDocument()
-    expect(screen.getByText(/已配置/)).toBeInTheDocument()
+    expect(screen.queryByText('API Key 已配置')).not.toBeInTheDocument()
     expect(screen.getAllByRole('button')).toHaveLength(2)
     expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument()
     expect(
@@ -68,6 +68,9 @@ describe('WebSearchSettings', () => {
       'placeholder',
       '已配置，留空则不修改',
     )
+    const toggle = screen.getByRole('button', { name: '显示 API Key' })
+    expect(toggle.textContent).toBe('')
+    expect(toggle).toHaveAttribute('title', '显示 API Key')
   })
 
   it('saves the entered key and updates the latest status', async () => {
@@ -83,7 +86,8 @@ describe('WebSearchSettings', () => {
         apiKey: 'search-key',
       }),
     )
-    expect(await screen.findByText('API Key 已配置')).toBeInTheDocument()
+    expect(await screen.findByText('连接正常')).toBeInTheDocument()
+    expect(screen.queryByText('API Key 已配置')).not.toBeInTheDocument()
     expect(key).toHaveValue('')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })

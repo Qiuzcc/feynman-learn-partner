@@ -228,6 +228,38 @@ describe('ModelSettings', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('连接超时')
   })
 
+  it('closes an unchanged edit dialog without confirmation', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm')
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
+    await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(
+      screen.queryByRole('dialog', { name: '编辑模型' }),
+    ).not.toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
+  it('asks before discarding a changed edit dialog', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
+    await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
+    await user.clear(screen.getByLabelText('模型名称'))
+    await user.type(screen.getByLabelText('模型名称'), 'GPT-5 Updated')
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+
+    expect(confirm).toHaveBeenCalledWith('有未保存的修改，确定关闭吗？')
+    expect(screen.getByRole('dialog', { name: '编辑模型' })).toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
   it('edits capabilities and rotates a masked shared key', async () => {
     const user = userEvent.setup()
     render(<ModelSettings />)
@@ -312,6 +344,9 @@ describe('ModelSettings', () => {
     await screen.findByText('gpt-5')
 
     expect(screen.getByRole('button', { name: '删除 gpt-5' })).toBeDisabled()
+    expect(
+      screen.getByTitle('默认模型不可删除，请先在会话配置中更换'),
+    ).toBeInTheDocument()
     expect(
       screen.getByText('默认模型不可删除，请先在会话配置中更换'),
     ).toBeInTheDocument()

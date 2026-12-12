@@ -163,7 +163,6 @@ describe('ConversationSettings', () => {
         contextUsageLimit: null,
       },
     })
-    const user = userEvent.setup()
     render(<ConversationSettings />)
     await screen.findByLabelText('默认模型')
 
@@ -173,9 +172,31 @@ describe('ConversationSettings', () => {
     expect(
       screen.getAllByRole('option', { name: /deepseek-reasoner/ }),
     ).toHaveLength(1)
-    await selectModel(user, 'reasoning')
+    expect(
+      screen.queryByRole('option', { name: '请选择默认模型' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByLabelText('默认模型')).toHaveValue('reasoning')
     expect(screen.getByLabelText('思考强度')).toHaveValue('standard')
     expect(screen.getByLabelText('上下文窗口用量上限')).toHaveValue('200000')
+  })
+
+  it('shows the model placeholder only when no connected model exists', async () => {
+    apiMocks.getSettings.mockResolvedValue({
+      ...snapshot,
+      models: [],
+      conversationDefaults: {
+        modelEntryId: null,
+        reasoningLevel: 'standard',
+        contextUsageLimit: null,
+      },
+    })
+    render(<ConversationSettings />)
+    await screen.findByLabelText('默认模型')
+
+    expect(
+      screen.getByRole('option', { name: '请选择默认模型' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '保存设置' })).toBeDisabled()
   })
 
   it('saves the selected reasoning and context values', async () => {
@@ -197,6 +218,16 @@ describe('ConversationSettings', () => {
         contextUsageLimit: 400000,
       }),
     )
+  })
+
+  it('shows success feedback after saving defaults', async () => {
+    const user = userEvent.setup()
+    render(<ConversationSettings />)
+    await screen.findByLabelText('默认模型')
+
+    await user.click(screen.getByRole('button', { name: '保存设置' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('会话配置已保存')
   })
 
   it('restores the persisted defaults without saving immediately', async () => {

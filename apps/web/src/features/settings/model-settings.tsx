@@ -110,6 +110,20 @@ export function ModelSettings() {
   const validEditContext =
     !editContext ||
     (Number.isInteger(Number(editContext)) && Number(editContext) > 0)
+  const editDirty =
+    editing !== null &&
+    (editName.trim() !== (editing.displayName ?? editing.modelId) ||
+      (editContext ? Number(editContext) : null) !==
+        (editing.contextWindow ?? null) ||
+      [...editReasoning].sort().join(',') !==
+        [...editing.reasoningLevels].sort().join(',') ||
+      editKey.trim() !== '')
+
+  function requestEditClose() {
+    if (busyId) return
+    if (editDirty && !window.confirm('有未保存的修改，确定关闭吗？')) return
+    setEditing(null)
+  }
 
   async function saveEdit() {
     if (!editing || busyId || !validEditContext) return
@@ -251,20 +265,31 @@ export function ModelSettings() {
                   >
                     <Pencil />
                   </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={busyId !== null || isDefault(model.id)}
-                    aria-label={`删除 ${model.modelId}`}
-                    title="删除"
-                    onClick={() => {
-                      if (window.confirm(`确定删除模型 ${model.modelId}？`))
-                        void remove(model)
-                    }}
+                  <span
+                    title={
+                      isDefault(model.id)
+                        ? '默认模型不可删除，请先在会话配置中更换'
+                        : '删除'
+                    }
+                    className={isDefault(model.id) ? 'cursor-not-allowed' : ''}
                   >
-                    <Trash2 />
-                  </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={busyId !== null || isDefault(model.id)}
+                      aria-label={`删除 ${model.modelId}`}
+                      title="删除"
+                      onClick={() => {
+                        if (
+                          window.confirm(`确定删除模型 ${model.modelId}？`)
+                        )
+                          void remove(model)
+                      }}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </span>
                 </div>
               </li>
             ))}
@@ -297,10 +322,7 @@ export function ModelSettings() {
         <Dialog
           open={editing !== null}
           onOpenChange={nextOpen => {
-            if (!nextOpen && !busyId) {
-              if (window.confirm('有未保存的修改，确定关闭吗？'))
-                setEditing(null)
-            }
+            if (!nextOpen) requestEditClose()
           }}
         >
           <DialogContent className="max-w-[440px]" showCloseButton={!busyId}>
@@ -424,10 +446,7 @@ export function ModelSettings() {
               <Button
                 variant="outline"
                 disabled={Boolean(busyId)}
-                onClick={() => {
-                  if (window.confirm('有未保存的修改，确定关闭吗？'))
-                    setEditing(null)
-                }}
+                onClick={requestEditClose}
               >
                 取消
               </Button>

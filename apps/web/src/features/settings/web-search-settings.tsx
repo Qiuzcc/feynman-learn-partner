@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { getSettings, saveWebSearch } from './api'
 import type { ModelStatus } from './types'
@@ -113,11 +114,14 @@ export function WebSearchSettings() {
           </div>
         ) : (
           <div className="mt-4 grid gap-4">
-            <label className="grid gap-1.5 text-sm font-medium">
-              API Key
-              <div className="flex gap-2">
+            <div className="grid gap-1.5">
+              <label htmlFor="web-search-api-key" className="text-sm font-medium">
+                API Key
+              </label>
+              <div className="relative">
                 <input
-                  className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2"
+                  id="web-search-api-key"
+                  className="h-9 w-full rounded-md border bg-background px-2 pr-10"
                   type={showKey ? 'text' : 'password'}
                   autoComplete="off"
                   value={apiKey}
@@ -131,17 +135,19 @@ export function WebSearchSettings() {
                 />
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute top-1/2 right-1 -translate-y-1/2"
                   disabled={saving}
                   aria-label={showKey ? '隐藏 API Key' : '显示 API Key'}
+                  title={showKey ? '隐藏 API Key' : '显示 API Key'}
                   onClick={() => setShowKey(current => !current)}
                 >
-                  {showKey ? '隐藏' : '显示'}
+                  {showKey ? <EyeOff /> : <Eye />}
                 </Button>
               </div>
-            </label>
+            </div>
             <div className="text-sm">
-              {configured && <p>API Key 已配置</p>}
               <p>
                 最近状态：
                 <span

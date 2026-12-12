@@ -33,12 +33,14 @@ export function ConversationSettings() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
       const next = await getSettings()
       setSettings(next)
       setDraft(draftFromSettings(next))
+      setSuccess(null)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '加载会话配置失败')
     } finally {
@@ -53,6 +55,7 @@ export function ConversationSettings() {
         if (active) {
           setSettings(next)
           setDraft(draftFromSettings(next))
+          setSuccess(null)
         }
       })
       .catch(reason => {
@@ -98,12 +101,14 @@ export function ConversationSettings() {
         : null,
     })
     setError(null)
+    setSuccess(null)
   }
 
   async function save() {
     if (!draft.modelEntryId || saving) return
     setSaving(true)
     setError(null)
+    setSuccess(null)
     try {
       const next = await saveConversationDefaults({
         modelEntryId: draft.modelEntryId,
@@ -114,6 +119,7 @@ export function ConversationSettings() {
       })
       setSettings(next)
       setDraft(draftFromSettings(next))
+      setSuccess('会话配置已保存')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '保存失败，请重试')
     } finally {
@@ -159,7 +165,9 @@ export function ConversationSettings() {
                 disabled={saving}
                 onChange={event => selectModel(event.target.value)}
               >
-                <option value="">请选择默认模型</option>
+                {models.length === 0 && (
+                  <option value="">请选择默认模型</option>
+                )}
                 {models.map(model => (
                   <option key={model.id} value={model.id}>
                     {model.providerName} · {model.modelId}
@@ -232,6 +240,11 @@ export function ConversationSettings() {
                 {error}
               </p>
             )}
+            {success && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {success}
+              </p>
+            )}
             <div className="flex gap-2">
               <Button
                 variant="outline"
@@ -239,6 +252,7 @@ export function ConversationSettings() {
                 onClick={() => {
                   if (settings) setDraft(draftFromSettings(settings))
                   setError(null)
+                  setSuccess(null)
                 }}
               >
                 恢复默认
@@ -259,9 +273,12 @@ export function ConversationSettings() {
 
 function draftFromSettings(settings: SettingsResponse): Draft {
   const defaults = settings.conversationDefaults
-  const model = settings.models.find(
-    item => item.id === defaults.modelEntryId && item.status === 'connected',
+  const connectedModels = settings.models.filter(
+    item => item.status === 'connected',
   )
+  const model =
+    connectedModels.find(item => item.id === defaults.modelEntryId) ??
+    connectedModels[0]
   const limits = getAvailableContextLimits(model?.contextWindow ?? null)
   const supportsReasoning =
     model && model.providerId !== 'custom' && model.reasoningLevels.length > 0
