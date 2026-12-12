@@ -8,7 +8,7 @@ export function LandingPage() {
       <main className="flex h-full items-start justify-center p-4">
         <div
           role="alert"
-          className="bg-destructive/10 text-destructive rounded-md border p-3 text-sm"
+          className="bg-destructive/10 text-destructive rounded-md border p-3 text-meta"
         >
           {error}
         </div>
