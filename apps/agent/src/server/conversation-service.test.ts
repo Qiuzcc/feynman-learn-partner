@@ -184,9 +184,9 @@ describe('ConversationService', () => {
       titleSource: 'auto',
       runtimeConfig: RUNTIME_CONFIG,
     })
-    expect(JSON.stringify(memory.threads.get(created.id)?.metadata)).not.toMatch(
-      /api[Kk]ey|sk-/,
-    )
+    expect(
+      JSON.stringify(memory.threads.get(created.id)?.metadata),
+    ).not.toMatch(/api[Kk]ey|sk-/)
   })
 
   it('preserves an omitted reasoning level in a custom model snapshot', async () => {
@@ -211,9 +211,10 @@ describe('ConversationService', () => {
       runtimeConfig,
     })
     expect(
-      (memory.threads.get(created.id)?.metadata?.runtimeConfig as
-        | ConversationRuntimeConfig
-        | undefined)?.reasoningLevel,
+      (
+        memory.threads.get(created.id)?.metadata?.runtimeConfig as
+          ConversationRuntimeConfig | undefined
+      )?.reasoningLevel,
     ).toBeUndefined()
   })
 

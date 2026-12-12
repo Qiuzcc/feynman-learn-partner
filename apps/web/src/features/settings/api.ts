@@ -1,40 +1,15 @@
 import { request } from '@/lib/request'
 import type {
-  ReasoningLevel,
+  CreateModelsInput,
+  SaveConversationDefaultsInput,
+  SaveWebSearchInput,
   SettingsResponse,
-} from './types'
+  UpdateModelInput,
+} from '@mastra-demo/contracts'
 
-export type CreateModelsInput = {
-  providerId: string
-  providerName: string
-  baseUrl: string
-  apiKey?: string
-  models: Array<{
-    modelId: string
-    displayName?: string
-    contextWindow?: number
-    reasoningLevels?: ReasoningLevel[]
-  }>
-}
-
-export type UpdateModelInput = {
-  displayName?: string
-  contextWindow?: number | null
-  reasoningLevels?: ReasoningLevel[]
-  apiKey?: string
-}
-
-export type SaveWebSearchInput = {
-  apiKey: string
-}
-
-export type SaveConversationDefaultsInput = {
-  modelEntryId: string
-  reasoningLevel?: ReasoningLevel
-  contextUsageLimit?: number | null
-}
-
-export function getSettings(fetchImpl?: typeof fetch): Promise<SettingsResponse> {
+export function getSettings(
+  fetchImpl?: typeof fetch,
+): Promise<SettingsResponse> {
   return request<SettingsResponse>('/settings', { method: 'GET' }, fetchImpl)
 }
 

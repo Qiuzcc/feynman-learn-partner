@@ -7,10 +7,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 
+import type { KnowledgeDocRun } from '@mastra-demo/contracts'
 import type { ConversationMemory } from './conversation-service'
 import type { ConversationRuntimeConfig } from './settings-types'
 import { createKnowledgeDocRoutes } from './knowledge-doc-routes'
-import type { KnowledgeDocRun } from './knowledge-doc-service'
 import { createKnowledgeDocWorkflow } from '../mastra/workflows/knowledge-doc'
 import type { KnowledgeDocGenerator } from '../mastra/workflows/knowledge-doc-generator'
 

@@ -9,7 +9,7 @@ import {
   saveWebSearch,
   updateModel,
 } from './api'
-import type { ReasoningLevel, SettingsResponse } from './types'
+import type { ReasoningLevel, SettingsResponse } from '@mastra-demo/contracts'
 
 const snapshot: SettingsResponse = {
   models: [],
@@ -58,7 +58,9 @@ describe('settings API client', () => {
       providerName: 'OpenAI',
       baseUrl: 'https://api.openai.com/v1',
       apiKey: 'secret-key',
-      models: [{ modelId: 'gpt-5', reasoningLevels: ['standard'] as ReasoningLevel[] }],
+      models: [
+        { modelId: 'gpt-5', reasoningLevels: ['standard'] as ReasoningLevel[] },
+      ],
     }
 
     await expect(createModels(input, fetchImpl)).resolves.toEqual(snapshot)
@@ -73,9 +75,9 @@ describe('settings API client', () => {
     const fetchImpl = fetchReturning(jsonResponse(snapshot))
     const input = { displayName: 'Primary', contextWindow: 200000 }
 
-    await expect(
-      updateModel('model/a b', input, fetchImpl),
-    ).resolves.toEqual(snapshot)
+    await expect(updateModel('model/a b', input, fetchImpl)).resolves.toEqual(
+      snapshot,
+    )
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       'http://localhost:4111/settings/models/model%2Fa%20b',
     )
@@ -115,9 +117,9 @@ describe('settings API client', () => {
       contextUsageLimit: 200000,
     }
 
-    await expect(
-      saveConversationDefaults(input, fetchImpl),
-    ).resolves.toEqual(snapshot)
+    await expect(saveConversationDefaults(input, fetchImpl)).resolves.toEqual(
+      snapshot,
+    )
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       'http://localhost:4111/settings/conversation-defaults',
     )

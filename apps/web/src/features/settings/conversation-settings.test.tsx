@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ConversationSettings } from './conversation-settings'
-import type { ModelEntry, SettingsResponse } from './types'
+import type { ModelEntry, SettingsResponse } from '@mastra-demo/contracts'
 
 const apiMocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
@@ -227,7 +227,9 @@ describe('ConversationSettings', () => {
 
     await user.click(screen.getByRole('button', { name: '保存设置' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('会话配置已保存')
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '会话配置已保存',
+    )
   })
 
   it('restores the persisted defaults without saving immediately', async () => {

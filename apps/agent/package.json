@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@mastra-demo/contracts": "workspace:*",
     "@ai-sdk/openai-compatible": "^3.0.100",
     "@libsql/client": "^0.18.0",
     "@mastra/ai-sdk": "^1.12.2",

@@ -1,27 +1,16 @@
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
-import type { UIMessage } from 'ai'
 
+import type {
+  ConversationDTO,
+  ConversationMessagesPage,
+} from '@mastra-demo/contracts'
 import type { ConversationRuntimeConfig } from './settings-types'
 
 const NEW_CONVERSATION_TITLE = '新会话'
 const MAX_TITLE_CHARACTERS = 80
 const AUTO_TITLE_CHARACTERS = 30
-
-export type ConversationDTO = {
-  id: string
-  resourceId: string
-  title: string
-  createdAt: string
-  updatedAt: string
-}
-
-export type ConversationMessagesPage = {
-  messages: UIMessage[]
-  hasMore: boolean
-  nextCursor: string | null
-}
 
 export type ConversationMemory = {
   listThreads(args: {

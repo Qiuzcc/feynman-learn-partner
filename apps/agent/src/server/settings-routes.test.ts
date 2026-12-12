@@ -10,13 +10,11 @@ import {
   SettingsService,
   type SettingsServiceOptions,
 } from './settings-service'
-import {
-  SettingsRepository,
-  type CreateModelsInput,
-} from './settings-repository'
+import { SettingsRepository } from './settings-repository'
+import type { CreateModelsInput, ModelTestResult } from '@mastra-demo/contracts'
 import { createSettingsRoutes } from './settings-routes'
 import { PROVIDER_PRESETS } from './provider-presets'
-import type { ModelTestInput, ModelTestResult } from './model-connection-tester'
+import type { ModelTestInput } from './model-connection-tester'
 
 let directory: string
 let repository: SettingsRepository

@@ -16,7 +16,7 @@ import type {
   ProviderPreset,
   SettingsResponse,
   ModelTestResult,
-} from './types'
+} from '@mastra-demo/contracts'
 
 export type AddModelDialogProps = {
   open: boolean

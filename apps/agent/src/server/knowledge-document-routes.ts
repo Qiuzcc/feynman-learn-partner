@@ -9,8 +9,16 @@ import {
 import { KnowledgeDocumentService } from './knowledge-document-service'
 import type { KnowledgeDocumentRepository } from './knowledge-document-repository'
 
-const resourceIdSchema = z.string().trim().min(1, 'resourceId is required').max(128)
-const documentIdSchema = z.string().trim().min(1, 'documentId is required').max(128)
+const resourceIdSchema = z
+  .string()
+  .trim()
+  .min(1, 'resourceId is required')
+  .max(128)
+const documentIdSchema = z
+  .string()
+  .trim()
+  .min(1, 'documentId is required')
+  .max(128)
 const listQuerySchema = z.object({
   resourceId: resourceIdSchema,
   tab: z.enum(['recent', 'favorites']).optional().default('recent'),
@@ -65,7 +73,10 @@ function errorResponse(c: Context, error: unknown): Response {
 
 function handle(
   repository: KnowledgeDocumentRepository,
-  operation: (service: KnowledgeDocumentService, c: Context) => Promise<Response>,
+  operation: (
+    service: KnowledgeDocumentService,
+    c: Context,
+  ) => Promise<Response>,
 ) {
   return async (c: Context): Promise<Response> => {
     try {
@@ -97,7 +108,10 @@ export function createKnowledgeDocumentRoutes(
       method: 'POST',
       handler: handle(repository, async (service, c) => {
         const body = parseWith(visitBodySchema, await parseJson(c))
-        const documentId = parseWith(documentIdSchema, c.req.param('documentId'))
+        const documentId = parseWith(
+          documentIdSchema,
+          c.req.param('documentId'),
+        )
         return c.json({
           document: await service.visit(body.resourceId, documentId),
         })
@@ -107,9 +121,16 @@ export function createKnowledgeDocumentRoutes(
       method: 'PATCH',
       handler: handle(repository, async (service, c) => {
         const body = parseWith(updateBodySchema, await parseJson(c))
-        const documentId = parseWith(documentIdSchema, c.req.param('documentId'))
+        const documentId = parseWith(
+          documentIdSchema,
+          c.req.param('documentId'),
+        )
         return c.json({
-          document: await service.update(body.resourceId, documentId, body.content),
+          document: await service.update(
+            body.resourceId,
+            documentId,
+            body.content,
+          ),
         })
       }),
     }),
@@ -117,7 +138,10 @@ export function createKnowledgeDocumentRoutes(
       method: 'PATCH',
       handler: handle(repository, async (service, c) => {
         const body = parseWith(favoriteBodySchema, await parseJson(c))
-        const documentId = parseWith(documentIdSchema, c.req.param('documentId'))
+        const documentId = parseWith(
+          documentIdSchema,
+          c.req.param('documentId'),
+        )
         return c.json({
           document: await service.setFavorite(
             body.resourceId,
@@ -130,8 +154,14 @@ export function createKnowledgeDocumentRoutes(
     registerApiRoute('/knowledge-docs/:documentId', {
       method: 'DELETE',
       handler: handle(repository, async (service, c) => {
-        const resourceId = parseWith(resourceIdSchema, c.req.query('resourceId'))
-        const documentId = parseWith(documentIdSchema, c.req.param('documentId'))
+        const resourceId = parseWith(
+          resourceIdSchema,
+          c.req.query('resourceId'),
+        )
+        const documentId = parseWith(
+          documentIdSchema,
+          c.req.param('documentId'),
+        )
         await service.delete(resourceId, documentId)
         return c.body(null, 204)
       }),

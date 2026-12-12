@@ -1,23 +1,10 @@
+import type {
+  KnowledgeDocumentDetail,
+  KnowledgeDocumentListOptions,
+  KnowledgeDocumentSummary,
+} from '@mastra-demo/contracts'
+
 import { request } from '@/lib/request'
-
-export type KnowledgeDocumentSummary = {
-  id: string
-  title: string
-  favorite: boolean
-  createdAt: string
-  updatedAt: string
-  lastAccessedAt: string
-}
-
-export type KnowledgeDocumentDetail = KnowledgeDocumentSummary & {
-  content: string
-}
-
-export type KnowledgeDocumentListOptions = {
-  tab: 'recent' | 'favorites'
-  query: string
-  sort: 'recent' | 'created'
-}
 
 function documentPath(documentId: string): string {
   return `/knowledge-docs/${encodeURIComponent(documentId)}`

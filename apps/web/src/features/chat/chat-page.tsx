@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Group,
   Panel,
@@ -34,14 +28,8 @@ export type ChatPageProps = {
 
 /** 对话路由页：列头 + 「对话 / 知识文档」双列；状态与切换流程都在 ConversationsProvider。 */
 export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
-  const {
-    resourceId,
-    conversations,
-    loadedThreadId,
-    pending,
-    error,
-    records,
-  } = useConversations()
+  const { resourceId, conversations, loadedThreadId, pending, error, records } =
+    useConversations()
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
   const [docCollapsed, setDocCollapsed] = useState(false)
   const docPanelRef = usePanelRef()

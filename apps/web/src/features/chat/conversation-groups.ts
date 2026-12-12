@@ -1,11 +1,11 @@
-import type { Conversation } from '@/features/chat/api'
+import type { ConversationDTO } from '@mastra-demo/contracts'
 
 export type ConversationGroupKey = 'today' | 'yesterday' | 'earlier'
 
 export type ConversationGroup = {
   key: ConversationGroupKey
   label: string
-  items: Conversation[]
+  items: ConversationDTO[]
 }
 
 export const CONVERSATION_GROUP_ORDER: readonly ConversationGroupKey[] = [
@@ -27,14 +27,14 @@ export const CONVERSATION_GROUP_LABELS: Record<ConversationGroupKey, string> = {
  * 输入顺序（后端已按 `updatedAt DESC` 返回）在组内保持不变，空分组不返回。
  */
 export function groupConversations(
-  conversations: Conversation[],
+  conversations: ConversationDTO[],
   now: Date,
 ): ConversationGroup[] {
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const yesterdayStart = new Date(todayStart)
   yesterdayStart.setDate(yesterdayStart.getDate() - 1)
 
-  const buckets = new Map<ConversationGroupKey, Conversation[]>()
+  const buckets = new Map<ConversationGroupKey, ConversationDTO[]>()
   for (const conversation of conversations) {
     const updatedAt = new Date(conversation.updatedAt)
     const key: ConversationGroupKey =

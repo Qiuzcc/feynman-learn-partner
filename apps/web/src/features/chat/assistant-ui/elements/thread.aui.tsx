@@ -521,12 +521,7 @@ const Composer: FC<{
   onKnowledgeDocCommand?: (() => void) | undefined
   canSend: boolean
   sendDisabledReason?: string
-}> = ({
-  autoFocus,
-  onKnowledgeDocCommand,
-  canSend,
-  sendDisabledReason,
-}) => {
+}> = ({ autoFocus, onKnowledgeDocCommand, canSend, sendDisabledReason }) => {
   return (
     <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col">
       <ComposerPrimitive.TriggerPopoverRoot>

@@ -1,4 +1,5 @@
 export type ReasoningLevel = 'off' | 'standard' | 'deep'
+
 export type ModelStatus = 'connected' | 'untested' | 'error'
 
 export type ModelTestResult =
@@ -67,14 +68,34 @@ export type SettingsResponse = SettingsSnapshot & {
   providerPresets: ProviderPreset[]
 }
 
-export type ConversationRuntimeConfig = {
-  modelEntryId: string
-  connectionId: string
+export type CreateModelInput = {
+  modelId: string
+  displayName?: string
+  contextWindow?: number
+  reasoningLevels?: ReasoningLevel[]
+}
+
+export type CreateModelsInput = {
   providerId: string
   providerName: string
   baseUrl: string
-  modelId: string
-  /** Omitted for custom models, which do not support thinking-strength options. */
+  apiKey?: string
+  models: CreateModelInput[]
+}
+
+export type UpdateModelInput = {
+  displayName?: string
+  contextWindow?: number | null
+  reasoningLevels?: ReasoningLevel[]
+  apiKey?: string
+}
+
+export type SaveWebSearchInput = {
+  apiKey: string
+}
+
+export type SaveConversationDefaultsInput = {
+  modelEntryId: string
   reasoningLevel?: ReasoningLevel
-  contextUsageLimit: number | null
+  contextUsageLimit?: number | null
 }

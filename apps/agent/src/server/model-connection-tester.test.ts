@@ -25,12 +25,14 @@ function modelInput(): ModelTestInput {
 describe('testModelConnections', () => {
   it('sends a minimal Chat Completions request without reasoning options', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ choices: [{ message: { role: 'assistant', content: 'pong' } }] }),
+      jsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'pong' } }],
+      }),
     )
 
-    await expect(testModelConnections(modelInput(), fetchImpl)).resolves.toEqual([
-      { modelId: 'example-model', success: true },
-    ])
+    await expect(
+      testModelConnections(modelInput(), fetchImpl),
+    ).resolves.toEqual([{ modelId: 'example-model', success: true }])
 
     expect(fetchImpl).toHaveBeenCalledWith(
       'https://api.example.com/v1/chat/completions',
@@ -50,9 +52,11 @@ describe('testModelConnections', () => {
   })
 
   it('returns a displayable 401 error with the API key redacted', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ error: { message: 'Invalid key sk-secret' } }, 401),
-    )
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        jsonResponse({ error: { message: 'Invalid key sk-secret' } }, 401),
+      )
 
     const results = await testModelConnections(modelInput(), fetchImpl)
 
@@ -63,16 +67,26 @@ describe('testModelConnections', () => {
         error: expect.stringContaining('401'),
       },
     ])
-    expect(results[0]).toMatchObject({ error: expect.stringContaining('[redacted]') })
-    expect(results[0]).not.toMatchObject({ error: expect.stringContaining('sk-secret') })
+    expect(results[0]).toMatchObject({
+      error: expect.stringContaining('[redacted]'),
+    })
+    expect(results[0]).not.toMatchObject({
+      error: expect.stringContaining('sk-secret'),
+    })
   })
 
   it('returns one result per model when one fails and another succeeds', async () => {
-    const fetchImpl = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(jsonResponse({ error: { message: 'Unauthorized' } }, 401))
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({ error: { message: 'Unauthorized' } }, 401),
+      )
       .mockResolvedValueOnce(jsonResponse({ choices: [] }))
     const input = modelInput()
-    input.models.push({ modelId: 'second-model', baseUrl: 'https://api.example.com/v1' })
+    input.models.push({
+      modelId: 'second-model',
+      baseUrl: 'https://api.example.com/v1',
+    })
 
     await expect(testModelConnections(input, fetchImpl)).resolves.toEqual([
       { modelId: 'example-model', success: false, error: expect.any(String) },
@@ -82,23 +96,31 @@ describe('testModelConnections', () => {
   })
 
   it('redacts the API key from network errors', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(
-      new Error('network failed while using sk-secret'),
-    )
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new Error('network failed while using sk-secret'))
 
     const [result] = await testModelConnections(modelInput(), fetchImpl)
 
     expect(result?.success).toBe(false)
-    expect(result).toMatchObject({ error: expect.stringContaining('[redacted]') })
-    expect(result).not.toMatchObject({ error: expect.stringContaining('sk-secret') })
+    expect(result).toMatchObject({
+      error: expect.stringContaining('[redacted]'),
+    })
+    expect(result).not.toMatchObject({
+      error: expect.stringContaining('sk-secret'),
+    })
   })
 })
 
 describe('testWebSearchConnection', () => {
   it('searches DeepSeek with a minimal query', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ results: [] }))
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ results: [] }))
 
-    await expect(testWebSearchConnection('sk-secret', fetchImpl)).resolves.toBeUndefined()
+    await expect(
+      testWebSearchConnection('sk-secret', fetchImpl),
+    ).resolves.toBeUndefined()
 
     expect(fetchImpl).toHaveBeenCalledWith(
       'https://api.deepseek.com/v1/tools/search',
@@ -114,9 +136,11 @@ describe('testWebSearchConnection', () => {
   })
 
   it('throws a displayable error with the API key redacted', async () => {
-    const failingFetch = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ error: { message: 'Invalid key sk-secret' } }, 401),
-    )
+    const failingFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        jsonResponse({ error: { message: 'Invalid key sk-secret' } }, 401),
+      )
 
     await expect(
       testWebSearchConnection('sk-secret', failingFetch),

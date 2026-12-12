@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { ConversationApiError } from '@/lib/request'
+import type { KnowledgeDocumentDetail } from '@mastra-demo/contracts'
 import {
   deleteKnowledgeDocument,
   listKnowledgeDocuments,
   setKnowledgeDocumentFavorite,
   updateKnowledgeDocument,
   visitKnowledgeDocument,
-  type KnowledgeDocumentDetail,
 } from './api'
 
 const RESOURCE_ID = 'resource/a'

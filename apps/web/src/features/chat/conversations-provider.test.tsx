@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
-import type { Conversation } from '@/features/chat/api'
+import type { ConversationDTO } from '@mastra-demo/contracts'
 import {
   ConversationsProvider,
   DRAFT_THREAD_ID,
@@ -28,7 +28,7 @@ vi.mock('@/features/chat/api', () => ({
   CONVERSATION_MESSAGES_PAGE_SIZE: 50,
 }))
 
-const conversationA: Conversation = {
+const conversationA: ConversationDTO = {
   id: 'thread-a',
   resourceId: 'resource-a',
   title: 'Conversation A',
@@ -36,7 +36,7 @@ const conversationA: Conversation = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-const conversationB: Conversation = {
+const conversationB: ConversationDTO = {
   ...conversationA,
   id: 'thread-b',
   title: 'Conversation B',
@@ -102,7 +102,9 @@ function Probe() {
       <output data-testid="titles">
         {conversations.conversations.map(item => item.title).join('|')}
       </output>
-      <output data-testid="active-key">{conversations.activeRuntimeKey ?? ''}</output>
+      <output data-testid="active-key">
+        {conversations.activeRuntimeKey ?? ''}
+      </output>
       <output data-testid="runtime-keys">
         {conversations.records.map(item => item.runtimeKey).join('|')}
       </output>
@@ -158,13 +160,13 @@ function Probe() {
       <button type="button" onClick={() => conversations.select('thread-b')}>
         select-b
       </button>
-      <button type="button" onClick={() => void conversations.select('thread-a')}>
-        select-a
-      </button>
       <button
         type="button"
-        onClick={() => navigate({ to: '/knowledge' })}
+        onClick={() => void conversations.select('thread-a')}
       >
+        select-a
+      </button>
+      <button type="button" onClick={() => navigate({ to: '/knowledge' })}>
         knowledge
       </button>
       <button type="button" onClick={() => conversations.remove('thread-a')}>
@@ -227,10 +229,7 @@ function Probe() {
   )
 }
 
-async function renderProvider(
-  initialEntry = '/',
-  settleTimeoutMs?: number,
-) {
+async function renderProvider(initialEntry = '/', settleTimeoutMs?: number) {
   return renderWithProbeRouter(
     <>
       <ConversationsProvider settleTimeoutMs={settleTimeoutMs}>
@@ -402,8 +401,8 @@ describe('ConversationsProvider', () => {
   it('keeps concurrent draft creations isolated by runtime key', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])
-    let resolveFirst!: (value: Conversation) => void
-    const firstCreation = new Promise<Conversation>(resolve => {
+    let resolveFirst!: (value: ConversationDTO) => void
+    const firstCreation = new Promise<ConversationDTO>(resolve => {
       resolveFirst = resolve
     })
     apiMocks.createConversation
@@ -717,7 +716,9 @@ describe('ConversationsProvider', () => {
     await user.click(screen.getByRole('button', { name: 'select-a' }))
     await waitForLoaded('thread-a')
 
-    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(loadsBefore + 1)
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(
+      loadsBefore + 1,
+    )
   })
 
   it('keeps a promoted draft runtime and uses a new key for the next draft', async () => {
@@ -753,7 +754,9 @@ describe('ConversationsProvider', () => {
     await user.click(screen.getByRole('button', { name: 'remove-a' }))
 
     await waitFor(() =>
-      expect(screen.getByTestId('titles')).not.toHaveTextContent('Conversation A'),
+      expect(screen.getByTestId('titles')).not.toHaveTextContent(
+        'Conversation A',
+      ),
     )
     expect(order).toContain('cancel:thread-a')
     expect(order).not.toContain('cancel:thread-b')

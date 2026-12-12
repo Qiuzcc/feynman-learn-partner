@@ -18,9 +18,8 @@ type ChatRuntimeViewContextValue = {
   registerTarget: (target: ChatRuntimeViewTarget | null) => void
 }
 
-const ChatRuntimeViewContext = createContext<ChatRuntimeViewContextValue | null>(
-  null,
-)
+const ChatRuntimeViewContext =
+  createContext<ChatRuntimeViewContextValue | null>(null)
 
 export function ChatRuntimeViewProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<ChatRuntimeViewTarget | null>(null)
@@ -49,11 +48,7 @@ export function useChatRuntimeViewRef(runtimeKey: string | null) {
   const { registerTarget } = useChatRuntimeViewTarget()
   return useCallback<RefCallback<HTMLDivElement>>(
     element => {
-      registerTarget(
-        element && runtimeKey
-          ? { element, runtimeKey }
-          : null,
-      )
+      registerTarget(element && runtimeKey ? { element, runtimeKey } : null)
     },
     [registerTarget, runtimeKey],
   )

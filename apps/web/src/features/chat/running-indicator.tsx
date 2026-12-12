@@ -8,7 +8,13 @@ export function RunningIndicator(_props: RunningIndicatorProps) {
       title="运行中"
       className="text-primary flex size-4 shrink-0 items-center justify-center"
     >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        fill="currentColor"
+        aria-hidden="true"
+      >
         <rect
           className="running-indicator-bar origin-center animate-running-breathe motion-reduce:animate-none"
           x="2"

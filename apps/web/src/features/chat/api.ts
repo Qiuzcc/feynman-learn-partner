@@ -1,27 +1,14 @@
-import type { UIMessage } from 'ai'
+import type {
+  ContextCompactResult,
+  ContextUsage,
+  ConversationDTO,
+  ConversationMessagesOptions,
+  ConversationMessagesPage,
+} from '@mastra-demo/contracts'
 
 import { request } from '@/lib/request'
 
 export { ConversationApiError, request } from '@/lib/request'
-
-export type Conversation = {
-  id: string
-  resourceId: string
-  title: string
-  createdAt: string
-  updatedAt: string
-}
-
-export type ConversationMessagesPage = {
-  messages: UIMessage[]
-  hasMore: boolean
-  nextCursor: string | null
-}
-
-export type ConversationMessagesOptions = {
-  limit?: number
-  before?: string
-}
 
 export const CONVERSATION_MESSAGES_PAGE_SIZE = 50
 
@@ -35,8 +22,8 @@ function conversationPath(resourceId: string, threadId?: string): string {
 export async function listConversations(
   resourceId: string,
   fetchImpl?: typeof fetch,
-): Promise<Conversation[]> {
-  const result = await request<{ conversations: Conversation[] }>(
+): Promise<ConversationDTO[]> {
+  const result = await request<{ conversations: ConversationDTO[] }>(
     conversationPath(resourceId),
     { method: 'GET' },
     fetchImpl,
@@ -47,8 +34,8 @@ export async function listConversations(
 export async function createConversation(
   resourceId: string,
   fetchImpl?: typeof fetch,
-): Promise<Conversation> {
-  const result = await request<{ conversation: Conversation }>(
+): Promise<ConversationDTO> {
+  const result = await request<{ conversation: ConversationDTO }>(
     '/conversations',
     { method: 'POST', body: JSON.stringify({ resourceId }) },
     fetchImpl,
@@ -60,8 +47,8 @@ export async function getConversation(
   resourceId: string,
   threadId: string,
   fetchImpl?: typeof fetch,
-): Promise<Conversation> {
-  const result = await request<{ conversation: Conversation }>(
+): Promise<ConversationDTO> {
+  const result = await request<{ conversation: ConversationDTO }>(
     conversationPath(resourceId, threadId),
     { method: 'GET' },
     fetchImpl,
@@ -91,8 +78,8 @@ export async function renameConversation(
   threadId: string,
   title: string,
   fetchImpl?: typeof fetch,
-): Promise<Conversation> {
-  const result = await request<{ conversation: Conversation }>(
+): Promise<ConversationDTO> {
+  const result = await request<{ conversation: ConversationDTO }>(
     `/conversations/${encodeURIComponent(threadId)}`,
     {
       method: 'PATCH',
@@ -108,8 +95,8 @@ export async function ensureAutoTitle(
   threadId: string,
   firstUserText: string,
   fetchImpl?: typeof fetch,
-): Promise<Conversation> {
-  const result = await request<{ conversation: Conversation }>(
+): Promise<ConversationDTO> {
+  const result = await request<{ conversation: ConversationDTO }>(
     `/conversations/${encodeURIComponent(threadId)}/title`,
     {
       method: 'POST',
@@ -130,24 +117,6 @@ export async function deleteConversation(
     { method: 'DELETE' },
     fetchImpl,
   )
-}
-
-export type ContextUsage = {
-  enabled: boolean
-  messageTokens: number
-  messageThreshold: number
-  observationTokens: number
-  observationThreshold: number
-  isCompacting: boolean
-  canCompact: boolean
-  lastObservedAt: string | null
-  generationCount: number
-}
-
-export type ContextCompactResult = {
-  usage: ContextUsage
-  observed: boolean
-  reflected: boolean
 }
 
 export async function getContextUsage(

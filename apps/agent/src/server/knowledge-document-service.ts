@@ -3,12 +3,14 @@ import {
   ConversationNotFoundError,
   ConversationValidationError,
 } from './conversation-service'
+import type {
+  KnowledgeDocumentDetail,
+  KnowledgeDocumentListOptions,
+  KnowledgeDocumentSummary,
+} from '@mastra-demo/contracts'
 import {
   KnowledgeDocumentRepository,
   validateKnowledgeDocumentContent,
-  type KnowledgeDocumentDetail,
-  type KnowledgeDocumentSummary,
-  type ListKnowledgeDocumentsOptions,
 } from './knowledge-document-repository'
 
 const MAX_QUERY_CHARACTERS = 100
@@ -18,7 +20,7 @@ export class KnowledgeDocumentService {
 
   async list(
     resourceId: string,
-    options: ListKnowledgeDocumentsOptions,
+    options: KnowledgeDocumentListOptions,
   ): Promise<KnowledgeDocumentSummary[]> {
     if (options.tab !== 'recent' && options.tab !== 'favorites') {
       throw new ConversationValidationError('Invalid tab')
@@ -56,7 +58,9 @@ export class KnowledgeDocumentService {
     try {
       validateKnowledgeDocumentContent(content)
     } catch {
-      throw new ConversationValidationError('Content must contain 1-200000 characters')
+      throw new ConversationValidationError(
+        'Content must contain 1-200000 characters',
+      )
     }
     const oldDocument = await this.requireDocument(
       await this.repository.get(resourceId, documentId),
@@ -85,7 +89,9 @@ export class KnowledgeDocumentService {
     }
   }
 
-  private requireDocument(document: KnowledgeDocumentDetail | null): KnowledgeDocumentDetail {
+  private requireDocument(
+    document: KnowledgeDocumentDetail | null,
+  ): KnowledgeDocumentDetail {
     if (!document) throw new ConversationNotFoundError()
     return document
   }

@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { KnowledgeDocRun } from '@/features/knowledge-doc/api'
+import type { KnowledgeDocRun } from '@mastra-demo/contracts'
 import { useKnowledgeDocRun } from './use-knowledge-doc-run'
 
 const apiMocks = vi.hoisted(() => ({

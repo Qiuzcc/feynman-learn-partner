@@ -9,11 +9,11 @@ import {
   SettingsValidationError,
 } from './settings-service'
 import type {
-  ConversationDefaultsInput,
   CreateModelInput,
   CreateModelsInput,
+  SaveConversationDefaultsInput,
   UpdateModelInput,
-} from './settings-repository'
+} from '@mastra-demo/contracts'
 import { CONTEXT_LIMIT_TIERS } from './settings-types'
 
 const optionalText = z.string().trim().min(1).max(256)
@@ -178,7 +178,7 @@ export function createSettingsRoutes(service: SettingsService): ApiRoute[] {
       method: 'PUT',
       handler: route(async c => {
         const body = parseWith(conversationDefaultsSchema, await parseJson(c))
-        const input: ConversationDefaultsInput = {
+        const input: SaveConversationDefaultsInput = {
           modelEntryId: body.modelEntryId,
         }
         if (body.reasoningLevel !== undefined)

@@ -3,11 +3,8 @@ import { CircleGauge } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import {
-  compactContext,
-  getContextUsage,
-  type ContextUsage,
-} from '@/features/chat/api'
+import type { ContextUsage } from '@mastra-demo/contracts'
+import { compactContext, getContextUsage } from '@/features/chat/api'
 import { cn } from '@/lib/utils'
 
 const RING_RADIUS = 11

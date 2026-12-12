@@ -1,0 +1,20 @@
+{
+  "name": "@mastra-demo/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ai": "^7.1.1"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

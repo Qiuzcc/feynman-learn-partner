@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { getSettings, saveWebSearch } from './api'
-import type { ModelStatus } from './types'
+import type { ModelStatus } from '@mastra-demo/contracts'
 
 const statusLabels: Record<ModelStatus, string> = {
   connected: '连接正常',
@@ -115,7 +115,10 @@ export function WebSearchSettings() {
         ) : (
           <div className="mt-4 grid gap-4">
             <div className="grid gap-1.5">
-              <label htmlFor="web-search-api-key" className="text-sm font-medium">
+              <label
+                htmlFor="web-search-api-key"
+                className="text-sm font-medium"
+              >
                 API Key
               </label>
               <div className="relative">

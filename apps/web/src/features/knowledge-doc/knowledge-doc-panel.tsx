@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 
 import { MarkdownEditor } from '@/components/markdown/markdown-editor'
-import type { KnowledgeDocRun } from '@/features/knowledge-doc/api'
+import type { KnowledgeDocRun } from '@mastra-demo/contracts'
 import {
   STEP_LABELS,
   activeStepIndex,

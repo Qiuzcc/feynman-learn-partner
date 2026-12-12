@@ -897,7 +897,9 @@
         <path d="M14 2v5h6M8 13h8M8 17h5" />
       </symbol>
       <symbol id="i-sparkles" viewBox="0 0 24 24">
-        <path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9z" />
+        <path
+          d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"
+        />
         <path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1-2.1-.9 2.1-.9z" />
       </symbol>
     </svg>
@@ -913,7 +915,9 @@
       </div>
       <div class="chrome-tools">
         <code class="route-chip" id="routeChip">#/chat/t1</code>
-        <button class="tool-btn" id="annotBtn" aria-pressed="true">分区标注</button>
+        <button class="tool-btn" id="annotBtn" aria-pressed="true">
+          分区标注
+        </button>
         <button class="tool-btn" id="themeBtn">深色</button>
       </div>
     </div>
@@ -1024,7 +1028,8 @@
                       一句话：它解决的是“以为自己懂了”的错觉。你合上书写不出来的部分，就是真正没懂的部分。
                     </p>
                     <p>
-                      具体做法是四步：选一个概念 → 用大白话讲给外行 → 卡住的地方回去补 →
+                      具体做法是四步：选一个概念 → 用大白话讲给外行 →
+                      卡住的地方回去补 →
                       再简化一遍。卡壳的位置就是知识漏洞的坐标，这比反复阅读有效得多。
                     </p>
                     <span class="ref">
@@ -1081,14 +1086,20 @@
           <!-- 知识库路由：占满整块右侧区域 -->
           <div class="route" data-route="knowledge">
             <div class="placeholder">
-              <span class="glyph"><svg class="i"><use href="#i-book" /></svg></span>
+              <span class="glyph"
+                ><svg class="i"><use href="#i-book" /></svg
+              ></span>
               <h2>知识库 <span class="chip">占位 · 后续实现</span></h2>
               <p>
-                这里是 <code>#/knowledge</code> 路由页面，占满左侧边栏之外的全部区域（不再拆中栏/右栏）。
+                这里是
+                <code>#/knowledge</code>
+                路由页面，占满左侧边栏之外的全部区域（不再拆中栏/右栏）。
                 列表与详情如何分布由这个页面自己决定，当前阶段只占位。
               </p>
               <div class="rows">
-                <div><span>文档列表（按目录 / 更新时间）</span><span>待定</span></div>
+                <div>
+                  <span>文档列表（按目录 / 更新时间）</span><span>待定</span>
+                </div>
                 <div><span>文档详情 + 编辑器</span><span>待定</span></div>
               </div>
             </div>
@@ -1097,10 +1108,14 @@
           <!-- 设置路由：占满整块右侧区域 -->
           <div class="route" data-route="settings">
             <div class="placeholder">
-              <span class="glyph"><svg class="i"><use href="#i-settings" /></svg></span>
+              <span class="glyph"
+                ><svg class="i"><use href="#i-settings" /></svg
+              ></span>
               <h2>设置 <span class="chip">占位 · 后续实现</span></h2>
               <p>
-                这里是 <code>#/settings</code> 路由页面，同样占满整块右侧区域。入口在左下角齿轮，
+                这里是
+                <code>#/settings</code>
+                路由页面，同样占满整块右侧区域。入口在左下角齿轮，
                 后续接入外观、模型、快捷键等设置项。
               </p>
               <div class="rows">
@@ -1119,30 +1134,37 @@
       <div class="grid">
         <ul>
           <li>
-            <span class="tag">① 上区</span>红绿灯单独一行（拖拽区）→ 应用标题「费曼学习搭档」→
-            新建会话（主按钮）→ 知识库入口（占位）。固定渲染，切路由不重建。
+            <span class="tag">① 上区</span>红绿灯单独一行（拖拽区）→
+            应用标题「费曼学习搭档」→ 新建会话（主按钮）→
+            知识库入口（占位）。固定渲染，切路由不重建。
           </li>
           <li>
-            <span class="tag">② 中区</span>区域标题「会话 + 计数」固定在顶部，列表滚动；
-            分组顺序 <code>今天 → 昨天 → 更早</code>，分组头吸顶。
+            <span class="tag">② 中区</span>区域标题「会话 +
+            计数」固定在顶部，列表滚动； 分组顺序
+            <code>今天 → 昨天 → 更早</code>，分组头吸顶。
           </li>
           <li>
-            <span class="tag">③ 下区</span>主题循环按钮（浅色 → 深色 → 跟随系统）+
-            设置齿轮（占位），吸附在侧边栏底部。
+            <span class="tag">③ 下区</span>主题循环按钮（浅色 → 深色 →
+            跟随系统）+ 设置齿轮（占位），吸附在侧边栏底部。
           </li>
         </ul>
         <ul>
           <li>
-            <span class="tag router">右侧区域</span>侧边栏之外是<b>一整块</b>路由出口，
-            不再预先切成中栏 / 右栏：<code>#/chat/:threadId</code> /
-            <code>#/knowledge</code> / <code>#/settings</code> 各自占满这块区域。
+            <span class="tag router">右侧区域</span
+            >侧边栏之外是<b>一整块</b>路由出口， 不再预先切成中栏 / 右栏：<code
+              >#/chat/:threadId</code
+            >
+            / <code>#/knowledge</code> /
+            <code>#/settings</code> 各自占满这块区域。
           </li>
           <li>
-            <span class="tag router">对话路由</span>内部再分「对话 + 知识文档」两列，
+            <span class="tag router">对话路由</span>内部再分「对话 +
+            知识文档」两列，
             文档列可折叠——这一层是对话页自己的事，不是全局布局。
           </li>
           <li>
-            侧边栏自身不参与路由，只根据当前路由高亮对应项（会话项 / 知识库 / 设置）。
+            侧边栏自身不参与路由，只根据当前路由高亮对应项（会话项 / 知识库 /
+            设置）。
           </li>
         </ul>
       </div>
@@ -1150,21 +1172,24 @@
       <h3>实现要点（待确认）</h3>
       <ul>
         <li>
-          分组依据用 <code>updatedAt</code>（后端列表已按 <code>updatedAt DESC</code> 排序，
-          分组与排序同源）；「今天 / 昨天」按本地时区零点切分，其余归「更早」。
+          分组依据用 <code>updatedAt</code>（后端列表已按
+          <code>updatedAt DESC</code> 排序， 分组与排序同源）；「今天 /
+          昨天」按本地时区零点切分，其余归「更早」。
         </li>
         <li>
-          桌面端是静态导出（<code>output: 'export'</code>）+ <code>app://</code> 自定义协议，
-          没有服务端改写路径，因此 react-router 需要用 <code>HashRouter</code>
+          桌面端是静态导出（<code>output: 'export'</code>）+
+          <code>app://</code> 自定义协议， 没有服务端改写路径，因此 react-router
+          需要用 <code>HashRouter</code>
           （<code>#/chat/…</code>）。
         </li>
         <li>
-          会话项保持现有能力：点击切换、hover 出现重命名 / 删除；重命名仍是行内输入，
-          删除保留二次确认。
+          会话项保持现有能力：点击切换、hover 出现重命名 /
+          删除；重命名仍是行内输入， 删除保留二次确认。
         </li>
         <li>
-          侧边栏的可折叠 / 可拖拽宽度沿用现有 <code>react-resizable-panels</code>：外层
-          Group = [侧边栏 panel] + [右侧区域 panel]，右侧 panel 内部再根据路由渲染。
+          侧边栏的可折叠 / 可拖拽宽度沿用现有
+          <code>react-resizable-panels</code>：外层 Group = [侧边栏 panel] +
+          [右侧区域 panel]，右侧 panel 内部再根据路由渲染。
         </li>
       </ul>
     </section>
@@ -1217,7 +1242,12 @@
             render()
           })
           row.querySelector('.acts .danger').addEventListener('click', () => {
-            if (!window.confirm(`删除「${row.querySelector('.label').textContent}」？`)) return
+            if (
+              !window.confirm(
+                `删除「${row.querySelector('.label').textContent}」？`,
+              )
+            )
+              return
             delete THREADS[id]
             renderThreads()
             render()
@@ -1239,7 +1269,8 @@
 
       function parseRoute() {
         const raw = location.hash.replace(/^#/, '')
-        if (raw.startsWith('/chat/')) return { name: 'chat', id: raw.slice('/chat/'.length) }
+        if (raw.startsWith('/chat/'))
+          return { name: 'chat', id: raw.slice('/chat/'.length) }
         if (raw === '/knowledge') return { name: 'knowledge' }
         if (raw === '/settings') return { name: 'settings' }
         return { name: 'chat', id: Object.keys(THREADS)[0] ?? null }
@@ -1280,11 +1311,14 @@
         // 标题
         const titleMap = { knowledge: '知识库', settings: '设置' }
         document.getElementById('routeTitle').textContent =
-          route.name === 'chat' ? (thread?.title ?? '新会话') : titleMap[route.name]
+          route.name === 'chat'
+            ? (thread?.title ?? '新会话')
+            : titleMap[route.name]
 
         // 侧边栏高亮
         document.querySelectorAll('.thread').forEach(el => {
-          const active = route.name === 'chat' && el.dataset.threadId === route.id
+          const active =
+            route.name === 'chat' && el.dataset.threadId === route.id
           el.dataset.selected = String(active)
         })
         const setNav = (id, on) => {
@@ -1296,7 +1330,8 @@
         setNav('navSettings', route.name === 'settings')
 
         // chrome 与路由提示
-        document.getElementById('routeChip').textContent = location.hash || '#/chat'
+        document.getElementById('routeChip').textContent =
+          location.hash || '#/chat'
         document.querySelectorAll('.states .state-btn').forEach(btn => {
           const target = btn.dataset.nav
           btn.setAttribute(
@@ -1330,7 +1365,9 @@
       })
 
       document.getElementById('themeBtn').addEventListener('click', cycleTheme)
-      document.getElementById('themeBtnSide').addEventListener('click', cycleTheme)
+      document
+        .getElementById('themeBtnSide')
+        .addEventListener('click', cycleTheme)
 
       // 知识文档列：中栏列头按钮 / 文档列头按钮都能收起展开
       const docCol = document.getElementById('docCol')

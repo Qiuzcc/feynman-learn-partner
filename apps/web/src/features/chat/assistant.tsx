@@ -41,12 +41,7 @@ const ThreadWithContextUsage: FC<{
   threadId: string
   canSend: boolean
   sendDisabledReason?: string
-}> = ({
-  resourceId,
-  threadId,
-  canSend,
-  sendDisabledReason,
-}) => {
+}> = ({ resourceId, threadId, canSend, sendDisabledReason }) => {
   // Keep this component type stable across runs: rebuilding it when `isRunning`
   // flips would remount the indicator and drop its open panel and in-flight
   // compaction state. The run subscription lives inside `ContextUsageSlot`.

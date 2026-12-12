@@ -12,6 +12,10 @@ import {
 } from 'react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 
+import type {
+  ConversationDTO,
+  ConversationMessagesPage,
+} from '@mastra-demo/contracts'
 import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
   createConversation,
@@ -20,8 +24,6 @@ import {
   getConversationMessages,
   listConversations,
   renameConversation,
-  type Conversation,
-  type ConversationMessagesPage,
 } from '@/features/chat/api'
 import {
   useChatRuntimeRegistry,
@@ -37,7 +39,7 @@ export const DRAFT_THREAD_ID = 'new'
 
 export type ConversationsContextValue = ChatRuntimeRegistry & {
   resourceId: string | null
-  conversations: Conversation[]
+  conversations: ConversationDTO[]
   /** 消息已经就绪的会话；URL 表达"想看哪个"，这里表达"内容是哪个"。 */
   loadedThreadId: string | null
   page: ConversationMessagesPage
@@ -117,7 +119,7 @@ export function ConversationsProvider({
     getClientResourceId,
     getServerResourceId,
   )
-  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [conversations, setConversations] = useState<ConversationDTO[]>([])
   const [loadedThreadId, setLoadedThreadId] = useState<string | null>(null)
   const [page, setPage] = useState<ConversationMessagesPage>({
     messages: [],
@@ -154,28 +156,30 @@ export function ConversationsProvider({
       )?.runtime
       if (!runtime || !runtime.thread.getState().isRunning) return false
 
-    return new Promise<boolean>(resolve => {
-      let finished = false
-      let unsubscribe = () => {}
-      const finish = (timedOut: boolean) => {
-        if (finished) return
-        finished = true
-        clearTimeout(timeout)
-        unsubscribe()
-        resolve(timedOut)
-      }
-      const timeout = setTimeout(() => finish(true), settleTimeoutMs)
+      return new Promise<boolean>(resolve => {
+        let finished = false
+        let unsubscribe = () => {}
+        const finish = (timedOut: boolean) => {
+          if (finished) return
+          finished = true
+          clearTimeout(timeout)
+          unsubscribe()
+          resolve(timedOut)
+        }
+        const timeout = setTimeout(() => finish(true), settleTimeoutMs)
 
-      unsubscribe = runtime.thread.subscribe(() => {
-        if (!runtime.thread.getState().isRunning) finish(false)
+        unsubscribe = runtime.thread.subscribe(() => {
+          if (!runtime.thread.getState().isRunning) finish(false)
+        })
+        if (!runtime.thread.getState().isRunning) {
+          finish(false)
+          return
+        }
+        runtime.thread.cancelRun()
       })
-      if (!runtime.thread.getState().isRunning) {
-        finish(false)
-        return
-      }
-      runtime.thread.cancelRun()
-    })
-  }, [records, settleTimeoutMs])
+    },
+    [records, settleTimeoutMs],
+  )
 
   const runTransition = useCallback(
     async (operation: () => Promise<void>): Promise<boolean> => {
@@ -200,7 +204,7 @@ export function ConversationsProvider({
 
   const applyConversation = useCallback(
     (
-      conversation: Conversation,
+      conversation: ConversationDTO,
       nextPage: ConversationMessagesPage,
       runtimeKey = conversation.id,
     ) => {

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderWithProbeRouter } from '@/test/router'
 import type { AssistantProps } from '@/features/chat/assistant'
 import { useKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
-import type { Conversation } from '@/features/chat/api'
+import type { ConversationDTO } from '@mastra-demo/contracts'
 import { ChatPage } from './chat-page'
 import { ChatRuntimeHost } from './chat-runtime-host'
 import { ChatRuntimeViewProvider } from './chat-runtime-view-context'
@@ -18,12 +18,10 @@ import {
 
 vi.mock('./chat-runtime-host', async () => {
   const { createPortal } = await import('react-dom')
-  const { useChatRuntimeViewTarget } = await import(
-    './chat-runtime-view-context'
-  )
-  const { useConversations: useConversationsContext } = await import(
-    './conversations-provider'
-  )
+  const { useChatRuntimeViewTarget } =
+    await import('./chat-runtime-view-context')
+  const { useConversations: useConversationsContext } =
+    await import('./conversations-provider')
   return {
     ChatRuntimeHost: () => {
       const { records, activeRuntimeKey, canStartRun } =
@@ -32,17 +30,17 @@ vi.mock('./chat-runtime-host', async () => {
       const active = records.find(
         record => record.runtimeKey === activeRuntimeKey,
       )
-      return target && active?.runtime ? (
-        createPortal(
-          <FakeAssistant
-            resourceId="resource-a"
-            threadId={active.threadId}
-            initialPage={active.initialPage}
-            canStartRun={canStartRun}
-          />,
-          target.element,
-        )
-      ) : null
+      return target && active?.runtime
+        ? createPortal(
+            <FakeAssistant
+              resourceId="resource-a"
+              threadId={active.threadId}
+              initialPage={active.initialPage}
+              canStartRun={canStartRun}
+            />,
+            target.element,
+          )
+        : null
     },
   }
 })
@@ -58,7 +56,7 @@ vi.mock('@/features/knowledge-doc/knowledge-doc-panel', async () => {
   }
 })
 
-const conversationA: Conversation = {
+const conversationA: ConversationDTO = {
   id: 'thread-a',
   resourceId: 'resource-a',
   title: 'Conversation A',
@@ -66,7 +64,7 @@ const conversationA: Conversation = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-const conversationB: Conversation = {
+const conversationB: ConversationDTO = {
   ...conversationA,
   id: 'thread-b',
   title: 'Conversation B',
@@ -140,10 +138,7 @@ async function renderRoute(value: ConversationsContextValue) {
       <KnowledgeDocBridge>
         <ChatRuntimeViewProvider>
           <ChatRuntimeHost />
-          <ChatPage
-            sidebarCollapsed={false}
-            onToggleSidebar={() => {}}
-          />
+          <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
         </ChatRuntimeViewProvider>
       </KnowledgeDocBridge>
     </ConversationsContext.Provider>,
@@ -191,10 +186,7 @@ describe('ChatRoute', () => {
         <KnowledgeDocBridge>
           <ChatRuntimeViewProvider>
             <ChatRuntimeHost />
-            <ChatPage
-              sidebarCollapsed={false}
-              onToggleSidebar={() => {}}
-            />
+            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
           </ChatRuntimeViewProvider>
         </KnowledgeDocBridge>
       </ConversationsContext.Provider>,
@@ -223,10 +215,7 @@ describe('ChatRoute', () => {
         <KnowledgeDocBridge>
           <ChatRuntimeViewProvider>
             <ChatRuntimeHost />
-            <ChatPage
-              sidebarCollapsed={false}
-              onToggleSidebar={() => {}}
-            />
+            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
           </ChatRuntimeViewProvider>
         </KnowledgeDocBridge>
       </ConversationsContext.Provider>,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { KnowledgeDocRun } from './api'
+import type { KnowledgeDocRun } from '@mastra-demo/contracts'
 import { STEP_LABELS, activeStepIndex, stageKey } from './knowledge-doc-steps'
 
 function makeStepRun(

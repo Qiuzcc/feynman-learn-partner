@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithRouter } from '@/test/router'
 import type { AssistantProps } from '@/features/chat/assistant'
-import type { Conversation } from '@/features/chat/api'
+import type { ConversationDTO } from '@mastra-demo/contracts'
 import { useConversations } from '@/features/chat/conversations-provider'
 import { useOptionalKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 
@@ -33,12 +33,10 @@ vi.mock('@/features/chat/assistant', () => ({ Assistant: FakeAssistant }))
 vi.mock('@/features/chat/chat-runtime-host', async () => {
   const { useEffect } = await import('react')
   const { createPortal } = await import('react-dom')
-  const { useChatRuntimeViewTarget } = await import(
-    '@/features/chat/chat-runtime-view-context'
-  )
-  const { useConversations: useConversationsContext } = await import(
-    '@/features/chat/conversations-provider'
-  )
+  const { useChatRuntimeViewTarget } =
+    await import('@/features/chat/chat-runtime-view-context')
+  const { useConversations: useConversationsContext } =
+    await import('@/features/chat/conversations-provider')
   return {
     ChatRuntimeHost: () => {
       const {
@@ -66,17 +64,17 @@ vi.mock('@/features/chat/chat-runtime-host', async () => {
           })
         }
       }, [attachRuntime, markThreadDirty, records, updateRuntimeRunning])
-      return target && active?.runtime ? (
-        createPortal(
-          <FakeAssistant
-            resourceId={resourceId ?? ''}
-            threadId={active.threadId}
-            initialPage={active.initialPage}
-            canStartRun={canStartRun}
-          />,
-          target.element,
-        )
-      ) : null
+      return target && active?.runtime
+        ? createPortal(
+            <FakeAssistant
+              resourceId={resourceId ?? ''}
+              threadId={active.threadId}
+              initialPage={active.initialPage}
+              canStartRun={canStartRun}
+            />,
+            target.element,
+          )
+        : null
     },
   }
 })
@@ -124,7 +122,7 @@ vi.mock('@/features/knowledge-doc/knowledge-doc-panel', async () => {
   }
 })
 
-const conversationA: Conversation = {
+const conversationA: ConversationDTO = {
   id: 'thread-a',
   resourceId: 'resource-a',
   title: 'Conversation A',
@@ -132,7 +130,7 @@ const conversationA: Conversation = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-const conversationB: Conversation = {
+const conversationB: ConversationDTO = {
   ...conversationA,
   id: 'thread-b',
   title: 'Conversation B',
@@ -140,7 +138,7 @@ const conversationB: Conversation = {
   updatedAt: '2026-01-02T00:00:00.000Z',
 }
 
-const conversationC: Conversation = {
+const conversationC: ConversationDTO = {
   ...conversationA,
   id: 'thread-c',
   title: 'Conversation C',
@@ -236,11 +234,17 @@ function FakeAssistant(props: AssistantProps) {
       <button type="button" disabled={!props.canStartRun}>
         Send message
       </button>
-      {!props.canStartRun ? <div role="alert">已有 3 个会话正在生成，请先停止其中一个会话后再发送。</div> : null}
+      {!props.canStartRun ? (
+        <div role="alert">
+          已有 3 个会话正在生成，请先停止其中一个会话后再发送。
+        </div>
+      ) : null}
       <button
         type="button"
         onClick={() =>
-          void ensureDraftThread(record?.runtimeKey ?? '').then(setCreatedThreadId)
+          void ensureDraftThread(record?.runtimeKey ?? '').then(
+            setCreatedThreadId,
+          )
         }
       >
         Send first message
@@ -512,9 +516,9 @@ describe('AppShell', () => {
         nextCursor: null,
       }),
     )
-    let resolveTitle!: (value: Conversation) => void
+    let resolveTitle!: (value: ConversationDTO) => void
     apiMocks.ensureAutoTitle.mockReturnValue(
-      new Promise<Conversation>(resolve => {
+      new Promise<ConversationDTO>(resolve => {
         resolveTitle = resolve
       }),
     )
@@ -576,7 +580,11 @@ describe('AppShell', () => {
     )
     await waitForThread('thread-b')
 
-    expect(runtimeOrder).toEqual(['cancel:thread-a', 'settled:thread-a', 'delete'])
+    expect(runtimeOrder).toEqual([
+      'cancel:thread-a',
+      'settled:thread-a',
+      'delete',
+    ])
     expect(apiMocks.getConversationMessages).toHaveBeenLastCalledWith(
       expect.any(String),
       'thread-b',

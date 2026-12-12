@@ -6,7 +6,7 @@ import type {
   KnowledgeDocRun,
   KnowledgeDocStep,
   KnowledgeDocStepStatus,
-} from '@/features/knowledge-doc/api'
+} from '@mastra-demo/contracts'
 import { KnowledgeDocContext } from './knowledge-doc-context'
 import {
   KnowledgeDocCommandBubble,

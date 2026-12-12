@@ -11,7 +11,7 @@ import type {
   KnowledgeDocRun,
   KnowledgeDocStep,
   KnowledgeDocStepStatus,
-} from '@/features/knowledge-doc/api'
+} from '@mastra-demo/contracts'
 import {
   countCharacters,
   documentPreview,
