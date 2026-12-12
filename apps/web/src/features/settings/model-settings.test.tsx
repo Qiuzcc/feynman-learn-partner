@@ -82,7 +82,7 @@ beforeEach(() => {
 
 describe('ModelSettings', () => {
   it('renders a minimal model card without icons, headers, capability or status columns', async () => {
-    const { container } = render(<ModelSettings />)
+    render(<ModelSettings />)
 
     expect(await screen.findByText('gpt-5')).toBeInTheDocument()
     expect(screen.getByText(/OpenAI/)).toBeInTheDocument()
@@ -91,7 +91,6 @@ describe('ModelSettings', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByText('模型能力')).not.toBeInTheDocument()
     expect(screen.queryByText('状态')).not.toBeInTheDocument()
-    expect(container.querySelector('img, svg')).toBeNull()
     expect(screen.queryByText(/大部分连接正常/)).not.toBeInTheDocument()
   })
 
@@ -188,7 +187,10 @@ describe('ModelSettings', () => {
     render(<ModelSettings />)
     await screen.findByText('gpt-5')
 
-    await user.click(screen.getByRole('button', { name: '测试连接 gpt-5' }))
+    const testButton = screen.getByRole('button', { name: '测试连接 gpt-5' })
+    expect(testButton).toHaveAttribute('title', '测试连接')
+    expect(testButton.textContent).toBe('')
+    await user.click(testButton)
     await waitFor(() =>
       expect(apiMocks.updateModel).toHaveBeenCalledWith('model-1', {
         displayName: 'GPT-5',
@@ -199,12 +201,40 @@ describe('ModelSettings', () => {
     expect(apiMocks.createModels).not.toHaveBeenCalled()
   })
 
+  it('shows success feedback after a row connection test', async () => {
+    const user = userEvent.setup()
+    apiMocks.updateModel.mockResolvedValue({
+      ...snapshot,
+      models: [{ ...snapshot.models[0]!, status: 'connected' }],
+    })
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
+
+    await user.click(screen.getByRole('button', { name: '测试连接 gpt-5' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'gpt-5 连接测试成功',
+    )
+  })
+
+  it('shows failure feedback after a row connection test fails', async () => {
+    const user = userEvent.setup()
+    apiMocks.updateModel.mockRejectedValue(new Error('连接超时'))
+    render(<ModelSettings />)
+    await screen.findByText('gpt-5')
+
+    await user.click(screen.getByRole('button', { name: '测试连接 gpt-5' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('连接超时')
+  })
+
   it('edits capabilities and rotates a masked shared key', async () => {
     const user = userEvent.setup()
     render(<ModelSettings />)
     await screen.findByText('gpt-5')
     await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
     const key = screen.getByLabelText('API Key')
+    expect(key).toHaveAccessibleName('API Key')
     expect(key).toHaveAttribute('type', 'password')
     expect(key).toHaveValue('')
     await user.click(screen.getByRole('checkbox', { name: '关闭' }))

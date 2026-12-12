@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Eye, EyeOff, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -31,6 +32,7 @@ export function ModelSettings() {
   const [showEditKey, setShowEditKey] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -64,11 +66,14 @@ export function ModelSettings() {
   async function runAction(
     id: string,
     action: () => Promise<SettingsResponse>,
+    successMessage?: string,
   ) {
     setBusyId(id)
     setActionError(null)
+    setActionSuccess(null)
     try {
       setSettings(await action())
+      if (successMessage) setActionSuccess(successMessage)
     } catch (reason) {
       setActionError(
         reason instanceof Error ? reason.message : '操作失败，请重试',
@@ -79,12 +84,15 @@ export function ModelSettings() {
   }
 
   function testConnection(model: ModelEntry) {
-    void runAction(model.id, () =>
-      updateModel(model.id, {
-        displayName: model.displayName,
-        contextWindow: model.contextWindow,
-        reasoningLevels: model.reasoningLevels,
-      }),
+    void runAction(
+      model.id,
+      () =>
+        updateModel(model.id, {
+          displayName: model.displayName,
+          contextWindow: model.contextWindow,
+          reasoningLevels: model.reasoningLevels,
+        }),
+      `${model.modelId} 连接测试成功`,
     )
   }
 
@@ -96,6 +104,7 @@ export function ModelSettings() {
     setEditKey('')
     setShowEditKey(false)
     setActionError(null)
+    setActionSuccess(null)
   }
 
   const validEditContext =
@@ -106,6 +115,7 @@ export function ModelSettings() {
     if (!editing || busyId || !validEditContext) return
     setBusyId(editing.id)
     setActionError(null)
+    setActionSuccess(null)
     try {
       setSettings(
         await updateModel(editing.id, {
@@ -130,6 +140,7 @@ export function ModelSettings() {
   async function remove(model: ModelEntry) {
     setBusyId(model.id)
     setActionError(null)
+    setActionSuccess(null)
     try {
       setSettings(await deleteModel(model.id))
     } catch (reason) {
@@ -217,34 +228,42 @@ export function ModelSettings() {
                 </div>
                 <div className="flex gap-1">
                   <Button
+                    type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon-sm"
                     disabled={busyId !== null}
                     aria-label={`测试连接 ${model.modelId}`}
+                    title="测试连接"
                     onClick={() => testConnection(model)}
                   >
-                    {busyId === model.id ? '处理中…' : '测试连接'}
+                    <RefreshCw
+                      className={busyId === model.id ? 'animate-spin' : ''}
+                    />
                   </Button>
                   <Button
+                    type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon-sm"
                     disabled={busyId !== null}
                     aria-label={`编辑 ${model.modelId}`}
+                    title="编辑"
                     onClick={() => startEdit(model)}
                   >
-                    编辑
+                    <Pencil />
                   </Button>
                   <Button
+                    type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon-sm"
                     disabled={busyId !== null || isDefault(model.id)}
                     aria-label={`删除 ${model.modelId}`}
+                    title="删除"
                     onClick={() => {
                       if (window.confirm(`确定删除模型 ${model.modelId}？`))
                         void remove(model)
                     }}
                   >
-                    删除
+                    <Trash2 />
                   </Button>
                 </div>
               </li>
@@ -254,6 +273,11 @@ export function ModelSettings() {
         {actionError && (
           <p role="alert" className="mt-3 text-sm text-destructive">
             {actionError}
+          </p>
+        )}
+        {actionSuccess && (
+          <p role="status" className="mt-3 text-sm text-muted-foreground">
+            {actionSuccess}
           </p>
         )}
       </div>
@@ -360,23 +384,28 @@ export function ModelSettings() {
               )}
               <label className="grid gap-1.5 text-sm font-medium">
                 API Key
-                <div className="flex gap-2">
+                <div className="relative">
                   <input
-                    className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2"
+                    className="h-9 w-full rounded-md border bg-background px-2 pr-10"
                     type={showEditKey ? 'text' : 'password'}
                     value={editKey}
                     disabled={Boolean(busyId)}
                     autoComplete="off"
+                    aria-label="API Key"
                     placeholder="已配置，留空则不修改"
                     onChange={event => setEditKey(event.target.value)}
                   />
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="absolute top-1/2 right-1 -translate-y-1/2"
                     disabled={Boolean(busyId)}
+                    aria-label={showEditKey ? '隐藏 API Key' : '显示 API Key'}
+                    title={showEditKey ? '隐藏 API Key' : '显示 API Key'}
                     onClick={() => setShowEditKey(current => !current)}
                   >
-                    {showEditKey ? '隐藏 API Key' : '显示 API Key'}
+                    {showEditKey ? <EyeOff /> : <Eye />}
                   </Button>
                 </div>
               </label>

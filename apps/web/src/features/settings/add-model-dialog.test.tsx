@@ -105,6 +105,13 @@ describe('AddModelDialog', () => {
       screen.getByRole('checkbox', { name: /deepseek-chat/ }),
     ).toBeEnabled()
     expect(screen.getByRole('button', { name: '保存模型' })).toBeDisabled()
+    expect(screen.getByRole('link', { name: '获取 API Key' })).toHaveAttribute(
+      'href',
+      'https://example.com/keys',
+    )
+    expect(
+      screen.queryByRole('link', { name: /获取 DeepSeek API Key/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('loads presets, supports multi-select and toggles API key visibility', async () => {
@@ -123,9 +130,13 @@ describe('AddModelDialog', () => {
       screen.getByRole('checkbox', { name: /deepseek-reasoner/ }),
     )
     const key = screen.getByLabelText('API Key')
+    expect(key).toHaveAccessibleName('API Key')
     expect(key).toHaveAttribute('type', 'password')
     await user.type(key, 'secret-key')
-    await user.click(screen.getByRole('button', { name: '显示 API Key' }))
+    const showButton = screen.getByRole('button', { name: '显示 API Key' })
+    expect(showButton.textContent).toBe('')
+    expect(showButton).toHaveAttribute('title', '显示 API Key')
+    await user.click(showButton)
     expect(key).toHaveAttribute('type', 'text')
     await user.click(screen.getByRole('button', { name: '隐藏 API Key' }))
     expect(key).toHaveAttribute('type', 'password')

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -240,7 +241,19 @@ export function AddModelDialog({
     >
       <DialogContent className="max-w-[620px]" showCloseButton={!saving}>
         <DialogHeader>
-          <DialogTitle>添加模型</DialogTitle>
+          <div className="flex items-start justify-between gap-3">
+            <DialogTitle>添加模型</DialogTitle>
+            {mode === 'provider' && provider?.apiKeyUrl && (
+              <a
+                className="text-sm underline"
+                href={provider.apiKeyUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                获取 API Key
+              </a>
+            )}
+          </div>
           <DialogDescription>
             保存时自动测试连接，测试通过后才会保存模型。
           </DialogDescription>
@@ -342,16 +355,6 @@ export function AddModelDialog({
                 ))}
               </fieldset>
             )}
-            {provider?.apiKeyUrl && (
-              <a
-                className="text-sm underline"
-                href={provider.apiKeyUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                获取 {provider.displayName} API Key
-              </a>
-            )}
           </div>
         ) : (
           <div className="grid gap-4">
@@ -414,13 +417,14 @@ export function AddModelDialog({
         )}
         <label className="grid gap-1.5 text-sm font-medium">
           API Key
-          <div className="flex gap-2">
+          <div className="relative">
             <input
-              className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2"
+              className="h-9 w-full rounded-md border bg-background px-2 pr-10"
               type={showKey ? 'text' : 'password'}
               value={apiKey}
               disabled={saving}
               autoComplete="off"
+              aria-label="API Key"
               onChange={event => setApiKey(event.target.value)}
               placeholder={
                 hasStoredKey ? '已配置，留空则不修改' : '请输入 API Key'
@@ -428,11 +432,15 @@ export function AddModelDialog({
             />
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
+              size="icon-sm"
+              className="absolute top-1/2 right-1 -translate-y-1/2"
               disabled={saving}
+              aria-label={showKey ? '隐藏 API Key' : '显示 API Key'}
+              title={showKey ? '隐藏 API Key' : '显示 API Key'}
               onClick={() => setShowKey(current => !current)}
             >
-              {showKey ? '隐藏 API Key' : '显示 API Key'}
+              {showKey ? <EyeOff /> : <Eye />}
             </Button>
           </div>
         </label>
