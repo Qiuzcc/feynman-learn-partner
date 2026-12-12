@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithRouter } from '@/test/router'
+import { SETTINGS_ROUTE_STORAGE_KEY } from './settings-route-storage'
 
 const apiMocks = vi.hoisted(() => ({
   listConversations: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock('@/features/chat/api', () => ({
 
 beforeEach(() => {
   window.localStorage.clear()
+  window.sessionStorage.clear()
   apiMocks.listConversations.mockReset().mockResolvedValue([])
 })
 
@@ -29,6 +31,57 @@ describe('settings routes and layout', () => {
     expect(
       await screen.findByRole('heading', { name: '模型管理' }),
     ).toBeInTheDocument()
+  })
+
+  it('restores the cached settings route for /settings', async () => {
+    window.sessionStorage.setItem(
+      SETTINGS_ROUTE_STORAGE_KEY,
+      '/settings/appearance',
+    )
+    const view = await renderWithRouter({ initialEntries: ['/settings'] })
+
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/appearance'),
+    )
+  })
+
+  it('falls back to models for an invalid cached route', async () => {
+    window.sessionStorage.setItem(SETTINGS_ROUTE_STORAGE_KEY, '/settings')
+    const view = await renderWithRouter({ initialEntries: ['/settings'] })
+
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/models'),
+    )
+  })
+
+  it('updates the cache when a settings deep link is opened', async () => {
+    const view = await renderWithRouter({
+      initialEntries: ['/settings/web-search'],
+    })
+
+    await screen.findByRole('heading', { name: 'Web Search' })
+    expect(view.router.state.location.pathname).toBe('/settings/web-search')
+    expect(window.sessionStorage.getItem(SETTINGS_ROUTE_STORAGE_KEY)).toBe(
+      '/settings/web-search',
+    )
+  })
+
+  it('falls back to models when sessionStorage is unavailable', async () => {
+    const originalGetItem = Storage.prototype.getItem
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (
+      this: Storage,
+      key,
+    ) {
+      if (key === SETTINGS_ROUTE_STORAGE_KEY) {
+        throw new Error('storage unavailable')
+      }
+      return originalGetItem.call(this, key)
+    })
+    const view = await renderWithRouter({ initialEntries: ['/settings'] })
+
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/models'),
+    )
   })
 
   it.each([
