@@ -9,7 +9,7 @@ import {
   saveWebSearch,
   updateModel,
 } from './api'
-import type { ReasoningLevel, SettingsResponse } from './types'
+import type { ReasoningLevel, SettingsResponse } from '@mastra-demo/contracts'
 
 const snapshot: SettingsResponse = {
   models: [],

@@ -7,35 +7,19 @@ import {
   type Transaction,
 } from '@libsql/client'
 
+import type {
+  CreateModelsInput,
+  ModelEntry,
+  ReasoningLevel,
+  SaveConversationDefaultsInput,
+  SettingsSnapshot,
+  UpdateModelInput,
+} from '@mastra-demo/contracts'
 import {
   CONTEXT_LIMIT_TIERS,
   DEFAULT_CONTEXT_LIMIT,
   type ConversationRuntimeConfig,
-  type ModelEntry,
-  type ReasoningLevel,
-  type SettingsSnapshot,
 } from './settings-types'
-
-export type ConversationDefaultsInput = {
-  modelEntryId: string
-  reasoningLevel?: ReasoningLevel
-  contextUsageLimit?: number | null
-}
-
-export type CreateModelInput = {
-  modelId: string
-  displayName?: string
-  contextWindow?: number
-  reasoningLevels?: ReasoningLevel[]
-}
-
-export type CreateModelsInput = {
-  providerId: string
-  providerName: string
-  baseUrl: string
-  apiKey?: string
-  models: CreateModelInput[]
-}
 
 export type InitialSettingsImportInput = {
   connectionId: string
@@ -50,14 +34,6 @@ export type InitialSettingsImportInput = {
     contextUsageLimit?: number | null
   }
   webSearchApiKey?: string
-}
-
-export type UpdateModelInput = {
-  displayName?: string
-  contextWindow?: number | null
-  reasoningLevels?: ReasoningLevel[]
-  /** Empty or omitted leaves the existing connection key unchanged. */
-  apiKey?: string
 }
 
 type AppSettingsRow = Row & {
@@ -617,7 +593,7 @@ export class SettingsRepository {
   }
 
   async saveConversationDefaults(
-    input: ConversationDefaultsInput,
+    input: SaveConversationDefaultsInput,
   ): Promise<SettingsSnapshot> {
     const contextUsageLimit =
       input.contextUsageLimit === undefined

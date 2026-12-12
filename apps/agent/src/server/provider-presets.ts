@@ -1,4 +1,4 @@
-import type { ProviderPreset } from './settings-types'
+import type { ProviderPreset } from '@mastra-demo/contracts'
 
 // Keep provider endpoints and capabilities here so the UI never duplicates them.
 // Calibrated against the official API documentation on 2026-12-11.

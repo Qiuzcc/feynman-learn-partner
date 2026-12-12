@@ -1,14 +1,10 @@
+import type { ModelTestResult, ProviderPreset } from '@mastra-demo/contracts'
 import { createDeepSeekClient } from '../mastra/tools/deepseek-client'
-import type { ProviderPreset } from './settings-types'
 
 export type ModelTestInput = {
   apiKey: string
   models: Array<Pick<ProviderPreset, 'baseUrl'> & { modelId: string }>
 }
-
-export type ModelTestResult =
-  | { modelId: string; success: true }
-  | { modelId: string; success: false; error: string }
 
 const MAX_ERROR_MESSAGE_LENGTH = 500
 

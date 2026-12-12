@@ -5,7 +5,7 @@ import {
   DEFAULT_CONTEXT_LIMIT,
   getAvailableContextLimits,
 } from './model-options'
-import type { ReasoningLevel, SettingsResponse } from './types'
+import type { ReasoningLevel, SettingsResponse } from '@mastra-demo/contracts'
 
 const reasoningLabels: Record<ReasoningLevel, string> = {
   off: '关闭',

@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { AddModelDialog } from './add-model-dialog'
 import { deleteModel, getSettings, updateModel } from './api'
-import type { ModelEntry, SettingsResponse } from './types'
+import type { ModelEntry, SettingsResponse } from '@mastra-demo/contracts'
 
 function formatContextWindow(value?: number) {
   return value ? `${Math.round(value / 1000)}K 上下文` : ''

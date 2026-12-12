@@ -1,23 +1,23 @@
+import type {
+  CreateModelsInput,
+  ModelTestResult,
+  ReasoningLevel,
+  SaveConversationDefaultsInput,
+  SettingsResponse,
+  SettingsSnapshot,
+  UpdateModelInput,
+} from '@mastra-demo/contracts'
 import {
   testModelConnections,
   testWebSearchConnection,
   type ModelTestInput,
-  type ModelTestResult,
 } from './model-connection-tester'
 import { PROVIDER_PRESETS } from './provider-presets'
-import {
-  SettingsRepository,
-  type ConversationDefaultsInput,
-  type CreateModelsInput,
-  type UpdateModelInput,
-} from './settings-repository'
+import { SettingsRepository } from './settings-repository'
 import { ConversationConfigurationError } from './conversation-service'
 import {
   CONTEXT_LIMIT_TIERS,
   type ConversationRuntimeConfig,
-  type ReasoningLevel,
-  type SettingsResponse,
-  type SettingsSnapshot,
 } from './settings-types'
 
 export class SettingsValidationError extends Error {
@@ -253,7 +253,7 @@ export class SettingsService {
   }
 
   async saveConversationDefaults(
-    input: ConversationDefaultsInput,
+    input: SaveConversationDefaultsInput,
   ): Promise<SettingsResponse> {
     if (!input.modelEntryId) {
       throw new SettingsValidationError('Default model is required')

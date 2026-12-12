@@ -1,10 +1,10 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { ReasoningLevel } from '@mastra-demo/contracts'
 import { PROVIDER_PRESETS } from './provider-presets'
 import {
   CONTEXT_LIMIT_TIERS,
   DEFAULT_CONTEXT_LIMIT,
   type ConversationRuntimeConfig,
-  type ReasoningLevel,
   getAvailableContextLimits,
 } from './settings-types'
 
