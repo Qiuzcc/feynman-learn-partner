@@ -34,9 +34,16 @@ describe('AppSidebar', () => {
     expect(top).toBeInTheDocument()
     expect(middle).toBeInTheDocument()
     expect(bottom).toBeInTheDocument()
+    const mainNav = within(top).getByRole('navigation', { name: '主导航' })
     expect(
-      within(top).getByRole('button', { name: 'Primary action' }),
+      within(mainNav).getByRole('button', { name: 'Primary action' }),
     ).toBeInTheDocument()
+    expect(
+      within(mainNav).getByRole('button', { name: '知识库' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Primary action' }),
+    ).not.toHaveAttribute('aria-current')
     expect(within(middle).getByText('Sidebar content')).toBeInTheDocument()
   })
 

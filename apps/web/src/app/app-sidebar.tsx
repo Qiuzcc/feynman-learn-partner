@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { BookOpen, Settings } from 'lucide-react'
+import { BookOpen, Settings, Sparkles } from 'lucide-react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 
 import { ThemeSwitch } from '@/components/theme/theme-switch'
@@ -27,24 +27,34 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
             IS_DESKTOP && 'pl-4',
           )}
         />
-        <div className="px-3.5 pb-3">
+        <div className="flex items-center gap-2.5 px-3.5 pb-3">
+          <span className="grid size-7 place-items-center rounded-[9px] bg-primary-soft text-primary">
+            <Sparkles aria-hidden="true" className="size-4" />
+          </span>
           <span className="text-title font-semibold">费曼学习搭档</span>
         </div>
-        <div className="flex flex-col gap-0.5 px-2 pb-2.5">
+        <nav aria-label="主导航" className="flex flex-col gap-0.5 px-2 pb-2.5">
           {primaryAction}
           <button
             type="button"
             aria-current={pathname === '/knowledge' ? 'page' : undefined}
             className={cn(
-              'hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-body',
-              pathname === '/knowledge' && 'bg-accent font-medium',
+              'hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-body text-foreground hover:text-foreground',
+              pathname === '/knowledge' &&
+                'bg-primary-soft font-medium text-primary',
             )}
             onClick={() => navigate({ to: '/knowledge' })}
           >
-            <BookOpen aria-hidden="true" className="text-muted-foreground" />
+            <BookOpen
+              aria-hidden="true"
+              className={cn(
+                'text-muted-foreground',
+                pathname === '/knowledge' && 'text-primary',
+              )}
+            />
             知识库
           </button>
-        </div>
+        </nav>
       </div>
 
       {/* 中区：由组合层注入内容 */}
