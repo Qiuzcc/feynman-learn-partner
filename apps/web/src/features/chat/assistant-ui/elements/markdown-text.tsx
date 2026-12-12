@@ -8,22 +8,49 @@ import { cjk } from '@streamdown/cjk'
 import { code } from '@streamdown/code'
 import { math } from '@streamdown/math'
 import { mermaid } from '@streamdown/mermaid'
-import { memo } from 'react'
+import { memo, useEffect, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
 
 const streamdownPlugins = { code, math, mermaid, cjk }
 
-const MarkdownTextImpl = () => (
-  <StreamdownTextPrimitive
-    className="aui-md"
-    components={defaultComponents}
-    defer
-    mode="streaming"
-    plugins={streamdownPlugins}
-    shikiTheme={['github-light', 'github-dark']}
-  />
-)
+const MarkdownTextImpl = () => {
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    const blockMermaidWheelZoom = (event: WheelEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-streamdown="mermaid-block"]')
+      ) {
+        // Stop Streamdown's zoom handler while leaving native scrolling intact.
+        event.stopImmediatePropagation()
+      }
+    }
+
+    container.addEventListener('wheel', blockMermaidWheelZoom, {
+      capture: true,
+      passive: true,
+    })
+    return () =>
+      container.removeEventListener('wheel', blockMermaidWheelZoom, true)
+  }, [])
+
+  return (
+    <StreamdownTextPrimitive
+      ref={containerRef}
+      className="aui-md"
+      components={defaultComponents}
+      defer
+      mode="streaming"
+      plugins={streamdownPlugins}
+      shikiTheme={['github-light', 'github-dark']}
+    />
+  )
+}
 
 export const MarkdownText = memo(MarkdownTextImpl)
 
