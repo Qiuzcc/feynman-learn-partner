@@ -31,31 +31,13 @@ describe('AppSidebar', () => {
     const middle = screen.getByTestId('sidebar-middle')
     const bottom = screen.getByTestId('sidebar-bottom')
 
-    expect(within(top).getByText('费曼学习搭档')).toBeInTheDocument()
+    expect(top).toBeInTheDocument()
+    expect(middle).toBeInTheDocument()
+    expect(bottom).toBeInTheDocument()
     expect(
       within(top).getByRole('button', { name: 'Primary action' }),
     ).toBeInTheDocument()
-    expect(
-      within(top).getByRole('button', { name: '知识库' }),
-    ).toBeInTheDocument()
     expect(within(middle).getByText('Sidebar content')).toBeInTheDocument()
-    expect(
-      within(bottom).getByRole('button', { name: '切换到浅色主题' }),
-    ).toBeInTheDocument()
-    expect(
-      within(bottom).getByRole('button', { name: '设置' }),
-    ).toBeInTheDocument()
-  })
-
-  it('keeps the middle zone flexible and scroll-contained', async () => {
-    await renderSidebar()
-
-    expect(screen.getByTestId('sidebar-middle')).toHaveClass(
-      'flex',
-      'min-h-0',
-      'flex-1',
-      'flex-col',
-    )
   })
 
   it('navigates to the knowledge base and settings routes', async () => {

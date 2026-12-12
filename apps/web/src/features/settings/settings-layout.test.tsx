@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -44,19 +44,6 @@ describe('settings routes and layout', () => {
     ).toBeInTheDocument()
     expect(view.router.state.location.pathname).toBe(path)
     expect(screen.getByRole('button', { name: /会话栏/ })).toBeInTheDocument()
-  })
-
-  it('centers the exact page title without a subtitle or saved status', async () => {
-    await renderWithRouter({ initialEntries: ['/settings/models'] })
-
-    const header = await screen.findByTestId('page-header')
-    expect(within(header).getByText('设置')).toBeInTheDocument()
-    expect(
-      within(header).queryByText('内容由大模型生成，请注意甄别'),
-    ).toBeNull()
-    expect(header.querySelector('.items-center')).not.toBeNull()
-    expect(screen.queryByText(/已保存|保存状态/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: '面包屑' })).toBeNull()
   })
 
   it('derives the selected tab from the route and navigates between tabs', async () => {

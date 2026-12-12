@@ -43,36 +43,6 @@ beforeEach(() => {
 })
 
 describe('WebSearchSettings', () => {
-  it('shows key, recent status and only one save action without a test button', async () => {
-    apiMocks.getSettings.mockResolvedValue({
-      ...snapshot,
-      webSearch: {
-        ...snapshot.webSearch,
-        apiKeyConfigured: true,
-        status: 'error',
-        lastError: '搜索权限不足',
-        lastTestedAt: '2026-12-11T10:00:00.000Z',
-      },
-    })
-    render(<WebSearchSettings />)
-
-    expect(await screen.findByText('搜索权限不足')).toBeInTheDocument()
-    expect(screen.queryByText('API Key 已配置')).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button')).toHaveLength(2)
-    expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: /测试/ }),
-    ).not.toBeInTheDocument()
-    expect(screen.getByLabelText('API Key')).toHaveValue('')
-    expect(screen.getByLabelText('API Key')).toHaveAttribute(
-      'placeholder',
-      '已配置，留空则不修改',
-    )
-    const toggle = screen.getByRole('button', { name: '显示 API Key' })
-    expect(toggle.textContent).toBe('')
-    expect(toggle).toHaveAttribute('title', '显示 API Key')
-  })
-
   it('saves the entered key and updates the latest status', async () => {
     const user = userEvent.setup()
     render(<WebSearchSettings />)

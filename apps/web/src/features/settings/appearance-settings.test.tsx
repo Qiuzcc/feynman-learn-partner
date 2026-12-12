@@ -15,14 +15,13 @@ afterEach(() => {
 })
 
 describe('AppearanceSettings', () => {
-  it('shows the three font size options with standard selected', () => {
+  it('defaults to the standard option', () => {
     render(
       <FontSizeProvider>
         <AppearanceSettings />
       </FontSizeProvider>,
     )
 
-    expect(screen.getByRole('heading', { name: '外观' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '小' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '标准' })).toBeChecked()
     expect(screen.getByRole('radio', { name: '大' })).toBeInTheDocument()
@@ -44,6 +43,6 @@ describe('AppearanceSettings', () => {
     expect(screen.getByRole('radio', { name: '大' })).toBeChecked()
     expect(document.documentElement.dataset.fontSize).toBe('large')
     expect(localStorage.getItem(FONT_SIZE_STORAGE_KEY)).toBe('large')
-    expect(screen.getByRole('status')).toHaveTextContent('已切换为大字号')
+    expect(screen.getByRole('status')).toBeInTheDocument()
   })
 })

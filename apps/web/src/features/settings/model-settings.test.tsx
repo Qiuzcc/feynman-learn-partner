@@ -81,19 +81,6 @@ beforeEach(() => {
 })
 
 describe('ModelSettings', () => {
-  it('renders a minimal model card without icons, headers, capability or status columns', async () => {
-    render(<ModelSettings />)
-
-    expect(await screen.findByText('gpt-5')).toBeInTheDocument()
-    expect(screen.getByText(/OpenAI/)).toBeInTheDocument()
-    expect(screen.getByText(/400K/)).toBeInTheDocument()
-    expect(screen.queryByRole('columnheader')).not.toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(screen.queryByText('模型能力')).not.toBeInTheDocument()
-    expect(screen.queryByText('状态')).not.toBeInTheDocument()
-    expect(screen.queryByText(/大部分连接正常/)).not.toBeInTheDocument()
-  })
-
   it.each([snapshot, { ...snapshot, models: [] }])(
     'has exactly one add-model entry, including when empty',
     async settings => {

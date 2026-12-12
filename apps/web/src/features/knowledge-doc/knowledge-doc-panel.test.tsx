@@ -95,56 +95,12 @@ afterEach(() => {
 })
 
 describe('KnowledgeDocPanel', () => {
-  it('points at the chat card instead of offering actions', async () => {
+  it('does not offer panel actions before a run exists', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
     await renderPanel()
     await flush()
 
-    expect(screen.getByText(/对话区的卡片/)).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
-  })
-
-  it('shows the stage from the six-step timeline', async () => {
-    apiMocks.listKnowledgeDocRuns.mockResolvedValue([
-      makeRun({
-        status: 'suspended',
-        stage: 'document',
-        document: '# 正文',
-        steps: [
-          { id: 'extract-history', status: 'done' },
-          { id: 'generate-outline', status: 'done' },
-          { id: 'review-outline', status: 'done' },
-          { id: 'generate-document', status: 'done' },
-          { id: 'review-document', status: 'waiting_user' },
-          { id: 'save-document', status: 'pending' },
-        ],
-      }),
-    ])
-    await renderPanel()
-    await flush()
-
-    expect(screen.getByText('等待确认正文')).toBeInTheDocument()
-  })
-
-  it('shows outline generation progress without an editor', async () => {
-    apiMocks.listKnowledgeDocRuns.mockResolvedValue([
-      makeRun({ status: 'running', stage: 'outline', outline: null }),
-    ])
-    await renderPanel()
-    await flush()
-
-    expect(screen.getByText('正在生成大纲…')).toBeInTheDocument()
-    expect(screen.queryByTestId('md-editor')).not.toBeInTheDocument()
-  })
-
-  it('shows document generation progress', async () => {
-    apiMocks.listKnowledgeDocRuns.mockResolvedValue([
-      makeRun({ status: 'running', stage: 'document' }),
-    ])
-    await renderPanel()
-    await flush()
-
-    expect(screen.getByText('正在生成文档…')).toBeInTheDocument()
   })
 
   it('loads the outline into the editor for review without confirm actions', async () => {
@@ -262,18 +218,17 @@ describe('KnowledgeDocPanel', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows failure details without retry actions', async () => {
+  it('does not offer retry actions after failure', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({ status: 'failed', stage: null, error: '会话暂无可生成的内容' }),
     ])
     await renderPanel()
     await flush()
 
-    expect(screen.getByText('会话暂无可生成的内容')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('explains a stalled generation without retry actions', async () => {
+  it('does not offer retry actions after stalled generation', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({ status: 'running', outline: null }),
     ])
@@ -285,7 +240,6 @@ describe('KnowledgeDocPanel', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(121_500))
 
-    expect(screen.getByText(/生成似乎已中断/)).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 

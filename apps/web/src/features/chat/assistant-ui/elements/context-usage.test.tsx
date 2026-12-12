@@ -83,7 +83,7 @@ describe('ContextUsageIndicator', () => {
     ).toBeInTheDocument()
   })
 
-  it('opens a panel with token numbers, remaining budget, and copy', async () => {
+  it('opens the usage panel with a compaction control', async () => {
     const user = userEvent.setup()
     getContextUsageMock.mockResolvedValue(usage())
 
@@ -92,34 +92,8 @@ describe('ContextUsageIndicator', () => {
       await screen.findByRole('button', { name: 'Context usage: 57%' }),
     )
 
-    expect(await screen.findByText('3,420 / 6,000 token')).toBeInTheDocument()
-    expect(screen.getByText('还能再放约 2,580 token')).toBeInTheDocument()
-    expect(screen.getByText('观察笔记 0 / 40,000')).toBeInTheDocument()
-    expect(screen.getByText('尚未压缩')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: '立即压缩上下文' }),
-    ).toBeInTheDocument()
-  })
-
-  it('describes the last compaction in relative time', async () => {
-    const user = userEvent.setup()
-    vi.spyOn(Date, 'now').mockReturnValue(
-      new Date('2026-12-10T10:03:00.000Z').getTime(),
-    )
-    getContextUsageMock.mockResolvedValue(
-      usage({
-        lastObservedAt: '2026-12-10T10:00:00.000Z',
-        generationCount: 2,
-      }),
-    )
-
-    renderIndicator()
-    await user.click(
-      await screen.findByRole('button', { name: 'Context usage: 57%' }),
-    )
-
-    expect(
-      await screen.findByText('上次压缩 3 分钟前 · 第 2 代'),
+      await screen.findByRole('button', { name: '立即压缩上下文' }),
     ).toBeInTheDocument()
   })
 

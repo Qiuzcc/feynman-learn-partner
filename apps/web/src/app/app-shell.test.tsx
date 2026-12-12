@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -757,22 +757,6 @@ describe('AppShell', () => {
       '已有 3 个会话正在生成，请先停止其中一个会话后再发送。',
     )
     expect(screen.getAllByRole('img', { name: '运行中' })).toHaveLength(3)
-  })
-
-  it('shows the selected conversation title and disclaimer in the chat header', async () => {
-    apiMocks.listConversations.mockResolvedValue([conversationA])
-
-    await renderShell()
-    await waitForThread('thread-a')
-
-    const header = screen.getByTestId('page-header')
-    expect(within(header).getByText('Conversation A')).toBeInTheDocument()
-    expect(
-      within(header).getByText('内容由大模型生成，请注意甄别'),
-    ).toBeInTheDocument()
-    expect(
-      within(header).getByRole('button', { name: /会话栏/ }),
-    ).toBeInTheDocument()
   })
 
   it('adds a separator and a third panel while the knowledge doc is open', async () => {

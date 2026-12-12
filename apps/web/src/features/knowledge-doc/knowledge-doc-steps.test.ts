@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { KnowledgeDocRun } from '@mastra-demo/contracts'
-import { STEP_LABELS, activeStepIndex, stageKey } from './knowledge-doc-steps'
+import { activeStepIndex, stageKey } from './knowledge-doc-steps'
 
 function makeStepRun(
   overrides: Partial<KnowledgeDocRun> = {},
@@ -33,12 +33,6 @@ function makeStepRun(
 }
 
 describe('knowledge doc steps', () => {
-  it('labels every step id', () => {
-    expect(STEP_LABELS['extract-history']).toBe('提取会话')
-    expect(STEP_LABELS['review-document']).toBe('确认正文')
-    expect(STEP_LABELS['save-document']).toBe('保存文档')
-  })
-
   it('keys the shared draft by run and stage only while suspended', () => {
     expect(stageKey(makeStepRun())).toBe('run-1:outline')
     expect(

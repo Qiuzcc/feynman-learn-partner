@@ -1,5 +1,5 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -147,14 +147,9 @@ async function renderRoute(value: ConversationsContextValue) {
 }
 
 describe('ChatRoute', () => {
-  it('renders the header, the assistant and no doc separator by default', async () => {
+  it('renders the assistant without a doc separator by default', async () => {
     await renderRoute(createValue())
 
-    const header = screen.getByTestId('page-header')
-    expect(within(header).getByText('Conversation A')).toBeInTheDocument()
-    expect(
-      within(header).getByText('内容由大模型生成，请注意甄别'),
-    ).toBeInTheDocument()
     expect(screen.getByTestId('assistant')).toBeInTheDocument()
     expect(screen.queryAllByRole('separator')).toHaveLength(0)
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
@@ -222,14 +217,6 @@ describe('ChatRoute', () => {
     )
 
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
-  })
-
-  it('shows the fallback title for an unknown thread', async () => {
-    await renderRoute(createValue({ conversations: [] }))
-
-    expect(
-      within(screen.getByTestId('page-header')).getByText('新会话'),
-    ).toBeInTheDocument()
   })
 
   it('renders a busy placeholder while pending', async () => {

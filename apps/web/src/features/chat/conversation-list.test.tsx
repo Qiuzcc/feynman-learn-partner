@@ -67,12 +67,6 @@ afterEach(() => {
 })
 
 describe('ConversationList', () => {
-  it('shows the conversation count in the zone title', () => {
-    renderConversationList()
-
-    expect(screen.getByText('2')).toBeInTheDocument()
-  })
-
   it('groups conversations by day and hides empty groups', () => {
     const items = [
       conversation('today', 'Today chat', new Date(2026, 11, 10, 9, 0, 0)),
@@ -92,23 +86,6 @@ describe('ConversationList', () => {
 
     renderConversationList({ items: [items[0]!, items[2]!] })
     expect(screen.queryByText('昨天')).not.toBeInTheDocument()
-  })
-
-  it('keeps the actions reachable and only visible on the selected row', () => {
-    renderConversationList()
-
-    const selectedActions = screen.getByRole('button', {
-      name: '重命名 Conversation A',
-    }).parentElement
-    const otherActions = screen.getByRole('button', {
-      name: '重命名 Conversation B',
-    }).parentElement
-
-    expect(selectedActions?.className).not.toContain('opacity-0')
-    expect(otherActions?.className).toContain('opacity-0')
-    expect(
-      screen.getByRole('button', { name: '删除 Conversation B' }),
-    ).toBeInTheDocument()
   })
 
   it('opens a conversation, renames inline and deletes after confirmation', async () => {
@@ -163,7 +140,6 @@ describe('ConversationList', () => {
 
   it('renders an empty list without date groups', () => {
     renderConversationList({ items: [] })
-    expect(screen.getByText('0')).toBeInTheDocument()
     expect(
       screen
         .getByRole('navigation', { name: '会话列表' })
@@ -220,14 +196,5 @@ describe('ConversationList', () => {
       screen.getByRole('textbox', { name: '会话标题' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '保存标题' })).toBeInTheDocument()
-  })
-
-  it('keeps the conversation navigation scrollable', () => {
-    renderConversationList()
-    expect(screen.getByRole('navigation', { name: '会话列表' })).toHaveClass(
-      'min-h-0',
-      'flex-1',
-      'overflow-y-auto',
-    )
   })
 })

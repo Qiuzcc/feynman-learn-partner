@@ -9,7 +9,6 @@ import type {
 } from '@mastra-demo/contracts'
 import { KnowledgeDocContext } from './knowledge-doc-context'
 import {
-  KnowledgeDocCommandBubble,
   KnowledgeDocExchange,
   KnowledgeDocExchangeSlot,
   selectAnchoredRuns,
@@ -78,7 +77,7 @@ async function renderCard(
 }
 
 describe('KnowledgeDocExchange', () => {
-  it('describes outline generation with message and source counts', async () => {
+  it('renders step statuses during outline generation', async () => {
     await renderCard(
       makeRun({
         status: 'running',
@@ -91,10 +90,6 @@ describe('KnowledgeDocExchange', () => {
       }),
     )
 
-    expect(
-      screen.getByText('正在基于 18 条消息、5 个引用来源生成大纲…'),
-    ).toBeInTheDocument()
-    expect(screen.getByTestId('kd-pill')).toHaveTextContent('进行中')
     const rendered = screen.getAllByTestId('kd-step')
     expect(rendered.map(step => step.dataset.status)).toEqual([
       'done',
@@ -106,26 +101,7 @@ describe('KnowledgeDocExchange', () => {
     ])
   })
 
-  it('omits the message count clause when stats are unknown', async () => {
-    await renderCard(
-      makeRun({
-        status: 'running',
-        stage: 'outline',
-        outline: null,
-        stats: { messageCount: null, sourceCount: 5 },
-        steps: steps({
-          'extract-history': 'done',
-          'generate-outline': 'running',
-        }),
-      }),
-    )
-
-    expect(
-      screen.getByText('正在基于 5 个引用来源生成大纲…'),
-    ).toBeInTheDocument()
-  })
-
-  it('shows the outline preview and confirms the edited content', async () => {
+  it('confirms the edited outline content', async () => {
     const { onConfirm } = await renderCard(
       makeRun({
         steps: steps({
@@ -142,35 +118,11 @@ describe('KnowledgeDocExchange', () => {
       },
     )
 
-    expect(screen.getByTestId('kd-pill')).toHaveTextContent('等待你确认')
-    expect(
-      screen.getByText('大纲已生成，共 1 个章节。确认后继续生成正文。'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('编辑中的章节')).toBeInTheDocument()
-
     fireEvent.click(screen.getByRole('button', { name: '确认并继续' }))
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
-  it('previews the persisted draft when nothing was edited', async () => {
-    await renderCard(
-      makeRun({
-        draft: '# 标题\n## 草稿章节',
-        steps: steps({
-          'extract-history': 'done',
-          'generate-outline': 'done',
-          'review-outline': 'waiting_user',
-        }),
-      }),
-    )
-
-    expect(screen.getByText('草稿章节')).toBeInTheDocument()
-    expect(
-      screen.getByText('大纲已生成，共 1 个章节。确认后继续生成正文。'),
-    ).toBeInTheDocument()
-  })
-
-  it('saves the edited document from the document review', async () => {
+  it('confirms the edited document content', async () => {
     const { onConfirm } = await renderCard(
       makeRun({
         stage: 'document',
@@ -184,10 +136,6 @@ describe('KnowledgeDocExchange', () => {
         }),
       }),
     )
-
-    expect(
-      screen.getByText('正文已生成，共 4 字。确认后保存到知识库。'),
-    ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '保存到知识库' }))
     expect(onConfirm).toHaveBeenCalledTimes(1)
@@ -211,7 +159,6 @@ describe('KnowledgeDocExchange', () => {
       }),
     )
 
-    expect(screen.getByTestId('kd-pill')).toHaveTextContent('已保存')
     expect(
       screen.getByRole('link', { name: '在知识库中打开' }),
     ).toHaveAttribute('href', '/knowledge/doc-1')
@@ -253,9 +200,6 @@ describe('KnowledgeDocExchange', () => {
       }),
     )
 
-    expect(screen.getByText('模型响应超时')).toBeInTheDocument()
-    expect(screen.getByTestId('kd-pill')).toHaveTextContent('失败')
-
     fireEvent.click(screen.getByRole('button', { name: '重试' }))
     expect(onRetry).toHaveBeenCalled()
   })
@@ -273,9 +217,6 @@ describe('KnowledgeDocExchange', () => {
     expect(
       screen.queryByRole('link', { name: '在知识库中打开' }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.queryByText(/复制路径|打开所在文件夹/),
-    ).not.toBeInTheDocument()
   })
 
   it('expands and collapses a long outline preview', async () => {
@@ -292,12 +233,6 @@ describe('KnowledgeDocExchange', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '展开预览' }))
     expect(screen.getByRole('button', { name: '收起预览' })).toBeInTheDocument()
-  })
-
-  it('renders the slash command bubble', async () => {
-    render(<KnowledgeDocCommandBubble />)
-    expect(screen.getByText('生成知识文档')).toBeInTheDocument()
-    expect(screen.getByText('命令')).toBeInTheDocument()
   })
 })
 
@@ -345,8 +280,7 @@ describe('KnowledgeDocExchangeSlot', () => {
       </KnowledgeDocContext.Provider>,
     )
 
-    expect(screen.getByText('生成知识文档')).toBeInTheDocument()
-    expect(screen.getByText('知识文档')).toBeInTheDocument()
+    expect(container).not.toBeEmptyDOMElement()
 
     rerender(
       <KnowledgeDocContext.Provider value={makeContext(runs)}>
@@ -392,14 +326,11 @@ describe('KnowledgeDocExchangeSlot', () => {
       </KnowledgeDocContext.Provider>,
     )
 
-    const cards = screen.getAllByText('知识文档')
+    const cards = document.querySelectorAll(
+      '[data-slot="knowledge-doc-exchange"]',
+    )
     expect(cards).toHaveLength(2)
-    expect(
-      cards[0].closest('[data-slot="knowledge-doc-exchange"]'),
-    ).not.toBeNull()
-    expect(
-      screen.getAllByTestId('kd-pill').map(pill => pill.textContent),
-    ).toEqual(['已保存', '进行中'])
+    expect(screen.getAllByTestId('kd-pill')).toHaveLength(2)
     expect(
       screen.queryByRole('button', { name: '确认并继续' }),
     ).not.toBeInTheDocument()

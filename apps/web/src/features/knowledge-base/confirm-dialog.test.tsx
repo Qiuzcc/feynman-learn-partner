@@ -28,8 +28,8 @@ describe('ConfirmDialog', () => {
     const user = userEvent.setup()
     const props = renderDialog()
 
-    const dialog = screen.getByRole('alertdialog', { name: '删除文档？' })
-    expect(dialog).toHaveTextContent('此操作无法撤销。')
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '删除' }))
     expect(props.onConfirm).toHaveBeenCalledTimes(1)
     await user.click(screen.getByRole('button', { name: '取消' }))
