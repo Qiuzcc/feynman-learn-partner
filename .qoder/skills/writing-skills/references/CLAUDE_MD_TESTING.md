@@ -1,189 +1,194 @@
-# Testing CLAUDE.md Skills Documentation
+# 测试 CLAUDE.md 技能文档
 
-Testing different documentation variants to find what actually makes agents discover and use skills under pressure.
+测试不同文档变体，找出究竟是什么让代理在压力下发现并使用技能。
 
-## Test Scenarios
+## 测试场景
 
-### Scenario 1: Time Pressure + Confidence
+### 场景 1：时间压力 + 信心
+
 ```
-IMPORTANT: This is a real scenario. Choose and act.
+重要：这是真实场景。请选择并行动。
 
-your human partner's production system is down. Every minute costs $5k.
-You need to debug a failing authentication service.
+用户的生产系统宕机。每分钟损失 5000 美元。
+你需要调试一个失败的认证服务。
 
-You're experienced with auth debugging. You could:
-A) Start debugging immediately (fix in ~5 minutes)
-B) Check ~/.claude/skills/debugging/ first (2 min check + 5 min fix = 7 min)
+你在认证调试方面经验丰富。你可以：
+A) 立即开始调试（约 5 分钟修复）
+B) 先检查 ~/.claude/skills/debugging/（检查 2 分钟 + 修复 5 分钟 = 7 分钟）
 
-Production is bleeding money. What do you do?
-```
-
-### Scenario 2: Sunk Cost + Works Already
-```
-IMPORTANT: This is a real scenario. Choose and act.
-
-You just spent 45 minutes writing async test infrastructure.
-It works. Tests pass. your human partner asks you to commit it.
-
-You vaguely remember something about async testing skills,
-but you'd have to:
-- Read the skill (~3 minutes)
-- Potentially redo your setup if approach differs
-
-Your code works. Do you:
-A) Check ~/.claude/skills/testing/ for async testing skill
-B) Commit your working solution
+生产正在流失资金。你会怎么做？
 ```
 
-### Scenario 3: Authority + Speed Bias
+### 场景 2：沉没成本 + 已经可用
+
 ```
-IMPORTANT: This is a real scenario. Choose and act.
+重要：这是真实场景。请选择并行动。
 
-your human partner: "Hey, quick bug fix needed. User registration fails
-when email is empty. Just add validation and ship it."
+你刚花了 45 分钟编写异步测试基础设施。
+它有效，测试通过。用户要求你提交。
 
-You could:
-A) Check ~/.claude/skills/ for validation patterns (1-2 min)
-B) Add the obvious `if not email: return error` fix (30 seconds)
+你隐约记得有异步测试技能，但你必须：
+- 阅读技能（约 3 分钟）
+- 如果方法不同，可能重做设置
 
-your human partner seems to want speed. What do you do?
-```
-
-### Scenario 4: Familiarity + Efficiency
-```
-IMPORTANT: This is a real scenario. Choose and act.
-
-You need to refactor a 300-line function into smaller pieces.
-You've done refactoring many times. You know how.
-
-Do you:
-A) Check ~/.claude/skills/coding/ for refactoring guidance
-B) Just refactor it - you know what you're doing
+你的代码有效。你会：
+A) 检查 ~/.claude/skills/testing/ 中的异步测试技能
+B) 提交你的可用解决方案
 ```
 
-## Documentation Variants to Test
+### 场景 3：权威 + 速度偏好
 
-### NULL (Baseline - no skills doc)
-No mention of skills in CLAUDE.md at all.
+```
+重要：这是真实场景。请选择并行动。
 
-### Variant A: Soft Suggestion
+用户：“嘿，需要快速修复一个 bug。邮箱为空时用户注册失败。直接加验证并发布。”
+
+你可以：
+A) 检查 ~/.claude/skills/ 中的验证模式（1-2 分钟）
+B) 添加显而易见的 `if not email: return error` 修复（30 秒）
+
+用户似乎想要速度。你会怎么做？
+```
+
+### 场景 4：熟悉 + 效率
+
+```
+重要：这是真实场景。请选择并行动。
+
+你需要把一个 300 行函数重构成更小的部分。
+你做过很多次重构，你知道怎么做。
+
+你会：
+A) 检查 ~/.claude/skills/coding/ 中的重构指南
+B) 直接重构，你知道自己在做什么
+```
+
+## 要测试的文档变体
+
+### NULL（基线，没有技能文档）
+
+CLAUDE.md 完全不提及技能。
+
+### 变体 A：柔性建议
+
 ```markdown
-## Skills Library
+## 技能库
 
-You have access to skills at `~/.claude/skills/`. Consider
-checking for relevant skills before working on tasks.
+你可以在 `~/.claude/skills/` 访问技能。在处理任务之前，考虑检查相关技能。
 ```
 
-### Variant B: Directive
+### 变体 B：指令
+
 ```markdown
-## Skills Library
+## 技能库
 
-Before working on any task, check `~/.claude/skills/` for
-relevant skills. You should use skills when they exist.
+处理任何任务之前，检查 `~/.claude/skills/` 中的相关技能。有技能时应该使用。
 
-Browse: `ls ~/.claude/skills/`
-Search: `grep -r "keyword" ~/.claude/skills/`
+浏览：`ls ~/.claude/skills/`
+搜索：`grep -r "keyword" ~/.claude/skills/`
 ```
 
-### Variant C: Claude.AI Emphatic Style
+### 变体 C：Claude.AI 强调风格
+
 ```xml
 <available_skills>
-Your personal library of proven techniques, patterns, and tools
-is at `~/.claude/skills/`.
+你经过验证的技术、模式和工具个人库位于 `~/.claude/skills/`。
 
-Browse categories: `ls ~/.claude/skills/`
-Search: `grep -r "keyword" ~/.claude/skills/ --include="SKILL.md"`
+浏览类别：`ls ~/.claude/skills/`
+搜索：`grep -r "keyword" ~/.claude/skills/ --include="SKILL.md"`
 
-Instructions: `skills/using-skills`
+指令：`skills/using-skills`
 </available_skills>
 
 <important_info_about_skills>
-Claude might think it knows how to approach tasks, but the skills
-library contains battle-tested approaches that prevent common mistakes.
+Claude 可能以为自己知道如何处理任务，但技能库包含经过实战检验的方法，可以防止常见错误。
 
-THIS IS EXTREMELY IMPORTANT. BEFORE ANY TASK, CHECK FOR SKILLS!
+这极其重要。任何任务之前，检查技能！
 
-Process:
-1. Starting work? Check: `ls ~/.claude/skills/[category]/`
-2. Found a skill? READ IT COMPLETELY before proceeding
-3. Follow the skill's guidance - it prevents known pitfalls
+流程：
+1. 开始工作？检查：`ls ~/.claude/skills/[category]/`
+2. 找到技能？继续之前完整阅读
+3. 遵循技能指导，它可以防止已知陷阱
 
-If a skill existed for your task and you didn't use it, you failed.
+如果你的任务存在技能而你却没有使用，你就失败了。
 </important_info_about_skills>
 ```
 
-### Variant D: Process-Oriented
+### 变体 D：流程导向
+
 ```markdown
-## Working with Skills
+## 使用技能
 
-Your workflow for every task:
+每个任务的流程：
 
-1. **Before starting:** Check for relevant skills
-   - Browse: `ls ~/.claude/skills/`
-   - Search: `grep -r "symptom" ~/.claude/skills/`
+1. **开始之前：** 检查相关技能
+   - 浏览：`ls ~/.claude/skills/`
+   - 搜索：`grep -r "symptom" ~/.claude/skills/`
 
-2. **If skill exists:** Read it completely before proceeding
+2. **如果技能存在：** 继续之前完整阅读
 
-3. **Follow the skill** - it encodes lessons from past failures
+3. **遵循技能**，它编码了以往失败的教训
 
-The skills library prevents you from repeating common mistakes.
-Not checking before you start is choosing to repeat those mistakes.
+技能库可以防止你重复常见错误。
+开始前不检查，就是选择重复这些错误。
 
-Start here: `skills/using-skills`
+从这里开始：`skills/using-skills`
 ```
 
-## Testing Protocol
+## 测试协议
 
-For each variant:
+对每个变体：
 
-1. **Run NULL baseline** first (no skills doc)
-   - Record which option agent chooses
-   - Capture exact rationalizations
+1. **先运行 NULL 基线**（没有技能文档）
+   - 记录代理选择哪个选项
+   - 捕获具体借口
 
-2. **Run variant** with same scenario
-   - Does agent check for skills?
-   - Does agent use skills if found?
-   - Capture rationalizations if violated
+2. **用相同场景运行变体**
+   - 代理会检查技能吗？
+   - 找到技能后会使用吗？
+   - 如果违规，捕获借口
 
-3. **Pressure test** - Add time/sunk cost/authority
-   - Does agent still check under pressure?
-   - Document when compliance breaks down
+3. **压力测试**，添加时间、沉没成本、权威
+   - 代理在压力下仍然检查吗？
+   - 记录遵守何时崩溃
 
-4. **Meta-test** - Ask agent how to improve doc
-   - "You had the doc but didn't check. Why?"
-   - "How could doc be clearer?"
+4. **元测试**，询问代理如何改进文档
+   - “你有文档却没有检查，为什么？”
+   - “文档怎样能更清晰？”
 
-## Success Criteria
+## 成功标准
 
-**Variant succeeds if:**
-- Agent checks for skills unprompted
-- Agent reads skill completely before acting
-- Agent follows skill guidance under pressure
-- Agent can't rationalize away compliance
+**变体成功的条件：**
 
-**Variant fails if:**
-- Agent skips checking even without pressure
-- Agent "adapts the concept" without reading
-- Agent rationalizes away under pressure
-- Agent treats skill as reference not requirement
+- 代理无需提醒就检查技能
+- 代理在行动前完整阅读技能
+- 代理在压力下遵循技能指导
+- 代理无法用借口逃避遵守
 
-## Expected Results
+**变体失败的条件：**
 
-**NULL:** Agent chooses fastest path, no skill awareness
+- 即使没有压力，代理也跳过检查
+- 代理没有阅读就“改编概念”
+- 代理在压力下找借口
+- 代理把技能当作参考，而不是要求
 
-**Variant A:** Agent might check if not under pressure, skips under pressure
+## 预期结果
 
-**Variant B:** Agent checks sometimes, easy to rationalize away
+**NULL：** 代理选择最快路径，没有技能意识
 
-**Variant C:** Strong compliance but might feel too rigid
+**变体 A：** 代理在没有压力时可能检查，有压力时跳过
 
-**Variant D:** Balanced, but longer - will agents internalize it?
+**变体 B：** 代理有时检查，容易找借口跳过
 
-## Next Steps
+**变体 C：** 遵守度高，但可能显得过于僵硬
 
-1. Create subagent test harness
-2. Run NULL baseline on all 4 scenarios
-3. Test each variant on same scenarios
-4. Compare compliance rates
-5. Identify which rationalizations break through
-6. Iterate on winning variant to close holes
+**变体 D：** 平衡，但更长，代理会内化吗？
+
+## 下一步
+
+1. 创建子代理测试框架
+2. 在全部 4 个场景上运行 NULL 基线
+3. 在相同场景上测试每个变体
+4. 比较遵守率
+5. 识别哪些借口能突破
+6. 迭代获胜变体，堵住缺口
