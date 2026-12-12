@@ -54,7 +54,7 @@
 
 ---
 
-### 任务 1：建立钴蓝主题 token 并加高共享页头
+### Task 1：建立钴蓝主题 token 并加高共享页头
 
 **文件：**
 - 修改：`apps/web/src/globals.css`
@@ -151,7 +151,7 @@ git commit -m "feat(web): 引入钴蓝主题并加高页头"
 
 ---
 
-### 任务 2：重构侧栏品牌区与主导航
+### Task 2：重构侧栏品牌区与主导航
 
 **文件：**
 - 修改：`apps/web/src/app/app-sidebar.tsx`
@@ -268,7 +268,7 @@ git commit -m "feat(web): 重构侧栏品牌与主导航"
 
 ---
 
-### 任务 3：优化会话选中态并完成整分支验证
+### Task 3：优化会话选中态并完成整分支验证
 
 **文件：**
 - 修改：`apps/web/src/features/chat/conversation-list.tsx`
