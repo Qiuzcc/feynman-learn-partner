@@ -55,7 +55,7 @@ export function ConversationList({
   return (
     <>
       <div className="text-muted-foreground flex flex-none items-center px-3.5 pt-5 pb-1.5 text-caption tracking-wide uppercase">
-        <span>会话</span>
+        <span>会话记录</span>
       </div>
       <nav
         aria-label="会话列表"

@@ -25,7 +25,7 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
           className={cn(
             'flex items-center [-webkit-app-region:drag]',
             // 桌面窗口化时红绿灯悬在左上角，需要额外垂直和水平留白。
-            isDesktopWindowed ? 'h-14 pl-4' : 'h-8',
+            isDesktopWindowed ? 'h-14 pl-4' : 'h-5',
           )}
         />
         <div className="flex items-center gap-2.5 px-4 pb-3">
@@ -34,7 +34,7 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
           </span>
           <span className="text-title font-semibold">费曼学习搭档</span>
         </div>
-        <nav aria-label="主导航" className="flex flex-col gap-0.5 px-2 pb-2.5">
+        <nav aria-label="主导航" className="flex flex-col gap-0.5 px-2 pb-2.5 my-1">
           {primaryAction}
           <button
             type="button"
