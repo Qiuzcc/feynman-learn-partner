@@ -55,19 +55,6 @@ export default defineConfig([
       'react/jsx-no-target-blank': 'error',
       'react/jsx-no-duplicate-props': 'error',
       'react/no-unescaped-entities': 'error',
-      'no-restricted-syntax': [
-        'warn',
-        {
-          selector: 'Literal[value=/text-\\[[^\\]]+\\]/]',
-          message:
-            '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
-        },
-        {
-          selector: 'TemplateElement[value.raw=/text-\\[[^\\]]+\\]/]',
-          message:
-            '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
-        },
-      ],
       'better-tailwindcss/no-restricted-classes': [
         'warn',
         {
@@ -76,6 +63,12 @@ export default defineConfig([
               pattern: '(?:^|:)text-(?:2xs|xs|sm|base|lg|xl|2xl)(?=$|[/!])',
               message:
                 '请使用 text-title / text-body / text-meta / text-caption 语义字号',
+            },
+            {
+              pattern:
+                '(?:^|:)text-\\[(?:\\d|\\.|calc\\(|var\\()[^\\]]*\\](?=$|[/!])',
+              message:
+                '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
             },
           ],
         },
@@ -98,18 +91,17 @@ export default defineConfig([
       'src/features/chat/assistant-ui/elements/slash-command.aui.tsx',
     ],
     rules: {
-      'better-tailwindcss/no-restricted-classes': 'off',
-      'no-restricted-syntax': [
+      'better-tailwindcss/no-restricted-classes': [
         'warn',
         {
-          selector: 'Literal[value=/text-\\[[^\\]]+\\]/]',
-          message:
-            '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
-        },
-        {
-          selector: 'TemplateElement[value.raw=/text-\\[[^\\]]+\\]/]',
-          message:
-            '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
+          restrict: [
+            {
+              pattern:
+                '(?:^|:)text-\\[(?:\\d|\\.|calc\\(|var\\()[^\\]]*\\](?=$|[/!])',
+              message:
+                '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
+            },
+          ],
         },
       ],
     },
