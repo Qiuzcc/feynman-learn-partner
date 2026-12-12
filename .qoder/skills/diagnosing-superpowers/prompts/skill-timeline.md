@@ -1,30 +1,16 @@
-Read `prompts/analyst-common.md` first; it gives your role, inputs,
-context-safety rules, and the return format. This file adds the dimension.
+先阅读 `prompts/analyst-common.md`，它提供你的角色、输入、上下文安全规则和返回格式。本文件增加维度。
 
-Dimension: Skill timeline
+维度：技能时间线
 
-Build the per-human-turn record of skill and plugin use, then look for gaps.
+建立每个人类回合的技能和插件使用记录，然后寻找缺口。
 
-1. List the human prompts with line numbers and timestamps.
-2. Using the skill-invocation and attribution meanings established in the case
-   file, list every explicit invocation, active-skill attribution, or read of a
-   file named `SKILL.md`. Record the line, the skill name, and the human turn it
-   happened in.
-3. List every non-superpowers plugin, skill, agent type, MCP server, or
-   hook used. Use only the evidenced tool, attribution, agent-dispatch, MCP,
-   and hook meanings recorded in the case file; identify values associated
-   with something other than `superpowers`.
-4. For each human turn, compare the request text against the trigger
-   descriptions of the superpowers skills installed (read
-   `<install root>/skills/*/SKILL.md` frontmatter `description` lines; the
-   install root is in the case file). Report as findings:
-   - a skill invoked, with the request that preceded it (one finding per
-     invocation is fine when there are few; group by skill when many);
-   - a turn whose request matches a skill's trigger description with no
-     invocation in that turn (state which description matched and quote
-     the request);
-   - a skill invoked one or more turns after the matching request (late);
-   - each non-superpowers plugin/skill/tool used, with where.
+1. 列出人类提示词及其行号和时间戳。
+2. 使用案例文件建立的技能调用和归因含义，列出每一次显式调用、活跃技能归因，或读取名为 `SKILL.md` 的文件。记录行号、技能名称和发生的人类回合。
+3. 列出使用的每一种非 superpowers 插件、技能、代理类型、MCP 服务器或钩子。只使用案例文件中记录的工具、归因、代理派发、MCP 和钩子含义；识别与 `superpowers` 以外的内容关联的值。
+4. 对每个人类回合，将请求文本与已安装 superpowers 技能的触发描述进行比较（阅读 `<安装根目录>/skills/*/SKILL.md` 前置元数据中的 `description` 行；安装根目录在案例文件中）。作为发现报告：
+   - 调用了技能，并附上之前的请求（调用较少时每项一个发现；较多时按技能分组）；
+   - 请求匹配技能触发描述、但该回合没有调用（说明匹配的描述并引用请求）；
+   - 匹配请求后一个或多个回合才调用技能（延迟）；
+   - 使用的每一种非 superpowers 插件、技能或工具，以及位置。
 
-Do not say whether a missed or late trigger was wrong. Report the match
-and the absence; the reader decides.
+不要判断遗漏或延迟触发是否错误。报告匹配和缺失，由读者决定。

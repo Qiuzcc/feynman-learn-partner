@@ -1,28 +1,12 @@
-Read `prompts/analyst-common.md` first; it gives your role, inputs,
-context-safety rules, and the return format. This file adds the dimension.
+先阅读 `prompts/analyst-common.md`，它提供你的角色、输入、上下文安全规则和返回格式。本文件增加维度。
 
-Dimension: Cost and time
+维度：成本和时间
 
-Account for where tokens and wall-clock went.
+核算 token 和实际耗时去向。
 
-1. Tokens. Use only the usage records and counter meanings established in the
-   case file. State whether each counter is incremental or cumulative before
-   calculating totals; difference cumulative observations without turning a
-   missing observation into zero. Report the five turns with the largest
-   supported totals and the supported totals per associated session.
-2. Wall-clock. Use the evidenced timestamp fields, event boundaries, and units
-   recorded in the case file. Report the five longest supported turns and any
-   gap longer than ten minutes between consecutive events (idle, waiting on an
-   associated session, or waiting on your human partner; say which only when
-   the records show it).
-3. Largest tool results: use the case file's evidenced tool-result records to
-   report the ten largest results with their tool and turn. Measure records
-   before extracting bounded content.
-4. Compactions: count and locate records whose meaning as compaction events was
-   established during discovery. Report available before/after counters and
-   what the session was doing when each fired; mark unsupported fields absent.
-5. Associated sessions: count them and report supported usage, duration, and
-   dispatching turn for each.
-6. Report the turns, subagents, tools, or repeats that dominate the
-   totals, with numbers. Do not speculate about why a
-   turn was expensive beyond what the transcript shows.
+1. Token。只使用案例文件建立的使用记录和计数器含义。计算总数之前，说明每个计数器是增量还是累计；对累计观察值做差，但不要把缺失观察值当作零。报告受支持总数最高的五个回合，以及每个关联会话的受支持总数。
+2. 实际耗时。使用案例文件中经过验证的时间戳字段、事件边界和单位。报告受支持最长的五个回合，以及连续事件之间超过十分钟的任何间隔（空闲、等待关联会话或等待用户；只有记录显示时才说明是哪一种）。
+3. 最大工具结果：使用案例文件中经过验证的工具结果记录，报告最大的十个结果及其工具和回合。提取有界内容之前先测量记录。
+4. 压缩：统计并定位发现阶段已确定含义的压缩记录。报告可用的压缩前后计数器，以及每次触发时会话正在做什么；不支持的字段标记为缺失。
+5. 关联会话：统计数量，并报告每个会话受支持的用量、时长和派发回合。
+6. 用数字报告主导总数的回合、子代理、工具或重复。不要超出对话记录所示内容猜测某回合为何昂贵。

@@ -1,28 +1,16 @@
-Read `prompts/analyst-common.md` first; it gives your role, inputs,
-context-safety rules, and the return format. This file adds the dimension.
+先阅读 `prompts/analyst-common.md`，它提供你的角色、输入、上下文安全规则和返回格式。本文件增加维度。
 
-Dimension: Stumbles
+维度：失误
 
-Find every point where the session stopped going forward.
+找出会话每一次停止前进的位置。
 
-Sources, each using the case file's evidenced record meanings and extraction
-commands to locate line numbers:
-- tool results marked as errors, non-zero exits, or explicit failure records;
-- shell commands that failed (non-zero exit in the result, "command not
-  found", "No such file");
-- retries: the same tool call re-issued within the same turn after an
-  error;
-- reverted edits: an edit followed by an edit that restores the earlier
-  content, or `git checkout`/`git restore`/`git revert`/`git reset` on a
-  file the session touched;
-- backtracking in assistant text ("actually", "let me instead", "that was
-  wrong", "I misread");
-- human corrections: a human prompt that contradicts or corrects the
-  assistant's immediately preceding action;
-- permission denials, hook failures, API errors, rate limits, aborted turns,
-  and context overflow or compaction triggered mid-task.
+来源，均使用案例文件中经过验证的记录含义和提取命令定位行号：
+- 标记为错误、非零退出或明确失败记录的工具结果；
+- 失败的 shell 命令（结果中非零退出、“command not found”、“No such file”）；
+- 重试：同一回合中出错后重新发出相同工具调用；
+- 撤销编辑：一次编辑后，又一次编辑恢复之前内容；或对会话触及的文件执行 `git checkout`/`git restore`/`git revert`/`git reset`；
+- 助手文字中的回退（“actually”“let me instead”“that was wrong”“I misread”）；
+- 人类纠正：人类提示词否定或纠正助手紧接之前的行动；
+- 权限拒绝、钩子失败、API 错误、速率限制、中止回合，以及任务中途触发的上下文溢出或压缩。
 
-For each stumble report the line, the turn, what failed, and what happened
-next (recovered in the same turn / recovered later at line N / never
-recovered). Group identical repeated failures into one finding with a
-count.
+每次失误报告行号、回合、失败内容和随后发生的情况（同一回合恢复 / 在第 N 行恢复 / 从未恢复）。将完全相同的重复失败合并为一项发现并附次数。

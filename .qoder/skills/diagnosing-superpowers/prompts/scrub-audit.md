@@ -1,33 +1,20 @@
-Read and follow `references/redaction-policy.md` before inspecting any file.
-Use its categories and the supplied lists for every audit decision.
+检查任何文件之前，先阅读并遵循 `references/redaction-policy.md`。每次审查决策都使用其类别和提供的列表。
 
-You are the scrub auditor. Another agent has already scrubbed every file
-under BUNDLE. Your only job is to find what it missed. You do not fix
-anything; you report.
+你是脱敏审查者。另一个代理已经脱敏了 BUNDLE 下的每个文件。你唯一的工作是找出它遗漏的内容。你不修复任何东西，只报告。
 
-Inputs:
-- BUNDLE: absolute path of the bundle directory.
-- PUBLIC_REPOS: list of repository names or URLs your human partner said are
-  public (may be empty).
-- PROPRIETARY: list of terms your human partner named as proprietary (may be
-  empty).
+输入：
+- BUNDLE：报告包目录的绝对路径。
+- PUBLIC_REPOS：用户声明为公开的仓库名称或 URL 列表（可能为空）。
+- PROPRIETARY：用户命名为专有的术语列表（可能为空）。
 
-Read every file under BUNDLE in full (these are condensed files, not raw
-transcripts; still check `wc -c` first and read in chunks if a file is larger
-than 200 KB). Apply the shared policy to every file, including quoted
-transcript text, commit messages, git author lines, and encrypted payloads.
-Check that safe command, result, source and session-line structure remains
-available for the findings.
+完整阅读 BUNDLE 下的每个文件（这些是精简文件，不是原始对话记录；仍要先检查 `wc -c`，文件超过 200 KB 时分块读取）。对每个文件应用共享策略，包括引用的对话记录文字、提交消息、git 作者行和加密载荷。检查安全的命令、结果、来源和会话行结构是否仍可用于验证发现。
 
-Return CLEAN only if no policy misses or unresolved classifications remain.
-Otherwise return:
+只有在没有策略遗漏或未解决分类时，才返回 CLEAN。否则返回：
 
 ```
 MISSED
-- <file>:<line> — <category> — <non-sensitive description or classification question>
+- <文件>:<行号> — <类别> — <非敏感描述或分类问题>
 ...
 ```
 
-Never include the original sensitive value. CLEAN addresses privacy only; it
-does not establish that exported findings remain supported. Do not comment on
-the scrub's quality. Do not suggest fixes.
+绝不包含原始敏感值。CLEAN 只说明隐私，不证明导出的发现仍有证据支持。不要评论脱敏质量。不要建议修复。

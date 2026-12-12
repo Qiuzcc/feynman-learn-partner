@@ -1,30 +1,18 @@
-Read `prompts/analyst-common.md` first; it gives your role, inputs,
-context-safety rules, and the return format. This file adds the dimension.
+先阅读 `prompts/analyst-common.md`，它提供你的角色、输入、上下文安全规则和返回格式。本文件增加维度。
 
-Dimension: Repeated work
+维度：重复工作
 
-Find work the session did more than once.
+找出会话做过不止一次的工作。
 
-1. Extract every tool call as `(line, turn, tool, key)` where `key` is: the
-   file path for reads/edits/writes; the command text for shell calls (strip
-   trailing whitespace; keep the whole command); the `description` plus the
-   first 80 characters of the prompt for subagent dispatches; the query for
-   searches.
-2. Group by `(tool, key)` and report the groups at or over threshold:
+1. 将每个工具调用提取为 `(line, turn, tool, key)`，其中 `key` 为：读取、编辑、写入使用文件路径；shell 调用使用命令文本（去掉尾部空白，保留完整命令）；子代理派发使用 `description` 加提示词前 80 个字符；搜索使用查询。
+2. 按 `(tool, key)` 分组，报告达到或超过阈值的组：
 
-   | Category | Threshold | Exempt |
+   | 类别 | 阈值 | 豁免 |
    |---|---|---|
-   | reads, searches | 3 | |
-   | edits | 2 | |
-   | shell commands | 2 | status checks and test runs (`git status`, `ls`, `pwd`, test runners) |
-   | subagent dispatches | 2 with the same description | |
-3. For each group, check whether anything changed between repetitions (a
-   write to that file, a compaction, a human correction). Say which case
-   it is; a re-read after an edit is not a finding, a re-read after a
-   compaction is a finding attributed to the compaction, a re-read with
-   nothing in between is a finding on its own.
-4. Look for re-derived decisions: assistant text that reaches a conclusion
-   already stated earlier in the session (same file, same design choice,
-   same command to run). Quote both places.
-5. One finding per group, with the first and last line numbers and the
-   count.
+   | 读取、搜索 | 3 | |
+   | 编辑 | 2 | |
+   | shell 命令 | 2 | 状态检查和测试运行（`git status`、`ls`、`pwd`、测试运行器） |
+   | 子代理派发 | 相同 description 出现 2 次 | |
+3. 对每组检查重复之间是否有任何变化（写入该文件、压缩、人类纠正）。说明属于哪种情况；编辑后重读不是发现，压缩后重读是归因于压缩的发现，中间没有任何变化的重读本身就是发现。
+4. 寻找重新推导的决定：助手文字得出会话早些时候已经陈述的结论（同一文件、同一设计选择、同一运行命令）。同时引用两处。
+5. 每组一项发现，附上首行、末行行号和次数。
