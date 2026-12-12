@@ -1,23 +1,10 @@
 import { createClient, type Client, type Row } from '@libsql/client'
 
-export type KnowledgeDocumentSummary = {
-  id: string
-  title: string
-  favorite: boolean
-  createdAt: string
-  updatedAt: string
-  lastAccessedAt: string
-}
-
-export type KnowledgeDocumentDetail = KnowledgeDocumentSummary & {
-  content: string
-}
-
-export type ListKnowledgeDocumentsOptions = {
-  tab: 'recent' | 'favorites'
-  query: string
-  sort: 'recent' | 'created'
-}
+import type {
+  KnowledgeDocumentDetail,
+  KnowledgeDocumentListOptions,
+  KnowledgeDocumentSummary,
+} from '@mastra-demo/contracts'
 
 type DocumentRow = Row & {
   id: string
@@ -132,7 +119,7 @@ export class KnowledgeDocumentRepository {
 
   async list(
     resourceId: string,
-    options: ListKnowledgeDocumentsOptions,
+    options: KnowledgeDocumentListOptions,
   ): Promise<KnowledgeDocumentSummary[]> {
     await this.init()
     const favoriteFilter = options.tab === 'favorites' ? 'AND favorite = 1' : ''

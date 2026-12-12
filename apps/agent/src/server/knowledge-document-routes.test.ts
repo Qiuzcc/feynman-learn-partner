@@ -4,11 +4,11 @@ import { join } from 'node:path'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import {
-  KnowledgeDocumentRepository,
-  type KnowledgeDocumentDetail,
-  type KnowledgeDocumentSummary,
-} from './knowledge-document-repository'
+import type {
+  KnowledgeDocumentDetail,
+  KnowledgeDocumentSummary,
+} from '@mastra-demo/contracts'
+import { KnowledgeDocumentRepository } from './knowledge-document-repository'
 import { createKnowledgeDocumentRoutes } from './knowledge-document-routes'
 
 const RESOURCE_ID = 'resource-a'

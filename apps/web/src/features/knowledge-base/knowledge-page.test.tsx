@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
-import type { KnowledgeDocumentSummary } from '@/features/knowledge-base/api'
+import type { KnowledgeDocumentSummary } from '@mastra-demo/contracts'
 import { KnowledgePage } from './knowledge-page'
 
 const apiMocks = vi.hoisted(() => ({

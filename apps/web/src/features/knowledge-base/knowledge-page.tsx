@@ -12,12 +12,14 @@ import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { ConfirmDialog } from '@/features/knowledge-base/confirm-dialog'
 import { DocumentList } from '@/features/knowledge-base/document-list'
 import { IS_DESKTOP } from '@/lib/config'
+import type {
+  KnowledgeDocumentListOptions,
+  KnowledgeDocumentSummary,
+} from '@mastra-demo/contracts'
 import {
   deleteKnowledgeDocument,
   listKnowledgeDocuments,
   setKnowledgeDocumentFavorite,
-  type KnowledgeDocumentListOptions,
-  type KnowledgeDocumentSummary,
 } from '@/features/knowledge-base/api'
 import { useConversations } from '@/features/chat/conversations-provider'
 

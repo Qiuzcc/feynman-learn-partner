@@ -5,10 +5,10 @@ import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { DocumentEditor } from '@/features/knowledge-base/document-editor'
 import { IS_DESKTOP } from '@/lib/config'
+import type { KnowledgeDocumentDetail } from '@mastra-demo/contracts'
 import {
   updateKnowledgeDocument,
   visitKnowledgeDocument,
-  type KnowledgeDocumentDetail,
 } from '@/features/knowledge-base/api'
 import { useConversations } from '@/features/chat/conversations-provider'
 

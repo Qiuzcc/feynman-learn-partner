@@ -12,7 +12,7 @@ import {
 } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { KnowledgeDocumentDetail } from '@/features/knowledge-base/api'
+import type { KnowledgeDocumentDetail } from '@mastra-demo/contracts'
 import { DocumentPage } from './document-page'
 
 const apiMocks = vi.hoisted(() => ({

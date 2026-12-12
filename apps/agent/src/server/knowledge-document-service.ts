@@ -3,12 +3,14 @@ import {
   ConversationNotFoundError,
   ConversationValidationError,
 } from './conversation-service'
+import type {
+  KnowledgeDocumentDetail,
+  KnowledgeDocumentListOptions,
+  KnowledgeDocumentSummary,
+} from '@mastra-demo/contracts'
 import {
   KnowledgeDocumentRepository,
   validateKnowledgeDocumentContent,
-  type KnowledgeDocumentDetail,
-  type KnowledgeDocumentSummary,
-  type ListKnowledgeDocumentsOptions,
 } from './knowledge-document-repository'
 
 const MAX_QUERY_CHARACTERS = 100
@@ -18,7 +20,7 @@ export class KnowledgeDocumentService {
 
   async list(
     resourceId: string,
-    options: ListKnowledgeDocumentsOptions,
+    options: KnowledgeDocumentListOptions,
   ): Promise<KnowledgeDocumentSummary[]> {
     if (options.tab !== 'recent' && options.tab !== 'favorites') {
       throw new ConversationValidationError('Invalid tab')

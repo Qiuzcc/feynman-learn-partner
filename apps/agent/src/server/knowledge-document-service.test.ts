@@ -7,10 +7,8 @@ import {
   ConversationNotFoundError,
   ConversationValidationError,
 } from './conversation-service'
-import {
-  KnowledgeDocumentRepository,
-  type ListKnowledgeDocumentsOptions,
-} from './knowledge-document-repository'
+import type { KnowledgeDocumentListOptions } from '@mastra-demo/contracts'
+import { KnowledgeDocumentRepository } from './knowledge-document-repository'
 import { KnowledgeDocumentService } from './knowledge-document-service'
 
 const RESOURCE_ID = 'resource-a'
@@ -62,7 +60,7 @@ describe('KnowledgeDocumentService', () => {
       tab: 'recent',
       query: 'needle',
       sort: 'created',
-    } satisfies ListKnowledgeDocumentsOptions)
+    } satisfies KnowledgeDocumentListOptions)
     expect(documents.map(document => document.id)).toEqual([documentId])
   })
 
