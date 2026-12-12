@@ -1,22 +1,16 @@
-# Context safety for session transcripts
+# 会话对话记录的上下文安全
 
-One transcript record can exceed a megabyte or embed a whole history. Printing
-one whole record can overflow the context of the session doing the diagnosis.
-Every reader of a session file, controller or subagent, follows these rules for
-every file, every time.
+一条对话记录可能超过一兆字节，或嵌入整段历史。打印整条记录可能溢出诊断会话的上下文。会话文件的每个读者，无论控制者还是子代理，都必须在每次处理每个文件时遵循以下规则。
 
-1. **Measure before reading.**
+1. **先测量，再阅读。**
 
    ```bash
    wc -lc "$F"
-   awk '{ if (length($0) > 100000) print NR, length($0) }' "$F"   # long lines
+   awk '{ if (length($0) > 100000) print NR, length($0) }' "$F"   # 长行
    ```
 
-2. **Never `cat` or `grep` for content.** Get line numbers and counts
-   first (`grep -n … | cut -d: -f1`, `jq -r '.type' | sort | uniq -c`),
-   then small fields from specific lines (`sed -n Np | jq -c '{…}'` or
-   `| cut -c1-500`). Use the field-extraction commands established during
-   discovery for the source in front of you.
-3. **Narrow anything over 500 characters.** If a command returns more than
-   500 characters for one record, tighten the field or the slice.
-4. **Read-only.** Never modify, move, or delete a session file.
+2. **绝不要用 `cat` 或 `grep` 读取内容。** 先获取行号和计数（`grep -n … | cut -d: -f1`、`jq -r '.type' | sort | uniq -c`），再从指定行提取小字段（`sed -n Np | jq -c '{…}'` 或 `| cut -c1-500`）。使用发现阶段为当前源建立的字段提取命令。
+
+3. **任何超过 500 字符的内容都要收窄。** 如果一条记录的命令返回超过 500 个字符，收紧字段或切片。
+
+4. **只读。** 绝不修改、移动或删除会话文件。

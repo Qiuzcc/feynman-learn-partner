@@ -1,120 +1,58 @@
 ---
 name: diagnosing-superpowers
-description: Use when a superpowers session went wrong and your human partner wants to know why — repeated work, ignored plans, stumbles, poor results, a skill that didn't fire, "it took too long", "why is it so expensive", "what is it doing" — or wants to build a bug report for the superpowers maintainers, for the current session or a past one identified by id or path, on any harness.
+description: 当 superpowers 会话出错、用户想知道原因时使用，例如重复工作、忽略计划、失误、结果不佳、技能未触发、“耗时太长”“为什么这么贵”“它在做什么”，或用户希望为 superpowers 维护者构建 bug 报告；适用于任何运行框架，可诊断当前会话或由 id、路径指定的历史会话
 ---
 
-# Diagnosing Superpowers
+# 诊断 Superpowers
 
-## Overview
+## 概述
 
-Pin down with your human partner what went wrong in a session, read the
-transcripts on disk, and report what happened with evidence. You report;
-you do not diagnose superpowers. Whoever triages the bundle or the issue
-decides whether superpowers changes.
+与用户一起确定会话中哪里出了问题，阅读磁盘上的对话记录，并用证据报告发生了什么。你只报告，不诊断 superpowers。负责分诊报告包或 issue 的人决定是否修改 superpowers。
 
-**Core principle:** Every finding cites `path:line`. No citation, no
-finding. Every number comes from the transcript or from a command you ran,
-never from memory.
+**核心原则：每项发现都引用 `path:line`。没有引用，就没有发现。每个数字都来自对话记录或你运行的命令，绝不来自记忆。**
 
-## Workflow
+## 工作流
 
-Create a todo per step. Steps 5–7 run only on their stated condition.
+为每一步创建待办。第 5-7 步只在满足其条件时运行。
 
-1. **Problem intake.** Ask one question at a time until you can write a
-   statement naming the session(s), the turn range if known, what your
-   partner expected, what happened, and the observable they care about
-   (wall-clock, tokens, repeated actions, one specific action). "It took
-   too long" is a complaint, not a problem statement. Note whether the
-   goal is a superpowers bug report.
-2. **Locate.** Resolve each session to verified absolute filesystem paths using
-   `references/session-discovery.md`. Confirm a past session by quoting its
-   first prompt and timestamp, and list every candidate you rejected with the
-   reason, or "none". Enumerate subagent transcripts. Create
-   `~/.superpowers/diagnosing-superpowers/<session-id>/`, tell your
-   partner the path, and fill `templates/case.md` there, following its
-   provenance rules for environment and skill observations.
-3. **Triage.** Read the region around the reported problem yourself. Then
-   dispatch one analyst subagent per dimension in parallel, each given the
-   case file path, `prompts/analyst-common.md`, and one dimension file from
-   `prompts/`: `skill-timeline.md`,
-   `plan-adherence.md`, `repeated-work.md`, `stumbles.md`,
-   `quality-evidence.md`, `request-conflicts.md`, `cost-and-time.md`.
-   Split a dimension by turn range when the transcript is long. Discard
-   any returned finding without `path:line`.
-4. **Report.** Fill every section of `templates/report.md` in order, write
-   it to the workspace, show it, and give the path. Check what cited content
-   actually proves and preserve the supporting case; a symlink alias is not a
-   redundant copy.
-5. **GitHub issues** — when report §7 says possible or likely, or your
-   partner asks. Search open and closed issues for the symptoms per
-   `references/github-issues.md`. Show matches and suggest adding the
-   report to the closest. If none match, fill `templates/issue.md`, write
-   it to the workspace, show the exact text, and create the issue only
-   after approval. `gh` cannot attach files; if a bundle exists, give
-   your partner its path to attach in the browser.
-6. **Export** — only when your partner asks for a bundle; never build one
-   unprompted. If the intake goal was a bug report, say once that a
-   scrubbed bundle is available on request, then wait. Ask the redaction
-   level, stating what each includes: skeleton (no tool-result bodies),
-   evidence (bodies only for cited events), full. Build the bundle per
-   `templates/bundle-README.md`, dispatch `prompts/scrub.md`, then
-   `prompts/scrub-audit.md`, repeating both until the audit returns CLEAN.
-   Complete the bundle template's evidence check and reconciliation before
-   showing the final scrub log, file list, and privacy and evidence outcomes.
-   Archive (`zip -r` or `tar -czf`) only after approval. With the archive
-   path, state what it contains, point at the scrub log for replacements, and
-   say scrubbing can miss things: they must review every file before sharing.
-7. **Similar sessions** — when asked. Turn confirmed findings into a
-   signature, list candidates by mtime and size, find marker line numbers,
-   dispatch `prompts/similar-session.md` per candidate in parallel, and
-   append report §9.
+1. **问题受理。** 一次问一个问题，直到你能写出一份声明，指明会话、已知的回合范围、用户预期、实际发生的情况，以及他们关心的可观察指标（实际耗时、token、重复操作、某个具体操作）。“耗时太长”是抱怨，不是问题陈述。注明目标是否是 superpowers bug 报告。
+2. **定位。** 使用 `references/session-discovery.md`，将每个会话解析为经过验证的绝对文件系统路径。通过引用历史会话的第一条提示词和时间戳来确认它，并列出每个被拒绝的候选及原因，或写“无”。枚举子代理对话记录。创建 `~/.superpowers/diagnosing-superpowers/<session-id>/`，告知用户路径，并按环境和技能观察的来源规则，在那里填写 `templates/case.md`。
+3. **分诊。** 自己阅读报告问题周围的区域。然后并行派发每个维度一个分析子代理，向它们提供案例文件路径、`prompts/analyst-common.md`，以及 `prompts/` 中的一个维度文件：`skill-timeline.md`、`plan-adherence.md`、`repeated-work.md`、`stumbles.md`、`quality-evidence.md`、`request-conflicts.md`、`cost-and-time.md`。对话记录很长时，按回合范围拆分维度。丢弃任何没有 `path:line` 的返回发现。
+4. **报告。** 按顺序填写 `templates/report.md` 的每个部分，写入工作区，展示并提供路径。检查被引用内容实际能证明什么，并保留支持性案例；符号链接别名不是冗余副本。
+5. **GitHub issues**，当报告第 7 节说明可能或很可能涉及 superpowers，或用户要求时。按照 `references/github-issues.md` 搜索开放和已关闭 issue。展示匹配项，并建议把报告补充到最接近的 issue。如果没有匹配，填写 `templates/issue.md`，写入工作区，展示确切文本，仅在批准后创建 issue。`gh` 无法附加文件；如果存在报告包，把路径给用户，让其在浏览器中附加。
+6. **导出**，仅在用户要求报告包时进行，绝不主动构建。如果受理目标是 bug 报告，说明一次可应要求提供脱敏报告包，然后等待。询问脱敏级别，并说明各级包含什么：骨架（无工具结果正文）、证据（仅引用事件包含正文）、完整。按照 `templates/bundle-README.md` 构建报告包，派发 `prompts/scrub.md`，再派发 `prompts/scrub-audit.md`，重复两者直到审查返回 CLEAN。展示最终脱敏日志、文件列表以及隐私和证据结果之前，完成报告包模板中的证据检查和一致性核对。仅在批准后归档（`zip -r` 或 `tar -czf`）。提供归档路径时，说明其中包含什么，指出脱敏日志中的替换记录，并说明脱敏可能遗漏：他们必须在分享前审查每个文件。
+7. **相似会话**，当用户要求时。把已确认发现转化为特征签名，按修改时间和大小列出候选，找到标记行号，为每个候选并行派发 `prompts/similar-session.md`，并追加报告第 9 节。
 
-## Quick reference
+## 快速参考
 
-All seven analysts always run. This table says which region to read
-yourself in step 3 and which findings to lead with in the verdict.
+七个分析维度始终全部运行。此表说明第 3 步中你应自己阅读哪个区域，以及结论中应首先报告哪些发现。
 
-| Complaint | Read first, lead with |
+| 抱怨 | 先阅读、先报告 |
 |---|---|
-| "It took too long" | cost-and-time, stumbles |
-| "Why did it do this extra work?" | repeated-work, plan-adherence |
-| "Why is it so expensive?" | cost-and-time |
-| "What the hell is it doing?" (still running) | skill-timeline; note in-progress in coverage |
-| "It ignored the plan" | plan-adherence, compaction lines first |
-| "Skill X never fired" | skill-timeline |
+| “耗时太长” | cost-and-time、stumbles |
+| “为什么做了这些额外工作？” | repeated-work、plan-adherence |
+| “为什么这么贵？” | cost-and-time |
+| “它到底在干什么？”（仍在运行） | skill-timeline；在覆盖范围中注明仍在进行 |
+| “它忽略了计划” | plan-adherence，先看压缩行 |
+| “技能 X 从未触发” | skill-timeline |
 
-## Hard rules
+## 硬性规则
 
-- **Context safety.** One transcript line can be a megabyte. Follow
-  `references/context-safety.md` on every session file, every time.
-- **Read-only.** Never modify, move, or delete a session file.
-- **Exact paths to subagents.** A subagent's "current session" is its
-  own. Pass absolute paths and ids.
-- **Human prompts only.** Hook output, system reminders, and tool results
-  are not your partner's words. In a subagent transcript, "user" is the
-  parent agent.
-- **No superpowers diagnosis.** Report §7 states involvement and stops.
-  Never name a defect in a skill or propose a change. Your partner
-  pressing for a fix does not waive this; point at the issue step and
-  mention that a bundle is available on request. No advice to your
-  partner either.
-- **Approval gates.** No archive before your partner has seen the scrub
-  log and file list. No issue or comment before they approve the exact
-  text, and none with a placeholder summary.
-- **Intake before analysis.** Nothing in steps 2–7 starts until your
-  partner has answered. If they are away, write the questions and stop.
-  A statement you reconstructed for them is not an answer. An
-  already-scoped request — one specific event, what is running now, or
-  the analysis to run — is itself the statement: answer it, then ask.
-  A whole-session "why" is a complaint.
+- **上下文安全。** 一行对话记录可能达到一兆字节。每次处理会话文件时都遵循 `references/context-safety.md`。
+- **只读。** 绝不修改、移动或删除会话文件。
+- **向子代理提供精确路径。** 子代理的“当前会话”是它自己的。传入绝对路径和 id。
+- **只把人类提示词当作用户的话。** 钩子输出、系统提醒和工具结果都不是用户的话。在子代理对话记录中，“user”是父代理。
+- **不诊断 superpowers。** 报告第 7 节说明关联情况后停止。绝不指出技能缺陷或提出修改建议。用户施压要求修复也不会豁免；指向 issue 步骤，并说明可应要求提供报告包。也不要给用户建议。
+- **批准门槛。** 用户看到脱敏日志和文件列表之前不得归档。批准确切文本之前不得创建 issue 或评论，也不得使用带占位符摘要的文本。
+- **先受理，后分析。** 用户回答之前，第 2-7 步都不得开始。如果用户不在，写下问题并停止。你替他们重建的声明不是回答。已经明确范围的请求，即一个具体事件、当前正在运行什么，或要执行的分析，本身就是一个声明：回答它，然后再问。针对整个会话的“为什么”是抱怨。
 
-## Red Flags
+## 危险信号
 
-| Thought | Reality |
+| 想法 | 现实 |
 |---------|---------|
-| "The problem is obvious, skip intake" | The problem statement scopes everything. Ask. |
-| "They're away, so I'll reconstruct the statement" | You cannot reconstruct what they wanted. Write the questions and stop. |
-| "I'll sweep everything now and ask at the end" | An unscoped sweep spends their budget on the wrong question. Ask first. |
-| "They want a bug report, so I'll build the bundle now" | The bundle is their session data, packaged. Build it only when they ask for it. |
-| "Small, targeted edit, no restructuring needed" | Not your call, however small. Report the evidence; the triager decides. |
-| "The price per token is well known" | Numbers you did not compute from the transcript are invented. Cite or drop. |
+| “问题很明显，跳过受理” | 问题陈述决定全部范围。询问。 |
+| “用户不在，我来重建声明” | 你无法重建他们想要什么。写下问题并停止。 |
+| “我先全面扫描，最后再问” | 无范围扫描会把预算花在错误问题上。先问。 |
+| “他们想要 bug 报告，所以我现在构建报告包” | 报告包是他们会话数据的打包。只有他们要求时才构建。 |
+| “小幅定向编辑，不需要重构” | 无论多小，都不是你决定的。报告证据，由分诊者决定。 |
+| “每 token 价格众所周知” | 不是从对话记录计算出的数字就是编造的。引用或删除。 |

@@ -1,31 +1,13 @@
-# Discover the session history
+# 发现会话历史
 
-Resolve the session your human partner named using the tools and information
-available in this environment. Your knowledge can suggest where to look; verify
-the result against the actual history.
+使用此环境中可用的工具和信息，定位用户命名的会话。你的知识可以提示去哪里找，但必须对照实际历史验证结果。
 
-Use the harness's exposed session tools, configured storage, local help,
-documentation, or bounded filesystem inspection. Measure files before reading
-their content and follow context-safety.md. Inspect archives or indexes when the
-environment points to them. A supplied usable path does not need another search.
+使用运行框架暴露的会话工具、已配置的存储、本地帮助、文档，或有界的文件系统检查。读取内容之前先测量文件，并遵循 context-safety.md。当环境指向归档或索引时，检查它们。如果提供了可用路径，无需再次搜索。
 
-Confirm identity using the available session id, working directory, timestamps,
-and matching conversation content. Recency alone is not confirmation. Distinguish
-the requested session from its children and unrelated candidates. Ask for a
-missing identifying fact when the available evidence cannot distinguish them.
+使用可用的会话 id、工作目录、时间戳和匹配的对话内容确认身份。仅凭最近时间不能确认。区分请求的会话与其子会话及无关候选。当现有证据无法区分时，询问缺失的身份信息。
 
-For each filesystem source, obtain its full absolute path from the environment,
-with home-directory shorthand and variables expanded. Use that same path in the
-case record and in the discovery answer you give your human partner.
+对每个文件系统来源，从环境获取完整绝对路径，并展开主目录简写和变量。在案例记录和给用户的发现回答中使用同一路径。
 
-Establish the record meanings needed for the requested investigation from
-observed records or documentation. Distinguish human messages from injected
-messages, tool results, and a parent agent's dispatch. Match tool calls to their
-results. Establish usage-counter semantics before calculating totals. Do not
-infer a format from another harness or turn a missing field into a zero.
+根据观察到的记录或文档，建立调查所需的记录含义。区分人类消息与注入消息、工具结果和父代理派发。将工具调用与其结果匹配。计算总数之前先建立使用计数器的语义。不要从其他运行框架推断格式，也不要把缺失字段当作零。
 
-Record the exact sources, relevant field meanings, supporting record locations,
-associated sessions, rejected plausible candidates, and unresolved information
-in the case file. Subsequent readers use that record rather than repeating
-discovery. If history is missing, inaccessible, or ambiguous, state the specific
-limitation and ask for the missing path, export, or identifying detail.
+在案例文件中记录确切来源、相关字段含义、支持性记录位置、关联会话、被拒绝的合理候选和未解决信息。后续读者使用该记录，而不是重复发现。如果历史缺失、无法访问或含糊，说明具体限制，并请求缺失路径、导出或身份细节。
