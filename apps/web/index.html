@@ -9,14 +9,34 @@
       content="本地优先的 Mastra 个人助理：对话、知识库与知识文档生成。"
     />
     <script>
-      // 首帧前定主题，避免暗色用户先看到浅色再闪成暗色（主 chunk 较大，闪烁会被放大）。
-      // key 必须与 src/components/theme/theme-provider.tsx 的 THEME_STORAGE_KEY 一致。
-      var t = localStorage.getItem('mastra-demo.theme') || 'system'
+      // 首帧前定主题与字号，避免刷新时先显示默认值再跳变。
+      // key 必须与 theme-provider.tsx / font-size-provider.tsx 中的常量一致。
+      var t = 'system'
+      try {
+        t = localStorage.getItem('mastra-demo.theme') || 'system'
+      } catch (error) {
+        // 存储不可用时保留默认主题。
+      }
       var dark =
         t === 'dark' ||
         (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
       document.documentElement.classList.toggle('dark', dark)
       document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+
+      var fontSize = 'standard'
+      try {
+        var storedFontSize = localStorage.getItem('mastra-demo.font-size')
+        if (
+          storedFontSize === 'small' ||
+          storedFontSize === 'standard' ||
+          storedFontSize === 'large'
+        ) {
+          fontSize = storedFontSize
+        }
+      } catch (error) {
+        // 存储不可用时保留标准字号。
+      }
+      document.documentElement.dataset.fontSize = fontSize
     </script>
   </head>
   <body>

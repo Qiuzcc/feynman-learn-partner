@@ -1,5 +1,6 @@
 import { RouterProvider } from '@tanstack/react-router'
 
+import { FontSizeProvider } from '@/components/appearance/font-size-provider'
 import { ThemeProvider } from '@/components/theme/theme-provider'
 
 import { router } from './router'
@@ -8,7 +9,9 @@ import { router } from './router'
 export function App() {
   return (
     <ThemeProvider>
-      <RouterProvider router={router} />
+      <FontSizeProvider>
+        <RouterProvider router={router} />
+      </FontSizeProvider>
     </ThemeProvider>
   )
 }
