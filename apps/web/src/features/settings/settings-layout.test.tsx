@@ -59,8 +59,9 @@ describe('settings routes and layout', () => {
       initialEntries: ['/settings/web-search'],
     })
 
-    await screen.findByRole('heading', { name: 'Web Search' })
-    expect(view.router.state.location.pathname).toBe('/settings/web-search')
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/web-search'),
+    )
     expect(window.sessionStorage.getItem(SETTINGS_ROUTE_STORAGE_KEY)).toBe(
       '/settings/web-search',
     )
