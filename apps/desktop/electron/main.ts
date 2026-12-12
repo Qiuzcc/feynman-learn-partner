@@ -17,7 +17,7 @@ import {
 } from './app-protocol'
 import { installNavigationGuards } from './navigation'
 import { pickPort } from './port'
-import { buildAgentEnv, ensureDataDirs, loadSettings } from './settings'
+import { buildAgentEnv, ensureDataDirs } from './settings'
 
 const PREFERRED_PORT = 14111
 const PORT_SPAN = 100
@@ -31,7 +31,6 @@ const isDev = DEV_RENDERER_URL !== undefined && DEV_RENDERER_URL !== ''
 let mainWindow: BrowserWindow | null = null
 let agent: AgentChild | null = null
 let mastraUrl = DEV_MASTRA_URL
-let configPath = ''
 let quitting = false
 
 function logPath(): string {
@@ -45,28 +44,10 @@ function resolveResourceRoots(): { web: string; agent: string } {
   return { web: join(base, 'web'), agent: join(base, 'agent') }
 }
 
-async function promptForMissingKey(): Promise<boolean> {
-  const { response } = await dialog.showMessageBox({
-    type: 'warning',
-    message: '需要配置模型 API Key',
-    detail: `配置文件：${configPath}\n填写 openaiApiKey 后，通过菜单「重启 Agent 服务」生效。`,
-    buttons: ['打开配置文件', '退出'],
-    defaultId: 0,
-    cancelId: 1,
-  })
-  if (response === 1) return false
-  await shell.openPath(configPath)
-  return true
-}
-
 async function startAgentProcess(): Promise<boolean> {
   const userDataDir = app.getPath('userData')
 
   ensureDataDirs(userDataDir)
-  const settings = loadSettings(configPath)
-  if (settings.openaiApiKey.trim() === '') {
-    return await promptForMissingKey()
-  }
 
   const port = await pickPort(PREFERRED_PORT, PORT_SPAN)
   mastraUrl = `http://127.0.0.1:${port}`
@@ -77,11 +58,9 @@ async function startAgentProcess(): Promise<boolean> {
     entry: join(roots.agent, 'server', 'index.mjs'),
     cwd: roots.agent,
     env: buildAgentEnv({
-      settings,
       port,
       userDataDir,
       corsOrigins: APP_ORIGIN,
-      env: process.env,
     }),
     logPath: logPath(),
   })
@@ -138,10 +117,6 @@ function buildMenu(): void {
       label: 'Agent',
       submenu: [
         {
-          label: '打开配置文件',
-          click: () => void shell.openPath(configPath),
-        },
-        {
           label: '打开数据目录',
           click: () => void shell.openPath(app.getPath('userData')),
         },
@@ -183,8 +158,6 @@ function createWindow(allowedOrigins: string[]): void {
 async function start(): Promise<void> {
   await registerAppScheme()
   await app.whenReady()
-
-  configPath = join(app.getPath('userData'), 'settings.json')
 
   let allowedOrigins: string[]
 

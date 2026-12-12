@@ -1,9 +1,11 @@
-import type { MastraModelConfig } from '@mastra/core/llm'
+import type { AgentConfig } from '@mastra/core/agent'
+import type { MemoryConfigInternal } from '@mastra/core/memory'
 import type { LibSQLStore } from '@mastra/libsql'
 import { Memory } from '@mastra/memory'
 
-/** 未观测消息 token 超过该值时触发观测（128k） */
-export const OBSERVATION_MESSAGE_TOKENS = 128_000
+import { OBSERVATION_MESSAGE_TOKENS } from './model-registry'
+
+export { OBSERVATION_MESSAGE_TOKENS } from './model-registry'
 
 export const USER_PROFILE_TEMPLATE = `# User Profile
 
@@ -12,11 +14,51 @@ export const USER_PROFILE_TEMPLATE = `# User Profile
 - Goals:
 `
 
+type ObservationalMemoryObject = Exclude<
+  MemoryConfigInternal['observationalMemory'],
+  boolean | undefined
+>
+
+type RuntimeMemoryConfig = Omit<MemoryConfigInternal, 'observationalMemory'> & {
+  observationalMemory?:
+    | boolean
+    | (ObservationalMemoryObject & {
+        messageTokens?: number
+      })
+}
+
+class AgentMemory extends Memory {
+  override getMergedThreadConfig(
+    config?: RuntimeMemoryConfig,
+  ): MemoryConfigInternal {
+    const observationalMemory = config?.observationalMemory
+    if (
+      !observationalMemory ||
+      typeof observationalMemory === 'boolean' ||
+      observationalMemory.messageTokens === undefined
+    ) {
+      return super.getMergedThreadConfig(config)
+    }
+
+    const { messageTokens, ...rest } = observationalMemory
+    return super.getMergedThreadConfig({
+      ...config,
+      observationalMemory: {
+        ...rest,
+        observation: {
+          ...observationalMemory.observation,
+          messageTokens,
+        },
+      },
+    })
+  }
+}
+
 export function createAgentMemory(
   storage: LibSQLStore,
-  model: MastraModelConfig,
+  model: AgentConfig['model'],
 ): Memory {
-  return new Memory({
+  return new AgentMemory({
     storage,
     vector: false,
     options: {

@@ -5,21 +5,40 @@ import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import type { StorageThreadType } from '@mastra/core/memory'
 
 import {
+  ConversationConfigurationError,
   ConversationNotFoundError,
   ConversationService,
   ConversationValidationError,
   type ConversationMemory,
 } from './conversation-service'
+import type { ConversationRuntimeConfig } from './settings-types'
 
 const RESOURCE_ID = 'resource-a'
 const OTHER_RESOURCE_ID = 'resource-b'
+const RUNTIME_CONFIG: ConversationRuntimeConfig = {
+  modelEntryId: 'model-a',
+  connectionId: 'connection-a',
+  providerId: 'openai',
+  providerName: 'OpenAI',
+  baseUrl: 'https://api.openai.com/v1',
+  modelId: 'gpt-4o-mini',
+  reasoningLevel: 'standard',
+  contextUsageLimit: 200_000,
+}
+const SETTINGS = {
+  getConversationRuntimeConfig: async () => RUNTIME_CONFIG,
+}
 
 function thread(overrides: Partial<StorageThreadType> = {}): StorageThreadType {
   return {
     id: 'thread-a',
     resourceId: RESOURCE_ID,
     title: '新会话',
-    metadata: { titleSource: 'auto', preserved: true },
+    metadata: {
+      titleSource: 'auto',
+      preserved: true,
+      runtimeConfig: RUNTIME_CONFIG,
+    },
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
@@ -146,9 +165,9 @@ class FakeConversationMemory implements ConversationMemory {
 }
 
 describe('ConversationService', () => {
-  it('creates a server-generated conversation with an automatic title source', async () => {
+  it('creates a server-generated conversation with an automatic title source and runtime snapshot', async () => {
     const memory = new FakeConversationMemory()
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     const created = await service.create(RESOURCE_ID)
 
@@ -163,7 +182,54 @@ describe('ConversationService', () => {
     )
     expect(memory.threads.get(created.id)?.metadata).toEqual({
       titleSource: 'auto',
+      runtimeConfig: RUNTIME_CONFIG,
     })
+    expect(JSON.stringify(memory.threads.get(created.id)?.metadata)).not.toMatch(
+      /api[Kk]ey|sk-/,
+    )
+  })
+
+  it('preserves an omitted reasoning level in a custom model snapshot', async () => {
+    const memory = new FakeConversationMemory()
+    const runtimeConfig: ConversationRuntimeConfig = {
+      modelEntryId: 'custom-model',
+      connectionId: 'custom-connection',
+      providerId: 'custom',
+      providerName: 'Custom',
+      baseUrl: 'https://example.com/v1',
+      modelId: 'custom-model',
+      contextUsageLimit: null,
+    }
+    const service = new ConversationService(memory, {
+      getConversationRuntimeConfig: async () => runtimeConfig,
+    })
+
+    const created = await service.create(RESOURCE_ID)
+
+    expect(memory.threads.get(created.id)?.metadata).toEqual({
+      titleSource: 'auto',
+      runtimeConfig,
+    })
+    expect(
+      (memory.threads.get(created.id)?.metadata?.runtimeConfig as
+        | ConversationRuntimeConfig
+        | undefined)?.reasoningLevel,
+    ).toBeUndefined()
+  })
+
+  it('rejects creation without a default model before writing a thread', async () => {
+    const memory = new FakeConversationMemory()
+    const service = new ConversationService(memory, {
+      getConversationRuntimeConfig: async () => {
+        throw new ConversationConfigurationError()
+      },
+    })
+
+    await expect(service.create(RESOURCE_ID)).rejects.toMatchObject({
+      name: 'ConversationConfigurationError',
+      status: 409,
+    })
+    expect(memory.threads.size).toBe(0)
   })
 
   it('lists only the resource conversations from newest update to oldest', async () => {
@@ -172,7 +238,7 @@ describe('ConversationService', () => {
       thread({ id: 'newer', updatedAt: new Date('2026-01-05T00:00:00.000Z') }),
       thread({ id: 'other', resourceId: OTHER_RESOURCE_ID }),
     ])
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     await expect(service.list(RESOURCE_ID)).resolves.toEqual([
       expect.objectContaining({ id: 'newer' }),
@@ -203,7 +269,7 @@ describe('ConversationService', () => {
     ],
   ])('hides another resource thread from %s', async (_name, operation) => {
     const memory = new FakeConversationMemory([thread()])
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     await expect(operation(service)).rejects.toBeInstanceOf(
       ConversationNotFoundError,
@@ -213,7 +279,10 @@ describe('ConversationService', () => {
   })
 
   it('hides a missing thread', async () => {
-    const service = new ConversationService(new FakeConversationMemory())
+    const service = new ConversationService(
+      new FakeConversationMemory(),
+      SETTINGS,
+    )
 
     await expect(service.get(RESOURCE_ID, 'missing')).rejects.toBeInstanceOf(
       ConversationNotFoundError,
@@ -222,7 +291,7 @@ describe('ConversationService', () => {
 
   it('pages history from newest to oldest and returns the oldest cursor', async () => {
     const memory = seeded()
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     const page = await service.messages(RESOURCE_ID, 'thread-a', { limit: 2 })
 
@@ -235,7 +304,7 @@ describe('ConversationService', () => {
 
   it('loads older pages with an exclusive end cursor', async () => {
     const memory = seeded()
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     const page = await service.messages(RESOURCE_ID, 'thread-a', {
       limit: 2,
@@ -248,7 +317,7 @@ describe('ConversationService', () => {
 
   it('omits the date filter on the first page', async () => {
     const memory = seeded()
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     await service.messages(RESOURCE_ID, 'thread-a')
 
@@ -263,7 +332,7 @@ describe('ConversationService', () => {
 
   it('renames with trimmed Unicode text and preserves metadata', async () => {
     const memory = new FakeConversationMemory([thread()])
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     const renamed = await service.rename(
       RESOURCE_ID,
@@ -275,6 +344,7 @@ describe('ConversationService', () => {
     expect(memory.threads.get('thread-a')?.metadata).toEqual({
       titleSource: 'manual',
       preserved: true,
+      runtimeConfig: RUNTIME_CONFIG,
     })
   })
 
@@ -284,6 +354,7 @@ describe('ConversationService', () => {
   ])('rejects a %s', async (_name, title) => {
     const service = new ConversationService(
       new FakeConversationMemory([thread()]),
+      SETTINGS,
     )
 
     await expect(
@@ -294,6 +365,7 @@ describe('ConversationService', () => {
   it('accepts a title of exactly 80 Unicode code points', async () => {
     const service = new ConversationService(
       new FakeConversationMemory([thread()]),
+      SETTINGS,
     )
 
     await expect(
@@ -303,7 +375,7 @@ describe('ConversationService', () => {
 
   it('derives an automatic title from the first 30 Unicode code points', async () => {
     const memory = new FakeConversationMemory([thread()])
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     const titled = await service.ensureAutoTitle(
       RESOURCE_ID,
@@ -315,6 +387,7 @@ describe('ConversationService', () => {
     expect(memory.threads.get('thread-a')?.metadata).toEqual({
       titleSource: 'auto',
       preserved: true,
+      runtimeConfig: RUNTIME_CONFIG,
     })
   })
 
@@ -325,7 +398,7 @@ describe('ConversationService', () => {
     const initial =
       input === null ? thread({ title: 'Existing automatic title' }) : thread()
     const memory = new FakeConversationMemory([initial])
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     const result = await service.ensureAutoTitle(
       RESOURCE_ID,
@@ -340,7 +413,7 @@ describe('ConversationService', () => {
     const memory = new FakeConversationMemory([
       thread({ title: 'Manual title', metadata: { titleSource: 'manual' } }),
     ])
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     const result = await service.ensureAutoTitle(
       RESOURCE_ID,
@@ -357,7 +430,7 @@ describe('ConversationService', () => {
   it('deletes an owned conversation and its messages', async () => {
     const memory = new FakeConversationMemory([thread()])
     memory.messages.set('thread-a', [])
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     await service.delete(RESOURCE_ID, 'thread-a')
 
@@ -433,7 +506,7 @@ describe('ConversationService', () => {
         },
       },
     ])
-    const service = new ConversationService(memory)
+    const service = new ConversationService(memory, SETTINGS)
 
     const page = await service.messages(RESOURCE_ID, 'thread-a')
 

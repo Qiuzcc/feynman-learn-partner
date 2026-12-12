@@ -62,6 +62,70 @@ getters, constants, and trivial forwarding earn tests only when they
 validate, normalize, default, derive, enforce, or cause side effects —
 otherwise assert the first consumer-visible result that depends on them.
 
+### Assertions That Cannot Fail
+
+**No self-restating assertions.** If the expected value is a literal written in
+the test — or a constant copied out of the module under test — no production
+change can make the assertion fail. It passes because the test says the same
+thing twice:
+
+```typescript
+// ❌ Expected and actual are the same literal
+const config: ConversationRuntimeConfig = { modelEntryId: 'x' /* no level */ };
+expect(config.reasoningLevel).toBeUndefined();
+
+// ✅ The observed result of code that reads the value
+expect(buildRequestOptions(config).thinking).toBeUndefined();
+```
+
+Asserting a constant's own value (`expect(DEFAULT_LIMIT).toBe(200_000)`) is the
+same tautology wearing a declaration. Lock the decision through the behavior
+that depends on it — the default a consumer receives when nothing is set.
+
+### Contract Changes Belong to the Type Checker
+
+A type change is not verified by a runtime assertion; it is a compile-time
+contract. The RED is the checker rejecting a value that must never compile, and
+the pin is the directive that keeps rejecting it:
+
+```typescript
+const custom: ConversationRuntimeConfig = { /* custom model: no level */ };
+
+// @ts-expect-error Custom models carry no reasoning level, and a provider
+// model must name a valid one — widening ReasoningLevel must break this line.
+const invalid: ConversationRuntimeConfig = { ...custom, reasoningLevel: 'invalid' };
+```
+
+- Delete any `expect()` beside it. `expect(invalid).toBeDefined()` restates the
+  literal; the file's entire value lives in the typecheck.
+- An unused `@ts-expect-error` is an error only where the typecheck actually
+  covers the file. Confirm the test file is inside the tsconfig `include`, and
+  run the repo's `typecheck` — a runner that strips types proves nothing here.
+- A type-only module earns no test file. Constants and pure functions that sit
+  beside the types are the real behaviors; test them where they live.
+
+### Data Tables: Schema Before Test
+
+Presets, catalogs, and lookup tables carry invariants — URLs are https, lists
+are non-empty, values stay inside their enum. A test that loops the table and
+re-asserts those rules is a second copy of them: it drifts from the schema the
+app should be enforcing on load anyway.
+
+```typescript
+// ❌ Validation re-implemented in the suite; the app still trusts the data
+for (const p of PROVIDER_PRESETS) expect(p.baseUrl).toMatch(/^https:/);
+
+// ✅ Enforced where the data is defined; the type is derived from it
+export const PROVIDER_PRESETS: ProviderPreset[] = PresetSchema.array().parse([
+  /* ... */
+]);
+export type ProviderPreset = z.infer<typeof PresetSchema>;
+```
+
+Comparing a table against a hand-copied version of itself is the worst case:
+display order is a decision, changing it is not a bug — the test fires on every
+intentional edit and sleeps through every real break.
+
 ### Gate Function
 
 ```
@@ -72,10 +136,14 @@ BEFORE writing the test body:
   "The source text changed"  → run the artifact and assert its effects
   Only intentional decisions → change detector; test the behavior
                                that depends on the decision
+  "Only the type changed"    → type checker; pin the misuse, delete any expect()
+  "Only the data table moved" → schema at the definition, not a test
 
   Confirm the expected value is derived without the code under test.
-  IF it reuses the code's logic or helpers:
-    Replace it with a literal or hand-checked fixture
+  IF it reuses the code's logic or helpers, OR it is a literal you just wrote
+  in the test, OR it is copied from a constant in the module:
+    Replace it with a hand-checked fixture, or assert the consumer-visible
+    result that depends on the value
 ```
 
 ## Principle 2: Exercise the Real Thing
@@ -174,6 +242,11 @@ test as tautological.
 |-------------|-----|
 | Write any test | Name the break it catches — a bug, not a decision |
 | Build an expected value | Derive it by hand; never with the code under test |
+| Expected value is a literal you just wrote | Assert the consumer-visible result instead |
+| Verify a type change | Run the typecheck; pin the misuse with `@ts-expect-error` + reason |
+| Validate a data table | Runtime schema where the data is defined; derive the type |
+| About to copy a suite for a copied module | Collapse the duplication instead |
+| Name a test file | Name it after the one module it tests |
 | Test a script or document | Run it / pressure-test its consumer; never grep its text |
 | Reach for a dependency test | Test your boundary contract, not their documented mechanics |
 | Want to assert on a mocked element | Test the real component, or unmock it |
@@ -196,3 +269,8 @@ test as tautological.
 - A method is called only from test files
 - Mock setup is more than half the test, or you can't explain why the mock is needed
 - Mocking "just to be safe"
+- The expected value is the literal declared on the line above
+- A `.test.ts` whose only real content is `expectTypeOf` / `@ts-expect-error`
+- A schema's rules re-implemented as a loop over the data table
+- The same suite exists twice, for two copies of the same module
+- A `describe` block testing a module the file is not named after

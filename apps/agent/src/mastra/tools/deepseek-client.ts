@@ -88,7 +88,8 @@ export type DeepSeekSearchResult = {
 }
 
 export type DeepSeekClientOptions = {
-  apiKey?: string
+  /** Server-only key. Runtime configuration must come from the settings store. */
+  apiKey: string
   fetchImpl?: typeof fetch
   retryDelayMs?: number
   timeoutMs?: number
@@ -108,8 +109,8 @@ function delay(milliseconds: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, milliseconds))
 }
 
-export function createDeepSeekClient(options: DeepSeekClientOptions = {}) {
-  const apiKey = options.apiKey ?? process.env.DEEPSEEK_API_KEY ?? ''
+export function createDeepSeekClient(options: DeepSeekClientOptions) {
+  const apiKey = options.apiKey
   const fetchImpl = options.fetchImpl ?? fetch
   const retryDelayMs = options.retryDelayMs ?? 250
   const timeoutMs = options.timeoutMs ?? DEEPSEEK_REQUEST_TIMEOUT_MS
@@ -120,7 +121,7 @@ export function createDeepSeekClient(options: DeepSeekClientOptions = {}) {
     responseSchema: z.ZodType<T>,
   ): Promise<T> {
     if (!apiKey) {
-      throw new Error('DEEPSEEK_API_KEY is not configured')
+      throw new Error('Web search API key is not configured')
     }
 
     for (let attempt = 0; attempt <= DEEPSEEK_MAX_RETRIES; attempt += 1) {

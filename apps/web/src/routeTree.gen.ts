@@ -11,10 +11,14 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
+import { Route as SettingsRouteRouteImport } from './routes/settings/route'
 import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
 import { Route as KnowledgeIndexRouteImport } from './routes/knowledge/index'
 import { Route as KnowledgeDocumentIdRouteImport } from './routes/knowledge/$documentId'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as SettingsConversationRouteImport } from './routes/settings/conversation'
+import { Route as SettingsModelsRouteImport } from './routes/settings/models'
+import { Route as SettingsWebSearchRouteImport } from './routes/settings/web-search'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -24,6 +28,11 @@ const IndexRoute = IndexRouteImport.update({
 const SplatRoute = SplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRouteRoute = SettingsRouteRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChatThreadIdRoute = ChatThreadIdRouteImport.update({
@@ -42,16 +51,35 @@ const KnowledgeDocumentIdRoute = KnowledgeDocumentIdRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
-  id: '/settings/',
-  path: '/settings/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
+const SettingsConversationRoute = SettingsConversationRouteImport.update({
+  id: '/conversation',
+  path: '/conversation',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
+const SettingsModelsRoute = SettingsModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
+const SettingsWebSearchRoute = SettingsWebSearchRouteImport.update({
+  id: '/web-search',
+  path: '/web-search',
+  getParentRoute: () => SettingsRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/settings/conversation': typeof SettingsConversationRoute
+  '/settings/models': typeof SettingsModelsRoute
+  '/settings/web-search': typeof SettingsWebSearchRoute
   '/knowledge/': typeof KnowledgeIndexRoute
   '/settings/': typeof SettingsIndexRoute
 }
@@ -60,15 +88,22 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/settings/conversation': typeof SettingsConversationRoute
+  '/settings/models': typeof SettingsModelsRoute
+  '/settings/web-search': typeof SettingsWebSearchRoute
   '/knowledge': typeof KnowledgeIndexRoute
   '/settings': typeof SettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/settings/conversation': typeof SettingsConversationRoute
+  '/settings/models': typeof SettingsModelsRoute
+  '/settings/web-search': typeof SettingsWebSearchRoute
   '/knowledge/': typeof KnowledgeIndexRoute
   '/settings/': typeof SettingsIndexRoute
 }
@@ -76,9 +111,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/settings'
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/settings/conversation'
+    | '/settings/models'
+    | '/settings/web-search'
     | '/knowledge/'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
@@ -87,25 +126,32 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/settings/conversation'
+    | '/settings/models'
+    | '/settings/web-search'
     | '/knowledge'
     | '/settings'
   id:
     | '__root__'
     | '/'
+    | '/settings'
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/settings/conversation'
+    | '/settings/models'
+    | '/settings/web-search'
     | '/knowledge/'
     | '/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SettingsRouteRoute: typeof SettingsRouteRouteWithChildren
   SplatRoute: typeof SplatRoute
   ChatThreadIdRoute: typeof ChatThreadIdRoute
   KnowledgeDocumentIdRoute: typeof KnowledgeDocumentIdRoute
   KnowledgeIndexRoute: typeof KnowledgeIndexRoute
-  SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -122,6 +168,13 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chat/$threadId': {
@@ -147,21 +200,60 @@ declare module '@tanstack/react-router' {
     }
     '/settings/': {
       id: '/settings/'
-      path: '/settings'
+      path: '/'
       fullPath: '/settings/'
       preLoaderRoute: typeof SettingsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/settings/conversation': {
+      id: '/settings/conversation'
+      path: '/conversation'
+      fullPath: '/settings/conversation'
+      preLoaderRoute: typeof SettingsConversationRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/settings/models': {
+      id: '/settings/models'
+      path: '/models'
+      fullPath: '/settings/models'
+      preLoaderRoute: typeof SettingsModelsRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/settings/web-search': {
+      id: '/settings/web-search'
+      path: '/web-search'
+      fullPath: '/settings/web-search'
+      preLoaderRoute: typeof SettingsWebSearchRouteImport
+      parentRoute: typeof SettingsRouteRoute
     }
   }
 }
 
+interface SettingsRouteRouteChildren {
+  SettingsConversationRoute: typeof SettingsConversationRoute
+  SettingsModelsRoute: typeof SettingsModelsRoute
+  SettingsWebSearchRoute: typeof SettingsWebSearchRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
+}
+
+const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
+  SettingsConversationRoute: SettingsConversationRoute,
+  SettingsModelsRoute: SettingsModelsRoute,
+  SettingsWebSearchRoute: SettingsWebSearchRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
+}
+
+const SettingsRouteRouteWithChildren = SettingsRouteRoute._addFileChildren(
+  SettingsRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SettingsRouteRoute: SettingsRouteRouteWithChildren,
   SplatRoute: SplatRoute,
   ChatThreadIdRoute: ChatThreadIdRoute,
   KnowledgeDocumentIdRoute: KnowledgeDocumentIdRoute,
   KnowledgeIndexRoute: KnowledgeIndexRoute,
-  SettingsIndexRoute: SettingsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

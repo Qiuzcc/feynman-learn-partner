@@ -10,14 +10,12 @@ let storage: { close(): Promise<void> }
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'mastra-index-'))
   process.env.MASTRA_STORAGE_URL = `file:${join(directory, 'mastra.db')}`
-  process.env.MODEL_ID = 'gpt-4o-mini'
 })
 
 afterAll(async () => {
   await storage?.close()
   await rm(directory, { recursive: true, force: true })
   delete process.env.MASTRA_STORAGE_URL
-  delete process.env.MODEL_ID
 })
 
 describe('Mastra singleton', () => {
@@ -48,12 +46,50 @@ describe('Mastra singleton', () => {
         '/knowledge-docs/:documentId',
         '/knowledge-docs/:documentId/visit',
         '/knowledge-docs/:documentId/favorite',
+        '/settings',
+        '/settings/models',
+        '/settings/models/:id',
+        '/settings/web-search',
+        '/settings/conversation-defaults',
       ]),
     )
     expect(paths).not.toContain('/knowledge-docs/runs/:runId/reveal')
     const cors = server?.cors
     if (!cors) throw new Error('Expected CORS configuration')
     expect(cors.origin).toEqual(['http://localhost:3000'])
+  })
+
+  it('does not fall back to an environment model without runtime context', async () => {
+    const module = await import('./index')
+
+    await expect(module.personalAssistant.getModel()).rejects.toThrow(
+      /runtime config/i,
+    )
+  })
+
+  it('returns 409 when creating a conversation without a default model', async () => {
+    const module = await import('./index')
+    const server = module.mastra.getServer()
+    const route = server?.apiRoutes?.find(
+      route => route.path === '/conversations' && route.method === 'POST',
+    )
+    if (!route || !('handler' in route)) {
+      throw new Error('Expected the conversation POST handler')
+    }
+    const { Hono } = await import('hono')
+    const app = new Hono()
+    app.on(['POST'], route.path, route.handler)
+
+    const response = await app.request('/conversations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resourceId: 'resource-a' }),
+    })
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({
+      error: '请先在设置页配置默认模型',
+    })
   })
 
   it('exports the knowledge document repository', async () => {

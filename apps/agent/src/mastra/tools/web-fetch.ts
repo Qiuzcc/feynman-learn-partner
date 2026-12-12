@@ -18,19 +18,34 @@ export function truncateMarkdown(
   }
 }
 
-export const webFetchTool = createTool({
-  id: 'web-fetch',
-  description:
-    'Read one HTTP(S) page with DeepSeek and return its title and Markdown content.',
-  inputSchema: webFetchInputSchema,
-  outputSchema: z.object({
-    title: z.string(),
-    content: z.string(),
-    truncated: z.boolean(),
-    originalLength: z.number().int().nonnegative(),
-  }),
-  execute: async input => {
-    const page = await createDeepSeekClient().fetchPage(input)
-    return { title: page.title, ...truncateMarkdown(page.content) }
-  },
-})
+export type WebFetchToolOptions = {
+  getApiKey: () => Promise<string | null>
+  fetchImpl?: typeof fetch
+}
+
+export function createWebFetchTool({
+  getApiKey,
+  fetchImpl,
+}: WebFetchToolOptions) {
+  return createTool({
+    id: 'web-fetch',
+    description:
+      'Read one HTTP(S) page with DeepSeek and return its title and Markdown content.',
+    inputSchema: webFetchInputSchema,
+    outputSchema: z.object({
+      title: z.string(),
+      content: z.string(),
+      truncated: z.boolean(),
+      originalLength: z.number().int().nonnegative(),
+    }),
+    execute: async input => {
+      const apiKey = await getApiKey()
+      if (!apiKey) throw new Error('Web search API key is not configured')
+      const page = await createDeepSeekClient({
+        apiKey,
+        ...(fetchImpl ? { fetchImpl } : {}),
+      }).fetchPage(input)
+      return { title: page.title, ...truncateMarkdown(page.content) }
+    },
+  })
+}

@@ -6,6 +6,7 @@
     "dev": "mastra dev",
     "build": "mastra build",
     "test": "vitest run",
+    "settings:import-env": "tsx src/scripts/import-settings-from-env.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

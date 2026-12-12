@@ -1,9 +1,9 @@
 import { Agent } from '@mastra/core/agent'
-import type { MastraModelConfig } from '@mastra/core/llm'
+import type { AgentConfig } from '@mastra/core/agent'
 import type { Memory } from '@mastra/memory'
 
-import { webFetchTool } from '../tools/web-fetch'
-import { webSearchTool } from '../tools/web-search'
+import { createWebFetchTool } from '../tools/web-fetch'
+import { createWebSearchTool } from '../tools/web-search'
 
 export const PERSONAL_ASSISTANT_INSTRUCTIONS = `You are a helpful personal assistant.
 
@@ -15,19 +15,24 @@ If a web tool fails, explain the failure clearly and continue with the informati
 
 type PersonalAssistantOptions = {
   memory: Memory
-  model: MastraModelConfig
+  model: AgentConfig['model']
+  getWebSearchApiKey: () => Promise<string | null>
 }
 
 export function createPersonalAssistant({
   memory,
   model,
+  getWebSearchApiKey,
 }: PersonalAssistantOptions): Agent {
   return new Agent({
     id: 'personalAssistant',
     name: 'Personal Assistant',
     instructions: PERSONAL_ASSISTANT_INSTRUCTIONS,
     model,
-    tools: { webSearchTool, webFetchTool },
+    tools: {
+      webSearchTool: createWebSearchTool({ getApiKey: getWebSearchApiKey }),
+      webFetchTool: createWebFetchTool({ getApiKey: getWebSearchApiKey }),
+    },
     memory,
   })
 }

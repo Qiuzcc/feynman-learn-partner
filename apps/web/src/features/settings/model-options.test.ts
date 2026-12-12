@@ -1,0 +1,70 @@
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import {
+  CONTEXT_LIMIT_TIERS,
+  DEFAULT_CONTEXT_LIMIT,
+  getAvailableContextLimits,
+} from './model-options'
+import type { ConversationRuntimeConfig, ReasoningLevel } from './types'
+
+describe('ConversationRuntimeConfig', () => {
+  it('allows custom models to omit reasoning strength', () => {
+    const config: ConversationRuntimeConfig = {
+      modelEntryId: 'custom-model-entry',
+      connectionId: 'custom-connection',
+      providerId: 'custom',
+      providerName: 'Custom',
+      baseUrl: 'https://example.com/v1',
+      modelId: 'custom-model',
+      contextUsageLimit: null,
+    }
+
+    expect(config.reasoningLevel).toBeUndefined()
+    expectTypeOf<
+      NonNullable<ConversationRuntimeConfig['reasoningLevel']>
+    >().toEqualTypeOf<ReasoningLevel>()
+  })
+
+  it('accepts a valid reasoning strength for provider models', () => {
+    const config: ConversationRuntimeConfig = {
+      modelEntryId: 'provider-model-entry',
+      connectionId: 'provider-connection',
+      providerId: 'deepseek',
+      providerName: 'DeepSeek',
+      baseUrl: 'https://api.deepseek.com/v1',
+      modelId: 'deepseek-chat',
+      reasoningLevel: 'standard',
+      contextUsageLimit: 200_000,
+    }
+
+    expect(config.reasoningLevel).toBe('standard')
+    const invalidConfig: ConversationRuntimeConfig = {
+      ...config,
+      // @ts-expect-error Provider models must specify a valid reasoning level.
+      reasoningLevel: 'invalid',
+    }
+    expect(invalidConfig).toBeDefined()
+  })
+})
+
+describe('getAvailableContextLimits', () => {
+  it('only offers tiers within the model context window', () => {
+    expect(getAvailableContextLimits(500_000)).toEqual([200_000, 400_000])
+    expect(getAvailableContextLimits(1_024_000)).toEqual(CONTEXT_LIMIT_TIERS)
+  })
+
+  it('offers no tiers for windows smaller than 200K', () => {
+    expect(getAvailableContextLimits(128_000)).toEqual([])
+  })
+
+  it('offers no tiers when the context window is unknown', () => {
+    expect(getAvailableContextLimits(null)).toEqual([])
+  })
+
+  it('includes a tier that exactly matches the context window', () => {
+    expect(getAvailableContextLimits(400_000)).toEqual([200_000, 400_000])
+  })
+
+  it('defaults to 200K', () => {
+    expect(DEFAULT_CONTEXT_LIMIT).toBe(200_000)
+  })
+})

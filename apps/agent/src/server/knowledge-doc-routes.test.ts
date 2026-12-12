@@ -8,6 +8,7 @@ import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 
 import type { ConversationMemory } from './conversation-service'
+import type { ConversationRuntimeConfig } from './settings-types'
 import { createKnowledgeDocRoutes } from './knowledge-doc-routes'
 import type { KnowledgeDocRun } from './knowledge-doc-service'
 import { createKnowledgeDocWorkflow } from '../mastra/workflows/knowledge-doc'
@@ -15,13 +16,22 @@ import type { KnowledgeDocGenerator } from '../mastra/workflows/knowledge-doc-ge
 
 const RESOURCE_ID = 'resource-a'
 const THREAD_ID = 'thread-a'
+const RUNTIME_CONFIG: ConversationRuntimeConfig = {
+  modelEntryId: 'model-a',
+  connectionId: 'connection-a',
+  providerId: 'deepseek',
+  providerName: 'DeepSeek',
+  baseUrl: 'https://api.deepseek.com/v1',
+  modelId: 'deepseek-chat',
+  contextUsageLimit: 200_000,
+}
 
 function makeThread(): StorageThreadType {
   return {
     id: THREAD_ID,
     resourceId: RESOURCE_ID,
     title: '会话标题',
-    metadata: { titleSource: 'auto' },
+    metadata: { titleSource: 'auto', runtimeConfig: RUNTIME_CONFIG },
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   }

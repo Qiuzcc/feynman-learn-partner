@@ -1,0 +1,105 @@
+import { createDeepSeekClient } from '../mastra/tools/deepseek-client'
+import type { ProviderPreset } from './settings-types'
+
+export type ModelTestInput = {
+  apiKey: string
+  models: Array<Pick<ProviderPreset, 'baseUrl'> & { modelId: string }>
+}
+
+export type ModelTestResult =
+  | { modelId: string; success: true }
+  | { modelId: string; success: false; error: string }
+
+const MAX_ERROR_MESSAGE_LENGTH = 500
+
+function redact(message: string, apiKey: string): string {
+  if (!apiKey) return message
+  return message
+    .split(apiKey)
+    .join('[redacted]')
+    .slice(0, MAX_ERROR_MESSAGE_LENGTH)
+}
+
+function errorMessage(error: unknown, apiKey: string): string {
+  const message = error instanceof Error ? error.message : String(error)
+  return redact(message, apiKey)
+}
+
+async function readErrorMessage(response: Response): Promise<string> {
+  let payload: unknown
+  try {
+    payload = await response.json()
+  } catch {
+    return response.statusText || 'unknown error'
+  }
+
+  if (
+    typeof payload === 'object' &&
+    payload !== null &&
+    'error' in payload &&
+    typeof payload.error === 'object' &&
+    payload.error !== null &&
+    'message' in payload.error &&
+    typeof payload.error.message === 'string'
+  ) {
+    return payload.error.message
+  }
+  return response.statusText || 'unknown error'
+}
+
+export async function testModelConnections(
+  input: ModelTestInput,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ModelTestResult[]> {
+  return Promise.all(
+    input.models.map(async ({ modelId, baseUrl }): Promise<ModelTestResult> => {
+      try {
+        const response = await fetchImpl(
+          `${baseUrl.replace(/\/$/, '')}/chat/completions`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${input.apiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              model: modelId,
+              messages: [{ role: 'user', content: 'ping' }],
+              max_tokens: 1,
+            }),
+            signal: AbortSignal.timeout(30_000),
+          },
+        )
+
+        if (!response.ok) {
+          const message = await readErrorMessage(response)
+          throw new Error(
+            `Model request failed (${response.status}): ${redact(message, input.apiKey)}`,
+          )
+        }
+
+        return { modelId, success: true }
+      } catch (error) {
+        return {
+          modelId,
+          success: false,
+          error: errorMessage(error, input.apiKey),
+        }
+      }
+    }),
+  )
+}
+
+export async function testWebSearchConnection(
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  try {
+    await createDeepSeekClient({ apiKey, fetchImpl }).search({
+      query: 'connection test',
+      count: 1,
+    })
+  } catch (error) {
+    throw new Error(errorMessage(error, apiKey))
+  }
+}

@@ -1,6 +1,7 @@
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 
+import type { ConversationRuntimeConfig } from '../../server/settings-types'
 import type { DocSource } from './knowledge-doc-transcript'
 
 const KNOWLEDGE_DOC_GENERATOR_INSTRUCTIONS = `# 角色和任务
@@ -22,11 +23,13 @@ export type KnowledgeDocGenerator = {
     threadTitle: string
     transcript: string
     sources: DocSource[]
+    runtimeConfig: ConversationRuntimeConfig
   }): Promise<string>
   generateDocument(input: {
     transcript: string
     sources: DocSource[]
     outline: string
+    runtimeConfig: ConversationRuntimeConfig
   }): Promise<string>
 }
 
@@ -38,19 +41,23 @@ function formatSources(sources: DocSource[]): string {
 }
 
 export function createKnowledgeDocGenerator({
-  model,
+  createModel,
 }: {
-  model: MastraModelConfig
+  createModel: (
+    config: ConversationRuntimeConfig,
+  ) => MastraModelConfig | Promise<MastraModelConfig>
 }): KnowledgeDocGenerator {
-  const agent = new Agent({
-    id: 'knowledge-doc-writer',
-    name: 'Knowledge Doc Writer',
-    instructions: KNOWLEDGE_DOC_GENERATOR_INSTRUCTIONS,
-    model,
-  })
+  const createAgent = async (config: ConversationRuntimeConfig) =>
+    new Agent({
+      id: 'knowledge-doc-writer',
+      name: 'Knowledge Doc Writer',
+      instructions: KNOWLEDGE_DOC_GENERATOR_INSTRUCTIONS,
+      model: await createModel(config),
+    })
 
   return {
-    async generateOutline({ threadTitle, transcript, sources }) {
+    async generateOutline({ threadTitle, transcript, sources, runtimeConfig }) {
+      const agent = await createAgent(runtimeConfig)
       const result = await agent.generate(
         `请基于以下会话生成知识文档的内容大纲。
 
@@ -65,7 +72,8 @@ ${formatSources(sources)}`,
       return result.text
     },
 
-    async generateDocument({ transcript, sources, outline }) {
+    async generateDocument({ transcript, sources, outline, runtimeConfig }) {
+      const agent = await createAgent(runtimeConfig)
       const result = await agent.generate(
         `请基于会话记录与引用资料，按照给定大纲撰写完整的知识文档正文。
 

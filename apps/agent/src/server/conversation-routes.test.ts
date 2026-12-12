@@ -4,11 +4,27 @@ import { describe, expect, it } from 'vitest'
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 
-import type { ConversationMemory } from './conversation-service'
+import {
+  ConversationConfigurationError,
+  type ConversationMemory,
+  type ConversationSettingsProvider,
+} from './conversation-service'
 import { createConversationRoutes } from './conversation-routes'
 
 const RESOURCE_ID = 'resource-a'
 const OTHER_RESOURCE_ID = 'resource-b'
+const SETTINGS: ConversationSettingsProvider = {
+  getConversationRuntimeConfig: async () => ({
+    modelEntryId: 'model-a',
+    connectionId: 'connection-a',
+    providerId: 'openai',
+    providerName: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    modelId: 'gpt-4o-mini',
+    reasoningLevel: 'standard',
+    contextUsageLimit: 200_000,
+  }),
+}
 
 function makeThread(
   overrides: Partial<StorageThreadType> = {},
@@ -121,9 +137,15 @@ class FakeConversationMemory implements ConversationMemory {
   }
 }
 
-function createApp(memory: FakeConversationMemory) {
+function createApp(
+  memory: FakeConversationMemory,
+  settings: ConversationSettingsProvider = SETTINGS,
+) {
   const app = new Hono()
-  for (const route of createConversationRoutes(async () => memory)) {
+  for (const route of createConversationRoutes(
+    async () => memory,
+    () => settings,
+  )) {
     if (!('handler' in route)) throw new Error('Expected a Hono route handler')
     app.on([route.method], route.path, route.handler)
   }
@@ -163,8 +185,9 @@ describe('conversation routes', () => {
     })
   })
 
-  it('creates a conversation', async () => {
-    const app = createApp(new FakeConversationMemory())
+  it('creates a conversation with its runtime snapshot', async () => {
+    const memory = new FakeConversationMemory()
+    const app = createApp(memory)
 
     const response = await app.request('/conversations', {
       method: 'POST',
@@ -179,6 +202,31 @@ describe('conversation routes', () => {
         title: '新会话',
       }),
     })
+    expect([...memory.threads.values()][0]?.metadata).toEqual({
+      titleSource: 'auto',
+      runtimeConfig: await SETTINGS.getConversationRuntimeConfig(),
+    })
+  })
+
+  it('returns 409 without creating a thread when no default model is configured', async () => {
+    const memory = new FakeConversationMemory()
+    const app = createApp(memory, {
+      getConversationRuntimeConfig: async () => {
+        throw new ConversationConfigurationError()
+      },
+    })
+
+    const response = await app.request('/conversations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resourceId: RESOURCE_ID }),
+    })
+
+    expect(response.status).toBe(409)
+    expect(await json(response)).toEqual({
+      error: '请先在设置页配置默认模型',
+    })
+    expect(memory.threads.size).toBe(0)
   })
 
   it('gets one owned conversation', async () => {

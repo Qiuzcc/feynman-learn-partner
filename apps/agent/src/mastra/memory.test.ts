@@ -2,10 +2,13 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import type { MemoryConfigInternal } from '@mastra/core/memory'
 import { LibSQLStore } from '@mastra/libsql'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import type { ConversationRuntimeConfig } from '../server/settings-types'
 import { createAgentMemory } from './memory'
+import { resolveRuntimeModel, toMemoryOptions } from './model-registry'
 import { createOpenAICompatibleModel } from './model'
 
 const testModel = () =>
@@ -107,6 +110,41 @@ describe('memory configuration', () => {
     const om = await memory.omEngine
     expect(om).not.toBeNull()
     expect(om?.getObservationConfig().messageTokens).toBe(128_000)
+
+    await memory.settled()
+    await storage.close()
+  })
+
+  it('uses the runtime model resolver and accepts a per-run threshold override', async () => {
+    const storage = new LibSQLStore({
+      id: 'runtime-configuration-storage',
+      url: ':memory:',
+    })
+    const memory = createAgentMemory(storage, resolveRuntimeModel)
+    const runtimeConfig: ConversationRuntimeConfig = {
+      modelEntryId: 'model-a',
+      connectionId: 'connection-a',
+      providerId: 'deepseek',
+      providerName: 'DeepSeek',
+      baseUrl: 'https://api.deepseek.com/v1',
+      modelId: 'deepseek-chat',
+      contextUsageLimit: 1_024_000,
+    }
+
+    const defaults = memory.getMergedThreadConfig()
+    expect(defaults.observationalMemory).toMatchObject({
+      model: resolveRuntimeModel,
+    })
+
+    const runConfig = memory.getMergedThreadConfig(
+      toMemoryOptions(runtimeConfig) as MemoryConfigInternal,
+    )
+    expect(runConfig.observationalMemory).toMatchObject({
+      observation: { messageTokens: 1_024_000 },
+    })
+    expect(defaults.observationalMemory).toMatchObject({
+      observation: { messageTokens: 128_000 },
+    })
 
     await memory.settled()
     await storage.close()

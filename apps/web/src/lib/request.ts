@@ -4,6 +4,7 @@ export class ConversationApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly results?: unknown,
   ) {
     super(message)
     this.name = 'ConversationApiError'
@@ -26,6 +27,7 @@ export async function request<T>(
 
   if (!response.ok) {
     let message = `Mastra request failed (${response.status})`
+    let results: unknown
     try {
       const payload: unknown = await response.json()
       if (
@@ -36,10 +38,17 @@ export async function request<T>(
       ) {
         message = payload.error.slice(0, MAX_ERROR_LENGTH)
       }
+      if (
+        typeof payload === 'object' &&
+        payload !== null &&
+        'results' in payload
+      ) {
+        results = payload.results
+      }
     } catch {
       // Keep the status-based message when the error body is not JSON.
     }
-    throw new ConversationApiError(message, response.status)
+    throw new ConversationApiError(message, response.status, results)
   }
 
   if (response.status === 204) return undefined as T

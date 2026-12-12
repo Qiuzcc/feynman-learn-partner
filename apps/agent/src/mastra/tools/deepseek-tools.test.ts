@@ -1,8 +1,16 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { SettingsRepository } from '../../server/settings-repository'
 import { createDeepSeekClient } from './deepseek-client'
-import { truncateMarkdown, webFetchTool } from './web-fetch'
-import { webSearchTool } from './web-search'
+import { createWebFetchTool, truncateMarkdown } from './web-fetch'
+import { createWebSearchTool } from './web-search'
+
+const webSearchTool = createWebSearchTool({ getApiKey: async () => API_KEY })
+const webFetchTool = createWebFetchTool({ getApiKey: async () => API_KEY })
 
 const API_KEY = 'deepseek-test-key'
 const SEARCH_RESULT = {
@@ -347,9 +355,42 @@ describe('retry and failure behavior', () => {
       createDeepSeekClient({ apiKey: '', fetchImpl, retryDelayMs: 0 }).search({
         query: 'missing key',
       }),
-    ).rejects.toThrow('DEEPSEEK_API_KEY is not configured')
+    ).rejects.toThrow('Web search API key is not configured')
     expect(fetchImpl).not.toHaveBeenCalled()
   })
+})
+
+describe('database-backed web search runtime', () => {
+  it.each([undefined, 'different-env-key'])(
+    'uses the stored key when the environment key is %s',
+    async envKey => {
+      const directory = mkdtempSync(join(tmpdir(), 'deepseek-settings-'))
+      const repository = new SettingsRepository({
+        url: `file:${join(directory, 'settings.db')}`,
+      })
+      const fetchImpl = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(jsonResponse({ results: [] }))
+      if (envKey === undefined) delete process.env.DEEPSEEK_API_KEY
+      else process.env.DEEPSEEK_API_KEY = envKey
+      try {
+        await repository.saveWebSearchKey(API_KEY)
+        const tool = createWebSearchTool({
+          getApiKey: () => repository.getWebSearchApiKey(),
+          fetchImpl,
+        })
+        await expect(
+          tool.execute?.({ query: 'database key' }),
+        ).resolves.toEqual({ results: [] })
+        expect(fetchImpl.mock.calls[0]?.[1]?.headers).toMatchObject({
+          Authorization: `Bearer ${API_KEY}`,
+        })
+      } finally {
+        repository.close()
+        rmSync(directory, { recursive: true, force: true })
+      }
+    },
+  )
 })
 
 describe('Mastra tool outputs', () => {
