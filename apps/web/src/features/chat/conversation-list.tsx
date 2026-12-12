@@ -2,12 +2,12 @@ import { Pencil, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { cn } from '@/lib/utils'
-import type { Conversation } from './api'
+import type { ConversationDTO } from '@mastra-demo/contracts'
 import { groupConversations } from './conversation-groups'
 import { RunningIndicator } from './running-indicator'
 
 type ConversationListProps = {
-  conversations: Conversation[]
+  conversations: ConversationDTO[]
   selectedId: string | null
   pending: boolean
   runningThreadIds?: string[]
@@ -39,7 +39,7 @@ export function ConversationList({
     [conversations, now],
   )
 
-  const startRename = (conversation: Conversation) => {
+  const startRename = (conversation: ConversationDTO) => {
     setEditingId(conversation.id)
     setTitle(conversation.title)
   }

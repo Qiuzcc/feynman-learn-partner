@@ -2,8 +2,8 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ContextCompactResult, ContextUsage } from '@mastra-demo/contracts'
 import { compactContext, getContextUsage } from '@/features/chat/api'
-import type { ContextCompactResult, ContextUsage } from '@/features/chat/api'
 
 import { ContextUsageIndicator } from './context-usage.aui'
 

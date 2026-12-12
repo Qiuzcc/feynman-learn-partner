@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Conversation } from '@/features/chat/api'
+import type { ConversationDTO } from '@mastra-demo/contracts'
 import { groupConversations } from './conversation-groups'
 
 // 2026-12-10 10:00 本地时间；测试数据一律用本地时间构造，避免受机器时区影响。
 const NOW = new Date(2026, 11, 10, 10, 0, 0)
 
-function conversation(id: string, updatedAt: Date): Conversation {
+function conversation(id: string, updatedAt: Date): ConversationDTO {
   return {
     id,
     resourceId: 'resource-a',

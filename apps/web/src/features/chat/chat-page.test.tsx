@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderWithProbeRouter } from '@/test/router'
 import type { AssistantProps } from '@/features/chat/assistant'
 import { useKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
-import type { Conversation } from '@/features/chat/api'
+import type { ConversationDTO } from '@mastra-demo/contracts'
 import { ChatPage } from './chat-page'
 import { ChatRuntimeHost } from './chat-runtime-host'
 import { ChatRuntimeViewProvider } from './chat-runtime-view-context'
@@ -58,7 +58,7 @@ vi.mock('@/features/knowledge-doc/knowledge-doc-panel', async () => {
   }
 })
 
-const conversationA: Conversation = {
+const conversationA: ConversationDTO = {
   id: 'thread-a',
   resourceId: 'resource-a',
   title: 'Conversation A',
@@ -66,7 +66,7 @@ const conversationA: Conversation = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-const conversationB: Conversation = {
+const conversationB: ConversationDTO = {
   ...conversationA,
   id: 'thread-b',
   title: 'Conversation B',

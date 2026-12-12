@@ -3,10 +3,10 @@ import { CircleGauge } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import type { ContextUsage } from '@mastra-demo/contracts'
 import {
   compactContext,
   getContextUsage,
-  type ContextUsage,
 } from '@/features/chat/api'
 import { cn } from '@/lib/utils'
 

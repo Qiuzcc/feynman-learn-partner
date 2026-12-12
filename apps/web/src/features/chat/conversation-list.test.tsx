@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 
-import type { Conversation } from '@/features/chat/api'
+import type { ConversationDTO } from '@mastra-demo/contracts'
 import { ConversationList } from './conversation-list'
 
 // 2026-12-10 10:00 本地时间，分组边界固定。
@@ -12,7 +12,7 @@ function conversation(
   id: string,
   title: string,
   updatedAt: Date,
-): Conversation {
+): ConversationDTO {
   return {
     id,
     resourceId: 'resource-a',
@@ -30,7 +30,7 @@ const conversations = [
 function renderConversationList(
   options: {
     pending?: boolean
-    items?: Conversation[]
+    items?: ConversationDTO[]
     selectedId?: string | null
     runningThreadIds?: string[]
     onRename?: Mock<

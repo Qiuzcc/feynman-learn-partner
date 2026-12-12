@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
-import type { Conversation } from '@/features/chat/api'
+import type { ConversationDTO } from '@mastra-demo/contracts'
 import {
   ConversationsProvider,
   DRAFT_THREAD_ID,
@@ -28,7 +28,7 @@ vi.mock('@/features/chat/api', () => ({
   CONVERSATION_MESSAGES_PAGE_SIZE: 50,
 }))
 
-const conversationA: Conversation = {
+const conversationA: ConversationDTO = {
   id: 'thread-a',
   resourceId: 'resource-a',
   title: 'Conversation A',
@@ -36,7 +36,7 @@ const conversationA: Conversation = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-const conversationB: Conversation = {
+const conversationB: ConversationDTO = {
   ...conversationA,
   id: 'thread-b',
   title: 'Conversation B',
@@ -402,8 +402,8 @@ describe('ConversationsProvider', () => {
   it('keeps concurrent draft creations isolated by runtime key', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])
-    let resolveFirst!: (value: Conversation) => void
-    const firstCreation = new Promise<Conversation>(resolve => {
+    let resolveFirst!: (value: ConversationDTO) => void
+    const firstCreation = new Promise<ConversationDTO>(resolve => {
       resolveFirst = resolve
     })
     apiMocks.createConversation
