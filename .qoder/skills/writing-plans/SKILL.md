@@ -1,111 +1,91 @@
 ---
 name: writing-plans
-description: Use when you have a spec or requirements for a multi-step task, before touching code
+description: 在已有多步骤任务的规格或需求、即将修改代码之前使用
 ---
 
-# Writing Plans
+# 编写计划
 
-## Overview
+为一名没有见过此代码库或此规格的工程师编写实现计划。假设他们在知道确切接口和确切测试后，会按照项目语言编写地道代码，并在计划留白处做出合理选择。他们无法知道的是你决定了什么：哪些文件、哪些名称和签名、规格中的哪些值、哪些测试证明每个任务。把这些写下来。用一口大小的任务给出完整计划。DRY、YAGNI、TDD、频繁提交。
 
-Write implementation plans for an engineer who has not seen this codebase or this spec. Assume they write idiomatic code in the project's language once they know the exact interface and the exact test, and that they will make a reasonable choice wherever the plan leaves one open. What they cannot know is what you decided: which files, which names and signatures, which values from the spec, which tests prove each task. Document those. Give them the whole plan as bite-sized tasks. DRY. YAGNI. TDD. Frequent commits.
+**开始时宣布：**“我正在使用 writing-plans 技能创建实现计划。”
 
-**Announce at start:** "I'm using the writing-plans skill to create the implementation plan."
+**背景：** 如果在隔离 worktree 中工作，它应该是在执行时通过 `superpowers:using-git-worktrees` 技能创建的。
 
-**Context:** If working in an isolated worktree, it should have been created via the `superpowers:using-git-worktrees` skill at execution time.
+**计划保存到：** `docs/superpowers/plans/YYYY-MM-DD-<功能名称>.md`
+- （用户对计划位置的偏好优先于此默认值）
 
-**Save plans to:** `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md`
-- (User preferences for plan location override this default)
+## 范围检查
 
-## Scope Check
+如果规格覆盖多个相互独立的子系统，本应在头脑风暴阶段拆分为子项目规格。如果没有，建议拆成独立计划，每个子系统一份。每份计划都应独立产出可工作、可测试的软件。
 
-If the spec covers multiple independent subsystems, it should have been broken into sub-project specs during brainstorming. If it wasn't, suggest breaking this into separate plans — one per subsystem. Each plan should produce working, testable software on its own.
+## 文件结构
 
-## File Structure
+在定义任务之前，先列出将创建或修改哪些文件，以及每个文件的职责。分解决策在这里确定。
 
-Before defining tasks, map out which files will be created or modified and what each one is responsible for. This is where decomposition decisions get locked in.
+- 设计边界清晰、接口明确的单元。每个文件应承担一个清晰职责。
+- 当代码能一次装进上下文时，你推理得最好；文件聚焦时，编辑也更可靠。优先选择较小、专注的文件，而不是承担过多职责的大文件。
+- 一起变化的文件应放在一起。按职责拆分，而不是按技术层拆分。
+- 在现有代码库中，遵循既有模式。如果代码库使用大文件，不要单方面重构，但如果你正在修改的文件已经变得难以处理，在计划中包含拆分是合理的。
 
-- Design units with clear boundaries and well-defined interfaces. Each file should have one clear responsibility.
-- You reason best about code you can hold in context at once, and your edits are more reliable when files are focused. Prefer smaller, focused files over large ones that do too much.
-- Files that change together should live together. Split by responsibility, not by technical layer.
-- In existing codebases, follow established patterns. If the codebase uses large files, don't unilaterally restructure - but if a file you're modifying has grown unwieldy, including a split in the plan is reasonable.
+此结构会影响任务分解。每个任务都应产生独立合理、自包含的变更。
 
-This structure informs the task decomposition. Each task should produce self-contained changes that make sense independently.
+## 任务大小适中
 
-## Task Right-Sizing
+任务是最小的单位，它拥有自己的测试周期，值得由新审查者进行把关。划分任务边界时，把设置、配置、脚手架和文档步骤合并到其交付物需要它们的任务中；只有在审查者可以有意义地拒绝一个任务、同时批准相邻任务时才拆分。每个任务都以可独立测试的交付物结束。
 
-A task is the smallest unit that carries its own test cycle and is worth a
-fresh reviewer's gate. When drawing task boundaries: fold setup,
-configuration, scaffolding, and documentation steps into the task whose
-deliverable needs them; split only where a reviewer could meaningfully
-reject one task while approving its neighbor. Each task ends with an
-independently testable deliverable.
+## 步骤粒度
 
-## Step Granularity
+**每一步都是一个行动，并有可检查的结果：**
 
-**Each step is one action with a checkable result:**
-- "Write the failing test" - step
-- "Run it to make sure it fails" - step
-- "Implement the minimal code to make the test pass" - step
-- "Run the tests and make sure they pass" - step
-- "Commit" - step
+- “编写失败测试”，是步骤
+- “运行它，确认失败”，是步骤
+- “实现让测试通过的最小代码”，是步骤
+- “运行测试，确认通过”，是步骤
+- “提交”，是步骤
 
-## Plan Document Header
+## 计划文档头部
 
-**Every plan MUST start with this header:**
+**每份计划都必须以此头部开始：**
 
 ```markdown
-# [Feature Name] Implementation Plan
+# [功能名称] 实现计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **面向代理式工作者：** 必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans，逐任务实现此计划。步骤使用复选框（`- [ ]`）语法进行跟踪。
 
-**Goal:** [One sentence describing what this builds]
+**目标：** [一句话说明构建什么]
 
-**Architecture:** [2-3 sentences about approach]
+**架构：** [2-3 句话说明方案]
 
-**Tech Stack:** [Key technologies/libraries]
+**技术栈：** [关键技术和库]
 
-**Spec:** [path to the spec/design doc this plan implements — the plan
-argues from the spec, so the spec travels with it; executors read both]
+**规格：** [本计划实现的规格或设计文档路径，计划依据规格论证，因此规格随计划一同提供；执行者需要阅读两者]
 
-## Global Constraints
+## 全局约束
 
-[The spec's project-wide requirements — version floors, dependency limits,
-naming and copy rules, platform requirements — one line each, with exact
-values copied verbatim from the spec. Every task's requirements implicitly
-include this section.]
+[规格中的项目级要求，如版本下限、依赖限制、命名和文案规则、平台要求，每项一行，并从规格中逐字复制确切值。每个任务的要求都隐含包含本节。]
 
-## Review Focus
+## 审查重点
 
-[The five input classes or failure modes the spec implies but no task's
-tests exercise that are most likely to bite a person using this software
-— one line each, naming the input or condition and the behavior a
-reasonable person would expect, most likely first. The spec is a vision
-document: it says what the software must do, not everything it will
-meet, and its silence on an input is not permission for that input to
-break the program. Write the list here, once, with the spec in front of
-you. Then, for each line, add the test that pins it to the task that
-owns the code, in that task's own step style.]
+[规格隐含、但没有任务测试覆盖的五类输入或失败模式，它们最可能困扰使用此软件的人，每项一行，先指出输入或条件，再说明理性的人会期望的行为，按可能性从高到低排列。规格是愿景文档：它说明软件必须做什么，而不是它将满足的所有情况；规格对某个输入保持沉默，并不代表该输入可以破坏程序。把清单在此写一次，并对照规格。然后，为每一项把固定该行为的测试添加到拥有相关代码的任务中，使用该任务自己的步骤风格。]
 
 ---
 ```
 
-## Task Structure
+## 任务结构
 
 ````markdown
-### Task N: [Component Name]
+### 任务 N：[组件名称]
 
-**Files:**
-- Create: `exact/path/to/file.py`
-- Modify: `exact/path/to/existing.py:123-145`
-- Test: `tests/exact/path/to/test.py`
+**文件：**
+- 创建：`exact/path/to/file.py`
+- 修改：`exact/path/to/existing.py:123-145`
+- 测试：`tests/exact/path/to/test.py`
 
-**Interfaces:**
-- Consumes: [what this task uses from earlier tasks — exact signatures]
-- Produces: [what later tasks rely on — exact function names, parameter
-  and return types. A task's implementer sees only their own task; this
-  block is how they learn the names and types neighboring tasks use.]
+**接口：**
+- 使用：[此任务从早期任务使用什么，给出确切签名]
+- 产出：[后续任务依赖什么，给出确切函数名称、参数和返回类型。任务实现者只能看到自己的任务，此块告诉他们相邻任务使用的名称和类型。]
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **步骤 1：编写失败测试**
 
 ```python
 def test_specific_behavior():
@@ -113,23 +93,21 @@ def test_specific_behavior():
     assert result == expected
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **步骤 2：运行测试，确认失败**
 
-Run: `pytest tests/path/test.py::test_name -v`
-Expected: FAIL with "function not defined"
+运行：`pytest tests/path/test.py::test_name -v`
+预期：失败，并显示“function not defined”
 
-- [ ] **Step 3: Implement `function(input: InputType) -> ResultType` in `exact/path/to/file.py`**
+- [ ] **步骤 3：在 `exact/path/to/file.py` 中实现 `function(input: InputType) -> ResultType`**
 
-One line on the approach when the signature and the test leave a choice
-(which library call, which data structure); a code block only for an
-algorithm they do not determine.
+当签名和测试仍留有选择时，用一句话说明方案（使用哪个库调用、哪种数据结构）；只有当它们无法确定某个算法时，才提供代码块。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [ ] **步骤 4：运行测试，确认通过**
 
-Run: `pytest tests/path/test.py::test_name -v`
-Expected: PASS
+运行：`pytest tests/path/test.py::test_name -v`
+预期：通过
 
-- [ ] **Step 5: Commit**
+- [ ] **步骤 5：提交**
 
 ```bash
 git add tests/path/test.py src/path/file.py
@@ -137,68 +115,52 @@ git commit -m "feat: add specific feature"
 ```
 ````
 
-## What a Step Contains
+## 步骤包含什么
 
-A step is done when the implementer can write exactly one reasonable thing
-from it. That is the whole requirement: unambiguous, not complete. Each kind
-of step carries what makes it unambiguous and nothing more:
+当实现者能够从步骤中写出唯一一个合理结果时，这一步就完成了。这就是全部要求：明确，而不是完整。每类步骤只携带使其明确所必需的内容：
 
-- **A test step:** the test's name and its assertions, as code, with the
-  spec's exact values in them.
-- **A code step:** the exact signature (name, parameters, return type), the
-  file it lives in, and the specific values the spec pins. The implementer
-  writes the body. A body appears only for an algorithm the signature and
-  tests do not determine, or for exact copy the spec fixes.
-- **A verification step:** the command to run and the output that means it
-  passed.
-- **A reference to another task:** that task's Interfaces block says what
-  to use; the plan does not repeat that task's code.
+- **测试步骤：** 测试名称和断言，以代码形式呈现，并使用规格中的确切值。
+- **代码步骤：** 确切签名（名称、参数、返回类型）、所在文件，以及规格固定的具体值。函数体由实现者编写。只有当签名和测试无法确定算法时，或规格固定了确切文案时，才提供函数体。
+- **验证步骤：** 要运行的命令，以及表示通过的输出。
+- **引用另一个任务：** 该任务的接口块说明要使用什么；计划不重复该任务的代码。
 
-A plan is the set of decisions the implementer cannot make alone. A plan
-longer than the code it describes has written the code instead. Lines that
-decide nothing ("TBD", "handle edge cases", "add appropriate validation",
-"write tests for the above", a type or function no task defines) are the
-opposite failure, and the self-review catches both.
+计划是实现者无法独自做出的决策集合。比它描述的代码还长的计划，等于已经写好了代码。什么也不能决定的文字（“待定”“处理边界情况”“添加适当验证”“为上述内容编写测试”，或没有任务定义的类型或函数）是相反的失败，自我审查会捕获这两种情况。
 
-## Self-Review
+## 自我审查
 
-After writing the complete plan, look at the spec with fresh eyes and check the plan against it. This is a checklist you run yourself — not a subagent dispatch.
+写完整份计划后，以全新视角对照规格检查计划。这是你自己运行的检查清单，不是子代理派发。
 
-**1. Spec coverage:** Skim each section/requirement in the spec. Can you point to a task that implements it? List any gaps.
+**1. 规格覆盖：** 略读规格的每个章节或要求。你能指出实现它的任务吗？列出所有缺口。
 
-**2. Step scan:** Every step must let the implementer write exactly one reasonable thing, and no step may carry more than that: a line that decides nothing is a gap, a function body the signature and tests already determine is a transcript. Fix both.
+**2. 步骤扫描：** 每个步骤都必须让实现者写出唯一一个合理结果，且不能承载更多内容：不能决定任何事情的文字是缺口，签名和测试已经确定的函数体是代码转录。修复两者。
 
-**3. Type consistency:** Do the types, method signatures, and property names you used in later tasks match what you defined in earlier tasks? A function called `clearLayers()` in Task 3 but `clearFullLayers()` in Task 7 is a bug.
+**3. 类型一致性：** 后续任务中使用的类型、方法签名和属性名称，是否与早期任务中的定义一致？任务 3 中调用 `clearLayers()`，任务 7 中却调用 `clearFullLayers()`，这就是 bug。
 
-**4. Review Focus:** For each input class or failure mode the spec implies, is there a task whose tests exercise it? The five uncovered ones most likely to bite a person go in the Review Focus section, and each line there gets its test added to the owning task. An empty section means you checked and found none, not that you skipped the check.
+**4. 审查重点：** 对规格隐含的每类输入或失败模式，是否有任务的测试覆盖它？最可能困扰用户的五个未覆盖项进入“审查重点”部分，并为其中每一项把测试添加到拥有相关代码的任务中。空部分意味着你检查后没有发现，而不是跳过了检查。
 
-**5. Proportion:** Compare the plan's length to the spec's. A plan several times longer than the spec it implements is a transcript of the program, not a plan. If code blocks are most of the document, replace bodies with signatures, test names and assertions, and check that each step is still unambiguous.
+**5. 比例：** 比较计划与规格的长度。计划比其实现的规格长好几倍，那就是程序代码的转录，而不是计划。如果代码块占文档大部分，用签名、测试名称和断言替换函数体，并检查每一步是否仍然明确。
 
-If you find issues, fix them inline. No need to re-review — just fix and move on. If you find a spec requirement with no task, add the task.
+如果发现问题，直接修复。无需重新审查，只需修复并继续。如果发现规格要求没有对应任务，添加任务。
 
-## Execution Handoff
+## 执行交接
 
-After saving and self-reviewing the plan, link it for your human partner
-to read. If they have already explicitly supplied an execution method, ask
-them to review the plan and confirm it captures what they want; wait for that
-review before implementation, then use the preserved method. Otherwise, ask
-them to review the plan and choose an execution method before implementation.
+保存并自我审查计划后，把链接提供给用户阅读。如果他们已经明确提供了执行方式，请他们审查计划并确认是否符合预期；等到审查完成后再实现，然后使用已保留的方式。否则，请他们审查计划，并在实现前选择执行方式。
 
-**When no execution method has already been supplied:**
+**尚未提供执行方式时：**
 
-**"Plan complete and saved to `docs/superpowers/plans/<filename>.md`. Please review the plan. Which execution approach would you prefer?**
+**“计划已完成并保存到 `docs/superpowers/plans/<文件名>.md`。请审查计划。你希望采用哪种执行方式？**
 
-- **Subagent-driven** - A fresh subagent implements each task and a fresh reviewer checks it before the next one starts, then a whole-branch review at the end. Most thorough; costs a fresh context per task and per review.
-- **Native** - I implement every task myself in this session, the way this harness runs work, then one fresh reviewer on the most capable model checks the whole branch. Cheapest and fastest; no independent review until the end. Runs well with a mid-tier session model, since the plan carries the design.
+- **子代理驱动**——每个任务由新的子代理实现，新审查者在下一个任务开始前检查，最后再进行整分支审查。最全面；每个任务和每次审查都需要全新上下文。
+- **原生方式**——我在本会话中亲自实现每个任务，按此运行框架的工作方式进行，最后由能力最强模型上的一个新审查者检查整个分支。最便宜、最快；直到最后才有独立审查。与中档会话模型配合良好，因为计划承载了设计。
 
-**For this plan I recommend <one of the two>, because <one sentence from the plan: how much the tasks depend on each other's interfaces, how many there are, what a shipped mistake would cost>. Does the plan capture what you want, and which approach should we use?"**
+**对于此计划，我推荐 <两者之一>，因为 <从计划中取出一句话：任务接口之间的依赖程度、任务数量、已交付错误可能造成的代价>。计划是否符合你的预期，我们应采用哪种方式？”**
 
-**When an execution method has already been supplied:**
+**已提供执行方式时：**
 
-**"Plan complete and saved to `docs/superpowers/plans/<filename>.md`. Please review the plan. Does it capture what you want?"**
+**“计划已完成并保存到 `docs/superpowers/plans/<文件名>.md`。请审查计划。它是否符合你的预期？”**
 
-**If Subagent-driven chosen:**
-- **REQUIRED SUB-SKILL:** Use superpowers:subagent-driven-development
+**如果选择子代理驱动：**
+- **必需子技能：** 使用 superpowers:subagent-driven-development
 
-**If Native chosen:**
-- **REQUIRED SUB-SKILL:** Use superpowers:executing-plans
+**如果选择原生方式：**
+- **必需子技能：** 使用 superpowers:executing-plans
