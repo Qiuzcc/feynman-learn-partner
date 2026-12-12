@@ -62,6 +62,8 @@ const subscribe = () => () => {}
 const getClientResourceId = () => getOrCreateResourceId()
 const getServerResourceId = () => null
 
+const DRAFT_PATH = `/chat/${DRAFT_THREAD_ID}`
+
 const CHAT_PATH_PATTERN = /^\/chat\/(.+)$/
 
 /** `/chat/<id>` → `<id>`；其它路径返回 null。 */
@@ -144,7 +146,6 @@ export function ConversationsProvider({
   const manualTitleRef = useRef(new Set<string>())
   const draftCreationRef = useRef(new Map<string, Promise<string>>())
   const draftSequenceRef = useRef(0)
-  const draftRuntimeKeyRef = useRef<string | null>(null)
 
   const stopAndSettle = useCallback(
     async (runtimeKey: string): Promise<boolean> => {
@@ -230,10 +231,20 @@ export function ConversationsProvider({
     [activateRuntime],
   )
 
+  /** 草稿态只需要 URL 指向草稿路由；不在该路由时才导航，避免重复 push。 */
+  const openDraftPath = useCallback(() => {
+    if (pathname === DRAFT_PATH) return
+    navigate({ to: '/chat/$threadId', params: { threadId: DRAFT_THREAD_ID } })
+  }, [navigate, pathname])
+
   const openDraft = useCallback(() => {
-    if (loadedThreadId === DRAFT_THREAD_ID) return
+    // 草稿已就绪：不重置内容，只把 URL 补回草稿路由。
+    // 从设置/知识库等其它路由点「新建会话」时，草稿内容可能还在，也必须能回到对话页。
+    if (loadedThreadId === DRAFT_THREAD_ID) {
+      openDraftPath()
+      return
+    }
     const runtimeKey = `draft:${++draftSequenceRef.current}`
-    draftRuntimeKeyRef.current = runtimeKey
     setConversations(current =>
       current.filter(conversation => conversation.id !== DRAFT_THREAD_ID),
     )
@@ -249,10 +260,8 @@ export function ConversationsProvider({
     setLoadedThreadId(DRAFT_THREAD_ID)
     setSelectedThreadId(null)
     dirtyThreadIdsRef.current.delete(DRAFT_THREAD_ID)
-    if (pathname !== `/chat/${DRAFT_THREAD_ID}`) {
-      navigate({ to: '/chat/$threadId', params: { threadId: DRAFT_THREAD_ID } })
-    }
-  }, [activateRuntime, loadedThreadId, navigate, pathname])
+    openDraftPath()
+  }, [activateRuntime, loadedThreadId, openDraftPath])
 
   const ensureDraftThread = useCallback(
     async (runtimeKey: string): Promise<string> => {
@@ -484,9 +493,8 @@ export function ConversationsProvider({
   ])
 
   const create = useCallback(() => {
-    if (loadedThreadId === DRAFT_THREAD_ID) return
     openDraft()
-  }, [loadedThreadId, openDraft])
+  }, [openDraft])
 
   const remove = useCallback(
     (threadId: string) => {

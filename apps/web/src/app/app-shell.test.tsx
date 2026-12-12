@@ -1229,4 +1229,43 @@ describe('AppShell sidebar collapse persistence', () => {
       screen.getByRole('button', { name: '展开会话栏' }),
     ).toBeInTheDocument()
   })
+
+  it('navigates back to the draft when creating a conversation from settings', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    const view = await renderShell()
+    await waitForThread('thread-a')
+
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/models'),
+    )
+
+    await user.click(screen.getByRole('button', { name: '新建会话' }))
+    await waitForThread('new')
+    expect(view.router.state.location.pathname).toBe('/chat/new')
+  })
+
+  it('reuses the existing draft when creating a conversation from settings', async () => {
+    const user = userEvent.setup()
+    const view = await renderShell()
+    await waitForThread('new')
+    const runtimeKey = screen
+      .getByTestId('assistant')
+      .getAttribute('data-runtime-key')
+
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/models'),
+    )
+
+    await user.click(screen.getByRole('button', { name: '新建会话' }))
+    await waitForThread('new')
+    expect(view.router.state.location.pathname).toBe('/chat/new')
+    // 已就绪的草稿只补 URL，不重建 runtime。
+    expect(screen.getByTestId('assistant')).toHaveAttribute(
+      'data-runtime-key',
+      runtimeKey,
+    )
+  })
 })
