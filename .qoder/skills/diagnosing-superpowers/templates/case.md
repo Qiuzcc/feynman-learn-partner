@@ -1,64 +1,57 @@
-# Case: <session-id>
+# 案例：<session-id>
 
-Workspace: ~/.superpowers/diagnosing-superpowers/<session-id>/
-Created: <ISO timestamp>
+工作区：~/.superpowers/diagnosing-superpowers/<session-id>/
+创建时间：<ISO 时间戳>
 
-## Problem statement (agreed with your human partner)
+## 问题陈述（与用户商定）
 
-<One paragraph. Names the session(s), the turn range if known, what was
-expected, what happened, and the observable that matters: wall-clock,
-tokens, repeated actions, a specific unexpected action.>
+<一段文字。命名会话、已知回合范围、预期、实际发生的情况，以及重要的可观察指标：实际耗时、token、重复操作、某个具体意外操作。>
 
-Goal is a superpowers bug report: yes | no
+目标是 superpowers bug 报告：是 | 否
 
-## Sessions
+## 会话
 
-| Role | Session id | Absolute path | Lines | Bytes | Longest line (bytes) | First prompt (first 120 chars) | First timestamp |
+| 角色 | 会话 id | 绝对路径 | 行数 | 字节数 | 最长行（字节） | 第一条提示词（前 120 字符） | 第一个时间戳 |
 |---|---|---|---|---|---|---|---|
-| main | | | | | | | |
-| subagent | | | | | | | |
+| 主会话 | | | | | | | |
+| 子代理 | | | | | | | |
 
-Rejected candidates: <id — path — why rejected>, or "none".
+被拒绝的候选：<id — 路径 — 拒绝原因>，或“无”。
 
-Session still running at read time: yes | no (mtime <ISO>, lines <N>)
+阅读时会话仍在运行：是 | 否（mtime <ISO 时间戳>，行数 <N>）
 
-## Environment
+## 环境
 
-- OS: <name and version>
-- Harness: <name> <version>
-- Models seen: <model id — where (main / subagent id)>
-- Superpowers install root: <path>; version <x.y.z>; git sha <sha or "not a checkout">
-- Skill files read or injected during the session:
+- 操作系统：<名称和版本>
+- 运行框架：<名称> <版本>
+- 观察到的模型：<模型 id — 位置（主会话 / 子代理 id）>
+- Superpowers 安装根目录：<路径>；版本 <x.y.z>；git sha <sha 或“非检出副本”>
+- 会话期间读取或注入的技能文件：
 
-| Skill / source path | sha1 or unavailable | Provenance | Supporting location |
+| 技能 / 来源路径 | sha1 或不可用 | 来源 | 支持位置 |
 |---|---|---|---|
 
-Label environment and skill observations as historical evidence, unverified
-snapshot, current observation, or unknown. Check supplied provenance notes,
-archives and captured skill bodies before declaring historical information
-unavailable. Missing original paths do not erase retained copies. Current
-versions/mtimes do not establish historical versions; one captured skill body
-does not authenticate an entire installation.
+将环境和技能观察标记为历史证据、未验证快照、当前观察或未知。在宣布历史信息不可用之前，检查提供的来源说明、归档和捕获的技能正文。原始路径缺失不会抹除保留副本。当前版本或 mtime 不能证明历史版本；一份捕获的技能正文也不能认证整个安装。
 
-- Other plugins / extensions / MCP servers configured: <list, or "none found">
-- Instruction files present (paths only): <list>
+- 配置的其他插件 / 扩展 / MCP 服务器：<列表，或“未发现”>
+- 存在的指令文件（仅路径）：<列表>
 
-## Context-safety rules for every reader of these files
+## 这些文件每个读者的上下文安全规则
 
-- Follow `references/context-safety.md` before reading any file listed here.
-- In a subagent transcript, "user" is the parent agent.
+- 阅读此处列出的任何文件之前，遵循 `references/context-safety.md`。
+- 在子代理对话记录中，“user”是父代理。
 
-## Discovered sources and record meanings
+## 发现的来源和记录含义
 
-- Sources consulted: <absolute path, tool, help, or documentation source>
-- Extraction commands or queries: <bounded commands or tool queries used for each source>
-- Target identity evidence: <session id, working directory, timestamps, matching content, and supporting record locations>
-- Associated sessions: <session id, relationship, and supporting record locations, or "none found">
-- Human messages: <record shape and evidence for its meaning>
-- Injected messages and parent dispatches: <record shape and evidence for its meaning>
-- Assistant messages: <record shape and evidence for its meaning>
-- Tool calls and results: <record shapes, how they match, and evidence for those meanings>
-- Usage counters: <fields, incremental or cumulative semantics, units, and evidence, or "unavailable">
-- Timing: <fields, units, event boundaries, and evidence, or "unavailable">
-- Other relevant records: <models, versions, compactions, or other meanings and evidence>
-- Unresolved information: <missing, inaccessible, ambiguous, or absent information, or "none">
+- 查阅的来源：<绝对路径、工具、帮助或文档来源>
+- 提取命令或查询：<每个来源使用的有界命令或工具查询>
+- 目标身份证据：<会话 id、工作目录、时间戳、匹配内容和支持记录位置>
+- 关联会话：<会话 id、关系和支持记录位置，或“未发现”>
+- 人类消息：<记录形状及其含义证据>
+- 注入消息和父代理派发：<记录形状及其含义证据>
+- 助手消息：<记录形状及其含义证据>
+- 工具调用和结果：<记录形状、匹配方式及含义证据>
+- 使用计数器：<字段、增量或累计语义、单位和证据，或“不可用”>
+- 时间：<字段、单位、事件边界和证据，或“不可用”>
+- 其他相关记录：<模型、版本、压缩或其他含义和证据>
+- 未解决信息：<缺失、无法访问、含糊或不存在的信息，或“无”>
