@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 describe('ThemeSwitch', () => {
-  it('starts on system and shows the Chinese mode name', async () => {
+  it('starts on system and exposes the next theme action', async () => {
     render(
       <ThemeProvider>
         <ThemeSwitch />
@@ -22,7 +22,8 @@ describe('ThemeSwitch', () => {
     const button = await screen.findByRole('button', {
       name: '切换到浅色主题',
     })
-    expect(button).toHaveTextContent('跟随系统')
+    expect(button).toHaveAccessibleName('切换到浅色主题')
+    expect(button).toHaveAttribute('title', '切换到浅色主题')
   })
 
   it('cycles system → light → dark → system', async () => {
@@ -39,19 +40,19 @@ describe('ThemeSwitch', () => {
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
     expect(
       await screen.findByRole('button', { name: '切换到深色主题' }),
-    ).toHaveTextContent('浅色')
+    ).toHaveAccessibleName('切换到深色主题')
 
     await user.click(screen.getByRole('button', { name: '切换到深色主题' }))
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
     expect(
       await screen.findByRole('button', { name: '切换到跟随系统主题' }),
-    ).toHaveTextContent('深色')
+    ).toHaveAccessibleName('切换到跟随系统主题')
 
     await user.click(screen.getByRole('button', { name: '切换到跟随系统主题' }))
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('system')
     expect(
       await screen.findByRole('button', { name: '切换到浅色主题' }),
-    ).toHaveTextContent('跟随系统')
+    ).toHaveAccessibleName('切换到浅色主题')
   })
 
   it('falls back to system without a provider', async () => {
