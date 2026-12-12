@@ -211,6 +211,22 @@
   }
 }
 
+[data-slot='aui_thread-content'] {
+  max-width: 100%;
+}
+
+@container (min-width: 720px) {
+  [data-slot='aui_thread-content'] {
+    max-width: 768px;
+  }
+}
+
+@container (min-width: 1120px) {
+  [data-slot='aui_thread-content'] {
+    max-width: 960px;
+  }
+}
+
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
 
 @custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
