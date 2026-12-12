@@ -11,7 +11,7 @@
     "test": "pnpm --filter agent test && pnpm --filter web test && pnpm --filter desktop test",
     "test:agent": "pnpm --filter agent test",
     "test:web": "pnpm --filter web test",
-    "typecheck": "pnpm --filter agent typecheck && pnpm --filter web typecheck && pnpm --filter desktop typecheck",
+    "typecheck": "pnpm --filter @mastra-demo/contracts typecheck && pnpm --filter agent typecheck && pnpm --filter web typecheck && pnpm --filter desktop typecheck",
     "typecheck:agent": "pnpm --filter agent typecheck",
     "typecheck:web": "pnpm --filter web typecheck",
     "build": "pnpm --filter agent build && pnpm --filter web build",

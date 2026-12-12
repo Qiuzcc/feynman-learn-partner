@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@mastra-demo/contracts": "workspace:*",
     "@ai-sdk/react": "^4.0.196",
     "@assistant-ui/ai-sdk": "^0.0.20",
     "@assistant-ui/react": "^0.15.38",

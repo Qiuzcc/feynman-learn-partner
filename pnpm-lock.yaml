@@ -29,6 +29,9 @@ importers:
       '@libsql/client':
         specifier: ^0.18.0
         version: 0.18.0
+      '@mastra-demo/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@mastra/ai-sdk':
         specifier: ^1.12.2
         version: 1.12.2(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(zod@4.6.7))(zod@4.6.7)
@@ -108,6 +111,9 @@ importers:
       '@fontsource-variable/geist':
         specifier: ^5.3.1
         version: 5.3.1
+      '@mastra-demo/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@milkdown/crepe':
         specifier: ^7.24.0
         version: 7.24.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@11.0.0))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(supports-color@11.0.0)(typescript@5.9.3)
@@ -235,6 +241,16 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@1.8.2))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/contracts:
+    dependencies:
+      ai:
+        specifier: ^7.1.1
+        version: 7.1.1(zod@4.6.7)
+    devDependencies:
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
 
 packages:
 
