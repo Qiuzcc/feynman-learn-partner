@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { KnowledgeDocRun } from '@mastra-demo/contracts'
 import {
   getKnowledgeDocRun,
   listKnowledgeDocRuns,
   resumeKnowledgeDocRun,
   saveKnowledgeDocDraft,
   startKnowledgeDocRun,
-  type KnowledgeDocRun,
 } from './api'
 
 const RESOURCE_ID = 'resource/a'

@@ -3,44 +3,19 @@ import {
   type WorkflowState,
 } from '@mastra/core/workflows'
 
+import type {
+  KnowledgeDocResumePayload,
+  KnowledgeDocRun,
+  KnowledgeDocStep,
+  KnowledgeDocStepStatus,
+} from '@mastra-demo/contracts'
+
 import type { KnowledgeDocWorkflow } from '../mastra/workflows/knowledge-doc'
 import {
   ConversationNotFoundError,
   ConversationValidationError,
   type ConversationMemory,
 } from './conversation-service'
-
-export type KnowledgeDocStepStatus =
-  'pending' | 'running' | 'waiting_user' | 'done' | 'failed'
-
-export type KnowledgeDocStep = {
-  id:
-    | 'extract-history'
-    | 'generate-outline'
-    | 'review-outline'
-    | 'generate-document'
-    | 'review-document'
-    | 'save-document'
-  status: KnowledgeDocStepStatus
-}
-
-export type KnowledgeDocRun = {
-  runId: string
-  threadId: string
-  status: 'running' | 'suspended' | 'success' | 'failed'
-  stage: 'outline' | 'document' | 'saved' | null
-  outline: string | null
-  document: string | null
-  title: string | null
-  draft: string | null
-  result: { documentId: string } | null
-  error: string | null
-  anchorMessageId: string | null
-  // false 表示该 run 早于锚点方案创建（payload 中没有 anchor 字段），对话区不应渲染。
-  hasAnchor: boolean
-  steps: KnowledgeDocStep[]
-  stats: { messageCount: number | null; sourceCount: number }
-}
 
 export class KnowledgeDocConflictError extends Error {
   readonly status = 409
@@ -146,7 +121,7 @@ export class KnowledgeDocService {
   async resume(
     resourceId: string,
     runId: string,
-    payload: { outline?: string; document?: string },
+    payload: KnowledgeDocResumePayload,
   ): Promise<{ runId: string }> {
     const state = await this.ownedRun(resourceId, runId)
     if (state.status !== 'suspended') throw new KnowledgeDocConflictError()

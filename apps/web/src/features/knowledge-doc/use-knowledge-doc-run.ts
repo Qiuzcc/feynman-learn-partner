@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import type {
+  KnowledgeDocResumePayload,
+  KnowledgeDocRun,
+} from '@mastra-demo/contracts'
 import {
   getKnowledgeDocRun,
   listKnowledgeDocRuns,
   resumeKnowledgeDocRun,
   saveKnowledgeDocDraft,
   startKnowledgeDocRun,
-  type KnowledgeDocResumePayload,
-  type KnowledgeDocRun,
 } from '@/features/knowledge-doc/api'
 
 const DEFAULT_POLL_INTERVAL_MS = 1_500

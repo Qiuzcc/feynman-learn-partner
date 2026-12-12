@@ -6,12 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 
+import type { KnowledgeDocRun } from '@mastra-demo/contracts'
 import type { ConversationMemory } from './conversation-service'
 import type { ConversationRuntimeConfig } from './settings-types'
 import {
   KnowledgeDocConflictError,
   KnowledgeDocService,
-  type KnowledgeDocRun,
 } from './knowledge-doc-service'
 import { createKnowledgeDocWorkflow } from '../mastra/workflows/knowledge-doc'
 import type { KnowledgeDocGenerator } from '../mastra/workflows/knowledge-doc-generator'
