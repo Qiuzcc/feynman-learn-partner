@@ -15,7 +15,7 @@ export function ThemeSwitch() {
     <Button
       type="button"
       variant="ghost"
-      size="sm"
+      size="icon-lg"
       className="text-muted-foreground hover:text-foreground gap-2"
       aria-label={NEXT_LABEL[current]}
       title={NEXT_LABEL[current]}

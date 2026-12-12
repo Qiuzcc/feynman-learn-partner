@@ -64,7 +64,7 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon-lg"
           className="text-muted-foreground hover:text-foreground"
           aria-label="设置"
           title="设置"
