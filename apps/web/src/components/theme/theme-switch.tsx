@@ -1,12 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { useThemeCycle, type ThemePreference } from './use-theme-cycle'
 
-const CURRENT_LABEL: Record<ThemePreference, string> = {
-  light: '浅色',
-  dark: '深色',
-  system: '跟随系统',
-}
-
 const NEXT_LABEL: Record<ThemePreference, string> = {
   light: '切换到深色主题',
   dark: '切换到跟随系统主题',
@@ -28,7 +22,6 @@ export function ThemeSwitch() {
       onClick={cycle}
     >
       <Icon aria-hidden="true" />
-      <span className="text-caption">{CURRENT_LABEL[current]}</span>
     </Button>
   )
 }
