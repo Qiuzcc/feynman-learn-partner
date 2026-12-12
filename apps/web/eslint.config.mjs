@@ -1,5 +1,6 @@
 import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
 import react from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
@@ -24,8 +25,13 @@ export default defineConfig([
       reactHooks.configs.flat['recommended-latest'],
       reactRefresh.configs.vite,
     ],
-    plugins: { react },
-    settings: { react: { version: 'detect' } },
+    plugins: { react, 'better-tailwindcss': betterTailwindcss },
+    settings: {
+      react: { version: 'detect' },
+      'better-tailwindcss': {
+        entryPoint: './src/globals.css',
+      },
+    },
     languageOptions: {
       ecmaVersion: 2022,
       globals: globals.browser,
@@ -61,16 +67,17 @@ export default defineConfig([
           message:
             '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
         },
+      ],
+      'better-tailwindcss/no-restricted-classes': [
+        'warn',
         {
-          selector: 'Literal[value=/text-(2xs|xs|sm|base|lg|xl|2xl)/]',
-          message:
-            '请使用 text-title / text-body / text-meta / text-caption 语义字号',
-        },
-        {
-          selector:
-            'TemplateElement[value.raw=/text-(2xs|xs|sm|base|lg|xl|2xl)/]',
-          message:
-            '请使用 text-title / text-body / text-meta / text-caption 语义字号',
+          restrict: [
+            {
+              pattern: '(?:^|:)text-(?:2xs|xs|sm|base|lg|xl|2xl)(?=$|[/!])',
+              message:
+                '请使用 text-title / text-body / text-meta / text-caption 语义字号',
+            },
+          ],
         },
       ],
     },
@@ -91,6 +98,7 @@ export default defineConfig([
       'src/features/chat/assistant-ui/elements/slash-command.aui.tsx',
     ],
     rules: {
+      'better-tailwindcss/no-restricted-classes': 'off',
       'no-restricted-syntax': [
         'warn',
         {
