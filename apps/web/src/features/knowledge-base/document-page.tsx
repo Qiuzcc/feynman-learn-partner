@@ -124,7 +124,7 @@ export function DocumentPage({
       />
       <main className="min-h-0 flex-1">
         {!loaded ? (
-          <p role="status" className="text-muted-foreground p-4 text-sm">
+          <p role="status" className="text-muted-foreground p-4 text-meta">
             正在加载文档
           </p>
         ) : currentDocument ? (
@@ -150,12 +150,12 @@ export function DocumentPage({
         ) : error ? (
           <div
             role="alert"
-            className="bg-destructive/10 text-destructive m-4 rounded-md border p-3 text-sm"
+            className="bg-destructive/10 text-destructive m-4 rounded-md border p-3 text-meta"
           >
             <p>{error}</p>
             <button
               type="button"
-              className="mt-3 rounded-md border px-3 py-1.5 text-sm"
+              className="mt-3 rounded-md border px-3 py-1.5 text-body"
               onClick={() => navigate({ to: '/knowledge' })}
             >
               返回

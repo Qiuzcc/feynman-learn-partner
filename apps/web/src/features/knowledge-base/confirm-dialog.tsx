@@ -118,16 +118,16 @@ export function ConfirmDialog({
         aria-busy={busy || undefined}
         className="bg-background w-full max-w-sm rounded-lg border p-5 shadow-lg"
       >
-        <h2 id={titleId} className="text-base font-medium">
+        <h2 id={titleId} className="text-title font-medium">
           {title}
         </h2>
-        <p id={descriptionId} className="text-muted-foreground mt-2 text-sm">
+        <p id={descriptionId} className="text-muted-foreground mt-2 text-meta">
           {description}
         </p>
         {error ? (
           <div
             role="alert"
-            className="bg-destructive/10 text-destructive mt-3 rounded-md border p-3 text-sm"
+            className="bg-destructive/10 text-destructive mt-3 rounded-md border p-3 text-meta"
           >
             {error}
           </div>
@@ -137,7 +137,7 @@ export function ConfirmDialog({
             ref={cancelRef}
             type="button"
             disabled={disabled}
-            className="rounded-md border px-3 py-1.5 text-sm disabled:opacity-50"
+            className="rounded-md border px-3 py-1.5 text-meta disabled:opacity-50"
             onClick={onCancel}
           >
             {cancelLabel}
@@ -146,7 +146,7 @@ export function ConfirmDialog({
             <button
               type="button"
               disabled={disabled || secondaryDisabled}
-              className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm disabled:opacity-50"
+              className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-body disabled:opacity-50"
               onClick={onSecondary}
             >
               {secondaryLabel}
@@ -155,7 +155,7 @@ export function ConfirmDialog({
           <button
             type="button"
             disabled={disabled}
-            className="bg-destructive text-destructive-foreground rounded-md px-3 py-1.5 text-sm disabled:opacity-50"
+            className="bg-destructive text-destructive-foreground rounded-md px-3 py-1.5 text-body disabled:opacity-50"
             onClick={onConfirm}
           >
             {confirmLabel}
