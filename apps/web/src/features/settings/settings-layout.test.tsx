@@ -35,6 +35,7 @@ describe('settings routes and layout', () => {
     ['/settings/models', '模型管理'],
     ['/settings/web-search', 'Web Search'],
     ['/settings/conversation', '会话配置'],
+    ['/settings/appearance', '外观'],
   ])('renders %s directly', async (path, title) => {
     const view = await renderWithRouter({ initialEntries: [path] })
 
@@ -86,13 +87,26 @@ describe('settings routes and layout', () => {
       'aria-selected',
       'true',
     )
-    expect(screen.getByRole('tab', { name: '模型管理' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: '外观' })).toHaveAttribute(
       'aria-selected',
       'false',
     )
     expect(screen.getByRole('tabpanel')).toHaveAttribute(
       'aria-labelledby',
       'settings-tab-2',
+    )
+
+    await user.click(screen.getByRole('tab', { name: '外观' }))
+
+    await screen.findByRole('heading', { name: '外观' })
+    expect(view.router.state.location.pathname).toBe('/settings/appearance')
+    expect(screen.getByRole('tab', { name: '外观' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByRole('tabpanel')).toHaveAttribute(
+      'aria-labelledby',
+      'settings-tab-3',
     )
   })
 
@@ -109,13 +123,16 @@ describe('settings routes and layout', () => {
     )
     expect(view.router.state.location.pathname).toBe('/settings/web-search')
     await user.keyboard('{End}')
-    expect(view.router.state.location.pathname).toBe('/settings/conversation')
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: '外观' })).toHaveFocus(),
+    )
+    expect(view.router.state.location.pathname).toBe('/settings/appearance')
     await user.keyboard('{Home}')
     expect(view.router.state.location.pathname).toBe('/settings/models')
     await user.keyboard('{ArrowLeft}')
     await waitFor(() =>
-      expect(screen.getByRole('tab', { name: '会话配置' })).toHaveFocus(),
+      expect(screen.getByRole('tab', { name: '外观' })).toHaveFocus(),
     )
-    expect(view.router.state.location.pathname).toBe('/settings/conversation')
+    expect(view.router.state.location.pathname).toBe('/settings/appearance')
   })
 })

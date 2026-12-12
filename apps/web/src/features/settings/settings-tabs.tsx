@@ -7,6 +7,7 @@ const TABS = [
   { to: '/settings/models', label: '模型管理' },
   { to: '/settings/web-search', label: 'Web Search' },
   { to: '/settings/conversation', label: '会话配置' },
+  { to: '/settings/appearance', label: '外观' },
 ] as const
 
 export function SettingsTabs() {

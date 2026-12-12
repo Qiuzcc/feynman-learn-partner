@@ -21,6 +21,7 @@ export function SettingsLayout({
       '/settings/models',
       '/settings/web-search',
       '/settings/conversation',
+      '/settings/appearance',
     ].indexOf(pathname),
   )
   return (

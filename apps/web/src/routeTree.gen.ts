@@ -16,6 +16,7 @@ import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
 import { Route as KnowledgeIndexRouteImport } from './routes/knowledge/index'
 import { Route as KnowledgeDocumentIdRouteImport } from './routes/knowledge/$documentId'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as SettingsAppearanceRouteImport } from './routes/settings/appearance'
 import { Route as SettingsConversationRouteImport } from './routes/settings/conversation'
 import { Route as SettingsModelsRouteImport } from './routes/settings/models'
 import { Route as SettingsWebSearchRouteImport } from './routes/settings/web-search'
@@ -55,6 +56,11 @@ const SettingsIndexRoute = SettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
+const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
+  id: '/appearance',
+  path: '/appearance',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
 const SettingsConversationRoute = SettingsConversationRouteImport.update({
   id: '/conversation',
   path: '/conversation',
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
     | '/settings/web-search'
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
     | '/settings/web-search'
@@ -138,6 +149,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
     | '/settings/web-search'
@@ -205,6 +217,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof SettingsRouteRoute
     }
+    '/settings/appearance': {
+      id: '/settings/appearance'
+      path: '/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof SettingsAppearanceRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
     '/settings/conversation': {
       id: '/settings/conversation'
       path: '/conversation'
@@ -230,6 +249,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface SettingsRouteRouteChildren {
+  SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsConversationRoute: typeof SettingsConversationRoute
   SettingsModelsRoute: typeof SettingsModelsRoute
   SettingsWebSearchRoute: typeof SettingsWebSearchRoute
@@ -237,6 +257,7 @@ interface SettingsRouteRouteChildren {
 }
 
 const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
+  SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsConversationRoute: SettingsConversationRoute,
   SettingsModelsRoute: SettingsModelsRoute,
   SettingsWebSearchRoute: SettingsWebSearchRoute,
