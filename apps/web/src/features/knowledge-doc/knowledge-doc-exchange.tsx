@@ -206,7 +206,7 @@ function Stepper({ run }: { run: KnowledgeDocRun }) {
           </span>
           <span
             className={cn(
-              'text-muted-foreground text-2xs leading-tight whitespace-nowrap',
+              'text-muted-foreground text-caption leading-tight whitespace-nowrap',
               index === active && 'text-foreground font-semibold',
             )}
           >
@@ -232,10 +232,10 @@ function OutlinePreview({ content }: { content: string }) {
           canExpand && !expanded && 'max-h-24 overflow-hidden',
         )}
       >
-        <div className="text-muted-foreground mb-1.5 text-2xs tracking-wide">
+        <div className="text-muted-foreground mb-1.5 text-caption tracking-wide">
           交付预览 · 大纲
         </div>
-        <ol className="list-decimal pl-4 text-xs leading-relaxed">
+        <ol className="list-decimal pl-4 text-meta leading-relaxed">
           {shown.map(section => (
             <li key={section}>{section}</li>
           ))}
@@ -250,7 +250,7 @@ function OutlinePreview({ content }: { content: string }) {
       {canExpand ? (
         <button
           type="button"
-          className="text-muted-foreground hover:text-foreground mt-1.5 text-xs underline underline-offset-2"
+          className="text-muted-foreground hover:text-foreground mt-1.5 text-meta underline underline-offset-2"
           onClick={() => setExpanded(value => !value)}
         >
           {expanded ? '收起预览' : '展开预览'}
@@ -273,13 +273,13 @@ function DocumentPreviewBlock({ content }: { content: string }) {
           canExpand && !expanded && 'max-h-24 overflow-hidden',
         )}
       >
-        <div className="text-muted-foreground mb-1.5 text-2xs tracking-wide">
+        <div className="text-muted-foreground mb-1.5 text-caption tracking-wide">
           交付预览 · 正文
         </div>
-        <p className="text-xs font-medium">{preview.title}</p>
+        <p className="text-body font-medium">{preview.title}</p>
         <p
           className={cn(
-            'text-muted-foreground mt-0.5 text-xs leading-relaxed',
+            'text-muted-foreground mt-0.5 text-meta leading-relaxed',
             !expanded && 'line-clamp-2',
           )}
         >
@@ -295,7 +295,7 @@ function DocumentPreviewBlock({ content }: { content: string }) {
       {canExpand ? (
         <button
           type="button"
-          className="text-muted-foreground hover:text-foreground mt-1.5 text-xs underline underline-offset-2"
+          className="text-muted-foreground hover:text-foreground mt-1.5 text-meta underline underline-offset-2"
           onClick={() => setExpanded(value => !value)}
         >
           {expanded ? '收起预览' : '展开预览'}
@@ -306,9 +306,9 @@ function DocumentPreviewBlock({ content }: { content: string }) {
 }
 
 const GHOST_BUTTON =
-  'text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs'
+  'text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-meta'
 const PRIMARY_BUTTON =
-  'bg-foreground text-background inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium hover:opacity-90'
+  'bg-foreground text-background inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-body font-medium hover:opacity-90'
 
 export function KnowledgeDocExchange({
   run,
@@ -356,15 +356,15 @@ export function KnowledgeDocExchange({
             <FileTextIcon className="size-3" aria-hidden />
           )}
         </span>
-        <span className="text-sm font-semibold">知识文档</span>
+        <span className="text-title font-semibold">知识文档</span>
         <span className="text-border">·</span>
-        <span className="text-muted-foreground font-mono text-xs tabular-nums">
+        <span className="text-muted-foreground font-mono text-caption tabular-nums">
           步骤 {run.status === 'success' ? 6 : active + 1} / 6
         </span>
         <span
           data-testid="kd-pill"
           className={cn(
-            'ml-auto inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs leading-none whitespace-nowrap',
+            'ml-auto inline-flex items-center gap-1 rounded-full border px-2 py-1 text-caption leading-none whitespace-nowrap',
             PILL_CLASS[pill.kind],
           )}
         >
@@ -379,10 +379,10 @@ export function KnowledgeDocExchange({
 
       {run.status === 'success' ? (
         <>
-          <p className="mt-2.5 text-sm font-medium">
+          <p className="mt-2.5 text-body font-medium">
             《{run.title ?? documentPreview(content).title ?? '知识文档'}》
           </p>
-          <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 text-xs">
+          <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 text-meta">
             <span>{formatCount(countCharacters(content))} 字</span>
             <span className="text-border">·</span>
             <span>{run.stats.sourceCount} 个引用来源</span>
@@ -393,7 +393,7 @@ export function KnowledgeDocExchange({
             <Link
               to="/knowledge/$documentId"
               params={{ documentId: run.result.documentId }}
-              className="text-foreground mt-2.5 inline-block text-xs font-medium underline underline-offset-2"
+              className="text-foreground mt-2.5 inline-block text-meta font-medium underline underline-offset-2"
             >
               在知识库中打开
             </Link>
@@ -403,7 +403,7 @@ export function KnowledgeDocExchange({
         <>
           <p
             className={cn(
-              'text-muted-foreground mt-2.5 text-sm leading-relaxed',
+              'text-muted-foreground mt-2.5 text-body leading-relaxed',
               (run.status === 'failed' || stale) && 'text-destructive',
             )}
           >
@@ -467,8 +467,11 @@ export function KnowledgeDocExchange({
 export function KnowledgeDocCommandBubble() {
   return (
     <div className="flex justify-end">
-      <div className="bg-muted flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm">
-        <span className="text-muted-foreground font-mono text-xs" aria-hidden>
+      <div className="bg-muted flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-body">
+        <span
+          className="text-muted-foreground font-mono text-caption"
+          aria-hidden
+        >
           /
         </span>
         <span>生成知识文档</span>
