@@ -22,9 +22,7 @@ describe('AppearanceSettings', () => {
       </FontSizeProvider>,
     )
 
-    expect(
-      screen.getByRole('heading', { name: '外观' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '外观' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '小' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '标准' })).toBeChecked()
     expect(screen.getByRole('radio', { name: '大' })).toBeInTheDocument()

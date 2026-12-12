@@ -31,7 +31,9 @@ describe('FontSizeProvider', () => {
       </FontSizeProvider>,
     )
 
-    expect(await screen.findByRole('button', { name: 'standard' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'standard' }),
+    ).toBeInTheDocument()
     expect(document.documentElement.dataset.fontSize).toBe('standard')
   })
 
@@ -44,7 +46,9 @@ describe('FontSizeProvider', () => {
       </FontSizeProvider>,
     )
 
-    expect(await screen.findByRole('button', { name: 'large' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'large' }),
+    ).toBeInTheDocument()
     expect(document.documentElement.dataset.fontSize).toBe('large')
   })
 
@@ -57,7 +61,9 @@ describe('FontSizeProvider', () => {
       </FontSizeProvider>,
     )
 
-    expect(await screen.findByRole('button', { name: 'standard' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'standard' }),
+    ).toBeInTheDocument()
     expect(document.documentElement.dataset.fontSize).toBe('standard')
   })
 
@@ -87,7 +93,9 @@ describe('FontSizeProvider', () => {
       </FontSizeProvider>,
     )
 
-    expect(await screen.findByRole('button', { name: 'standard' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'standard' }),
+    ).toBeInTheDocument()
     expect(document.documentElement.dataset.fontSize).toBe('standard')
   })
 })

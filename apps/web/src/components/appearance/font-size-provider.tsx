@@ -34,9 +34,8 @@ function applyFontSize(fontSize: FontSizePreference) {
 }
 
 export function FontSizeProvider({ children }: { children: ReactNode }) {
-  const [fontSize, setFontSizeState] = useState<FontSizePreference>(
-    readStoredFontSize,
-  )
+  const [fontSize, setFontSizeState] =
+    useState<FontSizePreference>(readStoredFontSize)
 
   useEffect(() => {
     applyFontSize(fontSize)

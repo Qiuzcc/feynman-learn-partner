@@ -52,12 +52,12 @@ export default defineConfig([
       'no-restricted-syntax': [
         'warn',
         {
-          selector: "Literal[value=/text-\\[[^\\]]+\\]/]",
+          selector: 'Literal[value=/text-\\[[^\\]]+\\]/]',
           message:
             '请使用 text-2xs / text-xs / text-sm 等全局字号令牌，避免任意值字号',
         },
         {
-          selector: "TemplateElement[value.raw=/text-\\[[^\\]]+\\]/]",
+          selector: 'TemplateElement[value.raw=/text-\\[[^\\]]+\\]/]',
           message:
             '请使用 text-2xs / text-xs / text-sm 等全局字号令牌，避免任意值字号',
         },

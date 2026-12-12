@@ -225,9 +225,7 @@ export function AudioPlayer({
         )}
       </button>
       <div className="flex min-w-0 grow basis-16 flex-col gap-1.5">
-        <span className="truncate text-sm font-medium">
-          {displayTitle}
-        </span>
+        <span className="truncate text-sm font-medium">{displayTitle}</span>
         <input
           type="range"
           min={0}
