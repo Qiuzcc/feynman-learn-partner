@@ -74,7 +74,12 @@ export function ConversationList({
 
                 return (
                   <li key={conversation.id}>
-                    <div className="group flex items-center gap-1 rounded-md px-1">
+                    <div
+                      className={cn(
+                        'group flex items-center gap-1 rounded-md px-1',
+                        isSelected ? 'bg-primary-soft/65' : 'hover:bg-accent',
+                      )}
+                    >
                       {runningThreadIds.includes(conversation.id) ? (
                         <RunningIndicator />
                       ) : null}
@@ -119,8 +124,8 @@ export function ConversationList({
                             aria-label={`打开 ${conversation.title}`}
                             aria-current={isSelected ? 'page' : undefined}
                             className={cn(
-                              'min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-start text-body disabled:opacity-50',
-                              isSelected && 'bg-accent font-medium',
+                              'min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-start text-body text-foreground disabled:opacity-50',
+                              isSelected && 'font-medium',
                             )}
                             disabled={pending}
                             onClick={() => void onSelect(conversation.id)}
