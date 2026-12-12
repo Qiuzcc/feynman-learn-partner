@@ -45,7 +45,7 @@ export function Placeholder({
         </span>
         <h2 className="flex items-center gap-2 text-base font-semibold">
           {title}
-          <span className="text-muted-foreground rounded-full border border-dashed px-2 py-0.5 text-[10px] font-normal">
+          <span className="text-muted-foreground rounded-full border border-dashed px-2 py-0.5 text-2xs font-normal">
             占位 · 后续实现
           </span>
         </h2>

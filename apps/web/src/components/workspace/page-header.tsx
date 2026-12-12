@@ -33,7 +33,7 @@ export function PageHeader({
       <div className="flex min-w-0 flex-1 flex-col items-center justify-center leading-tight">
         <span className="max-w-full truncate text-sm font-medium">{title}</span>
         {subtitle ? (
-          <span className="text-muted-foreground max-w-full truncate text-[11px]">
+          <span className="text-muted-foreground max-w-full truncate text-xs">
             {subtitle}
           </span>
         ) : null}

@@ -54,7 +54,7 @@ export function ConversationList({
 
   return (
     <>
-      <div className="text-muted-foreground flex flex-none items-center justify-between px-3.5 pt-3 pb-1.5 text-[11px] tracking-wide uppercase">
+      <div className="text-muted-foreground flex flex-none items-center justify-between px-3.5 pt-3 pb-1.5 text-xs tracking-wide uppercase">
         <span>会话</span>
         <span>{conversations.length}</span>
       </div>
@@ -64,7 +64,7 @@ export function ConversationList({
       >
         {groups.map(group => (
           <section key={group.key}>
-            <div className="bg-sidebar text-muted-foreground sticky top-0 z-10 px-2 py-1.5 text-[11px]">
+            <div className="bg-sidebar text-muted-foreground sticky top-0 z-10 px-2 py-1.5 text-xs">
               {group.label}
             </div>
             <ul className="space-y-0.5">
