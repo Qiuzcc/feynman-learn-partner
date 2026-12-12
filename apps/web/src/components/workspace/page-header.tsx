@@ -25,7 +25,7 @@ export function PageHeader({
     <header
       data-testid="page-header"
       className={cn(
-        'flex h-12 shrink-0 items-center gap-2 border-b pr-2 [-webkit-app-region:drag]',
+        'flex h-[60px] shrink-0 items-center gap-2 border-b pr-2 [-webkit-app-region:drag]',
         reserveTrafficLights ? 'pl-20' : 'pl-2',
       )}
     >
