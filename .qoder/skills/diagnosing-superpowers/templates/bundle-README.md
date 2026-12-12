@@ -1,77 +1,50 @@
-# Superpowers session diagnosis bundle
+# Superpowers 会话诊断报告包
 
-Session: <session-id>
-Harness: <name> <version> (<provenance label>)    Superpowers: <version> (<sha or "not a checkout">; <provenance label>)
-Redaction level: skeleton | evidence | full
-Built: <ISO timestamp>
+会话：<session-id>
+运行框架：<名称> <版本>（<来源标签>）    Superpowers：<版本>（<sha 或“非检出副本”>；<来源标签>）
+脱敏级别：骨架 | 证据 | 完整
+构建时间：<ISO 时间戳>
 
-Qualify header version fields as historical evidence, unverified snapshot,
-current observation, or unknown. `environment.json` carries the same
-provenance distinctions for every environment field and its supporting
-location.
+头部版本字段必须注明为历史证据、未验证快照、当前观察或未知。`environment.json` 对每个环境字段及其支持位置保留相同的来源区分。
 
-## What this is
+## 这是什么
 
-A scrubbed record of a coding-agent session that had superpowers installed
-and went wrong. It lets an agent or person who was not present decide
-whether superpowers contributed and, if so, what to change. The report
-inside states what happened with `path:line` evidence. By design it
-contains no diagnosis of superpowers and no proposed fix; that is the
-reader's job.
+一份已脱敏的编码代理会话记录，该会话安装了 superpowers 且出了问题。它让当时不在场的代理或人员能够判断 superpowers 是否参与，以及如果参与应改变什么。内部报告用 `path:line` 证据说明发生了什么。按设计，它不包含对 superpowers 的诊断，也不包含修复建议，这是读者的工作。
 
-## Files
+## 文件
 
-- `report.md` — the diagnosis report (problem statement, verdict,
-  environment, sessions, timeline, findings, involvement, coverage notes).
-- `case.md` — the case file the analysts worked from.
-- `environment.json` — machine-readable copy of the environment section.
-- `timeline.md` — the per-turn timeline.
-- `findings/<dimension>.md` — raw analyst findings per dimension.
-- `transcripts/<session-id>.md` — condensed per-turn rendering of each
-  examined session (never the raw JSONL). Tool-result bodies by level:
+- `report.md`，诊断报告（问题陈述、结论、环境、会话、时间线、发现、关联、覆盖说明）。
+- `case.md`，分析人员使用的案例文件。
+- `environment.json`，环境部分的机器可读副本。
+- `timeline.md`，逐回合时间线。
+- `findings/<dimension>.md`，每个维度的原始分析发现。
+- `transcripts/<session-id>.md`，每个被检查会话的逐回合精简渲染（绝不是原始 JSONL）。工具结果正文按级别处理：
 
-  | Level | Tool-result bodies |
+  | 级别 | 工具结果正文 |
   |---|---|
-  | skeleton | intentionally limited; replaced by `[tool result: <tool>, <bytes> bytes, exit <code>]` |
-  | evidence | kept for cited events, including the commands and results needed to support findings |
-  | full | all kept |
-- `scrub-log.md` — every placeholder used and its category (never the
-  original value).
+  | 骨架 | 有意限制，替换为 `[tool result: <tool>, <bytes> bytes, exit <code>]` |
+  | 证据 | 保留被引用事件，包括支持发现所需的命令和结果 |
+  | 完整 | 全部保留 |
+- `scrub-log.md`，使用的每个占位符及其类别（绝不包含原始值）。
 
-## How to read it
+## 如何阅读
 
-Start with `report.md` §1–2, then §7 (involvement) and the evidence lines
-it cites, then the matching turns in `transcripts/`. `path:line` references
-point at the original files on the reporter's machine; the same line
-numbers are preserved in the condensed transcripts as `[L<n>]` markers.
+从 `report.md` 第 1-2 节开始，然后看第 7 节（关联）及其引用的证据行，再看 `transcripts/` 中匹配的回合。`path:line` 引用指向报告者机器上的原始文件；相同的行号在精简对话记录中保留为 `[L<n>]` 标记。
 
-## Redaction
+## 脱敏
 
-Placeholders look like `<EMAIL-1>`, `<PERSON-2>`, `<SECRET-3>`, `<HOST-4>`,
-`<REPO-5>`, `<ORG-6>`, `<PROPRIETARY-7>`; home paths are rewritten to `~/…`. The same placeholder
-always refers to the same original value within this bundle.
+占位符形如 `<EMAIL-1>`、`<PERSON-2>`、`<SECRET-3>`、`<HOST-4>`、`<REPO-5>`、`<ORG-6>`、`<PROPRIETARY-7>`；用户目录路径改写为 `~/…`。同一占位符在报告包内始终指向同一原始值。
 
-## Producer instructions
+## 制作说明
 
-Completed bundles replace these instructions with actual results.
+已完成的报告包会用实际结果替换这些说明。
 
-After scrubbing, check every material exported finding using only this bundle:
-resolve its citation to an included transcript/source marker, read the cited
-command/result or quotation, and verify that it supports the claim. Path and
-line existence alone are insufficient. Record specific limitations when the
-redaction level or necessary withholding removes support.
+脱敏后，仅使用此报告包检查每一项重要导出发现：将引用解析到包含的对话记录或来源标记，阅读被引用的命令、结果或引文，并验证它支持声明。仅有路径和行存在是不够的。当脱敏级别或必要隐瞒移除了支持证据时，记录具体限制。
 
-Reconcile report, case, environment, findings, README and any local issue
-draft. Refresh scrub-log counts against final files excluding the log itself.
-Remove stale export statements; distinguish bundle preparation from archive
-delivery. Retain a mapping from historical anchors to included evidence.
+核对报告、案例、环境、发现、README 和任何本地 issue 草稿。根据最终文件刷新脱敏日志计数，排除日志本身。删除过期的导出声明；区分报告包准备与归档交付。保留历史锚点到包含证据的映射。
 
-Record the independent privacy audit separately from evidence usefulness:
-- Privacy audit: CLEAN or unresolved misses.
-- Evidence support: supported or limited, with affected findings and reasons.
+分别记录独立隐私审查和证据有效性：
+- 隐私审查：CLEAN 或存在未解决遗漏。
+- 证据支持：支持或受限，并列出受影响发现和原因。
 
-If content changes after checking, repeat the affected checks. Present the
-final log, file list and both outcomes for the existing archive approval.
-Archive the reviewed files and verify the delivered archive matches them.
-Record archive delivery outside the reviewed bundle rather than changing its
-contents after approval. Scrubbing is not exhaustive privacy certification.
+如果检查后内容发生变化，重复受影响的检查。为现有归档批准展示最终日志、文件列表和两种结果。归档已审查文件，并验证交付的归档与它们一致。归档交付记录在已审查报告包之外，而不是在批准后修改其内容。脱敏不是穷尽的隐私认证。

@@ -1,276 +1,205 @@
-# Writing Good Tests
+# 编写好测试
 
-**Load this reference when:** writing or changing tests, adding mocks, or
-adding cleanup/helper methods for tests.
+**在以下情况加载此参考：** 编写或修改测试、添加 mock，或为测试添加清理或辅助方法。
 
-## Overview
+## 概述
 
-A test exists to catch a specific break. Two principles govern everything
-here:
+测试的存在是为了捕获特定的破坏。以下两个原则管辖这里的一切：
 
 ```
-1. Every test names the break it catches
-2. Every test exercises the real thing
+1. 每个测试都命名它捕获的破坏
+2. 每个测试都运行真实事物
 ```
 
-Strict TDD produces both naturally: a test written first and watched
-failing against real code has already proven it can fail, and only earns
-a mock when the real dependency proves slow or external.
+严格 TDD 自然会产生这两点：先编写、并看着它在真实代码上失败的测试，已经证明它能够失败；只有当真实依赖被证明缓慢或属于外部系统时，它才配获得 mock。
 
-## Principle 1: Name the Break
+## 原则 1：命名破坏
 
-Before writing the test body, answer: **what production change should
-make this test fail — and is that change a bug or a decision?** A test
-earns its place by catching a wrong branch, missing side effect, wrong
-argument, boundary case, or broken contract.
+编写测试函数体之前，回答：**什么生产变更应该让这个测试失败，这个变更是 bug 还是决定？** 测试通过捕获错误分支、缺失副作用、错误参数、边界情况或破坏契约来证明其价值。
 
-**Derive expectations independently.** Use literals and hand-checked
-fixtures; table-driven tests with literal `want` values are the preferred
-shape. An expectation computed by the code under test — or its helpers —
-passes no matter what that code does:
+**独立推导预期。** 使用字面量和手工检查的 fixture，带字面量 `want` 值的表驱动测试是首选形式。由被测代码或其辅助函数计算出的预期，无论代码做什么都会通过：
 
 ```typescript
-// ❌ Mirror assertion: the same builder computes both sides — always true
+// ❌ 镜像断言：同一个构建器计算两边，永远为真
 const expected = buildSearchQuery({ tag: 'urgent' });
 expect(buildSearchQuery({ tag: 'urgent' })).toBe(expected);
 
-// ✅ Hand-derived literal
+// ✅ 手工推导的字面量
 expect(buildSearchQuery({ tag: 'urgent' })).toBe('tag:"urgent"');
 ```
 
-**No change detectors.** If only intentional decisions can fail a test —
-a constant's value, exact message wording, private structure — it fires
-on redesign and sleeps through bugs. Test the behavior that depends on
-the decision: not `expect(MAX_RETRIES).toBe(5)` but "a failing call is
-retried 5 times and the 6th attempt never happens."
+**不要变更检测器。** 如果只有有意决定才能让测试失败，例如常量的值、精确消息措辞、私有结构，它会在重新设计时报警，却对 bug 置之不理。测试依赖该决定的行为：不要 `expect(MAX_RETRIES).toBe(5)`，而要“失败调用重试 5 次，第 6 次尝试绝不发生”。
 
-**Behavior, not text.** Asserting that a script, skill, or config
-contains an exact line proves only that the source is the source. Run
-scripts against controlled inputs and assert outputs, side effects, or
-exit codes. Documents that instruct agents are tested by the consuming
-agent's behavior (superpowers:writing-skills); prose for humans earns no
-test at all.
+**行为，而不是文本。** 断言脚本、技能或配置包含精确文本行，只能证明源文件是它自己。针对受控输入运行脚本，并断言输出、副作用或退出码。指导代理的文档通过消费代理的行为测试（superpowers:writing-skills）；面向人类的文字完全不值得测试。
 
-**Your code, not the framework.** Test the contract your code makes at
-its boundaries — the route you register, the query you emit, the payload
-you produce. Upstream mechanics are their maintainers' tests to write
-(the classic: asserting your router invokes a registered handler — that
-is the framework's test, not yours). When upstream behavior genuinely
-surprised you, write one narrow characterization test naming the
-assumption. The same boundary applies inside your code: constructors,
-getters, constants, and trivial forwarding earn tests only when they
-validate, normalize, default, derive, enforce, or cause side effects —
-otherwise assert the first consumer-visible result that depends on them.
+**测试你的代码，而不是框架。** 测试你的代码在边界上建立的契约，例如注册的路由、发出的查询、生成的载荷。上游机制由它的维护者编写测试（经典例子：断言你的路由器调用已注册处理函数，那是框架的测试，不是你的）。当上游行为确实让你惊讶时，编写一个狭窄的表征测试，命名该假设。同样的边界适用于你的代码内部：构造函数、getter、常量和简单转发只有在验证、规范化、提供默认值、派生、强制约束或产生副作用时才值得测试；否则断言第一个依赖它们的消费者可见结果。
 
-### Assertions That Cannot Fail
+### 不可能失败的断言
 
-**No self-restating assertions.** If the expected value is a literal written in
-the test — or a constant copied out of the module under test — no production
-change can make the assertion fail. It passes because the test says the same
-thing twice:
+**不要自我复述断言。** 如果预期值是测试中写的字面量，或从被测模块复制的常量，就没有生产变更能让断言失败。它通过只是因为测试把同一件事说了两遍：
 
 ```typescript
-// ❌ Expected and actual are the same literal
-const config: ConversationRuntimeConfig = { modelEntryId: 'x' /* no level */ };
+// ❌ 预期和实际是同一个字面量
+const config: ConversationRuntimeConfig = { modelEntryId: 'x' /* 没有 level */ };
 expect(config.reasoningLevel).toBeUndefined();
 
-// ✅ The observed result of code that reads the value
+// ✅ 读取该值的代码所产生的可观察结果
 expect(buildRequestOptions(config).thinking).toBeUndefined();
 ```
 
-Asserting a constant's own value (`expect(DEFAULT_LIMIT).toBe(200_000)`) is the
-same tautology wearing a declaration. Lock the decision through the behavior
-that depends on it — the default a consumer receives when nothing is set.
+断言常量自身的值（`expect(DEFAULT_LIMIT).toBe(200_000)`）是穿着声明外衣的同一类同义反复。通过依赖该决定的行为锁定它，即用户未设置时消费者获得的默认值。
 
-### Contract Changes Belong to the Type Checker
+### 契约变更属于类型检查器
 
-A type change is not verified by a runtime assertion; it is a compile-time
-contract. The RED is the checker rejecting a value that must never compile, and
-the pin is the directive that keeps rejecting it:
+类型变更不能由运行时断言验证，它是编译期契约。RED 是检查器拒绝一个永远不应通过编译的值，固定它的是持续拒绝该值的指令：
 
 ```typescript
-const custom: ConversationRuntimeConfig = { /* custom model: no level */ };
+const custom: ConversationRuntimeConfig = { /* 自定义模型：没有 level */ };
 
-// @ts-expect-error Custom models carry no reasoning level, and a provider
-// model must name a valid one — widening ReasoningLevel must break this line.
+// @ts-expect-error 自定义模型没有推理级别，而供应商模型必须指定有效级别，
+// 扩大 ReasoningLevel 必须破坏这一行。
 const invalid: ConversationRuntimeConfig = { ...custom, reasoningLevel: 'invalid' };
 ```
 
-- Delete any `expect()` beside it. `expect(invalid).toBeDefined()` restates the
-  literal; the file's entire value lives in the typecheck.
-- An unused `@ts-expect-error` is an error only where the typecheck actually
-  covers the file. Confirm the test file is inside the tsconfig `include`, and
-  run the repo's `typecheck` — a runner that strips types proves nothing here.
-- A type-only module earns no test file. Constants and pure functions that sit
-  beside the types are the real behaviors; test them where they live.
+- 删除旁边任何 `expect()`。`expect(invalid).toBeDefined()` 只是复述字面量，文件的全部价值都在 typecheck 中。
+- 未使用的 `@ts-expect-error` 只有在 typecheck 实际覆盖该文件时才是错误。确认测试文件在 tsconfig 的 `include` 中，并运行仓库的 `typecheck`。会剥离类型的运行器在这里证明不了任何东西。
+- 纯类型模块不配拥有测试文件。与类型放在一起的常量和纯函数才是真实行为，在它们所在处测试。
 
-### Data Tables: Schema Before Test
+### 数据表：先 schema，后测试
 
-Presets, catalogs, and lookup tables carry invariants — URLs are https, lists
-are non-empty, values stay inside their enum. A test that loops the table and
-re-asserts those rules is a second copy of them: it drifts from the schema the
-app should be enforcing on load anyway.
+预设、目录和查找表承载不变量，例如 URL 使用 https、列表非空、值保持在枚举内。循环数据表并重新断言这些规则的测试，是规则的第二份副本：它会与应用本应在加载时强制执行的 schema 漂移。
 
 ```typescript
-// ❌ Validation re-implemented in the suite; the app still trusts the data
+// ❌ 在套件中重新实现验证，应用仍然信任数据
 for (const p of PROVIDER_PRESETS) expect(p.baseUrl).toMatch(/^https:/);
 
-// ✅ Enforced where the data is defined; the type is derived from it
+// ✅ 在定义处强制执行，类型从中派生
 export const PROVIDER_PRESETS: ProviderPreset[] = PresetSchema.array().parse([
   /* ... */
 ]);
 export type ProviderPreset = z.infer<typeof PresetSchema>;
 ```
 
-Comparing a table against a hand-copied version of itself is the worst case:
-display order is a decision, changing it is not a bug — the test fires on every
-intentional edit and sleeps through every real break.
+把数据表与手工复制的自身版本比较，是最糟糕的情况：显示顺序是决定，改变它不是 bug，测试会在每次有意编辑时报警，却对真正的破坏置之不理。
 
-### Gate Function
+### 门槛函数
 
 ```
-BEFORE writing the test body:
-  Name the production change that would make this test fail.
+编写测试函数体之前：
+  命名会让这个测试失败的生产变更。
 
-  Cannot name one            → redesign around an observable behavior
-  "The source text changed"  → run the artifact and assert its effects
-  Only intentional decisions → change detector; test the behavior
-                               that depends on the decision
-  "Only the type changed"    → type checker; pin the misuse, delete any expect()
-  "Only the data table moved" → schema at the definition, not a test
+  无法命名               → 围绕可观察行为重新设计
+  “源文本变了”          → 运行产物并断言其效果
+  只有有意决定           → 变更检测器；测试依赖该决定的行为
+  “只有类型变了”        → 类型检查器；固定误用，删除任何 expect()
+  “只有数据表移动了”    → 在定义处使用 schema，不用测试
 
-  Confirm the expected value is derived without the code under test.
-  IF it reuses the code's logic or helpers, OR it is a literal you just wrote
-  in the test, OR it is copied from a constant in the module:
-    Replace it with a hand-checked fixture, or assert the consumer-visible
-    result that depends on the value
+  确认预期值的推导不依赖被测代码。
+  如果它复用代码逻辑或辅助函数，或它是测试中刚写的字面量，
+  或从模块常量复制：
+    替换为手工检查的 fixture，或断言依赖该值的消费者可见结果
 ```
 
-## Principle 2: Exercise the Real Thing
+## 原则 2：运行真实事物
 
-**The mock earns no assertions.** A mock assertion passes when the mock
-is present and fails when it is absent — it says nothing about the
-component. Assert the real component's behavior; if the mock is what you
-are checking, unmock it or delete the assertion.
+**Mock 不配拥有断言。** 对 mock 的断言在 mock 存在时通过、缺失时失败，它说明不了组件的行为。断言真实组件的行为；如果你检查的就是 mock，取消 mock 或删除断言。
 
 ```typescript
-// ✅ Real behavior
+// ✅ 真实行为
 expect(screen.getByRole('navigation')).toBeInTheDocument();
 
-// ❌ Mock existence
+// ❌ mock 存在
 expect(screen.getByTestId('sidebar-mock')).toBeInTheDocument();
 ```
 
-**your human partner's correction:** "Are we testing the behavior of a
-mock?"
+**用户的纠正：**“我们是在测试 mock 的行为吗？”
 
-**Mock at the right level.** Learn every side effect of the real method
-before replacing it; mock the slow or external operation and keep what
-the test depends on real. When unsure, run the test against the real
-implementation first and observe what actually needs to happen.
+**在正确层级 mock。** 替换真实方法之前，先了解它的每个副作用；只 mock 缓慢或外部操作，保留测试所依赖的真实部分。不确定时，先针对真实实现运行测试，观察实际需要发生什么。
 
 ```typescript
-// ❌ The mock swallows the config write that duplicate detection reads
+// ❌ mock 吞掉了重复检测读取的配置写入
 vi.mock('ToolCatalog', () => ({
   discoverAndCacheTools: vi.fn().mockResolvedValue(undefined)
 }));
 
-// ✅ Mock only the slow server startup; the config write stays real
+// ✅ 只 mock 缓慢的服务器启动，配置写入保持真实
 vi.mock('MCPServerManager');
 ```
 
-**Make doubles specific.** When arguments, call counts, or ordering are
-part of the contract, assert them — a fake that accepts anything verifies
-nothing. Give each branch (success, error, malformed) its own fixture or
-spy, so the wrong branch cannot satisfy the expectation.
+**让替身具体。** 当参数、调用次数或顺序是契约的一部分时，断言它们。接受任何输入的 fake 证明不了什么。为每个分支（成功、错误、格式错误）提供自己的 fixture 或 spy，避免错误分支满足预期。
 
-**Mirror real data completely.** Mock the complete structure as it exists
-in reality — all documented fields — not just the ones your test reads.
-Partial mocks fail silently when downstream code reads an omitted field:
-the test passes while integration breaks.
+**完整镜像真实数据。** 按真实存在的样子 mock 完整结构，包括所有文档化字段，而不只是测试读取的字段。部分 mock 会在下游代码读取缺失字段时静默失败：测试通过，集成却崩溃。
 
-**Production classes carry production methods only.** Cleanup that only
-tests need lives in test utilities, never as a `destroy()` on the
-production class. Ask: is this method called only from tests? Does this
-class own this resource's lifecycle? Wrong answers → test utility.
+**生产类只携带生产方法。** 只有测试需要的清理放在测试工具中，绝不作为生产类的 `destroy()`。询问：这个方法只从测试调用吗？这个类拥有该资源的生命周期吗？答案是否定的，就放进测试工具。
 
-**Prefer real components over complex mocks.** When mock setup outgrows
-the test logic, mocks miss methods the real components have, or tests
-break when the mock changes, switch to an integration test with real
-components. **your human partner's question:** "Do we need to be using a
-mock here?"
+**优先真实组件，而不是复杂 mock。** 当 mock 设置超过测试逻辑、mock 遗漏真实组件拥有的方法，或 mock 变化导致测试崩溃时，切换到使用真实组件的集成测试。**用户的问题：**“这里有必要用 mock 吗？”
 
-### Gate Function
+### 门槛函数
 
 ```
-BEFORE adding a mock or test helper:
-  List the real method's side effects; keep the ones the test
-  depends on real — mock the slow/external level below them.
+添加 mock 或测试辅助函数之前：
+  列出真实方法的副作用，保留测试依赖的真实部分，
+  mock 它们下方缓慢或外部的层级。
 
-  Mock responses mirror the complete real structure.
+  mock 响应镜像完整真实结构。
 
-  A method only tests call lives in test utilities, not production.
+  只有测试调用的方法放在测试工具中，不放进生产代码。
 
-  About to assert on the mock itself?
-    Unmock it or delete the assertion.
+  准备断言 mock 本身？
+    取消 mock，或删除断言。
 ```
 
-## Tests Ship With the Implementation
+## 测试与实现一起交付
 
-The TDD cycle — failing test, minimal implementation, refactor — is what
-"complete" means. Ship the tests the behavior needs and only those:
-trivial code and human prose earn none, and a test written to satisfy
-process costs maintenance forever.
+TDD 循环，即失败测试、最小实现、重构，就是“完成”的含义。只交付行为需要的测试，仅此而已：简单代码和人类文字不配拥有测试，为满足流程而写的测试会永远带来维护成本。
 
-## The Mutation Check
+## 变异检查
 
-Before finishing, mentally mutate the production code; at least one test
-should fail for each realistic mutation:
+完成之前，在脑海中变异生产代码；对每种现实变异，至少应有一个测试失败：
 
-- Wrong constant or argument
-- Wrong branch handler
-- Missing state change or side effect
-- Empty or default return
-- Missing validation for zero, empty, nil, unauthorized, or malformed input
+- 错误的常量或参数
+- 错误的分支处理
+- 缺失状态变更或副作用
+- 空返回或默认返回
+- 对零、空、nil、未授权或格式错误输入缺少验证
 
-A mutation nothing catches marks the behavior as unprotected — or the
-test as tautological.
+没有东西捕获的变异，说明该行为未受保护，或测试是同义反复。
 
-## Quick Reference
+## 快速参考
 
-| When you... | Do |
+| 当你…… | 这样做 |
 |-------------|-----|
-| Write any test | Name the break it catches — a bug, not a decision |
-| Build an expected value | Derive it by hand; never with the code under test |
-| Expected value is a literal you just wrote | Assert the consumer-visible result instead |
-| Verify a type change | Run the typecheck; pin the misuse with `@ts-expect-error` + reason |
-| Validate a data table | Runtime schema where the data is defined; derive the type |
-| About to copy a suite for a copied module | Collapse the duplication instead |
-| Name a test file | Name it after the one module it tests |
-| Test a script or document | Run it / pressure-test its consumer; never grep its text |
-| Reach for a dependency test | Test your boundary contract, not their documented mechanics |
-| Want to assert on a mocked element | Test the real component, or unmock it |
-| Are about to mock a method | Learn its side effects; mock the slow/external level |
-| Build a mock response | Mirror the real structure completely |
-| Need cleanup only tests use | Put it in test utilities |
-| Watch mock setup balloon | Switch to an integration test with real components |
-| Finish a test file | Run the mutation check |
+| 编写任何测试 | 命名它捕获的破坏，是 bug，不是决定 |
+| 构建预期值 | 手工推导，绝不用被测代码 |
+| 预期值是刚写的字面量 | 改为断言消费者可见结果 |
+| 验证类型变更 | 运行 typecheck，用 `@ts-expect-error` 加原因固定误用 |
+| 验证数据表 | 在定义处使用运行时 schema，并派生类型 |
+| 准备为复制的模块复制套件 | 改为合并重复 |
+| 命名测试文件 | 以它测试的唯一模块命名 |
+| 测试脚本或文档 | 运行它，或对消费代理做压力测试，绝不 grep 文本 |
+| 想写依赖测试 | 测试你的边界契约，而不是它们的文档化机制 |
+| 想断言 mock 元素 | 测试真实组件，或取消 mock |
+| 准备 mock 一个方法 | 了解其副作用，mock 缓慢或外部层级 |
+| 构建 mock 响应 | 完整镜像真实结构 |
+| 需要只有测试使用的清理 | 放进测试工具 |
+| 看到 mock 设置膨胀 | 切换到真实组件的集成测试 |
+| 完成测试文件 | 运行变异检查 |
 
-## Warning Signs
+## 警告信号
 
-- Setup and assertion share the same object, guaranteeing equality
-- The test can fail only through a panic, crash, or missing selector
-- The test fails on every intentional change, never on accidental breakage
-- Expected values are hidden behind loops, builders, or helpers
-- The test greps source text, or asserts a removed symbol stays removed
-- The test would still matter if only the framework remained
-- The test exists for coverage, checking no side effect or outcome
-- An assertion checks a `*-mock` test ID, or fails if you remove the mock
-- A method is called only from test files
-- Mock setup is more than half the test, or you can't explain why the mock is needed
-- Mocking "just to be safe"
-- The expected value is the literal declared on the line above
-- A `.test.ts` whose only real content is `expectTypeOf` / `@ts-expect-error`
-- A schema's rules re-implemented as a loop over the data table
-- The same suite exists twice, for two copies of the same module
-- A `describe` block testing a module the file is not named after
+- 设置和断言共享同一个对象，保证相等
+- 测试只能因 panic、崩溃或选择器缺失而失败
+- 测试在每次有意变更时失败，却从不在意外破坏时失败
+- 预期值隐藏在循环、构建器或辅助函数后面
+- 测试 grep 源文本，或断言已删除符号仍然不存在
+- 即使只剩框架，测试仍然重要
+- 测试为了覆盖率存在，不检查副作用或结果
+- 断言检查 `*-mock` 测试 ID，或删除 mock 后失败
+- 方法只从测试文件调用
+- mock 设置超过测试一半，或无法解释为何需要 mock
+- “以防万一”而 mock
+- 预期值就是上一行声明的字面量
+- 唯一真实内容是 `expectTypeOf` / `@ts-expect-error` 的 `.test.ts`
+- schema 规则被重新实现为数据表上的循环
+- 同一模块的两份副本各有一份相同套件
+- `describe` 测试的文件名所指之外的模块

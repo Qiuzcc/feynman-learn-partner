@@ -1,87 +1,42 @@
-## Subagent dispatch requires multi-agent support
+## 子代理派发需要多代理支持
 
-Add to your Codex config (`~/.codex/config.toml`):
+将以下内容添加到 Codex 配置（`~/.codex/config.toml`）：
 
 ```toml
 [features]
 multi_agent = true
 ```
 
-This enables the multi-agent tools that skills like
-`dispatching-parallel-agents` and `subagent-driven-development` use.
-Which tools you get depends on the multi-agent version your model
-preset selects (current presets run V2; older ones run V1). Trust your
-actual tool list over any table — including this one — when they
-disagree.
+这会启用 `dispatching-parallel-agents` 和 `subagent-driven-development` 等技能所使用的多代理工具。你实际获得的工具取决于模型预设所选择的多代理版本（当前预设运行 V2；较旧的预设运行 V1）。当实际工具列表与任何表格（包括本表）不一致时，以实际工具列表为准。
 
-- **Spawning:** give children a clean context with
-  `spawn_agent {fork_turns: "none"}`; the default `"all"` copies your
-  entire transcript into the child. On Codex 0.145+, role files under
-  `~/.codex/agents/` attach to isolated forks via `agent_type`.
-  Full-history forks accept `model` and `reasoning_effort` overrides
-  (only `agent_type` is refused there) — isolated forks are the SDD
-  default for context hygiene, not because overrides require them.
-- **Fix rounds:** resume the implementer with `followup_task` — it
-  delivers your message, triggers a turn, and transparently reloads a
-  child the harness evicted. Never dispatch a fresh implementer on the
-  theory that a spawned agent cannot be messaged again; on V2 it
-  always can.
-- **Lifecycle:** V2 has no `close_agent`. Finished children are
-  evicted automatically when slots are needed; leaving them unclosed
-  costs nothing. Only V1 sessions have `close_agent` — there, close
-  reviewers when their review returns, and close each implementer
-  after its task's review passes.
-- **Model names:** never copy a model name from a skill, table, or old
-  session into `spawn_agent` without checking it against your current
-  spawn allowlist — V2 accepts only V2-capable presets and hard-errors
-  on the rest.
+- **派生子代理：** 使用 `spawn_agent {fork_turns: "none"}` 为子代理提供干净上下文；默认值 `"all"` 会把你的完整对话记录复制到子代理中。在 Codex 0.145+ 中，`~/.codex/agents/` 下的角色文件可通过 `agent_type` 附加到隔离分支。接受完整历史记录的分支支持覆盖 `model` 和 `reasoning_effort`（只有 `agent_type` 在这种分支中会被拒绝）——隔离分支是 SDD 的默认选择，目的是保持上下文整洁，而不是因为覆盖参数需要隔离分支。
+- **修复轮次：** 使用 `followup_task` 恢复实现者，它会传递你的消息、触发一个回合，并在运行框架驱逐子代理后透明地重新加载它。不要因为认为已派发的代理无法再次接收消息就派发新的实现者；在 V2 中始终可以再次发送消息。
+- **生命周期：** V2 没有 `close_agent`。已完成的子代理会在需要槽位时被自动驱逐；不关闭它们没有代价。只有 V1 会话具有 `close_agent`——在 V1 中，审查返回后关闭审查者，并在每个实现者完成审查通过后关闭它。
+- **模型名称：** 不要在未核对当前派发允许列表的情况下，把技能、表格或旧会话中的模型名称复制到 `spawn_agent` 中。V2 只接受支持 V2 的预设，其余预设会直接报错。
 
-## Waiting on children
+## 等待子代理
 
-`wait_agent` is an event subscription, not a poll: a long wait wakes
-the moment a child produces mailbox activity, with the same latency as
-a short one. Short-timeout polling buys nothing and costs a tool call —
-and a context rebill — per poll. In measured sessions, roughly
-two-thirds of all wait calls were short polls that timed out.
+`wait_agent` 是事件订阅，而不是轮询：长等待会在子代理产生邮箱活动时立即唤醒，延迟与短等待相同。短超时轮询毫无收益，每次轮询都会消耗一次工具调用并重新计费上下文。在实测会话中，约三分之二的等待调用都是最终超时的短轮询。
 
-- While you still have local work, do not wait at all. A completed
-  child's final answer is pushed into your mailbox and arrives with
-  your next turn.
-- When you are genuinely idle with children outstanding, wait in
-  bounded stretches: `wait_agent` with `timeout_ms` 300000-600000
-  (5-10 minutes). After each stretch — wake or timeout — post one
-  status line, run `list_agents`, and chase any child that finished
-  without reporting. Never stack polls shorter than five minutes; the
-  event subscription wakes a bounded stretch just as fast as a short
-  one.
-- Completion mail cannot wake an idle controller (it is delivered
-  without triggering a turn); covering that idle window is
-  `wait_agent`'s only job. A stretch that times out with no activity
-  is your cue to reconcile, not to shorten the next stretch.
+- 当你还有本地工作时，完全不要等待。已完成的子代理最终回答会推送到你的邮箱，并在你的下一个回合到达。
+- 当你确实空闲且仍有未完成的子代理时，进行有界等待：使用 `wait_agent`，将 `timeout_ms` 设为 300000-600000（5-10 分钟）。每段等待结束后（无论唤醒还是超时），发布一行状态，运行 `list_agents`，并跟进任何已经完成但未汇报的子代理。不要叠加短于五分钟的轮询；事件订阅唤醒有界等待的速度与短等待一样快。
+- 完成邮件无法唤醒空闲的控制者（邮件会被投递，但不会触发回合）；覆盖这段空闲窗口正是 `wait_agent` 的唯一职责。一段等待超时且没有任何活动，是你应该进行核对的信号，而不是缩短下一段等待的信号。
 
-## Model routing on spawns
+## 派发时的模型路由
 
-Every `spawn_agent` you issue — including when you are yourself a
-spawned child running a fan-out — sets `model` AND `reasoning_effort`
-explicitly, per the Model Selection rules of the skill you are
-executing. Setting `model` alone is a trap: the child's effort
-silently resets to that model's default, not to yours.
+你发出的每一次 `spawn_agent`（包括你自己作为已派发子代理进行扇出派发时）都必须按照正在执行的技能的模型选择规则，显式设置 `model` 和 `reasoning_effort`。只设置 `model` 是一个陷阱：子代理的推理强度会静默重置为该模型的默认值，而不是继承你的值。
 
-Ask your human partner to add a machine-level backstop to
-`~/.codex/config.toml` so any spawn that slips through still routes to
-a deliberate tier instead of silently inheriting the session's most
-expensive model:
+请让你的用户在后备配置 `~/.codex/config.toml` 中添加机器级默认值，以便任何漏设的派发仍能路由到明确的档位，而不是静默继承会话中最昂贵的模型：
 
 ```toml
 [agents]
-default_subagent_model = "<a mid-tier model from your spawn allowlist>"
+default_subagent_model = "<从派发允许列表中选择一个中档模型>"
 default_subagent_reasoning_effort = "medium"
 ```
 
-## Environment Detection
+## 环境检测
 
-Skills that create worktrees or finish branches should detect their
-environment with read-only git commands before proceeding:
+创建 worktree 或完成分支的技能应先在继续之前使用只读 git 命令检测环境：
 
 ```bash
 GIT_DIR=$(cd "$(git rev-parse --git-dir)" 2>/dev/null && pwd -P)
@@ -89,20 +44,16 @@ GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)
 BRANCH=$(git branch --show-current)
 ```
 
-- `GIT_DIR != GIT_COMMON` → already in a linked worktree (skip creation)
-- `BRANCH` empty → detached HEAD (cannot branch/push/PR from sandbox)
+- `GIT_DIR != GIT_COMMON` → 已经处于关联 worktree 中（跳过创建）
+- `BRANCH` 为空 → 处于 detached HEAD（无法从沙箱创建分支、推送或发起 PR）
 
-See `using-git-worktrees` Step 0 and `finishing-a-development-branch`
-Step 1 for how each skill uses these signals.
+关于每个技能如何使用这些信号，请参阅 `using-git-worktrees` 第 0 步和 `finishing-a-development-branch` 第 1 步。
 
-## Codex App Finishing
+## Codex App 收尾
 
-When the sandbox blocks branch/push operations (detached HEAD in an
-externally managed worktree), the agent commits all work and informs
-the user to use the App's native controls:
+当沙箱阻止分支或推送操作时（外部管理的 worktree 处于 detached HEAD），代理会提交所有工作，并告知用户使用 App 的原生控件：
 
-- **"Create branch"** — names the branch, then commit/push/PR via App UI
-- **"Hand off to local"** — transfers work to the user's local checkout
+- **“创建分支”**——命名分支，然后通过 App UI 提交、推送或创建 PR
+- **“移交到本地”**——将工作转移到用户的本地检出副本
 
-The agent can still run tests, stage files, and output suggested branch
-names, commit messages, and PR descriptions for the user to copy.
+代理仍可运行测试、暂存文件，并输出建议的分支名称、提交消息和 PR 描述，供用户复制。

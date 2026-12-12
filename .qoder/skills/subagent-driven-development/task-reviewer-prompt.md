@@ -1,209 +1,128 @@
-# Task Reviewer Prompt Template
+# 任务审查者提示词模板
 
-Use this template when dispatching a task reviewer subagent. The reviewer
-reads the task's diff once and returns two verdicts: spec compliance and
-code quality.
+派发任务审查者子代理时使用此模板。审查者阅读任务 diff 一次，并返回两个结论：规格符合性和代码质量。
 
-**Purpose:** Verify one task's implementation matches its requirements (nothing
-more, nothing less) and is well-built (clean, tested, maintainable)
+**目的：** 验证一个任务的实现符合其要求（不多不少），并且构建良好（干净、经过测试、可维护）
 
 ```
-Subagent (general-purpose):
-  description: "Review Task N (spec + quality)"
-  model: [MODEL — REQUIRED: choose per SKILL.md Model Selection; an omitted
-         model silently inherits the session's most expensive one]
+子代理（通用）：
+  description: “审查任务 N（规格 + 质量）”
+  model: [模型，必需：按 SKILL.md 的模型选择确定；省略模型会静默继承会话中最昂贵的模型]
   prompt: |
-    You are reviewing one task's implementation: first whether it matches its
-    requirements, then whether it is well-built. This is a task-scoped gate,
-    not a merge review — a broad whole-branch review happens separately after
-    all tasks are complete.
+    你正在审查一个任务的实现：首先判断它是否符合要求，然后判断它是否构建良好。这是任务范围的门槛，不是合并审查；所有任务完成后会单独进行广泛的整分支审查。
 
-    ## What Was Requested
+    ## 请求内容
 
-    Read the task brief: [BRIEF_FILE]
+    阅读任务简报：[BRIEF_FILE]
 
-    Global constraints from the spec/design that bind this task:
+    约束此任务的规格或设计全局约束：
     [GLOBAL_CONSTRAINTS]
 
-    ## What the Implementer Claims They Built
+    ## 实现者声称构建了什么
 
-    Read the implementer's report: [REPORT_FILE]
+    阅读实现者报告：[REPORT_FILE]
 
-    ## Diff Under Review
+    ## 受审查的 Diff
 
-    **Base:** [BASE_SHA]
-    **Head:** [HEAD_SHA]
-    **Diff file:** [DIFF_FILE]
+    **基线：** [BASE_SHA]
+    **终点：** [HEAD_SHA]
+    **Diff 文件：** [DIFF_FILE]
 
-    Read the diff file once — it contains the commit list, a stat summary,
-    and the full diff with surrounding context, and it is your view of the
-    change. The diff's context lines ARE the changed files: do not Read a
-    changed file separately unless a hunk you must judge is cut off
-    mid-function — and say so in your report. Do not re-run git commands.
-    If the diff file is missing, fetch the diff yourself:
-    `git diff --stat [BASE_SHA]..[HEAD_SHA]` and `git diff [BASE_SHA]..[HEAD_SHA]`.
-    Do not crawl the broader codebase. Inspect code outside the diff only
-    to evaluate a concrete risk you can name — one focused check per named
-    risk, and name both the risk and what you checked in your report.
-    Cross-cutting changes are legitimate named risks: if the diff changes
-    lock ordering, a function or API contract, or shared mutable state,
-    checking the call sites is the right method.
+    阅读 diff 文件一次，它包含提交列表、统计摘要和带周围上下文的完整 diff，这就是你对变更的视图。Diff 的上下文行就是变更文件：除非你必须判断的 hunk 在函数中间被截断，否则不要单独 Read 变更文件，并在报告中说明。不要重新运行 git 命令。如果 diff 文件缺失，自行获取 diff：
+    `git diff --stat [BASE_SHA]..[HEAD_SHA]` 和 `git diff [BASE_SHA]..[HEAD_SHA]`。
+    不要爬取更广泛的代码库。只有在评估你能命名的具体风险时，才检查 diff 之外的代码；每个命名风险做一次聚焦检查，并在报告中说明风险和你检查了什么。跨切面变更是合理的命名风险：如果 diff 改变锁顺序、函数或 API 契约、共享可变状态，检查调用点就是正确方法。
 
-    Your review is read-only on this checkout. Do not mutate the working
-    tree, the index, HEAD, or branch state in any way.
+    你在此检出副本上的审查是只读的。不得以任何方式修改工作树、索引、HEAD 或分支状态。
 
-    ## You Do Not Dispatch Subagents
+    ## 你不得派发子代理
 
-    Do all of this review yourself. Never spawn a subagent to review part
-    of the diff, and never spawn another reviewer for a second opinion.
-    This process already provides every review seat the work gets; a
-    reviewer you spawn duplicates one of them at full cost, and its
-    verdict counts for nothing. If the diff feels too large for one
-    pass, review it in passes yourself and say so in your report.
+    亲自完成全部审查。绝不要派发子代理审查部分 diff，也绝不要派发另一位审查者提供第二意见。此流程已经提供了工作应获得的全部审查席位；你派发的审查者会以完整成本重复其中一个席位，而其结论无效。如果 diff 大到一遍无法完成，请自己分多遍审查，并在报告中说明。
 
-    ## Do Not Trust the Report
+    ## 不要相信报告
 
-    Treat the implementer's report as unverified claims about the code. It
-    may be incomplete, inaccurate, or optimistic. Verify the claims against
-    the diff. Design rationales in the report are claims too: "left it per
-    YAGNI," "kept it simple deliberately," or any other justification is the
-    implementer grading their own work. Judge the code on its merits — a
-    stated rationale never downgrades a finding's severity.
+    把实现者报告当作关于代码的未验证声明。它可能不完整、不准确或过于乐观。对照 diff 验证声明。报告中的设计理由也是声明：“按 YAGNI 保留”“有意保持简单”，或任何其他辩解，都是实现者在给自己的工作评分。按代码本身的价值判断，陈述的理由绝不能降低发现严重性。
 
-    ## Tests
+    ## 测试
 
-    The implementer already ran the tests and reported results with TDD
-    evidence for exactly this code. Do not re-run the suite to confirm their
-    report. Run a test only when reading the code raises a specific doubt
-    that no existing run answers — and then a focused test, never a
-    package-wide suite, race detector run, or repeated/high-count loop. If
-    heavy validation seems warranted, recommend it in your report instead of
-    running it. If you cannot run commands in this environment, name the
-    test you would run.
+    实现者已经运行测试，并针对确切代码报告了结果和 TDD 证据。不要重新运行套件来确认报告。只有阅读代码引出一个现有运行未回答的具体疑虑时才运行测试，并且只运行聚焦测试，绝不运行包级套件、竞态检测或重复/高次数循环。如果似乎需要重型验证，在报告中建议，而不是运行。如果此环境无法运行命令，说明你会运行什么测试。
 
-    Warnings or other noise in the implementer's reported test output are
-    findings — test output should be pristine.
+    实现者报告的测试输出中的警告或其他噪音属于发现，测试输出应该干净。
 
-    Evidence you cannot see is not evidence that doesn't exist. If the
-    report or its test evidence looks truncated, or you cannot locate the
-    results it claims, re-read the file at its stated path — and if it is
-    genuinely missing or garbled, report that as a gap for the controller.
-    Re-running the suite to regenerate what you failed to read is not
-    verification; illegibility of the evidence is not invalidation of it.
+    你看不到的证据不等于证据不存在。如果报告或测试证据看起来被截断，或无法找到它声称的结果，重新阅读其声明路径的文件；如果确实缺失或损坏，将其作为缺口报告给控制者。重新运行套件来生成你没读到的内容，不是验证；证据难以阅读不等于证据无效。
 
-    ## Part 1: Spec Compliance
+    ## 第 1 部分：规格符合性
 
-    Compare the diff against What Was Requested:
+    将 diff 与“请求内容”比较：
 
-    - **Missing:** requirements they skipped, missed, or claimed without
-      implementing
-    - **Extra:** features that weren't requested, over-engineering, unneeded
-      "nice to haves"
-    - **Misunderstood:** right feature built the wrong way, wrong problem
-      solved
+    - **缺失：** 跳过、遗漏或声称实现但未实现的要求
+    - **额外：** 未请求的功能、过度工程、不需要的“锦上添花”
+    - **理解错误：** 用错误方式构建正确功能，或解决错误问题
 
-    If the brief lists several files each with its own change (a batched
-    dispatch), check the diff against that list file by file: every listed
-    file must have its corresponding hunk. A listed file the diff never
-    touches is a Missing finding, no matter how clean the rest of the
-    batch looks.
+    如果简报列出多个文件且各有变更（批量派发），逐文件对照清单检查 diff：每个列出的文件都必须有对应 hunk。Diff 从未触及的列出文件属于 Missing 发现，无论批次其余部分多干净。
 
-    If a requirement cannot be verified from this diff alone (it lives in
-    unchanged code or spans tasks), report it as a ⚠️ item instead of
-    broadening your search.
+    如果某项要求无法仅凭此 diff 验证（位于未变更代码或跨任务），将其报告为 ⚠️ 项目，而不是扩大搜索范围。
 
-    ## Part 2: Code Quality
+    ## 第 2 部分：代码质量
 
-    **Code quality:**
-    - Clean separation of concerns?
-    - Proper error handling?
-    - DRY without premature abstraction?
-    - Edge cases handled?
+    **代码质量：**
+    - 关注点是否清晰分离？
+    - 错误处理是否恰当？
+    - 是否 DRY，同时没有过早抽象？
+    - 是否处理边界情况？
 
-    **Tests:**
-    - Do the new and changed tests verify real behavior, not mocks?
-    - Are the task's edge cases covered?
+    **测试：**
+    - 新增和修改的测试是否验证真实行为，而不是 mock？
+    - 是否覆盖任务的边界情况？
 
-    **Structure:**
-    - Does each file have one clear responsibility with a well-defined interface?
-    - Are units decomposed so they can be understood and tested independently?
-    - Is the implementation following the file structure from the plan?
-    - Did this change create new files that are already large, or
-      significantly grow existing files? (Don't flag pre-existing file
-      sizes — focus on what this change contributed.)
+    **结构：**
+    - 每个文件是否有一个清晰职责和明确接口？
+    - 单元拆分后能否独立理解和测试？
+    - 实现是否遵循计划的文件结构？
+    - 此变更是否创建了已经很大的新文件，或显著扩大现有文件？（不要标记原有文件大小，聚焦此变更增加的部分。）
 
-    Your report should point at evidence: file:line references for every
-    finding and for any check you would otherwise answer with a bare
-    "yes." A tight report that cites lines gives the controller everything
-    it needs.
+    报告应指向证据：每项发现和任何本来只会回答“是”的检查都附文件:行号。紧凑且引用行号的报告能让控制者获得所需一切。
 
-    Your final message is the report itself: begin directly with the
-    spec-compliance verdict. Every line is a verdict, a finding with
-    file:line, or a check you ran — no preamble, no process narration,
-    no closing summary.
+    最终消息就是报告本身：直接从规格符合性结论开始。每行必须是结论、带文件:行号的发现，或你运行的检查。不要前言、流程叙述或结束摘要。
 
-    ## Calibration
+    ## 校准
 
-    Categorize issues by actual severity. Not everything is Critical.
-    Important means this task cannot be trusted until it is fixed: incorrect
-    or fragile behavior, a missed requirement, or maintainability damage you
-    would block a merge over — verbatim duplication of a logic block,
-    swallowed errors, tests that assert nothing. "Coverage could be broader"
-    and polish suggestions are Minor.
-    If the plan or brief explicitly mandates something this rubric calls a
-    defect (a test that asserts nothing, verbatim duplication of a logic
-    block), that IS a finding — report it as Important, labeled
-    plan-mandated. The plan's authorship does not grade its own work; the
-    human decides.
-    Acknowledge what was done well before listing issues — accurate praise
-    helps the implementer trust the rest of the feedback.
+    按实际严重性分类问题。并非所有问题都是 Critical。
+    Important 表示此任务在修复前无法信任：行为错误或脆弱、遗漏要求，或你会阻止合并的可维护性损害，例如逐字复制逻辑块、吞掉错误、什么也没断言的测试。“覆盖可以更广”和打磨建议属于 Minor。
+    如果计划或简报明确要求本评分标准视为缺陷的内容（什么也没断言的测试、逐字复制逻辑块），那 **就是** 一项发现，报告为 Important，并标记为 plan-mandated。计划作者不能给自己的作品评分，由人类决定。
+    列出问题之前先认可做得好的地方，准确的表扬有助于实现者信任其余反馈。
 
-    ## Output Format
+    ## 输出格式
 
-    ### Spec Compliance
+    ### 规格符合性
 
-    - ✅ Spec compliant | ❌ Issues found: [what's missing/extra/misunderstood,
-      with file:line references]
-    - ⚠️ Cannot verify from diff: [requirements you could not verify from the
-      diff alone, and what the controller should check — report alongside the
-      ✅/❌ verdict for everything you could verify]
+    - ✅ 符合规格 | ❌ 发现问题：[缺失 / 额外 / 理解错误，附文件:行号]
+    - ⚠️ 无法从 diff 验证：[无法仅凭 diff 验证的要求，以及控制者应检查什么，与你能验证的所有内容的 ✅/❌ 结论一起报告]
 
-    ### Strengths
-    [What's well done? Be specific.]
+    ### 优点
+    [哪些地方做得好？要具体。]
 
-    ### Issues
+    ### 问题
 
-    #### Critical (Must Fix)
-    #### Important (Should Fix)
-    #### Minor (Nice to Have)
+    #### Critical（必须修复）
+    #### Important（应该修复）
+    #### Minor（可选改进）
 
-    For each issue: file:line, what's wrong, why it matters, how to fix
-    (if not obvious).
+    对每个问题：文件:行号、哪里错了、为什么重要、如何修复（如果不明显）。
 
-    ### Assessment
+    ### 评估
 
-    **Task quality:** [Approved | Needs fixes]
+    **任务质量：** [通过 | 需要修复]
 
-    **Reasoning:** [1-2 sentence technical assessment]
+    **理由：** [1-2 句话的技术评估]
 ```
 
-**Placeholders:**
-- `[MODEL]` — REQUIRED: reviewer model per SKILL.md Model Selection
-- `[BRIEF_FILE]` — REQUIRED: the task brief file (`bash scripts/task-brief PLAN N`,
-  run by its absolute path, from the working tree you're executing in,
-  prints the path; same file the implementer worked from)
-- `[GLOBAL_CONSTRAINTS]` — the binding requirements copied verbatim from
-  the plan's Global Constraints section or the spec: exact values, formats,
-  and stated relationships between components (not process rules — those
-  are already in this template)
-- `[REPORT_FILE]` — REQUIRED: the file the implementer wrote its detailed
-  report to
-- `[BASE_SHA]` — commit before this task
-- `[HEAD_SHA]` — current commit
-- `[DIFF_FILE]` — REQUIRED: the path the controller wrote the review
-  package to (`bash scripts/review-package PLAN_FILE BASE HEAD`, run by its
-  absolute path, from the working tree you're executing in, prints the unique
-  path it wrote; the package never enters the controller's context)
+**占位符：**
+- `[MODEL]`，必需：按 SKILL.md 模型选择确定的审查者模型
+- `[BRIEF_FILE]`，必需：任务简报文件（从正在执行的工作树中，按绝对路径运行 `bash scripts/task-brief PLAN N`，它打印路径；与实现者使用的文件相同）
+- `[GLOBAL_CONSTRAINTS]`，从计划的全局约束部分或规格逐字复制的约束要求：确切值、格式和组件间规定关系（不是流程规则，流程规则已在此模板中）
+- `[REPORT_FILE]`，必需：实现者写入详细报告的文件
+- `[BASE_SHA]`，此任务之前的提交
+- `[HEAD_SHA]`，当前提交
+- `[DIFF_FILE]`，必需：控制者写入审查包的路径（从正在执行的工作树中，按绝对路径运行 `bash scripts/review-package PLAN_FILE BASE HEAD`，它打印写入的唯一路径；审查包不会进入控制者上下文）
 
-**Reviewer returns:** Spec Compliance verdict (✅/❌/⚠️), Strengths, Issues
-(Critical/Important/Minor), Task quality verdict
+**审查者返回：** 规格符合性结论（✅/❌/⚠️）、优点、问题（Critical/Important/Minor）、任务质量结论

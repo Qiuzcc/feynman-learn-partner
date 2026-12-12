@@ -1,70 +1,57 @@
-Title: <skill or symptom>: <one-line observable> (<harness>)
+标题：<技能或症状>：<一句话可观察现象>（<运行框架>）
 
-- [x] I searched existing issues and this is not a duplicate (searched: <query terms>; closest: <#n title, or "none">)
+- [x] 我搜索了现有 issue，这不是重复项（搜索词：<查询词>；最接近的：<#n 标题，或“无”>）
 
-## Who's filing this report? (required)
+## 谁在提交此报告？（必需）
 
-<model and harness of this session>, filing on behalf of <how your
-partner wants to be named, or "my human partner">, who asked: "<their
-request from this session that led to the diagnosis or the issue,
-scrubbed>"
+<本会话的模型和运行框架>，代表 <用户希望如何署名，或“我的用户”> 提交，用户要求：“<从本次会话中摘录的、导致诊断或 issue 的请求，已脱敏>”
 
-## Human-authored summary (required, under 200 words)
+## 人类撰写的摘要（必需，少于 200 字）
 
-<Your partner's own words on what went wrong and what should have
-happened, pasted as written. Ask for them; a placeholder here means the
-issue is not ready to file. If they run long, ask them to trim rather
-than editing their words.>
+<用户自己关于哪里出错、本应发生什么的原话，按原样粘贴。向他们索取；此处如果是占位符，说明 issue 尚不能提交。如果过长，请他们精简，而不要编辑他们的话。>
 
-## Environment (required)
+## 环境（必需）
 
-| Field | Value | Provenance / supporting evidence |
+| 字段 | 值 | 来源 / 支持证据 |
 |-------|-------|-------------------------------|
-| Superpowers version | <version> (<sha or "not a checkout">) | <historical evidence / unverified snapshot / current observation / unknown>; <location> |
-| Harness (Claude Code, Cursor, etc.) | <harness> | <label>; <location> |
-| Harness version | <version> | <label>; <location> |
-| Your model + version | <model ids seen> | <label>; <location> |
-| All plugins installed | <list> | <label>; <location> |
-| OS + shell | <os version>, <shell> | <label>; <location> |
+| Superpowers 版本 | <版本>（<sha 或“非检出副本”>） | <历史证据 / 未验证快照 / 当前观察 / 未知>；<位置> |
+| 运行框架（Claude Code、Cursor 等） | <运行框架> | <标签>；<位置> |
+| 运行框架版本 | <版本> | <标签>；<位置> |
+| 你的模型 + 版本 | <观察到的模型 id> | <标签>；<位置> |
+| 安装的所有插件 | <列表> | <标签>；<位置> |
+| 操作系统 + shell |<os 版本>，<shell> | <标签>；<位置> |
 
-## Is this a Superpowers issue or a platform issue?
+## 这是 Superpowers issue 还是平台 issue？
 
-- [ ] I confirmed this issue does not occur without Superpowers installed
+- [ ] 我确认未安装 Superpowers 时不会出现此问题
 
-How I verified that this issue does not reproduce without Superpowers:
-<"Not tried", or what your partner ran without superpowers and what
-happened, with the transcript path if there is one. Tick the box above
-only when a transcript shows the problem did not recur.>
+我如何验证未安装 Superpowers 时问题不会复现：
+<“未尝试”，或用户在未安装 superpowers 时运行了什么以及发生了什么，如果有对话记录则附上路径。只有当对话记录显示问题没有再次出现时，才勾选上方复选框。>
 
-Evidence for involvement is below; it does not establish cause.
+关联证据见下文，它不能确立因果关系。
 
-## What happened?
+## 发生了什么？
 
-<Problem statement, then the triage verdict, with `path:line` citations
-rewritten as `transcript line <n>`.>
+<问题陈述，然后是分诊结论，将 `path:line` 引用改写为 `transcript line <n>`。>
 
-## Steps to reproduce
+## 复现步骤
 
-1. <first human prompt, scrubbed>
-2. <the turns leading to the problem, one line each>
-3. <the observable>
+1. <第一条人类提示词，已脱敏>
+2. <导致问题的回合，每行一个>
+3. <可观察现象>
 
-## Expected behavior
+## 预期行为
 
-<from the problem statement>
+<来自问题陈述>
 
-## Actual behavior
+## 实际行为
 
-<from the triage verdict>
+<来自分诊结论>
 
-## Debug log or conversation transcript
+## 调试日志或对话记录
 
-Session id(s): <ids>. Delivered local archive: <path, redaction level <level>
-| none built>. Attached bundle: <no claim; attach only after approval>.
-Superpowers involvement per the diagnosis report: <possible | likely>, with
-evidence at <transcript lines>. This report does not propose a fix.
+会话 id：<ids>。已交付本地归档：<路径，脱敏级别 <级别> | 未构建>。已附加报告包：<不作声明；仅在批准后附加>。
+根据诊断报告，Superpowers 关联程度：<可能 | 很可能>，证据位于 <对话记录行>。本报告不提出修复建议。
 
 ---
-Filed with the `diagnosing-superpowers` skill. The filing model and
-harness are under "Who's filing"; the diagnosed session's model, harness,
-versions, and plugins are in the Environment table.
+使用 `diagnosing-superpowers` 技能提交。提交模型和运行框架见“谁在提交”；被诊断会话的模型、运行框架、版本和插件见环境表。

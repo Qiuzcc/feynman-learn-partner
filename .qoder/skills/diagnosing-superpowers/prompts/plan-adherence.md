@@ -1,29 +1,15 @@
-Read `prompts/analyst-common.md` first; it gives your role, inputs,
-context-safety rules, and the return format. This file adds the dimension.
+先阅读 `prompts/analyst-common.md`，它提供你的角色、输入、上下文安全规则和返回格式。本文件增加维度。
 
-Dimension: Plan adherence
+维度：计划遵循
 
-Recover the plan the session agreed to, then map each plan step to what
-happened. "Plan" here means any agreed course of action, not git commits.
+恢复会话同意的计划，然后把每个计划步骤映射到实际发生的情况。“计划”指任何商定的行动方案，不是 git 提交。
 
-1. Find the agreed plan: a design or plan agreed in chat (look for the
-   assistant text preceding a human "yes/ok/go ahead"), a spec or plan file
-   written during the session (tool calls that write under `docs/`,
-   `plans/`, `specs/`, or any file the human named), a todo-list record whose
-   meaning was established in the case file, or any numbered checklist in
-   assistant text. Quote each plan step with its `path:line`.
-2. Mark structural events between the plan and its execution: compaction
-   events identified during discovery, resumes, aborted turns, and associated
-   session dispatches. Note their line numbers; plan drift right after one of
-   these is a distinct finding.
-3. For each plan step, find the tool calls and assistant text that
-   executed it, or establish that none did. Report:
-   - steps skipped (no execution found; quote the plan step);
-   - steps executed out of order (line numbers show the order);
-   - steps silently changed (execution differs from the plan step in a
-     way the assistant never announced; quote both);
-   - steps invented (work done that no plan step covers);
-   - drift immediately after a structural event (cite the event line and
-     the first divergent action).
-4. If there is no recoverable plan, say so as the only finding, with
-   the lines you checked.
+1. 找到商定的计划：聊天中同意的设计或计划（寻找人类说“是 / 好 / 继续”之前的助手文字）、会话期间编写的规格或计划文件（在 `docs/`、`plans/`、`specs/` 下写入的工具调用，或人类命名的任何文件）、案例文件已确定含义的待办列表记录，或助手文字中的任何编号检查清单。为每个计划步骤附上 `path:line` 引用。
+2. 标记计划与执行之间的结构性事件：发现阶段识别的压缩事件、恢复、中止回合和关联会话派发。记录行号；紧随此类事件之后发生的计划漂移是一项独立发现。
+3. 对每个计划步骤，找出执行它的工具调用和助手文字，或确认没有。报告：
+   - 跳过的步骤（未找到执行；引用计划步骤）；
+   - 乱序执行的步骤（行号显示顺序）；
+   - 静默改变的步骤（执行方式不同于计划步骤，且助手从未宣布；同时引用两者）；
+   - 凭空增加的步骤（执行的工作没有计划步骤覆盖）；
+   - 结构性事件之后立即发生的漂移（引用事件行和第一个偏离行动）。
+4. 如果没有可恢复的计划，将其作为唯一发现报告，并附上检查过的行。

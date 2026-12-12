@@ -1,323 +1,175 @@
 ---
 name: executing-plans
-description: Use when executing an implementation plan in the current session as the implementer yourself — your human partner chose inline execution, or no subagent tool is available
+description: 在当前会话中亲自执行实现计划时使用，即用户选择了内联执行，或没有子代理工具
 ---
 
-# Executing Plans
+# 执行计划
 
-Execute the plan yourself, task by task, in this session: no implementer
-subagent per task, no reviewer per task. One fresh-context review of the
-whole branch at the end.
+在当前会话中亲自逐任务执行计划：不为每个任务派发实现者子代理，也不为每个任务派发审查者。最后对整个分支进行一次全新上下文审查。
 
-**Why inline:** Subagent-driven development pays for a fresh implementer
-and a fresh reviewer on every task, each re-reading the codebase from zero.
-Inline execution pays for one context (yours) plus one reviewer at the end.
-What it gives up is a fresh context per task and a second pair of eyes per
-task. This skill keeps what those two things bought, by other means: the
-brief is the spec, the ledger is your memory, TDD is the per-task gate, and
-the final reviewer is the second pair of eyes.
+**为什么内联：** 子代理驱动开发会为每个任务付费给新的实现者和新的审查者，他们各自从零开始重新阅读代码库。内联执行只需支付一个上下文（你的）和最后一位审查者。它放弃的是每个任务的全新上下文和每个任务的第二双眼睛。这个技能通过其他方式保留这两者的价值：任务简报就是规格，账本就是你的记忆，TDD 是每个任务的门槛，最终审查者就是第二双眼睛。
 
-**Core principle:** The plan already did the thinking. Execute it exactly,
-prove each step with a test you watched fail and then pass, and leave a
-record that survives your own forgetting.
+**核心原则：** 计划已经完成了思考。严格按计划执行，用亲自看着失败、随后通过的测试证明每一步，并留下能挺过你自己遗忘的记录。
 
-**Narration:** between tool calls, narrate at most one short line — the
-ledger and the tool results carry the record.
+**叙述：** 工具调用之间最多讲述一行简短文字，账本和工具结果承载记录。
 
-**Continuous execution:** Do not pause to check in with your human partner
-between tasks. They chose inline execution to spend less, not to answer
-"should I continue?" after every task. Execute all tasks from the plan
-without stopping.
+**持续执行：** 不要在任务之间停下来与用户确认。他们选择内联执行是为了省钱，而不是为了在每个任务后回答“是否继续？”。执行计划中的所有任务，不要停止。
 
-**Rulings, not stalls.** Conflicts, ambiguities, plan defects — decide them.
-The spec is the binding authority, the plan is its argument, and your
-judgment settles what neither answers. Record every decision in the ledger
-as `Ruling: <what you decided> — <why> — <what it costs if wrong>`, and keep
-going. Deviating from the plan without a ledgered ruling is a decision made
-in secret.
+**做出裁决，而不是停滞。** 冲突、歧义、计划缺陷，都由你决定。规格是具有约束力的权威，计划是它的论证，而你的判断解决两者都未回答的问题。把每个决定记录在账本中，格式为 `Ruling: <你决定了什么> — <为什么> — <如果错了会付出什么代价>`，然后继续。没有记录在账本中的计划偏离，就是暗中做出的决定。
 
-Four things stop you, and only these: an irreversible or destructive
-operation; a security-sensitive action; a side effect outside this worktree
-that norms say you ask about first (a merge, a push to a shared branch, a
-publish); and a plan so broken that every path forward is a guess. For
-those, stop and ask.
+只有四件事会让你停下来：不可逆或破坏性操作；涉及安全的操作；规范要求先询问的工作树外副作用（合并、推送到共享分支、发布）；以及计划破碎到每条前进路径都只是猜测。遇到这些情况，停下来询问。
 
-## When to Use
+## 何时使用
 
-- You have a plan from superpowers:writing-plans and your human partner
-  chose inline execution at the handoff.
-- Your harness has no subagent tool (see the per-platform references in
-  `../using-superpowers/references/`). Never fabricate a dispatch; run
-  the plan here.
-- Tasks are mostly independent — the same precondition as
-  superpowers:subagent-driven-development.
+- 你有一份来自 superpowers:writing-plans 的计划，且用户在交接时选择了内联执行。
+- 你的运行框架没有子代理工具（参见 `../using-superpowers/references/` 中的各平台参考）。绝不要编造派发，直接在此运行计划。
+- 任务大多相互独立，前提与 superpowers:subagent-driven-development 相同。
 
-A fully specified plan makes inline execution transcription plus testing:
-it runs well on a mid-tier session model, and the one place the most
-capable model earns its cost is the final review, which this skill
-dispatches separately. Tell your human partner so when they choose inline.
+完整明确的计划会让内联执行变成转录加测试：它适合中档会话模型，而最强模型体现价值的地方是最终审查，这个技能会单独派发。用户选择内联时，把这一点告诉他们。
 
-Prefer superpowers:subagent-driven-development when your human partner
-wants a review gate on every task, or when the plan is long enough that
-its later tasks would run on a compacted context. Inline execution over a
-long plan still works — the ledger is what makes it recoverable — but the
-last tasks get the least of you.
+当用户希望每个任务都有审查门槛，或计划长到后续任务将在压缩后的上下文中运行时，优先使用 superpowers:subagent-driven-development。长计划上的内联执行仍然有效，账本让它可恢复，但最后的任务得到的关注最少。
 
-## The Process
+## 流程
 
 ```dot
 digraph process {
     rankdir=TB;
 
     subgraph cluster_per_task {
-        label="Per Task";
-        "task-start: brief + BASE; read the brief" [shape=box];
-        "Work the steps in order: TDD, run every verification, read every output" [shape=box];
-        "Step output matches plan's Expected?" [shape=diamond];
-        "Plan wrong? Rule and ledger. Code wrong? systematic-debugging" [shape=box];
-        "Commit as the plan's commit steps say" [shape=box];
-        "Completion contract met?" [shape=diamond];
-        "task-done: run tests, ledger the result; mark todo complete" [shape=box];
+        label="每个任务";
+        "任务开始：简报 + BASE；阅读简报" [shape=box];
+        "按顺序执行步骤：TDD、运行每个验证、阅读每个输出" [shape=box];
+        "步骤输出符合计划预期？" [shape=diamond];
+        "计划有误？裁决并记账。代码有误？systematic-debugging" [shape=box];
+        "按计划的提交步骤提交" [shape=box];
+        "完成约定满足？" [shape=diamond];
+        "任务完成：运行测试、记录结果；标记待办完成" [shape=box];
     }
 
-    "Setup: worktree, workspace + ledger, read plan + spec, pre-flight scan" [shape=box];
-    "More tasks remain?" [shape=diamond];
-    "Final whole-branch review (fresh reviewer if you have one)" [shape=box];
-    "Re-grade, then: Critical/Important → ONE fix pass, each fix RED→GREEN + green suite; Minor → ledger" [shape=box];
-    "Final review clean: delete this plan's workspace" [shape=box];
-    "Use superpowers:finishing-a-development-branch" [shape=box style=filled fillcolor=lightgreen];
+    "设置：worktree、工作区 + 账本、阅读计划 + 规格、预检扫描" [shape=box];
+    "还有任务？" [shape=diamond];
+    "整分支最终审查（有审查者则使用全新审查者）" [shape=box];
+    "重新分级，然后：Critical/Important → 一轮修复，每个修复 RED→GREEN + 全套测试通过；Minor → 记账" [shape=box];
+    "最终审查干净：删除此计划的工作区" [shape=box];
+    "使用 superpowers:finishing-a-development-branch" [shape=box style=filled fillcolor=lightgreen];
 
-    "Setup: worktree, workspace + ledger, read plan + spec, pre-flight scan" -> "task-start: brief + BASE; read the brief";
-    "task-start: brief + BASE; read the brief" -> "Work the steps in order: TDD, run every verification, read every output";
-    "Work the steps in order: TDD, run every verification, read every output" -> "Step output matches plan's Expected?";
-    "Step output matches plan's Expected?" -> "Plan wrong? Rule and ledger. Code wrong? systematic-debugging" [label="no"];
-    "Plan wrong? Rule and ledger. Code wrong? systematic-debugging" -> "Work the steps in order: TDD, run every verification, read every output";
-    "Step output matches plan's Expected?" -> "Commit as the plan's commit steps say" [label="yes, last step"];
-    "Commit as the plan's commit steps say" -> "Completion contract met?";
-    "Completion contract met?" -> "Work the steps in order: TDD, run every verification, read every output" [label="no - finish the task"];
-    "Completion contract met?" -> "task-done: run tests, ledger the result; mark todo complete" [label="yes"];
-    "task-done: run tests, ledger the result; mark todo complete" -> "More tasks remain?";
-    "More tasks remain?" -> "task-start: brief + BASE; read the brief" [label="yes"];
-    "More tasks remain?" -> "Final whole-branch review (fresh reviewer if you have one)" [label="no"];
-    "Final whole-branch review (fresh reviewer if you have one)" -> "Re-grade, then: Critical/Important → ONE fix pass, each fix RED→GREEN + green suite; Minor → ledger";
-    "Re-grade, then: Critical/Important → ONE fix pass, each fix RED→GREEN + green suite; Minor → ledger" -> "Final review clean: delete this plan's workspace";
-    "Final review clean: delete this plan's workspace" -> "Use superpowers:finishing-a-development-branch";
+    "设置：worktree、工作区 + 账本、阅读计划 + 规格、预检扫描" -> "任务开始：简报 + BASE；阅读简报";
+    "任务开始：简报 + BASE；阅读简报" -> "按顺序执行步骤：TDD、运行每个验证、阅读每个输出";
+    "按顺序执行步骤：TDD、运行每个验证、阅读每个输出" -> "步骤输出符合计划预期？";
+    "步骤输出符合计划预期？" -> "计划有误？裁决并记账。代码有误？systematic-debugging" [label="否"];
+    "计划有误？裁决并记账。代码有误？systematic-debugging" -> "按顺序执行步骤：TDD、运行每个验证、阅读每个输出";
+    "步骤输出符合计划预期？" -> "按计划的提交步骤提交" [label="是，最后一步"];
+    "按计划的提交步骤提交" -> "完成约定满足？";
+    "完成约定满足？" -> "按顺序执行步骤：TDD、运行每个验证、阅读每个输出" [label="否，继续完成任务"];
+    "完成约定满足？" -> "任务完成：运行测试、记录结果；标记待办完成" [label="是"];
+    "任务完成：运行测试、记录结果；标记待办完成" -> "还有任务？";
+    "还有任务？" -> "任务开始：简报 + BASE；阅读简报" [label="是"];
+    "还有任务？" -> "整分支最终审查（有审查者则使用全新审查者）" [label="否"];
+    "整分支最终审查（有审查者则使用全新审查者）" -> "重新分级，然后：Critical/Important → 一轮修复，每个修复 RED→GREEN + 全套测试通过；Minor → 记账";
+    "重新分级，然后：Critical/Important → 一轮修复，每个修复 RED→GREEN + 全套测试通过；Minor → 记账" -> "最终审查干净：删除此计划的工作区";
+    "最终审查干净：删除此计划的工作区" -> "使用 superpowers:finishing-a-development-branch";
 }
 ```
 
-## Setup
+## 设置
 
-Ensure the work happens in an isolated workspace: use
-superpowers:using-git-worktrees to create one or verify the existing one.
-Never start implementation on a main/master branch without your human
-partner's explicit consent.
+确保工作在隔离工作区中进行：使用 superpowers:using-git-worktrees 创建一个工作区，或验证已有工作区。未经用户明确同意，绝不要在 main/master 分支上开始实现。
 
-Conversation memory does not survive compaction. An inline executor that
-loses its place re-implements tasks whose commits already exist — the same
-failure as a controller re-dispatching them, paid for in your own context.
-Track progress in a ledger file, not only in todos. Harness todos are a
-live view; the ledger is the record.
+对话记忆无法挺过压缩。丢失位置的内联执行者会重新实现已有提交的任务，这与控制者重新派发它们是同一种失败，只不过消耗的是你自己的上下文。在账本文件中跟踪进度，而不仅仅是在待办中。运行框架待办是实时视图，账本才是记录。
 
-The workspace and ledger are shared with superpowers:subagent-driven-development
-— same directory, same format — so a plan can change executors mid-flight
-and the new one resumes from the same ledger.
+工作区和账本与 superpowers:subagent-driven-development 共享，目录相同、格式相同，因此计划可以在执行中途更换执行者，新执行者从同一账本恢复。
 
-- Each plan owns a workspace: at skill start, run
-  `../subagent-driven-development/scripts/sdd-workspace PLAN_FILE` by its
-  absolute path, from the working tree you're executing in — it
-  prints the plan's git-ignored directory
-  (`<repo-root>/.superpowers/sdd/<plan-basename>/`), home to every
-  artifact for THIS plan: ledger, briefs, review packages. Another plan's
-  directory is never yours to read or write.
-- Check for this plan's ledger at `<workspace>/progress.md`. If its first
-  line names your plan file, tasks with a `Task <N>: complete` line are
-  DONE — do not redo them; resume at the first task without one. Their
-  commits exist in git even when your context no longer remembers making
-  them: after compaction, trust the ledger and `git log` over your own
-  recollection. A ledger whose first line names a different plan file is
-  another plan's progress: leave it and start your own, fresh.
-- Create the ledger with its identity as the first line:
-  `# SDD ledger — plan: <plan file path>`.
-- `git clean -fdx` will destroy the workspace (it's git-ignored scratch);
-  if that happens, recover from `git log`.
+- 每份计划拥有一个工作区：技能开始时，从正在执行的工作树中，按绝对路径运行 `../subagent-driven-development/scripts/sdd-workspace PLAN_FILE`。它会打印该计划的 git 忽略目录（`<repo-root>/.superpowers/sdd/<plan-basename>/`），其中保存 **此计划** 的所有工件：账本、简报、审查包。绝不读取或写入其他计划的目录。
+- 在 `<workspace>/progress.md` 检查此计划的账本。如果第一行命名了你的计划文件，则带有 `Task <N>: complete` 行的任务已经完成，不要重做；从第一条没有该行的任务继续。即使上下文已经忘记，它们的提交仍存在于 git 中：压缩后，相信账本和 `git log`，而不是自己的记忆。如果账本第一行命名的是另一个计划文件，那属于其他计划的进度，保留它，并新建自己的账本。
+- 创建账本，第一行写入其身份：`# SDD ledger — plan: <计划文件路径>`。
+- `git clean -fdx` 会销毁工作区（它是被 git 忽略的临时区域）；如果发生，从 `git log` 恢复。
 
-Read the plan once, note its context and Global Constraints, and create a
-todo per task. If the plan names a Spec, read that too: the spec is the
-authority the plan argues from, and conflicts inside the plan resolve
-against it. A plan with no reachable spec gets a ledger note saying so —
-rulings made without one are provisional.
+阅读计划一次，记下其上下文和全局约束，并为每个任务创建一个待办。如果计划指定了规格，也阅读它：规格是计划论证所依据的权威，计划内部冲突以规格为准。如果无法访问规格，在账本中记录说明；没有规格时做出的裁决都是临时的。
 
-**REQUIRED SUB-SKILL:** load superpowers:test-driven-development now,
-before Task 1. It governs every step of every task below; a plan whose
-steps already say "write the failing test first" does not exempt you
-from reading it.
+**必需子技能：** 现在、任务 1 之前，加载 superpowers:test-driven-development。它管辖下面每个任务的每一步；即使计划步骤已经写了“先编写失败测试”，也不能免除阅读它。
 
-Before Task 1, scan the plan for conflicts between tasks. The plan's
-Interfaces blocks tell you where to look: for every task that consumes
-what an earlier task produces, one ledger row — the two tasks, what one
-produces against what the other consumes, and what you found. Tasks that
-share nothing get no row; a plan whose tasks share nothing gets the single
-line `Pre-flight: no shared interfaces`. Rule on each conflict a row
-surfaces with the spec as the binding authority, record the ruling beside
-its row, and start Task 1. Each task's own text is checked when you read
-its brief, not here.
+任务 1 之前，扫描计划中的任务间冲突。计划的接口块告诉你该看哪里：对每个使用早期任务产出的任务，写一行账本，记录两个任务、一个产出而另一个使用的内容，以及你的发现。毫无共享的任务不写行；如果计划中的任务互不共享，只写一行 `Pre-flight: no shared interfaces`。对每一行暴露的冲突，以规格为权威做出裁决，把裁决记录在该行旁边，然后开始任务 1。每个任务自身的文字在阅读其简报时检查，而不是在这里。
 
-## The Task Loop
+## 任务循环
 
-Everything you print, and every tool result, stays resident in your
-context for the rest of the session. Redirect long test output to a file
-in the workspace and read its tail; read a brief, not the whole plan.
+你打印的每个内容、每个工具结果，都会在剩余会话中驻留在上下文中。将长测试输出重定向到工作区中的文件并读取末尾；阅读简报，而不是整份计划。
 
-### 1. Take the task
+### 1. 接收任务
 
-- Run this skill's `scripts/task-start PLAN_FILE N` by its absolute path,
-  from the working tree you're executing in. It prints the brief
-  path and BASE (the commit the task's range is cut from) in one call.
-  Read the brief for every task, including ones you remember from setup:
-  what you remember is a summary, the brief has the exact values,
-  signatures, and test cases.
-- Mark the task's todo in_progress.
+- 从正在执行的工作树中，按绝对路径运行此技能的 `scripts/task-start PLAN_FILE N`。它会在一次调用中打印简报路径和 BASE（任务范围切割所基于的提交）。每个任务都要阅读简报，包括你在设置阶段还记得的任务：记忆是摘要，简报包含确切值、签名和测试用例。
+- 将该任务的待办标记为 in_progress。
 
-Every tool call is a turn that re-reads your whole context. Bookkeeping
-rides along with work — a ledger append in the same call as the commit,
-never in a call of its own.
+每次工具调用都是一个重新读取整个上下文的回合。记账与工作一起进行，账本追加与提交在同一次调用中完成，绝不单独调用。
 
-### 2. Work the steps
+### 2. 执行步骤
 
-The plan's steps are already in RED-GREEN order; follow them in that
-order under superpowers:test-driven-development, loaded at setup. A test
-step's code is written first and run first. Watching it fail is a step,
-not a formality — a test that passes before the implementation exists is
-a finding about the test.
+计划步骤已经按 RED-GREEN 顺序排列；在设置时加载的 superpowers:test-driven-development 下，按此顺序执行。先编写并运行测试步骤中的代码。看着它失败是一个步骤，不是形式主义，在实现存在之前就通过的测试，本身就是关于该测试的发现。
 
-Every step that runs a command has an `Expected:` line. Run the command,
-read its output, and compare. Three outcomes:
+每个运行命令的步骤都有 `Expected:` 行。运行命令、阅读输出并比较。有三种结果：
 
-- **Matches.** Next step.
-- **The code is wrong.** Use superpowers:systematic-debugging. Find the
-  cause; never patch the symptom to make the step's output match.
-- **The plan is wrong** — a step contradicts the spec, an interface from an
-  earlier task doesn't match what this task consumes, a command that
-  cannot work. Rule on the smallest change that satisfies the spec, ledger
-  it as `Task <N>: Ruling: <finding> — <what you decided and why>`, and
-  continue. The ruling is carried, not remembered: later tasks that touch
-  the same interface read it from the ledger.
+- **符合。** 下一步。
+- **代码有误。** 使用 superpowers:systematic-debugging。找到原因，绝不要为了匹配步骤输出而修补症状。
+- **计划有误**，即步骤与规格矛盾、早期任务的接口与此任务使用的不一致，或命令无法工作。对满足规格的最小变更做出裁决，记账为 `Task <N>: Ruling: <发现> — <你决定了什么以及为什么>`，然后继续。裁决是被携带的，而不是被记住的：后续触及同一接口的任务从账本中读取它。
 
-Commit as the plan's commit steps say. A task that spans several commits
-is fine; BASE is what the review range is cut from, never `HEAD~1`.
+按计划的提交步骤提交。一个任务跨多次提交没问题；BASE 是审查范围切割的基准，绝不是 `HEAD~1`。
 
-### 3. The completion contract
+### 3. 完成约定
 
-Before a task's ledger line, all of the following are true, with evidence
-in this session — not inferred from the diff looking right:
+在写入任务的账本行之前，以下所有事项都必须为真，且证据存在于本次会话中，不能仅凭 diff 看起来正确来推断：
 
-- Every test the brief names exists and ran in this task, and you read
-  the output.
-- The final test run for the task passed — `task-done` is that run, and
-  it writes the command and result into the ledger line.
-- Every `Expected:` line in the brief was compared against real output.
-- Every deviation from the brief has a `Ruling:` line in the ledger.
+- 简报指定的每个测试都存在，并在该任务中运行过，而且你阅读了输出。
+- 该任务的最终测试运行通过，`task-done` 就是该次运行，它会把命令和结果写入账本行。
+- 简报中的每个 `Expected:` 行都与真实输出进行过比较。
+- 对简报的每项偏离都在账本中有 `Ruling:` 行。
 
-**REQUIRED SUB-SKILL:** superpowers:verification-before-completion governs
-the claim. If any item is missing, the task is not complete: finish it.
+**必需子技能：** superpowers:verification-before-completion 管辖完成声明。如果任何一项缺失，任务就未完成，必须补齐。
 
-### 4. Complete the task
+### 4. 完成任务
 
-Run this skill's `scripts/task-done PLAN_FILE N BASE -- <test command>`
-by its absolute path, from the working tree you're executing in, with the test command the brief names for the whole task. It runs the
-tests, keeps the full output in the workspace, prints the tail, and — only
-if they pass — appends the completion line to the ledger:
+从正在执行的工作树中，按绝对路径运行此技能的 `scripts/task-done PLAN_FILE N BASE -- <测试命令>`，并使用简报为整个任务指定的测试命令。它会运行测试，将完整输出保存在工作区中，打印末尾，并且只在测试通过时向账本追加完成行：
 
 `Task <N>: complete (commits <base7>..<head7>, tests: <command> → <result>)`
 
-A failing run records nothing; the task is not complete. When it records,
-mark the todo complete and take the next task.
+失败的运行不会记录任何内容，任务未完成。记录成功后，将待办标记为完成，并接收下一个任务。
 
-## Final Review
+## 最终审查
 
-Run `../subagent-driven-development/scripts/review-package PLAN_FILE MERGE_BASE HEAD`
-by its absolute path, from the working tree you're executing in (MERGE_BASE = the commit the branch started from, e.g.
-`git merge-base main HEAD`) and review from the file it prints.
+从正在执行的工作树中，按绝对路径运行 `../subagent-driven-development/scripts/review-package PLAN_FILE MERGE_BASE HEAD`（MERGE_BASE 是分支起点提交，例如 `git merge-base main HEAD`），并根据它打印的文件进行审查。
 
-**With a subagent tool:** dispatch the reviewer on the most capable
-available model — the whole-branch review is a judgment task — using
-superpowers:requesting-code-review's
-[code-reviewer.md](../requesting-code-review/code-reviewer.md), with the
-package path, the plan and spec paths, the plan's Review Focus section
-verbatim if it has one (the input classes and failure modes the plan's
-tests do not exercise — the reviewer checks each deliberately), and a
-pointer to the ledger's `Ruling:` lines so it can weigh the calls you
-made. Specify the model
-explicitly; an omitted model inherits the session's, which may not be the
-most capable. This is the one fresh context the whole run buys. Do not
-skip it, and do not replace it with your own read of the diff.
+**有子代理工具：** 在可用的最强模型上派发审查者，因为整分支审查是判断任务。使用 superpowers:requesting-code-review 的 [code-reviewer.md](../requesting-code-review/code-reviewer.md)，传入审查包路径、计划和规格路径、计划的 Review Focus 部分原文（如果有，即计划测试未覆盖的输入类别和失败模式，审查者会逐项刻意检查），以及账本中 `Ruling:` 行的位置，以便权衡你所做的决定。显式指定模型，省略模型会继承会话模型，而它未必是最强的。这是整个运行购买的唯一全新上下文。不要跳过它，也不要用自己阅读 diff 来替代。
 
-**Without a subagent tool:** read code-reviewer.md and perform that review
-yourself against the package, as a separate pass after the last task's
-ledger line. Write `Final review: self-review (no subagent tool)` to the
-ledger, and say so in your final message: a self-review by the author is
-weaker than a fresh reviewer, and your human partner decides whether that
-is enough before merge.
+**没有子代理工具：** 阅读 code-reviewer.md，在最后一个任务的账本行之后，作为独立一轮，自己针对审查包执行该审查。向账本写入 `Final review: self-review (no subagent tool)`，并在最终消息中说明：作者自审弱于全新审查者，是否足够由用户在合并前决定。
 
-Sort the findings before you act on any of them. The reviewer's severity
-labels are advice; the gate is yours. Its "Declined to judge" list is
-yours too: every line there is a ruling you make and ledger, exactly like
-a plan conflict — `Final: Ruling: <behavior the reviewer set aside> —
-<what a reasonable person using this software gets, and why that stands
-or why it is now a finding> — <cost if wrong>`. Re-grade first, by effect: the
-spec is a vision document, and a finding's grade is what a reasonable
-person using this software gets if it ships, not whether the spec names
-the input that triggers it — a reviewer who set a finding at Minor
-because the spec was silent has graded the spec, not the effect. Then:
+在采取任何行动之前，先对发现进行排序。审查者的严重性标签只是建议，门槛由你决定。它的“拒绝判断”清单也属于你：其中每一项都是你要做出并记账的裁决，就像计划冲突一样，格式为 `Final: Ruling: <审查者搁置的行为> — <使用此软件的理性用户会得到什么，以及为何该行为成立，或为何它现在是一项发现> — <如果错了的代价>`。先按效果重新分级：规格是愿景文档，发现等级取决于如果交付后使用此软件的理性用户会得到什么，而不是规格是否指出了触发输入。审查者因为规格沉默而把发现定为 Minor，是在给评分规格，而不是效果。然后：
 
-- **Critical and Important** enter the fix pass.
-- **Minor** goes to the ledger as `Final: minor (deferred): <one-liner>`
-  and to your final message under "Deferred minors". Minors never enter
-  the fix pass, and never become rulings — a ruling is a decision about a
-  conflict, not a note that you declined a polish suggestion.
+- **Critical 和 Important** 进入修复轮。
+- **Minor** 以 `Final: minor (deferred): <一句话>` 记入账本，并在最终消息的“Deferred minors”下列出。Minor 绝不进入修复轮，也绝不变成裁决，裁决是关于冲突的决定，而不是你拒绝打磨建议的备注。
 
-Fix the Critical and Important findings yourself — you are the
-implementer here — in ONE pass. Each fix is verified by TDD, not by a
-second reviewer: write the test that reproduces the finding, watch it
-fail, make it pass, then run the whole suite. Record each in the ledger as
-`Final: fixed <finding> — <test name> RED→GREEN, suite <N>/<N>`. A fix
-without a test that failed first is not verified; a suite that is not
-green after the pass means the pass is not over. Do not dispatch a
-re-review: it would re-read a diff whose covering tests already answer
-"addressed" and whose suite run already answers "broke nothing".
+自己修复 Critical 和 Important 发现，因为你是实现者，并且只进行 **一轮**。每个修复都通过 TDD 验证，而不是第二位审查者：编写重现发现的测试，看着它失败，使其通过，然后运行全套测试。每项记录为 `Final: fixed <发现> — <测试名称> RED→GREEN, suite <N>/<N>`。没有先失败的测试，修复就未经验证；修复轮后全套测试不通过，修复轮就没有结束。不要派发重新审查：它会重新阅读一个已有覆盖测试回答“已解决”、已有套件运行回答“未破坏任何东西”的 diff。
 
-A finding you decide not to fix is a ruling — `Final: Ruling: <finding> —
-<why the code stands> — <cost if wrong>` — and reaches your human partner
-in the rulings list. There is no second fix pass.
+你决定不修复的发现是一项裁决，格式为 `Final: Ruling: <发现> — <为何代码保持现状> — <如果错了的代价>`，并通过裁决清单传达给用户。没有第二轮修复。
 
-## Finish
+## 收尾
 
-Before you delete anything, collect every ledger line containing
-`Ruling:` into your final message under "Rulings I made", in the order you
-made them, each with what it costs if wrong, and every `minor (deferred)`
-line under "Deferred minors". Both lists are exhaustive. Your final
-message is the only place the decisions you took on your human partner's
-behalf — and the findings you chose not to act on — reach them.
+删除任何内容之前，把账本中每一条包含 `Ruling:` 的行按做出顺序收集到最终消息的“Rulings I made”下，并附上如果错了的代价；把每条 `minor (deferred)` 行收集到“Deferred minors”下。两份清单都必须完整。最终消息是你就用户利益做出的决定，以及你选择不处理的发现，唯一传达给用户的渠道。
 
-When the final review is clean and its fixes are committed, delete this
-plan's workspace directory — the git history is the record now. Sibling
-directories belong to other plans; leave them alone.
+最终审查干净且修复已提交后，删除此计划的工作区目录，git 历史现在就是记录。同级目录属于其他计划，不要动它们。
 
-Use superpowers:finishing-a-development-branch.
+使用 superpowers:finishing-a-development-branch。
 
-## Common Rationalizations
+## 常见借口
 
-| Excuse | Reality |
+| 借口 | 现实 |
 |--------|---------|
-| "I remember what Task N says" | You remember a summary. The brief has the exact values. Read it. |
-| "The plan's code is right, skip watching the test fail" | A test you never saw fail proves nothing. It is one step. Run it. |
-| "I'll run the full suite at the end instead of per step" | Per-step runs are how you learn which step broke it. The end-of-task run is the contract, not a substitute. |
-| "The plan is wrong here, I'll just do the right thing" | Do the right thing and ledger the ruling. Unledgered deviation is a decision made in secret. |
-| "I'll write the ledger lines after a few tasks" | Compaction does not wait for a convenient moment. One line per task, in the same message as the commit. |
-| "Let me check in before the next task" | They chose inline to spend less. Progress prompts spend their time instead. Only the four stops stop you. |
-| "I read my own diff carefully; the final reviewer is redundant" | Same author, same blind spots. The reviewer is the only fresh context this run buys. |
-| "Tests should pass, the change was trivial" | "Should" is not evidence. The contract requires the command and its output. |
-| "Subagents are slow and expensive, I'll skip the final review too" | Inline already removed the per-task reviewers. One review of the whole branch is the floor, not the ceiling. |
-| "The reviewer said Minor, so it's Minor" | The label graded the spec's silence. Grade what the person gets. Re-grade, then gate. |
-| "The fix is obvious, no need for a failing test first" | The failing test is the only proof the finding was real and is now gone. Without it you have a diff and a hope. |
-| "I'll fix the minors too while I'm in there" | Every minor you fix is a test, a fix, and a suite run your partner did not ask for. Ledger them; your partner decides. |
+| “我记得任务 N 说了什么” | 你记得的是摘要。简报包含确切值。阅读它。 |
+| “计划的代码是对的，跳过看测试失败” | 你从未见过失败的测试证明不了任何东西。它是一个步骤。运行它。 |
+| “我会最后运行全套测试，而不是每步运行” | 每步运行让你知道是哪一步破坏了它。任务结束时的运行是完成约定，不是替代品。 |
+| “这里计划错了，我会直接做正确的事” | 做正确的事，并把裁决记入账本。未记账的偏离就是暗中做出的决定。 |
+| “几个任务后我再写账本” | 压缩不会等待方便时机。每个任务一行，与提交在同一条消息中。 |
+| “下一个任务前让我确认一下” | 用户选择内联是为了省钱。进度询问反而消耗他们的时间。只有四种停止情况能阻止你。 |
+| “我仔细读过自己的 diff，最终审查者多余” | 同一作者，同一盲点。审查者是本次运行唯一的全新上下文。 |
+| “测试应该通过，改动很简单” | “应该”不是证据。完成约定要求命令及其输出。 |
+| “子代理又慢又贵，最终审查也跳过” | 内联已经去掉了每个任务的审查者。整分支一次审查是底线，不是上限。 |
+| “审查者说是 Minor，所以就是 Minor” | 该标签评的是规格的沉默。按用户实际得到的体验分级。重新分级，然后设门槛。 |
+| “修复很明显，不需要先写失败测试” | 失败测试是发现真实存在且现已消失的唯一证明。没有它，你只有 diff 和希望。 |
+| “顺手把 Minor 也修了” | 你修复的每个 Minor 都是一次测试、一次修复和一次全套运行，而用户并没有要求。记入账本，由用户决定。 |

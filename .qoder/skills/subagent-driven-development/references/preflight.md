@@ -1,26 +1,12 @@
-# The Pre-flight Scan
+# 预检扫描
 
-Part of superpowers:subagent-driven-development. Run it once, before
-dispatching Task 1.
+属于 superpowers:subagent-driven-development。在派发任务 1 之前运行一次。
 
-Before dispatching Task 1, scan the plan once for conflicts, writing down
-what you checked as you check it:
+派发任务 1 之前，对计划扫描一次冲突，并在检查时记录检查内容：
 
-- tasks that contradict each other or the plan's Global Constraints
-- anything the plan explicitly mandates that the review rubric treats as a
-  defect (a test that asserts nothing, verbatim duplication of a logic block)
+- 相互矛盾或违反计划全局约束的任务
+- 计划明确要求、但审查评分标准视为缺陷的内容（什么也没断言的测试、逐字复制逻辑块）
 
-The scan's output is a table, not a verdict. One row for every pair of tasks
-that share a file or an interface: the two tasks, what one produces against
-what the other consumes, and what you found. One row for every task: whether
-its own text agrees with itself — the tests it specifies against the code it
-specifies, the files it creates against the files it later touches. "The scan
-is clean" without those rows is not a scan you ran.
+扫描输出是表格，不是结论。对每一对共享文件或接口的任务写一行：两个任务、一个产出而另一个使用的内容，以及你的发现。对每个任务写一行：其自身文本是否自洽，包括指定的测试与指定的代码、创建的文件与后续触及的文件。没有这些行，只说“扫描干净”不等于你运行了扫描。
 
-Write the table to the ledger. Rule on everything you find before execution
-begins — each finding against the plan text that mandates it — and record
-each ruling in the ledger. If the scan is clean, proceed without comment.
-Rule on each conflict it surfaces — the spec is the binding authority, the
-plan is its argument — record the ruling beside its row, and dispatch
-Task 1. The review loop remains the net for conflicts that only emerge from
-implementation.
+把表格写入账本。执行开始前对发现的一切做出裁决，即对照要求它的计划文本，并把每条裁决记入账本。如果扫描干净，直接继续，无需评论。对扫描暴露的每个冲突做出裁决，规格是权威，计划是论证，把裁决记录在对应行旁边，然后派发任务 1。审查循环仍是只在实现中出现的冲突的兜底。

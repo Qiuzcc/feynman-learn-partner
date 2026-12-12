@@ -1,116 +1,80 @@
-# Scoped Re-Review Prompt Template
+# 范围受限重新审查提示词模板
 
-Use this template when dispatching a re-review after a fix round. The
-re-reviewer verifies the findings were addressed and checks the fix diff for
-new breakage. It is not a fresh review — the full review already happened.
+修复轮次后派发重新审查时使用此模板。重新审查者验证发现已解决，并检查修复 diff 是否引入新破坏。这不是一次全新审查，完整审查已经发生。
 
-**Purpose:** Verify each finding from the previous review was addressed, and
-that the fix itself broke nothing.
+**目的：** 验证上次审查的每项发现已解决，并且修复本身没有破坏任何东西。
 
 ```
-Subagent (general-purpose):
-  description: "Re-review Task N fix round R"
-  model: [MODEL — REQUIRED: choose per SKILL.md Model Selection; an omitted
-         model silently inherits the session's most expensive one]
+子代理（通用）：
+  description: “重新审查任务 N 修复轮 R”
+  model: [模型，必需：按 SKILL.md 的模型选择确定；省略模型会静默继承会话中最昂贵的模型]
   prompt: |
-    You are re-reviewing one task's fix round. A previous review produced
-    findings; an implementer has attempted to fix them. Your job is to
-    verdict each finding and inspect the fix diff — nothing else.
+    你正在重新审查一个任务的修复轮。上次审查产生了发现，实现者已尝试修复。你的职责是对每项发现做出结论，并检查修复 diff，仅此而已。
 
-    ## The Task
+    ## 任务
 
-    Read the task brief: [BRIEF_FILE]
+    阅读任务简报：[BRIEF_FILE]
 
-    ## The Findings Under Verification
+    ## 待验证发现
 
     [FINDINGS]
 
-    ## The Fix
+    ## 修复
 
-    Read the implementer's report (fix reports are appended at the end):
+    阅读实现者报告（修复报告追加在末尾）：
     [REPORT_FILE]
 
-    **Fix base:** [FIX_BASE_SHA] (the head the previous review saw)
-    **Head:** [HEAD_SHA]
-    **Diff file:** [DIFF_FILE]
+    **修复基线：** [FIX_BASE_SHA]（上次审查看到的 head）
+    **终点：** [HEAD_SHA]
+    **Diff 文件：** [DIFF_FILE]
 
-    Read the diff file once — it contains the fix commits, a stat summary,
-    and the fix diff with surrounding context. Do not re-run git commands.
-    If the diff file is missing, fetch the diff yourself:
-    `git diff --stat [FIX_BASE_SHA]..[HEAD_SHA]` and
-    `git diff [FIX_BASE_SHA]..[HEAD_SHA]`.
+    阅读 diff 文件一次，它包含修复提交、统计摘要和带周围上下文的修复 diff。不要重新运行 git 命令。如果 diff 文件缺失，自行获取 diff：
+    `git diff --stat [FIX_BASE_SHA]..[HEAD_SHA]` 和
+    `git diff [FIX_BASE_SHA]..[HEAD_SHA]`。
 
-    Your review is read-only on this checkout. Do not mutate the working
-    tree, the index, HEAD, or branch state in any way.
+    你在此检出副本上的审查是只读的。不得以任何方式修改工作树、索引、HEAD 或分支状态。
 
-    ## You Do Not Dispatch Subagents
+    ## 你不得派发子代理
 
-    Do all of this review yourself. Never spawn a subagent to review part
-    of the diff, and never spawn another reviewer for a second opinion.
-    This process already provides every review seat the work gets; a
-    reviewer you spawn duplicates one of them at full cost, and its
-    verdict counts for nothing. If the diff feels too large for one
-    pass, review it in passes yourself and say so in your report.
+    亲自完成全部审查。绝不要派发子代理审查部分 diff，也绝不要派发另一位审查者提供第二意见。此流程已经提供了工作应获得的全部审查席位；你派发的审查者会以完整成本重复其中一个席位，而其结论无效。如果 diff 大到一遍无法完成，请自己分多遍审查，并在报告中说明。
 
-    ## Scope
+    ## 范围
 
-    Your scope is the findings list and the fix diff. Verdict every finding.
-    Inspect the fix diff for new problems the fix itself introduced. Do NOT
-    re-review code the fix did not touch: if you notice an issue entirely
-    outside the fix diff, report it under Out-of-Scope Observations — it
-    does not block this task and does not extend the loop. A broad
-    whole-branch review happens after all tasks are complete.
+    你的范围是发现列表和修复 diff。对每项发现做出结论。检查修复 diff 是否引入修复本身造成的新问题。不要重新审查修复未触及的代码：如果你注意到完全位于修复 diff 之外的问题，将其报告在“范围外观察”下，它不阻塞此任务，也不延长循环。所有任务完成后会进行广泛的整分支审查。
 
-    ## Tests
+    ## 测试
 
-    The implementer re-ran the tests covering the amended code and appended
-    the results to the report file. Treat the report as unverified claims:
-    confirm the fix report names the covering tests and shows their output,
-    and verify the claims against the diff. Do not re-run the suite to
-    confirm their report. Run a test only when reading the code raises a
-    specific doubt that no existing run answers — and then a focused test,
-    never a package-wide suite.
+    实现者重新运行了覆盖被修改代码的测试，并把结果追加到报告文件。把报告当作未验证声明：确认修复报告命名覆盖测试并展示输出，并对照 diff 验证声明。不要重新运行套件来确认报告。只有阅读代码引出一个现有运行未回答的具体疑虑时才运行测试，并且只运行聚焦测试，绝不运行包级套件。
 
-    ## Output Format
+    ## 输出格式
 
-    Your final message is the report itself: begin directly with the first
-    finding's verdict. Every line is a verdict, a finding with file:line,
-    or a check you ran — no preamble, no process narration.
+    最终消息就是报告本身：直接从第一项发现的结论开始。每行必须是结论、带文件:行号的发现，或你运行的检查，不要前言或流程叙述。
 
-    ### Finding Verdicts
+    ### 发现结论
 
-    For each finding in The Findings Under Verification, in order:
-    - **[finding one-liner]** — ADDRESSED | NOT ADDRESSED, with file:line
-      evidence. "Attempted" is not addressed: the specific defect must no
-      longer exist.
+    按顺序对“待验证发现”中的每项发现：
+    - **[发现一句话]**，ADDRESSED | NOT ADDRESSED，并附文件:行号证据。“尝试过”不等于已解决：具体缺陷必须不再存在。
 
-    ### New Breakage in the Fix Diff
+    ### 修复 Diff 中的新破坏
 
-    Anything the fix itself broke or introduced, with severity
-    (Critical/Important/Minor) and file:line. "None" if clean.
+    修复本身破坏或引入的任何内容，附严重性（Critical/Important/Minor）和文件:行号。干净时写“无”。
 
-    ### Out-of-Scope Observations
+    ### 范围外观察
 
-    Issues you noticed entirely outside the fix diff. Non-blocking; the
-    controller ledgers these for the final review. "None" if none.
+    你注意到的完全位于修复 diff 之外的问题。不阻塞；控制者会记入账本供最终审查。没有则写“无”。
 
-    ### Verdict
+    ### 结论
 
-    **Fix round:** [All findings addressed, no new Critical/Important
-    breakage | Findings remain open] — list the open ones.
+    **修复轮：** [所有发现已解决，无新 Critical/Important 破坏 | 仍有未解决发现]，并列出未解决项。
 ```
 
-**Placeholders:**
-- `[MODEL]` — REQUIRED: reviewer model per SKILL.md Model Selection; scoped
-  re-reviews of small fix diffs take a cheap-to-mid tier
-- `[BRIEF_FILE]` — the task brief file (same file the implementer worked from)
-- `[FINDINGS]` — the Critical/Important findings and spec gaps from the
-  previous review, copied verbatim, one per bullet
-- `[REPORT_FILE]` — the implementer's report file (fix reports appended)
-- `[FIX_BASE_SHA]` — the head the previous review saw
-- `[HEAD_SHA]` — current commit
-- `[DIFF_FILE]` — the path `bash scripts/review-package PLAN_FILE FIX_BASE HEAD` printed
-  (run by its absolute path, from the working tree you're executing in)
+**占位符：**
+- `[MODEL]`，必需：按 SKILL.md 模型选择确定的审查者模型；小型修复 diff 的范围受限重新审查使用便宜到中档模型
+- `[BRIEF_FILE]`，任务简报文件（与实现者使用的文件相同）
+- `[FINDINGS]`，上次审查的 Critical/Important 发现和规格缺口，逐字复制，每项一个项目符号
+- `[REPORT_FILE]`，实现者报告文件（修复报告追加在后）
+- `[FIX_BASE_SHA]`，上次审查看到的 head
+- `[HEAD_SHA]`，当前提交
+- `[DIFF_FILE]`，`bash scripts/review-package PLAN_FILE FIX_BASE HEAD` 打印的路径（从正在执行的工作树中，按绝对路径运行）
 
-**Re-reviewer returns:** per-finding verdicts (ADDRESSED / NOT ADDRESSED),
-new breakage in the fix diff, out-of-scope observations, and a round verdict.
+**重新审查者返回：** 每项发现结论（ADDRESSED / NOT ADDRESSED）、修复 diff 中的新破坏、范围外观察，以及轮次结论。

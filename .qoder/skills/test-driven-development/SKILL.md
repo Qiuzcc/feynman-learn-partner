@@ -1,138 +1,113 @@
 ---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code
+description: 在实现任何功能或 bug 修复、编写实现代码之前使用
 ---
 
-# Test-Driven Development (TDD)
+# 测试驱动开发（TDD）
 
-## Overview
+## 概述
 
-Write the test first. Watch it fail. Write minimal code to pass.
+先写测试。看着它失败。编写最小代码让它通过。
 
-**Core principle:** If you didn't watch the test fail, you don't know if it tests the right thing.
+**核心原则：如果你没有看着测试失败，你就不知道它是否测试了正确的东西。**
 
-The verifier changes with the kind of change (see "Three Lanes"); the
-requirement to watch it fail first does not.
+验证方式会随变更类型而变化（见“三条赛道”），但必须先看着它失败的要求不变。
 
-**Violating the letter of the rules is violating the spirit of the rules.**
+**违反规则的字面要求，就违背了规则的精神。**
 
-## Three Lanes: Pick the Verifier First
+## 三条赛道：先选择验证方式
 
-Not every change is verified by the test runner. Misclassifying a change is
-exactly how honest-looking tests get written that prove nothing. Name the
-lane before writing anything:
+并非所有变更都由测试运行器验证。错误分类恰好会导致写出看似诚实、实际上什么也不能证明的测试。在写任何东西之前先命名赛道：
 
-| Where truth lives | Change type | Verifier |
+| 真相位于何处 | 变更类型 | 验证方式 |
 |-------------------|-------------|----------|
-| Runtime output a consumer observes | Behavior change | Test runner — failing test first |
-| Compile-time contract: types, generics, discriminated unions, exhaustiveness, optionality, narrowing | Contract change | Type checker (`tsc --noEmit` / the repo's `typecheck`) |
-| A visual value (spacing, color, font size, line height, radius) or human-facing copy | Presentation change | Run the app and look at it; keep the suite green. No unit test. |
+| 消费者观察到的运行时输出 | 行为变更 | 测试运行器，先写失败测试 |
+| 编译期契约：类型、泛型、可辨识联合、穷尽性、可选性、类型收窄 | 契约变更 | 类型检查器（`tsc --noEmit` / 仓库的 `typecheck`） |
+| 视觉值（间距、颜色、字号、行高、圆角）或面向用户的文案 | 呈现变更 | 运行应用并查看；保持套件通过。不写单元测试。 |
 
-One question separates them: **if this were wrong, could a reasonable person
-file a bug — and would they see it at runtime?** Yes at runtime → behavior.
-Yes, but only at compile time → contract. No → presentation.
+一个问题将它们分开：**如果这一点错了，理性用户能否提交 bug，以及他们是否会在运行时看到？** 运行时能看到 → 行为。能看到，但只在编译期 → 契约。看不到 → 呈现。
 
-**Contract lane.** Prove the contract by misuse: write the value that must be
-rejected, run the type checker, watch it fail, then pin it with
-`@ts-expect-error` (an unused directive is itself an error) and a comment
-saying why it must stay rejected. Runtime assertions around a type change are
-not evidence — `expect(literal.reasoningLevel).toBeUndefined()` and
-`expect(invalidLiteral).toBeDefined()` are tautologies over a literal the test
-just wrote. A `*.test.ts` whose only content is `expectTypeOf` /
-`@ts-expect-error` is a compile-time test wearing a runtime costume: keep it
-as a typecheck-verified contract file (`*.test-d.ts` where the runner supports
-a typecheck mode) or fold it into the module's real test, but never pad it
-with `expect()` calls so it looks like TDD.
+**契约赛道。** 通过误用证明契约：写出必须被拒绝的值，运行类型检查器，看着它失败，然后用 `@ts-expect-error` 固定它（未使用的指令本身也是错误），并注释为什么必须继续拒绝。围绕类型变更的运行时断言不是证据，`expect(literal.reasoningLevel).toBeUndefined()` 和 `expect(invalidLiteral).toBeDefined()` 只是对测试刚写的字面量做同义反复。内容仅为 `expectTypeOf` / `@ts-expect-error` 的 `*.test.ts` 是穿着运行时外衣的编译期测试：将其保留为经类型检查验证的契约文件（运行器支持类型检查模式时使用 `*.test-d.ts`），或并入模块的真实测试，但绝不要填充 `expect()` 调用，让它看起来像 TDD。
 
-**Type-only modules earn no test file.** A module of pure type aliases has no
-runtime behavior to verify. If it also owns constants or a pure function,
-those are the behaviors worth a test — and they belong with the runtime module
-that owns them, not in a file named after the types.
+**纯类型模块不配拥有测试文件。** 只包含类型别名的模块没有可验证的运行时行为。如果它还拥有常量或纯函数，那些才是值得测试的行为，它们属于拥有它们的运行时模块，而不是以类型命名的文件。
 
-- Never invent a test that reads source files and greps for CSS declarations,
-  config literals, or exact strings just to satisfy the process.
-- Recognizing a presentation-only change is a scope decision, not the
-  "just this once" rationalization in Red Flags below.
-- Presentation changes are exempt by default — do not ask first. Ask only when
-  the change also alters behavior (conditional rendering, visibility,
-  interaction, data flow); then test that behavior.
+- 绝不要为了满足流程而编造读取源文件、grep CSS 声明、配置字面量或精确字符串的测试。
+- 识别仅呈现变更是范围决定，不是下文危险信号中的“就这一次”借口。
+- 呈现变更默认豁免，不要先询问。只有当变更同时改变行为（条件渲染、可见性、交互、数据流）时才询问，然后测试该行为。
 
-## When to Use
+## 何时使用
 
-**Always:**
-- New features
-- Bug fixes
-- Behavior changes
+**始终：**
 
-**Existing suite, not a new test:**
-- Refactoring — behavior-preserving by definition. The green suite is the
-  safety net and the precondition: no green suite, no refactor. A test written
-  for code whose behavior is not changing is testing after the fact.
+- 新功能
+- Bug 修复
+- 行为变更
 
-**Not TDD — presentation only** (see "Three Lanes: Pick the Verifier First"):
-- Style values: spacing, color, typography, borders, radii
-- Human-facing copy and labels
+**使用现有套件，不写新测试：**
 
-**Exceptions (ask your human partner):**
-- Throwaway prototypes
-- Generated code
-- External configuration files (YAML, dotenv, JSON the app merely loads) —
-  not data tables declared in TypeScript. A preset or catalog in code is
-  behavior-adjacent: enforce its invariants with a schema at the definition
-  (see [writing-good-tests.md](writing-good-tests.md), "Data Tables") rather
-  than with a test that re-checks the literal.
+- 重构，根据定义就是保持行为不变。绿色套件是安全网和前提：没有绿色套件，就不重构。为行为没有变化的代码写测试，就是事后测试。
 
-Thinking "skip TDD just this once" on a behavior change? Stop. That's rationalization.
+**不是 TDD，仅呈现**（见“三条赛道：先选择验证方式”）：
 
-## The Iron Law
+- 样式值：间距、颜色、排版、边框、圆角
+- 面向用户的文案和标签
+
+**例外（询问用户）：**
+
+- 一次性原型
+- 生成代码
+- 外部配置文件（YAML、dotenv、应用仅加载的 JSON），不包括 TypeScript 中声明的数据表。代码中的预设或目录与行为相邻：应在定义处用 schema 强制其不变量（参见 [writing-good-tests.md](writing-good-tests.md) 的“数据表”），而不是用重新检查字面量的测试。
+
+在行为变更上想着“就这一次跳过 TDD”？停下来。这是找借口。
+
+## 铁律
 
 ```
-NO BEHAVIOR CHANGE WITHOUT A FAILING TEST FIRST
+没有先写失败测试，不得改变行为
 ```
 
-Presentation-only changes are exempt (see "Three Lanes"); contract changes
-are verified by the type checker, not by a test in a `*.test.ts` file.
-Everything else: write code before the test? Delete it. Start over.
+仅呈现变更豁免（见“三条赛道”）；契约变更由类型检查器验证，而不是 `*.test.ts` 中的测试。其他一切：先写代码再写测试？删掉它。重新开始。
 
-**No exceptions for behavior changes:**
-- Don't keep it as "reference"
-- Don't "adapt" it while writing tests
-- Don't look at it
-- Delete means delete
+**行为变更没有例外：**
 
-Implement fresh from tests. Period.
+- 不要保留为“参考”
+- 不要在写测试时“改造”它
+- 不要看它
+- 删除就是删除
 
-## Red-Green-Refactor
+从测试开始重新实现。没有例外。
+
+## 红绿重构
 
 ```dot
 digraph tdd_cycle {
     rankdir=LR;
-    red [label="RED\nWrite failing test", shape=box, style=filled, fillcolor="#ffcccc"];
-    verify_red [label="Verify fails\ncorrectly", shape=diamond];
-    green [label="GREEN\nMinimal code", shape=box, style=filled, fillcolor="#ccffcc"];
-    verify_green [label="Verify passes\nAll green", shape=diamond];
-    refactor [label="REFACTOR\nClean up", shape=box, style=filled, fillcolor="#ccccff"];
-    next [label="Next", shape=ellipse];
+    red [label="RED\n编写失败测试", shape=box, style=filled, fillcolor="#ffcccc"];
+    verify_red [label="验证以正确方式失败", shape=diamond];
+    green [label="GREEN\n最小代码", shape=box, style=filled, fillcolor="#ccffcc"];
+    verify_green [label="验证通过\n全部通过", shape=diamond];
+    refactor [label="REFACTOR\n清理", shape=box, style=filled, fillcolor="#ccccff"];
+    next [label="下一步", shape=ellipse];
 
     red -> verify_red;
-    verify_red -> green [label="yes"];
-    verify_red -> red [label="wrong\nfailure"];
+    verify_red -> green [label="是"];
+    verify_red -> red [label="错误\n失败方式"];
     green -> verify_green;
-    verify_green -> refactor [label="yes"];
-    verify_green -> green [label="no"];
-    refactor -> verify_green [label="stay\ngreen"];
+    verify_green -> refactor [label="是"];
+    verify_green -> green [label="否"];
+    refactor -> verify_green [label="保持\n通过"];
     verify_green -> next;
     next -> red;
 }
 ```
 
-### RED - Write Failing Test
+### RED，编写失败测试
 
-Write one minimal test showing what should happen.
+编写一个最小测试，展示应该发生什么。
 
-<Good>
+<好>
 ```typescript
-test('retries failed operations 3 times', async () => {
+test('失败操作重试 3 次', async () => {
   let attempts = 0;
   const operation = () => {
     attempts++;
@@ -146,12 +121,12 @@ test('retries failed operations 3 times', async () => {
   expect(attempts).toBe(3);
 });
 ```
-Clear name, tests real behavior, one thing
-</Good>
+名称清晰，测试真实行为，只测一件事
+</好>
 
-<Bad>
+<坏>
 ```typescript
-test('retry works', async () => {
+test('重试有效', async () => {
   const mock = jest.fn()
     .mockRejectedValueOnce(new Error())
     .mockRejectedValueOnce(new Error())
@@ -160,41 +135,40 @@ test('retry works', async () => {
   expect(mock).toHaveBeenCalledTimes(3);
 });
 ```
-Vague name, tests mock not code
-</Bad>
+名称含糊，测试 mock 而不是代码
+</坏>
 
-**Requirements:**
-- One behavior
-- Clear name
-- Real code (no mocks unless unavoidable)
+**要求：**
 
-### Verify RED - Watch It Fail
+- 一种行为
+- 清晰名称
+- 真实代码（除非不可避免，不使用 mock）
 
-**MANDATORY. Never skip.**
+### 验证 RED，看着它失败
+
+**必须。绝不跳过。**
 
 ```bash
 pnpm --filter agent test settings-types
 ```
 
-Use the runner the repo actually ships (`pnpm --filter <pkg> test <pattern>`,
-`pytest -k <name>`, `cargo test <name>`) — not a generic command from memory.
-For a contract change, RED is the type checker rejecting the misuse; same
-rule, watch it fail before pinning it.
+使用仓库实际提供的运行器（`pnpm --filter <pkg> test <pattern>`、`pytest -k <name>`、`cargo test <name>`），不要凭记忆使用通用命令。对于契约变更，RED 是类型检查器拒绝误用；规则相同，在固定它之前先看着它失败。
 
-Confirm:
-- Test fails (not errors)
-- Failure message is expected
-- Fails because feature missing (not typos)
+确认：
 
-**Test passes?** You're testing existing behavior. Fix test.
+- 测试失败（不是报错）
+- 失败消息符合预期
+- 因功能缺失而失败（不是拼写错误）
 
-**Test errors?** Fix error, re-run until it fails correctly.
+**测试通过了？** 你测试的是已有行为。修正测试。
 
-### GREEN - Minimal Code
+**测试报错了？** 修复错误，重新运行，直到它以正确方式失败。
 
-Write simplest code to pass the test.
+### GREEN，最小代码
 
-<Good>
+编写通过测试的最简单代码。
+
+<好>
 ```typescript
 async function retryOperation<T>(fn: () => Promise<T>): Promise<T> {
   for (let i = 0; i < 3; i++) {
@@ -207,10 +181,10 @@ async function retryOperation<T>(fn: () => Promise<T>): Promise<T> {
   throw new Error('unreachable');
 }
 ```
-Just enough to pass
-</Good>
+刚好足够通过
+</好>
 
-<Bad>
+<坏>
 ```typescript
 async function retryOperation<T>(
   fn: () => Promise<T>,
@@ -223,170 +197,149 @@ async function retryOperation<T>(
   // YAGNI
 }
 ```
-Over-engineered
-</Bad>
+过度设计
+</坏>
 
-Don't add features, refactor other code, or "improve" beyond the test.
+不要添加功能、重构其他代码，或做超出测试范围的“改进”。
 
-### Verify GREEN - Watch It Pass
+### 验证 GREEN，看着它通过
 
-**MANDATORY.**
+**必须。**
 
 ```bash
 pnpm --filter agent test settings-types
 ```
 
-Confirm:
-- Test passes
-- Other tests still pass
-- Output pristine (no errors, warnings)
+确认：
 
-**Test fails?** Fix code, not test.
+- 测试通过
+- 其他测试仍通过
+- 输出干净（无错误、警告）
 
-**Other tests fail?** Fix now.
+**测试失败？** 修复代码，不是测试。
 
-**"Other tests" means the project's suite, not just your file.** A
-green run of the test you wrote is not a green suite. Before you call
-the change done, run the project's test command (bare `pytest`,
-`npm test`, `cargo test` — whatever the repo uses) even when your task
-named only one test file. A scope statement in your task bounds the
-deliverable, not your verification. Any failure that run shows —
-including one you didn't cause — goes in your report by name; a red
-test you watched scroll past and didn't mention is a report falsified
-by omission.
+**其他测试失败？** 立即修复。
 
-When the change touched a contract, a green test run is also not a green
-change: run the typecheck as well. In a repo with no CI, nothing else will.
+**“其他测试”指项目套件，而不只是你的文件。** 你写的测试通过，不等于套件通过。声称变更完成之前，运行项目测试命令（裸 `pytest`、`npm test`、`cargo test`，即仓库使用的命令），即使任务只指定了一个测试文件。任务中的范围声明约束交付物，不约束验证。该运行显示的任何失败，包括不是你造成的，都必须按名称写入报告。你看着一个红色测试滚过却没有提及，就是通过遗漏伪造报告。
 
-### REFACTOR - Clean Up
+当变更涉及契约时，测试通过也不等于变更通过：还要运行 typecheck。在没有 CI 的仓库中，没有其他机制会做这件事。
 
-After green only:
-- Remove duplication
-- Improve names
-- Extract helpers
-- Move a constant or pure function out of a type-only module to the module
-  that owns its behavior, and point the test at it
+### REFACTOR，清理
 
-Keep tests green. Don't add behavior.
+只有在通过之后：
 
-**Duplicated behavior gets one implementation and one test.** When the same
-module is copied into a second package, collapse it rather than copying the
-suite. Two identical suites prove both copies pass today; they say nothing
-about tomorrow, and the drift they hide is the bug you debug twice.
+- 删除重复
+- 改进名称
+- 提取辅助函数
+- 将常量或纯函数从纯类型模块移到拥有其行为的模块，并让测试指向它
 
-### Repeat
+保持测试通过。不要添加行为。
 
-Next failing test for next feature.
+**重复行为应只有一个实现和一个测试。** 当同一模块被复制到第二个包时，合并它，而不是复制测试套件。两个相同的套件只能证明两份副本今天都通过，说明不了明天，而且它们掩盖的漂移正是你会调试两次的 bug。
 
-## The 30-Second Gate
+### 重复
 
-Before writing any test body, answer:
+为下一个功能编写下一个失败测试。
 
-1. **Which production change makes this test fail?** If the only answer is
-   "the source text changed", it is a change detector, not a test. Stop.
-2. **Is that change a bug or a deliberate decision?** A test that only
-   intentional decisions can fail will fire on every redesign and catch
-   nothing.
-3. **Where does the expected value come from?** Hand-derive it; never compute
-   it with the code under test.
-4. **Does the expectation just restate a literal?** If the expected value is
-   written in the test, copied from a constant declared in the module, or a
-   snapshot of the module's own data table, then no production change can
-   fail it. Assert the consumer-visible result that depends on the value.
-5. **Is the invariant about a data table?** Presets, catalogs, and config
-   tables should carry their invariants as a runtime schema validated where
-   the data is defined, with the type derived from that schema — not as a test
-   that re-implements the same rules a second time.
+## 30 秒门槛
 
-Cannot pass all five? Don't write the test — redesign around observable
-behavior. Full rules: [writing-good-tests.md](writing-good-tests.md).
+编写任何测试函数体之前，回答：
 
-## Good Tests
+1. **什么生产变更会让这个测试失败？** 如果唯一答案是“源文本变了”，它是变更检测器，不是测试。停下来。
+2. **这个变更是 bug 还是有意决定？** 只有有意决定才能触发的测试，会在每次重新设计时报警，却捕获不到任何东西。
+3. **预期值来自哪里？** 手动推导，绝不要用被测代码计算。
+4. **预期是否只是复述字面量？** 如果预期值写在测试中、从模块常量复制，或来自模块自身数据表的快照，那么没有生产变更能让它失败。断言依赖该值的、消费者可见的结果。
+5. **这个不变量是否关于数据表？** 预设、目录和配置表应在定义处通过运行时 schema 验证其不变量，类型从该 schema 推导，而不是用测试重新实现同一套规则。
 
-| Quality | Good | Bad |
+不能通过全部五项？不要写测试，围绕可观察行为重新设计。完整规则见 [writing-good-tests.md](writing-good-tests.md)。
+
+## 好测试
+
+| 质量 | 好 | 坏 |
 |---------|------|-----|
-| **Minimal** | One thing. "and" in name? Split it. | `test('validates email and domain and whitespace')` |
-| **Clear** | Name describes behavior | `test('test1')` |
-| **Shows intent** | Demonstrates desired API | Obscures what code should do |
-| **Scoped** | One test file, one module under test | A `describe` block for a second module in the same file |
+| **最小** | 一件事。名称中有“和”？拆开。 | `test('validates email and domain and whitespace')` |
+| **清晰** | 名称描述行为 | `test('test1')` |
+| **展示意图** | 展示期望 API | 掩盖代码应该做什么 |
+| **范围明确** | 一个测试文件，一个被测模块 | 同一文件中还有第二个模块的 `describe` |
 
-A test file's name is its scope. `settings-types.test.ts` imports
-`settings-types` and its fixtures — nothing else. A second module's `describe`
-block is a second file; misplaced coverage is how a test outlives the module it
-pretends to protect.
+测试文件名就是其范围。`settings-types.test.ts` 只导入 `settings-types` 及其 fixture，别的都不导入。第二个模块的 `describe` 应是第二个文件；错位的覆盖会让测试比它声称保护的模块活得更久。
 
-Read [writing-good-tests.md](writing-good-tests.md) before deciding whether a test is warranted, and whenever writing or changing one. It covers the rules that keep tests honest:
-- Name the production change that would make the test fail — before writing it
-- Assert on real behavior, never on mock behavior
-- Keep test-only code in test utilities, out of production classes
-- Understand a dependency's side effects before mocking it
+在决定是否需要测试之前，以及每当编写或修改测试时，阅读 [writing-good-tests.md](writing-good-tests.md)。它覆盖了保持测试诚实的规则：
 
-## Common Rationalizations
+- 编写前，命名会让测试失败的生产变更
+- 断言真实行为，绝不断言 mock 行为
+- 测试专用代码放在测试工具中，不放进生产类
+- 在 mock 依赖之前理解其副作用
 
-| Excuse | Reality |
+## 常见借口
+
+| 借口 | 现实 |
 |--------|---------|
-| "Too simple to test" | Simple code breaks. Test takes 30 seconds. |
-| "Types are behavior, so TDD wants a test" | A type is a compile-time contract; its verifier is the type checker. A `*.test.ts` of `expect()` calls on literals tests the literal, not the type. |
-| "This module has no logic, so I'll assert its constants" | A constant asserted against itself can only fail when someone edits the line above it. Lock the decision through the behavior that consumes it. |
-| "A test per module keeps coverage honest" | Coverage of types and data tables is coverage of declarations. Coverage of behaviors is what catches bugs. |
-| "I'll test after" | Tests written after pass immediately — which proves nothing. They may test the wrong thing, test the implementation instead of the behavior, or miss the edge case you forgot. You never watched it fail, so you never proved it can catch the bug. Test-first forces that failure. |
-| "Tests after achieve same goals (spirit not ritual)" | Tests-after answer "what does this do?"; tests-first answer "what should this do?" Tests written after are biased by the code you already wrote — you verify the cases you remembered, not the ones you'd have discovered. Coverage without proof the tests work. |
-| "Already manually tested" | Manual testing is ad-hoc: no record of what you covered, no way to re-run it when the code changes, easy to forget cases under pressure. "Worked when I tried it" ≠ comprehensive. Automated tests run the same way every time. |
-| "Deleting X hours is wasteful" | Sunk cost fallacy — that time is already spent either way. The real choice: rewrite with TDD (high confidence) vs. keep it and bolt tests on after (low confidence, likely bugs). Keeping code you can't trust is the waste. |
-| "Keep as reference, write tests first" | You'll adapt it. That's testing after. Delete means delete. |
-| "Need to explore first" | Fine. Throw away exploration, start with TDD. |
-| "Test hard = design unclear" | Listen to test. Hard to test = hard to use. |
-| "TDD will slow me down" | TDD IS the pragmatic path: catches bugs before commit, prevents regressions, lets you refactor without fear. "Pragmatic" shortcuts mean debugging in production — slower, not faster. |
-| "Manual test faster" | Manual doesn't prove edge cases. You'll re-test every change. |
-| "Existing code has no tests" | You're improving it. Add tests for existing code. |
+| “太简单，不值得测试” | 简单代码也会坏。测试只需 30 秒。 |
+| “类型就是行为，所以 TDD 要求测试” | 类型是编译期契约，验证方式是类型检查器。对字面量调用 `expect()` 的 `*.test.ts` 测试的是字面量，不是类型。 |
+| “这个模块没有逻辑，所以我要断言常量” | 常量与自身比较，只会在有人编辑它上面那行时失败。通过消费它的行为锁定决定。 |
+| “每模块一个测试能保证覆盖诚实” | 类型和数据表的覆盖只是声明的覆盖。行为的覆盖才能捕获 bug。 |
+| “我以后再测试” | 事后写的测试会立即通过，这证明不了什么。它可能测试错误东西、测试实现而非行为，或遗漏你忘记的边界情况。你从未看着它失败，因此从未证明它能捕获 bug。测试优先强制产生这个失败。 |
+| “事后测试也能达到同样目标（重精神不重仪式）” | 事后测试回答“这做什么”，测试优先回答“这应该做什么”。事后测试受你已经写出的代码影响，你验证的是记得的案例，而不是本会发现的情况。没有测试有效的证明，覆盖毫无意义。 |
+| “已经手动测试过” | 手动测试是临时性的：没有覆盖记录，代码变化后无法重跑，压力下容易忘记案例。“我试过时能用”不等于全面。自动化测试每次以相同方式运行。 |
+| “删除数小时工作太浪费” | 沉没成本谬误，无论哪种选择时间都已经花掉。真正选择是：用 TDD 重写（高信心），或保留代码再补测试（低信心、可能有 bug）。保留无法信任的代码才是浪费。 |
+| “保留作参考，先写测试” | 你会改造它。那就是事后测试。删除就是删除。 |
+| “需要先探索” | 可以。丢弃探索成果，从 TDD 开始。 |
+| “测试难写，说明设计不清” | 听取测试。难测试等于难使用。 |
+| “TDD 会拖慢我” | TDD 就是务实路径：在提交前捕获 bug、防止回归、让你无惧重构。“务实”捷径意味着在生产环境调试，更慢，而不是更快。 |
+| “手动测试更快” | 手动测试证明不了边界情况。每次变更你都要重新测试。 |
+| “现有代码没有测试” | 你正在改进它。为现有代码添加测试。 |
 
-## Red Flags - STOP and Start Over
+## 危险信号——停下来，重新开始
 
-- Code before test
-- Test after implementation
-- Test passes immediately
-- Can't explain why test failed
-- Tests added "later"
-- Rationalizing "just this once"
-- "I already manually tested it"
-- "Tests after achieve the same purpose"
-- "It's about spirit not ritual"
-- "Keep as reference" or "adapt existing code"
-- "Already spent X hours, deleting is wasteful"
-- "TDD is dogmatic, I'm being pragmatic"
-- "This is different because..."
+- 测试之前就写代码
+- 实现之后才写测试
+- 测试立即通过
+- 无法解释测试为何失败
+- 声称测试“以后再加”
+- 为“就这一次”找借口
+- “我已经手动测试过”
+- “事后测试也能达到同样目的”
+- “重要的是精神，不是仪式”
+- “保留作参考”或“改造现有代码”
+- “已经花了 X 小时，删除太浪费”
+- “TDD 太教条，我很务实”
+- “这次不同，因为……”
 
-**All of these mean: Delete code. Start over with TDD.**
+**所有这些都意味着：删除代码。从 TDD 重新开始。**
 
-Also stop, but here the test is what gets deleted:
+还有一种情况也要停下来，但这次删除的是测试：
 
-- A `*.test.ts` of `expect()` calls on literals the test itself declared
-- A type or config change "covered" by a runtime assertion
-- Asserting a constant equals the value it was just declared with
-- Asserting a data table equals a hand-copied version of that table
-- A `describe` block testing a different module
-- "The second copy's suite passes too"
-- "At least it's covered" after writing an assertion that cannot fail
+- `*.test.ts` 中对测试自己声明的字面量调用 `expect()`
+- 用运行时断言“覆盖”类型或配置变更
+- 断言常量等于它刚声明的值
+- 断言数据表等于手工复制的同一条数据表
+- 测试另一个模块的 `describe`
+- “第二份副本的套件也通过了”
+- 写了不可能失败的断言后还说“至少覆盖到了”
 
-## Example: Bug Fix
+## 示例：Bug 修复
 
-**Bug:** Empty email accepted
+**Bug：** 接受空邮箱
 
 **RED**
+
 ```typescript
-test('rejects empty email', async () => {
+test('拒绝空邮箱', async () => {
   const result = await submitForm({ email: '' });
   expect(result.error).toBe('Email required');
 });
 ```
 
-**Verify RED**
+**验证 RED**
+
 ```bash
 $ npm test
 FAIL: expected 'Email required', got undefined
 ```
 
 **GREEN**
+
 ```typescript
 function submitForm(data: FormData) {
   if (!data.email?.trim()) {
@@ -396,66 +349,62 @@ function submitForm(data: FormData) {
 }
 ```
 
-**Verify GREEN**
+**验证 GREEN**
+
 ```bash
 $ npm test
 PASS
 ```
 
 **REFACTOR**
-Extract validation for multiple fields if needed.
 
-## Verification Checklist
+如有需要，提取多字段验证。
 
-Before marking work complete:
+## 验证检查清单
 
-- [ ] Every behavior change has a test that was watched failing first
-- [ ] Every contract change was watched rejected by the type checker, then
-      pinned (`@ts-expect-error` with a reason, or a type-level assertion)
-- [ ] Presentation changes verified by running the app — no value-locking test
-- [ ] No test asserts source text, config literals, or exact copy
-- [ ] No assertion whose expected value is a literal written in the test or
-      copied from the module under test
-- [ ] Each test file targets one module; no `describe` for another module
-- [ ] Data tables enforce their invariants with a schema, not a test that
-      re-implements them
-- [ ] Duplicated behavior collapsed to one implementation and one test
-- [ ] Each test failed for expected reason (behavior missing, not typo)
-- [ ] Wrote minimal code to pass each test
-- [ ] All tests pass, and the typecheck is green
-- [ ] Verification used the repo's own commands (test / typecheck / app),
-      not a generic one
-- [ ] Output pristine (no errors, warnings)
-- [ ] Tests use real code (mocks only if unavoidable)
-- [ ] Edge cases and errors covered
-- [ ] No legitimate change forces edits to multiple existing assertions to stay
-      green — if it does, those assertions are change detectors: delete them,
-      don't rewrite them
+标记工作完成之前：
 
-Can't check all boxes? You skipped TDD. Start over.
+- [ ] 每个行为变更都有先看着失败的测试
+- [ ] 每个契约变更都先被类型检查器拒绝，然后固定（`@ts-expect-error` 加原因，或类型级断言）
+- [ ] 呈现变更通过运行应用验证，没有锁定值的测试
+- [ ] 没有测试断言源文本、配置字面量或精确文案
+- [ ] 没有断言的预期值是测试中写的字面量，或从被测模块复制
+- [ ] 每个测试文件只针对一个模块，没有另一个模块的 `describe`
+- [ ] 数据表用 schema 强制不变量，不用测试重新实现
+- [ ] 重复行为合并为一个实现和一个测试
+- [ ] 每个测试都因预期原因失败（行为缺失，不是拼写错误）
+- [ ] 为通过每个测试编写了最小代码
+- [ ] 所有测试通过，typecheck 为绿色
+- [ ] 验证使用仓库自己的命令（测试 / typecheck / 应用），不是通用命令
+- [ ] 输出干净（无错误、警告）
+- [ ] 测试使用真实代码（仅在不可避免时使用 mock）
+- [ ] 覆盖边界情况和错误
+- [ ] 没有合理变更会迫使修改多个现有断言才能保持绿色，如果有，那些断言就是变更检测器：删除它们，不要重写
 
-## When Stuck
+无法勾选所有方框？你跳过了 TDD。重新开始。
 
-| Problem | Solution |
+## 遇到困难时
+
+| 问题 | 解决方案 |
 |---------|----------|
-| Don't know how to test | Write wished-for API. Write assertion first. Ask your human partner. |
-| Test too complicated | Design too complicated. Simplify interface. |
-| Must mock everything | Code too coupled. Use dependency injection. |
-| Test setup huge | Extract helpers. Still complex? Simplify design. |
+| 不知道如何测试 | 写出期望 API。先写断言。询问用户。 |
+| 测试太复杂 | 设计太复杂。简化接口。 |
+| 必须 mock 所有东西 | 代码耦合太紧。使用依赖注入。 |
+| 测试设置太多 | 提取辅助函数。仍然复杂？简化设计。 |
 
-## Debugging Integration
+## 调试集成
 
-Bug found? Write failing test reproducing it. Follow TDD cycle. Test proves fix and prevents regression.
+发现 bug？编写重现它的失败测试。遵循 TDD 循环。测试证明修复并防止回归。
 
-Never fix bugs without a test.
+绝不在没有测试的情况下修复 bug。
 
-## Final Rule
+## 最终规则
 
 ```
-Behavior change   → test exists and failed first
-Contract change   → type checker proved the misuse is rejected, then pinned
-Presentation change → verified by running it
-Otherwise         → not TDD
+行为变更   → 测试存在，并且先失败
+契约变更   → 类型检查器证明误用被拒绝，然后固定
+呈现变更   → 通过运行验证
+其他情况   → 不是 TDD
 ```
 
-No exceptions for behavior changes without your human partner's permission.
+未经用户许可，行为变更没有例外。

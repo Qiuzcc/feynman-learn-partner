@@ -1,29 +1,11 @@
-# Claude Code Tool Notes
+# Claude Code 工具说明
 
-Claude Code is the reference harness: skills speak its vocabulary
-(`Agent` for a subagent dispatch, todos, `Skill`). These notes cover the
-one place Claude Code can run a plan cheaper than the skills' default
-shape. It is opt-in by your human partner and changes nothing the skills
-require.
+Claude Code 是参考运行框架：技能使用它的术语（用 `Agent` 派发子代理、待办事项、`Skill`）。这些说明覆盖了 Claude Code 能够比技能默认形式更省钱地执行计划的一个场景。它由你的用户选择启用，不会改变技能的任何要求。
 
-## Cheaper orchestration for subagent-driven development
+## 为子代理驱动开发提供更低成本的编排
 
-The controller session is the most expensive seat in a
-superpowers:subagent-driven-development run: it reads every dispatch
-result and every report, and it usually runs on the session's most
-capable model. Claude Code supports nested subagents (three layers below
-the main conversation by default; `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`
-adjusts it), so the whole loop can run one layer down.
+在 superpowers:subagent-driven-development 运行中，控制会话是最昂贵的席位：它要阅读每一次派发结果和每一份报告，而且通常运行在会话中能力最强的模型上。Claude Code 支持嵌套子代理（默认最多到主对话以下三层；可通过 `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` 调整），因此整个循环可以向下运行一层。
 
-When your human partner asks for it — or has said the session model is
-too expensive to spend on coordination — dispatch ONE orchestrator
-subagent on a mid-tier model with the plan path and the instruction to
-use superpowers:subagent-driven-development end to end. The orchestrator
-dispatches its own implementers and reviewers per that skill's Model
-Selection; the workspace and ledger live on disk, so nothing is lost to
-the extra layer. Its final message must carry the "Rulings I made" list
-verbatim — that list is how the decisions reach your human partner, and
-you relay it, not summarize it.
+当你的用户明确要求时，或者用户表示会话模型用于协调过于昂贵时，派发一个运行在中档模型上的编排子代理，把计划路径和“端到端使用 superpowers:subagent-driven-development”的指令交给它。编排子代理会按照该技能的模型选择规则派发自己的实现者和审查者；工作区和账本都保存在磁盘上，因此增加一层不会丢失任何信息。它的最终消息必须原样包含“我所做的裁决”清单，因为决策需要通过这份清单传达给你的用户；你负责转达它，而不是总结它。
 
-Do this only for a whole plan. Nesting a single task's dispatch buys
-nothing and adds a seat.
+仅对完整计划执行此操作。为单个任务的派发增加嵌套没有好处，只会增加一个席位。

@@ -1,49 +1,15 @@
-# Final Review and Finish
+# 最终审查与收尾
 
-Part of superpowers:subagent-driven-development. Every task in the plan is
-complete.
+属于 superpowers:subagent-driven-development。计划中的每个任务都已完成。
 
-The final whole-branch review gets a package too: run
-`bash scripts/review-package PLAN_FILE MERGE_BASE HEAD` by its absolute path,
-from the working tree you're executing in (MERGE_BASE = the commit the
-branch started from, e.g. `git merge-base main HEAD`) and include the
-printed path in the final review dispatch, so the final reviewer reads
-one file instead of re-deriving the branch diff with git commands. Dispatch
-on the most capable available model (see SKILL.md's Model Selection), using
-superpowers:requesting-code-review's
-[code-reviewer.md](../../requesting-code-review/code-reviewer.md). Point it at
-the ledger's deferred-minor and parked lines so it can triage which must be
-fixed before merge.
+最终整分支审查也需要审查包：从正在执行的工作树中，按绝对路径运行 `bash scripts/review-package PLAN_FILE MERGE_BASE HEAD`（MERGE_BASE 是分支起点提交，例如 `git merge-base main HEAD`），并把打印的路径包含在最终审查派发中，让最终审查者阅读一个文件，而不是用 git 命令重新推导分支 diff。在可用的最强模型上派发（见 SKILL.md 的模型选择），使用 superpowers:requesting-code-review 的 [code-reviewer.md](../../requesting-code-review/code-reviewer.md)。让它查看账本中的延迟 Minor 和搁置行，以便分诊哪些必须在合并前修复。
 
-If the final whole-branch review returns findings, dispatch ONE fix subagent
-with the complete findings list — not one fixer per finding.
-Per-finding fixers each rebuild context and re-run suites; a real
-session's final-review fix wave cost more than all its tasks combined.
-Then run exactly one scoped re-review of the fix wave
-(`bash scripts/review-package PLAN_FILE FIX_BASE HEAD` by its absolute path,
-from the working tree you're executing in, over the fix range,
-[re-review-prompt.md](../re-review-prompt.md)).
-Adjudicate any residual findings as in the fix loop's breaker
-(references/fix-loop.md): park with rulings, or rule on the load-bearing
-ones and ledger what you decided. Only the four things that stop a running
-plan (top of SKILL.md) stop you here. There is no second fix wave —
-residual load-bearing findings surface to your human partner when
-finishing-a-development-branch presents the options.
+如果最终整分支审查返回发现，派发 **一个** 修复子代理，并附上完整发现列表，不要每个发现一个修复者。每个发现一个修复者会重复构建上下文并重跑套件；真实会话中，最终审查修复浪潮的成本超过所有任务总和。然后对修复范围恰好进行一次范围受限重新审查（从正在执行的工作树中，按绝对路径运行 `bash scripts/review-package PLAN_FILE FIX_BASE HEAD`，使用 [re-review-prompt.md](../re-review-prompt.md)）。像修复循环熔断器（references/fix-loop.md）一样裁决剩余发现：带裁决搁置，或对承重发现做出决定并记账。只有停止运行计划的四种情况（SKILL.md 开头）能在这里阻止你。没有第二轮修复浪潮，剩余承重发现会在 finishing-a-development-branch 提供选项时传达给用户。
 
-### Finish
+### 收尾
 
-Before you delete anything, collect every ledger line containing `Ruling:` —
-preflight rulings, parked findings, breaker adjudications, all of them — into
-your final message under "Rulings I made", in the order you made them, each
-with what it costs if wrong. The list is exhaustive: if the ledger holds a
-ruling, the list holds it. That list is the only place the decisions you
-took on your human partner's behalf reach them — they read it and rework
-whatever you got wrong. A ruling that dies with the workspace was a decision
-made in secret.
+删除任何内容之前，把账本中每一条包含 `Ruling:` 的行，包括预检裁决、搁置发现、熔断器裁决，全部按做出顺序收集到最终消息的“Rulings I made”下，并附上如果错了的代价。清单必须完整：账本中有一条裁决，清单就必须有一条。这份清单是你就用户利益做出的决定唯一传达给他们的渠道，他们会阅读并重做你弄错的部分。随工作区一起消失的裁决，就是暗中做出的决定。
 
-When the final whole-branch review is clean and its fixes are merged,
-delete this plan's workspace (`rm -rf <workspace>`) — the git history is
-the record now. Sibling directories belong to other plans; leave them
-alone.
+最终整分支审查干净且修复已合并后，删除此计划的工作区（`rm -rf <workspace>`），git 历史现在就是记录。同级目录属于其他计划，不要动它们。
 
-Use superpowers:finishing-a-development-branch.
+使用 superpowers:finishing-a-development-branch。

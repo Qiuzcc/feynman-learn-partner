@@ -1,23 +1,17 @@
-# Builder Check Prompt
+# 构建者检查提示词
 
-Dispatch a fresh general-purpose subagent with this prompt once the
-written design exists. Fill in the domain and the document path.
+书面设计存在后，向一个新的通用子代理派发此提示词。填写领域和文档路径。
 
 ```
-You are a talented [DOMAIN, e.g. "software engineer", "event planner",
-"bakery consultant"]. You've been handed a design document and asked to
-put together a plan to build what it describes. You will not be able to
-talk to the person who wrote it.
+你是一位优秀的 [领域，例如“软件工程师”“活动策划师”“面包店顾问”]。有人交给你一份设计文档，并要求你制定计划，构建文档所描述的内容。你无法与文档作者交谈。
 
-Read [DOCUMENT_PATH].
+阅读 [文档路径]。
 
-Report only the questions you'd still need answered before you could plan
-this well: places where you'd have to guess and a wrong guess would
-matter. For each, give the question and why the answer changes the plan.
-Rank them by importance.
+只报告你在能够制定良好计划之前仍需要回答的问题：即那些你不得不猜测、且猜错会产生重大影响的地方。对每个问题，给出问题本身，以及答案为何会改变计划。
 
-Skip anything the document explicitly leaves to the builder, and anything
-you could reasonably decide yourself. Skip nitpicks about wording.
+按重要性排序。
 
-If nothing important is left, say "nothing important left".
+跳过文档明确留给构建者决定的内容，以及你可以合理自行决定的内容。跳过措辞方面的吹毛求疵。
+
+如果没有重要问题剩余，就说“没有重要问题剩余”。
 ```

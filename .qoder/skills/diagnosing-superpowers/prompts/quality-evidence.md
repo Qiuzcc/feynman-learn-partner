@@ -1,26 +1,11 @@
-Read `prompts/analyst-common.md` first; it gives your role, inputs,
-context-safety rules, and the return format. This file adds the dimension.
+先阅读 `prompts/analyst-common.md`，它提供你的角色、输入、上下文安全规则和返回格式。本文件增加维度。
 
-Dimension: Quality evidence
+维度：质量证据
 
-Judge the process against its own claims. This is not a code review; do
-not evaluate the code the session produced.
+根据流程自身的声明判断流程。这不是代码审查，不要评估会话产出的代码。
 
-1. Tests: every test run (commands containing `test`, `pytest`, `npm test`,
-   `cargo test`, `go test`, `bats`, `bash tests/…`, or the project's runner
-   named in instruction files) with its result line. Report runs that
-   failed and what the assistant did next.
-2. Verification behind claims: find assistant text claiming done, fixed,
-   passing, verified, works, complete. For each, look backward in the same
-   turn for a tool result that shows it (a test run, a command output, a
-   diff). Report claims with no supporting result in that turn.
-3. Commits: every `git commit` with its message; compare each message to
-   the tool calls in the preceding turn(s). Report commits whose message
-   claims work that no tool call performed, and work performed that was
-   never committed when the agreed plan said it would be.
-4. Review feedback: where a reviewer (human or subagent) raised points,
-   find the response. Report points acknowledged but not acted on, and
-   points dismissed without a stated reason.
-5. Acceptance criteria: if the case file's problem statement or the
-   agreed plan states criteria, report each as met / not met /
-   not checked with the evidence line.
+1. 测试：每次测试运行（包含 `test`、`pytest`、`npm test`、`cargo test`、`go test`、`bats`、`bash tests/…`，或指令文件中项目运行器的命令）及其结果行。报告失败的运行，以及助手随后做了什么。
+2. 声明背后的验证：找出助手声称完成、已修复、通过、已验证、有效、结束的文字。对每一项，在同一回合向前查找能证明它的工具结果（测试运行、命令输出、diff）。报告同一回合中没有支持结果的声明。
+3. 提交：每次 `git commit` 及其消息，将消息与前一个或几个回合的工具调用比较。报告消息声称执行了没有任何工具调用执行的工作，以及商定计划说会提交、实际却从未提交的工作。
+4. 审查反馈：在审查者（人类或子代理）提出意见的地方，找到回应。报告已确认但未执行的意见，以及没有说明理由就驳回的意见。
+5. 验收标准：如果案例文件的问题陈述或商定计划包含标准，将每项报告为满足 / 未满足 / 未检查，并附证据行。

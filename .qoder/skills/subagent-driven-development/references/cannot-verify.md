@@ -1,10 +1,5 @@
-# "Cannot Verify From Diff" Items
+# “无法从 Diff 验证”项目
 
-Part of superpowers:subagent-driven-development.
+属于 superpowers:subagent-driven-development。
 
-The task reviewer may report "⚠️ Cannot verify from diff" items — requirements
-that live in unchanged code or span tasks. These do not block the rest of the
-review, but you must resolve each one yourself before marking the task
-complete: you hold the plan and cross-task context the reviewer
-lacks. If you confirm an item is a real gap, treat it as a failed spec
-review — it enters the fix loop with the other findings.
+任务审查者可能报告“⚠️ 无法从 diff 验证”项目，即位于未变更代码中或跨任务的需求。它们不会阻止审查其余部分，但在标记任务完成之前，你必须亲自解决每一项：你拥有审查者缺乏的计划和跨任务上下文。如果你确认某项是真实缺口，将其视为规格审查失败，与其他发现一起进入修复循环。

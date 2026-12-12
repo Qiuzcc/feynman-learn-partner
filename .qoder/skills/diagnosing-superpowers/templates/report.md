@@ -1,82 +1,78 @@
-# Session diagnosis: <session-id>
+# 会话诊断：<session-id>
 
-Report path: ~/.superpowers/diagnosing-superpowers/<session-id>/report.md
-Written: <ISO timestamp>
+报告路径：~/.superpowers/diagnosing-superpowers/<session-id>/report.md
+编写时间：<ISO 时间戳>
 
-## 1. Problem statement (REQUIRED)
+## 1. 问题陈述（必需）
 
-<Copied from the case file.>
+<从案例文件复制。>
 
-## 2. Triage verdict (REQUIRED)
+## 2. 分诊结论（必需）
 
-<What the evidence shows happened around the reported problem. Prose, with
-`path:line` after every claim. State confidence: high / medium / low, and
-what would raise it. No statement about what superpowers should do.>
+<证据显示报告问题周围发生了什么。使用文字，每项声明后附 `path:line`。说明置信度：高 / 中 / 低，以及什么能提高置信度。不要说明 superpowers 应该做什么。>
 
-## 3. Environment (REQUIRED)
+## 3. 环境（必需）
 
-- OS:
-- Harness and version:
-- Models seen:
-- Superpowers install root / version / git sha:
-- Skill files read or injected (sha1 table from the case file):
-- Other plugins, extensions, MCP servers:
-- Instruction files present (paths only):
+- 操作系统：
+- 运行框架和版本：
+- 观察到的模型：
+- Superpowers 安装根目录 / 版本 / git sha：
+- 读取或注入的技能文件（案例文件中的 sha1 表）：
+- 其他插件、扩展、MCP 服务器：
+- 存在的指令文件（仅路径）：
 
-Label every environment field and skill observation as historical evidence,
-unverified snapshot, current observation, or unknown, and record its
-supporting evidence location.
+将每个环境字段和技能观察标记为历史证据、未验证快照、当前观察或未知，并记录支持证据位置。
 
-## 4. Sessions examined (REQUIRED)
+## 4. 检查的会话（必需）
 
-| Role | Session id | Absolute path | Lines | Bytes |
+| 角色 | 会话 id | 绝对路径 | 行数 | 字节数 |
 |---|---|---|---|---|
 
-Rejected candidates: <id — path — why>, or "none".
+被拒绝的候选：<id — 路径 — 原因>，或“无”。
 
-## 5. Timeline (REQUIRED)
+## 5. 时间线（必需）
 
-One row per human-typed prompt. Events column lists skills invoked,
-subagents dispatched, compaction, errors, resumes, aborts.
+每个人工输入的提示词一行。事件列列出调用的技能、派发的子代理、压缩、错误、恢复、中止。
 
-| Turn | Line | Time | Request (one line) | Events |
+| 回合 | 行号 | 时间 | 请求（一行） | 事件 |
 |---|---|---|---|---|
 
-## 6. Findings (REQUIRED, one subsection per dimension)
+## 6. 发现（必需，每个维度一个小节）
 
-Each finding:
+每项发现：
+
 ```
-- finding: <one sentence>
-  evidence: <path:line> — "<short quote>"
-  turns: <first>–<last>
+- finding: <一句话>
+  evidence: <path:line> — “<简短引用>”
+  turns: <第一个>–<最后一个>
   confidence: high | medium | low
 ```
-A dimension with nothing to report says `none found — checked: <what was checked>`.
 
-### 6.1 Skill timeline
-### 6.2 Plan adherence
-### 6.3 Repeated work
-### 6.4 Stumbles
-### 6.5 Quality evidence
-### 6.6 Request conflicts
-### 6.7 Cost and time
-### 6.8 Other plugins and skills used
+没有内容可报告的维度写 `none found — checked: <检查了什么>`。
 
-## 7. Superpowers involvement (REQUIRED)
+### 6.1 技能时间线
+### 6.2 计划遵循
+### 6.3 重复工作
+### 6.4 失误
+### 6.5 质量证据
+### 6.6 请求冲突
+### 6.7 成本和时间
+### 6.8 使用的其他插件和技能
 
-not indicated | possible | likely
+## 7. Superpowers 关联（必需）
 
-Evidence lines: <path:line list>. This section states involvement only. It
-does not name a defect and does not propose a change.
+未显示关联 | 可能 | 很可能
 
-## 8. Coverage notes (REQUIRED)
+证据行：<path:line 列表>。本节只说明关联情况，不指出缺陷，也不提出修改建议。
 
-- Not read: <ranges, files, and why>
-- Harness features unavailable: <list or none>
-- Session was in progress at read time: yes/no
-- For your human partner to double-check: <list or none>
+## 8. 覆盖说明（必需）
 
-## 9. Similar sessions (only when requested)
+- 未阅读：<范围、文件及原因>
+- 不可用的运行框架功能：<列表或无>
+- 阅读时会话仍在进行：是 / 否
+- 供用户复核：<列表或无>
 
-| Session id | Path | Date | Harness | Matched | Did not match |
+## 9. 相似会话（仅在要求时）
+
+| 会话 id | 路径 | 日期 | 运行框架 | 匹配 | 不匹配 |
 |---|---|---|---|---|---|

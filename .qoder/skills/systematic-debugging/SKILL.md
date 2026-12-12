@@ -1,283 +1,293 @@
 ---
 name: systematic-debugging
-description: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
+description: 在遇到任何 bug、测试失败或意外行为时使用，并在提出修复方案之前执行
 ---
 
-# Systematic Debugging
+# 系统化调试
 
-## Overview
+## 概述
 
-**Core principle:** ALWAYS find root cause before attempting fixes. Symptom fixes are failure.
+**核心原则：始终先找到根因，再尝试修复。只修复症状就是失败。**
 
-**Violating the letter of this process is violating the spirit of debugging.**
+**违反这一流程的字面要求，就违背了调试的精神。**
 
-## The Iron Law
+## 铁律
 
 ```
-NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST
+未先调查根因，不得进行修复
 ```
 
-If you haven't completed Phase 1, you cannot propose fixes.
+如果你还没有完成第 1 阶段，就不能提出修复方案。
 
-## When to Use
+## 何时使用
 
-Use for ANY technical issue:
-- Test failures
-- Bugs in production
-- Unexpected behavior
-- Performance problems
-- Build failures
-- Integration issues
+适用于任何技术问题：
 
-**Use this ESPECIALLY when:**
-- Under time pressure (emergencies make guessing tempting)
-- "Just one quick fix" seems obvious
-- You've already tried multiple fixes
-- Previous fix didn't work
-- You don't fully understand the issue
+- 测试失败
+- 生产环境中的 bug
+- 意外行为
+- 性能问题
+- 构建失败
+- 集成问题
 
-**Don't skip when:**
-- Issue seems simple (simple bugs have root causes too)
-- You're in a hurry (rushing guarantees rework)
-- Manager wants it fixed NOW (systematic is faster than thrashing)
+**尤其在以下情况下使用：**
 
-## The Four Phases
+- 时间压力很大（紧急情况会让人忍不住猜测）
+- “只要快速修一下”看起来很明显
+- 你已经尝试过多种修复
+- 之前的修复没有奏效
+- 你还没有完全理解问题
 
-You MUST complete each phase before proceeding to the next.
+**以下情况不要跳过：**
 
-### Phase 1: Root Cause Investigation
+- 问题看起来很简单（简单 bug 也有根因）
+- 你正在赶时间（仓促行事必然导致返工）
+- 管理者要求立刻修复（系统化调试比盲目尝试更快）
 
-**BEFORE attempting ANY fix:**
+## 四个阶段
 
-1. **Read Error Messages Carefully**
-   - Don't skip past errors or warnings
-   - They often contain the exact solution
-   - Read stack traces completely
-   - Note line numbers, file paths, error codes
+在进入下一阶段之前，你必须完成当前阶段。
 
-2. **Reproduce Consistently**
-   - Can you trigger it reliably?
-   - What are the exact steps?
-   - Does it happen every time?
-   - If not reproducible → gather more data, don't guess
+### 第 1 阶段：根因调查
 
-3. **Check Recent Changes**
-   - What changed that could cause this?
-   - Git diff, recent commits
-   - New dependencies, config changes
-   - Environmental differences
+**在尝试任何修复之前：**
 
-4. **Gather Evidence in Multi-Component Systems**
+1. **仔细阅读错误信息**
+   - 不要跳过错误或警告
+   - 它们通常包含精确的解决方案
+   - 完整阅读堆栈跟踪
+   - 记录行号、文件路径和错误代码
 
-   **WHEN system has multiple components (CI → build → signing, API → service → database):**
+2. **稳定复现问题**
+   - 你能可靠地触发它吗？
+   - 确切步骤是什么？
+   - 它每次都会发生吗？
+   - 如果无法复现，收集更多数据，不要猜测
 
-   **BEFORE proposing fixes, add diagnostic instrumentation:**
+3. **检查最近的变更**
+   - 什么变化可能导致这个问题？
+   - Git diff、最近的提交
+   - 新依赖、配置变化
+   - 环境差异
+
+4. **在多组件系统中收集证据**
+
+   **当系统包含多个组件时（CI → 构建 → 签名，API → 服务 → 数据库）：**
+
+   **在提出修复方案之前，先添加诊断 instrumentation：**
+
    ```
-   For EACH component boundary:
-     - Log what data enters component
-     - Log what data exits component
-     - Verify environment/config propagation
-     - Check state at each layer
+   对每一个组件边界：
+     - 记录进入组件的数据
+     - 记录离开组件的数据
+     - 验证环境变量和配置的传递
+     - 检查每一层的状态
 
-   Run once to gather evidence showing WHERE it breaks
-   THEN analyze evidence to identify failing component
-   THEN investigate that specific component
+   运行一次，收集证据以显示问题发生在哪里
+   然后分析证据，找出故障组件
+   最后调查该具体组件
    ```
 
-   **Example (multi-layer system):**
+   **示例（多层系统）：**
+
    ```bash
-   # Layer 1: Workflow
-   echo "=== Secrets available in workflow: ==="
+   # 第 1 层：工作流
+   echo "=== 工作流中可用的密钥：==="
    echo "IDENTITY: $([ -n "${IDENTITY:-}" ] && echo SET || echo UNSET)"
 
-   # Layer 2: Build script
-   echo "=== Env vars in build script: ==="
+   # 第 2 层：构建脚本
+   echo "=== 构建脚本中的环境变量：==="
    printenv IDENTITY >/dev/null 2>&1 && echo "IDENTITY in environment" || echo "IDENTITY not in environment"
 
-   # Layer 3: Signing script
-   echo "=== Keychain state: ==="
+   # 第 3 层：签名脚本
+   echo "=== 钥匙串状态：==="
    security list-keychains
    security find-identity -v
 
-   # Layer 4: Actual signing
+   # 第 4 层：实际签名
    codesign --sign "$IDENTITY" --verbose=4 "$APP"
    ```
 
-   **This reveals:** Which layer fails (secrets → workflow ✓, workflow → build ✗)
+   **这可以揭示：** 哪一层失败（密钥 → 工作流 ✓，工作流 → 构建 ✗）
 
-5. **Trace Data Flow**
+5. **追踪数据流**
 
-   **WHEN error is deep in call stack:**
+   **当错误位于调用堆栈深处时：**
 
-   See `root-cause-tracing.md` in this directory for the complete backward tracing technique.
+   请参阅本目录中的 `root-cause-tracing.md`，了解完整的逆向追踪技术。
 
-   **Quick version:**
-   - Where does bad value originate?
-   - What called this with bad value?
-   - Keep tracing up until you find the source
-   - Fix at source, not at symptom
+   **简要版本：**
 
-### Phase 2: Pattern Analysis
+   - 错误值从哪里产生？
+   - 谁用这个错误值调用了当前代码？
+   - 持续向上追踪，直到找到源头
+   - 在源头修复，而不是在症状处修复
 
-**Find the pattern before fixing:**
+### 第 2 阶段：模式分析
 
-1. **Find Working Examples**
-   - Locate similar working code in same codebase
-   - What works that's similar to what's broken?
+**先找到模式，再进行修复：**
 
-2. **Compare Against References**
-   - If implementing pattern, read reference implementation COMPLETELY
-   - Don't skim - read every line
-   - Understand the pattern fully before applying
+1. **找到可工作的示例**
+   - 在同一代码库中定位类似且可工作的代码
+   - 与故障部分相似但可工作的部分是什么？
 
-3. **Identify Differences**
-   - What's different between working and broken?
-   - List every difference, however small
-   - Don't assume "that can't matter"
+2. **与参考实现对比**
+   - 如果要实现某种模式，完整阅读参考实现
+   - 不要略读，逐行阅读
+   - 在应用之前完全理解该模式
 
-4. **Understand Dependencies**
-   - What other components does this need?
-   - What settings, config, environment?
-   - What assumptions does it make?
+3. **识别差异**
+   - 可工作部分与故障部分有什么区别？
+   - 列出所有差异，无论多小
+   - 不要假设“这不可能有影响”
 
-### Phase 3: Hypothesis and Testing
+4. **理解依赖关系**
+   - 它需要哪些其他组件？
+   - 需要哪些设置、配置或环境？
+   - 它做了哪些假设？
 
-**Scientific method:**
+### 第 3 阶段：假设与测试
 
-1. **Form Single Hypothesis**
-   - State clearly: "I think X is the root cause because Y"
-   - Write it down
-   - Be specific, not vague
+**科学方法：**
 
-2. **Test Minimally**
-   - Make the SMALLEST possible change to test hypothesis
-   - One variable at a time
-   - Don't fix multiple things at once
+1. **形成单一假设**
+   - 清楚说明：“我认为 X 是根因，因为 Y”
+   - 把它写下来
+   - 要具体，不要含糊
 
-3. **Verify Before Continuing**
-   - Did it work? Yes → Phase 4
-   - Didn't work? Form NEW hypothesis
-   - DON'T add more fixes on top
+2. **最小化测试**
+   - 做出尽可能小的改动来验证假设
+   - 一次只改变一个变量
+   - 不要同时修复多个问题
 
-4. **When You Don't Know**
-   - Say "I don't understand X"
-   - Don't pretend to know
-   - Ask for help
-   - Research more
+3. **继续之前先验证**
+   - 奏效了吗？是 → 进入第 4 阶段
+   - 没奏效？形成新假设
+   - 不要在已有修复上叠加更多修复
 
-### Phase 4: Implementation
+4. **当你不知道时**
+   - 说“我不理解 X”
+   - 不要假装知道
+   - 寻求帮助
+   - 做更多研究
 
-**Fix the root cause, not the symptom:**
+### 第 4 阶段：实现
 
-1. **Create Failing Test Case**
-   - Simplest possible reproduction
-   - Automated test if possible
-   - One-off test script if no framework
-   - MUST have before fixing
-   - Use the `superpowers:test-driven-development` skill for writing proper failing tests
+**修复根因，而不是症状：**
 
-2. **Implement Single Fix**
-   - Address the root cause identified
-   - ONE change at a time
-   - No "while I'm here" improvements
-   - No bundled refactoring
+1. **创建失败测试用例**
+   - 尽可能简单的复现
+   - 如果可能，使用自动化测试
+   - 如果没有测试框架，使用一次性测试脚本
+   - 修复前必须准备好
+   - 使用 `superpowers:test-driven-development` 技能编写正确的失败测试
 
-3. **Verify Fix**
-   - Test passes now?
-   - No other tests broken?
-   - Issue actually resolved?
-   - Use the `superpowers:verification-before-completion` skill before claiming success
+2. **实施单一修复**
+   - 解决已识别的根因
+   - 一次只改一处
+   - 不要进行“顺手为之”的改进
+   - 不要捆绑重构
 
-4. **If Fix Doesn't Work**
-   - STOP
-   - Count: How many fixes have you tried?
-   - If < 3: Return to Phase 1, re-analyze with new information
-   - **If ≥ 3: STOP and question the architecture (step 5 below)**
-   - DON'T attempt Fix #4 without architectural discussion
+3. **验证修复**
+   - 测试现在通过了吗？
+   - 其他测试没有被破坏吗？
+   - 问题真的解决了吗？
+   - 在声称成功之前使用 `superpowers:verification-before-completion` 技能
 
-5. **If 3+ Fixes Failed: Question Architecture**
+4. **如果修复没有奏效**
+   - 停下来
+   - 数一数：你已经尝试了多少次修复？
+   - 如果少于 3 次：返回第 1 阶段，结合新信息重新分析
+   - **如果达到或超过 3 次：停下来并质疑架构（见下文第 5 点）**
+   - 未经架构讨论，不要尝试第 4 次修复
 
-   **Pattern indicating architectural problem:**
-   - Each fix reveals new shared state/coupling/problem in different place
-   - Fixes require "massive refactoring" to implement
-   - Each fix creates new symptoms elsewhere
+5. **如果连续 3 次以上修复失败：质疑架构**
 
-   **STOP and question fundamentals:**
-   - Is this pattern fundamentally sound?
-   - Are we "sticking with it through sheer inertia"?
-   - Should we refactor architecture vs. continue fixing symptoms?
+   **表明存在架构问题的模式：**
 
-   **Discuss with your human partner before attempting more fixes**
+   - 每次修复都会在不同位置暴露出新的共享状态、耦合或问题
+   - 修复需要“大规模重构”才能实现
+   - 每次修复都会在其他地方产生新症状
 
-   This is NOT a failed hypothesis - this is a wrong architecture.
+   **停下来并质疑基本原则：**
 
-## Red Flags - STOP and Follow Process
+   - 这个模式从根本上说合理吗？
+   - 我们是不是“仅凭惯性在坚持它”？
+   - 应该重构架构，还是继续修复症状？
 
-If you catch yourself thinking:
-- "Quick fix for now, investigate later"
-- "Just try changing X and see if it works"
-- "Add multiple changes, run tests"
-- "Skip the test, I'll manually verify"
-- "It's probably X, let me fix that"
-- "I don't fully understand but this might work"
-- "Pattern says X but I'll adapt it differently"
-- "Here are the main problems: [lists fixes without investigation]"
-- Proposing solutions before tracing data flow
-- **"One more fix attempt" (when already tried 2+)**
-- **Each fix reveals new problem in different place**
+   **在尝试更多修复之前，与你的用户讨论**
 
-**ALL of these mean: STOP. Return to Phase 1.**
+   这不是假设失败，而是架构错误。
 
-**If 3+ fixes failed:** Question the architecture (see Phase 4.5)
+## 危险信号——停下来并遵循流程
 
-## your human partner's Signals You're Doing It Wrong
+如果你发现自己产生以下想法：
 
-**Watch for these redirections:**
-- "Is that not happening?" - You assumed without verifying
-- "Will it show us...?" - You should have added evidence gathering
-- "Stop guessing" - You're proposing fixes without understanding
-- "Ultra-think this" - Question fundamentals, not just symptoms
-- "We're stuck?" (frustrated) - Your approach isn't working
+- “先快速修复，以后再调查”
+- “试着改一下 X，看看是否奏效”
+- “加入多项改动，然后运行测试”
+- “跳过测试，我会手动验证”
+- “大概是 X，我来修复它”
+- “我没有完全理解，但也许这样能行”
+- “模式说是 X，但我会采用不同方式”
+- “主要问题如下：[未调查就列出修复方案]”
+- 在追踪数据流之前提出解决方案
+- **“再尝试一次修复”（已经尝试过 2 次以上时）**
+- **每次修复都会在不同位置暴露出新问题**
 
-**When you see these:** STOP. Return to Phase 1.
+**所有这些都意味着：停下来。返回第 1 阶段。**
 
-## Common Rationalizations
+**如果 3 次以上修复失败：** 质疑架构（见第 4.5 阶段）。
 
-| Excuse | Reality |
+## 你的用户正在告诉你做错了的信号
+
+**留意以下纠正：**
+
+- “不是已经发生了吗？”——你没有验证就下了假设
+- “这样能看出来吗……？”——你本应添加证据收集
+- “别猜了”——你在没有理解的情况下提出修复
+- “深入思考一下”——质疑基本原则，而不只是症状
+- “我们卡住了吗？”（沮丧地）——你的方法没有奏效
+
+**当你看到这些信号时：** 停下来。返回第 1 阶段。
+
+## 常见借口
+
+| 借口 | 现实 |
 |--------|---------|
-| "Issue is simple, don't need process" | Simple issues have root causes too. Process is fast for simple bugs. |
-| "Emergency, no time for process" | Systematic debugging is FASTER than guess-and-check thrashing. |
-| "Just try this first, then investigate" | First fix sets the pattern. Do it right from the start. |
-| "I'll write test after confirming fix works" | Untested fixes don't stick. Test first proves it. |
-| "Multiple fixes at once saves time" | Can't isolate what worked. Causes new bugs. |
-| "Reference too long, I'll adapt the pattern" | Partial understanding guarantees bugs. Read it completely. |
-| "I see the problem, let me fix it" | Seeing symptoms ≠ understanding root cause. |
-| "One more fix attempt" (after 2+ failures) | 3+ failures = architectural problem. Question pattern, don't fix again. |
+| “问题很简单，不需要流程” | 简单问题也有根因。对简单 bug 来说流程很快。 |
+| “紧急情况，没时间走流程” | 系统化调试比反复猜测和检查更快。 |
+| “先这样试试，再调查” | 第一次修复会树立模式。从一开始就要做对。 |
+| “确认修复有效后再写测试” | 未经验证的修复无法持久。先写测试才能证明它。 |
+| “同时做多项修复可以节省时间” | 无法隔离究竟哪项有效，还会导致新 bug。 |
+| “参考实现太长，我会调整模式” | 一知半解必然产生 bug。完整阅读它。 |
+| “我看到问题了，我来修复” | 看到症状不等于理解根因。 |
+| “再尝试一次修复”（失败 2 次以上后） | 失败 3 次以上等于架构问题。质疑模式，不要再次修复。 |
 
-## Quick Reference
+## 快速参考
 
-| Phase | Key Activities | Success Criteria |
+| 阶段 | 关键活动 | 成功标准 |
 |-------|---------------|------------------|
-| **1. Root Cause** | Read errors, reproduce, check changes, gather evidence | Understand WHAT and WHY |
-| **2. Pattern** | Find working examples, compare | Identify differences |
-| **3. Hypothesis** | Form theory, test minimally | Confirmed or new hypothesis |
-| **4. Implementation** | Create test, fix, verify | Bug resolved, tests pass |
+| **1. 根因** | 阅读错误、复现、检查变更、收集证据 | 理解发生了什么以及为什么 |
+| **2. 模式** | 找到可工作示例、进行对比 | 识别差异 |
+| **3. 假设** | 形成理论、最小化测试 | 确认假设或形成新假设 |
+| **4. 实现** | 创建测试、修复、验证 | bug 已解决，测试通过 |
 
-## When Process Reveals "No Root Cause"
+## 当流程显示“没有根因”时
 
-If systematic investigation reveals issue is truly environmental, timing-dependent, or external:
+如果系统化调查表明问题确实来自环境、时序依赖或外部因素：
 
-1. You've completed the process
-2. Document what you investigated
-3. Implement appropriate handling (retry, timeout, error message)
-4. Add monitoring/logging for future investigation
+1. 你已经完成了流程
+2. 记录调查内容
+3. 实施适当的处理（重试、超时、错误消息）
+4. 添加监控或日志，以便将来调查
 
-**But:** 95% of "no root cause" cases are incomplete investigation.
+**但是：** 95% 的“没有根因”案例都是调查不完整。
 
-## Supporting Techniques
+## 辅助技术
 
-These techniques are part of systematic debugging and available in this directory:
+以下技术属于系统化调试，可在本目录中找到：
 
-- **`root-cause-tracing.md`** - Trace bugs backward through call stack to find original trigger
-- **`defense-in-depth.md`** - Add validation at multiple layers after finding root cause
-- **`condition-based-waiting.md`** - Replace arbitrary timeouts with condition polling
+- **`root-cause-tracing.md`**——沿调用堆栈逆向追踪 bug，找到最初触发点
+- **`defense-in-depth.md`**——找到根因后，在多个层级添加验证
+- **`condition-based-waiting.md`**——用条件轮询替代任意超时
