@@ -193,6 +193,7 @@ function Stepper({ run }: { run: KnowledgeDocRun }) {
           ) : null}
           <span
             className={cn(
+              // eslint-disable-next-line no-restricted-syntax -- 高密度步骤序号保留 10px
               'bg-background relative z-1 grid size-[18px] place-items-center rounded-full border text-2xs',
               step.status === 'done' &&
                 'border-foreground bg-foreground text-background',
@@ -475,6 +476,7 @@ export function KnowledgeDocCommandBubble() {
           /
         </span>
         <span>生成知识文档</span>
+        {/* eslint-disable-next-line no-restricted-syntax -- 高密度命令徽标保留 10px */}
         <span className="text-muted-foreground rounded border px-1 py-0.5 text-2xs leading-none">
           命令
         </span>

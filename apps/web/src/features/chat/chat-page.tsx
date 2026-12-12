@@ -125,7 +125,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
             {error ? (
               <div
                 role="alert"
-                className="bg-destructive/10 text-destructive absolute inset-x-4 top-4 z-20 rounded-md border p-3 text-sm"
+                className="bg-destructive/10 text-destructive absolute inset-x-4 top-4 z-20 rounded-md border p-3 text-meta"
               >
                 {error}
               </div>

@@ -54,12 +54,54 @@ export default defineConfig([
         {
           selector: 'Literal[value=/text-\\[[^\\]]+\\]/]',
           message:
-            '请使用 text-2xs / text-xs / text-sm 等全局字号令牌，避免任意值字号',
+            '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
         },
         {
           selector: 'TemplateElement[value.raw=/text-\\[[^\\]]+\\]/]',
           message:
-            '请使用 text-2xs / text-xs / text-sm 等全局字号令牌，避免任意值字号',
+            '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
+        },
+        {
+          selector: 'Literal[value=/text-(2xs|xs|sm|base|lg|xl|2xl)/]',
+          message:
+            '请使用 text-title / text-body / text-meta / text-caption 语义字号',
+        },
+        {
+          selector:
+            'TemplateElement[value.raw=/text-(2xs|xs|sm|base|lg|xl|2xl)/]',
+          message:
+            '请使用 text-title / text-body / text-meta / text-caption 语义字号',
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'src/features/chat/assistant-ui/elements/markdown-text.tsx',
+      'src/features/chat/assistant-ui/elements/tool-fallback.aui.tsx',
+      'src/features/chat/assistant-ui/elements/tool-group.aui.tsx',
+      'src/features/chat/assistant-ui/elements/reasoning.tsx',
+      'src/features/chat/assistant-ui/elements/file.tsx',
+      'src/features/chat/assistant-ui/elements/image.tsx',
+      'src/features/chat/assistant-ui/elements/media-player.tsx',
+      'src/features/chat/assistant-ui/elements/surfaces.tsx',
+      'src/features/chat/assistant-ui/elements/context-usage.aui.tsx',
+      'src/features/chat/assistant-ui/elements/virtual-message-list.tsx',
+      'src/features/chat/assistant-ui/elements/follow-up-suggestions.aui.tsx',
+      'src/features/chat/assistant-ui/elements/slash-command.aui.tsx',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'warn',
+        {
+          selector: 'Literal[value=/text-\\[[^\\]]+\\]/]',
+          message:
+            '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
+        },
+        {
+          selector: 'TemplateElement[value.raw=/text-\\[[^\\]]+\\]/]',
+          message:
+            '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
         },
       ],
     },
