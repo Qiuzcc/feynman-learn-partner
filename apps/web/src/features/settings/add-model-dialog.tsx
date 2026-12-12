@@ -241,19 +241,7 @@ export function AddModelDialog({
     >
       <DialogContent className="max-w-[620px]" showCloseButton={!saving}>
         <DialogHeader>
-          <div className="flex items-start justify-between gap-3">
-            <DialogTitle>添加模型</DialogTitle>
-            {mode === 'provider' && provider?.apiKeyUrl && (
-              <a
-                className="text-sm underline"
-                href={provider.apiKeyUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                获取 API Key
-              </a>
-            )}
-          </div>
+          <DialogTitle>添加模型</DialogTitle>
           <DialogDescription>
             保存时自动测试连接，测试通过后才会保存模型。
           </DialogDescription>
@@ -415,10 +403,25 @@ export function AddModelDialog({
             )}
           </div>
         )}
-        <label className="grid gap-1.5 text-sm font-medium">
-          API Key
+        <div className="grid gap-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="add-model-api-key" className="text-sm font-medium">
+              API Key
+            </label>
+            {mode === 'provider' && provider?.apiKeyUrl && (
+              <a
+                className="text-sm underline"
+                href={provider.apiKeyUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                获取 API Key
+              </a>
+            )}
+          </div>
           <div className="relative">
             <input
+              id="add-model-api-key"
               className="h-9 w-full rounded-md border bg-background px-2 pr-10"
               type={showKey ? 'text' : 'password'}
               value={apiKey}
@@ -443,7 +446,7 @@ export function AddModelDialog({
               {showKey ? <EyeOff /> : <Eye />}
             </Button>
           </div>
-        </label>
+        </div>
         {hasStoredKey && apiKey && (
           <p className="text-sm text-muted-foreground">
             轮换密钥会影响此连接下的所有模型。
