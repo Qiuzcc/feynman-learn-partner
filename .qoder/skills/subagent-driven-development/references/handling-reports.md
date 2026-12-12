@@ -1,15 +1,16 @@
-# Handling a Report That Isn't DONE
+# 处理非 DONE 报告
 
-Part of superpowers:subagent-driven-development.
+属于 superpowers:subagent-driven-development。
 
-**DONE_WITH_CONCERNS:** The implementer completed the work but flagged doubts. Read the concerns before proceeding. If the concerns are about correctness or scope, address them before review. If they're observations (e.g., "this file is getting large"), note them and proceed to review.
+**DONE_WITH_CONCERNS：** 实现者完成工作，但标记了疑虑。继续之前阅读这些疑虑。如果涉及正确性或范围，在审查前解决。如果是观察意见（例如“这个文件越来越大了”），记录下来并进入审查。
 
-**NEEDS_CONTEXT:** The implementer needs information that wasn't provided. Provide the missing context and re-dispatch.
+**NEEDS_CONTEXT：** 实现者需要未提供的信息。补充缺失上下文并重新派发。
 
-**BLOCKED:** The implementer cannot complete the task. Assess the blocker:
-1. If it's a context problem, provide more context and re-dispatch with the same model
-2. If the task requires more reasoning, re-dispatch with a more capable model
-3. If the task is too large, break it into smaller pieces
-4. If the plan itself is wrong, rule on the correction, ledger it, and re-dispatch with the ruling carried in the dispatch
+**BLOCKED：** 实现者无法完成任务。评估阻塞：
 
-**Never** ignore an escalation or force the same model to retry without changes. If the implementer said it's stuck, something needs to change.
+1. 如果是上下文问题，提供更多上下文，并使用相同模型重新派发
+2. 如果任务需要更多推理，使用更强模型重新派发
+3. 如果任务太大，拆成较小部分
+4. 如果计划本身错了，对修正做出裁决、记账，并在派发中带上裁决后重新派发
+
+**绝不** 忽略升级，也不要不做任何改变就强迫同一模型重试。如果实现者说自己卡住了，就必须改变某些东西。
