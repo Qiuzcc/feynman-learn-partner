@@ -76,7 +76,7 @@ export function ConversationList({
                   <li key={conversation.id}>
                     <div
                       className={cn(
-                        'group flex items-center gap-2 rounded-md pr-1 pl-2',
+                        'group flex items-center gap-1 rounded-md pr-1 pl-2',
                         isSelected ? 'bg-primary-soft/65' : 'hover:bg-accent',
                       )}
                     >
@@ -92,7 +92,7 @@ export function ConversationList({
                       ) : null}
                       {isEditing ? (
                         <form
-                          className="min-w-0 flex-1 space-y-2 px-2.5 py-1"
+                          className="min-w-0 flex-1 space-y-2 px-1 py-1"
                           onSubmit={event => {
                             event.preventDefault()
                             void submitRename(conversation.id)
@@ -131,7 +131,7 @@ export function ConversationList({
                             aria-label={`打开 ${conversation.title}`}
                             aria-current={isSelected ? 'page' : undefined}
                             className={cn(
-                              'min-w-0 flex-1 truncate rounded-md px-2.5 py-1.5 text-start text-body text-muted-foreground disabled:opacity-50',
+                              'min-w-0 flex-1 truncate rounded-md px-1 py-1.5 text-start text-body text-muted-foreground disabled:opacity-50',
                               isSelected && 'font-medium text-foreground',
                             )}
                             disabled={pending}
