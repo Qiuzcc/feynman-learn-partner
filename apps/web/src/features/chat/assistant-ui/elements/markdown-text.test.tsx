@@ -53,7 +53,11 @@ if (!('getBBox' in SVGElement.prototype)) {
   })
 }
 
-function MarkdownAssistant({ initialMessages }: { initialMessages: UIMessage[] }) {
+function MarkdownAssistant({
+  initialMessages,
+}: {
+  initialMessages: UIMessage[]
+}) {
   const runtime = useChatRuntime({
     id: 'thread-markdown',
     messages: renderableMessages(initialMessages),
@@ -79,9 +83,7 @@ function renderMarkdown(text: string) {
     },
   ]
 
-  return render(
-    <MarkdownAssistant initialMessages={initialMessages} />,
-  )
+  return render(<MarkdownAssistant initialMessages={initialMessages} />)
 }
 
 describe('MarkdownText', () => {

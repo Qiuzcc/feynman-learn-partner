@@ -39,7 +39,9 @@ export type ChatRuntimeRegistry = {
 
 export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
   const [records, setRecords] = useState<ChatRuntimeRecord[]>([])
-  const [activeRuntimeKey, setActiveRuntimeKeyState] = useState<string | null>(null)
+  const [activeRuntimeKey, setActiveRuntimeKeyState] = useState<string | null>(
+    null,
+  )
   const [reservations, setReservations] = useState<Array<[string, string]>>([])
   const recordsRef = useRef<ChatRuntimeRecord[]>([])
   const activeRuntimeKeyRef = useRef<string | null>(null)
@@ -131,9 +133,7 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
       else reservationsRef.current.delete(runtimeKey)
       commit(
         recordsRef.current.map(record =>
-          record.runtimeKey === runtimeKey
-            ? { ...record, isRunning }
-            : record,
+          record.runtimeKey === runtimeKey ? { ...record, isRunning } : record,
         ),
         activeRuntimeKeyRef.current,
       )
@@ -179,27 +179,24 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
     setRecords([])
   }, [])
 
-  const tryReserveRun = useCallback(
-    (runtimeKey: string, threadId: string) => {
-      const alreadyReserved = reservationsRef.current.has(runtimeKey)
-      const alreadyRunning = recordsRef.current.some(
-        record => record.runtimeKey === runtimeKey && record.isRunning,
-      )
-      if (alreadyReserved || alreadyRunning) return true
-      const runningKeys = new Set(
-        recordsRef.current
-          .filter(record => record.isRunning)
-          .map(record => record.runtimeKey),
-      )
-      for (const key of reservationsRef.current.keys()) runningKeys.add(key)
-      if (runningKeys.size >= MAX_CONCURRENT_RUNS) return false
-      reservationsRef.current.set(runtimeKey, threadId)
-      setReservations([...reservationsRef.current])
-      setRecords([...recordsRef.current])
-      return true
-    },
-    [],
-  )
+  const tryReserveRun = useCallback((runtimeKey: string, threadId: string) => {
+    const alreadyReserved = reservationsRef.current.has(runtimeKey)
+    const alreadyRunning = recordsRef.current.some(
+      record => record.runtimeKey === runtimeKey && record.isRunning,
+    )
+    if (alreadyReserved || alreadyRunning) return true
+    const runningKeys = new Set(
+      recordsRef.current
+        .filter(record => record.isRunning)
+        .map(record => record.runtimeKey),
+    )
+    for (const key of reservationsRef.current.keys()) runningKeys.add(key)
+    if (runningKeys.size >= MAX_CONCURRENT_RUNS) return false
+    reservationsRef.current.set(runtimeKey, threadId)
+    setReservations([...reservationsRef.current])
+    setRecords([...recordsRef.current])
+    return true
+  }, [])
 
   const releaseRun = useCallback((runtimeKey: string) => {
     if (!reservationsRef.current.delete(runtimeKey)) return

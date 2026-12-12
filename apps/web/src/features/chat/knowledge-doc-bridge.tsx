@@ -19,9 +19,7 @@ export function KnowledgeDocBridge({ children }: { children: ReactNode }) {
   return (
     <KnowledgeDocProvider
       resourceId={resourceId ?? ''}
-      threadId={
-        loadedThreadId === DRAFT_THREAD_ID ? null : loadedThreadId
-      }
+      threadId={loadedThreadId === DRAFT_THREAD_ID ? null : loadedThreadId}
       onOpenPanel={onOpenPanel}
     >
       <KnowledgeDocPanelRequestContext.Provider value={panelRequest}>

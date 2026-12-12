@@ -7,10 +7,7 @@ import { Assistant } from './assistant'
 import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 
 import { createChatTransport } from './chat-transport'
-import {
-  DRAFT_THREAD_ID,
-  useConversations,
-} from './conversations-provider'
+import { DRAFT_THREAD_ID, useConversations } from './conversations-provider'
 import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
 import { renderableMessages } from './renderable-messages'
 import type { HistoryPage } from './history-paging'
@@ -58,16 +55,15 @@ export function ConversationRuntimeSlot({
       releaseRun(runtimeKey)
       throw error
     }
-  }, [
-    ensureDraftThread,
-    releaseRun,
-    runtimeKey,
-    threadId,
-    tryReserveRun,
-  ])
+  }, [ensureDraftThread, releaseRun, runtimeKey, threadId, tryReserveRun])
 
   const transport = useMemo(
-    () => createChatTransport({ resourceId: resourceId ?? '', threadId, beforeSend }),
+    () =>
+      createChatTransport({
+        resourceId: resourceId ?? '',
+        threadId,
+        beforeSend,
+      }),
     [beforeSend, resourceId, threadId],
   )
   const messages = useMemo(
@@ -100,10 +96,7 @@ export function ConversationRuntimeSlot({
         lastRunning = state.isRunning
         updateRuntimeRunning(runtimeKey, state.isRunning)
       }
-      if (
-        state.isRunning ||
-        (state.messages?.length ?? 0) > initialCount
-      ) {
+      if (state.isRunning || (state.messages?.length ?? 0) > initialCount) {
         markThreadDirty(threadId)
       }
     })

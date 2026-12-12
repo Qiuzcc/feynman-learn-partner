@@ -66,10 +66,7 @@ afterEach(async () => {
 })
 
 describe('settings import CLI', () => {
-  const tsxCli = join(
-    process.cwd(),
-    'node_modules/tsx/dist/cli.mjs',
-  )
+  const tsxCli = join(process.cwd(), 'node_modules/tsx/dist/cli.mjs')
   const cliPath = fileURLToPath(
     new URL('../scripts/import-settings-from-env.ts', import.meta.url),
   )
@@ -101,9 +98,7 @@ describe('settings import CLI', () => {
     try {
       const result = runCli(cliDirectory)
       expect(result.status, result.stderr).toBe(0)
-      expect(result.stdout).toContain(
-        'imported=true, backfilledThreads=0',
-      )
+      expect(result.stdout).toContain('imported=true, backfilledThreads=0')
       const cliClient = createClient({ url: `file:${databasePath}` })
       try {
         await expect(
@@ -294,8 +289,8 @@ describe('runSettingsMigration', () => {
     expect(await repository.isEmpty()).toBe(true)
     const threadIds = ['historical-thread', 'second-historical-thread']
     const metadata = await Promise.all(
-      threadIds.map(async threadId =>
-        (await memory.getThreadById({ threadId }))?.metadata,
+      threadIds.map(
+        async threadId => (await memory.getThreadById({ threadId }))?.metadata,
       ),
     )
     expect(metadata.filter(item => item?.runtimeConfig != null)).toHaveLength(1)
@@ -324,8 +319,8 @@ describe('runSettingsMigration', () => {
     expect((await repository.getSnapshot()).models).toEqual([])
     expect((await repository.getSnapshot()).connections).toEqual([])
     expect(
-      (await memory.getThreadById({ threadId: 'historical-thread' }))
-        ?.metadata?.runtimeConfig,
+      (await memory.getThreadById({ threadId: 'historical-thread' }))?.metadata
+        ?.runtimeConfig,
     ).toBeDefined()
 
     await client.execute('DROP TRIGGER reject_initial_defaults')

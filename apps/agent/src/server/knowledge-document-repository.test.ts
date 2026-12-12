@@ -64,8 +64,16 @@ describe('KnowledgeDocumentRepository', () => {
   })
 
   it('stores all generated fields and does not overwrite an existing run', async () => {
-    const first = await save('run-1', 'First title', '# Original\n\n100% literal')
-    const second = await save('run-1', 'Replacement title', 'Replacement content')
+    const first = await save(
+      'run-1',
+      'First title',
+      '# Original\n\n100% literal',
+    )
+    const second = await save(
+      'run-1',
+      'Replacement title',
+      'Replacement content',
+    )
     const document = await repository.get(RESOURCE_ID, first.documentId)
 
     expect(first.documentId).toBe('run-1')
@@ -102,7 +110,11 @@ describe('KnowledgeDocumentRepository', () => {
     })
     expect(edited!.updatedAt > first.savedAt).toBe(true)
 
-    const retry = await save('run-1', 'Replacement title', 'Replacement content')
+    const retry = await save(
+      'run-1',
+      'Replacement title',
+      'Replacement content',
+    )
 
     expect(retry).toEqual(first)
     expect(await repository.get(RESOURCE_ID, first.documentId)).toMatchObject({
@@ -118,35 +130,55 @@ describe('KnowledgeDocumentRepository', () => {
     ['one code point', '😀', true],
     ['200,000 code points', '😀'.repeat(200_000), true],
     ['200,001 code points', '😀'.repeat(200_001), false],
-  ] as const)('validates generated content at the persistence boundary: %s', async (_name, content, valid) => {
-    if (valid) {
-      const { documentId } = await save('run-boundary', 'Title', content)
-      expect((await repository.get(RESOURCE_ID, documentId))?.content).toBe(content)
-    } else {
-      await expect(save('run-boundary', 'Title', content)).rejects.toThrow(
-        'Content must contain 1-200000 characters',
-      )
-      await repository.init()
-      expect(await client.execute('SELECT * FROM knowledge_documents')).toMatchObject({ rows: [] })
-    }
-  })
+  ] as const)(
+    'validates generated content at the persistence boundary: %s',
+    async (_name, content, valid) => {
+      if (valid) {
+        const { documentId } = await save('run-boundary', 'Title', content)
+        expect((await repository.get(RESOURCE_ID, documentId))?.content).toBe(
+          content,
+        )
+      } else {
+        await expect(save('run-boundary', 'Title', content)).rejects.toThrow(
+          'Content must contain 1-200000 characters',
+        )
+        await repository.init()
+        expect(
+          await client.execute('SELECT * FROM knowledge_documents'),
+        ).toMatchObject({ rows: [] })
+      }
+    },
+  )
 
   it.each([
     ['empty', '', false],
     ['one code point', '😀', true],
     ['200,000 code points', '😀'.repeat(200_000), true],
     ['200,001 code points', '😀'.repeat(200_001), false],
-  ] as const)('applies the same content boundary to updates: %s', async (_name, content, valid) => {
-    const { documentId } = await save('run-update', 'Title', 'original')
-    if (valid) {
-      await expect(repository.update(RESOURCE_ID, documentId, { title: 'Title', content }))
-        .resolves.toMatchObject({ content })
-    } else {
-      await expect(repository.update(RESOURCE_ID, documentId, { title: 'Title', content }))
-        .rejects.toThrow('Content must contain 1-200000 characters')
-      expect(await repository.get(RESOURCE_ID, documentId)).toMatchObject({ content: 'original' })
-    }
-  })
+  ] as const)(
+    'applies the same content boundary to updates: %s',
+    async (_name, content, valid) => {
+      const { documentId } = await save('run-update', 'Title', 'original')
+      if (valid) {
+        await expect(
+          repository.update(RESOURCE_ID, documentId, {
+            title: 'Title',
+            content,
+          }),
+        ).resolves.toMatchObject({ content })
+      } else {
+        await expect(
+          repository.update(RESOURCE_ID, documentId, {
+            title: 'Title',
+            content,
+          }),
+        ).rejects.toThrow('Content must contain 1-200000 characters')
+        expect(await repository.get(RESOURCE_ID, documentId)).toMatchObject({
+          content: 'original',
+        })
+      }
+    },
+  )
 
   it('lists mixed favorite/non-favorite documents in recent order for both tabs and sorts', async () => {
     const favoriteOld = await save('favorite-old', 'Favorite old', 'body')
@@ -160,13 +192,26 @@ describe('KnowledgeDocumentRepository', () => {
     await repository.visit(RESOURCE_ID, plain.documentId)
 
     for (const [tab, recent, created] of [
-      ['recent', [plain.documentId, favoriteNew.documentId, favoriteOld.documentId],
-        [favoriteNew.documentId, plain.documentId, favoriteOld.documentId]],
-      ['favorites', [favoriteNew.documentId, favoriteOld.documentId],
-        [favoriteNew.documentId, favoriteOld.documentId]],
+      [
+        'recent',
+        [plain.documentId, favoriteNew.documentId, favoriteOld.documentId],
+        [favoriteNew.documentId, plain.documentId, favoriteOld.documentId],
+      ],
+      [
+        'favorites',
+        [favoriteNew.documentId, favoriteOld.documentId],
+        [favoriteNew.documentId, favoriteOld.documentId],
+      ],
     ] as const) {
-      for (const [sort, expected] of [['recent', recent], ['created', created]] as const) {
-        const documents = await repository.list(RESOURCE_ID, { tab, sort, query: '' })
+      for (const [sort, expected] of [
+        ['recent', recent],
+        ['created', created],
+      ] as const) {
+        const documents = await repository.list(RESOURCE_ID, {
+          tab,
+          sort,
+          query: '',
+        })
         expect(documents.map(document => document.id)).toEqual(expected)
         expect(documents.map(document => document.favorite)).toEqual(
           expected.map(id => id !== plain.documentId),
@@ -240,21 +285,24 @@ describe('KnowledgeDocumentRepository', () => {
     ['under_score', ['run-underscore']],
     ["owner's", ['run-quote']],
     ['Needle', ['run-content', 'run-title']],
-  ])('searches titles and content literally for %s', async (query, expected) => {
-    await save('run-percent', 'Percent', 'A 100% match')
-    await save('run-underscore', 'Misc', 'under_score')
-    await save('run-quote', "Owner's doc", 'quotes')
-    await save('run-title', 'Needle title', 'body')
-    await save('run-content', 'Body title', 'needle in body')
-    await save('run-other', 'Other', 'nothing relevant')
+  ])(
+    'searches titles and content literally for %s',
+    async (query, expected) => {
+      await save('run-percent', 'Percent', 'A 100% match')
+      await save('run-underscore', 'Misc', 'under_score')
+      await save('run-quote', "Owner's doc", 'quotes')
+      await save('run-title', 'Needle title', 'body')
+      await save('run-content', 'Body title', 'needle in body')
+      await save('run-other', 'Other', 'nothing relevant')
 
-    const documents = await repository.list(RESOURCE_ID, {
-      tab: 'recent',
-      query,
-      sort: 'created',
-    })
-    expect(documents.map(document => document.id).sort()).toEqual(expected)
-  })
+      const documents = await repository.list(RESOURCE_ID, {
+        tab: 'recent',
+        query,
+        sort: 'created',
+      })
+      expect(documents.map(document => document.id).sort()).toEqual(expected)
+    },
+  )
 
   it('returns null or false for another resource on every single-document operation', async () => {
     const { documentId } = await save('run-1', 'Title', 'Content')
@@ -263,7 +311,10 @@ describe('KnowledgeDocumentRepository', () => {
     await expect(repository.get(other, documentId)).resolves.toBeNull()
     await expect(repository.visit(other, documentId)).resolves.toBeNull()
     await expect(
-      repository.update(other, documentId, { title: 'Changed', content: 'Changed' }),
+      repository.update(other, documentId, {
+        title: 'Changed',
+        content: 'Changed',
+      }),
     ).resolves.toBeNull()
     await expect(
       repository.setFavorite(other, documentId, true),
@@ -295,12 +346,14 @@ describe('KnowledgeDocumentRepository', () => {
       lastAccessedAt: visited?.lastAccessedAt,
     })
     expect(updated!.updatedAt > visited!.updatedAt).toBe(true)
-    expect(
-      (await repository.get(RESOURCE_ID, documentId))?.content,
-    ).toBe('Updated content')
+    expect((await repository.get(RESOURCE_ID, documentId))?.content).toBe(
+      'Updated content',
+    )
 
     await expect(repository.delete(RESOURCE_ID, documentId)).resolves.toBe(true)
     await expect(repository.get(RESOURCE_ID, documentId)).resolves.toBeNull()
-    await expect(repository.delete(RESOURCE_ID, documentId)).resolves.toBe(false)
+    await expect(repository.delete(RESOURCE_ID, documentId)).resolves.toBe(
+      false,
+    )
   })
 })

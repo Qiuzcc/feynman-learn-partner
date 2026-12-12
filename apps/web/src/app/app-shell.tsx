@@ -90,7 +90,9 @@ export function AppShell() {
           className="h-full"
         >
           <AppSidebar
-            primaryAction={<NewConversationButton pending={pending} onNew={create} />}
+            primaryAction={
+              <NewConversationButton pending={pending} onNew={create} />
+            }
           >
             <ConversationList
               conversations={conversations}
