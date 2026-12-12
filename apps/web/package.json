@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:desktop": "DESKTOP_BUILD=1 vite",
     "build": "vite build",
     "build:desktop": "DESKTOP_BUILD=1 vite build",
     "start": "vite preview",
