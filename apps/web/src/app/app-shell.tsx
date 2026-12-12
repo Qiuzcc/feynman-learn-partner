@@ -106,7 +106,7 @@ export function AppShell() {
           </AppSidebar>
         </Panel>
 
-        <WorkspaceSeparator />
+        <WorkspaceSeparator className="bg-sidebar" />
 
         <Panel id={CONTENT_PANEL_ID} minSize={360} className="h-full">
           <WorkspaceLayoutProvider

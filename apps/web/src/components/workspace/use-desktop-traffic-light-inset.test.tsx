@@ -1,7 +1,10 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useDesktopTrafficLightInset } from './use-desktop-traffic-light-inset'
+import {
+  useDesktopTrafficLightInset,
+  useDesktopWindowed,
+} from './use-desktop-traffic-light-inset'
 
 const config = vi.hoisted(() => ({ IS_DESKTOP: true }))
 
@@ -32,6 +35,39 @@ beforeEach(() => {
 
 afterEach(() => {
   setViewport(originalInnerWidth, originalScreenWidth)
+})
+
+describe('useDesktopWindowed', () => {
+  it('returns false outside desktop builds', () => {
+    config.IS_DESKTOP = false
+
+    const { result } = renderHook(() => useDesktopWindowed())
+
+    expect(result.current).toBe(false)
+  })
+
+  it('returns true in a half-screen desktop window', () => {
+    const { result } = renderHook(() => useDesktopWindowed())
+
+    expect(result.current).toBe(true)
+  })
+
+  it('returns false in fullscreen and updates after resize', () => {
+    const { result } = renderHook(() => useDesktopWindowed())
+    expect(result.current).toBe(true)
+
+    act(() => {
+      setViewport(1200, 1200)
+      window.dispatchEvent(new Event('resize'))
+    })
+    expect(result.current).toBe(false)
+
+    act(() => {
+      setViewport(600, 1200)
+      window.dispatchEvent(new Event('resize'))
+    })
+    expect(result.current).toBe(true)
+  })
 })
 
 describe('useDesktopTrafficLightInset', () => {

@@ -15,14 +15,18 @@ function getServerSnapshot() {
   return false
 }
 
-export function useDesktopTrafficLightInset(
-  sidebarCollapsed: boolean,
-): boolean {
+export function useDesktopWindowed(): boolean {
   const isWindowed = useSyncExternalStore(
     subscribe,
     getSnapshot,
     getServerSnapshot,
   )
 
-  return IS_DESKTOP && sidebarCollapsed && isWindowed
+  return IS_DESKTOP && isWindowed
+}
+
+export function useDesktopTrafficLightInset(
+  sidebarCollapsed: boolean,
+): boolean {
+  return useDesktopWindowed() && sidebarCollapsed
 }

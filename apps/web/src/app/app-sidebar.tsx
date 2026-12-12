@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router'
 
 import { ThemeSwitch } from '@/components/theme/theme-switch'
 import { Button } from '@/components/ui/button'
-import { IS_DESKTOP } from '@/lib/config'
+import { useDesktopWindowed } from '@/components/workspace/use-desktop-traffic-light-inset'
 import { cn } from '@/lib/utils'
 
 type AppSidebarProps = {
@@ -15,6 +15,7 @@ type AppSidebarProps = {
 export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const isDesktopWindowed = useDesktopWindowed()
 
   return (
     <aside className="bg-sidebar flex h-full min-w-0 flex-col">
@@ -23,8 +24,8 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
         <div
           className={cn(
             'flex items-center [-webkit-app-region:drag]',
-            // 桌面端无标题栏，红绿灯悬在窗口左上角，这一行给它们让位。
-            IS_DESKTOP ? 'h-12 pl-4' : 'h-9',
+            // 桌面窗口化时红绿灯悬在左上角，需要额外垂直和水平留白。
+            isDesktopWindowed ? 'h-14 pl-4' : 'h-8',
           )}
         />
         <div className="flex items-center gap-2.5 px-3.5 pb-3">
