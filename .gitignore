@@ -7,6 +7,7 @@ dist/
 coverage/
 apps/web/out/
 apps/desktop/resources/
+apps/desktop/.devtools/
 apps/desktop/release/
 .env
 .env.*

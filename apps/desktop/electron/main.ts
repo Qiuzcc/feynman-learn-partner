@@ -1,5 +1,14 @@
-import { app, BrowserWindow, dialog, Menu, protocol, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  Menu,
+  protocol,
+  session,
+  shell,
+} from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -158,6 +167,15 @@ function createWindow(allowedOrigins: string[]): void {
 async function start(): Promise<void> {
   await registerAppScheme()
   await app.whenReady()
+
+  if (isDev) {
+    const extensionPath = join(app.getAppPath(), '.devtools', 'react-devtools')
+    if (existsSync(extensionPath)) {
+      await session.defaultSession.extensions.loadExtension(extensionPath)
+    } else {
+      console.warn(`React DevTools extension not found: ${extensionPath}`)
+    }
+  }
 
   let allowedOrigins: string[]
 
