@@ -20,6 +20,19 @@ describe('ContextBreakdown', () => {
 
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0')
   })
+
+  it('shows usage and remaining tokens', () => {
+    render(<ContextBreakdown used={3_420} limit={6_000} />)
+
+    expect(screen.getByText('3.4K / 6K')).toBeInTheDocument()
+    expect(screen.getByText('剩余 2.6K')).toBeInTheDocument()
+  })
+
+  it('hides the remaining line when the limit is unknown', () => {
+    render(<ContextBreakdown used={10} limit={0} />)
+
+    expect(screen.queryByText(/剩余/)).not.toBeInTheDocument()
+  })
 })
 
 describe('formatTokenCount', () => {

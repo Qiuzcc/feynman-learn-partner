@@ -62,6 +62,7 @@ describe('ContextUsageIndicator', () => {
 
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0')
     expect(screen.getByRole('button', { name: '整理上下文' })).toBeDisabled()
+    expect(screen.queryByText('暂无可压缩内容')).not.toBeInTheDocument()
     expect(mocks.getContextUsage).not.toHaveBeenCalled()
   })
 
@@ -128,6 +129,33 @@ describe('ContextUsageIndicator', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'observer failed',
     )
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '57')
+  })
+
+  it('stays compact when compaction has nothing to do', async () => {
+    mocks.compactContext.mockResolvedValue({
+      usage: {
+        enabled: true,
+        messageTokens: 3_420,
+        messageThreshold: 6_000,
+        observationTokens: 0,
+        observationThreshold: 40_000,
+        isCompacting: false,
+        canCompact: true,
+        lastObservedAt: null,
+        generationCount: 1,
+      },
+      observed: false,
+      reflected: false,
+    })
+    renderIndicator(6_000)
+    const user = await openPanel()
+
+    await user.click(screen.getByRole('button', { name: '整理上下文' }))
+
+    expect(screen.queryByText('暂无可压缩内容')).not.toBeInTheDocument()
+    expect(screen.queryByText('已整理')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '整理上下文' })).toBeDisabled()
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '57')
   })
 })
