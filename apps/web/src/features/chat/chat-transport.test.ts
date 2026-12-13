@@ -32,12 +32,14 @@ async function send(
   threadId: string,
   fetchImpl: typeof fetch,
   beforeSend?: () => Promise<string>,
+  onUserMessage?: (threadId: string, message: UIMessage) => void,
 ) {
   const transport = createChatTransport({
     resourceId,
     threadId,
     fetchImpl,
     beforeSend,
+    onUserMessage,
   })
   await transport.sendMessages({
     chatId: threadId,
@@ -59,10 +61,12 @@ describe('chat transport', () => {
       .fn<typeof fetch>()
       .mockResolvedValue(emptyStreamResponse())
     const beforeSend = vi.fn(async () => 'thread-created')
+    const onUserMessage = vi.fn()
 
-    await send('resource-a', 'new', fetchImpl, beforeSend)
+    await send('resource-a', 'new', fetchImpl, beforeSend, onUserMessage)
 
     expect(beforeSend).toHaveBeenCalledTimes(1)
+    expect(onUserMessage).toHaveBeenCalledWith('thread-created', messages[1])
     expect(fetchImpl).toHaveBeenCalledTimes(1)
     expect(
       JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)).memory,
@@ -117,6 +121,17 @@ describe('chat transport', () => {
       messages: [messages[1]],
       memory: { resource: 'resource-a', thread: 'thread-a' },
     })
+  })
+
+  it('passes the current thread and newest user message to the preview callback', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(emptyStreamResponse())
+    const onUserMessage = vi.fn()
+
+    await send('resource-a', 'thread-a', fetchImpl, undefined, onUserMessage)
+
+    expect(onUserMessage).toHaveBeenCalledWith('thread-a', messages[1])
   })
 
   it('uses the memory IDs of the currently selected conversation', async () => {

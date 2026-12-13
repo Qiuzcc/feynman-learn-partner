@@ -44,17 +44,27 @@ function thread(config: unknown = runtimeConfig) {
   return {
     id: 'thread-1',
     resourceId: 'resource-1',
+    title: 'Existing title',
     metadata: config === undefined ? {} : { runtimeConfig: config },
   }
 }
 
 function setup(config: unknown = runtimeConfig) {
-  const getThreadById = vi.fn().mockResolvedValue(thread(config))
-  const memory = { getThreadById } as unknown as ConversationMemory
+  const initial = thread(config)
+  const getThreadById = vi.fn().mockResolvedValue(initial)
+  const updateThread = vi.fn(async input => ({
+    ...initial,
+    ...input,
+    metadata: { ...initial.metadata, ...input.metadata },
+  }))
+  const memory = {
+    getThreadById,
+    updateThread,
+  } as unknown as ConversationMemory
   const getConnectionApiKey = vi.fn().mockResolvedValue('current-secret-key')
   const settings = { getConnectionApiKey } as unknown as SettingsService
   const route = createChatRoute(async () => memory, settings)
-  return { route, getThreadById, getConnectionApiKey }
+  return { route, getThreadById, updateThread, getConnectionApiKey }
 }
 
 async function request(
@@ -175,12 +185,14 @@ describe('chat route runtime settings', () => {
   })
 
   it('returns 409 when the current connection API key is missing', async () => {
-    const { route, getConnectionApiKey } = setup()
+    const { route, getThreadById, updateThread, getConnectionApiKey } = setup()
+    getThreadById.mockResolvedValue({ ...thread(), title: '' })
     getConnectionApiKey.mockResolvedValue(null)
 
     const response = await request(route)
 
     expect(response.status).toBe(409)
+    expect(updateThread).not.toHaveBeenCalled()
     expect(handleChatStream).not.toHaveBeenCalled()
   })
 
@@ -189,6 +201,7 @@ describe('chat route runtime settings', () => {
     getThreadById.mockResolvedValue({
       id: 'thread-1',
       resourceId: 'resource-1',
+      title: 'Existing title',
       metadata: {},
     })
 

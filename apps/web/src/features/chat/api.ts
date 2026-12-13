@@ -121,23 +121,6 @@ export async function renameConversation(
   return result.conversation
 }
 
-export async function ensureAutoTitle(
-  resourceId: string,
-  threadId: string,
-  firstUserText: string,
-  fetchImpl?: typeof fetch,
-): Promise<ConversationDTO> {
-  const result = await request<{ conversation: ConversationDTO }>(
-    `/conversations/${encodeURIComponent(threadId)}/title`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ resourceId, firstUserText }),
-    },
-    fetchImpl,
-  )
-  return result.conversation
-}
-
 export async function deleteConversation(
   resourceId: string,
   threadId: string,

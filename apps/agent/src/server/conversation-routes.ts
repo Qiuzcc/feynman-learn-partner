@@ -21,10 +21,6 @@ const renameBodySchema = z.object({
   resourceId: resourceIdSchema,
   title: z.string(),
 })
-const titleBodySchema = z.object({
-  resourceId: resourceIdSchema,
-  firstUserText: z.string(),
-})
 const messagesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),
   before: z
@@ -148,19 +144,6 @@ export function createConversationRoutes(
             body.resourceId,
             pathThreadId(c),
             body.title,
-          ),
-        })
-      }),
-    }),
-    registerApiRoute('/conversations/:threadId/title', {
-      method: 'POST',
-      handler: handle(getMemory, getSettings, async (service, c) => {
-        const body = parseWith(titleBodySchema, await parseJson(c))
-        return c.json({
-          conversation: await service.ensureAutoTitle(
-            body.resourceId,
-            pathThreadId(c),
-            body.firstUserText,
           ),
         })
       }),

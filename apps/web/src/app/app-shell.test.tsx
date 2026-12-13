@@ -17,7 +17,6 @@ const apiMocks = vi.hoisted(() => ({
   getConversation: vi.fn(),
   getConversationMessages: vi.fn(),
   renameConversation: vi.fn(),
-  ensureAutoTitle: vi.fn(),
   deleteConversation: vi.fn(),
   getContextUsage: vi.fn(),
 }))
@@ -126,6 +125,7 @@ const conversationA: ConversationDTO = {
   id: 'thread-a',
   resourceId: 'resource-a',
   title: 'Conversation A',
+  titleKind: 'generated',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
@@ -206,7 +206,8 @@ function FakeAssistant(props: AssistantProps) {
   const {
     records,
     ensureDraftThread,
-    autoTitle,
+    previewTitle,
+    applyGeneratedTitle,
     attachRuntime,
     markThreadDirty,
   } = useConversations()
@@ -275,12 +276,19 @@ function FakeAssistant(props: AssistantProps) {
       <button
         type="button"
         onClick={() =>
-          void autoTitle(props.threadId, [
+          previewTitle(
+            props.threadId,
             message('user-message', 'First question'),
-          ])
+          )
         }
       >
-        Finish response
+        Preview title
+      </button>
+      <button
+        type="button"
+        onClick={() => applyGeneratedTitle(props.threadId, 'Generated title')}
+      >
+        Generated title
       </button>
     </section>
   )
@@ -318,7 +326,6 @@ beforeEach(() => {
     nextCursor: null,
   })
   apiMocks.renameConversation.mockResolvedValue(conversationA)
-  apiMocks.ensureAutoTitle.mockResolvedValue(conversationA)
   apiMocks.deleteConversation.mockResolvedValue(undefined)
   apiMocks.getContextUsage.mockReset().mockResolvedValue({
     enabled: false,
@@ -396,6 +403,11 @@ describe('AppShell', () => {
   it('creates the formal conversation on the first draft send', async () => {
     const user = userEvent.setup()
     const view = await renderShell()
+    apiMocks.createConversation.mockResolvedValue({
+      ...conversationB,
+      title: '新会话',
+      titleKind: 'none',
+    })
     await waitForThread('new')
 
     await user.click(screen.getByRole('button', { name: 'Send first message' }))
@@ -410,14 +422,19 @@ describe('AppShell', () => {
     expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
     expect(view.router.state.location.pathname).toBe('/chat/thread-b')
 
-    await user.click(screen.getByRole('button', { name: 'Finish response' }))
+    await user.click(screen.getByRole('button', { name: 'Preview title' }))
     await waitFor(() =>
-      expect(apiMocks.ensureAutoTitle).toHaveBeenCalledWith(
-        expect.any(String),
-        'thread-b',
-        'First question',
-      ),
+      expect(
+        screen.getByRole('button', { name: '打开 First question' }),
+      ).toBeInTheDocument(),
     )
+    await user.click(screen.getByRole('button', { name: 'Generated title' }))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: '打开 Generated title' }),
+      ).toBeInTheDocument(),
+    )
+    expect(apiMocks.getConversation).not.toHaveBeenCalled()
   })
 
   it('remounts the assistant when switching away from a promoted draft', async () => {
@@ -506,7 +523,7 @@ describe('AppShell', () => {
     )
   })
 
-  it('keeps a late completion from the previous thread out of the selected thread', async () => {
+  it('keeps a streamed title attached to its original thread after switching', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
     apiMocks.getConversationMessages.mockImplementation(
@@ -516,35 +533,23 @@ describe('AppShell', () => {
         nextCursor: null,
       }),
     )
-    let resolveTitle!: (value: ConversationDTO) => void
-    apiMocks.ensureAutoTitle.mockReturnValue(
-      new Promise<ConversationDTO>(resolve => {
-        resolveTitle = resolve
-      }),
-    )
 
     await renderShell()
     await waitForThread('thread-a')
-    await user.click(screen.getByRole('button', { name: 'Finish response' }))
+    await user.click(screen.getByRole('button', { name: 'Generated title' }))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: '打开 Generated title' }),
+      ).toBeInTheDocument(),
+    )
     await user.click(
       screen.getByRole('button', { name: '打开 Conversation B' }),
     )
     await waitForThread('thread-b')
 
-    await act(async () => {
-      resolveTitle({ ...conversationA, title: 'Late title' })
-    })
-
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: '打开 Late title' }),
-      ).toBeInTheDocument(),
-    )
-    expect(apiMocks.ensureAutoTitle).toHaveBeenCalledWith(
-      expect.any(String),
-      'thread-a',
-      'First question',
-    )
+    expect(
+      screen.getByRole('button', { name: '打开 Generated title' }),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: '打开 Conversation B' }),
     ).toBeInTheDocument()
@@ -555,6 +560,7 @@ describe('AppShell', () => {
     expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
       'thread-b',
     )
+    expect(apiMocks.getConversation).not.toHaveBeenCalled()
   })
 
   it('stops generation before deleting and selects the next conversation', async () => {
@@ -647,38 +653,29 @@ describe('AppShell', () => {
     )
   })
 
-  it('requests an automatic title only after the first completed exchange', async () => {
+  it('applies a streamed generated title without fetching the conversation', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])
-    apiMocks.ensureAutoTitle.mockResolvedValue({
-      ...conversationA,
-      title: 'First question',
-    })
 
     await renderShell()
     await waitForThread('thread-a')
-    await user.click(screen.getByRole('button', { name: 'Finish response' }))
+    await user.click(screen.getByRole('button', { name: 'Generated title' }))
+
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: '打开 First question' }),
+        screen.getByRole('button', { name: '打开 Generated title' }),
       ).toBeInTheDocument(),
     )
-    await user.click(screen.getByRole('button', { name: 'Finish response' }))
-
-    expect(apiMocks.ensureAutoTitle).toHaveBeenCalledTimes(1)
-    expect(apiMocks.ensureAutoTitle).toHaveBeenCalledWith(
-      expect.any(String),
-      'thread-a',
-      'First question',
-    )
+    expect(apiMocks.getConversation).not.toHaveBeenCalled()
   })
 
-  it('does not auto-title a manually renamed conversation in the current session', async () => {
+  it('allows a streamed generated title to overwrite a manual rename', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])
     apiMocks.renameConversation.mockResolvedValue({
       ...conversationA,
       title: 'Manual title',
+      titleKind: 'manual',
     })
 
     await renderShell()
@@ -693,9 +690,14 @@ describe('AppShell', () => {
     )
     await user.click(screen.getByRole('button', { name: '保存标题' }))
     await screen.findByRole('button', { name: '打开 Manual title' })
-    await user.click(screen.getByRole('button', { name: 'Finish response' }))
+    await user.click(screen.getByRole('button', { name: 'Generated title' }))
 
-    expect(apiMocks.ensureAutoTitle).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: '打开 Generated title' }),
+      ).toBeInTheDocument(),
+    )
+    expect(apiMocks.getConversation).not.toHaveBeenCalled()
   })
 
   it('keeps the current conversation usable when a transition fails', async () => {

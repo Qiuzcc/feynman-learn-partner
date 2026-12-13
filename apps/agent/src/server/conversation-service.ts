@@ -5,12 +5,12 @@ import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import type {
   ConversationDTO,
   ConversationMessagesPage,
+  ConversationTitleKind,
 } from '@mastra-demo/contracts'
 import type { ConversationRuntimeConfig } from './settings-types'
 
 const NEW_CONVERSATION_TITLE = '新会话'
 const MAX_TITLE_CHARACTERS = 80
-const AUTO_TITLE_CHARACTERS = 30
 
 export type ConversationMemory = {
   listThreads(args: {
@@ -76,10 +76,30 @@ export class ConversationValidationError extends Error {
 }
 
 function toDTO(thread: StorageThreadType): ConversationDTO {
+  const fallbackTitle =
+    typeof thread.metadata?.fallbackTitle === 'string'
+      ? thread.metadata.fallbackTitle
+      : ''
+  const titleKind: ConversationTitleKind =
+    thread.metadata?.titleSource === 'manual'
+      ? 'manual'
+      : thread.title
+        ? 'generated'
+        : fallbackTitle
+          ? 'preview'
+          : 'none'
+  const title =
+    titleKind === 'manual' || titleKind === 'generated'
+      ? (thread.title ?? NEW_CONVERSATION_TITLE)
+      : titleKind === 'preview'
+        ? fallbackTitle
+        : NEW_CONVERSATION_TITLE
+
   return {
     id: thread.id,
     resourceId: thread.resourceId,
-    title: thread.title ?? NEW_CONVERSATION_TITLE,
+    title,
+    titleKind,
     createdAt: new Date(thread.createdAt).toISOString(),
     updatedAt: new Date(thread.updatedAt).toISOString(),
   }
@@ -113,7 +133,6 @@ export class ConversationService {
     const created = await this.memory.createThread({
       threadId: crypto.randomUUID(),
       resourceId,
-      title: NEW_CONVERSATION_TITLE,
       metadata: { titleSource: 'auto', runtimeConfig },
     })
     return toDTO(created)
@@ -170,31 +189,12 @@ export class ConversationService {
     const updated = await this.memory.updateThread({
       id: thread.id,
       title: normalized,
-      metadata: { ...thread.metadata, titleSource: 'manual' },
-    })
-    return toDTO(updated)
-  }
-
-  async ensureAutoTitle(
-    resourceId: string,
-    threadId: string,
-    firstUserText: string,
-  ): Promise<ConversationDTO> {
-    const thread = await this.ownedThread(resourceId, threadId)
-    const text = firstUserText.trim()
-
-    if (
-      text.length === 0 ||
-      thread.metadata?.titleSource === 'manual' ||
-      thread.title !== NEW_CONVERSATION_TITLE
-    ) {
-      return toDTO(thread)
-    }
-
-    const updated = await this.memory.updateThread({
-      id: thread.id,
-      title: Array.from(text).slice(0, AUTO_TITLE_CHARACTERS).join(''),
-      metadata: { ...thread.metadata, titleSource: 'auto' },
+      metadata: {
+        ...thread.metadata,
+        titleSource: 'manual',
+        titlePinned: true,
+        fallbackTitle: undefined,
+      },
     })
     return toDTO(updated)
   }

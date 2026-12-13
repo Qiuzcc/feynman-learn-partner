@@ -3,7 +3,7 @@ import {
   type ThreadSuggestion,
 } from '@assistant-ui/react'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Assistant } from './assistant'
@@ -34,7 +34,8 @@ export function ConversationRuntimeSlot({
     resourceId,
     canStartRun,
     ensureDraftThread,
-    autoTitle,
+    previewTitle,
+    applyGeneratedTitle,
     markThreadDirty,
     attachRuntime,
     updateRuntimeRunning,
@@ -44,6 +45,7 @@ export function ConversationRuntimeSlot({
     releaseRun,
   } = useConversations()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
+  const resolvedThreadIdRef = useRef(threadId)
   const [suggestions, setSuggestions] = useState<readonly ThreadSuggestion[]>(
     [],
   )
@@ -58,6 +60,7 @@ export function ConversationRuntimeSlot({
     try {
       if (threadId !== DRAFT_THREAD_ID) return threadId
       const id = await ensureDraftThread(runtimeKey)
+      resolvedThreadIdRef.current = id
       setResolvedThreadId(id)
       return id
     } catch (error) {
@@ -72,8 +75,9 @@ export function ConversationRuntimeSlot({
         resourceId: resourceId ?? '',
         threadId,
         beforeSend,
+        onUserMessage: previewTitle,
       }),
-    [beforeSend, resourceId, threadId],
+    [beforeSend, previewTitle, resourceId, threadId],
   )
   const messages = useMemo(
     () => renderableMessages(initialMessages),
@@ -100,10 +104,20 @@ export function ConversationRuntimeSlot({
     messages,
     transport,
     suggestions: hasMessages ? [] : suggestions,
-    onFinish: options => {
-      releaseRun(runtimeKey)
-      void autoTitle(resolvedThreadId, options.messages)
+    onData: part => {
+      if (part.type !== 'data-thread-title') return
+      const data = part.data
+      if (!data || typeof data !== 'object') return
+      const { threadId, title } = data as Record<string, unknown>
+      if (
+        typeof threadId === 'string' &&
+        threadId === resolvedThreadIdRef.current &&
+        typeof title === 'string'
+      ) {
+        applyGeneratedTitle(threadId, title)
+      }
     },
+    onFinish: () => releaseRun(runtimeKey),
     onError: () => releaseRun(runtimeKey),
   })
 

@@ -63,12 +63,14 @@ vi.mock('./assistant', () => ({
 
 type RuntimeOptions = {
   suggestions?: readonly ThreadSuggestion[]
+  onData: (part: { type: string; data?: unknown }) => void
   onFinish: (options: { messages: UIMessage[] }) => void
   onError: () => void
 }
 
 type TransportOptions = {
   beforeSend?: () => Promise<string>
+  onUserMessage?: (threadId: string, message: UIMessage) => void
 }
 
 let state = { isRunning: false, messages: [] as UIMessage[] }
@@ -110,7 +112,8 @@ function contextValue(
     detachAll: vi.fn(),
     tryReserveRun: vi.fn(() => true),
     releaseRun: vi.fn(),
-    autoTitle: vi.fn(async () => {}),
+    previewTitle: vi.fn(),
+    applyGeneratedTitle: vi.fn(),
     ...overrides,
   }
 }
@@ -333,7 +336,80 @@ describe('ConversationRuntimeSlot', () => {
     expect(value.detachRuntime).toHaveBeenCalledWith('draft:1')
   })
 
-  it('auto-titles the resolved thread after a draft finishes', async () => {
+  it('passes user messages to the title preview callback', async () => {
+    const value = contextValue()
+    renderSlot(value)
+    const transport = mocks.createChatTransport.mock
+      .calls[0]?.[0] as TransportOptions
+    const userMessage: UIMessage = {
+      id: 'message-a',
+      role: 'user',
+      parts: [{ type: 'text', text: 'First question' }],
+    }
+
+    await act(async () => {
+      await transport.beforeSend?.()
+    })
+    transport.onUserMessage?.('thread-a', userMessage)
+
+    expect(value.ensureDraftThread).toHaveBeenCalledTimes(1)
+    expect(value.previewTitle).toHaveBeenCalledWith('thread-a', userMessage)
+  })
+
+  it('applies valid streamed thread titles and ignores invalid data parts', async () => {
+    const value = contextValue()
+    renderSlot(value)
+    const transport = mocks.createChatTransport.mock
+      .calls[0]?.[0] as TransportOptions
+    await act(async () => {
+      await transport.beforeSend?.()
+    })
+    const options = mocks.useChatRuntime.mock.calls.at(
+      -1,
+    )?.[0] as RuntimeOptions
+
+    act(() => {
+      options.onData({
+        type: 'data-thread-title',
+        data: { threadId: 'thread-a', title: 'Generated title' },
+      })
+      options.onData({
+        type: 'data-thread-title',
+        data: { threadId: 'thread-a', title: 42 },
+      })
+      options.onData({ type: 'data-other', data: { title: 'Ignored' } })
+    })
+
+    expect(value.applyGeneratedTitle).toHaveBeenCalledTimes(1)
+    expect(value.applyGeneratedTitle).toHaveBeenCalledWith(
+      'thread-a',
+      'Generated title',
+    )
+  })
+
+  it('ignores streamed titles for another thread', async () => {
+    const value = contextValue()
+    renderSlot(value)
+    const transport = mocks.createChatTransport.mock
+      .calls[0]?.[0] as TransportOptions
+    await act(async () => {
+      await transport.beforeSend?.()
+    })
+    const options = mocks.useChatRuntime.mock.calls.at(
+      -1,
+    )?.[0] as RuntimeOptions
+
+    act(() => {
+      options.onData({
+        type: 'data-thread-title',
+        data: { threadId: 'thread-b', title: 'Other title' },
+      })
+    })
+
+    expect(value.applyGeneratedTitle).not.toHaveBeenCalled()
+  })
+
+  it('only releases the run reservation when a draft finishes', async () => {
     const value = contextValue()
     renderSlot(value)
     const transport = mocks.createChatTransport.mock
@@ -347,8 +423,9 @@ describe('ConversationRuntimeSlot', () => {
     )?.[0] as RuntimeOptions
     latestOptions.onFinish({ messages: [] })
 
-    expect(value.ensureDraftThread).toHaveBeenCalledTimes(1)
-    expect(value.autoTitle).toHaveBeenCalledWith('thread-a', [])
+    expect(value.releaseRun).toHaveBeenCalledWith('draft:1')
+    expect(value.applyGeneratedTitle).not.toHaveBeenCalled()
+    expect(value.previewTitle).not.toHaveBeenCalled()
   })
 
   it('releases the run reservation on error', () => {

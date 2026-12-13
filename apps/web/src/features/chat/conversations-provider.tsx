@@ -16,11 +16,11 @@ import type {
   ConversationDTO,
   ConversationMessagesPage,
 } from '@mastra-demo/contracts'
+import { getConversationTitlePreview } from '@mastra-demo/contracts'
 import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
   createConversation,
   deleteConversation,
-  ensureAutoTitle,
   getConversationMessages,
   listConversations,
   renameConversation,
@@ -52,7 +52,8 @@ export type ConversationsContextValue = ChatRuntimeRegistry & {
   rename: (threadId: string, title: string) => Promise<boolean>
   remove: (threadId: string) => void
   markThreadDirty: (threadId: string) => void
-  autoTitle: (threadId: string, messages: UIMessage[]) => Promise<void>
+  previewTitle: (threadId: string, message: UIMessage) => void
+  applyGeneratedTitle: (threadId: string, title: string) => void
 }
 
 export const ConversationsContext =
@@ -89,17 +90,14 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function firstUserText(messages: UIMessage[]): string | null {
-  for (const message of messages) {
-    if (message.role !== 'user') continue
-    const text = message.parts
-      .filter(part => part.type === 'text')
-      .map(part => part.text)
-      .join('')
-      .trim()
-    if (text) return text
-  }
-  return null
+function firstUserText(message: UIMessage): string | null {
+  if (message.role !== 'user') return null
+  const text = message.parts
+    .filter(part => part.type === 'text')
+    .map(part => part.text)
+    .join('')
+    .trim()
+  return text || null
 }
 
 export function ConversationsProvider({
@@ -144,8 +142,7 @@ export function ConversationsProvider({
   const dirtyThreadIdsRef = useRef(new Set<string>())
   const pendingRef = useRef(false)
   const initialLoadRef = useRef<Promise<void> | null>(null)
-  const titleRequestedRef = useRef(new Set<string>())
-  const manualTitleRef = useRef(new Set<string>())
+  const titleRevisionRef = useRef(new Map<string, number>())
   const draftCreationRef = useRef(new Map<string, Promise<string>>())
   const draftSequenceRef = useRef(0)
 
@@ -570,9 +567,11 @@ export function ConversationsProvider({
     async (threadId: string, title: string): Promise<boolean> => {
       if (!resourceId) return false
       setError(null)
+      const revision = (titleRevisionRef.current.get(threadId) ?? 0) + 1
+      titleRevisionRef.current.set(threadId, revision)
       try {
         const renamed = await renameConversation(resourceId, threadId, title)
-        manualTitleRef.current.add(threadId)
+        if (titleRevisionRef.current.get(threadId) !== revision) return true
         setConversations(current =>
           current.map(item => (item.id === threadId ? renamed : item)),
         )
@@ -585,32 +584,35 @@ export function ConversationsProvider({
     [resourceId],
   )
 
-  const autoTitle = useCallback(
-    async (threadId: string, messages: UIMessage[]) => {
-      if (!resourceId || !threadId) return
-      if (
-        titleRequestedRef.current.has(threadId) ||
-        manualTitleRef.current.has(threadId)
-      ) {
-        return
-      }
+  const previewTitle = useCallback((threadId: string, message: UIMessage) => {
+    const text = firstUserText(message)
+    if (!text) return
+    const title = getConversationTitlePreview(text)
+    if (!title) return
 
-      const text = firstUserText(messages)
-      if (!text) return
-      titleRequestedRef.current.add(threadId)
+    setConversations(current =>
+      current.map(item =>
+        item.id === threadId && item.titleKind === 'none'
+          ? { ...item, title, titleKind: 'preview' }
+          : item,
+      ),
+    )
+  }, [])
 
-      try {
-        const titled = await ensureAutoTitle(resourceId, threadId, text)
-        setConversations(current =>
-          current.map(item => (item.id === threadId ? titled : item)),
-        )
-      } catch (cause) {
-        titleRequestedRef.current.delete(threadId)
-        setError(errorMessage(cause))
-      }
-    },
-    [resourceId],
-  )
+  const applyGeneratedTitle = useCallback((threadId: string, title: string) => {
+    if (!title) return
+    titleRevisionRef.current.set(
+      threadId,
+      (titleRevisionRef.current.get(threadId) ?? 0) + 1,
+    )
+    setConversations(current =>
+      current.map(item =>
+        item.id === threadId
+          ? { ...item, title, titleKind: 'generated' }
+          : item,
+      ),
+    )
+  }, [])
 
   const markThreadDirty = useCallback((threadId: string) => {
     dirtyThreadIdsRef.current.add(threadId)
@@ -634,10 +636,11 @@ export function ConversationsProvider({
       rename,
       remove,
       markThreadDirty,
-      autoTitle,
+      previewTitle,
+      applyGeneratedTitle,
     }),
     [
-      autoTitle,
+      applyGeneratedTitle,
       conversations,
       create,
       ensureDraftThread,
@@ -647,6 +650,7 @@ export function ConversationsProvider({
       markThreadDirty,
       page,
       pending,
+      previewTitle,
       registry,
       remove,
       rename,

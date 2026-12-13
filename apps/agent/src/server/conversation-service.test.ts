@@ -98,7 +98,7 @@ class FakeConversationMemory implements ConversationMemory {
     const created = thread({
       id: input.threadId ?? crypto.randomUUID(),
       resourceId: input.resourceId,
-      ...(input.title === undefined ? {} : { title: input.title }),
+      title: input.title ?? '',
       ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
       createdAt: new Date('2026-01-02T00:00:00.000Z'),
       updatedAt: new Date('2026-01-02T00:00:00.000Z'),
@@ -174,9 +174,11 @@ describe('ConversationService', () => {
     expect(created).toMatchObject({
       resourceId: RESOURCE_ID,
       title: '新会话',
+      titleKind: 'none',
       createdAt: '2026-01-02T00:00:00.000Z',
       updatedAt: '2026-01-02T00:00:00.000Z',
     })
+    expect(memory.threads.get(created.id)?.title).toBe('')
     expect(created.id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     )
@@ -187,6 +189,67 @@ describe('ConversationService', () => {
     expect(
       JSON.stringify(memory.threads.get(created.id)?.metadata),
     ).not.toMatch(/api[Kk]ey|sk-/)
+  })
+
+  it('uses the persisted message preview before a real title exists', async () => {
+    const memory = new FakeConversationMemory([
+      thread({
+        title: '',
+        metadata: {
+          titleSource: 'auto',
+          fallbackTitle: 'Preview title',
+          runtimeConfig: RUNTIME_CONFIG,
+        },
+      }),
+    ])
+    const service = new ConversationService(memory, SETTINGS)
+
+    await expect(service.get(RESOURCE_ID, 'thread-a')).resolves.toMatchObject({
+      title: 'Preview title',
+      titleKind: 'preview',
+    })
+  })
+
+  it('marks a persisted automatic title as generated', async () => {
+    const memory = new FakeConversationMemory([
+      thread({
+        title: 'Generated title',
+        metadata: { titleSource: 'generated', titlePinned: false },
+      }),
+    ])
+    const service = new ConversationService(memory, SETTINGS)
+
+    await expect(service.get(RESOURCE_ID, 'thread-a')).resolves.toMatchObject({
+      title: 'Generated title',
+      titleKind: 'generated',
+    })
+  })
+
+  it('keeps a manual title even when it matches the default label', async () => {
+    const memory = new FakeConversationMemory([
+      thread({
+        title: '新会话',
+        metadata: { titleSource: 'manual', titlePinned: true },
+      }),
+    ])
+    const service = new ConversationService(memory, SETTINGS)
+
+    await expect(service.get(RESOURCE_ID, 'thread-a')).resolves.toMatchObject({
+      title: '新会话',
+      titleKind: 'manual',
+    })
+  })
+
+  it('treats an unmarked historical title as an existing generated title', async () => {
+    const memory = new FakeConversationMemory([
+      thread({ title: 'Legacy title', metadata: {} }),
+    ])
+    const service = new ConversationService(memory, SETTINGS)
+
+    await expect(service.get(RESOURCE_ID, 'thread-a')).resolves.toMatchObject({
+      title: 'Legacy title',
+      titleKind: 'generated',
+    })
   })
 
   it('preserves an omitted reasoning level in a custom model snapshot', async () => {
@@ -332,7 +395,17 @@ describe('ConversationService', () => {
   })
 
   it('renames with trimmed Unicode text and preserves metadata', async () => {
-    const memory = new FakeConversationMemory([thread()])
+    const memory = new FakeConversationMemory([
+      thread({
+        title: '',
+        metadata: {
+          titleSource: 'auto',
+          fallbackTitle: 'Preview title',
+          preserved: true,
+          runtimeConfig: RUNTIME_CONFIG,
+        },
+      }),
+    ])
     const service = new ConversationService(memory, SETTINGS)
 
     const renamed = await service.rename(
@@ -341,9 +414,13 @@ describe('ConversationService', () => {
       '  我的长期计划  ',
     )
 
-    expect(renamed.title).toBe('我的长期计划')
+    expect(renamed).toMatchObject({
+      title: '我的长期计划',
+      titleKind: 'manual',
+    })
     expect(memory.threads.get('thread-a')?.metadata).toEqual({
       titleSource: 'manual',
+      titlePinned: true,
       preserved: true,
       runtimeConfig: RUNTIME_CONFIG,
     })
@@ -372,60 +449,6 @@ describe('ConversationService', () => {
     await expect(
       service.rename(RESOURCE_ID, 'thread-a', '😀'.repeat(80)),
     ).resolves.toMatchObject({ title: '😀'.repeat(80) })
-  })
-
-  it('derives an automatic title from the first 30 Unicode code points', async () => {
-    const memory = new FakeConversationMemory([thread()])
-    const service = new ConversationService(memory, SETTINGS)
-
-    const titled = await service.ensureAutoTitle(
-      RESOURCE_ID,
-      'thread-a',
-      `  ${'😀'.repeat(31)}  `,
-    )
-
-    expect(titled.title).toBe('😀'.repeat(30))
-    expect(memory.threads.get('thread-a')?.metadata).toEqual({
-      titleSource: 'auto',
-      preserved: true,
-      runtimeConfig: RUNTIME_CONFIG,
-    })
-  })
-
-  it.each([
-    ['blank text', '   '],
-    ['an already generated title', null],
-  ])('does not generate a title for %s', async (_name, input) => {
-    const initial =
-      input === null ? thread({ title: 'Existing automatic title' }) : thread()
-    const memory = new FakeConversationMemory([initial])
-    const service = new ConversationService(memory, SETTINGS)
-
-    const result = await service.ensureAutoTitle(
-      RESOURCE_ID,
-      'thread-a',
-      input ?? 'ignored',
-    )
-
-    expect(result.title).toBe(initial.title)
-  })
-
-  it('never replaces a manually named title', async () => {
-    const memory = new FakeConversationMemory([
-      thread({ title: 'Manual title', metadata: { titleSource: 'manual' } }),
-    ])
-    const service = new ConversationService(memory, SETTINGS)
-
-    const result = await service.ensureAutoTitle(
-      RESOURCE_ID,
-      'thread-a',
-      'A new question',
-    )
-
-    expect(result.title).toBe('Manual title')
-    expect(memory.threads.get('thread-a')?.metadata).toEqual({
-      titleSource: 'manual',
-    })
   })
 
   it('deletes an owned conversation and its messages', async () => {

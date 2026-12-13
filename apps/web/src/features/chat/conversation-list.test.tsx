@@ -17,6 +17,7 @@ function conversation(
     id,
     resourceId: 'resource-a',
     title,
+    titleKind: 'generated',
     createdAt: updatedAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
   }
