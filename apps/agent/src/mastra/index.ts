@@ -1,5 +1,10 @@
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
+import {
+  MastraStorageExporter,
+  Observability,
+  SensitiveDataFilter,
+} from '@mastra/observability'
 
 import { createConversationRoutes } from '../server/conversation-routes'
 import { runConversationTitleMigration } from '../server/conversation-title-migration'
@@ -29,6 +34,16 @@ const storageUrl = resolveStorageUrl(
 export const storage = new LibSQLStore({
   id: 'mastra-storage',
   url: storageUrl,
+})
+export const observability = new Observability({
+  configs: {
+    default: {
+      serviceName: 'mastra-demo-agent',
+      sampling: { type: 'always' },
+      exporters: [new MastraStorageExporter()],
+      spanOutputProcessors: [new SensitiveDataFilter()],
+    },
+  },
 })
 export const knowledgeDocumentRepository: KnowledgeDocumentRepository =
   new KnowledgeDocumentRepository(storageUrl)
@@ -70,6 +85,7 @@ export const mastra = new Mastra({
   agents: { personalAssistant },
   workflows: { knowledgeDoc: knowledgeDocWorkflow },
   storage,
+  observability,
   server: {
     cors: { origin: resolveCorsOrigins(process.env.CORS_ORIGINS) },
     apiRoutes: [

@@ -25,6 +25,7 @@ describe('Mastra singleton', () => {
     const server = module.mastra.getServer()
     const paths = server?.apiRoutes?.map(route => route.path)
 
+    expect(module.observability).toBeDefined()
     expect(module.mastra.getAgent('personalAssistant')).toBe(
       module.personalAssistant,
     )
