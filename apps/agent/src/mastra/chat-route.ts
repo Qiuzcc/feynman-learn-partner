@@ -109,6 +109,7 @@ export function createChatRoute(
         requestContext.set(RUNTIME_API_KEY_CONTEXT_KEY, apiKey)
 
         const providerOptions = toReasoningProviderOptions(runtimeConfig)
+        const steps: Array<{ usage: unknown; modelId?: string }> = []
         const params: ChatStreamHandlerParams = {
           messages:
             body.messages as unknown as ChatStreamHandlerParams['messages'],
@@ -135,6 +136,21 @@ export function createChatRoute(
           agentId: c.req.param('agentId') ?? '',
           version: 'v7',
           params,
+          messageMetadata: ({ part }) => {
+            if (part.type === 'finish-step') {
+              steps.push({
+                usage: part.usage,
+                ...(part.response.modelId
+                  ? { modelId: part.response.modelId }
+                  : {}),
+              })
+              return undefined
+            }
+            if (part.type === 'finish') {
+              return { usage: part.totalUsage, steps: [...steps] }
+            }
+            return undefined
+          },
         })
         return createUIMessageStreamResponse({ stream })
       } catch (error) {

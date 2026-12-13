@@ -117,12 +117,12 @@ describe('chat route runtime settings', () => {
       'current-secret-key',
     )
     expect(params.memory.options.observationalMemory.messageTokens).toBe(
-      400_000,
+      320_000,
     )
     expect(params.memory).toEqual({
       resource: 'resource-1',
       thread: 'thread-1',
-      options: { observationalMemory: { messageTokens: 400_000 } },
+      options: { observationalMemory: { messageTokens: 320_000 } },
     })
   })
 
