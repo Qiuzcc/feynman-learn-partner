@@ -8,9 +8,7 @@ import {
 } from 'react-resizable-panels'
 
 import { PageHeader } from '@/components/workspace/page-header'
-import { useKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 import { KnowledgeDocPanel } from '@/features/knowledge-doc/knowledge-doc-panel'
-import { stageKey } from '@/features/knowledge-doc/knowledge-doc-steps'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
@@ -30,8 +28,15 @@ export type ChatPageProps = {
 
 /** 对话路由页：列头 + 「对话 / 知识文档」双列；状态与切换流程都在 ConversationsProvider。 */
 export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
-  const { resourceId, conversations, loadedThreadId, pending, error, records } =
-    useConversations()
+  const {
+    resourceId,
+    conversations,
+    loadedThreadId,
+    page,
+    pending,
+    error,
+    records,
+  } = useConversations()
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
   const [docCollapsed, setDocCollapsed] = useState(false)
   const docPanelRef = usePanelRef()
@@ -45,22 +50,14 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
     pending || !runtimeRecord?.runtime ? null : runtimeRecord.runtimeKey,
   )
 
-  const knowledgeDoc = useKnowledgeDocContext()
-  const docKey = stageKey(knowledgeDoc.run)
-  const docContent =
-    (knowledgeDoc.editorDraft?.key === docKey
-      ? knowledgeDoc.editorDraft.content
-      : null) ??
-    knowledgeDoc.run?.draft ??
-    (knowledgeDoc.run?.stage === 'outline'
-      ? knowledgeDoc.run.outline
-      : knowledgeDoc.run?.document) ??
-    ''
+  const runtimeHasMessages =
+    runtimeRecord?.hasMessages ??
+    (runtimeRecord?.initialMessages.length ?? 0) > 0
   const canShowDocPanel =
     !isDraft &&
     loadedThreadId !== null &&
     resourceId !== null &&
-    docContent.trim().length > 0
+    (page.messages.length > 0 || runtimeHasMessages)
   const docPanelMounted =
     knowledgeDocOpen &&
     !isDraft &&

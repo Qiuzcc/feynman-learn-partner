@@ -1,4 +1,5 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
+import type { UIMessage } from 'ai'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -115,6 +116,12 @@ const conversationB: ConversationDTO = {
   title: 'Conversation B',
 }
 
+const userMessage: UIMessage = {
+  id: 'message-a',
+  role: 'user',
+  parts: [{ type: 'text', text: 'Hello' }],
+}
+
 const activeRuntime = { thread: {} } as unknown as AssistantRuntime
 
 function FakeAssistant(props: AssistantProps) {
@@ -177,6 +184,23 @@ function createValue(
   }
 }
 
+function nonEmptyValue(
+  overrides: Partial<ConversationsContextValue> = {},
+): ConversationsContextValue {
+  const value = createValue()
+  return createValue({
+    page: { messages: [userMessage], hasMore: false, nextCursor: null },
+    records: [
+      {
+        ...value.records[0]!,
+        initialMessages: [userMessage],
+        hasMessages: true,
+      },
+    ],
+    ...overrides,
+  })
+}
+
 async function renderRoute(value: ConversationsContextValue) {
   return renderWithProbeRouter(
     <ConversationsContext.Provider value={value}>
@@ -218,7 +242,7 @@ describe('ChatRoute', () => {
     knowledgeDocApiMocks.listKnowledgeDocRuns.mockImplementation(
       async (_resourceId: string, threadId: string) => [makeRun(threadId)],
     )
-    const value = createValue()
+    const value = nonEmptyValue()
     const view = await renderRoute(value)
 
     await user.click(screen.getByRole('button', { name: 'Open knowledge doc' }))
@@ -246,7 +270,7 @@ describe('ChatRoute', () => {
     knowledgeDocApiMocks.listKnowledgeDocRuns.mockImplementation(
       async (_resourceId: string, threadId: string) => [makeRun(threadId)],
     )
-    const value = createValue()
+    const value = nonEmptyValue()
     const view = await renderRoute(value)
 
     await user.click(screen.getByRole('button', { name: 'Open knowledge doc' }))
@@ -273,12 +297,9 @@ describe('ChatRoute', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the toggle from persisted content and keeps it after collapsing', async () => {
+  it('shows the toggle for a non-empty conversation without doc content', async () => {
     const user = userEvent.setup()
-    knowledgeDocApiMocks.listKnowledgeDocRuns.mockResolvedValue([
-      makeRun('thread-a'),
-    ])
-    await renderRoute(createValue())
+    await renderRoute(nonEmptyValue())
 
     const expand = await screen.findByRole('button', {
       name: '展开知识文档面板',
@@ -297,12 +318,8 @@ describe('ChatRoute', () => {
     ).toBeInTheDocument()
   })
 
-  it('derives toggle visibility from each conversation content', async () => {
-    knowledgeDocApiMocks.listKnowledgeDocRuns.mockImplementation(
-      async (_resourceId: string, threadId: string) =>
-        threadId === 'thread-a' ? [makeRun(threadId)] : [],
-    )
-    const value = createValue()
+  it('derives toggle visibility from each conversation emptiness', async () => {
+    const value = nonEmptyValue()
     const view = await renderRoute(value)
 
     expect(
@@ -311,7 +328,7 @@ describe('ChatRoute', () => {
 
     view.rerenderUi(
       <ConversationsContext.Provider
-        value={{ ...value, loadedThreadId: 'thread-b' }}
+        value={createValue({ loadedThreadId: 'thread-b' })}
       >
         <KnowledgeDocBridge>
           <ChatRuntimeViewProvider>
@@ -338,6 +355,35 @@ describe('ChatRoute', () => {
           </ChatRuntimeViewProvider>
         </KnowledgeDocBridge>
       </ConversationsContext.Provider>,
+    )
+
+    expect(
+      await screen.findByRole('button', { name: '展开知识文档面板' }),
+    ).toBeInTheDocument()
+  })
+
+  it('hides the toggle for an empty conversation even with doc content', async () => {
+    knowledgeDocApiMocks.listKnowledgeDocRuns.mockResolvedValue([
+      makeRun('thread-a'),
+    ])
+    await renderRoute(createValue())
+
+    expect(
+      screen.queryByRole('button', { name: '展开知识文档面板' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows the toggle when the runtime already has messages', async () => {
+    const value = createValue()
+    await renderRoute(
+      createValue({
+        records: [
+          {
+            ...value.records[0]!,
+            hasMessages: true,
+          },
+        ],
+      }),
     )
 
     expect(

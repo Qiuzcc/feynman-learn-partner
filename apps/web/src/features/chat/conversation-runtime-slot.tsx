@@ -34,6 +34,7 @@ export function ConversationRuntimeSlot({
     markThreadDirty,
     attachRuntime,
     updateRuntimeRunning,
+    updateRuntimeHasMessages,
     detachRuntime,
     tryReserveRun,
     releaseRun,
@@ -90,17 +91,30 @@ export function ConversationRuntimeSlot({
   useEffect(() => {
     const initialCount = runtime.thread.getState().messages?.length ?? 0
     let lastRunning = runtime.thread.getState().isRunning
+    let lastMessageCount = initialCount
     return runtime.thread.subscribe(() => {
       const state = runtime.thread.getState()
+      const messageCount = state.messages?.length ?? 0
       if (state.isRunning !== lastRunning) {
         lastRunning = state.isRunning
         updateRuntimeRunning(runtimeKey, state.isRunning)
       }
-      if (state.isRunning || (state.messages?.length ?? 0) > initialCount) {
+      if (messageCount !== lastMessageCount) {
+        lastMessageCount = messageCount
+        updateRuntimeHasMessages?.(runtimeKey, messageCount > 0)
+      }
+      if (state.isRunning || messageCount > initialCount) {
         markThreadDirty(threadId)
       }
     })
-  }, [markThreadDirty, runtime, runtimeKey, threadId, updateRuntimeRunning])
+  }, [
+    markThreadDirty,
+    runtime,
+    runtimeKey,
+    threadId,
+    updateRuntimeHasMessages,
+    updateRuntimeRunning,
+  ])
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>

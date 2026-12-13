@@ -40,7 +40,7 @@ export function KnowledgeDocPanel() {
 
   return (
     <aside className="bg-background flex h-full min-w-0 flex-col">
-      <header className="flex h-12 shrink-0 items-center border-b px-4">
+      <header className="flex h-[60px] shrink-0 items-center border-b px-4">
         <div className="flex items-center gap-2">
           <h2 className="text-title font-semibold">知识文档</h2>
           {run ? (
