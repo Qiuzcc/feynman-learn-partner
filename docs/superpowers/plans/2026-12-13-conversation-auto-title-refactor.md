@@ -238,7 +238,7 @@ git commit -m "refactor(agent): 调整会话标题状态与手动保护"
 
 **接口：**
 - 产出：
-  - `export type ConversationTitleMigrationMemory = Pick<Memory, 'listThreads' | 'updateThread'>`
+  - `export type ConversationTitleMigrationMemory = Pick<Memory, 'listThreads' | 'saveThread'>`
   - `export async function runConversationTitleMigration(memory: ConversationTitleMigrationMemory): Promise<void>`
 - `index.ts` 首次 `getMemory` 时通过模块级 Promise 执行一次迁移。
 
@@ -264,6 +264,7 @@ git commit -m "refactor(agent): 调整会话标题状态与手动保护"
 - 调用 `listThreads({ perPage: false })`。
 - 仅更新旧 auto 和无标记 `新会话`。
 - 旧 auto 非占位标题写入 `fallbackTitle`，真实标题置为 `''`。
+- 使用 `saveThread` 保留原 `createdAt`/`updatedAt`，避免迁移改变会话排序。
 - 保留其他 metadata，特别是 `runtimeConfig`。
 
 运行：`pnpm --filter agent test -- src/server/conversation-title-migration.test.ts`
@@ -318,7 +319,7 @@ git commit -m "feat(agent): 迁移历史自动标题"
 在 `chat-route.ts`：
 
 - 从请求 messages 中提取首条非空 user 文本。
-- 在调用 `handleChatStream` 前，仅当 `!thread.title`、非 manual 且无 `fallbackTitle` 时更新 metadata。
+- 在 runtime config 与 API key 校验通过后，仅当 `!thread.title`、非 manual 且无 `fallbackTitle` 时更新 metadata。
 - 使用 `getConversationTitlePreview` 计算预览。
 - 更新后使用返回的 thread 继续读取 runtime config。
 
@@ -419,6 +420,7 @@ git commit -m "refactor(agent): 删除旧会话自动标题接口"
 - manual/generated 不被预览覆盖。
 - `applyGeneratedTitle` 只更新匹配 thread ID 的会话，并设置为 generated。
 - `applyGeneratedTitle` 允许覆盖本地 manual。
+- 每线程标题修订号阻止陈旧 rename PATCH 响应覆盖更新的 generated 标题。
 - 不再存在 `autoTitle`、`titleRequestedRef`、`manualTitleRef`、`refreshTitle` 行为。
 
 运行：`pnpm --filter web test -- src/features/chat/conversations-provider.test.tsx`
@@ -431,6 +433,7 @@ git commit -m "refactor(agent): 删除旧会话自动标题接口"
 - 保留首条 user 文本提取逻辑，供 `previewTitle` 使用。
 - 实现 `previewTitle`，仅更新 `titleKind === 'none'`。
 - 实现 `applyGeneratedTitle`，直接更新匹配会话为 `{ title, titleKind: 'generated' }`，不拦截 manual。
+- 增加每线程标题修订号；rename 请求发出时记录修订号，响应返回时若已过期则忽略。
 - 删除 `autoTitle`、`titleRequestedRef`、`manualTitleRef` 和 context 暴露。
 - 更新测试夹具的 `titleKind`。
 
@@ -472,6 +475,7 @@ git commit -m "refactor(web): 接入标题预览与流式标题事件"
 
 - transport 创建时传入 `onUserMessage`，调用 Provider `previewTitle`。
 - `onData` 收到 `{ type: 'data-thread-title', data: { threadId, title } }` 时调用 `applyGeneratedTitle`。
+- thread ID 与当前 runtime 已解析 ID 不一致时忽略事件。
 - 非法 payload 或其他 data part 被忽略。
 - `onFinish` 只调用 `releaseRun`。
 - `onError` 只调用 `releaseRun`。
@@ -486,7 +490,7 @@ git commit -m "refactor(web): 接入标题预览与流式标题事件"
 
 - 从 context 获取 `previewTitle`、`applyGeneratedTitle`，删除 `autoTitle`。
 - 将 `previewTitle` 传入 `createChatTransport` 的 `onUserMessage`。
-- 增加 `onData`，仅处理 `data-thread-title`，校验 `threadId` 和 `title` 均为字符串后调用 `applyGeneratedTitle`。
+- 增加 `onData`，仅处理 `data-thread-title`，校验 `threadId` 和 `title` 均为字符串、且 threadId 与同步 ref 中的已解析 ID 一致后调用 `applyGeneratedTitle`。
 - `onFinish` 和 `onError` 仅调用 `releaseRun`。
 
 运行：`pnpm --filter web test -- src/features/chat/conversation-runtime-slot.test.tsx`

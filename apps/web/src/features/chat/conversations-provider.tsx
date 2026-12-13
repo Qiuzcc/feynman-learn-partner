@@ -142,6 +142,7 @@ export function ConversationsProvider({
   const dirtyThreadIdsRef = useRef(new Set<string>())
   const pendingRef = useRef(false)
   const initialLoadRef = useRef<Promise<void> | null>(null)
+  const titleRevisionRef = useRef(new Map<string, number>())
   const draftCreationRef = useRef(new Map<string, Promise<string>>())
   const draftSequenceRef = useRef(0)
 
@@ -566,8 +567,11 @@ export function ConversationsProvider({
     async (threadId: string, title: string): Promise<boolean> => {
       if (!resourceId) return false
       setError(null)
+      const revision = (titleRevisionRef.current.get(threadId) ?? 0) + 1
+      titleRevisionRef.current.set(threadId, revision)
       try {
         const renamed = await renameConversation(resourceId, threadId, title)
+        if (titleRevisionRef.current.get(threadId) !== revision) return true
         setConversations(current =>
           current.map(item => (item.id === threadId ? renamed : item)),
         )
@@ -597,6 +601,10 @@ export function ConversationsProvider({
 
   const applyGeneratedTitle = useCallback((threadId: string, title: string) => {
     if (!title) return
+    titleRevisionRef.current.set(
+      threadId,
+      (titleRevisionRef.current.get(threadId) ?? 0) + 1,
+    )
     setConversations(current =>
       current.map(item =>
         item.id === threadId

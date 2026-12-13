@@ -24,7 +24,7 @@ function thread(
 function fakeMemory(initialThreads: StorageThreadType[]) {
   const threads = new Map(initialThreads.map(item => [item.id, { ...item }]))
   const updates: Array<
-    Parameters<ConversationTitleMigrationMemory['updateThread']>[0]
+    Parameters<ConversationTitleMigrationMemory['saveThread']>[0]['thread']
   > = []
   const memory: ConversationTitleMigrationMemory = {
     listThreads: async () => ({
@@ -34,20 +34,14 @@ function fakeMemory(initialThreads: StorageThreadType[]) {
       perPage: false,
       hasMore: false,
     }),
-    updateThread: async input => {
-      updates.push(input)
-      const current = threads.get(input.id)
-      if (!current) throw new Error('missing thread')
-      const metadata = { ...current.metadata, ...input.metadata }
+    saveThread: async input => {
+      const updated = input.thread
+      const metadata = { ...updated.metadata }
       if (metadata.fallbackTitle === undefined) delete metadata.fallbackTitle
-      const updated = {
-        ...current,
-        title: input.title ?? current.title ?? '',
-        metadata,
-        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
-      }
-      threads.set(updated.id, updated)
-      return updated
+      const stored = { ...updated, metadata }
+      updates.push(stored)
+      threads.set(stored.id, stored)
+      return stored
     },
   }
   return { memory, threads, updates }

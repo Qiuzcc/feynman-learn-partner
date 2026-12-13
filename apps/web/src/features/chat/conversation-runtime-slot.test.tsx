@@ -356,9 +356,14 @@ describe('ConversationRuntimeSlot', () => {
     expect(value.previewTitle).toHaveBeenCalledWith('thread-a', userMessage)
   })
 
-  it('applies valid streamed thread titles and ignores invalid data parts', () => {
+  it('applies valid streamed thread titles and ignores invalid data parts', async () => {
     const value = contextValue()
     renderSlot(value)
+    const transport = mocks.createChatTransport.mock
+      .calls[0]?.[0] as TransportOptions
+    await act(async () => {
+      await transport.beforeSend?.()
+    })
     const options = mocks.useChatRuntime.mock.calls.at(
       -1,
     )?.[0] as RuntimeOptions
@@ -380,6 +385,28 @@ describe('ConversationRuntimeSlot', () => {
       'thread-a',
       'Generated title',
     )
+  })
+
+  it('ignores streamed titles for another thread', async () => {
+    const value = contextValue()
+    renderSlot(value)
+    const transport = mocks.createChatTransport.mock
+      .calls[0]?.[0] as TransportOptions
+    await act(async () => {
+      await transport.beforeSend?.()
+    })
+    const options = mocks.useChatRuntime.mock.calls.at(
+      -1,
+    )?.[0] as RuntimeOptions
+
+    act(() => {
+      options.onData({
+        type: 'data-thread-title',
+        data: { threadId: 'thread-b', title: 'Other title' },
+      })
+    })
+
+    expect(value.applyGeneratedTitle).not.toHaveBeenCalled()
   })
 
   it('only releases the run reservation when a draft finishes', async () => {

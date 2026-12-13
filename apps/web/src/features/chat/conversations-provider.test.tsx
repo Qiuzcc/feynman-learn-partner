@@ -1,6 +1,6 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -625,6 +625,35 @@ describe('ConversationsProvider', () => {
     await waitFor(() =>
       expect(screen.getByTestId('titles')).toHaveTextContent('Generated title'),
     )
+  })
+
+  it('ignores a stale rename response that arrives after a generated title', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    let resolveRename!: (value: ConversationDTO) => void
+    apiMocks.renameConversation.mockReturnValue(
+      new Promise<ConversationDTO>(resolve => {
+        resolveRename = resolve
+      }),
+    )
+
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'rename' }))
+    await user.click(screen.getByRole('button', { name: 'generated-title' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('titles')).toHaveTextContent('Generated title'),
+    )
+
+    await act(async () => {
+      resolveRename({
+        ...conversationA,
+        title: 'Stale manual title',
+        titleKind: 'manual',
+      })
+    })
+
+    expect(screen.getByTestId('titles')).toHaveTextContent('Generated title')
   })
 
   it('applies a streamed title only to the thread it belongs to', async () => {

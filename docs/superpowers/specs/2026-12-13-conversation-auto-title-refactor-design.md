@@ -159,6 +159,7 @@ DTO 在尚无标题和预览时展示 `新会话`，`titleKind` 为 `none`。
 
 后端首次聊天请求处理：
 
+- 先完成 runtime config 与 API key 校验，再持久化预览，避免 409 请求留下未发送消息的前缀。
 - 如果线程没有真实标题、没有 `fallbackTitle`，且不是 manual，则把预览写入 `metadata.fallbackTitle`。
 - 不写 `thread.title`，确保 Mastra 仍判定为“无标题”。
 - 已有 `fallbackTitle` 时不使用后续消息覆盖，始终保留首条用户消息前缀。
@@ -175,9 +176,11 @@ DTO 在尚无标题和预览时展示 `新会话`，`titleKind` 为 `none`。
 `ConversationRuntimeSlot` 使用 `useChatRuntime.onData` 消费 `data-thread-title`：
 
 - 校验数据包含字符串 `threadId` 和 `title`。
+- 仅接受与当前 runtime 已解析 thread ID 一致的事件；草稿使用同步 ref 记录正式 thread ID。
 - 调用 Provider 的 `applyGeneratedTitle(threadId, title)`。
 - Provider 只更新匹配 thread ID 的会话，设置为 `{ title, titleKind: 'generated' }`。
-- 即使本地当前是 manual，也应用该事件，符合“罕见迟到自动标题允许覆盖手动标题”的决定。
+- Provider 为每个线程维护标题修订号；手动改名请求发出时记录修订号，若返回前已有更新的标题事件，则忽略陈旧 PATCH 响应。
+- 即使本地当前是 manual，也应用匹配的生成标题事件，符合“罕见迟到自动标题允许覆盖手动标题”的决定。
 - `onFinish` 只调用 `releaseRun`，不再获取标题。
 - `onError` 只调用 `releaseRun`，不新增标题请求。
 
@@ -207,7 +210,7 @@ DTO 在尚无标题和预览时展示 `新会话`，`titleKind` 为 `none`。
 - 没有 `titleSource` 且标题为 `新会话`：清空占位标题并标记为 `auto`。
 - 其他无标记历史标题：保留，避免误删无法证明归属的标题；DTO 将其映射为 `generated`，因为它是已有真实非手动标题，不允许预览覆盖。
 
-迁移通过 `updateThread` 执行，因此同样受线程更新锁保护。
+迁移通过 `saveThread` 执行，保留原 `createdAt` 和 `updatedAt`，避免首次迁移改变会话排序。
 
 ### 9. 删除旧逻辑
 
@@ -319,17 +322,21 @@ metadata：
 - 新会话创建时 `thread.title` 为空。
 - DTO 正确区分 `none`、`preview`、`generated`、`manual`。
 - 首次聊天请求写入 `fallbackTitle`，后续消息不覆盖首个预览。
+- runtime config 或 API key 校验失败时不写预览。
 - 自动标题更新被标记为 `generated`、`titlePinned: false`，并删除预览。
 - 手动改名写入 `manual` 和 `titlePinned: true`。
 - 手动改名先、内置自动标题后，自动标题允许覆盖并转为 generated/unpinned。
 - Observational Memory 压缩标题不能覆盖 manual/pinned 标题。
 - 迁移保留 manual/generated，仅清理旧 auto，并保留旧前缀为 preview。
+- 迁移保持线程 `updatedAt` 和会话排序。
 - 无标记历史真实标题保留并映射为 `generated`。
 
 ### Web 测试
 
 - 发送首条消息时立即展示预览。
 - 消费 `data-thread-title` 后直接更新对应会话标题。
+- 忽略 thread ID 不匹配或 payload 非法的事件。
+- 生成标题事件到达后，陈旧的改名 PATCH 响应不能覆盖新标题。
 - 内置标题事件允许覆盖本地 manual 标题。
 - 无效事件或 thread ID 不匹配时不修改标题。
 - 不发起标题 GET 请求。

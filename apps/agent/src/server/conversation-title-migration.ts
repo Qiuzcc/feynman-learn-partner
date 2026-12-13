@@ -4,7 +4,7 @@ const NEW_CONVERSATION_TITLE = '新会话'
 
 export type ConversationTitleMigrationMemory = Pick<
   Memory,
-  'listThreads' | 'updateThread'
+  'listThreads' | 'saveThread'
 >
 
 export async function runConversationTitleMigration(
@@ -20,14 +20,16 @@ export async function runConversationTitleMigration(
 
     if ((!isLegacyAuto && !isUnmarkedPlaceholder) || !thread.title) continue
 
-    await memory.updateThread({
-      id: thread.id,
-      title: '',
-      metadata: {
-        ...thread.metadata,
-        titleSource: 'auto',
-        fallbackTitle:
-          thread.title === NEW_CONVERSATION_TITLE ? undefined : thread.title,
+    await memory.saveThread({
+      thread: {
+        ...thread,
+        title: '',
+        metadata: {
+          ...thread.metadata,
+          titleSource: 'auto',
+          fallbackTitle:
+            thread.title === NEW_CONVERSATION_TITLE ? undefined : thread.title,
+        },
       },
     })
   }

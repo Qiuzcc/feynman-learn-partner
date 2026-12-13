@@ -107,6 +107,19 @@ export function createChatRoute(
           throw new ConversationNotFoundError()
         }
 
+        const parsedConfig = runtimeConfigSchema.safeParse(
+          thread.metadata?.runtimeConfig,
+        )
+        if (!parsedConfig.success) {
+          throw new ConversationConfigurationError()
+        }
+        const runtimeConfig = thread.metadata
+          ?.runtimeConfig as ConversationRuntimeConfig
+        const apiKey = await getSettings.getConnectionApiKey(
+          parsedConfig.data.connectionId,
+        )
+        if (!apiKey) throw new ConversationConfigurationError()
+
         if (
           !thread.title &&
           thread.metadata?.titleSource !== 'manual' &&
@@ -122,19 +135,6 @@ export function createChatRoute(
             })
           }
         }
-
-        const parsedConfig = runtimeConfigSchema.safeParse(
-          thread.metadata?.runtimeConfig,
-        )
-        if (!parsedConfig.success) {
-          throw new ConversationConfigurationError()
-        }
-        const runtimeConfig = thread.metadata
-          ?.runtimeConfig as ConversationRuntimeConfig
-        const apiKey = await getSettings.getConnectionApiKey(
-          parsedConfig.data.connectionId,
-        )
-        if (!apiKey) throw new ConversationConfigurationError()
 
         const requestContext = new RequestContext()
         requestContext.set(RUNTIME_CONFIG_CONTEXT_KEY, runtimeConfig)
