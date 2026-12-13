@@ -2,6 +2,7 @@ import { handleChatStream, type ChatStreamHandlerParams } from '@mastra/ai-sdk'
 import { RequestContext } from '@mastra/core/request-context'
 import type { MemoryConfigInternal } from '@mastra/core/memory'
 import { registerApiRoute, type ApiRoute } from '@mastra/core/server'
+import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
 import { createUIMessageStreamResponse } from 'ai'
 import type { Context } from 'hono'
 import { z } from 'zod'
@@ -13,6 +14,7 @@ import {
   type ConversationMemory,
 } from '../server/conversation-service'
 import type { SettingsService } from '../server/settings-service'
+import { ContextService } from '../server/context-service'
 import type { ConversationRuntimeConfig } from '../server/settings-types'
 import {
   RUNTIME_API_KEY_CONTEXT_KEY,
@@ -20,6 +22,7 @@ import {
   toMemoryOptions,
   toReasoningProviderOptions,
 } from './model-registry'
+import { withProactiveCompaction } from './context-usage-fallback'
 
 const requestSchema = z.object({
   messages: z.array(
@@ -83,6 +86,7 @@ export function createChatRoute(
       try {
         const body = await parseRequest(c)
         const memory = await getMemory()
+        const contextService = new ContextService(memory)
         const thread = await memory.getThreadById({
           threadId: body.memory.thread,
           resourceId: body.memory.resource,
@@ -152,7 +156,24 @@ export function createChatRoute(
             return undefined
           },
         })
-        return createUIMessageStreamResponse({ stream })
+        const streamWithFallback = withProactiveCompaction(stream, {
+          threshold:
+            runtimeConfig.contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT,
+          shouldCompact: async () => {
+            const usage = await contextService.usage(
+              body.memory.resource,
+              body.memory.thread,
+            )
+            return !usage.isCompacting && usage.canCompact
+          },
+          compact: async () => {
+            await contextService.compact(
+              body.memory.resource,
+              body.memory.thread,
+            )
+          },
+        })
+        return createUIMessageStreamResponse({ stream: streamWithFallback })
       } catch (error) {
         return errorResponse(c, error)
       }

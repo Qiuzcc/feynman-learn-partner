@@ -84,6 +84,18 @@ describe('chat route', () => {
       getLogger: () => undefined,
     }
     singleton.mastra = mastra
+    const observe = vi.fn(async () => ({ observed: true, reflected: false }))
+    const getStatus = vi.fn(async () => ({
+      pendingTokens: 50,
+      threshold: 16,
+      effectiveObservationTokensThreshold: 40_000,
+      record: {
+        observationTokenCount: 0,
+        isObserving: false,
+        isReflecting: false,
+        generationCount: 0,
+      },
+    }))
     const memory = {
       getThreadById: async () => ({
         id: 'thread-1',
@@ -95,8 +107,13 @@ describe('chat route', () => {
             providerName: 'Custom',
             baseUrl: 'https://api.example.com/v1',
             modelId: 'custom-model',
+            contextUsageLimit: 20,
           },
         },
+      }),
+      omEngine: Promise.resolve({
+        getStatus,
+        observe,
       }),
     } as unknown as ConversationMemory
     const settings = {
@@ -174,5 +191,12 @@ describe('chat route', () => {
       },
     })
     expect(finish).not.toHaveProperty('messageMetadata.contextUsage')
+    expect(getStatus).toHaveBeenCalledTimes(2)
+    expect(observe).toHaveBeenCalledTimes(1)
+    expect(observe).toHaveBeenCalledWith({
+      threadId: 'thread-1',
+      resourceId: 'resource-1',
+      force: true,
+    })
   })
 })
