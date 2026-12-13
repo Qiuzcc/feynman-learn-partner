@@ -19,7 +19,6 @@ const apiMocks = vi.hoisted(() => ({
   renameConversation: vi.fn(),
   ensureAutoTitle: vi.fn(),
   deleteConversation: vi.fn(),
-  getContextUsage: vi.fn(),
 }))
 
 vi.mock('@/features/chat/api', () => ({
@@ -321,11 +320,6 @@ beforeEach(() => {
   apiMocks.renameConversation.mockResolvedValue(conversationA)
   apiMocks.ensureAutoTitle.mockResolvedValue(conversationA)
   apiMocks.deleteConversation.mockResolvedValue(undefined)
-  apiMocks.getContextUsage.mockReset().mockResolvedValue({
-    enabled: false,
-    messageTokens: 0,
-    messageThreshold: 0,
-  })
   for (const mock of Object.values(kdMocks)) mock.mockReset()
   kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
   kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })

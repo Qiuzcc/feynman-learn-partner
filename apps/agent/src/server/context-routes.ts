@@ -76,17 +76,6 @@ function handle(
 
 export function createContextRoutes(getMemory: GetMemory): ApiRoute[] {
   return [
-    registerApiRoute('/context/usage', {
-      method: 'GET',
-      handler: handle(getMemory, async (service, c) => {
-        const resourceId = parseWith(
-          resourceIdSchema,
-          c.req.query('resourceId'),
-        )
-        const threadId = parseWith(threadIdSchema, c.req.query('threadId'))
-        return c.json({ usage: await service.usage(resourceId, threadId) })
-      }),
-    }),
     registerApiRoute('/context/compact', {
       method: 'POST',
       handler: handle(getMemory, async (service, c) => {

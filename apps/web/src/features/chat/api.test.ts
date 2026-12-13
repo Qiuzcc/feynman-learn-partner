@@ -6,7 +6,6 @@ import {
   createConversation,
   deleteConversation,
   ensureAutoTitle,
-  getContextUsage,
   getConversation,
   getConversationMessages,
   listConversations,
@@ -229,18 +228,6 @@ describe('context usage API client', () => {
     lastObservedAt: null,
     generationCount: 0,
   }
-
-  it('reads context usage for a thread', async () => {
-    const fetchImpl = fetchReturning(jsonResponse({ usage }))
-
-    await expect(
-      getContextUsage(RESOURCE_ID, THREAD_ID, fetchImpl),
-    ).resolves.toEqual(usage)
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `http://localhost:4111/context/usage?resourceId=${ENCODED_RESOURCE_ID}&threadId=${ENCODED_THREAD_ID}`,
-    )
-    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
-  })
 
   it('requests a compaction for a thread', async () => {
     const result = {

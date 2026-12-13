@@ -140,7 +140,7 @@ describe('memory configuration', () => {
       toMemoryOptions(runtimeConfig) as MemoryConfigInternal,
     )
     expect(runConfig.observationalMemory).toMatchObject({
-      observation: { messageTokens: 1_024_000 },
+      observation: { messageTokens: 819_200 },
     })
     expect(defaults.observationalMemory).toMatchObject({
       observation: { messageTokens: 128_000 },

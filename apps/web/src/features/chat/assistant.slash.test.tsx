@@ -68,28 +68,6 @@ beforeEach(() => {
     steps: [],
     stats: { messageCount: null, sourceCount: 0 },
   })
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            usage: {
-              enabled: true,
-              messageTokens: 0,
-              messageThreshold: 6000,
-              observationTokens: 0,
-              observationThreshold: 40000,
-              isCompacting: false,
-              canCompact: false,
-              lastObservedAt: null,
-              generationCount: 0,
-            },
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        ),
-    ),
-  )
 })
 
 function AssistantHarness({

@@ -54,59 +54,14 @@ async function json(response: Response): Promise<unknown> {
 }
 
 describe('context routes', () => {
-  it('returns context usage for an owned thread', async () => {
-    const engine: ContextOmEngine = {
-      getStatus: vi.fn(async () => status()),
-      observe: vi.fn(),
-    }
-    const app = createApp(memoryWith(engine))
-
-    const response = await app.request(
-      `/context/usage?resourceId=${RESOURCE_ID}&threadId=${THREAD_ID}`,
-    )
-
-    expect(response.status).toBe(200)
-    expect(await json(response)).toEqual({
-      usage: expect.objectContaining({
-        messageTokens: 3420,
-        messageThreshold: 6000,
-      }),
-    })
-  })
-
-  it('rejects a usage request without a resourceId', async () => {
-    const app = createApp(memoryWith({ getStatus: vi.fn(), observe: vi.fn() }))
-
-    const response = await app.request(`/context/usage?threadId=${THREAD_ID}`)
-
-    expect(response.status).toBe(400)
-    expect(await json(response)).toEqual({ error: 'resourceId is required' })
-  })
-
-  it('returns 404 for a thread that does not exist', async () => {
-    const app = createApp(
-      memoryWith({ getStatus: vi.fn(), observe: vi.fn() }, null),
-    )
-
-    const response = await app.request(
-      `/context/usage?resourceId=${RESOURCE_ID}&threadId=missing`,
-    )
-
-    expect(response.status).toBe(404)
-    expect(await json(response)).toEqual({ error: 'Conversation not found' })
-  })
-
-  it('returns 503 when observational memory is not configured', async () => {
+  it('does not register the legacy usage endpoint', async () => {
     const app = createApp(memoryWith(null))
 
     const response = await app.request(
       `/context/usage?resourceId=${RESOURCE_ID}&threadId=${THREAD_ID}`,
     )
 
-    expect(response.status).toBe(503)
-    expect(await json(response)).toEqual({
-      error: 'Observational memory is not configured',
-    })
+    expect(response.status).toBe(404)
   })
 
   it('forces an observation and returns the refreshed usage', async () => {
