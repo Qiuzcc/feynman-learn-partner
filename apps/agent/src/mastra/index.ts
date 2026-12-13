@@ -15,7 +15,11 @@ import { createPersonalAssistant } from './agents/personal-assistant'
 import { createChatRoute } from './chat-route'
 import { resolveCorsOrigins } from './cors'
 import { createAgentMemory } from './memory'
-import { createRuntimeModel, resolveRuntimeModel } from './model-registry'
+import {
+  createDefaultRuntimeModelFallback,
+  createRuntimeModel,
+  createRuntimeModelResolver,
+} from './model-registry'
 import { createObservability } from './observability'
 import {
   parseObservabilityMaxTraces,
@@ -44,10 +48,17 @@ export const knowledgeDocumentRepository: KnowledgeDocumentRepository =
   new KnowledgeDocumentRepository(storageUrl)
 export const settingsRepository = new SettingsRepository({ url: storageUrl })
 export const settingsService = new SettingsService(settingsRepository)
-export const agentMemory = createAgentMemory(storage, resolveRuntimeModel)
+
+// Requests outside a conversation (Mastra's agent list route, Studio playground)
+// carry no runtime snapshot, so they fall back to the configured default model.
+const agentModel = createRuntimeModelResolver(
+  createDefaultRuntimeModelFallback(settingsService),
+)
+
+export const agentMemory = createAgentMemory(storage, agentModel)
 export const personalAssistant = createPersonalAssistant({
   memory: agentMemory,
-  model: resolveRuntimeModel,
+  model: agentModel,
   getWebSearchApiKey: () => settingsService.getWebSearchApiKey(),
 })
 
