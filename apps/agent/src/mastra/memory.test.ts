@@ -91,6 +91,24 @@ describe('persistent memory', () => {
 })
 
 describe('memory configuration', () => {
+  it('configures built-in title generation with the runtime model', async () => {
+    const storage = new LibSQLStore({
+      id: 'title-configuration-storage',
+      url: ':memory:',
+    })
+    const memory = createAgentMemory(storage, resolveRuntimeModel)
+
+    expect(memory.getMergedThreadConfig().generateTitle).toMatchObject({
+      model: resolveRuntimeModel,
+      minMessages: 2,
+      emitEvent: true,
+      instructions: expect.any(String),
+    })
+
+    await memory.settled()
+    await storage.close()
+  })
+
   it('retains recent history and resource-scoped working memory only', async () => {
     const storage = new LibSQLStore({
       id: 'configuration-storage',
@@ -144,6 +162,103 @@ describe('memory configuration', () => {
     })
     expect(defaults.observationalMemory).toMatchObject({
       observation: { messageTokens: 128_000 },
+    })
+
+    await memory.settled()
+    await storage.close()
+  })
+})
+
+describe('thread title state', () => {
+  it('marks title-only updates as generated and clears the preview', async () => {
+    const storage = new LibSQLStore({
+      id: 'generated-title-storage',
+      url: ':memory:',
+    })
+    const memory = createAgentMemory(storage, testModel())
+    await memory.createThread({
+      threadId: 'generated-title-thread',
+      resourceId: 'resource-a',
+      title: '',
+      metadata: {
+        titleSource: 'auto',
+        fallbackTitle: 'Preview title',
+        runtimeConfig: { connectionId: 'connection-a' },
+      },
+    })
+
+    const updated = await memory.updateThread({
+      id: 'generated-title-thread',
+      title: 'Generated title',
+    })
+
+    expect(updated).toMatchObject({
+      title: 'Generated title',
+      metadata: {
+        titleSource: 'generated',
+        titlePinned: false,
+        runtimeConfig: { connectionId: 'connection-a' },
+      },
+    })
+    expect(updated.metadata?.fallbackTitle).toBeUndefined()
+    const persisted = await memory.getThreadById({
+      threadId: 'generated-title-thread',
+    })
+    expect(persisted?.metadata).not.toHaveProperty('fallbackTitle')
+
+    await memory.settled()
+    await storage.close()
+  })
+
+  it('allows a generated title to overwrite and unpin a manual title', async () => {
+    const storage = new LibSQLStore({
+      id: 'late-generated-title-storage',
+      url: ':memory:',
+    })
+    const memory = createAgentMemory(storage, testModel())
+    await memory.createThread({
+      threadId: 'late-generated-title-thread',
+      resourceId: 'resource-a',
+      title: 'Manual title',
+      metadata: { titleSource: 'manual', titlePinned: true },
+    })
+
+    const updated = await memory.updateThread({
+      id: 'late-generated-title-thread',
+      title: 'Late generated title',
+    })
+
+    expect(updated).toMatchObject({
+      title: 'Late generated title',
+      metadata: { titleSource: 'generated', titlePinned: false },
+    })
+
+    await memory.settled()
+    await storage.close()
+  })
+
+  it('preserves manual metadata supplied by a rename update', async () => {
+    const storage = new LibSQLStore({
+      id: 'manual-title-storage',
+      url: ':memory:',
+    })
+    const memory = createAgentMemory(storage, testModel())
+    await memory.createThread({
+      threadId: 'manual-title-thread',
+      resourceId: 'resource-a',
+      title: '',
+      metadata: { titleSource: 'auto', fallbackTitle: 'Preview title' },
+    })
+
+    const updated = await memory.updateThread({
+      id: 'manual-title-thread',
+      title: 'Manual title',
+      metadata: { titleSource: 'manual', titlePinned: true },
+    })
+
+    expect(updated).toMatchObject({
+      title: 'Manual title',
+      metadata: { titleSource: 'manual', titlePinned: true },
     })
 
     await memory.settled()

@@ -1,5 +1,6 @@
-import type { AgentConfig } from '@mastra/core/agent'
+import type { MastraModelConfig } from '@mastra/core/llm'
 import type { MemoryConfigInternal } from '@mastra/core/memory'
+import type { DynamicArgument } from '@mastra/core/types'
 import type { LibSQLStore } from '@mastra/libsql'
 import { Memory } from '@mastra/memory'
 
@@ -28,6 +29,24 @@ type RuntimeMemoryConfig = Omit<MemoryConfigInternal, 'observationalMemory'> & {
 }
 
 class AgentMemory extends Memory {
+  override async updateThread(
+    args: Parameters<Memory['updateThread']>[0],
+  ): ReturnType<Memory['updateThread']> {
+    if (args.title === undefined || args.metadata !== undefined) {
+      return super.updateThread(args)
+    }
+
+    const thread = await this.getThreadById({ threadId: args.id })
+    const metadata = {
+      ...thread?.metadata,
+      titleSource: 'generated',
+      titlePinned: false,
+      fallbackTitle: undefined,
+    }
+
+    return super.updateThread({ ...args, metadata })
+  }
+
   override getMergedThreadConfig(
     config?: RuntimeMemoryConfig,
   ): MemoryConfigInternal {
@@ -56,7 +75,7 @@ class AgentMemory extends Memory {
 
 export function createAgentMemory(
   storage: LibSQLStore,
-  model: AgentConfig['model'],
+  model: DynamicArgument<MastraModelConfig>,
 ): Memory {
   return new AgentMemory({
     storage,
@@ -64,6 +83,13 @@ export function createAgentMemory(
     options: {
       lastMessages: 20,
       semanticRecall: false,
+      generateTitle: {
+        model,
+        instructions:
+          '根据首轮用户诉求生成一个简短、准确的中文标题，不加引号和句号。',
+        minMessages: 2,
+        emitEvent: true,
+      },
       observationalMemory: {
         model,
         observation: {
