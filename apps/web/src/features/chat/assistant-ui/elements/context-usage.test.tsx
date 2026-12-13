@@ -1,285 +1,133 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ContextCompactResult, ContextUsage } from '@mastra-demo/contracts'
-import { compactContext, getContextUsage } from '@/features/chat/api'
+import type { ContextCompactResult } from '@mastra-demo/contracts'
 
 import { ContextUsageIndicator } from './context-usage.aui'
 
-vi.mock('@/features/chat/api', () => ({
-  getContextUsage: vi.fn(),
+const mocks = vi.hoisted(() => ({
+  useContextUsage: vi.fn(),
   compactContext: vi.fn(),
+  getContextUsage: vi.fn(),
 }))
 
-const getContextUsageMock = vi.mocked(getContextUsage)
-const compactContextMock = vi.mocked(compactContext)
+vi.mock('./use-context-usage', () => ({
+  useContextUsage: mocks.useContextUsage,
+}))
 
-function usage(overrides: Partial<ContextUsage> = {}): ContextUsage {
-  return {
-    enabled: true,
-    messageTokens: 3420,
-    messageThreshold: 6000,
-    observationTokens: 0,
-    observationThreshold: 40000,
-    isCompacting: false,
-    canCompact: true,
-    lastObservedAt: null,
-    generationCount: 0,
-    ...overrides,
-  }
-}
+vi.mock('@/features/chat/api', () => ({
+  compactContext: mocks.compactContext,
+  getContextUsage: mocks.getContextUsage,
+}))
 
-function renderIndicator(props: Partial<{ isRunning: boolean }> = {}) {
+function renderIndicator(contextUsageLimit?: number) {
   return render(
     <ContextUsageIndicator
       resourceId="resource-a"
       threadId="thread-a"
-      {...props}
+      contextUsageLimit={contextUsageLimit}
     />,
   )
 }
 
+async function openPanel() {
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: /上下文用量/ }))
+  return user
+}
+
 beforeEach(() => {
-  getContextUsageMock.mockReset()
-  compactContextMock.mockReset()
+  mocks.useContextUsage.mockReset().mockReturnValue({
+    used: 3_420,
+    messageId: 'assistant-a',
+  })
+  mocks.compactContext.mockReset()
+  mocks.getContextUsage.mockReset()
 })
 
 describe('ContextUsageIndicator', () => {
-  it('shows the rounded usage percent and a normal tone below 80%', async () => {
-    getContextUsageMock.mockResolvedValue(usage())
+  it('renders official runtime usage without requesting the usage endpoint', async () => {
+    renderIndicator(6_000)
+    await openPanel()
 
-    renderIndicator()
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '57')
+    expect(mocks.getContextUsage).not.toHaveBeenCalled()
+  })
 
-    const trigger = await screen.findByRole('button', {
-      name: 'Context usage: 57%',
+  it('renders a zero state for a new conversation and disables compaction', async () => {
+    mocks.useContextUsage.mockReturnValue({ used: 0, messageId: '' })
+    renderIndicator(128_000)
+    await openPanel()
+
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0')
+    expect(screen.getByRole('button', { name: '整理上下文' })).toBeDisabled()
+    expect(mocks.getContextUsage).not.toHaveBeenCalled()
+  })
+
+  it('uses the default limit when a resolved conversation has no limit', async () => {
+    mocks.useContextUsage.mockReturnValue({
+      used: 102_400,
+      messageId: 'assistant-a',
     })
-    expect(trigger).toHaveAttribute('data-tone', 'normal')
-  })
-
-  it('warns at or above 80% and turns critical at 100%', async () => {
-    getContextUsageMock.mockResolvedValue(usage({ messageTokens: 5400 }))
-
-    const { unmount } = renderIndicator()
-    expect(
-      await screen.findByRole('button', { name: 'Context usage: 90%' }),
-    ).toHaveAttribute('data-tone', 'warning')
-    unmount()
-
-    getContextUsageMock.mockResolvedValue(usage({ messageTokens: 6000 }))
-    renderIndicator()
-    expect(
-      await screen.findByRole('button', { name: 'Context usage: 100%' }),
-    ).toHaveAttribute('data-tone', 'critical')
-  })
-
-  it('treats a zero threshold as zero percent instead of NaN', async () => {
-    getContextUsageMock.mockResolvedValue(usage({ messageThreshold: 0 }))
-
     renderIndicator()
 
-    expect(
-      await screen.findByRole('button', { name: 'Context usage: 0%' }),
-    ).toBeInTheDocument()
-  })
-
-  it('opens the usage panel with a compaction control', async () => {
-    const user = userEvent.setup()
-    getContextUsageMock.mockResolvedValue(usage())
-
-    renderIndicator()
-    await user.click(
-      await screen.findByRole('button', { name: 'Context usage: 57%' }),
+    expect(screen.getByRole('button', { name: /80%/ })).toHaveAttribute(
+      'data-tone',
+      'warning',
     )
-
-    expect(
-      await screen.findByRole('button', { name: '立即压缩上下文' }),
-    ).toBeInTheDocument()
   })
 
-  it('compacts once per click and renders the refreshed usage', async () => {
+  it('disables compaction while running and keeps the official numbers', async () => {
     const user = userEvent.setup()
-    getContextUsageMock.mockResolvedValue(usage())
     let resolveCompact: ((value: ContextCompactResult) => void) | undefined
-    compactContextMock.mockReturnValue(
+    mocks.compactContext.mockReturnValue(
       new Promise<ContextCompactResult>(resolve => {
         resolveCompact = resolve
       }),
     )
+    renderIndicator(6_000)
+    await openPanel()
+    const button = screen.getByRole('button', { name: '整理上下文' })
 
-    renderIndicator()
-    await user.click(
-      await screen.findByRole('button', { name: 'Context usage: 57%' }),
-    )
+    await user.click(button)
+    await user.click(button)
 
-    const compactButton = await screen.findByRole('button', {
-      name: '立即压缩上下文',
-    })
-    await user.click(compactButton)
-    await user.click(compactButton)
-
-    expect(compactContextMock).toHaveBeenCalledTimes(1)
-    expect(compactButton).toBeDisabled()
+    expect(mocks.compactContext).toHaveBeenCalledTimes(1)
+    expect(button).toBeDisabled()
 
     await act(async () => {
       resolveCompact?.({
-        usage: usage({
+        usage: {
+          enabled: true,
           messageTokens: 800,
-          lastObservedAt: '2026-12-10T10:00:00.000Z',
+          messageThreshold: 6_000,
+          observationTokens: 0,
+          observationThreshold: 40_000,
+          isCompacting: false,
+          canCompact: true,
+          lastObservedAt: null,
           generationCount: 1,
-        }),
+        },
         observed: true,
         reflected: false,
       })
     })
 
-    expect(await screen.findByText('已压缩')).toBeInTheDocument()
-    expect(screen.getByText('800 / 6,000 token')).toBeInTheDocument()
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '57')
+    expect(button).toBeEnabled()
   })
 
-  it('reports nothing to compact and disables the button', async () => {
-    const user = userEvent.setup()
-    getContextUsageMock.mockResolvedValue(usage())
-    compactContextMock.mockResolvedValue({
-      usage: usage(),
-      observed: false,
-      reflected: false,
-    })
+  it('keeps the current usage and surfaces compaction failures', async () => {
+    mocks.compactContext.mockRejectedValue(new Error('observer failed'))
+    renderIndicator(6_000)
+    const user = await openPanel()
 
-    renderIndicator()
-    await user.click(
-      await screen.findByRole('button', { name: 'Context usage: 57%' }),
-    )
-    await user.click(
-      await screen.findByRole('button', { name: '立即压缩上下文' }),
-    )
-
-    expect(await screen.findByText('暂无可压缩内容')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: '立即压缩上下文' }),
-    ).toBeDisabled()
-  })
-
-  it('disables compaction for an empty thread and explains why', async () => {
-    const user = userEvent.setup()
-    getContextUsageMock.mockResolvedValue(
-      usage({ messageTokens: 0, canCompact: false }),
-    )
-
-    renderIndicator()
-    await user.click(
-      await screen.findByRole('button', { name: 'Context usage: 0%' }),
-    )
-
-    expect(
-      await screen.findByRole('button', { name: '立即压缩上下文' }),
-    ).toBeDisabled()
-    expect(screen.getByText('暂无可压缩内容')).toBeInTheDocument()
-  })
-
-  it('keeps the compaction error when a later usage read succeeds', async () => {
-    const user = userEvent.setup()
-    getContextUsageMock.mockResolvedValue(usage())
-    compactContextMock.mockRejectedValue(new Error('observer failed'))
-
-    let resolveLateRead: ((value: ContextUsage) => void) | undefined
-    const lateRead = new Promise<ContextUsage>(resolve => {
-      resolveLateRead = resolve
-    })
-    renderIndicator()
-    await screen.findByRole('button', { name: 'Context usage: 57%' })
-    getContextUsageMock.mockReturnValueOnce(lateRead)
-    await user.click(screen.getByRole('button', { name: 'Context usage: 57%' }))
-    await user.click(
-      await screen.findByRole('button', { name: '立即压缩上下文' }),
-    )
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'observer failed',
-    )
-
-    await act(async () => {
-      resolveLateRead?.(usage())
-    })
-
-    expect(screen.getByRole('alert')).toHaveTextContent('observer failed')
-  })
-
-  it('surfaces a compaction failure and keeps the previous numbers', async () => {
-    const user = userEvent.setup()
-    getContextUsageMock.mockResolvedValue(usage())
-    compactContextMock.mockRejectedValue(new Error('observer failed'))
-
-    renderIndicator()
-    await user.click(
-      await screen.findByRole('button', { name: 'Context usage: 57%' }),
-    )
-    await user.click(
-      await screen.findByRole('button', { name: '立即压缩上下文' }),
-    )
+    await user.click(screen.getByRole('button', { name: '整理上下文' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'observer failed',
     )
-    expect(screen.getByText('3,420 / 6,000 token')).toBeInTheDocument()
-  })
-
-  it('renders nothing when observational memory is unavailable', async () => {
-    getContextUsageMock.mockResolvedValue(usage({ enabled: false }))
-
-    renderIndicator()
-
-    await waitFor(() => expect(getContextUsageMock).toHaveBeenCalled())
-    expect(screen.queryByRole('button', { name: /Context usage/ })).toBeNull()
-  })
-
-  it('ignores a late response from a previous thread', async () => {
-    let resolveFirst: ((value: ContextUsage) => void) | undefined
-    const first = new Promise<ContextUsage>(resolve => {
-      resolveFirst = resolve
-    })
-    getContextUsageMock.mockReturnValueOnce(first)
-    getContextUsageMock.mockResolvedValue(usage({ messageTokens: 800 }))
-
-    const { rerender } = render(
-      <ContextUsageIndicator resourceId="resource-a" threadId="thread-a" />,
-    )
-    rerender(
-      <ContextUsageIndicator resourceId="resource-a" threadId="thread-b" />,
-    )
-
-    expect(
-      await screen.findByRole('button', { name: 'Context usage: 13%' }),
-    ).toBeInTheDocument()
-
-    await act(async () => {
-      resolveFirst?.(usage())
-    })
-
-    expect(
-      screen.getByRole('button', { name: 'Context usage: 13%' }),
-    ).toBeInTheDocument()
-  })
-
-  it('refetches when a run finishes', async () => {
-    getContextUsageMock.mockResolvedValue(usage())
-
-    const { rerender } = render(
-      <ContextUsageIndicator
-        resourceId="resource-a"
-        threadId="thread-a"
-        isRunning
-      />,
-    )
-    await screen.findByRole('button', { name: 'Context usage: 57%' })
-
-    rerender(
-      <ContextUsageIndicator
-        resourceId="resource-a"
-        threadId="thread-a"
-        isRunning={false}
-      />,
-    )
-
-    await waitFor(() => expect(getContextUsageMock).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '57')
   })
 })

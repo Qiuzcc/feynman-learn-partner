@@ -1,4 +1,3 @@
-import { useAuiState } from '@assistant-ui/react'
 import { useMemo, type FC } from 'react'
 
 import { ContextUsageIndicator } from '@/features/chat/assistant-ui/elements/context-usage.aui'
@@ -27,14 +26,11 @@ const ContextUsageSlot: FC<{
   threadId: string
   contextUsageLimit?: number
 }> = ({ resourceId, threadId, contextUsageLimit }) => {
-  const isRunning = useAuiState(state => state.thread.isRunning)
-
   return (
     <ContextUsageIndicator
       resourceId={resourceId}
       threadId={threadId}
       contextUsageLimit={contextUsageLimit}
-      isRunning={isRunning}
     />
   )
 }
@@ -52,9 +48,8 @@ const ThreadWithContextUsage: FC<{
   canSend,
   sendDisabledReason,
 }) => {
-  // Keep this component type stable across runs: rebuilding it when `isRunning`
-  // flips would remount the indicator and drop its open panel and in-flight
-  // compaction state. The run subscription lives inside `ContextUsageSlot`.
+  // Keep this component type stable across runs so the indicator does not remount
+  // when the runtime starts or stops.
   const knowledgeDoc = useOptionalKnowledgeDocContext()
   const hasKnowledgeDoc = knowledgeDoc !== null && knowledgeDoc.threadId !== ''
   const startOrOpen = knowledgeDoc?.startOrOpen
