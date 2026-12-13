@@ -8,6 +8,7 @@ import { createKnowledgeDocumentRoutes } from '../server/knowledge-document-rout
 import { KnowledgeDocumentRepository } from '../server/knowledge-document-repository'
 import { SettingsRepository } from '../server/settings-repository'
 import { createSettingsRoutes } from '../server/settings-routes'
+import { createSuggestionRoutes } from '../server/suggestions-routes'
 import { SettingsService } from '../server/settings-service'
 import { createPersonalAssistant } from './agents/personal-assistant'
 import { createChatRoute } from './chat-route'
@@ -76,6 +77,7 @@ export const mastra = new Mastra({
       }),
       ...createKnowledgeDocumentRoutes(knowledgeDocumentRepository),
       ...createSettingsRoutes(settingsService),
+      ...createSuggestionRoutes({ getMemory, getSettings: settingsService }),
     ],
   },
 })
