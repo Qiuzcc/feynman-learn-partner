@@ -70,7 +70,7 @@ export const mastra = new Mastra({
     apiRoutes: [
       createChatRoute(getMemory, settingsService),
       ...createConversationRoutes(getMemory, () => settingsService),
-      ...createContextRoutes(getMemory),
+      ...createContextRoutes(getMemory, settingsService),
       ...createKnowledgeDocRoutes({
         getMemory,
         getWorkflow: () => knowledgeDocWorkflow,

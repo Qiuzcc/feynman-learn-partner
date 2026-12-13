@@ -170,6 +170,7 @@ export function createChatRoute(
             await contextService.compact(
               body.memory.resource,
               body.memory.thread,
+              requestContext,
             )
           },
         })

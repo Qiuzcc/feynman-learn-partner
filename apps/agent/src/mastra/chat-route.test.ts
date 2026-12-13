@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { RequestContext } from '@mastra/core/request-context'
 import { uiMessageChunkSchema } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -197,6 +198,7 @@ describe('chat route', () => {
       threadId: 'thread-1',
       resourceId: 'resource-1',
       force: true,
+      requestContext: expect.any(RequestContext),
     })
   })
 })

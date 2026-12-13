@@ -50,8 +50,10 @@ describe('withProactiveCompaction', () => {
       }),
     )
 
-    expect(shouldCompact).toHaveBeenCalledTimes(1)
-    expect(compact).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => {
+      expect(shouldCompact).toHaveBeenCalledTimes(1)
+      expect(compact).toHaveBeenCalledTimes(1)
+    })
     expect(chunks).toEqual([finish])
   })
 
@@ -59,20 +61,23 @@ describe('withProactiveCompaction', () => {
     ['below threshold', 200, true],
     ['zero threshold', 0, true],
     ['already compacting', 100, false],
-  ] as const)('skips compaction when %s', async (_label, threshold, allowed) => {
-    const compact = vi.fn(async () => undefined)
-    const shouldCompact = vi.fn(async () => allowed)
+  ] as const)(
+    'skips compaction when %s',
+    async (_label, threshold, allowed) => {
+      const compact = vi.fn(async () => undefined)
+      const shouldCompact = vi.fn(async () => allowed)
 
-    await collect(
-      withProactiveCompaction(streamOf([finishChunk()]), {
-        threshold,
-        shouldCompact,
-        compact,
-      }),
-    )
+      await collect(
+        withProactiveCompaction(streamOf([finishChunk()]), {
+          threshold,
+          shouldCompact,
+          compact,
+        }),
+      )
 
-    expect(compact).not.toHaveBeenCalled()
-  })
+      expect(compact).not.toHaveBeenCalled()
+    },
+  )
 
   it('ignores finish metadata without a valid latest step', async () => {
     const compact = vi.fn(async () => undefined)
@@ -95,6 +100,31 @@ describe('withProactiveCompaction', () => {
     expect(chunks).toEqual([finish])
   })
 
+  it('closes the stream before compaction finishes', async () => {
+    let resolveCompact: (() => void) | undefined
+    const compact = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          resolveCompact = resolve
+        }),
+    )
+    const collected = collect(
+      withProactiveCompaction(streamOf([finishChunk()]), {
+        threshold: 100,
+        shouldCompact: async () => true,
+        compact,
+      }),
+    )
+
+    const result = await Promise.race([
+      collected.then(() => 'closed'),
+      new Promise(resolve => setTimeout(() => resolve('blocked'), 50)),
+    ])
+    resolveCompact?.()
+
+    expect(result).toBe('closed')
+  })
+
   it('keeps the stream successful when compaction fails', async () => {
     const compact = vi.fn(async () => {
       throw new Error('compaction failed')
@@ -109,7 +139,7 @@ describe('withProactiveCompaction', () => {
       }),
     )
 
-    expect(compact).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(compact).toHaveBeenCalledTimes(1))
     expect(chunks).toEqual([finish])
   })
 })

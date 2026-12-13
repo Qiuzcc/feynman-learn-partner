@@ -36,7 +36,7 @@ export function withProactiveCompaction(
   let checked = false
   return stream.pipeThrough(
     new TransformStream<UIMessageChunk, UIMessageChunk>({
-      async transform(chunk, controller) {
+      transform(chunk, controller) {
         controller.enqueue(chunk)
         if (checked || chunk.type !== 'finish') return
         checked = true
@@ -44,11 +44,13 @@ export function withProactiveCompaction(
         const used = latestStepTokens(chunk.messageMetadata)
         if (used === undefined || threshold <= 0 || used < threshold) return
 
-        try {
-          if (await shouldCompact()) await compact()
-        } catch {
-          return
-        }
+        void (async () => {
+          try {
+            if (await shouldCompact()) await compact()
+          } catch {
+            return
+          }
+        })()
       },
     }),
   )

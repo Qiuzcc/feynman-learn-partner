@@ -1,16 +1,24 @@
+import { RequestContext } from '@mastra/core/request-context'
 import { registerApiRoute, type ApiRoute } from '@mastra/core/server'
 import type { Context } from 'hono'
 import { z } from 'zod'
 
+import {
+  RUNTIME_API_KEY_CONTEXT_KEY,
+  RUNTIME_CONFIG_CONTEXT_KEY,
+} from '../mastra/model-registry'
 import {
   ContextService,
   ContextUnavailableError,
   type ContextMemory,
 } from './context-service'
 import {
+  ConversationConfigurationError,
   ConversationNotFoundError,
   ConversationValidationError,
 } from './conversation-service'
+import type { SettingsService } from './settings-service'
+import type { ConversationRuntimeConfig } from './settings-types'
 
 const resourceIdSchema = z
   .string({ error: 'resourceId is required' })
@@ -26,6 +34,7 @@ const compactBodySchema = z.object({
   resourceId: resourceIdSchema,
   threadId: threadIdSchema,
 })
+const runtimeConfigSchema = z.object({ connectionId: z.string().min(1) })
 
 type GetMemory = () => Promise<ContextMemory>
 
@@ -54,34 +63,67 @@ function errorResponse(c: Context, error: unknown): Response {
   if (error instanceof ConversationNotFoundError) {
     return c.json({ error: error.message }, 404)
   }
+  if (error instanceof ConversationConfigurationError) {
+    return c.json({ error: error.message }, 409)
+  }
   if (error instanceof ContextUnavailableError) {
     return c.json({ error: error.message }, 503)
   }
   return c.json({ error: 'Internal server error' }, 500)
 }
 
-function handle(
-  getMemory: GetMemory,
-  operation: (service: ContextService, c: Context) => Promise<Response>,
-) {
-  return async (c: Context): Promise<Response> => {
-    try {
-      const service = new ContextService(await getMemory())
-      return await operation(service, c)
-    } catch (error) {
-      return errorResponse(c, error)
-    }
+async function createRuntimeContext(
+  memory: ContextMemory,
+  settings: SettingsService,
+  resourceId: string,
+  threadId: string,
+): Promise<RequestContext> {
+  const thread = await memory.getThreadById({ threadId })
+  if (!thread || thread.resourceId !== resourceId) {
+    throw new ConversationNotFoundError()
   }
+  const parsed = runtimeConfigSchema.safeParse(thread.metadata?.runtimeConfig)
+  if (!parsed.success) throw new ConversationConfigurationError()
+  const runtimeConfig = thread.metadata
+    ?.runtimeConfig as ConversationRuntimeConfig
+  const apiKey = await settings.getConnectionApiKey(parsed.data.connectionId)
+  if (!apiKey) throw new ConversationConfigurationError()
+
+  const requestContext = new RequestContext()
+  requestContext.set(RUNTIME_CONFIG_CONTEXT_KEY, runtimeConfig)
+  requestContext.set(RUNTIME_API_KEY_CONTEXT_KEY, apiKey)
+  return requestContext
 }
 
-export function createContextRoutes(getMemory: GetMemory): ApiRoute[] {
+export function createContextRoutes(
+  getMemory: GetMemory,
+  getSettings: SettingsService,
+): ApiRoute[] {
   return [
     registerApiRoute('/context/compact', {
       method: 'POST',
-      handler: handle(getMemory, async (service, c) => {
-        const body = parseWith(compactBodySchema, await parseJson(c))
-        return c.json(await service.compact(body.resourceId, body.threadId))
-      }),
+      handler: async (c: Context): Promise<Response> => {
+        try {
+          const body = parseWith(compactBodySchema, await parseJson(c))
+          const memory = await getMemory()
+          const service = new ContextService(memory)
+          const requestContext = await createRuntimeContext(
+            memory,
+            getSettings,
+            body.resourceId,
+            body.threadId,
+          )
+          return c.json(
+            await service.compact(
+              body.resourceId,
+              body.threadId,
+              requestContext,
+            ),
+          )
+        } catch (error) {
+          return errorResponse(c, error)
+        }
+      },
     }),
   ]
 }
