@@ -17,6 +17,7 @@ const apiMocks = vi.hoisted(() => ({
   renameConversation: vi.fn(),
   ensureAutoTitle: vi.fn(),
   deleteConversation: vi.fn(),
+  getWelcomeSuggestions: vi.fn(),
 }))
 
 vi.mock('./api', async importOriginal => ({
@@ -91,6 +92,7 @@ beforeEach(() => {
     hasMore: false,
     nextCursor: null,
   })
+  apiMocks.getWelcomeSuggestions.mockResolvedValue(['帮我规划今天的任务'])
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -116,6 +118,26 @@ beforeEach(() => {
 })
 
 describe('persistent runtime view integration', () => {
+  it('renders a welcome suggestion for a new conversation', async () => {
+    apiMocks.listConversations.mockResolvedValue([])
+
+    await renderWithProbeRouter(
+      <ConversationsProvider>
+        <KnowledgeDocBridge>
+          <ChatRuntimeViewProvider>
+            <ChatRuntimeHost />
+            <Harness />
+          </ChatRuntimeViewProvider>
+        </KnowledgeDocBridge>
+      </ConversationsProvider>,
+      { initialEntries: ['/chat/new'] },
+    )
+
+    expect(
+      await screen.findByRole('button', { name: /帮我规划今天的任务/ }),
+    ).toBeInTheDocument()
+  })
+
   it('keeps rendered messages when the real chat view unmounts and remounts', async () => {
     const user = userEvent.setup()
     await renderWithProbeRouter(

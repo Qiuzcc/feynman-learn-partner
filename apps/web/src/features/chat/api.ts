@@ -12,6 +12,37 @@ export { ConversationApiError, request } from '@/lib/request'
 
 export const CONVERSATION_MESSAGES_PAGE_SIZE = 50
 
+export type WelcomeSuggestionsOptions = {
+  threadId?: string
+  signal?: AbortSignal
+  fetchImpl?: typeof fetch
+}
+
+export async function getWelcomeSuggestions(
+  resourceId: string,
+  options: WelcomeSuggestionsOptions = {},
+): Promise<string[]> {
+  const result = await request<{ suggestions: unknown }>(
+    '/suggestions/welcome',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        resourceId,
+        ...(options.threadId ? { threadId: options.threadId } : {}),
+      }),
+      ...(options.signal ? { signal: options.signal } : {}),
+    },
+    options.fetchImpl,
+  )
+  if (
+    !Array.isArray(result.suggestions) ||
+    result.suggestions.some(suggestion => typeof suggestion !== 'string')
+  ) {
+    throw new Error('Mastra returned invalid suggestions')
+  }
+  return result.suggestions
+}
+
 function conversationPath(resourceId: string, threadId?: string): string {
   const resource = `resourceId=${encodeURIComponent(resourceId)}`
   return threadId === undefined
