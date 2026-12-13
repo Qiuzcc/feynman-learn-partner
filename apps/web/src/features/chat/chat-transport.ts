@@ -1,4 +1,5 @@
 import { AssistantChatTransport } from '@assistant-ui/ai-sdk'
+import type { UIMessage } from 'ai'
 
 import { CHAT_ENDPOINT } from '@/lib/config'
 
@@ -7,6 +8,7 @@ type ChatTransportOptions = {
   threadId: string
   fetchImpl?: typeof fetch
   beforeSend?: () => Promise<string>
+  onUserMessage?: (threadId: string, message: UIMessage) => void
 }
 
 export function createChatTransport({
@@ -14,6 +16,7 @@ export function createChatTransport({
   threadId,
   fetchImpl,
   beforeSend,
+  onUserMessage,
 }: ChatTransportOptions) {
   let activeThreadId = threadId
   return new AssistantChatTransport({
@@ -24,6 +27,9 @@ export function createChatTransport({
       if (!newestMessage) throw new Error('Cannot send an empty conversation')
       if (beforeSend && activeThreadId === threadId) {
         activeThreadId = await beforeSend()
+      }
+      if (newestMessage.role === 'user') {
+        onUserMessage?.(activeThreadId, newestMessage)
       }
 
       return {

@@ -5,7 +5,6 @@ import {
   compactContext,
   createConversation,
   deleteConversation,
-  ensureAutoTitle,
   getContextUsage,
   getConversation,
   getConversationMessages,
@@ -191,22 +190,6 @@ describe('conversation API client', () => {
     expect(requestBody(fetchImpl)).toEqual({
       resourceId: RESOURCE_ID,
       title: 'Manual title',
-    })
-  })
-
-  it('requests an automatic title from the first user text', async () => {
-    const titled = { ...conversation, title: 'First question' }
-    const fetchImpl = fetchReturning(jsonResponse({ conversation: titled }))
-
-    await expect(
-      ensureAutoTitle(RESOURCE_ID, THREAD_ID, 'First question', fetchImpl),
-    ).resolves.toEqual(titled)
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}/title`,
-    )
-    expect(requestBody(fetchImpl)).toEqual({
-      resourceId: RESOURCE_ID,
-      firstUserText: 'First question',
     })
   })
 
