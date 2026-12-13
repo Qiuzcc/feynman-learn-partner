@@ -143,7 +143,7 @@ export function VirtualMessageList({
       <div className="min-h-6" data-slot="aui_history-paging-status">
         {isLoadingEarlier ? (
           <span role="status" className="text-muted-foreground text-xs">
-            Loading earlier messages…
+            正在加载更早的消息…
           </span>
         ) : null}
         {error ? (
@@ -157,7 +157,7 @@ export function VirtualMessageList({
               className="underline"
               onClick={onRetryEarlier}
             >
-              Retry
+              重试
             </button>
           </div>
         ) : null}

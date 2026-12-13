@@ -108,11 +108,11 @@ const statusIconMap: Record<ToolStatus, React.ElementType> = {
 }
 
 const formatToolDuration = (ms: number) => {
-  if (ms < 1000) return '<1s'
+  if (ms < 1000) return '<1秒'
   const seconds = ms / 1000
-  if (seconds < 10) return `${(Math.floor(seconds * 10) / 10).toFixed(1)}s`
-  if (seconds < 60) return `${Math.floor(seconds)}s`
-  return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`
+  if (seconds < 10) return `${(Math.floor(seconds * 10) / 10).toFixed(1)}秒`
+  if (seconds < 60) return `${Math.floor(seconds)}秒`
+  return `${Math.floor(seconds / 60)}分 ${Math.floor(seconds % 60)}秒`
 }
 
 function ToolFallbackDuration({
@@ -159,14 +159,14 @@ function ToolFallbackTrigger({
   const Icon = statusIconMap[statusType]
   const label =
     responseDeliveryStatus === 'queued'
-      ? 'Reply queued, not sent yet'
+      ? '回复已排队，尚未发送'
       : statusType === 'running'
-        ? 'Running tool'
+        ? '工具运行中'
         : statusType === 'requires-action'
-          ? 'Waiting on tool'
+          ? '等待工具执行'
           : statusType === 'incomplete'
-            ? `${isCancelled ? 'Cancelled' : 'Failed'} tool`
-            : 'Used tool'
+            ? `${isCancelled ? '工具已取消' : '工具执行失败'}`
+            : '已使用工具'
 
   return (
     <CollapsibleTrigger
@@ -193,7 +193,7 @@ function ToolFallbackTrigger({
           isRunning && 'shimmer motion-reduce:animate-none',
         )}
       >
-        {label}: <b>{toolName}</b>
+        {label}：<b>{toolName}</b>
       </span>
       <ToolFallbackDuration />
       <ChevronDownIcon
@@ -281,7 +281,7 @@ const formatUnknownValue = (value: unknown, space?: number): string => {
   try {
     return String(value)
   } catch {
-    return '[Unserializable value]'
+    return '[无法序列化的值]'
   }
 }
 
@@ -301,7 +301,7 @@ function ToolFallbackResult({
       {...props}
     >
       <p className="aui-tool-fallback-result-header text-muted-foreground text-xs font-medium">
-        Result:
+        结果：
       </p>
       <pre className="aui-tool-fallback-result-content bg-muted/50 text-foreground/90 mt-1 rounded-md p-2.5 text-xs break-words whitespace-pre-wrap">
         {formatUnknownValue(result, 2)}
@@ -326,7 +326,7 @@ function ToolFallbackError({
   if (!errorText) return null
 
   const isCancelled = status.reason === 'cancelled'
-  const headerText = isCancelled ? 'Cancelled reason:' : 'Error:'
+  const headerText = isCancelled ? '取消原因：' : '错误：'
 
   return (
     <div
@@ -348,10 +348,10 @@ const APPROVED_RESULT = 'Approved by user'
 const DENIED_RESULT = 'User denied tool execution'
 
 const APPROVAL_OPTION_DEFAULT_LABELS: Record<string, string> = {
-  'allow-once': 'Allow',
-  'allow-always': 'Always allow',
-  'reject-once': 'Deny',
-  'reject-always': 'Always deny',
+  'allow-once': '允许',
+  'allow-always': '始终允许',
+  'reject-once': '拒绝',
+  'reject-always': '始终拒绝',
 }
 
 const isKnownKind = (kind: string) =>
@@ -411,9 +411,7 @@ const approvalReceipt = (
     return {
       outcome: 'closed',
       label:
-        approval.resolution === 'cancelled'
-          ? 'Cancelled before a decision'
-          : 'Expired before a decision',
+        approval.resolution === 'cancelled' ? '决定前已取消' : '决定前已过期',
     }
 
   const chosen =
@@ -428,17 +426,17 @@ const approvalReceipt = (
         : approval.optionId
   const answered =
     isQuestion(approval) || (chosen !== undefined && !isKnownKind(chosen.kind))
-  const automatic = approval.isAutomatic ? ' automatically' : ''
+  const automatic = approval.isAutomatic ? '（自动）' : ''
 
   if (approval.approved)
     return {
       outcome: 'allowed',
-      label: `${answered ? 'Answered' : 'Allowed'}${automatic}`,
+      label: `${answered ? '已回答' : '已允许'}${automatic}`,
       option,
     }
   return {
     outcome: 'refused',
-    label: `${answered ? 'Dismissed' : 'Denied'}${automatic}`,
+    label: `${answered ? '已忽略' : '已拒绝'}${automatic}`,
     option,
   }
 }
@@ -651,9 +649,7 @@ function ToolFallbackApprovalQuestions({
                 disabled={locked}
                 aria-label={question.prompt}
                 placeholder={
-                  question.options?.length
-                    ? 'Or type an answer'
-                    : 'Type your answer'
+                  question.options?.length ? '或输入答案' : '输入你的答案'
                 }
               />
             ) : null}
@@ -667,7 +663,7 @@ function ToolFallbackApprovalQuestions({
           onClick={send}
           disabled={locked || !complete}
         >
-          Send
+          发送
         </Button>
         {dismissible ? (
           <Button
@@ -677,7 +673,7 @@ function ToolFallbackApprovalQuestions({
             onClick={onDismiss}
             disabled={locked}
           >
-            Dismiss
+            忽略
           </Button>
         ) : null}
       </div>
@@ -959,7 +955,7 @@ function ToolFallbackApprovalImpl({
       onClick={dismiss}
       disabled={locked}
     >
-      Dismiss
+      忽略
     </Button>
   ) : null
 
@@ -978,10 +974,8 @@ function ToolFallbackApprovalImpl({
         value={answer}
         onChange={event => setAnswer(event.target.value)}
         disabled={locked}
-        aria-label={question ? (approval?.prompt ?? 'Answer') : 'Note'}
-        placeholder={
-          question ? 'Type your answer' : 'Add a note to your decision'
-        }
+        aria-label={question ? (approval?.prompt ?? '回答') : '备注'}
+        placeholder={question ? '输入你的答案' : '为你的决定添加备注'}
       />
       {question && (
         <div className="flex items-center gap-2">
@@ -991,7 +985,7 @@ function ToolFallbackApprovalImpl({
             onClick={submitAnswer}
             disabled={locked}
           >
-            Send
+            发送
           </Button>
           {dismissButton}
         </div>
@@ -1066,7 +1060,7 @@ function ToolFallbackApprovalImpl({
             onClick={() => respondWithOption(confirming)}
             disabled={locked}
           >
-            Confirm
+            确认
           </Button>
           <Button
             size="sm"
@@ -1078,7 +1072,7 @@ function ToolFallbackApprovalImpl({
             }}
             disabled={locked}
           >
-            Back
+            返回
           </Button>
         </div>
       </div>
@@ -1124,7 +1118,7 @@ function ToolFallbackApprovalImpl({
               onClick={() => respond(false)}
               disabled={locked}
             >
-              Deny
+              拒绝
             </Button>
           )}
           {!acceptsText && dismissButton}
@@ -1178,7 +1172,7 @@ function ToolFallbackApprovalImpl({
           onClick={() => respond(true)}
           disabled={locked}
         >
-          Allow
+          允许
         </Button>
         <Button
           size="sm"
@@ -1187,7 +1181,7 @@ function ToolFallbackApprovalImpl({
           onClick={() => respond(false)}
           disabled={locked}
         >
-          Deny
+          拒绝
         </Button>
       </div>
       {answerField}

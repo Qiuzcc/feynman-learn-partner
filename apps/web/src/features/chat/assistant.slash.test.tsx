@@ -119,8 +119,8 @@ describe('Assistant slash command', () => {
   it('disables the composer and shows the reason at the run limit', () => {
     renderAssistant([], 'thread-a', false)
 
-    expect(screen.getByLabelText('Message input')).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled()
+    expect(screen.getByLabelText('消息输入框')).toBeDisabled()
+    expect(screen.getByRole('button', { name: '发送消息' })).toBeDisabled()
     expect(
       screen.getByText('已有 3 个会话正在生成，请先停止其中一个会话后再发送。'),
     ).toBeInTheDocument()
@@ -130,7 +130,7 @@ describe('Assistant slash command', () => {
     const user = userEvent.setup()
     renderAssistant([], null)
 
-    const input = screen.getByLabelText('Message input')
+    const input = screen.getByLabelText('消息输入框')
     await user.type(input, '/')
 
     const item = (await screen.findByText('生成知识文档')).closest('button')
@@ -145,7 +145,7 @@ describe('Assistant slash command', () => {
     const user = userEvent.setup()
     renderAssistant()
 
-    const input = screen.getByLabelText('Message input')
+    const input = screen.getByLabelText('消息输入框')
     await user.type(input, '/')
 
     const item = (await screen.findByText('生成知识文档')).closest('button')
@@ -162,7 +162,7 @@ describe('Assistant slash command', () => {
       { id: 'user-1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
     ])
 
-    const input = screen.getByLabelText('Message input')
+    const input = screen.getByLabelText('消息输入框')
     await user.type(input, '/')
 
     const item = (await screen.findByText('生成知识文档')).closest('button')
@@ -180,7 +180,7 @@ describe('Assistant slash command', () => {
     const user = userEvent.setup()
     renderAssistant()
 
-    const input = screen.getByLabelText('Message input')
+    const input = screen.getByLabelText('消息输入框')
     await user.type(input, '你好')
 
     expect(screen.queryByText('生成知识文档')).not.toBeInTheDocument()

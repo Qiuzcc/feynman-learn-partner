@@ -156,8 +156,8 @@ export function AudioPlayer({
         : { src, currentTime: 0, playing: false, hasError: false }),
       ...patch,
     }))
-  const displayTitle = title ?? 'Audio'
-  const playbackLabel = title ? ` ${title}` : ' audio'
+  const displayTitle = title ?? '音频'
+  const playbackLabel = title ? ` ${title}` : ' 音频'
   const durationLabel =
     duration === undefined ? '--:--' : formatDuration(duration)
 
@@ -210,7 +210,7 @@ export function AudioPlayer({
       ) : null}
       <button
         type="button"
-        aria-label={`${playing ? 'Pause' : 'Play'}${playbackLabel}`}
+        aria-label={`${playing ? '暂停' : '播放'}${playbackLabel}`}
         disabled={hasError}
         onClick={togglePlayback}
         className={cn(
@@ -232,8 +232,8 @@ export function AudioPlayer({
           max={duration ?? 0}
           step={0.1}
           value={Math.min(currentTime, duration ?? 0)}
-          aria-label="Seek"
-          aria-valuetext={`${formatDuration(currentTime)} of ${durationLabel}`}
+          aria-label="调整播放进度"
+          aria-valuetext={`已播放 ${formatDuration(currentTime)}，总时长 ${durationLabel}`}
           disabled={hasError}
           onChange={event => {
             const nextTime = Number(event.currentTarget.value)
@@ -265,7 +265,7 @@ export function AudioPlayer({
       />
       {hasError ? (
         <span role="alert" className="text-muted-foreground text-xs">
-          Can&apos;t play this audio
+          无法播放此音频
         </span>
       ) : null}
     </div>
@@ -320,7 +320,7 @@ export function VideoPlayer({
           controls={source.armed}
           playsInline
           preload={source.preload ? 'metadata' : 'none'}
-          aria-label={title ?? 'Video'}
+          aria-label={title ?? '视频'}
           className={cn(
             'block max-w-full',
             ratio !== 'auto' && 'h-full w-full object-contain',
@@ -332,7 +332,7 @@ export function VideoPlayer({
         {source.armed ? null : (
           <button
             type="button"
-            aria-label={`Play ${title ?? 'video'}`}
+            aria-label={`播放 ${title ?? '视频'}`}
             onClick={() => {
               flushSync(() => source.arm())
               videoRef.current?.focus()

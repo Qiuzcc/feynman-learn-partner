@@ -12,11 +12,11 @@ export function useAttachmentState() {
     const type = s.attachment.type
     switch (type) {
       case 'image':
-        return 'Image'
+        return '图片'
       case 'document':
-        return 'Document'
+        return '文档'
       case 'file':
-        return 'File'
+        return '文件'
       default:
         return type
     }
@@ -40,7 +40,7 @@ export function useAttachmentState() {
   const errorMessage = useAuiState(s =>
     s.attachment.status.type === 'incomplete' &&
     s.attachment.status.reason === 'error'
-      ? (s.attachment.status.message ?? 'Upload failed')
+      ? (s.attachment.status.message ?? '上传失败')
       : undefined,
   )
 
