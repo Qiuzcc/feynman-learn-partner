@@ -451,60 +451,6 @@ describe('ConversationService', () => {
     ).resolves.toMatchObject({ title: '😀'.repeat(80) })
   })
 
-  it('derives an automatic title from the first 30 Unicode code points', async () => {
-    const memory = new FakeConversationMemory([thread()])
-    const service = new ConversationService(memory, SETTINGS)
-
-    const titled = await service.ensureAutoTitle(
-      RESOURCE_ID,
-      'thread-a',
-      `  ${'😀'.repeat(31)}  `,
-    )
-
-    expect(titled.title).toBe('😀'.repeat(30))
-    expect(memory.threads.get('thread-a')?.metadata).toEqual({
-      titleSource: 'auto',
-      preserved: true,
-      runtimeConfig: RUNTIME_CONFIG,
-    })
-  })
-
-  it.each([
-    ['blank text', '   '],
-    ['an already generated title', null],
-  ])('does not generate a title for %s', async (_name, input) => {
-    const initial =
-      input === null ? thread({ title: 'Existing automatic title' }) : thread()
-    const memory = new FakeConversationMemory([initial])
-    const service = new ConversationService(memory, SETTINGS)
-
-    const result = await service.ensureAutoTitle(
-      RESOURCE_ID,
-      'thread-a',
-      input ?? 'ignored',
-    )
-
-    expect(result.title).toBe(initial.title)
-  })
-
-  it('never replaces a manually named title', async () => {
-    const memory = new FakeConversationMemory([
-      thread({ title: 'Manual title', metadata: { titleSource: 'manual' } }),
-    ])
-    const service = new ConversationService(memory, SETTINGS)
-
-    const result = await service.ensureAutoTitle(
-      RESOURCE_ID,
-      'thread-a',
-      'A new question',
-    )
-
-    expect(result.title).toBe('Manual title')
-    expect(memory.threads.get('thread-a')?.metadata).toEqual({
-      titleSource: 'manual',
-    })
-  })
-
   it('deletes an owned conversation and its messages', async () => {
     const memory = new FakeConversationMemory([thread()])
     memory.messages.set('thread-a', [])

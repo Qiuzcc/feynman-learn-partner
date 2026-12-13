@@ -344,19 +344,17 @@ describe('conversation routes', () => {
     expect(await json(response)).toEqual({
       conversation: expect.objectContaining({ title: 'Manual title' }),
     })
-    expect(memory.threads.get('thread-a')?.metadata).toEqual({
+    expect(memory.threads.get('thread-a')?.metadata).toMatchObject({
       titleSource: 'manual',
+      titlePinned: true,
     })
+    expect(
+      memory.threads.get('thread-a')?.metadata?.fallbackTitle,
+    ).toBeUndefined()
   })
 
-  it('generates an automatic title without replacing a manual title', async () => {
-    const memory = new FakeConversationMemory([
-      makeThread({
-        title: 'Manual title',
-        metadata: { titleSource: 'manual' },
-      }),
-    ])
-    const app = createApp(memory)
+  it('does not expose the legacy automatic title endpoint', async () => {
+    const app = createApp(new FakeConversationMemory([makeThread()]))
 
     const response = await app.request('/conversations/thread-a/title', {
       method: 'POST',
@@ -367,10 +365,7 @@ describe('conversation routes', () => {
       }),
     })
 
-    expect(response.status).toBe(200)
-    expect(await json(response)).toEqual({
-      conversation: expect.objectContaining({ title: 'Manual title' }),
-    })
+    expect(response.status).toBe(404)
   })
 
   it('deletes an owned conversation with an empty 204 response', async () => {
@@ -421,14 +416,6 @@ describe('conversation routes', () => {
         body: JSON.stringify({ resourceId: RESOURCE_ID, title: 42 }),
       }),
     ],
-    [
-      'invalid title body',
-      new Request('http://localhost/conversations/thread-a/title', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ resourceId: RESOURCE_ID, firstUserText: 42 }),
-      }),
-    ],
   ])('returns 400 for %s', async (_name, request) => {
     const response = await createApp(
       new FakeConversationMemory([makeThread()]),
@@ -459,17 +446,6 @@ describe('conversation routes', () => {
         body: JSON.stringify({
           resourceId: OTHER_RESOURCE_ID,
           title: 'Renamed',
-        }),
-      }),
-    ],
-    [
-      'title',
-      new Request('http://localhost/conversations/thread-a/title', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          resourceId: OTHER_RESOURCE_ID,
-          firstUserText: 'Question',
         }),
       }),
     ],

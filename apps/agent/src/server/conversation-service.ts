@@ -11,7 +11,6 @@ import type { ConversationRuntimeConfig } from './settings-types'
 
 const NEW_CONVERSATION_TITLE = '新会话'
 const MAX_TITLE_CHARACTERS = 80
-const AUTO_TITLE_CHARACTERS = 30
 
 export type ConversationMemory = {
   listThreads(args: {
@@ -196,30 +195,6 @@ export class ConversationService {
         titlePinned: true,
         fallbackTitle: undefined,
       },
-    })
-    return toDTO(updated)
-  }
-
-  async ensureAutoTitle(
-    resourceId: string,
-    threadId: string,
-    firstUserText: string,
-  ): Promise<ConversationDTO> {
-    const thread = await this.ownedThread(resourceId, threadId)
-    const text = firstUserText.trim()
-
-    if (
-      text.length === 0 ||
-      thread.metadata?.titleSource === 'manual' ||
-      thread.title !== NEW_CONVERSATION_TITLE
-    ) {
-      return toDTO(thread)
-    }
-
-    const updated = await this.memory.updateThread({
-      id: thread.id,
-      title: Array.from(text).slice(0, AUTO_TITLE_CHARACTERS).join(''),
-      metadata: { ...thread.metadata, titleSource: 'auto' },
     })
     return toDTO(updated)
   }
