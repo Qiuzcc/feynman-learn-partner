@@ -140,7 +140,14 @@ export function VirtualMessageList({
 
   return (
     <>
-      <div className="min-h-6" data-slot="aui_history-paging-status">
+      <div
+        className={
+          count > 0 || isLoadingEarlier || error !== null
+            ? 'min-h-6'
+            : undefined
+        }
+        data-slot="aui_history-paging-status"
+      >
         {isLoadingEarlier ? (
           <span role="status" className="text-muted-foreground text-xs">
             正在加载更早的消息…

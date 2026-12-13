@@ -254,6 +254,7 @@ const ThreadRoot: FC<{
   )
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   const paging = useHistoryPaging()
+  const hasMessages = useAuiState(s => s.thread.messages.length > 0)
 
   return (
     <ThreadPrimitive.Root
@@ -289,7 +290,10 @@ const ThreadRoot: FC<{
 
           {ExchangeTail ? <ExchangeTail messageId={null} /> : null}
 
-          <div data-slot="aui_message-group" className="mb-14 flex flex-col">
+          <div
+            data-slot="aui_message-group"
+            className={cn('flex flex-col', hasMessages && 'mb-14')}
+          >
             <VirtualMessageList
               scrollElement={viewport}
               components={{ Message: ThreadMessage }}
