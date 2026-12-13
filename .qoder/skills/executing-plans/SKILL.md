@@ -79,7 +79,9 @@ digraph process {
 
 工作区和账本与 superpowers:subagent-driven-development 共享，目录相同、格式相同，因此计划可以在执行中途更换执行者，新执行者从同一账本恢复。
 
-- 每份计划拥有一个工作区：技能开始时，从正在执行的工作树中，按绝对路径运行 `../subagent-driven-development/scripts/sdd-workspace PLAN_FILE`。它会打印该计划的 git 忽略目录（`<repo-root>/.superpowers/sdd/<plan-basename>/`），其中保存 **此计划** 的所有工件：账本、简报、审查包。绝不读取或写入其他计划的目录。
+- 每份计划拥有一个工作区：技能开始时，从正在执行的工作树中，按绝对路径运行 `bash "$EXECUTING_PLANS_DIR/../subagent-driven-development/scripts/sdd-workspace" PLAN_FILE`。它会打印该计划的 git 忽略目录（`<repo-root>/.superpowers/sdd/<plan-basename>/`），其中保存 **此计划** 的所有工件：账本、简报、审查包。绝不读取或写入其他计划的目录。
+- **脚本位置：** 本技能是 `executing-plans`。`task-start` 和 `task-done` 位于 `executing-plans/scripts/`；`sdd-workspace`、`task-brief` 和 `review-package` 位于 `subagent-driven-development/scripts/`。所有脚本都用 `bash` 调用，不要根据当前仓库根目录猜测路径。
+- **路径基准：** 下文 `EXECUTING_PLANS_DIR` 是加载本技能时提供的 Base directory 绝对路径（形如 `<worktree>/.qoder/skills/executing-plans`）。先设置该变量，再从正在执行的工作树根目录调用；不要依赖当前目录。
 - 在 `<workspace>/progress.md` 检查此计划的账本。如果第一行命名了你的计划文件，则带有 `Task <N>: complete` 行的任务已经完成，不要重做；从第一条没有该行的任务继续。即使上下文已经忘记，它们的提交仍存在于 git 中：压缩后，相信账本和 `git log`，而不是自己的记忆。如果账本第一行命名的是另一个计划文件，那属于其他计划的进度，保留它，并新建自己的账本。
 - 创建账本，第一行写入其身份：`# SDD ledger — plan: <计划文件路径>`。
 - `git clean -fdx` 会销毁工作区（它是被 git 忽略的临时区域）；如果发生，从 `git log` 恢复。
@@ -96,7 +98,7 @@ digraph process {
 
 ### 1. 接收任务
 
-- 从正在执行的工作树中，按绝对路径运行此技能的 `scripts/task-start PLAN_FILE N`。它会在一次调用中打印简报路径和 BASE（任务范围切割所基于的提交）。每个任务都要阅读简报，包括你在设置阶段还记得的任务：记忆是摘要，简报包含确切值、签名和测试用例。
+- 从正在执行的工作树中，按绝对路径运行本技能的 `bash "$EXECUTING_PLANS_DIR/scripts/task-start" PLAN_FILE N`（即 `executing-plans/scripts/task-start`）。它会在一次调用中打印简报路径和 BASE（任务范围切割所基于的提交）。每个任务都要阅读简报，包括你在设置阶段还记得的任务：记忆是摘要，简报包含确切值、签名和测试用例。
 - 将该任务的待办标记为 in_progress。
 
 每次工具调用都是一个重新读取整个上下文的回合。记账与工作一起进行，账本追加与提交在同一次调用中完成，绝不单独调用。
@@ -126,7 +128,7 @@ digraph process {
 
 ### 4. 完成任务
 
-从正在执行的工作树中，按绝对路径运行此技能的 `scripts/task-done PLAN_FILE N BASE -- <测试命令>`，并使用简报为整个任务指定的测试命令。它会运行测试，将完整输出保存在工作区中，打印末尾，并且只在测试通过时向账本追加完成行：
+从正在执行的工作树中，按绝对路径运行本技能的 `bash "$EXECUTING_PLANS_DIR/scripts/task-done" PLAN_FILE N BASE -- <测试命令>`（即 `executing-plans/scripts/task-done`），并使用简报为整个任务指定的测试命令。它会运行测试，将完整输出保存在工作区中，打印末尾，并且只在测试通过时向账本追加完成行：
 
 `Task <N>: complete (commits <base7>..<head7>, tests: <command> → <result>)`
 
@@ -134,7 +136,7 @@ digraph process {
 
 ## 最终审查
 
-从正在执行的工作树中，按绝对路径运行 `../subagent-driven-development/scripts/review-package PLAN_FILE MERGE_BASE HEAD`（MERGE_BASE 是分支起点提交，例如 `git merge-base main HEAD`），并根据它打印的文件进行审查。
+从正在执行的工作树中，按绝对路径运行 `bash "$EXECUTING_PLANS_DIR/../subagent-driven-development/scripts/review-package" PLAN_FILE MERGE_BASE HEAD`（MERGE_BASE 是分支起点提交，例如 `git merge-base main HEAD`），并根据它打印的文件进行审查。
 
 **有子代理工具：** 在可用的最强模型上派发审查者，因为整分支审查是判断任务。使用 superpowers:requesting-code-review 的 [code-reviewer.md](../requesting-code-review/code-reviewer.md)，传入审查包路径、计划和规格路径、计划的 Review Focus 部分原文（如果有，即计划测试未覆盖的输入类别和失败模式，审查者会逐项刻意检查），以及账本中 `Ruling:` 行的位置，以便权衡你所做的决定。显式指定模型，省略模型会继承会话模型，而它未必是最强的。这是整个运行购买的唯一全新上下文。不要跳过它，也不要用自己阅读 diff 来替代。
 
@@ -161,6 +163,7 @@ digraph process {
 
 | 借口 | 现实 |
 |--------|---------|
+| “脚本找不到” | 先设置 `EXECUTING_PLANS_DIR` 为技能 Base directory；`task-start/task-done` 在 `$EXECUTING_PLANS_DIR/scripts/`，`sdd-workspace/task-brief/review-package` 在 `$EXECUTING_PLANS_DIR/../subagent-driven-development/scripts/`；不要混用目录。 |
 | “我记得任务 N 说了什么” | 你记得的是摘要。简报包含确切值。阅读它。 |
 | “计划的代码是对的，跳过看测试失败” | 你从未见过失败的测试证明不了任何东西。它是一个步骤。运行它。 |
 | “我会最后运行全套测试，而不是每步运行” | 每步运行让你知道是哪一步破坏了它。任务结束时的运行是完成约定，不是替代品。 |
