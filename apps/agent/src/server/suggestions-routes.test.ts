@@ -30,7 +30,9 @@ const threadConfig: ConversationRuntimeConfig = {
   modelId: 'thread-model-id',
 }
 
-function makeMemory(overrides: Partial<SuggestionMemory> = {}): SuggestionMemory {
+function makeMemory(
+  overrides: Partial<SuggestionMemory> = {},
+): SuggestionMemory {
   return {
     getThreadById: vi.fn(async () => ({
       id: THREAD_ID,
@@ -40,7 +42,9 @@ function makeMemory(overrides: Partial<SuggestionMemory> = {}): SuggestionMemory
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     })),
-    getWorkingMemory: vi.fn(async () => '# User Profile\n- Goals: Learn TypeScript'),
+    getWorkingMemory: vi.fn(
+      async () => '# User Profile\n- Goals: Learn TypeScript',
+    ),
     recall: vi.fn(async () => ({ messages: [], hasMore: false })),
     ...overrides,
   } as unknown as SuggestionMemory
@@ -63,7 +67,9 @@ function createApp(options: {
   const app = new Hono()
   const memory = options.memory ?? makeMemory()
   const settings = options.settings ?? makeSettings()
-  const generate = options.generate ?? vi.fn<GenerateWelcomeSuggestions>(async () => ['One', 'Two', 'Three'])
+  const generate =
+    options.generate ??
+    vi.fn<GenerateWelcomeSuggestions>(async () => ['One', 'Two', 'Three'])
   for (const route of createSuggestionRoutes({
     getMemory: async () => memory,
     getSettings: settings,
@@ -91,10 +97,15 @@ describe('suggestion routes', () => {
   it('generates draft suggestions from default config and resource working memory', async () => {
     const { app, memory, generate } = createApp({})
 
-    const response = await app.request('/suggestions/welcome', post({ resourceId: RESOURCE_ID }))
+    const response = await app.request(
+      '/suggestions/welcome',
+      post({ resourceId: RESOURCE_ID }),
+    )
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ suggestions: ['One', 'Two', 'Three'] })
+    expect(await response.json()).toEqual({
+      suggestions: ['One', 'Two', 'Three'],
+    })
     expect(memory.getWorkingMemory).toHaveBeenCalledWith({
       threadId: 'welcome-suggestions',
       resourceId: RESOURCE_ID,
@@ -175,7 +186,10 @@ describe('suggestion routes', () => {
     vi.mocked(settings.getConnectionApiKey).mockResolvedValue(null)
     const { app, generate } = createApp({ settings })
 
-    const response = await app.request('/suggestions/welcome', post({ resourceId: RESOURCE_ID }))
+    const response = await app.request(
+      '/suggestions/welcome',
+      post({ resourceId: RESOURCE_ID }),
+    )
 
     expect(response.status).toBe(409)
     expect(generate).not.toHaveBeenCalled()
@@ -187,7 +201,10 @@ describe('suggestion routes', () => {
     })
     const { app } = createApp({ generate })
 
-    const response = await app.request('/suggestions/welcome', post({ resourceId: RESOURCE_ID }))
+    const response = await app.request(
+      '/suggestions/welcome',
+      post({ resourceId: RESOURCE_ID }),
+    )
 
     expect(response.status).toBe(500)
     expect(await response.json()).toEqual({ error: 'Internal server error' })

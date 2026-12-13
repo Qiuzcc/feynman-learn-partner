@@ -33,7 +33,7 @@
 - API key 仅在后端使用，沿用会话 `runtimeConfig` 与会话默认模型配置。
 - 建议只读取 resource-scoped working memory，不读取其他会话的消息历史，也不读取 thread-scoped observational memory。
 - 新草稿没有真实 threadId；当前 working memory 为 resource scope，读取时 threadId 不参与资源记忆查询。
-- 建议生成使用结构化输出，设置 10 秒超时。
+- 建议生成使用 JSON 文本输出并由后端 Zod 校验，设置 10 秒超时；不依赖供应商的 `response_format` 能力。
 - 不修改主聊天流协议，不增加模型工具调用，不写入会话消息历史。
 - 保留现有 `ThreadFollowupSuggestions` 组件，但本功能不启用动态追问 adapter。
 

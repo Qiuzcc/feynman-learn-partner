@@ -115,10 +115,7 @@ function contextValue(
   }
 }
 
-function renderSlot(
-  value = contextValue(),
-  initialMessages: UIMessage[] = [],
-) {
+function renderSlot(value = contextValue(), initialMessages: UIMessage[] = []) {
   return render(
     <ConversationsContext.Provider value={value}>
       <ConversationRuntimeSlot
@@ -183,7 +180,9 @@ describe('ConversationRuntimeSlot', () => {
     renderSlot()
 
     await waitFor(() => {
-      const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+      const options = mocks.useChatRuntime.mock.calls.at(
+        -1,
+      )?.[0] as RuntimeOptions
       expect(options.suggestions).toEqual([
         { prompt: 'Dynamic one' },
         { prompt: 'Dynamic two' },
@@ -196,11 +195,17 @@ describe('ConversationRuntimeSlot', () => {
 
   it('does not load suggestions when the thread already has messages', () => {
     renderSlot(contextValue(), [
-      { id: 'message-a', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
+      {
+        id: 'message-a',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Hello' }],
+      },
     ])
 
     expect(mocks.getWelcomeSuggestions).not.toHaveBeenCalled()
-    const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+    const options = mocks.useChatRuntime.mock.calls.at(
+      -1,
+    )?.[0] as RuntimeOptions
     expect(options.suggestions).toEqual([])
   })
 
@@ -209,7 +214,9 @@ describe('ConversationRuntimeSlot', () => {
     renderSlot()
 
     await waitFor(() => expect(mocks.getWelcomeSuggestions).toHaveBeenCalled())
-    const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+    const options = mocks.useChatRuntime.mock.calls.at(
+      -1,
+    )?.[0] as RuntimeOptions
     expect(options.suggestions).toEqual([])
   })
 
@@ -258,7 +265,9 @@ describe('ConversationRuntimeSlot', () => {
   it('clears loaded suggestions when a message starts', async () => {
     renderSlot()
     await waitFor(() => {
-      const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+      const options = mocks.useChatRuntime.mock.calls.at(
+        -1,
+      )?.[0] as RuntimeOptions
       expect(options.suggestions).toHaveLength(2)
     })
 
@@ -271,7 +280,9 @@ describe('ConversationRuntimeSlot', () => {
     })
 
     await waitFor(() => {
-      const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+      const options = mocks.useChatRuntime.mock.calls.at(
+        -1,
+      )?.[0] as RuntimeOptions
       expect(options.suggestions).toEqual([])
     })
   })

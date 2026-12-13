@@ -75,10 +75,9 @@ describe('conversation API client', () => {
       jsonResponse({ suggestions: ['Plan my day', 'Review my goals'] }),
     )
 
-    await expect(getWelcomeSuggestions(RESOURCE_ID, { fetchImpl })).resolves.toEqual([
-      'Plan my day',
-      'Review my goals',
-    ])
+    await expect(
+      getWelcomeSuggestions(RESOURCE_ID, { fetchImpl }),
+    ).resolves.toEqual(['Plan my day', 'Review my goals'])
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       'http://localhost:4111/suggestions/welcome',
     )

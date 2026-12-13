@@ -44,7 +44,9 @@ export function ConversationRuntimeSlot({
     releaseRun,
   } = useConversations()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
-  const [suggestions, setSuggestions] = useState<readonly ThreadSuggestion[]>([])
+  const [suggestions, setSuggestions] = useState<readonly ThreadSuggestion[]>(
+    [],
+  )
   const [hasMessages, setHasMessages] = useState(initialMessages.length > 0)
   const { target } = useChatRuntimeViewTarget()
   const viewTarget = target?.runtimeKey === runtimeKey ? target.element : null

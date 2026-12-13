@@ -78,13 +78,16 @@ export function createSuggestionRoutes({
           let runtimeConfig: ConversationRuntimeConfig
 
           if (body.threadId) {
-            const thread = await memory.getThreadById({ threadId: body.threadId })
+            const thread = await memory.getThreadById({
+              threadId: body.threadId,
+            })
             if (!thread || thread.resourceId !== body.resourceId) {
               throw new ConversationNotFoundError()
             }
             const metadataConfig = thread.metadata?.runtimeConfig
             const parsedConfig = runtimeConfigSchema.safeParse(metadataConfig)
-            if (!parsedConfig.success) throw new ConversationConfigurationError()
+            if (!parsedConfig.success)
+              throw new ConversationConfigurationError()
             runtimeConfig = metadataConfig as ConversationRuntimeConfig
           } else {
             runtimeConfig = await getSettings.getConversationRuntimeConfig()

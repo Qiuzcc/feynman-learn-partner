@@ -31,9 +31,13 @@ const runtimeConfig: ConversationRuntimeConfig = {
 
 beforeEach(() => {
   mocks.generateText.mockReset().mockResolvedValue({
-    output: { suggestions: ['First prompt', 'Second prompt', 'Third prompt'] },
+    text: JSON.stringify({
+      suggestions: ['First prompt', 'Second prompt', 'Third prompt'],
+    }),
   })
-  mocks.createRuntimeModel.mockReset().mockReturnValue({ modelId: 'runtime-model' })
+  mocks.createRuntimeModel
+    .mockReset()
+    .mockReturnValue({ modelId: 'runtime-model' })
 })
 
 describe('generateWelcomeSuggestions', () => {
@@ -49,35 +53,41 @@ describe('generateWelcomeSuggestions', () => {
       }),
     ).resolves.toEqual(['First prompt', 'Second prompt', 'Third prompt'])
 
-    expect(mocks.createRuntimeModel).toHaveBeenCalledWith(runtimeConfig, 'secret-key')
+    expect(mocks.createRuntimeModel).toHaveBeenCalledWith(
+      runtimeConfig,
+      'secret-key',
+    )
     const request = mocks.generateText.mock.calls[0]?.[0] as {
       model: unknown
       prompt: string
       abortSignal?: AbortSignal
-      output: {
-        parseCompleteOutput: (input: { text: string }) => Promise<unknown>
-      }
     }
     expect(request.model).toEqual({ modelId: 'runtime-model' })
     expect(request.abortSignal).toBe(signal)
     expect(request.prompt).toContain('Learn TypeScript')
-
-    const parse = request.output.parseCompleteOutput
-    await expect(
-      parse({ text: JSON.stringify({ suggestions: ['a', 'b', 'c'] }) }),
-    ).resolves.toEqual({ suggestions: ['a', 'b', 'c'] })
-    await expect(
-      parse({ text: JSON.stringify({ suggestions: ['a', 'b'] }) }),
-    ).rejects.toThrow()
-    await expect(
-      parse({ text: JSON.stringify({ suggestions: ['a', '', 'c'] }) }),
-    ).rejects.toThrow()
-    await expect(
-      parse({
-        text: JSON.stringify({ suggestions: ['a', 'b'.repeat(121), 'c'] }),
-      }),
-    ).rejects.toThrow()
+    expect(request.prompt).toMatch(/\bjson\b/i)
   })
+
+  it.each([
+    ['First prompt', 'Second prompt'],
+    ['First prompt', '', 'Third prompt'],
+    ['First prompt', 'b'.repeat(121), 'Third prompt'],
+  ])(
+    'rejects suggestions that do not match the contract: %j',
+    async (...suggestions) => {
+      mocks.generateText.mockResolvedValue({
+        text: JSON.stringify({ suggestions }),
+      })
+
+      await expect(
+        generateWelcomeSuggestions({
+          runtimeConfig,
+          apiKey: 'secret-key',
+          workingMemory: null,
+        }),
+      ).rejects.toThrow()
+    },
+  )
 
   it('uses a generic prompt when working memory is empty', async () => {
     await generateWelcomeSuggestions({
