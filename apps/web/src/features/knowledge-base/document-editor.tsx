@@ -47,7 +47,7 @@ export function DocumentEditor({
           type="button"
           aria-label="返回"
           disabled={saving}
-          className="hover:bg-muted inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-sm disabled:opacity-50"
+          className="hover:bg-muted inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-meta disabled:opacity-50"
           onClick={onBack}
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
@@ -55,7 +55,7 @@ export function DocumentEditor({
         </button>
         <button
           type="button"
-          className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm disabled:opacity-50"
+          className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-body disabled:opacity-50"
           disabled={isEditing && (!dirty || saving)}
           aria-busy={saving || undefined}
           onClick={isEditing ? onUpdate : onEdit}
@@ -66,7 +66,7 @@ export function DocumentEditor({
       {error && !confirmOpen ? (
         <div
           role="alert"
-          className="bg-destructive/10 text-destructive m-3 rounded-md border p-3 text-sm"
+          className="bg-destructive/10 text-destructive m-3 rounded-md border p-3 text-meta"
         >
           {error}
         </div>

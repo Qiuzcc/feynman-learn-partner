@@ -13,6 +13,7 @@ export type ChatRuntimeRecord = {
   threadId: string
   runtime: AssistantRuntime | null
   isRunning: boolean
+  hasMessages?: boolean
   initialMessages: UIMessage[]
   initialPage: HistoryPage
 }
@@ -30,6 +31,7 @@ export type ChatRuntimeRegistry = {
   setActiveRuntimeKey: (runtimeKey: string) => void
   attachRuntime: (runtimeKey: string, runtime: AssistantRuntime) => void
   updateRuntimeRunning: (runtimeKey: string, isRunning: boolean) => void
+  updateRuntimeHasMessages?: (runtimeKey: string, hasMessages: boolean) => void
   updateRuntimeThread: (runtimeKey: string, threadId: string) => void
   detachRuntime: (runtimeKey: string) => void
   detachAll: () => void
@@ -85,8 +87,16 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
             ...record,
             runtime: existing.runtime,
             isRunning: existing.isRunning,
+            hasMessages:
+              existing.hasMessages ??
+              record.hasMessages ??
+              record.initialMessages.length > 0,
           }
-        : record
+        : {
+            ...record,
+            hasMessages:
+              record.hasMessages ?? record.initialMessages.length > 0,
+          }
       commit(
         [
           ...recordsRef.current.filter(
@@ -109,12 +119,14 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
 
   const attachRuntime = useCallback(
     (runtimeKey: string, runtime: AssistantRuntime) => {
-      const isRunning = runtime.thread.getState().isRunning
+      const state = runtime.thread.getState()
+      const isRunning = state.isRunning
+      const hasMessages = (state.messages?.length ?? 0) > 0
       if (isRunning) reservationsRef.current.delete(runtimeKey)
       commit(
         recordsRef.current.map(record =>
           record.runtimeKey === runtimeKey
-            ? { ...record, runtime, isRunning }
+            ? { ...record, runtime, isRunning, hasMessages }
             : record,
         ),
         activeRuntimeKeyRef.current,
@@ -134,6 +146,24 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
       commit(
         recordsRef.current.map(record =>
           record.runtimeKey === runtimeKey ? { ...record, isRunning } : record,
+        ),
+        activeRuntimeKeyRef.current,
+      )
+    },
+    [commit],
+  )
+
+  const updateRuntimeHasMessages = useCallback(
+    (runtimeKey: string, hasMessages: boolean) => {
+      const current = recordsRef.current.find(
+        record => record.runtimeKey === runtimeKey,
+      )
+      if (!current || current.hasMessages === hasMessages) return
+      commit(
+        recordsRef.current.map(record =>
+          record.runtimeKey === runtimeKey
+            ? { ...record, hasMessages }
+            : record,
         ),
         activeRuntimeKeyRef.current,
       )
@@ -238,6 +268,7 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
       setActiveRuntimeKey,
       attachRuntime,
       updateRuntimeRunning,
+      updateRuntimeHasMessages,
       updateRuntimeThread,
       detachRuntime,
       detachAll,
@@ -259,6 +290,7 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
       setActiveRuntimeKey,
       tryReserveRun,
       updateRuntimeRunning,
+      updateRuntimeHasMessages,
       updateRuntimeThread,
     ],
   )

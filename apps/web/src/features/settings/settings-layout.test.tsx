@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithRouter } from '@/test/router'
+import { SETTINGS_ROUTE_STORAGE_KEY } from './settings-route-storage'
 
 const apiMocks = vi.hoisted(() => ({
   listConversations: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock('@/features/chat/api', () => ({
 
 beforeEach(() => {
   window.localStorage.clear()
+  window.sessionStorage.clear()
   apiMocks.listConversations.mockReset().mockResolvedValue([])
 })
 
@@ -31,10 +33,63 @@ describe('settings routes and layout', () => {
     ).toBeInTheDocument()
   })
 
+  it('restores the cached settings route for /settings', async () => {
+    window.sessionStorage.setItem(
+      SETTINGS_ROUTE_STORAGE_KEY,
+      '/settings/appearance',
+    )
+    const view = await renderWithRouter({ initialEntries: ['/settings'] })
+
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/appearance'),
+    )
+  })
+
+  it('falls back to models for an invalid cached route', async () => {
+    window.sessionStorage.setItem(SETTINGS_ROUTE_STORAGE_KEY, '/settings')
+    const view = await renderWithRouter({ initialEntries: ['/settings'] })
+
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/models'),
+    )
+  })
+
+  it('updates the cache when a settings deep link is opened', async () => {
+    const view = await renderWithRouter({
+      initialEntries: ['/settings/web-search'],
+    })
+
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/web-search'),
+    )
+    expect(window.sessionStorage.getItem(SETTINGS_ROUTE_STORAGE_KEY)).toBe(
+      '/settings/web-search',
+    )
+  })
+
+  it('falls back to models when sessionStorage is unavailable', async () => {
+    const originalGetItem = Storage.prototype.getItem
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (
+      this: Storage,
+      key,
+    ) {
+      if (key === SETTINGS_ROUTE_STORAGE_KEY) {
+        throw new Error('storage unavailable')
+      }
+      return originalGetItem.call(this, key)
+    })
+    const view = await renderWithRouter({ initialEntries: ['/settings'] })
+
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/models'),
+    )
+  })
+
   it.each([
     ['/settings/models', '模型管理'],
     ['/settings/web-search', 'Web Search'],
     ['/settings/conversation', '会话配置'],
+    ['/settings/appearance', '外观'],
   ])('renders %s directly', async (path, title) => {
     const view = await renderWithRouter({ initialEntries: [path] })
 
@@ -43,19 +98,6 @@ describe('settings routes and layout', () => {
     ).toBeInTheDocument()
     expect(view.router.state.location.pathname).toBe(path)
     expect(screen.getByRole('button', { name: /会话栏/ })).toBeInTheDocument()
-  })
-
-  it('centers the exact page title without a subtitle or saved status', async () => {
-    await renderWithRouter({ initialEntries: ['/settings/models'] })
-
-    const header = await screen.findByTestId('page-header')
-    expect(within(header).getByText('设置')).toBeInTheDocument()
-    expect(
-      within(header).queryByText('内容由大模型生成，请注意甄别'),
-    ).toBeNull()
-    expect(header.querySelector('.items-center')).not.toBeNull()
-    expect(screen.queryByText(/已保存|保存状态/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: '面包屑' })).toBeNull()
   })
 
   it('derives the selected tab from the route and navigates between tabs', async () => {
@@ -86,13 +128,26 @@ describe('settings routes and layout', () => {
       'aria-selected',
       'true',
     )
-    expect(screen.getByRole('tab', { name: '模型管理' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: '外观' })).toHaveAttribute(
       'aria-selected',
       'false',
     )
     expect(screen.getByRole('tabpanel')).toHaveAttribute(
       'aria-labelledby',
       'settings-tab-2',
+    )
+
+    await user.click(screen.getByRole('tab', { name: '外观' }))
+
+    await screen.findByRole('heading', { name: '外观' })
+    expect(view.router.state.location.pathname).toBe('/settings/appearance')
+    expect(screen.getByRole('tab', { name: '外观' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByRole('tabpanel')).toHaveAttribute(
+      'aria-labelledby',
+      'settings-tab-3',
     )
   })
 
@@ -109,13 +164,16 @@ describe('settings routes and layout', () => {
     )
     expect(view.router.state.location.pathname).toBe('/settings/web-search')
     await user.keyboard('{End}')
-    expect(view.router.state.location.pathname).toBe('/settings/conversation')
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: '外观' })).toHaveFocus(),
+    )
+    expect(view.router.state.location.pathname).toBe('/settings/appearance')
     await user.keyboard('{Home}')
     expect(view.router.state.location.pathname).toBe('/settings/models')
     await user.keyboard('{ArrowLeft}')
     await waitFor(() =>
-      expect(screen.getByRole('tab', { name: '会话配置' })).toHaveFocus(),
+      expect(screen.getByRole('tab', { name: '外观' })).toHaveFocus(),
     )
-    expect(view.router.state.location.pathname).toBe('/settings/conversation')
+    expect(view.router.state.location.pathname).toBe('/settings/appearance')
   })
 })

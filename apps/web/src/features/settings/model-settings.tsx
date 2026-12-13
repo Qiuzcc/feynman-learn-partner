@@ -173,8 +173,8 @@ export function ModelSettings() {
     <section className="mx-auto max-w-[880px]">
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-medium">模型管理</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="text-title font-medium">模型管理</h1>
+          <p className="mt-1 text-meta text-muted-foreground">
             管理模型供应商与可用模型，添加后自动测试连接，测试通过才会保存。
           </p>
         </div>
@@ -185,7 +185,7 @@ export function ModelSettings() {
       <div className="rounded-xl border bg-card p-5">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-medium">已添加的模型</h2>
-          <span className="text-sm text-muted-foreground">
+          <span className="text-meta text-muted-foreground">
             {settings?.models.length ?? 0} 个模型
           </span>
         </div>
@@ -200,7 +200,7 @@ export function ModelSettings() {
             <span className="sr-only">加载中…</span>
           </div>
         ) : error ? (
-          <div role="alert" className="grid gap-3 py-6 text-sm">
+          <div role="alert" className="grid gap-3 py-6 text-meta">
             <p className="text-destructive">{error}</p>
             <Button
               className="w-fit"
@@ -215,7 +215,7 @@ export function ModelSettings() {
             </Button>
           </div>
         ) : settings?.models.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
+          <p className="py-10 text-center text-meta text-muted-foreground">
             还没有添加模型
           </p>
         ) : (
@@ -227,7 +227,7 @@ export function ModelSettings() {
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{model.modelId}</p>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-meta text-muted-foreground">
                     {model.providerName}
                     {model.displayName ? ` · ${model.displayName}` : ''}
                     {model.contextWindow
@@ -235,7 +235,7 @@ export function ModelSettings() {
                       : ''}
                   </p>
                   {isDefault(model.id) && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-caption text-muted-foreground">
                       默认模型不可删除，请先在会话配置中更换
                     </p>
                   )}
@@ -294,12 +294,12 @@ export function ModelSettings() {
           </ul>
         )}
         {actionError && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
+          <p role="alert" className="mt-3 text-meta text-destructive">
             {actionError}
           </p>
         )}
         {actionSuccess && (
-          <p role="status" className="mt-3 text-sm text-muted-foreground">
+          <p role="status" className="mt-3 text-meta text-muted-foreground">
             {actionSuccess}
           </p>
         )}
@@ -331,7 +331,7 @@ export function ModelSettings() {
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4">
-              <label className="grid gap-1.5 text-sm font-medium">
+              <label className="grid gap-1.5 text-body font-medium">
                 模型名称
                 <input
                   className="h-9 rounded-md border bg-background px-2"
@@ -340,7 +340,7 @@ export function ModelSettings() {
                   onChange={event => setEditName(event.target.value)}
                 />
               </label>
-              <label className="grid gap-1.5 text-sm font-medium">
+              <label className="grid gap-1.5 text-body font-medium">
                 上下文窗口
                 <input
                   className="h-9 rounded-md border bg-background px-2"
@@ -354,8 +354,8 @@ export function ModelSettings() {
               </label>
               {editing.providerId !== 'custom' && (
                 <fieldset className="grid gap-2">
-                  <legend className="text-sm font-medium">模型能力</legend>
-                  <label className="flex items-center gap-2 text-sm">
+                  <legend className="text-body font-medium">模型能力</legend>
+                  <label className="flex items-center gap-2 text-body">
                     <input
                       type="checkbox"
                       checked={editReasoning.includes('off')}
@@ -370,7 +370,7 @@ export function ModelSettings() {
                     />
                     关闭
                   </label>
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex items-center gap-2 text-body">
                     <input
                       type="checkbox"
                       checked={editReasoning.includes('standard')}
@@ -385,7 +385,7 @@ export function ModelSettings() {
                     />
                     标准
                   </label>
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex items-center gap-2 text-body">
                     <input
                       type="checkbox"
                       checked={editReasoning.includes('deep')}
@@ -402,7 +402,7 @@ export function ModelSettings() {
                   </label>
                 </fieldset>
               )}
-              <label className="grid gap-1.5 text-sm font-medium">
+              <label className="grid gap-1.5 text-body font-medium">
                 API Key
                 <div className="relative">
                   <input
@@ -430,12 +430,12 @@ export function ModelSettings() {
                 </div>
               </label>
               {editKey && (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   轮换密钥会影响此连接下的所有模型。
                 </p>
               )}
               {actionError && (
-                <p role="alert" className="text-sm text-destructive">
+                <p role="alert" className="text-meta text-destructive">
                   {actionError}
                 </p>
               )}

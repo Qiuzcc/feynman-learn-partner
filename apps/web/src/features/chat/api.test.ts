@@ -9,6 +9,7 @@ import {
   getContextUsage,
   getConversation,
   getConversationMessages,
+  getWelcomeSuggestions,
   listConversations,
   renameConversation,
 } from './api'
@@ -67,6 +68,51 @@ describe('conversation API client', () => {
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID })
+  })
+
+  it('requests dynamic welcome suggestions for a draft', async () => {
+    const fetchImpl = fetchReturning(
+      jsonResponse({ suggestions: ['Plan my day', 'Review my goals'] }),
+    )
+
+    await expect(
+      getWelcomeSuggestions(RESOURCE_ID, { fetchImpl }),
+    ).resolves.toEqual(['Plan my day', 'Review my goals'])
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      'http://localhost:4111/suggestions/welcome',
+    )
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
+    expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID })
+  })
+
+  it('includes an existing thread and forwards the abort signal', async () => {
+    const fetchImpl = fetchReturning(jsonResponse({ suggestions: [] }))
+    const controller = new AbortController()
+
+    await getWelcomeSuggestions(RESOURCE_ID, {
+      threadId: THREAD_ID,
+      signal: controller.signal,
+      fetchImpl,
+    })
+
+    expect(requestBody(fetchImpl)).toEqual({
+      resourceId: RESOURCE_ID,
+      threadId: THREAD_ID,
+    })
+    expect(fetchImpl.mock.calls[0]?.[1]?.signal).toBe(controller.signal)
+  })
+
+  it('surfaces welcome suggestion request failures', async () => {
+    const fetchImpl = fetchReturning(
+      jsonResponse({ error: 'Suggestions unavailable' }, 500),
+    )
+
+    await expect(
+      getWelcomeSuggestions(RESOURCE_ID, { fetchImpl }),
+    ).rejects.toMatchObject({
+      name: 'ConversationApiError',
+      status: 500,
+    })
   })
 
   it('gets one conversation', async () => {

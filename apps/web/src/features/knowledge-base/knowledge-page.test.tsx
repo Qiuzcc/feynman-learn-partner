@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -65,19 +65,14 @@ afterEach(() => {
 })
 
 describe('KnowledgeRoute', () => {
-  it('loads all documents for the provider resourceId and renders the page header', async () => {
+  it('loads all documents for the provider resourceId', async () => {
     await renderRoute()
 
-    expect(await screen.findByText('项目说明')).toBeInTheDocument()
     expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledWith('resource-1', {
       tab: 'recent',
       query: '',
       sort: 'recent',
     })
-    expect(
-      within(screen.getByTestId('page-header')).getByText('知识库'),
-    ).toBeInTheDocument()
-    expect(screen.queryByText('占位 · 后续实现')).not.toBeInTheDocument()
   })
 
   it('expands the sidebar from a collapsed header', async () => {

@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { DocumentEditor } from '@/features/knowledge-base/document-editor'
-import { IS_DESKTOP } from '@/lib/config'
+import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import type { KnowledgeDocumentDetail } from '@mastra-demo/contracts'
 import {
   updateKnowledgeDocument,
@@ -28,6 +28,7 @@ export function DocumentPage({
   onToggleSidebar,
 }: DocumentPageProps) {
   const navigate = useNavigate()
+  const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const { resourceId } = useConversations()
   const [document, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
   const [draft, setDraft] = useState('')
@@ -113,7 +114,7 @@ export function DocumentPage({
       <PageHeader
         title={currentDocument?.title ?? '知识库'}
         subtitle=""
-        reserveTrafficLights={IS_DESKTOP && sidebarCollapsed}
+        reserveTrafficLights={reserveTrafficLights}
         leading={
           <PanelToggle
             side="left"
@@ -124,7 +125,7 @@ export function DocumentPage({
       />
       <main className="min-h-0 flex-1">
         {!loaded ? (
-          <p role="status" className="text-muted-foreground p-4 text-sm">
+          <p role="status" className="text-muted-foreground p-4 text-meta">
             正在加载文档
           </p>
         ) : currentDocument ? (
@@ -150,12 +151,12 @@ export function DocumentPage({
         ) : error ? (
           <div
             role="alert"
-            className="bg-destructive/10 text-destructive m-4 rounded-md border p-3 text-sm"
+            className="bg-destructive/10 text-destructive m-4 rounded-md border p-3 text-meta"
           >
             <p>{error}</p>
             <button
               type="button"
-              className="mt-3 rounded-md border px-3 py-1.5 text-sm"
+              className="mt-3 rounded-md border px-3 py-1.5 text-body"
               onClick={() => navigate({ to: '/knowledge' })}
             >
               返回

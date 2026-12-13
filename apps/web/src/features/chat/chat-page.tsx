@@ -12,7 +12,7 @@ import { KnowledgeDocPanel } from '@/features/knowledge-doc/knowledge-doc-panel'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
-import { IS_DESKTOP } from '@/lib/config'
+import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import { DRAFT_THREAD_ID, useConversations } from './conversations-provider'
 import { useKnowledgeDocPanelRequest } from './knowledge-doc-bridge'
 import { useChatRuntimeViewRef } from './chat-runtime-view-context'
@@ -28,8 +28,15 @@ export type ChatPageProps = {
 
 /** 对话路由页：列头 + 「对话 / 知识文档」双列；状态与切换流程都在 ConversationsProvider。 */
 export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
-  const { resourceId, conversations, loadedThreadId, pending, error, records } =
-    useConversations()
+  const {
+    resourceId,
+    conversations,
+    loadedThreadId,
+    page,
+    pending,
+    error,
+    records,
+  } = useConversations()
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
   const [docCollapsed, setDocCollapsed] = useState(false)
   const docPanelRef = usePanelRef()
@@ -43,6 +50,14 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
     pending || !runtimeRecord?.runtime ? null : runtimeRecord.runtimeKey,
   )
 
+  const runtimeHasMessages =
+    runtimeRecord?.hasMessages ??
+    (runtimeRecord?.initialMessages.length ?? 0) > 0
+  const canShowDocPanel =
+    !isDraft &&
+    loadedThreadId !== null &&
+    resourceId !== null &&
+    (page.messages.length > 0 || runtimeHasMessages)
   const docPanelMounted =
     knowledgeDocOpen &&
     !isDraft &&
@@ -87,6 +102,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
   const title =
     conversations.find(conversation => conversation.id === loadedThreadId)
       ?.title ?? '新会话'
+  const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
 
   const content = (
     <Group
@@ -99,7 +115,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
         <div className="flex h-full min-w-0 flex-col">
           <PageHeader
             title={title}
-            reserveTrafficLights={IS_DESKTOP && sidebarCollapsed}
+            reserveTrafficLights={reserveTrafficLights}
             leading={
               <PanelToggle
                 side="left"
@@ -108,15 +124,24 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
               />
             }
             trailing={
-              docPanelMounted ? (
+              canShowDocPanel ? (
                 <PanelToggle
                   side="right"
-                  collapsed={docCollapsed}
-                  onToggle={() =>
-                    docCollapsed
-                      ? docPanelRef.current?.expand()
-                      : docPanelRef.current?.collapse()
-                  }
+                  collapsed={!docPanelMounted || docCollapsed}
+                  onToggle={() => {
+                    if (!docPanelMounted) {
+                      setDocCollapsed(false)
+                      setKnowledgeDocOpen(true)
+                      return
+                    }
+                    if (docCollapsed) {
+                      docPanelRef.current?.expand()
+                      setDocCollapsed(false)
+                    } else {
+                      docPanelRef.current?.collapse()
+                      setDocCollapsed(true)
+                    }
+                  }}
                 />
               ) : null
             }
@@ -125,7 +150,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
             {error ? (
               <div
                 role="alert"
-                className="bg-destructive/10 text-destructive absolute inset-x-4 top-4 z-20 rounded-md border p-3 text-sm"
+                className="bg-destructive/10 text-destructive absolute inset-x-4 top-4 z-20 rounded-md border p-3 text-meta"
               >
                 {error}
               </div>

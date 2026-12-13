@@ -1,5 +1,6 @@
 import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
 import react from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
@@ -24,8 +25,13 @@ export default defineConfig([
       reactHooks.configs.flat['recommended-latest'],
       reactRefresh.configs.vite,
     ],
-    plugins: { react },
-    settings: { react: { version: 'detect' } },
+    plugins: { react, 'better-tailwindcss': betterTailwindcss },
+    settings: {
+      react: { version: 'detect' },
+      'better-tailwindcss': {
+        entryPoint: './src/globals.css',
+      },
+    },
     languageOptions: {
       ecmaVersion: 2022,
       globals: globals.browser,
@@ -49,6 +55,55 @@ export default defineConfig([
       'react/jsx-no-target-blank': 'error',
       'react/jsx-no-duplicate-props': 'error',
       'react/no-unescaped-entities': 'error',
+      'better-tailwindcss/no-restricted-classes': [
+        'warn',
+        {
+          restrict: [
+            {
+              pattern: '(?:^|:)text-(?:2xs|xs|sm|base|lg|xl|2xl)(?=$|[/!])',
+              message:
+                '请使用 text-title / text-body / text-meta / text-caption 语义字号',
+            },
+            {
+              pattern:
+                '(?:^|:)text-\\[(?:\\d|\\.|calc\\(|var\\()[^\\]]*\\](?=$|[/!])',
+              message:
+                '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'src/features/chat/assistant-ui/elements/markdown-text.tsx',
+      'src/features/chat/assistant-ui/elements/tool-fallback.aui.tsx',
+      'src/features/chat/assistant-ui/elements/tool-group.aui.tsx',
+      'src/features/chat/assistant-ui/elements/reasoning.tsx',
+      'src/features/chat/assistant-ui/elements/file.tsx',
+      'src/features/chat/assistant-ui/elements/image.tsx',
+      'src/features/chat/assistant-ui/elements/media-player.tsx',
+      'src/features/chat/assistant-ui/elements/surfaces.tsx',
+      'src/features/chat/assistant-ui/elements/context-usage.aui.tsx',
+      'src/features/chat/assistant-ui/elements/virtual-message-list.tsx',
+      'src/features/chat/assistant-ui/elements/follow-up-suggestions.aui.tsx',
+      'src/features/chat/assistant-ui/elements/slash-command.aui.tsx',
+    ],
+    rules: {
+      'better-tailwindcss/no-restricted-classes': [
+        'warn',
+        {
+          restrict: [
+            {
+              pattern:
+                '(?:^|:)text-\\[(?:\\d|\\.|calc\\(|var\\()[^\\]]*\\](?=$|[/!])',
+              message:
+                '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
+            },
+          ],
+        },
+      ],
     },
   },
   {

@@ -25,15 +25,17 @@ export function PageHeader({
     <header
       data-testid="page-header"
       className={cn(
-        'flex h-12 shrink-0 items-center gap-2 border-b pr-2 [-webkit-app-region:drag]',
+        'flex h-[60px] shrink-0 items-center gap-2 border-b pr-2 [-webkit-app-region:drag]',
         reserveTrafficLights ? 'pl-20' : 'pl-2',
       )}
     >
       {leading}
-      <div className="flex min-w-0 flex-1 flex-col items-center justify-center leading-tight">
-        <span className="max-w-full truncate text-sm font-medium">{title}</span>
+      <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 leading-tight">
+        <span className="max-w-full truncate text-title font-semibold">
+          {title}
+        </span>
         {subtitle ? (
-          <span className="text-muted-foreground max-w-full truncate text-[11px]">
+          <span className="text-muted-foreground max-w-full truncate text-caption">
             {subtitle}
           </span>
         ) : null}

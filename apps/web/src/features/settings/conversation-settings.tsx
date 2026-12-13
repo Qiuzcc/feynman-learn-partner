@@ -130,18 +130,18 @@ export function ConversationSettings() {
   return (
     <section className="mx-auto max-w-[880px]">
       <div className="mb-6">
-        <h1 className="text-lg font-medium">会话配置</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <h1 className="text-title font-medium">会话配置</h1>
+        <p className="mt-1 text-meta text-muted-foreground">
           设置仅应用于新建会话，不改变已有会话。
         </p>
       </div>
       <div className="rounded-xl border bg-card p-5">
         {loading ? (
-          <p role="status" className="py-6 text-sm text-muted-foreground">
+          <p role="status" className="py-6 text-meta text-muted-foreground">
             加载中…
           </p>
         ) : error && !settings ? (
-          <div role="alert" className="grid gap-3 py-6 text-sm">
+          <div role="alert" className="grid gap-3 py-6 text-meta">
             <p className="text-destructive">{error}</p>
             <Button
               className="w-fit"
@@ -157,7 +157,7 @@ export function ConversationSettings() {
           </div>
         ) : (
           <div className="grid gap-4">
-            <label className="grid gap-1.5 text-sm font-medium">
+            <label className="grid gap-1.5 text-body font-medium">
               默认模型
               <select
                 className="h-9 rounded-md border bg-background px-2"
@@ -177,7 +177,7 @@ export function ConversationSettings() {
               </select>
             </label>
             {showReasoning && (
-              <label className="grid gap-1.5 text-sm font-medium">
+              <label className="grid gap-1.5 text-body font-medium">
                 思考强度
                 <select
                   className="h-9 rounded-md border bg-background px-2"
@@ -200,7 +200,7 @@ export function ConversationSettings() {
             )}
             {contextLimits.length > 0 && (
               <div className="grid gap-1.5">
-                <label className="grid gap-1.5 text-sm font-medium">
+                <label className="grid gap-1.5 text-body font-medium">
                   上下文窗口用量上限
                   <select
                     className="h-9 rounded-md border bg-background px-2"
@@ -220,7 +220,7 @@ export function ConversationSettings() {
                     ))}
                   </select>
                 </label>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   当前模型窗口 {contextLabel(selectedModel!.contextWindow!)}
                   ，已选择{' '}
                   {contextLabel(
@@ -231,17 +231,17 @@ export function ConversationSettings() {
               </div>
             )}
             {models.length === 0 && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-meta text-muted-foreground">
                 暂无已连接的模型，请先在模型管理中配置。
               </p>
             )}
             {error && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-meta text-destructive">
                 {error}
               </p>
             )}
             {success && (
-              <p role="status" className="text-sm text-muted-foreground">
+              <p role="status" className="text-meta text-muted-foreground">
                 {success}
               </p>
             )}

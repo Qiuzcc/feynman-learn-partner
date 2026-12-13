@@ -52,7 +52,7 @@ export function DocumentList({
               type="button"
               role="tab"
               aria-selected={tab === value}
-              className="data-[selected=true]:bg-muted rounded-md px-3 py-1.5 text-sm"
+              className="data-[selected=true]:bg-muted rounded-md px-3 py-1.5 text-body"
               data-selected={tab === value}
               onClick={() => onTabChange(value)}
             >
@@ -71,7 +71,7 @@ export function DocumentList({
             value={query}
             onChange={event => onQueryChange(event.target.value)}
             placeholder="搜索标题或正文"
-            className="w-full rounded-md border bg-transparent py-2 pr-3 pl-8 text-sm"
+            className="w-full rounded-md border bg-transparent py-2 pr-3 pl-8 text-body"
           />
         </div>
         <select
@@ -82,12 +82,12 @@ export function DocumentList({
               event.target.value as KnowledgeDocumentListOptions['sort'],
             )
           }
-          className="rounded-md border bg-transparent px-2 py-2 text-sm"
+          className="rounded-md border bg-transparent px-2 py-2 text-body"
         >
           <option value="recent">按最近访问</option>
           <option value="created">按创建时间</option>
         </select>
-        <span className="text-muted-foreground text-sm" aria-live="polite">
+        <span className="text-muted-foreground text-meta" aria-live="polite">
           {resultLabel}
         </span>
       </div>
@@ -96,23 +96,23 @@ export function DocumentList({
         {error ? (
           <div
             role="alert"
-            className="bg-destructive/10 text-destructive rounded-md border p-3 text-sm"
+            className="bg-destructive/10 text-destructive rounded-md border p-3 text-meta"
           >
             {error}
           </div>
         ) : null}
         {loading ? (
-          <p role="status" className="text-muted-foreground text-sm">
+          <p role="status" className="text-muted-foreground text-meta">
             正在加载文档
           </p>
         ) : null}
         {!loading && !error && documents.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground text-body">
             {query.trim() ? '没有找到匹配的文档' : '暂无文档'}
           </p>
         ) : null}
         {documents.length > 0 ? (
-          <table className="w-full table-fixed text-left text-sm">
+          <table className="w-full table-fixed text-left text-body">
             <thead>
               <tr className="border-b">
                 <th scope="col" className="px-2 py-2 font-medium">

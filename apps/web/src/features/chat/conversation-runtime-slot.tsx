@@ -1,4 +1,7 @@
-import { AssistantRuntimeProvider } from '@assistant-ui/react'
+import {
+  AssistantRuntimeProvider,
+  type ThreadSuggestion,
+} from '@assistant-ui/react'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -9,6 +12,7 @@ import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 import { createChatTransport } from './chat-transport'
 import { DRAFT_THREAD_ID, useConversations } from './conversations-provider'
 import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
+import { getWelcomeSuggestions } from './api'
 import { renderableMessages } from './renderable-messages'
 import type { HistoryPage } from './history-paging'
 import type { UIMessage } from 'ai'
@@ -34,11 +38,16 @@ export function ConversationRuntimeSlot({
     markThreadDirty,
     attachRuntime,
     updateRuntimeRunning,
+    updateRuntimeHasMessages,
     detachRuntime,
     tryReserveRun,
     releaseRun,
   } = useConversations()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
+  const [suggestions, setSuggestions] = useState<readonly ThreadSuggestion[]>(
+    [],
+  )
+  const [hasMessages, setHasMessages] = useState(initialMessages.length > 0)
   const { target } = useChatRuntimeViewTarget()
   const viewTarget = target?.runtimeKey === runtimeKey ? target.element : null
 
@@ -71,10 +80,26 @@ export function ConversationRuntimeSlot({
     [initialMessages],
   )
 
+  useEffect(() => {
+    if (!resourceId || hasMessages) return
+    const controller = new AbortController()
+    void getWelcomeSuggestions(resourceId, {
+      ...(threadId === DRAFT_THREAD_ID ? {} : { threadId }),
+      signal: controller.signal,
+    })
+      .then(result => {
+        if (controller.signal.aborted) return
+        setSuggestions(result.map(prompt => ({ prompt })))
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [hasMessages, resourceId, threadId])
+
   const runtime = useChatRuntime({
     id: runtimeKey,
     messages,
     transport,
+    suggestions: hasMessages ? [] : suggestions,
     onFinish: options => {
       releaseRun(runtimeKey)
       void autoTitle(resolvedThreadId, options.messages)
@@ -90,17 +115,31 @@ export function ConversationRuntimeSlot({
   useEffect(() => {
     const initialCount = runtime.thread.getState().messages?.length ?? 0
     let lastRunning = runtime.thread.getState().isRunning
+    let lastMessageCount = initialCount
     return runtime.thread.subscribe(() => {
       const state = runtime.thread.getState()
+      const messageCount = state.messages?.length ?? 0
       if (state.isRunning !== lastRunning) {
         lastRunning = state.isRunning
         updateRuntimeRunning(runtimeKey, state.isRunning)
       }
-      if (state.isRunning || (state.messages?.length ?? 0) > initialCount) {
+      if (messageCount !== lastMessageCount) {
+        lastMessageCount = messageCount
+        updateRuntimeHasMessages?.(runtimeKey, messageCount > 0)
+        setHasMessages(messageCount > 0)
+      }
+      if (state.isRunning || messageCount > initialCount) {
         markThreadDirty(threadId)
       }
     })
-  }, [markThreadDirty, runtime, runtimeKey, threadId, updateRuntimeRunning])
+  }, [
+    markThreadDirty,
+    runtime,
+    runtimeKey,
+    threadId,
+    updateRuntimeHasMessages,
+    updateRuntimeRunning,
+  ])
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>

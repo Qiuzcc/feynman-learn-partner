@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -759,22 +759,6 @@ describe('AppShell', () => {
     expect(screen.getAllByRole('img', { name: '运行中' })).toHaveLength(3)
   })
 
-  it('shows the selected conversation title and disclaimer in the chat header', async () => {
-    apiMocks.listConversations.mockResolvedValue([conversationA])
-
-    await renderShell()
-    await waitForThread('thread-a')
-
-    const header = screen.getByTestId('page-header')
-    expect(within(header).getByText('Conversation A')).toBeInTheDocument()
-    expect(
-      within(header).getByText('内容由大模型生成，请注意甄别'),
-    ).toBeInTheDocument()
-    expect(
-      within(header).getByRole('button', { name: /会话栏/ }),
-    ).toBeInTheDocument()
-  })
-
   it('adds a separator and a third panel while the knowledge doc is open', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA])
     kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
@@ -788,8 +772,8 @@ describe('AppShell', () => {
     expect(screen.getAllByRole('separator')).toHaveLength(2)
     expect(screen.getByTestId('knowledge-doc-panel')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /知识文档面板/ }),
-    ).toBeInTheDocument()
+      screen.queryByRole('button', { name: /知识文档面板/ }),
+    ).not.toBeInTheDocument()
   })
 })
 

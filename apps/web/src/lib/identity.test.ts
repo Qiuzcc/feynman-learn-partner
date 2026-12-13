@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   getOrCreateResourceId,
@@ -33,6 +33,21 @@ describe('resource identity', () => {
       resourceId,
     )
   })
+
+  it('keeps one in-memory resource ID when storage throws', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+
+    const first = getOrCreateResourceId()
+    const second = getOrCreateResourceId()
+
+    expect(first).toMatch(UUID_PATTERN)
+    expect(second).toBe(first)
+  })
 })
 
 describe('selected conversation identity', () => {
@@ -57,5 +72,21 @@ describe('selected conversation identity', () => {
     expect(
       window.localStorage.getItem('mastra-demo.selected-thread-id'),
     ).toBeNull()
+  })
+
+  it('does not throw when selected thread storage is unavailable', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+
+    expect(() => getSelectedThreadId()).not.toThrow()
+    expect(() => setSelectedThreadId('thread-a')).not.toThrow()
+    expect(() => setSelectedThreadId(null)).not.toThrow()
   })
 })

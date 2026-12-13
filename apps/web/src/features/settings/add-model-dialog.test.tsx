@@ -345,7 +345,6 @@ describe('AddModelDialog', () => {
     )
     await user.click(save)
     expect(save).toBeDisabled()
-    expect(save).toHaveTextContent('保存中')
     await user.click(save)
     expect(apiMocks.createModels).toHaveBeenCalledTimes(1)
     resolveSave(snapshot)

@@ -86,19 +86,19 @@ export function WebSearchSettings() {
   return (
     <section className="mx-auto max-w-[880px]">
       <div className="mb-6">
-        <h1 className="text-lg font-medium">Web Search</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <h1 className="text-title font-medium">Web Search</h1>
+        <p className="mt-1 text-meta text-muted-foreground">
           使用 DeepSeek 联网搜索，保存时自动测试连接。
         </p>
       </div>
       <div className="rounded-xl border bg-card p-5">
         <h2 className="font-medium">DeepSeek</h2>
         {loading ? (
-          <p role="status" className="py-6 text-sm text-muted-foreground">
+          <p role="status" className="py-6 text-meta text-muted-foreground">
             加载中…
           </p>
         ) : loadError ? (
-          <div role="alert" className="grid gap-3 py-6 text-sm">
+          <div role="alert" className="grid gap-3 py-6 text-meta">
             <p className="text-destructive">{loadError}</p>
             <Button
               className="w-fit"
@@ -117,7 +117,7 @@ export function WebSearchSettings() {
             <div className="grid gap-1.5">
               <label
                 htmlFor="web-search-api-key"
-                className="text-sm font-medium"
+                className="text-body font-medium"
               >
                 API Key
               </label>
@@ -150,7 +150,7 @@ export function WebSearchSettings() {
                 </Button>
               </div>
             </div>
-            <div className="text-sm">
+            <div className="text-meta">
               <p>
                 最近状态：
                 <span
@@ -171,7 +171,7 @@ export function WebSearchSettings() {
               )}
             </div>
             {error && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-meta text-destructive">
                 {error}
               </p>
             )}

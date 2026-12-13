@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { MessageCircle } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 
@@ -14,11 +14,12 @@ export function NewConversationButton({
   return (
     <Button
       type="button"
-      className="w-full justify-start gap-2"
+      variant="ghost"
+      className="hover:bg-accent w-full justify-start gap-2 border-0 px-2 py-1.5 text-body font-normal text-foreground hover:text-foreground"
       disabled={pending}
       onClick={() => void onNew()}
     >
-      <Plus aria-hidden="true" />
+      <MessageCircle aria-hidden="true" className="size-4" />
       新建会话
     </Button>
   )

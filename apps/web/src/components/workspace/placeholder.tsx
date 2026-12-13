@@ -43,16 +43,16 @@ export function Placeholder({
         <span className="bg-muted text-muted-foreground grid size-12 place-items-center rounded-xl border">
           <Icon aria-hidden="true" />
         </span>
-        <h2 className="flex items-center gap-2 text-base font-semibold">
+        <h2 className="flex items-center gap-2 text-title font-semibold">
           {title}
-          <span className="text-muted-foreground rounded-full border border-dashed px-2 py-0.5 text-[10px] font-normal">
+          <span className="text-muted-foreground rounded-full border border-dashed px-2 py-0.5 text-caption font-normal">
             占位 · 后续实现
           </span>
         </h2>
-        <p className="text-muted-foreground max-w-sm text-sm leading-relaxed">
+        <p className="text-muted-foreground max-w-sm text-body leading-relaxed">
           {description}
         </p>
-        <ul className="w-full max-w-sm space-y-1.5 text-sm">
+        <ul className="w-full max-w-sm space-y-1.5 text-body">
           {items.map(item => (
             <li
               key={item}

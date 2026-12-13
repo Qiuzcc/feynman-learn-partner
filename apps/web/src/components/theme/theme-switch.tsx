@@ -1,12 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { useThemeCycle, type ThemePreference } from './use-theme-cycle'
 
-const CURRENT_LABEL: Record<ThemePreference, string> = {
-  light: '浅色',
-  dark: '深色',
-  system: '跟随系统',
-}
-
 const NEXT_LABEL: Record<ThemePreference, string> = {
   light: '切换到深色主题',
   dark: '切换到跟随系统主题',
@@ -21,14 +15,13 @@ export function ThemeSwitch() {
     <Button
       type="button"
       variant="ghost"
-      size="sm"
+      size="icon-lg"
       className="text-muted-foreground hover:text-foreground gap-2"
       aria-label={NEXT_LABEL[current]}
       title={NEXT_LABEL[current]}
       onClick={cycle}
     >
       <Icon aria-hidden="true" />
-      {CURRENT_LABEL[current]}
     </Button>
   )
 }

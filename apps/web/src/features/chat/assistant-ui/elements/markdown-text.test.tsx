@@ -160,6 +160,39 @@ describe('MarkdownText', () => {
     expect(labels).toStrictEqual(['A', 'B'])
   })
 
+  it('blocks mermaid wheel zoom without preventing page scroll', async () => {
+    const { container } = renderMarkdown(
+      ['```mermaid', 'flowchart LR', '  A --> B', '```'].join('\n'),
+    )
+
+    await waitFor(
+      () => {
+        expect(
+          container.querySelector(
+            '[data-streamdown="mermaid-block"] svg:not([aria-hidden="true"])',
+          ),
+        ).toBeInTheDocument()
+      },
+      { timeout: 5000 },
+    )
+
+    const diagram = container.querySelector(
+      '[data-streamdown="mermaid-block"] svg:not([aria-hidden="true"])',
+    )!
+    const wheelListener = vi.fn()
+    diagram.addEventListener('wheel', wheelListener)
+    const wheel = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaY: 100,
+    })
+
+    diagram.dispatchEvent(wheel)
+
+    expect(wheelListener).not.toHaveBeenCalled()
+    expect(wheel.defaultPrevented).toBe(false)
+  })
+
   it('preserves GFM formatting and native inline code', () => {
     const { container } = renderMarkdown(
       [

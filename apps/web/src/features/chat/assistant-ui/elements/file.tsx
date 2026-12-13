@@ -354,10 +354,7 @@ const FileImpl: FileMessagePartComponent = part => {
         />
         <div className="flex min-w-0 items-center justify-end gap-2 px-1">
           {bytes !== undefined && (
-            <FileSize
-              bytes={bytes}
-              className="text-muted-foreground text-[11px]"
-            />
+            <FileSize bytes={bytes} className="text-muted-foreground text-xs" />
           )}
           <FileDownload
             data={data}

@@ -11,7 +11,7 @@ import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { ConfirmDialog } from '@/features/knowledge-base/confirm-dialog'
 import { DocumentList } from '@/features/knowledge-base/document-list'
-import { IS_DESKTOP } from '@/lib/config'
+import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import type {
   KnowledgeDocumentListOptions,
   KnowledgeDocumentSummary,
@@ -36,6 +36,7 @@ export function KnowledgePage({
   sidebarCollapsed,
   onToggleSidebar,
 }: KnowledgePageProps) {
+  const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const { resourceId } = useConversations()
   const navigate = useNavigate()
   const [tab, setTab] = useState<KnowledgeDocumentListOptions['tab']>('recent')
@@ -158,7 +159,7 @@ export function KnowledgePage({
       <PageHeader
         title="知识库"
         subtitle=""
-        reserveTrafficLights={IS_DESKTOP && sidebarCollapsed}
+        reserveTrafficLights={reserveTrafficLights}
         leading={
           <PanelToggle
             side="left"

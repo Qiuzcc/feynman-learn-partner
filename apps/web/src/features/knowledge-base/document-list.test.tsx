@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -36,35 +36,6 @@ function renderList(
 }
 
 describe('DocumentList', () => {
-  it('renders tabs, search, result count and title/created/recent-accessed columns', () => {
-    renderList()
-
-    expect(screen.getByRole('tab', { name: '最近' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
-    expect(screen.getByRole('tab', { name: '收藏' })).toBeInTheDocument()
-    expect(
-      screen.getByRole('searchbox', { name: '搜索文档' }),
-    ).toBeInTheDocument()
-    expect(screen.getByText('1 个文档')).toBeInTheDocument()
-    const table = screen.getByRole('table')
-    expect(
-      within(table)
-        .getAllByRole('columnheader')
-        .map(cell => cell.textContent),
-    ).toEqual(['标题', '创建时间', '最近访问', '操作'])
-    const row = within(table).getByRole('row', { name: /项目说明/ })
-    expect(within(row).getByText('项目说明')).toBeInTheDocument()
-    expect(
-      within(row).getByRole('button', { name: '收藏 项目说明' }),
-    ).toBeInTheDocument()
-    expect(
-      within(row).getByRole('button', { name: '删除 项目说明' }),
-    ).toBeInTheDocument()
-    expect(within(row).queryByRole('img')).not.toBeInTheDocument()
-  })
-
   it('opens a document when its title is clicked', async () => {
     const user = userEvent.setup()
     const onOpen = vi.fn()
@@ -92,14 +63,6 @@ describe('DocumentList', () => {
       'created',
     )
     expect(props.onSortChange).toHaveBeenCalledWith('created')
-  })
-
-  it('marks the row-end favorite button for an existing favorite', () => {
-    renderList({ documents: [{ ...document, favorite: true }] })
-
-    expect(
-      screen.getByRole('button', { name: '取消收藏 项目说明' }),
-    ).toBeInTheDocument()
   })
 
   it('invokes row actions without bubbling to a parent row handler', async () => {

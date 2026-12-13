@@ -1,0 +1,58 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const apiMocks = vi.hoisted(() => ({
+  listConversations: vi.fn(),
+  createConversation: vi.fn(),
+  getConversation: vi.fn(),
+  getConversationMessages: vi.fn(),
+  renameConversation: vi.fn(),
+  ensureAutoTitle: vi.fn(),
+  deleteConversation: vi.fn(),
+}))
+
+vi.mock('@/features/chat/api', () => ({
+  ...apiMocks,
+  CONVERSATION_MESSAGES_PAGE_SIZE: 50,
+}))
+
+beforeEach(() => {
+  window.localStorage.clear()
+  window.location.hash = '#/settings/appearance'
+  apiMocks.listConversations.mockReset().mockResolvedValue([])
+})
+
+describe('app startup with unavailable storage', () => {
+  it('mounts and switches font size when reads throw', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+    const user = userEvent.setup()
+    const { App } = await import('./app')
+
+    render(<App />)
+
+    expect(
+      await screen.findByRole('heading', { name: '外观' }),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: '大' }))
+    expect(document.documentElement.dataset.fontSize).toBe('large')
+  })
+
+  it('mounts and switches font size when writes throw', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+    const user = userEvent.setup()
+    const { App } = await import('./app')
+
+    render(<App />)
+
+    expect(
+      await screen.findByRole('heading', { name: '外观' }),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: '大' }))
+    expect(document.documentElement.dataset.fontSize).toBe('large')
+  })
+})

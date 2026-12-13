@@ -10,6 +10,7 @@ import {
 import { useState, type ReactNode } from 'react'
 
 import { routeTree as appRouteTree } from '../routeTree.gen'
+import { FontSizeProvider } from '@/components/appearance/font-size-provider'
 
 type RouterOptions = { initialEntries?: string[] }
 
@@ -35,7 +36,11 @@ async function flushRouter(router: { load: () => Promise<unknown> }) {
 /** 用真实 routeTree + Memory History 渲染，用于路由/Provider 集成测试。 */
 export async function renderWithRouter(options: RouterOptions = {}) {
   const router = makeRouter(appRouteTree, options)
-  const result = render(<RouterProvider router={router} />)
+  const result = render(
+    <FontSizeProvider>
+      <RouterProvider router={router} />
+    </FontSizeProvider>,
+  )
   await flushRouter(router)
   return { ...result, router }
 }

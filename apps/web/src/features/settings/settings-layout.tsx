@@ -2,6 +2,7 @@ import { Outlet, useLocation } from '@tanstack/react-router'
 
 import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
+import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
 import { SettingsTabs } from './settings-tabs'
 
@@ -15,12 +16,14 @@ export function SettingsLayout({
   onToggleSidebar,
 }: SettingsLayoutProps) {
   const { pathname } = useLocation()
+  const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const activeIndex = Math.max(
     0,
     [
       '/settings/models',
       '/settings/web-search',
       '/settings/conversation',
+      '/settings/appearance',
     ].indexOf(pathname),
   )
   return (
@@ -28,6 +31,7 @@ export function SettingsLayout({
       <PageHeader
         title="设置"
         subtitle=""
+        reserveTrafficLights={reserveTrafficLights}
         leading={
           <PanelToggle
             side="left"

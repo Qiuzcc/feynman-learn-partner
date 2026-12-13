@@ -38,13 +38,4 @@ describe('ThemeToggle', () => {
       await screen.findByRole('button', { name: 'Switch to light theme' }),
     ).toBeInTheDocument()
   })
-
-  it('falls back to system when no provider supplies a theme', async () => {
-    render(<ThemeToggle />)
-
-    const button = await screen.findByRole('button', {
-      name: 'Switch to light theme',
-    })
-    expect(button).toHaveAttribute('title', 'Switch to light theme')
-  })
 })

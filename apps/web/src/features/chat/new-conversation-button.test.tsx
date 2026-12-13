@@ -12,6 +12,9 @@ describe('NewConversationButton', () => {
 
     await user.click(screen.getByRole('button', { name: '新建会话' }))
     expect(onNew).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByRole('button', { name: '新建会话' }),
+    ).not.toHaveAttribute('aria-current')
   })
 
   it('disables the action while pending', () => {
