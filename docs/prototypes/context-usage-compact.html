@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>上下文用量卡片 · 纵向紧凑原型</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #e9eaee;
+        --page-text: #252833;
+        --page-muted: #6f7482;
+        --stage: #f6f7fa;
+        --surface: #ffffff;
+        --surface-2: #eef0f8;
+        --surface-3: #e3e6ee;
+        --foreground: #20222b;
+        --muted: #686d7a;
+        --subtle: #9296a3;
+        --border: #e5e7ee;
+        --panel-ring: rgba(32, 34, 43, 0.09);
+        --primary: #1d4ed8;
+        --primary-soft: #e9edff;
+        --primary-fg: #ffffff;
+        --bar: #5c5f6b;
+        --warning: #d97706;
+        --critical: #dc2626;
+        --pop-shadow:
+          0 14px 38px rgba(28, 31, 42, 0.14), 0 2px 6px rgba(28, 31, 42, 0.06);
+      }
+      :root[data-mode='dark'] {
+        color-scheme: dark;
+        --page: #101115;
+        --page-text: #f2f3f7;
+        --page-muted: #969baa;
+        --stage: #1b1d23;
+        --surface: #202229;
+        --surface-2: #282b33;
+        --surface-3: #323640;
+        --foreground: #f1f2f6;
+        --muted: #a0a5b2;
+        --subtle: #767c8c;
+        --border: #343843;
+        --panel-ring: rgba(255, 255, 255, 0.09);
+        --primary: #a5b4fc;
+        --primary-soft: #292d49;
+        --primary-fg: #171a2c;
+        --bar: #a9adb8;
+        --warning: #fbbf24;
+        --critical: #f87171;
+        --pop-shadow:
+          0 18px 44px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.28);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-width: 360px;
+        min-height: 100vh;
+        background: var(--page);
+        color: var(--page-text);
+        font-family:
+          Inter, 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        -webkit-font-smoothing: antialiased;
+        font-variant-numeric: tabular-nums;
+      }
+      button {
+        font: inherit;
+      }
+
+      /* ---------- 页头 ---------- */
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px 24px;
+        align-items: flex-end;
+        justify-content: space-between;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 30px 32px 22px;
+      }
+      .topbar h1 {
+        margin: 0 0 7px;
+        font-size: 19px;
+        letter-spacing: -0.01em;
+      }
+      .topbar p {
+        margin: 0;
+        max-width: 660px;
+        font-size: 12.5px;
+        line-height: 1.7;
+        color: var(--page-muted);
+      }
+      .topbar p b {
+        color: var(--page-text);
+        font-weight: 600;
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .segmented {
+        display: inline-flex;
+        padding: 3px;
+        border-radius: 10px;
+        background: var(--surface);
+        box-shadow: 0 0 0 1px var(--panel-ring);
+      }
+      .segmented button {
+        border: 0;
+        padding: 6px 12px;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+        cursor: pointer;
+        transition:
+          background 0.15s ease,
+          color 0.15s ease;
+      }
+      .segmented button.is-active {
+        background: var(--primary);
+        color: var(--primary-fg);
+      }
+      .theme-btn {
+        border: 0;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 9px;
+        background: var(--surface);
+        color: var(--foreground);
+        box-shadow: 0 0 0 1px var(--panel-ring);
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      /* ---------- 单列方案列表 ---------- */
+      .list {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 32px 34px;
+      }
+      .spec {
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        gap: 26px;
+        align-items: center;
+        padding: 18px 20px;
+        border-radius: 18px;
+        background: var(--surface);
+        box-shadow:
+          0 0 0 1px var(--panel-ring),
+          0 10px 30px rgba(28, 31, 42, 0.05);
+      }
+      .spec-info h2 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-size: 14px;
+        letter-spacing: -0.01em;
+      }
+      .tag {
+        display: inline-grid;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        background: var(--primary-soft);
+        color: var(--primary);
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .badge {
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: var(--primary);
+        color: var(--primary-fg);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      .spec-info p {
+        margin: 7px 0 0;
+        font-size: 12px;
+        line-height: 1.65;
+        color: var(--muted);
+      }
+      .notes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 11px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .notes li {
+        padding: 3px 7px;
+        border-radius: 6px;
+        background: var(--surface-2);
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      /* ---------- 聊天场景 ---------- */
+      .stage {
+        display: flex;
+        justify-content: flex-end;
+        align-items: flex-end;
+        min-height: 272px;
+        padding: 142px 26px 22px;
+        border-radius: 14px;
+        background: var(--stage);
+      }
+      .composer-wrap {
+        position: relative;
+        width: 100%;
+        max-width: 430px;
+      }
+      .composer {
+        padding: 13px 13px 11px;
+        border-radius: 20px;
+        background: var(--surface);
+        box-shadow:
+          0 0 0 1px var(--panel-ring),
+          0 6px 18px rgba(28, 31, 42, 0.06);
+      }
+      .composer-text {
+        min-height: 38px;
+        font-size: 13px;
+        line-height: 19px;
+        color: var(--subtle);
+      }
+      .composer-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+      .trigger {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .trigger .ring {
+        position: absolute;
+        inset: 0;
+        width: 32px;
+        height: 32px;
+      }
+      .trigger[data-tone='warning'] {
+        color: var(--warning);
+      }
+      .trigger[data-tone='critical'] {
+        color: var(--critical);
+      }
+      .send {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border: 0;
+        border-radius: 50%;
+        background: var(--primary);
+        color: var(--primary-fg);
+        font-size: 14px;
+        cursor: pointer;
+      }
+
+      /* ---------- 浮层卡片通用 ---------- */
+      .panel {
+        /* 锚定触发器：右边缘对齐环形按钮右边，底边距触发器顶部 8px
+           （composer 右 padding 13 + 发送钮 30 + gap 8 = 51；下 padding 11 + 触发器 32 + 8 = 51） */
+        position: absolute;
+        right: 51px;
+        bottom: 51px;
+        border-radius: 16px;
+        background: var(--surface);
+        color: var(--foreground);
+        box-shadow:
+          0 0 0 1px var(--panel-ring),
+          var(--pop-shadow);
+        --tone: var(--bar);
+      }
+      .panel[data-tone='warning'] {
+        --tone: var(--warning);
+      }
+      .panel[data-tone='critical'] {
+        --tone: var(--critical);
+      }
+      .panel[data-tone='warning'] .pct {
+        color: var(--warning);
+      }
+      .panel[data-tone='critical'] .pct {
+        color: var(--critical);
+      }
+
+      .ring {
+        transform: rotate(-90deg);
+      }
+      .ring-track {
+        fill: none;
+        stroke: currentColor;
+        opacity: 0.18;
+      }
+      .ring-fill {
+        fill: none;
+        stroke: var(--tone, currentColor);
+        stroke-linecap: round;
+        transition: stroke-dasharray 0.2s ease;
+      }
+
+      .bar {
+        overflow: hidden;
+        border-radius: 999px;
+        background: var(--surface-2);
+      }
+      .bar-fill {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+        background: var(--tone, currentColor);
+        transition: width 0.2s ease;
+      }
+
+      .name {
+        font-size: 12.5px;
+        font-weight: 600;
+        letter-spacing: -0.005em;
+      }
+      .row-between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .value {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 1px;
+        font-weight: 650;
+        letter-spacing: -0.04em;
+        line-height: 1;
+      }
+      .value .unit {
+        font-size: 0.5em;
+        font-weight: 600;
+        letter-spacing: 0;
+      }
+      .value-xl {
+        font-size: 25px;
+      }
+      .value-md {
+        font-size: 20px;
+      }
+      .value-lg {
+        font-size: 29px;
+      }
+      .count {
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .link-btn {
+        margin: -3px -4px -3px 0;
+        padding: 4px 5px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--primary);
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 1;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      .link-btn:hover:not(:disabled) {
+        background: var(--primary-soft);
+      }
+      .link-btn:disabled {
+        color: var(--subtle);
+        cursor: not-allowed;
+      }
+
+      .solid-btn {
+        width: 100%;
+        height: 30px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--surface-2);
+        color: var(--foreground);
+        font-size: 12px;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      .solid-btn:hover:not(:disabled) {
+        background: var(--surface-3);
+      }
+      .solid-btn:disabled {
+        color: var(--subtle);
+        cursor: not-allowed;
+      }
+
+      .icon-tile {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+      .icon-tile svg {
+        width: 17px;
+        height: 17px;
+      }
+
+      /* ================= A：信息 → 数值 → 细条 ================= */
+      .panel-a {
+        width: 286px;
+        padding: 11px 12px 12px;
+      }
+      .panel-a .value-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-top: 4px;
+      }
+      .panel-a .bar {
+        height: 4px;
+        margin-top: 10px;
+      }
+
+      /* ================= B：图标头 + 粗条 + 主按钮 ================= */
+      .panel-b {
+        width: 300px;
+        padding: 11px 12px 12px;
+      }
+      .b-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .b-titles {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .b-sub {
+        font-size: 10.5px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .b-head .value {
+        margin-left: auto;
+      }
+      .panel-b .bar {
+        height: 6px;
+        margin-top: 12px;
+      }
+      .panel-b .solid-btn {
+        margin-top: 12px;
+      }
+
+      /* ================= C：居中排版 ================= */
+      .panel-c {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 286px;
+        padding: 13px 14px 12px;
+        text-align: center;
+      }
+      .c-label {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .panel-c .value {
+        margin-top: 5px;
+      }
+      .panel-c .count {
+        margin-top: 4px;
+      }
+      .panel-c .bar {
+        width: 100%;
+        height: 3px;
+        margin-top: 11px;
+      }
+      .panel-c .link-btn {
+        margin: 11px 0 0;
+        padding: 4px 8px;
+      }
+
+      /* ================= D：信息区 + 操作区 ================= */
+      .panel-d {
+        width: 240px;
+      }
+      .d-body {
+        padding: 11px 12px 12px;
+      }
+      .d-body .value {
+        letter-spacing: -0.03em;
+      }
+      .d-meta {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 7px;
+      }
+      .d-body .bar {
+        height: 4px;
+        margin-top: 9px;
+      }
+      .panel-d .solid-btn {
+        margin-top: 11px;
+      }
+
+      /* ---------- 页脚 ---------- */
+      .foot {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 32px 40px;
+        font-size: 12px;
+        line-height: 1.8;
+        color: var(--page-muted);
+      }
+      .foot b {
+        color: var(--page-text);
+      }
+
+      @media (max-width: 860px) {
+        .spec {
+          grid-template-columns: 1fr;
+          gap: 14px;
+        }
+        .stage {
+          padding: 142px 16px 18px;
+        }
+      }
+      @media (max-width: 520px) {
+        .topbar,
+        .list,
+        .foot {
+          padding-left: 16px;
+          padding-right: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>上下文用量卡片 · 纵向紧凑原型</h1>
+        <p>
+          改为纵向三段：<b>信息 → 进度 → 操作</b
+          >，不再把内容压成横向一行。高度从原来的 <b>约 240px</b> 收到
+          <b>81–129px</b>，并<b>去掉「暂无可压缩内容」</b>：用量为 0
+          时只置灰按钮。
+        </p>
+      </div>
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="用量状态">
+          <button type="button" data-state="0">0%</button>
+          <button type="button" data-state="43" class="is-active">43%</button>
+          <button type="button" data-state="92">92%</button>
+        </div>
+        <button type="button" class="theme-btn" id="themeBtn">深色</button>
+      </div>
+    </header>
+
+    <main class="list">
+      <!-- ================= A ================= -->
+      <section class="spec">
+        <div class="spec-info">
+          <h2>
+            <span class="tag">A</span>三段式极简
+            <span class="badge">推荐</span>
+          </h2>
+          <p>
+            名称行右上角放操作，第二行大号百分比与总量左右对齐，第三行细进度条。没有图标块、没有副标题。
+          </p>
+          <ul class="notes">
+            <li>高 81px · 宽 286px</li>
+            <li>进度条 4px</li>
+            <li>无图标</li>
+          </ul>
+        </div>
+        <div class="stage">
+          <div class="composer-wrap">
+            <div class="panel panel-a" data-card data-tone="normal">
+              <div class="row-between">
+                <span class="name">上下文用量</span>
+                <button type="button" class="link-btn" data-compact>
+                  整理
+                </button>
+              </div>
+              <div class="value-row">
+                <span class="value value-xl"
+                  ><span class="pct" data-percent>43</span
+                  ><span class="unit">%</span></span
+                >
+                <span class="count" data-count>8.6K / 20K</span>
+              </div>
+              <div class="bar"><span class="bar-fill" data-fill></span></div>
+            </div>
+            <div class="composer" data-composer></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= B ================= -->
+      <section class="spec">
+        <div class="spec-info">
+          <h2><span class="tag">B</span>图标头 + 主操作</h2>
+          <p>
+            保留原卡片的图标块与副标题，百分比放到右侧；进度条加粗，底部给一个整行主操作按钮。
+          </p>
+          <ul class="notes">
+            <li>高 117px · 宽 300px</li>
+            <li>进度条 6px</li>
+            <li>整行按钮</li>
+          </ul>
+        </div>
+        <div class="stage">
+          <div class="composer-wrap">
+            <div class="panel panel-b" data-card data-tone="normal">
+              <div class="b-head">
+                <span class="icon-tile">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="M12 12l3.5-3.5"></path>
+                  </svg>
+                </span>
+                <div class="b-titles">
+                  <span class="name">上下文用量</span>
+                  <span class="b-sub">当前会话预计占用</span>
+                </div>
+                <span class="value value-md"
+                  ><span class="pct" data-percent>43</span
+                  ><span class="unit">%</span></span
+                >
+              </div>
+              <div class="bar"><span class="bar-fill" data-fill></span></div>
+              <button type="button" class="solid-btn" data-compact>
+                整理上下文
+              </button>
+            </div>
+            <div class="composer" data-composer></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= C ================= -->
+      <section class="spec">
+        <div class="spec-info">
+          <h2><span class="tag">C</span>居中仪表</h2>
+          <p>
+            全部居中：标签、最大号百分比、总量、细条，最后一行文字按钮。视觉重心集中，适合放在窄浮层里。
+          </p>
+          <ul class="notes">
+            <li>高 129px · 宽 286px</li>
+            <li>百分比 29px</li>
+            <li>居中排版</li>
+          </ul>
+        </div>
+        <div class="stage">
+          <div class="composer-wrap">
+            <div class="panel panel-c" data-card data-tone="normal">
+              <span class="c-label">上下文用量</span>
+              <span class="value value-lg"
+                ><span class="pct" data-percent>43</span
+                ><span class="unit">%</span></span
+              >
+              <span class="count" data-count>8.6K / 20K</span>
+              <div class="bar"><span class="bar-fill" data-fill></span></div>
+              <button type="button" class="link-btn" data-compact>
+                整理上下文
+              </button>
+            </div>
+            <div class="composer" data-composer></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= D ================= -->
+      <section class="spec">
+        <div class="spec-info">
+          <h2><span class="tag">D</span>信息区 + 操作区</h2>
+          <p>
+            上半是数值与进度条，下半沿用 B
+            的整行按钮（无分隔线、不贴边）；宽度再收到
+            240px，几乎是输入框触发器上方的“小卡片”。
+          </p>
+          <ul class="notes">
+            <li>高 120px · 宽 240px</li>
+            <li>进度条 4px</li>
+            <li>整行按钮</li>
+          </ul>
+        </div>
+        <div class="stage">
+          <div class="composer-wrap">
+            <div class="panel panel-d" data-card data-tone="normal">
+              <div class="d-body">
+                <div class="row-between">
+                  <span class="name">上下文用量</span>
+                  <span class="value value-md"
+                    ><span class="pct" data-percent>43</span
+                    ><span class="unit">%</span></span
+                  >
+                </div>
+                <div class="d-meta">
+                  <span class="count" data-count>8.6K / 20K</span>
+                  <span class="count" id="remain">剩余 11.4K</span>
+                </div>
+                <div class="bar"><span class="bar-fill" data-fill></span></div>
+                <button type="button" class="solid-btn" data-compact>
+                  整理上下文
+                </button>
+              </div>
+            </div>
+            <div class="composer" data-composer></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      顶部可切换 0% / 43% / 92%：0%
+      时四版都只置灰操作按钮，<b>不出现任何说明文字</b>；92%
+      时百分比与进度条转为琥珀色。 浮层按触发器锚定：底边贴住环形用量按钮上方
+      8px、右边缘与其对齐，与真实 Popover 定位一致。
+    </footer>
+
+    <script>
+      // 输入框场景复用，避免四份重复标记
+      const COMPOSER_HTML = `
+        <div class="composer-text">继续优化</div>
+        <div class="composer-actions">
+          <button type="button" class="trigger" aria-label="上下文用量">
+            <svg class="ring" viewBox="0 0 28 28" aria-hidden="true">
+              <circle class="ring-track" cx="14" cy="14" r="11" stroke-width="2.5" />
+              <circle class="ring-fill" cx="14" cy="14" r="11" stroke-width="2.5" data-ring data-r="11" />
+            </svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 12l3.5-3.5"></path>
+            </svg>
+          </button>
+          <button type="button" class="send" aria-label="发送">↑</button>
+        </div>`
+
+      document
+        .querySelectorAll('[data-composer]')
+        .forEach(el => (el.innerHTML = COMPOSER_HTML))
+
+      const STATES = {
+        0: { used: 0, limit: 20000 },
+        43: { used: 8600, limit: 20000 },
+        92: { used: 18400, limit: 20000 },
+      }
+
+      // 与 context-breakdown.aui.tsx 中的 formatTokenCount 保持一致
+      const formatTokenCount = value => {
+        if (value >= 1_000_000) {
+          return `${Number((value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1))}M`
+        }
+        if (value >= 1_000) {
+          return `${Number((value / 1_000).toFixed(value >= 10_000 ? 0 : 1))}K`
+        }
+        return String(value)
+      }
+
+      const paintRing = (el, percent) => {
+        const radius = Number(el.dataset.r)
+        const circumference = 2 * Math.PI * radius
+        el.style.strokeDasharray = `${(percent / 100) * circumference} ${circumference}`
+      }
+
+      let currentState = '43'
+
+      const render = () => {
+        const { used, limit } = STATES[currentState]
+        const percent =
+          limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0
+        const tone =
+          percent >= 100 ? 'critical' : percent >= 80 ? 'warning' : 'normal'
+
+        document.querySelectorAll('[data-percent]').forEach(el => {
+          el.textContent = String(percent)
+        })
+        document.querySelectorAll('[data-count]').forEach(el => {
+          el.textContent = `${formatTokenCount(used)} / ${formatTokenCount(limit)}`
+        })
+        document.querySelectorAll('[data-fill]').forEach(el => {
+          el.style.width = `${percent}%`
+        })
+        document.querySelectorAll('[data-ring]').forEach(el => {
+          paintRing(el, percent)
+        })
+        document.querySelectorAll('[data-card]').forEach(el => {
+          el.dataset.tone = tone
+        })
+        document.querySelectorAll('.trigger').forEach(el => {
+          el.dataset.tone = tone
+        })
+        document.querySelectorAll('[data-compact]').forEach(el => {
+          el.disabled = used === 0
+        })
+
+        const remainEl = document.getElementById('remain')
+        if (remainEl) {
+          remainEl.textContent = `剩余 ${formatTokenCount(Math.max(0, limit - used))}`
+        }
+      }
+
+      document.querySelectorAll('.segmented button').forEach(button => {
+        button.addEventListener('click', () => {
+          currentState = button.dataset.state
+          document
+            .querySelectorAll('.segmented button')
+            .forEach(item =>
+              item.classList.toggle('is-active', item === button),
+            )
+          render()
+        })
+      })
+
+      const themeBtn = document.getElementById('themeBtn')
+      themeBtn.addEventListener('click', () => {
+        const dark = document.documentElement.dataset.mode !== 'dark'
+        document.documentElement.dataset.mode = dark ? 'dark' : 'light'
+        themeBtn.textContent = dark ? '浅色' : '深色'
+      })
+
+      render()
+    </script>
+  </body>
+</html>
