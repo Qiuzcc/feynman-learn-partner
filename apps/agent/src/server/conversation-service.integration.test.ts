@@ -49,7 +49,11 @@ describe('ConversationService with real Mastra memory', () => {
 
     const created = await service.create('resource-a')
     await expect(service.list('resource-a')).resolves.toEqual([
-      expect.objectContaining({ id: created.id, title: '新会话' }),
+      expect.objectContaining({
+        id: created.id,
+        title: '新会话',
+        titleKind: 'none',
+      }),
     ])
 
     const renamed = await service.rename(
@@ -57,11 +61,15 @@ describe('ConversationService with real Mastra memory', () => {
       created.id,
       'Manual title',
     )
-    expect(renamed.title).toBe('Manual title')
+    expect(renamed).toMatchObject({
+      title: 'Manual title',
+      titleKind: 'manual',
+    })
     expect(
       (await memory.getThreadById({ threadId: created.id }))?.metadata,
     ).toEqual({
       titleSource: 'manual',
+      titlePinned: true,
       runtimeConfig: await SETTINGS.getConversationRuntimeConfig(),
     })
 

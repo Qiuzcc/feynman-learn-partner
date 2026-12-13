@@ -5,6 +5,7 @@ import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import type {
   ConversationDTO,
   ConversationMessagesPage,
+  ConversationTitleKind,
 } from '@mastra-demo/contracts'
 import type { ConversationRuntimeConfig } from './settings-types'
 
@@ -76,10 +77,30 @@ export class ConversationValidationError extends Error {
 }
 
 function toDTO(thread: StorageThreadType): ConversationDTO {
+  const fallbackTitle =
+    typeof thread.metadata?.fallbackTitle === 'string'
+      ? thread.metadata.fallbackTitle
+      : ''
+  const titleKind: ConversationTitleKind =
+    thread.metadata?.titleSource === 'manual'
+      ? 'manual'
+      : thread.title
+        ? 'generated'
+        : fallbackTitle
+          ? 'preview'
+          : 'none'
+  const title =
+    titleKind === 'manual' || titleKind === 'generated'
+      ? (thread.title ?? NEW_CONVERSATION_TITLE)
+      : titleKind === 'preview'
+        ? fallbackTitle
+        : NEW_CONVERSATION_TITLE
+
   return {
     id: thread.id,
     resourceId: thread.resourceId,
-    title: thread.title ?? NEW_CONVERSATION_TITLE,
+    title,
+    titleKind,
     createdAt: new Date(thread.createdAt).toISOString(),
     updatedAt: new Date(thread.updatedAt).toISOString(),
   }
@@ -113,7 +134,6 @@ export class ConversationService {
     const created = await this.memory.createThread({
       threadId: crypto.randomUUID(),
       resourceId,
-      title: NEW_CONVERSATION_TITLE,
       metadata: { titleSource: 'auto', runtimeConfig },
     })
     return toDTO(created)
@@ -170,7 +190,12 @@ export class ConversationService {
     const updated = await this.memory.updateThread({
       id: thread.id,
       title: normalized,
-      metadata: { ...thread.metadata, titleSource: 'manual' },
+      metadata: {
+        ...thread.metadata,
+        titleSource: 'manual',
+        titlePinned: true,
+        fallbackTitle: undefined,
+      },
     })
     return toDTO(updated)
   }

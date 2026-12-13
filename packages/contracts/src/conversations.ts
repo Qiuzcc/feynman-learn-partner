@@ -19,6 +19,7 @@ export type ConversationDTO = {
   id: string
   resourceId: string
   title: string
+  titleKind: ConversationTitleKind
   createdAt: string
   updatedAt: string
 }

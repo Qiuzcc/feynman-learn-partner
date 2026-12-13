@@ -98,7 +98,7 @@ class FakeConversationMemory implements ConversationMemory {
     const created = thread({
       id: input.threadId ?? crypto.randomUUID(),
       resourceId: input.resourceId,
-      ...(input.title === undefined ? {} : { title: input.title }),
+      title: input.title ?? '',
       ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
       createdAt: new Date('2026-01-02T00:00:00.000Z'),
       updatedAt: new Date('2026-01-02T00:00:00.000Z'),
@@ -174,9 +174,11 @@ describe('ConversationService', () => {
     expect(created).toMatchObject({
       resourceId: RESOURCE_ID,
       title: '新会话',
+      titleKind: 'none',
       createdAt: '2026-01-02T00:00:00.000Z',
       updatedAt: '2026-01-02T00:00:00.000Z',
     })
+    expect(memory.threads.get(created.id)?.title).toBe('')
     expect(created.id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     )
@@ -187,6 +189,67 @@ describe('ConversationService', () => {
     expect(
       JSON.stringify(memory.threads.get(created.id)?.metadata),
     ).not.toMatch(/api[Kk]ey|sk-/)
+  })
+
+  it('uses the persisted message preview before a real title exists', async () => {
+    const memory = new FakeConversationMemory([
+      thread({
+        title: '',
+        metadata: {
+          titleSource: 'auto',
+          fallbackTitle: 'Preview title',
+          runtimeConfig: RUNTIME_CONFIG,
+        },
+      }),
+    ])
+    const service = new ConversationService(memory, SETTINGS)
+
+    await expect(service.get(RESOURCE_ID, 'thread-a')).resolves.toMatchObject({
+      title: 'Preview title',
+      titleKind: 'preview',
+    })
+  })
+
+  it('marks a persisted automatic title as generated', async () => {
+    const memory = new FakeConversationMemory([
+      thread({
+        title: 'Generated title',
+        metadata: { titleSource: 'generated', titlePinned: false },
+      }),
+    ])
+    const service = new ConversationService(memory, SETTINGS)
+
+    await expect(service.get(RESOURCE_ID, 'thread-a')).resolves.toMatchObject({
+      title: 'Generated title',
+      titleKind: 'generated',
+    })
+  })
+
+  it('keeps a manual title even when it matches the default label', async () => {
+    const memory = new FakeConversationMemory([
+      thread({
+        title: '新会话',
+        metadata: { titleSource: 'manual', titlePinned: true },
+      }),
+    ])
+    const service = new ConversationService(memory, SETTINGS)
+
+    await expect(service.get(RESOURCE_ID, 'thread-a')).resolves.toMatchObject({
+      title: '新会话',
+      titleKind: 'manual',
+    })
+  })
+
+  it('treats an unmarked historical title as an existing generated title', async () => {
+    const memory = new FakeConversationMemory([
+      thread({ title: 'Legacy title', metadata: {} }),
+    ])
+    const service = new ConversationService(memory, SETTINGS)
+
+    await expect(service.get(RESOURCE_ID, 'thread-a')).resolves.toMatchObject({
+      title: 'Legacy title',
+      titleKind: 'generated',
+    })
   })
 
   it('preserves an omitted reasoning level in a custom model snapshot', async () => {
@@ -332,7 +395,17 @@ describe('ConversationService', () => {
   })
 
   it('renames with trimmed Unicode text and preserves metadata', async () => {
-    const memory = new FakeConversationMemory([thread()])
+    const memory = new FakeConversationMemory([
+      thread({
+        title: '',
+        metadata: {
+          titleSource: 'auto',
+          fallbackTitle: 'Preview title',
+          preserved: true,
+          runtimeConfig: RUNTIME_CONFIG,
+        },
+      }),
+    ])
     const service = new ConversationService(memory, SETTINGS)
 
     const renamed = await service.rename(
@@ -341,9 +414,13 @@ describe('ConversationService', () => {
       '  我的长期计划  ',
     )
 
-    expect(renamed.title).toBe('我的长期计划')
+    expect(renamed).toMatchObject({
+      title: '我的长期计划',
+      titleKind: 'manual',
+    })
     expect(memory.threads.get('thread-a')?.metadata).toEqual({
       titleSource: 'manual',
+      titlePinned: true,
       preserved: true,
       runtimeConfig: RUNTIME_CONFIG,
     })
