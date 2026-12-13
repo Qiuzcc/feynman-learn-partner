@@ -1,3 +1,4 @@
+import { getConversationTitlePreview } from '@mastra-demo/contracts'
 import { handleChatStream, type ChatStreamHandlerParams } from '@mastra/ai-sdk'
 import { RequestContext } from '@mastra/core/request-context'
 import type { MemoryConfigInternal } from '@mastra/core/memory'
@@ -60,6 +61,23 @@ async function parseRequest(
   return parsed.data
 }
 
+function firstUserText(
+  messages: z.infer<typeof requestSchema>['messages'],
+): string | null {
+  for (const message of messages) {
+    if (message.role !== 'user') continue
+    const text = message.parts
+      .filter(
+        part => part.type === 'text' && typeof part.text === 'string',
+      )
+      .map(part => part.text)
+      .join('')
+      .trim()
+    if (text) return text
+  }
+  return null
+}
+
 function errorResponse(c: Context, error: unknown): Response {
   if (error instanceof ConversationValidationError) {
     return c.json({ error: error.message }, 400)
@@ -83,12 +101,28 @@ export function createChatRoute(
       try {
         const body = await parseRequest(c)
         const memory = await getMemory()
-        const thread = await memory.getThreadById({
+        let thread = await memory.getThreadById({
           threadId: body.memory.thread,
           resourceId: body.memory.resource,
         })
         if (!thread || thread.resourceId !== body.memory.resource) {
           throw new ConversationNotFoundError()
+        }
+
+        if (
+          !thread.title &&
+          thread.metadata?.titleSource !== 'manual' &&
+          !thread.metadata?.fallbackTitle
+        ) {
+          const preview = getConversationTitlePreview(
+            firstUserText(body.messages) ?? '',
+          )
+          if (preview) {
+            thread = await memory.updateThread({
+              id: thread.id,
+              metadata: { ...thread.metadata, fallbackTitle: preview },
+            })
+          }
         }
 
         const parsedConfig = runtimeConfigSchema.safeParse(
