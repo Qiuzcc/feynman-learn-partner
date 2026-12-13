@@ -16,6 +16,11 @@ import { createChatRoute } from './chat-route'
 import { resolveCorsOrigins } from './cors'
 import { createAgentMemory } from './memory'
 import { createRuntimeModel, resolveRuntimeModel } from './model-registry'
+import { createObservability } from './observability'
+import {
+  parseObservabilityMaxTraces,
+  startObservabilityMaintenance,
+} from './observability-maintenance'
 import { resolveStorageUrl } from './storage-url'
 import { createKnowledgeDocGenerator } from './workflows/knowledge-doc-generator'
 import { createKnowledgeDocWorkflow } from './workflows/knowledge-doc'
@@ -30,6 +35,11 @@ export const storage = new LibSQLStore({
   id: 'mastra-storage',
   url: storageUrl,
 })
+export const observability = createObservability()
+const observabilityMaxTraces = parseObservabilityMaxTraces(
+  process.env.MASTRA_OBSERVABILITY_MAX_TRACES,
+)
+startObservabilityMaintenance(storage, { maxTraces: observabilityMaxTraces })
 export const knowledgeDocumentRepository: KnowledgeDocumentRepository =
   new KnowledgeDocumentRepository(storageUrl)
 export const settingsRepository = new SettingsRepository({ url: storageUrl })
@@ -70,6 +80,7 @@ export const mastra = new Mastra({
   agents: { personalAssistant },
   workflows: { knowledgeDoc: knowledgeDocWorkflow },
   storage,
+  observability,
   server: {
     cors: { origin: resolveCorsOrigins(process.env.CORS_ORIGINS) },
     apiRoutes: [
