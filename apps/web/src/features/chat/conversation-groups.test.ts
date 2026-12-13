@@ -11,6 +11,7 @@ function conversation(id: string, updatedAt: Date): ConversationDTO {
     id,
     resourceId: 'resource-a',
     title: id,
+    contextUsageLimit: 128_000,
     createdAt: updatedAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
   }

@@ -2,6 +2,7 @@ import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 
+import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
 import type {
   ConversationDTO,
   ConversationMessagesPage,
@@ -76,10 +77,14 @@ export class ConversationValidationError extends Error {
 }
 
 function toDTO(thread: StorageThreadType): ConversationDTO {
+  const runtimeConfig = thread.metadata?.runtimeConfig as
+    ConversationRuntimeConfig | undefined
   return {
     id: thread.id,
     resourceId: thread.resourceId,
     title: thread.title ?? NEW_CONVERSATION_TITLE,
+    contextUsageLimit:
+      runtimeConfig?.contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT,
     createdAt: new Date(thread.createdAt).toISOString(),
     updatedAt: new Date(thread.updatedAt).toISOString(),
   }

@@ -50,6 +50,7 @@ const formatRelativeTime = (iso: string, now: number): string => {
 export type ContextUsageIndicatorProps = {
   resourceId: string
   threadId: string
+  contextUsageLimit?: number
   isRunning?: boolean
 }
 

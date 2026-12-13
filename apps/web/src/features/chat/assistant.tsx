@@ -17,20 +17,23 @@ import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
 export type AssistantProps = {
   resourceId: string
   threadId: string
+  contextUsageLimit?: number
   initialPage: HistoryPage
   canStartRun: boolean
 }
 
-const ContextUsageSlot: FC<{ resourceId: string; threadId: string }> = ({
-  resourceId,
-  threadId,
-}) => {
+const ContextUsageSlot: FC<{
+  resourceId: string
+  threadId: string
+  contextUsageLimit?: number
+}> = ({ resourceId, threadId, contextUsageLimit }) => {
   const isRunning = useAuiState(state => state.thread.isRunning)
 
   return (
     <ContextUsageIndicator
       resourceId={resourceId}
       threadId={threadId}
+      contextUsageLimit={contextUsageLimit}
       isRunning={isRunning}
     />
   )
@@ -39,9 +42,16 @@ const ContextUsageSlot: FC<{ resourceId: string; threadId: string }> = ({
 const ThreadWithContextUsage: FC<{
   resourceId: string
   threadId: string
+  contextUsageLimit?: number
   canSend: boolean
   sendDisabledReason?: string
-}> = ({ resourceId, threadId, canSend, sendDisabledReason }) => {
+}> = ({
+  resourceId,
+  threadId,
+  contextUsageLimit,
+  canSend,
+  sendDisabledReason,
+}) => {
   // Keep this component type stable across runs: rebuilding it when `isRunning`
   // flips would remount the indicator and drop its open panel and in-flight
   // compaction state. The run subscription lives inside `ContextUsageSlot`.
@@ -52,11 +62,15 @@ const ThreadWithContextUsage: FC<{
   const components = useMemo<ThreadComponents>(
     () => ({
       ComposerContextUsage: () => (
-        <ContextUsageSlot resourceId={resourceId} threadId={threadId} />
+        <ContextUsageSlot
+          resourceId={resourceId}
+          threadId={threadId}
+          contextUsageLimit={contextUsageLimit}
+        />
       ),
       ...(hasKnowledgeDoc ? { ExchangeTail: KnowledgeDocExchangeSlot } : {}),
     }),
-    [resourceId, threadId, hasKnowledgeDoc],
+    [resourceId, threadId, contextUsageLimit, hasKnowledgeDoc],
   )
 
   const onKnowledgeDocCommand = useMemo(
@@ -82,6 +96,7 @@ const ThreadWithContextUsage: FC<{
 export const Assistant = ({
   resourceId,
   threadId,
+  contextUsageLimit,
   initialPage,
   canStartRun,
 }: AssistantProps) => {
@@ -95,6 +110,7 @@ export const Assistant = ({
         <ThreadWithContextUsage
           resourceId={resourceId}
           threadId={threadId}
+          contextUsageLimit={contextUsageLimit}
           canSend={canStartRun}
           sendDisabledReason={canStartRun ? undefined : RUN_LIMIT_MESSAGE}
         />

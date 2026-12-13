@@ -12,6 +12,7 @@ import { ConversationRuntimeSlot } from './conversation-runtime-slot'
 const mocks = vi.hoisted(() => ({
   useChatRuntime: vi.fn(),
   createChatTransport: vi.fn(),
+  assistant: vi.fn(),
 }))
 
 vi.mock('@assistant-ui/ai-sdk', () => ({
@@ -52,7 +53,10 @@ vi.mock('./chat-runtime-view-context', () => ({
 }))
 
 vi.mock('./assistant', () => ({
-  Assistant: () => <div data-testid="assistant-view" />,
+  Assistant: (props: { contextUsageLimit?: number }) => {
+    mocks.assistant(props)
+    return <div data-testid="assistant-view" />
+  },
 }))
 
 type RuntimeOptions = {
@@ -136,6 +140,7 @@ beforeEach(() => {
   } as unknown as AssistantRuntime
   mocks.useChatRuntime.mockReset().mockReturnValue(runtime)
   mocks.createChatTransport.mockReset().mockReturnValue({})
+  mocks.assistant.mockReset()
 })
 
 describe('ConversationRuntimeSlot', () => {
@@ -156,6 +161,51 @@ describe('ConversationRuntimeSlot', () => {
     expect(
       await within(target).findByTestId('assistant-view'),
     ).toBeInTheDocument()
+    target.remove()
+  })
+
+  it('passes no context limit for an unresolved draft', async () => {
+    const target = document.createElement('div')
+    target.id = 'chat-runtime-view'
+    document.body.append(target)
+    renderSlot()
+
+    expect(
+      await within(target).findByTestId('assistant-view'),
+    ).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(
+      expect.objectContaining({ contextUsageLimit: undefined }),
+    )
+    target.remove()
+  })
+
+  it('passes the resolved conversation context limit to the assistant', async () => {
+    const target = document.createElement('div')
+    target.id = 'chat-runtime-view'
+    document.body.append(target)
+    const value = contextValue({
+      conversations: [
+        {
+          id: 'thread-a',
+          resourceId: 'resource-a',
+          title: 'Conversation A',
+          contextUsageLimit: 200_000,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    })
+    renderSlot(value)
+    const transport = mocks.createChatTransport.mock
+      .calls[0]?.[0] as TransportOptions
+
+    await act(async () => {
+      await transport.beforeSend?.()
+    })
+
+    expect(mocks.assistant).toHaveBeenLastCalledWith(
+      expect.objectContaining({ contextUsageLimit: 200_000 }),
+    )
     target.remove()
   })
 
