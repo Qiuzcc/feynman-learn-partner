@@ -395,11 +395,14 @@ describe('ChatRoute', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders a busy placeholder while pending', async () => {
-    const { container } = await renderRoute(createValue({ pending: true }))
+  it('renders a history skeleton while pending', async () => {
+    await renderRoute(createValue({ pending: true }))
 
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
-    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(screen.getByRole('status')).toHaveAttribute(
+      'data-slot',
+      'aui_thread-history-skeleton',
+    )
   })
 
   it('does not detach the persistent runtime on unmount', async () => {
