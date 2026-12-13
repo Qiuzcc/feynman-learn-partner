@@ -2,6 +2,7 @@ import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
 
 import { createConversationRoutes } from '../server/conversation-routes'
+import { runConversationTitleMigration } from '../server/conversation-title-migration'
 import { createContextRoutes } from '../server/context-routes'
 import { createKnowledgeDocRoutes } from '../server/knowledge-doc-routes'
 import { createKnowledgeDocumentRoutes } from '../server/knowledge-document-routes'
@@ -40,7 +41,11 @@ export const personalAssistant = createPersonalAssistant({
   getWebSearchApiKey: () => settingsService.getWebSearchApiKey(),
 })
 
+let memoryReady: Promise<void> | null = null
+
 const getMemory = async () => {
+  memoryReady ??= runConversationTitleMigration(agentMemory)
+  await memoryReady
   const memory = await personalAssistant.getMemory()
   if (!memory) throw new Error('Agent memory is not configured')
   return memory
