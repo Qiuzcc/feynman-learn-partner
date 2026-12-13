@@ -34,7 +34,10 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
           </span>
           <span className="text-title font-semibold">费曼学习搭档</span>
         </div>
-        <nav aria-label="主导航" className="flex flex-col gap-0.5 px-2 pb-2.5 my-1">
+        <nav
+          aria-label="主导航"
+          className="flex flex-col gap-0.5 px-2 pb-2.5 my-1"
+        >
           {primaryAction}
           <button
             type="button"

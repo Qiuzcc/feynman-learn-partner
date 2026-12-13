@@ -19,8 +19,7 @@ function runThemeInit(
   delete document.documentElement.dataset.fontSize
   if (stored === null) localStorage.removeItem('mastra-demo.theme')
   else localStorage.setItem('mastra-demo.theme', stored)
-  if (storedFontSize === null)
-    localStorage.removeItem('mastra-demo.font-size')
+  if (storedFontSize === null) localStorage.removeItem('mastra-demo.font-size')
   else localStorage.setItem('mastra-demo.font-size', storedFontSize)
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: prefersDark && query.includes('dark'),

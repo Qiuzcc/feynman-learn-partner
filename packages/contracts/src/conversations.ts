@@ -2,11 +2,7 @@ import type { UIMessage } from 'ai'
 
 export const CONVERSATION_TITLE_PREVIEW_LENGTH = 30
 
-export type ConversationTitleKind =
-  | 'manual'
-  | 'generated'
-  | 'preview'
-  | 'none'
+export type ConversationTitleKind = 'manual' | 'generated' | 'preview' | 'none'
 
 export function getConversationTitlePreview(text: string): string {
   const normalized = text.trim().replace(/\s+/g, ' ')

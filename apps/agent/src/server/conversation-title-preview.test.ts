@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest'
 
 describe('conversation title preview', () => {
   it('normalizes whitespace before truncating', () => {
-    expect(getConversationTitlePreview('  hello\n   world  ')).toBe('hello world')
+    expect(getConversationTitlePreview('  hello\n   world  ')).toBe(
+      'hello world',
+    )
   })
 
   it('returns an empty preview for blank text', () => {

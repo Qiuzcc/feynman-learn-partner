@@ -67,9 +67,7 @@ function firstUserText(
   for (const message of messages) {
     if (message.role !== 'user') continue
     const text = message.parts
-      .filter(
-        part => part.type === 'text' && typeof part.text === 'string',
-      )
+      .filter(part => part.type === 'text' && typeof part.text === 'string')
       .map(part => part.text)
       .join('')
       .trim()

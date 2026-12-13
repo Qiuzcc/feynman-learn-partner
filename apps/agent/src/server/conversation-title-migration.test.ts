@@ -23,8 +23,9 @@ function thread(
 
 function fakeMemory(initialThreads: StorageThreadType[]) {
   const threads = new Map(initialThreads.map(item => [item.id, { ...item }]))
-  const updates: Array<Parameters<ConversationTitleMigrationMemory['updateThread']>[0]> =
-    []
+  const updates: Array<
+    Parameters<ConversationTitleMigrationMemory['updateThread']>[0]
+  > = []
   const memory: ConversationTitleMigrationMemory = {
     listThreads: async () => ({
       threads: [...threads.values()],
