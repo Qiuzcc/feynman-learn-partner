@@ -20,6 +20,7 @@ const apiMocks = vi.hoisted(() => ({
   getConversationMessages: vi.fn(),
   renameConversation: vi.fn(),
   deleteConversation: vi.fn(),
+  getWelcomeSuggestions: vi.fn(),
 }))
 
 vi.mock('@/features/chat/api', () => ({
@@ -99,6 +100,9 @@ function Probe() {
       <output data-testid="loaded">{conversations.loadedThreadId ?? ''}</output>
       <output data-testid="error">{conversations.error ?? ''}</output>
       <output data-testid="pending">{String(conversations.pending)}</output>
+      <output data-testid="welcome-suggestions">
+        {(conversations.welcomeSuggestions ?? []).join('|')}
+      </output>
       <output data-testid="draft-thread" />
       <output data-testid="titles">
         {conversations.conversations.map(item => item.title).join('|')}
@@ -284,9 +288,55 @@ beforeEach(() => {
   )
   apiMocks.renameConversation.mockResolvedValue(conversationA)
   apiMocks.deleteConversation.mockResolvedValue(undefined)
+  apiMocks.getWelcomeSuggestions.mockResolvedValue([
+    '帮我规划今天的任务',
+    '解释一个复杂概念',
+  ])
 })
 
 describe('ConversationsProvider', () => {
+  it('loads welcome suggestions once when the app starts', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+
+    await renderProvider('/chat/thread-a')
+
+    await waitForLoaded('thread-a')
+    await waitFor(() =>
+      expect(screen.getByTestId('welcome-suggestions')).toHaveTextContent(
+        '帮我规划今天的任务|解释一个复杂概念',
+      ),
+    )
+    expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledTimes(1)
+    expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledWith(
+      expect.any(String),
+      { signal: expect.any(AbortSignal) },
+    )
+  })
+
+  it('reuses startup suggestions when drafts are recreated', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    await renderProvider('/chat/thread-a')
+    await waitForLoaded('thread-a')
+    await waitFor(() =>
+      expect(screen.getByTestId('welcome-suggestions')).toHaveTextContent(
+        '帮我规划今天的任务',
+      ),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'create' }))
+    await waitForLoaded(DRAFT_THREAD_ID)
+    await user.click(screen.getByRole('button', { name: 'select-a' }))
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'create' }))
+    await waitForLoaded(DRAFT_THREAD_ID)
+
+    expect(screen.getByTestId('welcome-suggestions')).toHaveTextContent(
+      '帮我规划今天的任务|解释一个复杂概念',
+    )
+    expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledTimes(1)
+  })
+
   it('resolves the stored thread, loads its history and navigates', async () => {
     window.localStorage.setItem('mastra-demo.selected-thread-id', 'thread-a')
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])

@@ -143,6 +143,7 @@ function createValue(
 ): ConversationsContextValue {
   return {
     resourceId: 'resource-a',
+    welcomeSuggestions: [],
     conversations: [conversationA, conversationB],
     loadedThreadId: 'thread-a',
     page: { messages: [], hasMore: false, nextCursor: null },
