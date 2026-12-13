@@ -1,3 +1,5 @@
+export const DEFAULT_CONTEXT_USAGE_LIMIT = 128_000
+
 export type ContextUsage = {
   enabled: boolean
   messageTokens: number
