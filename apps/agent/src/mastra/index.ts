@@ -21,6 +21,10 @@ import { createChatRoute } from './chat-route'
 import { resolveCorsOrigins } from './cors'
 import { createAgentMemory } from './memory'
 import { createRuntimeModel, resolveRuntimeModel } from './model-registry'
+import {
+  parseObservabilityMaxTraces,
+  startObservabilityMaintenance,
+} from './observability-maintenance'
 import { resolveStorageUrl } from './storage-url'
 import { createKnowledgeDocGenerator } from './workflows/knowledge-doc-generator'
 import { createKnowledgeDocWorkflow } from './workflows/knowledge-doc'
@@ -45,6 +49,10 @@ export const observability = new Observability({
     },
   },
 })
+const observabilityMaxTraces = parseObservabilityMaxTraces(
+  process.env.MASTRA_OBSERVABILITY_MAX_TRACES,
+)
+startObservabilityMaintenance(storage, { maxTraces: observabilityMaxTraces })
 export const knowledgeDocumentRepository: KnowledgeDocumentRepository =
   new KnowledgeDocumentRepository(storageUrl)
 export const settingsRepository = new SettingsRepository({ url: storageUrl })

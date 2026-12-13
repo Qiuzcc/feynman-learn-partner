@@ -1,8 +1,17 @@
 import type { MastraCompositeStore } from '@mastra/core/storage'
 
 export const DEFAULT_OBSERVABILITY_MAX_TRACES = 10_000
+const DEFAULT_FIRST_DELAY_MS = 60_000
+const DEFAULT_INTERVAL_MS = 3_600_000
 const TRACE_PAGE_SIZE = 1_000
 const TRACE_DELETE_BATCH_SIZE = 1_000
+
+export type ObservabilityMaintenanceOptions = {
+  maxTraces?: number
+  firstDelayMs?: number
+  intervalMs?: number
+  onError?: (error: unknown) => void
+}
 
 export function parseObservabilityMaxTraces(value: string | undefined): number {
   if (value === undefined) return DEFAULT_OBSERVABILITY_MAX_TRACES
@@ -59,4 +68,38 @@ export async function pruneObservabilityTraces(
   }
 
   return traceIds.length
+}
+
+export function startObservabilityMaintenance(
+  storage: MastraCompositeStore,
+  options: ObservabilityMaintenanceOptions = {},
+): () => void {
+  const maxTraces = options.maxTraces ?? DEFAULT_OBSERVABILITY_MAX_TRACES
+  const firstDelayMs = options.firstDelayMs ?? DEFAULT_FIRST_DELAY_MS
+  const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS
+  const onError = options.onError ?? console.error
+  let stopped = false
+  let timer: NodeJS.Timeout | undefined
+
+  const schedule = (delayMs: number) => {
+    timer = setTimeout(() => {
+      void (async () => {
+        try {
+          await pruneObservabilityTraces(storage, maxTraces)
+        } catch (error) {
+          onError(error)
+        } finally {
+          if (!stopped) schedule(intervalMs)
+        }
+      })()
+    }, delayMs)
+    timer.unref()
+  }
+
+  schedule(firstDelayMs)
+
+  return () => {
+    stopped = true
+    if (timer) clearTimeout(timer)
+  }
 }

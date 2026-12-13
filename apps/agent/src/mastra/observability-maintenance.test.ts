@@ -1,10 +1,11 @@
 import type { MastraCompositeStore } from '@mastra/core/storage'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   DEFAULT_OBSERVABILITY_MAX_TRACES,
   parseObservabilityMaxTraces,
   pruneObservabilityTraces,
+  startObservabilityMaintenance,
 } from './observability-maintenance'
 
 type FakeTrace = {
@@ -107,5 +108,99 @@ describe('pruneObservabilityTraces', () => {
     expect(batchDeleteTraces).toHaveBeenCalledTimes(2)
     expect(batchDeleteTraces.mock.calls[0]?.[0].traceIds).toHaveLength(1000)
     expect(batchDeleteTraces.mock.calls[1]?.[0].traceIds).toEqual(['trace-1001'])
+  })
+})
+
+describe('startObservabilityMaintenance', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('waits for the first delay and then runs cleanup', async () => {
+    const { storage, listTracesLight } = fakeStorage(completedTraces(3))
+    const stop = startObservabilityMaintenance(storage, {
+      maxTraces: 2,
+      firstDelayMs: 1_000,
+      intervalMs: 3_600_000,
+    })
+
+    try {
+      await vi.advanceTimersByTimeAsync(999)
+      expect(listTracesLight).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(1)
+      expect(listTracesLight).toHaveBeenCalledTimes(1)
+    } finally {
+      stop()
+    }
+  })
+
+  it('does not overlap a slow cleanup with the next tick', async () => {
+    const { storage, batchDeleteTraces } = fakeStorage(completedTraces(3))
+    let release = () => {}
+    const pending = new Promise<void>(resolve => {
+      release = resolve
+    })
+    batchDeleteTraces.mockImplementation(() => pending)
+    const stop = startObservabilityMaintenance(storage, {
+      maxTraces: 2,
+      firstDelayMs: 1_000,
+      intervalMs: 3_600_000,
+    })
+
+    try {
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(batchDeleteTraces).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      expect(batchDeleteTraces).toHaveBeenCalledTimes(1)
+
+      release()
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      expect(batchDeleteTraces).toHaveBeenCalledTimes(2)
+    } finally {
+      stop()
+    }
+  })
+
+  it('stops scheduling after cleanup is stopped', async () => {
+    const { storage, listTracesLight } = fakeStorage(completedTraces(3))
+    const stop = startObservabilityMaintenance(storage, {
+      maxTraces: 2,
+      firstDelayMs: 1_000,
+      intervalMs: 3_600_000,
+    })
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    stop()
+    await vi.advanceTimersByTimeAsync(7_200_000)
+
+    expect(listTracesLight).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports failures and keeps the maintenance loop alive', async () => {
+    const { storage, batchDeleteTraces } = fakeStorage(completedTraces(3))
+    batchDeleteTraces.mockRejectedValueOnce(new Error('cleanup failed'))
+    const onError = vi.fn()
+    const stop = startObservabilityMaintenance(storage, {
+      maxTraces: 2,
+      firstDelayMs: 1_000,
+      intervalMs: 3_600_000,
+      onError,
+    })
+
+    try {
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(onError).toHaveBeenCalledWith(new Error('cleanup failed'))
+
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      expect(batchDeleteTraces).toHaveBeenCalledTimes(2)
+    } finally {
+      stop()
+    }
   })
 })
