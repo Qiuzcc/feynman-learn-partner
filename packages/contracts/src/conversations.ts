@@ -16,6 +16,7 @@ export type ConversationDTO = {
   resourceId: string
   title: string
   titleKind: ConversationTitleKind
+  contextUsageLimit: number
   createdAt: string
   updatedAt: string
 }

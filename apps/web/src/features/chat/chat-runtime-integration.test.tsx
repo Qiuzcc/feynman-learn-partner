@@ -59,6 +59,8 @@ const conversation = {
   id: 'thread-a',
   resourceId: 'resource-a',
   title: 'Conversation A',
+  titleKind: 'generated',
+  contextUsageLimit: 128_000,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
@@ -92,28 +94,6 @@ beforeEach(() => {
     nextCursor: null,
   })
   apiMocks.getWelcomeSuggestions.mockResolvedValue(['帮我规划今天的任务'])
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            usage: {
-              enabled: true,
-              messageTokens: 0,
-              messageThreshold: 6000,
-              observationTokens: 0,
-              observationThreshold: 40000,
-              isCompacting: false,
-              canCompact: false,
-              lastObservedAt: null,
-              generationCount: 0,
-            },
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        ),
-    ),
-  )
 })
 
 describe('persistent runtime view integration', () => {

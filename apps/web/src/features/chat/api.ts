@@ -1,6 +1,5 @@
 import type {
   ContextCompactResult,
-  ContextUsage,
   ConversationDTO,
   ConversationMessagesOptions,
   ConversationMessagesPage,
@@ -131,19 +130,6 @@ export async function deleteConversation(
     { method: 'DELETE' },
     fetchImpl,
   )
-}
-
-export async function getContextUsage(
-  resourceId: string,
-  threadId: string,
-  fetchImpl?: typeof fetch,
-): Promise<ContextUsage> {
-  const result = await request<{ usage: ContextUsage }>(
-    `/context/usage?resourceId=${encodeURIComponent(resourceId)}&threadId=${encodeURIComponent(threadId)}`,
-    { method: 'GET' },
-    fetchImpl,
-  )
-  return result.usage
 }
 
 export async function compactContext(

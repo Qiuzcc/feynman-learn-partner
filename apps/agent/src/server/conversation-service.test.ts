@@ -175,6 +175,7 @@ describe('ConversationService', () => {
       resourceId: RESOURCE_ID,
       title: '新会话',
       titleKind: 'none',
+      contextUsageLimit: 200_000,
       createdAt: '2026-01-02T00:00:00.000Z',
       updatedAt: '2026-01-02T00:00:00.000Z',
     })
@@ -269,6 +270,7 @@ describe('ConversationService', () => {
 
     const created = await service.create(RESOURCE_ID)
 
+    expect(created.contextUsageLimit).toBe(128_000)
     expect(memory.threads.get(created.id)?.metadata).toEqual({
       titleSource: 'auto',
       runtimeConfig,

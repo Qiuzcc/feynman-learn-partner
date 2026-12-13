@@ -1,3 +1,4 @@
+import { RequestContext } from '@mastra/core/request-context'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ContextService, ContextUnavailableError } from './context-service'
@@ -99,8 +100,12 @@ describe('ContextService', () => {
     const getStatus = vi.fn().mockResolvedValue(status({ pendingTokens: 800 }))
     const observe = vi.fn(async () => ({ observed: true, reflected: false }))
     const service = new ContextService(memoryWith({ getStatus, observe }))
+    const requestContext = new RequestContext()
+    requestContext.set('runtime-config', { connectionId: 'connection-a' })
 
-    await expect(service.compact(RESOURCE_ID, 'thread-a')).resolves.toEqual({
+    await expect(
+      service.compact(RESOURCE_ID, 'thread-a', requestContext),
+    ).resolves.toEqual({
       usage: expect.objectContaining({ messageTokens: 800, canCompact: true }),
       observed: true,
       reflected: false,
@@ -109,6 +114,7 @@ describe('ContextService', () => {
       threadId: 'thread-a',
       resourceId: RESOURCE_ID,
       force: true,
+      requestContext,
     })
   })
 })

@@ -1,3 +1,4 @@
+import type { RequestContext } from '@mastra/core/request-context'
 import type { ContextCompactResult, ContextUsage } from '@mastra-demo/contracts'
 
 import { ConversationNotFoundError } from './conversation-service'
@@ -24,13 +25,16 @@ export type ContextOmEngine = {
     threadId: string
     resourceId?: string
     force?: boolean
+    requestContext?: RequestContext
   }): Promise<{ observed: boolean; reflected: boolean }>
 }
 
 export type ContextMemory = {
-  getThreadById(args: {
-    threadId: string
-  }): Promise<{ id: string; resourceId: string } | null>
+  getThreadById(args: { threadId: string }): Promise<{
+    id: string
+    resourceId: string
+    metadata?: Record<string, unknown>
+  } | null>
   omEngine?: Promise<ContextOmEngine | null>
 }
 
@@ -73,12 +77,14 @@ export class ContextService {
   async compact(
     resourceId: string,
     threadId: string,
+    requestContext?: RequestContext,
   ): Promise<ContextCompactResult> {
     const engine = await this.engine(resourceId, threadId)
     const result = await engine.observe({
       threadId,
       resourceId,
       force: true,
+      ...(requestContext ? { requestContext } : {}),
     })
     const status = await engine.getStatus({ threadId, resourceId })
 

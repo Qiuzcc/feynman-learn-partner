@@ -138,9 +138,17 @@ describe('reasoning provider options', () => {
 })
 
 describe('memory options', () => {
-  it('uses the snapshotted context limit as the observation threshold', () => {
+  it('reserves twenty percent of the snapshotted context limit for safety', () => {
     expect(toMemoryOptions(RUNTIME_CONFIG)).toEqual({
-      observationalMemory: { messageTokens: 400_000 },
+      observationalMemory: { messageTokens: 320_000 },
+    })
+  })
+
+  it('floors the safety-adjusted observation threshold', () => {
+    expect(
+      toMemoryOptions({ ...RUNTIME_CONFIG, contextUsageLimit: 200_001 }),
+    ).toEqual({
+      observationalMemory: { messageTokens: 160_000 },
     })
   })
 

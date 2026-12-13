@@ -18,6 +18,7 @@ function conversation(
     resourceId: 'resource-a',
     title,
     titleKind: 'generated',
+    contextUsageLimit: 128_000,
     createdAt: updatedAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
   }

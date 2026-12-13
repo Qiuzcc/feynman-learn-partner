@@ -32,6 +32,7 @@ const conversationA: ConversationDTO = {
   resourceId: 'resource-a',
   title: 'Conversation A',
   titleKind: 'generated',
+  contextUsageLimit: 128_000,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }

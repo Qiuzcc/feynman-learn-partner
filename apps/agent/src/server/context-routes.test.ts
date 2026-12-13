@@ -1,5 +1,8 @@
 import { Hono } from 'hono'
+import { RequestContext } from '@mastra/core/request-context'
 import { describe, expect, it, vi } from 'vitest'
+
+import type { SettingsService } from './settings-service'
 
 import type {
   ContextMemory,
@@ -29,9 +32,23 @@ function status(overrides: Partial<ContextOmStatus> = {}): ContextOmStatus {
 
 function memoryWith(
   engine: ContextOmEngine | null,
-  thread: { id: string; resourceId: string } | null = {
+  thread: {
+    id: string
+    resourceId: string
+    metadata?: Record<string, unknown>
+  } | null = {
     id: THREAD_ID,
     resourceId: RESOURCE_ID,
+    metadata: {
+      runtimeConfig: {
+        connectionId: 'connection-a',
+        providerId: 'custom',
+        providerName: 'Custom',
+        baseUrl: 'https://example.com/v1',
+        modelId: 'custom-model',
+        contextUsageLimit: 200_000,
+      },
+    },
   },
 ): ContextMemory {
   return {
@@ -40,9 +57,17 @@ function memoryWith(
   }
 }
 
-function createApp(memory: ContextMemory) {
+function createApp(memory: ContextMemory, settings?: SettingsService) {
   const app = new Hono()
-  for (const route of createContextRoutes(async () => memory)) {
+  const resolvedSettings =
+    settings ??
+    ({
+      getConnectionApiKey: vi.fn(async () => 'current-secret'),
+    } as unknown as SettingsService)
+  for (const route of createContextRoutes(
+    async () => memory,
+    resolvedSettings,
+  )) {
     if (!('handler' in route)) throw new Error('Expected a Hono route handler')
     app.on([route.method], route.path, route.handler)
   }
@@ -54,59 +79,53 @@ async function json(response: Response): Promise<unknown> {
 }
 
 describe('context routes', () => {
-  it('returns context usage for an owned thread', async () => {
-    const engine: ContextOmEngine = {
-      getStatus: vi.fn(async () => status()),
-      observe: vi.fn(),
-    }
-    const app = createApp(memoryWith(engine))
-
-    const response = await app.request(
-      `/context/usage?resourceId=${RESOURCE_ID}&threadId=${THREAD_ID}`,
-    )
-
-    expect(response.status).toBe(200)
-    expect(await json(response)).toEqual({
-      usage: expect.objectContaining({
-        messageTokens: 3420,
-        messageThreshold: 6000,
-      }),
-    })
-  })
-
-  it('rejects a usage request without a resourceId', async () => {
-    const app = createApp(memoryWith({ getStatus: vi.fn(), observe: vi.fn() }))
-
-    const response = await app.request(`/context/usage?threadId=${THREAD_ID}`)
-
-    expect(response.status).toBe(400)
-    expect(await json(response)).toEqual({ error: 'resourceId is required' })
-  })
-
-  it('returns 404 for a thread that does not exist', async () => {
-    const app = createApp(
-      memoryWith({ getStatus: vi.fn(), observe: vi.fn() }, null),
-    )
-
-    const response = await app.request(
-      `/context/usage?resourceId=${RESOURCE_ID}&threadId=missing`,
-    )
-
-    expect(response.status).toBe(404)
-    expect(await json(response)).toEqual({ error: 'Conversation not found' })
-  })
-
-  it('returns 503 when observational memory is not configured', async () => {
+  it('does not register the legacy usage endpoint', async () => {
     const app = createApp(memoryWith(null))
 
     const response = await app.request(
       `/context/usage?resourceId=${RESOURCE_ID}&threadId=${THREAD_ID}`,
     )
 
-    expect(response.status).toBe(503)
-    expect(await json(response)).toEqual({
-      error: 'Observational memory is not configured',
+    expect(response.status).toBe(404)
+  })
+
+  it('passes the runtime request context to manual compaction', async () => {
+    const observe = vi.fn(async () => ({ observed: true, reflected: false }))
+    const memory = {
+      getThreadById: vi.fn(async () => ({
+        id: THREAD_ID,
+        resourceId: RESOURCE_ID,
+        metadata: {
+          runtimeConfig: {
+            connectionId: 'connection-a',
+            providerId: 'custom',
+            providerName: 'Custom',
+            baseUrl: 'https://example.com/v1',
+            modelId: 'custom-model',
+            contextUsageLimit: 200_000,
+          },
+        },
+      })),
+      omEngine: Promise.resolve({
+        getStatus: vi.fn(async () => status({ pendingTokens: 800 })),
+        observe,
+      }),
+    } as unknown as ContextMemory
+    const settings = {
+      getConnectionApiKey: vi.fn(async () => 'current-secret'),
+    } as unknown as SettingsService
+    const app = createApp(memory, settings)
+
+    const response = await app.request('/context/compact', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resourceId: RESOURCE_ID, threadId: THREAD_ID }),
     })
+
+    expect(response.status).toBe(200)
+    expect(observe).toHaveBeenCalledWith(
+      expect.objectContaining({ requestContext: expect.any(RequestContext) }),
+    )
   })
 
   it('forces an observation and returns the refreshed usage', async () => {
@@ -133,6 +152,7 @@ describe('context routes', () => {
       threadId: THREAD_ID,
       resourceId: RESOURCE_ID,
       force: true,
+      requestContext: expect.any(RequestContext),
     })
   })
 

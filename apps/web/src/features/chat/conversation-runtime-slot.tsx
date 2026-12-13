@@ -32,6 +32,7 @@ export function ConversationRuntimeSlot({
 }: ConversationRuntimeSlotProps) {
   const {
     resourceId,
+    conversations,
     canStartRun,
     ensureDraftThread,
     previewTitle,
@@ -46,6 +47,9 @@ export function ConversationRuntimeSlot({
   } = useConversations()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
   const resolvedThreadIdRef = useRef(threadId)
+  const contextUsageLimit = conversations.find(
+    conversation => conversation.id === resolvedThreadId,
+  )?.contextUsageLimit
   const [suggestions, setSuggestions] = useState<readonly ThreadSuggestion[]>(
     [],
   )
@@ -162,6 +166,7 @@ export function ConversationRuntimeSlot({
             <Assistant
               resourceId={resourceId ?? ''}
               threadId={resolvedThreadId}
+              contextUsageLimit={contextUsageLimit}
               initialPage={initialPage}
               canStartRun={canStartRun}
             />,

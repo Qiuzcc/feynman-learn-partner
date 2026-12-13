@@ -36,7 +36,6 @@ describe('Mastra singleton', () => {
         '/conversations',
         '/conversations/:threadId',
         '/conversations/:threadId/messages',
-        '/context/usage',
         '/context/compact',
         '/knowledge-docs/runs',
         '/knowledge-docs/runs/:runId',

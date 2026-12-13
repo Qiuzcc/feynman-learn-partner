@@ -1,4 +1,5 @@
 import type { StorageThreadType } from '@mastra/core/memory'
+import { RequestContext } from '@mastra/core/request-context'
 import { Hono } from 'hono'
 import { uiMessageChunkSchema } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
@@ -20,6 +21,7 @@ const RUNTIME_CONFIG = {
   providerName: 'Custom',
   baseUrl: 'https://api.example.com/v1',
   modelId: 'custom-model',
+  contextUsageLimit: 200_000,
 }
 
 function sseFrames(body: string): unknown[] {
@@ -66,12 +68,36 @@ function installMastra() {
         },
       })
       controller.enqueue({
+        type: 'step-finish',
+        runId: 'run-1',
+        payload: {
+          id: 'step-1',
+          metadata: { modelId: 'custom-model' },
+          output: {
+            usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 },
+          },
+          stepResult: { reason: 'tool-calls' },
+        },
+      })
+      controller.enqueue({
+        type: 'step-finish',
+        runId: 'run-1',
+        payload: {
+          id: 'step-2',
+          metadata: { modelId: 'custom-model' },
+          output: {
+            usage: { inputTokens: 20, outputTokens: 3, totalTokens: 23 },
+          },
+          stepResult: { reason: 'stop' },
+        },
+      })
+      controller.enqueue({
         type: 'finish',
         runId: 'run-1',
         payload: {
-          stepResult: { reason: 'tool-calls' },
+          stepResult: { reason: 'stop' },
           output: {
-            usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 },
+            usage: { inputTokens: 30, outputTokens: 5, totalTokens: 35 },
           },
         },
       })
@@ -114,9 +140,27 @@ async function sendChat(
 }
 
 describe('chat route', () => {
-  it('streams AI SDK v7 UI message chunks', async () => {
+  it('streams AI SDK v7 UI message chunks with official usage metadata', async () => {
     installMastra()
-    const initial = makeThread()
+    const initial = makeThread({
+      metadata: {
+        titleSource: 'auto',
+        runtimeConfig: { ...RUNTIME_CONFIG, contextUsageLimit: 20 },
+        preserved: true,
+      },
+    })
+    const observe = vi.fn(async () => ({ observed: true, reflected: false }))
+    const getStatus = vi.fn(async () => ({
+      pendingTokens: 50,
+      threshold: 16,
+      effectiveObservationTokensThreshold: 40_000,
+      record: {
+        observationTokenCount: 0,
+        isObserving: false,
+        isReflecting: false,
+        generationCount: 0,
+      },
+    }))
     const memory = {
       getThreadById: async () => initial,
       updateThread: vi.fn(async input => ({
@@ -124,6 +168,7 @@ describe('chat route', () => {
         ...input,
         metadata: { ...initial.metadata, ...input.metadata },
       })),
+      omEngine: Promise.resolve({ getStatus, observe }),
     } as unknown as ConversationMemory
     const app = createApp(memory)
 
@@ -150,6 +195,50 @@ describe('chat route', () => {
         title: 'Search the web',
       }),
     )
+    const finish = frames.find(
+      frame =>
+        typeof frame === 'object' &&
+        frame !== null &&
+        'type' in frame &&
+        frame.type === 'finish',
+    )
+    expect(finish).toMatchObject({
+      type: 'finish',
+      messageMetadata: {
+        usage: expect.objectContaining({
+          inputTokens: 30,
+          outputTokens: 5,
+          totalTokens: 35,
+        }),
+        steps: [
+          {
+            modelId: 'custom-model',
+            usage: expect.objectContaining({
+              inputTokens: 10,
+              outputTokens: 2,
+              totalTokens: 12,
+            }),
+          },
+          {
+            modelId: 'custom-model',
+            usage: expect.objectContaining({
+              inputTokens: 20,
+              outputTokens: 3,
+              totalTokens: 23,
+            }),
+          },
+        ],
+      },
+    })
+    expect(finish).not.toHaveProperty('messageMetadata.contextUsage')
+    expect(getStatus).toHaveBeenCalledTimes(2)
+    expect(observe).toHaveBeenCalledTimes(1)
+    expect(observe).toHaveBeenCalledWith({
+      threadId: 'thread-1',
+      resourceId: 'resource-1',
+      force: true,
+      requestContext: expect.any(RequestContext),
+    })
   })
 
   it('persists a normalized preview from the first user message', async () => {

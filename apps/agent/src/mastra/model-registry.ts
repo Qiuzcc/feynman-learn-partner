@@ -1,3 +1,4 @@
+import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import type { RequestContext } from '@mastra/core/request-context'
 
@@ -6,7 +7,7 @@ import { createOpenAICompatibleModel } from './model'
 
 export const RUNTIME_CONFIG_CONTEXT_KEY = 'conversation-runtime-config'
 export const RUNTIME_API_KEY_CONTEXT_KEY = 'runtime-api-key'
-export const OBSERVATION_MESSAGE_TOKENS = 128_000
+export const OBSERVATION_MESSAGE_TOKENS = DEFAULT_CONTEXT_USAGE_LIMIT
 
 export function createRuntimeModel(
   config: ConversationRuntimeConfig,
@@ -61,5 +62,9 @@ export function toMemoryOptions(config: ConversationRuntimeConfig): {
   // default rather than treating the historical usage limit as a threshold.
   return config.contextUsageLimit === null
     ? {}
-    : { observationalMemory: { messageTokens: config.contextUsageLimit } }
+    : {
+        observationalMemory: {
+          messageTokens: Math.floor(config.contextUsageLimit * 0.8),
+        },
+      }
 }
