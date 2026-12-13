@@ -1,10 +1,5 @@
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
-import {
-  MastraStorageExporter,
-  Observability,
-  SensitiveDataFilter,
-} from '@mastra/observability'
 
 import { createConversationRoutes } from '../server/conversation-routes'
 import { runConversationTitleMigration } from '../server/conversation-title-migration'
@@ -21,6 +16,7 @@ import { createChatRoute } from './chat-route'
 import { resolveCorsOrigins } from './cors'
 import { createAgentMemory } from './memory'
 import { createRuntimeModel, resolveRuntimeModel } from './model-registry'
+import { createObservability } from './observability'
 import {
   parseObservabilityMaxTraces,
   startObservabilityMaintenance,
@@ -39,16 +35,7 @@ export const storage = new LibSQLStore({
   id: 'mastra-storage',
   url: storageUrl,
 })
-export const observability = new Observability({
-  configs: {
-    default: {
-      serviceName: 'mastra-demo-agent',
-      sampling: { type: 'always' },
-      exporters: [new MastraStorageExporter()],
-      spanOutputProcessors: [new SensitiveDataFilter()],
-    },
-  },
-})
+export const observability = createObservability()
 const observabilityMaxTraces = parseObservabilityMaxTraces(
   process.env.MASTRA_OBSERVABILITY_MAX_TRACES,
 )

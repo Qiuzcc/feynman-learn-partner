@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { SpanType } from '@mastra/core/observability'
 import { LibSQLStore } from '@mastra/libsql'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createAgentMemory } from './memory'
 import { createOpenAICompatibleModel } from './model'
@@ -146,5 +146,38 @@ describe('observability maintenance with LibSQL', () => {
       page: 0,
     })
     expect(messages.messages.map(message => message.id)).toContain('message-1')
+  })
+
+  it('reads zero-based pages of 100 and skips a running trace across the page boundary', async () => {
+    const traces = []
+    for (let index = 0; index < 105; index += 1) {
+      traces.push(
+        await createTrace(
+          index,
+          index === 100 ? null : new Date(Date.UTC(2026, 0, 1, 0, 1, index)),
+        ),
+      )
+    }
+    const store = await storage.getStore('observability')
+    if (!store) throw new Error('Expected observability storage')
+    const listTracesLight = vi.spyOn(store, 'listTracesLight')
+
+    await expect(pruneObservabilityTraces(storage, 1)).resolves.toBe(104)
+
+    expect(listTracesLight).toHaveBeenNthCalledWith(1, {
+      pagination: { page: 0, perPage: 100 },
+      orderBy: { field: 'startedAt', direction: 'ASC' },
+    })
+    expect(listTracesLight).toHaveBeenNthCalledWith(2, {
+      pagination: { page: 1, perPage: 100 },
+      orderBy: { field: 'startedAt', direction: 'ASC' },
+    })
+    const after = await store.listTracesLight({
+      pagination: { page: 0, perPage: 100 },
+      orderBy: { field: 'startedAt', direction: 'ASC' },
+    })
+    expect(after.spans.map(span => span.traceId)).toEqual([
+      traces[100]?.traceId,
+    ])
   })
 })
