@@ -1,6 +1,6 @@
 import { AssistantRuntimeProvider } from '@assistant-ui/react'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Assistant } from './assistant'
@@ -43,7 +43,6 @@ export function ConversationRuntimeSlot({
     releaseRun,
   } = useConversations()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
-  const resolvedThreadIdRef = useRef(threadId)
   const contextUsageLimit = conversations.find(
     conversation => conversation.id === resolvedThreadId,
   )?.contextUsageLimit
@@ -62,7 +61,6 @@ export function ConversationRuntimeSlot({
     try {
       if (threadId !== DRAFT_THREAD_ID) return threadId
       const id = await ensureDraftThread(runtimeKey)
-      resolvedThreadIdRef.current = id
       setResolvedThreadId(id)
       return id
     } catch (error) {
@@ -98,7 +96,7 @@ export function ConversationRuntimeSlot({
       const { threadId, title } = data as Record<string, unknown>
       if (
         typeof threadId === 'string' &&
-        threadId === resolvedThreadIdRef.current &&
+        threadId === resolvedThreadId &&
         typeof title === 'string'
       ) {
         applyGeneratedTitle(threadId, title)
