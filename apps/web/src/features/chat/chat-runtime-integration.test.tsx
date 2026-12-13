@@ -15,7 +15,6 @@ const apiMocks = vi.hoisted(() => ({
   createConversation: vi.fn(),
   getConversationMessages: vi.fn(),
   renameConversation: vi.fn(),
-  ensureAutoTitle: vi.fn(),
   deleteConversation: vi.fn(),
   getWelcomeSuggestions: vi.fn(),
 }))

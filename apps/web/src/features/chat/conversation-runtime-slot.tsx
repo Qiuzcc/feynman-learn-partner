@@ -34,7 +34,8 @@ export function ConversationRuntimeSlot({
     resourceId,
     canStartRun,
     ensureDraftThread,
-    autoTitle,
+    previewTitle,
+    applyGeneratedTitle,
     markThreadDirty,
     attachRuntime,
     updateRuntimeRunning,
@@ -72,8 +73,9 @@ export function ConversationRuntimeSlot({
         resourceId: resourceId ?? '',
         threadId,
         beforeSend,
+        onUserMessage: previewTitle,
       }),
-    [beforeSend, resourceId, threadId],
+    [beforeSend, previewTitle, resourceId, threadId],
   )
   const messages = useMemo(
     () => renderableMessages(initialMessages),
@@ -100,10 +102,16 @@ export function ConversationRuntimeSlot({
     messages,
     transport,
     suggestions: hasMessages ? [] : suggestions,
-    onFinish: options => {
-      releaseRun(runtimeKey)
-      void autoTitle(resolvedThreadId, options.messages)
+    onData: part => {
+      if (part.type !== 'data-thread-title') return
+      const data = part.data
+      if (!data || typeof data !== 'object') return
+      const { threadId, title } = data as Record<string, unknown>
+      if (typeof threadId === 'string' && typeof title === 'string') {
+        applyGeneratedTitle(threadId, title)
+      }
     },
+    onFinish: () => releaseRun(runtimeKey),
     onError: () => releaseRun(runtimeKey),
   })
 

@@ -106,6 +106,7 @@ const conversationA: ConversationDTO = {
   id: 'thread-a',
   resourceId: 'resource-a',
   title: 'Conversation A',
+  titleKind: 'generated',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
@@ -179,7 +180,8 @@ function createValue(
     detachAll: vi.fn(),
     tryReserveRun: vi.fn(() => true),
     releaseRun: vi.fn(),
-    autoTitle: vi.fn(async () => {}),
+    previewTitle: vi.fn(),
+    applyGeneratedTitle: vi.fn(),
     ...overrides,
   }
 }

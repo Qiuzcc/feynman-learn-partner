@@ -52,7 +52,8 @@ function contextValue(
     rename: vi.fn(async () => true),
     remove: vi.fn(),
     markThreadDirty: vi.fn(),
-    autoTitle: vi.fn(async () => {}),
+    previewTitle: vi.fn(),
+    applyGeneratedTitle: vi.fn(),
   }
 }
 

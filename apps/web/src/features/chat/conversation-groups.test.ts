@@ -11,6 +11,7 @@ function conversation(id: string, updatedAt: Date): ConversationDTO {
     id,
     resourceId: 'resource-a',
     title: id,
+    titleKind: 'generated',
     createdAt: updatedAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
   }

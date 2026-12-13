@@ -44,6 +44,7 @@ function thread(config: unknown = runtimeConfig) {
   return {
     id: 'thread-1',
     resourceId: 'resource-1',
+    title: 'Existing title',
     metadata: config === undefined ? {} : { runtimeConfig: config },
   }
 }
@@ -189,6 +190,7 @@ describe('chat route runtime settings', () => {
     getThreadById.mockResolvedValue({
       id: 'thread-1',
       resourceId: 'resource-1',
+      title: 'Existing title',
       metadata: {},
     })
 
