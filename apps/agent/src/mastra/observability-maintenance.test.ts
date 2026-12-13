@@ -15,8 +15,12 @@ type FakeTrace = {
 
 function fakeStorage(traces: FakeTrace[], total = traces.length) {
   const listTracesLight = vi.fn(
-    async ({ pagination }: { pagination: { page: number; perPage: number } }) => {
-      const start = (pagination.page - 1) * pagination.perPage
+    async ({
+      pagination,
+    }: {
+      pagination: { page: number; perPage: number }
+    }) => {
+      const start = pagination.page * pagination.perPage
       const spans = traces.slice(start, start + pagination.perPage)
       return {
         spans,
@@ -107,7 +111,9 @@ describe('pruneObservabilityTraces', () => {
 
     expect(batchDeleteTraces).toHaveBeenCalledTimes(2)
     expect(batchDeleteTraces.mock.calls[0]?.[0].traceIds).toHaveLength(1000)
-    expect(batchDeleteTraces.mock.calls[1]?.[0].traceIds).toEqual(['trace-1001'])
+    expect(batchDeleteTraces.mock.calls[1]?.[0].traceIds).toEqual([
+      'trace-1001',
+    ])
   })
 })
 

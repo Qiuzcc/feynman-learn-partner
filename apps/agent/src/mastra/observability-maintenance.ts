@@ -3,7 +3,7 @@ import type { MastraCompositeStore } from '@mastra/core/storage'
 export const DEFAULT_OBSERVABILITY_MAX_TRACES = 10_000
 const DEFAULT_FIRST_DELAY_MS = 60_000
 const DEFAULT_INTERVAL_MS = 3_600_000
-const TRACE_PAGE_SIZE = 1_000
+const TRACE_PAGE_SIZE = 100
 const TRACE_DELETE_BATCH_SIZE = 1_000
 
 export type ObservabilityMaintenanceOptions = {
@@ -17,7 +17,9 @@ export function parseObservabilityMaxTraces(value: string | undefined): number {
   if (value === undefined) return DEFAULT_OBSERVABILITY_MAX_TRACES
   const parsed = Number(value)
   if (!Number.isSafeInteger(parsed) || parsed <= 0) {
-    throw new Error('MASTRA_OBSERVABILITY_MAX_TRACES must be a positive integer')
+    throw new Error(
+      'MASTRA_OBSERVABILITY_MAX_TRACES must be a positive integer',
+    )
   }
   return parsed
 }
@@ -30,7 +32,7 @@ export async function pruneObservabilityTraces(
   if (!store) return 0
 
   const firstPage = await store.listTracesLight({
-    pagination: { page: 1, perPage: TRACE_PAGE_SIZE },
+    pagination: { page: 0, perPage: TRACE_PAGE_SIZE },
     orderBy: { field: 'startedAt', direction: 'ASC' },
   })
   const total = firstPage.pagination?.total
@@ -40,7 +42,7 @@ export async function pruneObservabilityTraces(
   if (remaining <= 0) return 0
 
   const traceIds: string[] = []
-  let page = 1
+  let page = 0
   let result = firstPage
 
   while (remaining > 0) {
@@ -61,7 +63,11 @@ export async function pruneObservabilityTraces(
     })
   }
 
-  for (let index = 0; index < traceIds.length; index += TRACE_DELETE_BATCH_SIZE) {
+  for (
+    let index = 0;
+    index < traceIds.length;
+    index += TRACE_DELETE_BATCH_SIZE
+  ) {
     await store.batchDeleteTraces({
       traceIds: traceIds.slice(index, index + TRACE_DELETE_BATCH_SIZE),
     })
