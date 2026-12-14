@@ -40,11 +40,14 @@ describe('projectMessageTurns', () => {
 
 describe('aggregateMessageTurns', () => {
   it('caps long conversations and keeps the first message index of each bucket', () => {
-    const turns: MessageRailTurn[] = Array.from({ length: 120 }, (_, index) => ({
-      id: `u${index}`,
-      messageIndex: index * 2,
-      messageIds: [`u${index}`, `a${index}`],
-    }))
+    const turns: MessageRailTurn[] = Array.from(
+      { length: 120 },
+      (_, index) => ({
+        id: `u${index}`,
+        messageIndex: index * 2,
+        messageIds: [`u${index}`, `a${index}`],
+      }),
+    )
 
     const bars = aggregateMessageTurns(turns, 48)
 
@@ -86,8 +89,8 @@ describe('summarizeMessageParts', () => {
       ),
     ).toBe('第一行 第二行 第三行')
 
-    expect(
-      summarizeMessageParts([{ type: 'text', text: '😀😀😀' }], 2),
-    ).toBe('😀😀')
+    expect(summarizeMessageParts([{ type: 'text', text: '😀😀😀' }], 2)).toBe(
+      '😀😀',
+    )
   })
 })

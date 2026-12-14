@@ -5,6 +5,7 @@ import {
 } from '@/features/chat/assistant-ui/elements/attachment.aui'
 import { File, getFileHref } from '@/features/chat/assistant-ui/elements/file'
 import { ThreadFollowupSuggestions } from '@/features/chat/assistant-ui/elements/follow-up-suggestions.aui'
+import { MessageMinimap } from '@/features/chat/assistant-ui/elements/message-minimap.aui'
 import {
   KnowledgeDocSlashCommand,
   KNOWLEDGE_DOC_COMMAND_LABEL,
@@ -237,7 +238,7 @@ const ThreadRoot: FC<{
 
   return (
     <ThreadPrimitive.Root
-      className="aui-root aui-thread-root bg-background @container flex h-full flex-col"
+      className="aui-root aui-thread-root bg-background @container relative flex h-full flex-col"
       style={{
         ['--composer-bg' as string]:
           'color-mix(in oklab, var(--color-muted) 30%, transparent)',
@@ -283,6 +284,7 @@ const ThreadRoot: FC<{
           </div>
 
           <ThreadPrimitive.ViewportFooter
+            data-slot="aui_thread-viewport-footer"
             className={cn(
               'aui-thread-viewport-footer bg-background flex flex-col gap-4 overflow-visible pb-4 md:pb-6',
               !isEmpty &&
@@ -303,6 +305,7 @@ const ThreadRoot: FC<{
           </ThreadPrimitive.ViewportFooter>
         </div>
       </Viewport>
+      <MessageMinimap viewport={viewport} navigationRef={navigationRef} />
     </ThreadPrimitive.Root>
   )
 }
@@ -463,7 +466,10 @@ export const ThreadWelcome: FC = () => {
         className="mt-4 flex list-none flex-wrap items-center justify-center gap-2 text-meta font-medium"
       >
         <li className="flex items-center gap-1.5">
-          <MessageCircleQuestionIcon className="text-primary size-4" aria-hidden />
+          <MessageCircleQuestionIcon
+            className="text-primary size-4"
+            aria-hidden
+          />
           提问
         </li>
         <li aria-hidden role="presentation" className="text-muted-foreground">

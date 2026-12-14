@@ -201,7 +201,7 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
         viewport.clientHeight,
       ),
       narrow: viewport.clientWidth < 420,
-      railHeight: Math.max(3, viewport.clientHeight - footerHeight),
+      railHeight: Math.max(3, viewport.clientHeight - footerHeight - 16),
       right: scrollbarWidth + 4,
       bottom: footerHeight,
     })
