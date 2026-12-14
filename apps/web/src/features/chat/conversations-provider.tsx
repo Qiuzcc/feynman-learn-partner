@@ -22,6 +22,7 @@ import {
   createConversation,
   deleteConversation,
   getConversationMessages,
+  getWelcomeSuggestions,
   listConversations,
   renameConversation,
 } from '@/features/chat/api'
@@ -40,6 +41,7 @@ export const DRAFT_THREAD_ID = 'new'
 export type ConversationsContextValue = ChatRuntimeRegistry & {
   resourceId: string | null
   conversations: ConversationDTO[]
+  welcomeSuggestions: readonly string[]
   /** 消息已经就绪的会话；URL 表达"想看哪个"，这里表达"内容是哪个"。 */
   loadedThreadId: string | null
   page: ConversationMessagesPage
@@ -118,6 +120,9 @@ export function ConversationsProvider({
     getServerResourceId,
   )
   const [conversations, setConversations] = useState<ConversationDTO[]>([])
+  const [welcomeSuggestions, setWelcomeSuggestions] = useState<
+    readonly string[]
+  >([])
   const [loadedThreadId, setLoadedThreadId] = useState<string | null>(null)
   const [page, setPage] = useState<ConversationMessagesPage>({
     messages: [],
@@ -127,6 +132,17 @@ export function ConversationsProvider({
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!resourceId) return
+    const controller = new AbortController()
+    void getWelcomeSuggestions(resourceId, { signal: controller.signal })
+      .then(result => {
+        if (!controller.signal.aborted) setWelcomeSuggestions(result)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [resourceId])
 
   const registry = useChatRuntimeRegistry()
   const {
@@ -625,6 +641,7 @@ export function ConversationsProvider({
       ...registry,
       resourceId,
       conversations,
+      welcomeSuggestions,
       loadedThreadId,
       page,
       loading,
@@ -656,6 +673,7 @@ export function ConversationsProvider({
       rename,
       resourceId,
       select,
+      welcomeSuggestions,
     ],
   )
 

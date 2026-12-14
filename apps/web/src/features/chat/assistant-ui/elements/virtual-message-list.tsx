@@ -56,6 +56,7 @@ export function VirtualMessageList({
   )
   const count = ids.length
   const firstId = ids[0] ?? null
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual 返回值无法安全 memo（已知库限制），本组件已用 useMemo/refs 手动控制重渲染。
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollElement,
@@ -140,10 +141,17 @@ export function VirtualMessageList({
 
   return (
     <>
-      <div className="min-h-6" data-slot="aui_history-paging-status">
+      <div
+        className={
+          count > 0 || isLoadingEarlier || error !== null
+            ? 'min-h-6'
+            : undefined
+        }
+        data-slot="aui_history-paging-status"
+      >
         {isLoadingEarlier ? (
           <span role="status" className="text-muted-foreground text-xs">
-            Loading earlier messages…
+            正在加载更早的消息…
           </span>
         ) : null}
         {error ? (
@@ -157,7 +165,7 @@ export function VirtualMessageList({
               className="underline"
               onClick={onRetryEarlier}
             >
-              Retry
+              重试
             </button>
           </div>
         ) : null}

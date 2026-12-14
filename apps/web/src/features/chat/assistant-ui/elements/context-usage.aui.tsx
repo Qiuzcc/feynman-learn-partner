@@ -1,6 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
 import { CircleGauge } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
@@ -48,6 +48,13 @@ export function ContextUsageIndicator({
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<CompactStatus>('idle')
   const [compactError, setCompactError] = useState<string | null>(null)
+  // 新消息到达即重置整理状态：渲染期守卫式调整，避免 effect 内同步 setState 的级联渲染。
+  const [prevMessageId, setPrevMessageId] = useState(messageId)
+  if (prevMessageId !== messageId) {
+    setPrevMessageId(messageId)
+    setStatus('idle')
+    setCompactError(null)
+  }
   const limit = messageId
     ? (contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT)
     : 0
@@ -55,11 +62,6 @@ export function ContextUsageIndicator({
   const tone = usageTone(percent)
   const disabled =
     !messageId || used === 0 || status === 'compacting' || status === 'empty'
-
-  useEffect(() => {
-    setStatus('idle')
-    setCompactError(null)
-  }, [messageId])
 
   const compact = useCallback(async () => {
     if (!messageId || used === 0 || status === 'compacting') return
@@ -124,36 +126,24 @@ export function ContextUsageIndicator({
         <Popover.Positioner side="top" align="end" sideOffset={8}>
           <Popover.Popup
             data-slot="context-usage-panel"
-            className="bg-popover text-popover-foreground w-[344px] rounded-2xl p-4 text-xs shadow-md ring-1 ring-foreground/10 outline-none"
+            className="bg-popover text-popover-foreground w-[240px] rounded-2xl p-3 text-xs shadow-md ring-1 ring-foreground/10 outline-none"
           >
             <ContextBreakdown used={used} limit={limit} />
             {compactError === null ? null : (
-              <p role="alert" className="text-destructive mt-3">
+              <p role="alert" className="text-destructive mt-2">
                 {compactError}
               </p>
             )}
-            <div className="border-border mt-4 border-t pt-3">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="w-full"
-                disabled={disabled}
-                onClick={() => void compact()}
-              >
-                {status === 'compacting' ? '正在整理…' : '整理上下文'}
-              </Button>
-              {status === 'done' ? (
-                <p className="text-muted-foreground mt-1.5 text-center">
-                  已整理
-                </p>
-              ) : null}
-              {status === 'empty' || (!messageId && used === 0) ? (
-                <p className="text-muted-foreground mt-1.5 text-center">
-                  暂无可压缩内容
-                </p>
-              ) : null}
-            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="mt-3 w-full"
+              disabled={disabled}
+              onClick={() => void compact()}
+            >
+              {status === 'compacting' ? '正在整理…' : '整理上下文'}
+            </Button>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

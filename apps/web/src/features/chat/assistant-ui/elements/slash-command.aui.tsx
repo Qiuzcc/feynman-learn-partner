@@ -8,10 +8,13 @@ import type { FC } from 'react'
 
 export const KNOWLEDGE_DOC_COMMAND_ID = 'knowledge-doc'
 
+// 命令名导出复用：欢迎页 Hero 的流程胶囊与弹层文案保持一致。
+export const KNOWLEDGE_DOC_COMMAND_LABEL = '生成知识文档'
+
 const KNOWLEDGE_DOC_ITEM: TriggerItem = {
   id: KNOWLEDGE_DOC_COMMAND_ID,
   type: 'command',
-  label: '生成知识文档',
+  label: KNOWLEDGE_DOC_COMMAND_LABEL,
   description: '从当前会话生成 markdown 知识文档',
 }
 

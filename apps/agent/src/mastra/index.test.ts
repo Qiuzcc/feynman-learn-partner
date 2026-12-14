@@ -4,6 +4,8 @@ import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { resolveCorsOrigins } from './cors'
+
 let directory: string
 let storage: { close(): Promise<void> }
 
@@ -55,7 +57,8 @@ describe('Mastra singleton', () => {
     expect(paths).not.toContain('/knowledge-docs/runs/:runId/reveal')
     const cors = server?.cors
     if (!cors) throw new Error('Expected CORS configuration')
-    expect(cors.origin).toEqual(['http://localhost:3000'])
+    // 白名单的具体取值由 resolveCorsOrigins 的用例负责，这里只验证接线。
+    expect(cors.origin).toEqual(resolveCorsOrigins(process.env.CORS_ORIGINS))
   })
 
   it('does not fall back to an environment model without runtime context', async () => {

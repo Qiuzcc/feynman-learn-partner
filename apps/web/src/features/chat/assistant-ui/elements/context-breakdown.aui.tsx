@@ -1,5 +1,3 @@
-import { CircleGauge } from 'lucide-react'
-
 import { cn } from '@/lib/utils'
 
 export function formatTokenCount(value: number): string {
@@ -27,40 +25,32 @@ export function ContextBreakdown({
     limit <= 0 ? 0 : Math.min(100, Math.round((used / limit) * 100))
   const tone =
     percent >= 100 ? 'critical' : percent >= 80 ? 'warning' : 'normal'
+  const remaining = Math.max(0, limit - used)
 
   return (
     <div data-slot="context-breakdown" className={cn('w-full', className)}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <span className="bg-primary-soft text-primary flex size-9 items-center justify-center rounded-[10px]">
-            <CircleGauge className="size-[18px]" aria-hidden />
-          </span>
-          <div>
-            <h3 className="text-[15px] font-semibold">上下文用量</h3>
-            <p className="text-muted-foreground mt-0.5 text-xs">
-              当前会话预计占用
-            </p>
-          </div>
-        </div>
-        <div className="text-right">
-          <span
-            data-slot="context-usage-percent"
-            className={cn(
-              'block text-[26px] leading-none font-semibold tracking-[-0.04em] tabular-nums',
-              tone === 'critical' && 'text-destructive',
-              tone === 'warning' && 'text-amber-500 dark:text-amber-400',
-            )}
-          >
-            {percent}%
-          </span>
-          <span className="text-muted-foreground mt-1.5 block text-xs tabular-nums">
-            {formatTokenCount(used)} / {formatTokenCount(limit)}
-          </span>
-        </div>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-caption font-semibold">上下文用量</h3>
+        <span
+          data-slot="context-usage-percent"
+          className={cn(
+            'text-title leading-none font-semibold tracking-[-0.04em] tabular-nums',
+            tone === 'critical' && 'text-destructive',
+            tone === 'warning' && 'text-amber-500 dark:text-amber-400',
+          )}
+        >
+          {percent}%
+        </span>
+      </div>
+      <div className="text-muted-foreground mt-[7px] flex items-baseline justify-between gap-2 text-caption tabular-nums">
+        <span>
+          {formatTokenCount(used)} / {formatTokenCount(limit)}
+        </span>
+        {limit > 0 ? <span>剩余 {formatTokenCount(remaining)}</span> : null}
       </div>
       <div
         data-slot="context-usage-bar"
-        className="bg-muted mt-4 h-[7px] w-full overflow-hidden rounded-full"
+        className="bg-muted mt-[9px] h-1 w-full overflow-hidden rounded-full"
       >
         <div
           role="meter"

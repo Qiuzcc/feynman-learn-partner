@@ -40,6 +40,7 @@ function contextValue(
   return {
     ...registry,
     resourceId: 'resource-a',
+    welcomeSuggestions: [],
     conversations: [],
     loadedThreadId: null,
     page: { messages: [], hasMore: false, nextCursor: null },

@@ -9,6 +9,7 @@ const apiMocks = vi.hoisted(() => ({
   getConversationMessages: vi.fn(),
   renameConversation: vi.fn(),
   deleteConversation: vi.fn(),
+  getWelcomeSuggestions: vi.fn(async () => []),
 }))
 
 vi.mock('@/features/chat/api', () => ({

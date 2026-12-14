@@ -1,9 +1,6 @@
-import {
-  AssistantRuntimeProvider,
-  type ThreadSuggestion,
-} from '@assistant-ui/react'
+import { AssistantRuntimeProvider } from '@assistant-ui/react'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Assistant } from './assistant'
@@ -12,7 +9,6 @@ import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 import { createChatTransport } from './chat-transport'
 import { DRAFT_THREAD_ID, useConversations } from './conversations-provider'
 import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
-import { getWelcomeSuggestions } from './api'
 import { renderableMessages } from './renderable-messages'
 import type { HistoryPage } from './history-paging'
 import type { UIMessage } from 'ai'
@@ -33,6 +29,7 @@ export function ConversationRuntimeSlot({
   const {
     resourceId,
     conversations,
+    welcomeSuggestions,
     canStartRun,
     ensureDraftThread,
     previewTitle,
@@ -46,14 +43,14 @@ export function ConversationRuntimeSlot({
     releaseRun,
   } = useConversations()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
-  const resolvedThreadIdRef = useRef(threadId)
   const contextUsageLimit = conversations.find(
     conversation => conversation.id === resolvedThreadId,
   )?.contextUsageLimit
-  const [suggestions, setSuggestions] = useState<readonly ThreadSuggestion[]>(
-    [],
-  )
   const [hasMessages, setHasMessages] = useState(initialMessages.length > 0)
+  const suggestions = useMemo(
+    () => welcomeSuggestions.map(prompt => ({ prompt })),
+    [welcomeSuggestions],
+  )
   const { target } = useChatRuntimeViewTarget()
   const viewTarget = target?.runtimeKey === runtimeKey ? target.element : null
 
@@ -64,7 +61,6 @@ export function ConversationRuntimeSlot({
     try {
       if (threadId !== DRAFT_THREAD_ID) return threadId
       const id = await ensureDraftThread(runtimeKey)
-      resolvedThreadIdRef.current = id
       setResolvedThreadId(id)
       return id
     } catch (error) {
@@ -88,21 +84,6 @@ export function ConversationRuntimeSlot({
     [initialMessages],
   )
 
-  useEffect(() => {
-    if (!resourceId || hasMessages) return
-    const controller = new AbortController()
-    void getWelcomeSuggestions(resourceId, {
-      ...(threadId === DRAFT_THREAD_ID ? {} : { threadId }),
-      signal: controller.signal,
-    })
-      .then(result => {
-        if (controller.signal.aborted) return
-        setSuggestions(result.map(prompt => ({ prompt })))
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [hasMessages, resourceId, threadId])
-
   const runtime = useChatRuntime({
     id: runtimeKey,
     messages,
@@ -115,7 +96,7 @@ export function ConversationRuntimeSlot({
       const { threadId, title } = data as Record<string, unknown>
       if (
         typeof threadId === 'string' &&
-        threadId === resolvedThreadIdRef.current &&
+        threadId === resolvedThreadId &&
         typeof title === 'string'
       ) {
         applyGeneratedTitle(threadId, title)

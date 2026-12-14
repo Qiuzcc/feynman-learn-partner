@@ -171,7 +171,7 @@ function ReasoningFade({
 function ReasoningTrigger({
   active,
   duration,
-  label = 'Reasoning',
+  label = '思考过程',
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CollapsibleTrigger>, 'children'> & {
@@ -179,7 +179,7 @@ function ReasoningTrigger({
   duration?: number | undefined
   label?: ReactNode
 }) {
-  const durationText = duration ? ` (${duration}s)` : ''
+  const durationText = duration ? ` (${duration} 秒)` : ''
 
   return (
     <CollapsibleTrigger

@@ -7,6 +7,8 @@ import { SETTINGS_ROUTE_STORAGE_KEY } from './settings-route-storage'
 
 const apiMocks = vi.hoisted(() => ({
   listConversations: vi.fn(),
+  getContextUsage: vi.fn(),
+  getWelcomeSuggestions: vi.fn(async () => []),
 }))
 
 vi.mock('@/features/chat/api', () => ({

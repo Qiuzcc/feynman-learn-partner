@@ -8,8 +8,10 @@ import {
 } from 'react-resizable-panels'
 
 import { PageHeader } from '@/components/workspace/page-header'
+import { cn } from '@/lib/utils'
 import { KnowledgeDocPanel } from '@/features/knowledge-doc/knowledge-doc-panel'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
+import { Skeleton } from '@/components/ui/skeleton'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
@@ -20,6 +22,29 @@ import { useChatRuntimeViewRef } from './chat-runtime-view-context'
 const CHAT_PANEL_ID = 'chat'
 const DOC_PANEL_ID = 'knowledge-doc'
 const CHAT_LAYOUT_ID = 'chat-workspace'
+
+function ChatHistorySkeleton() {
+  return (
+    <div
+      data-slot="aui_thread-history-skeleton"
+      role="status"
+      className="animate-in fade-in fill-mode-both flex flex-col gap-y-6 [animation-delay:150ms] [animation-duration:200ms]"
+    >
+      <span className="sr-only">正在加载会话</span>
+      <Skeleton className="ml-auto h-9 w-2/5 rounded-xl motion-reduce:animate-none" />
+      <div className="flex flex-col gap-y-2">
+        <Skeleton className="h-4 w-11/12 motion-reduce:animate-none" />
+        <Skeleton className="h-4 w-4/5 motion-reduce:animate-none" />
+        <Skeleton className="h-4 w-3/5 motion-reduce:animate-none" />
+      </div>
+      <Skeleton className="ml-auto h-9 w-1/3 rounded-xl motion-reduce:animate-none" />
+      <div className="flex flex-col gap-y-2">
+        <Skeleton className="h-4 w-10/12 motion-reduce:animate-none" />
+        <Skeleton className="h-4 w-3/5 motion-reduce:animate-none" />
+      </div>
+    </div>
+  )
+}
 
 export type ChatPageProps = {
   sidebarCollapsed: boolean
@@ -112,41 +137,66 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
       className="h-full"
     >
       <Panel id={CHAT_PANEL_ID} minSize={360} className="h-full">
-        <div className="flex h-full min-w-0 flex-col">
-          <PageHeader
-            title={title}
-            reserveTrafficLights={reserveTrafficLights}
-            leading={
-              <PanelToggle
-                side="left"
-                collapsed={sidebarCollapsed}
-                onToggle={onToggleSidebar}
+        <div className="relative flex h-full min-w-0 flex-col">
+          {isDraft ? (
+            <>
+              {/* 草稿态无列头：透明拖拽条承接窗口拖拽，开关悬浮左上角。 */}
+              <div
+                data-testid="draft-drag-region"
+                aria-hidden
+                className="absolute inset-x-0 top-0 z-10 h-10 [-webkit-app-region:drag]"
               />
-            }
-            trailing={
-              canShowDocPanel ? (
+              <div
+                data-testid="draft-toolbar"
+                data-traffic-inset={reserveTrafficLights}
+                className={cn(
+                  'absolute top-2.5 z-20',
+                  reserveTrafficLights ? 'left-20' : 'left-2.5',
+                )}
+              >
                 <PanelToggle
-                  side="right"
-                  collapsed={!docPanelMounted || docCollapsed}
-                  onToggle={() => {
-                    if (!docPanelMounted) {
-                      setDocCollapsed(false)
-                      setKnowledgeDocOpen(true)
-                      return
-                    }
-                    if (docCollapsed) {
-                      docPanelRef.current?.expand()
-                      setDocCollapsed(false)
-                    } else {
-                      docPanelRef.current?.collapse()
-                      setDocCollapsed(true)
-                    }
-                  }}
+                  side="left"
+                  collapsed={sidebarCollapsed}
+                  onToggle={onToggleSidebar}
                 />
-              ) : null
-            }
-          />
-          <main className="relative flex min-h-0 min-w-0 flex-1">
+              </div>
+            </>
+          ) : (
+            <PageHeader
+              title={title}
+              reserveTrafficLights={reserveTrafficLights}
+              leading={
+                <PanelToggle
+                  side="left"
+                  collapsed={sidebarCollapsed}
+                  onToggle={onToggleSidebar}
+                />
+              }
+              trailing={
+                canShowDocPanel ? (
+                  <PanelToggle
+                    side="right"
+                    collapsed={!docPanelMounted || docCollapsed}
+                    onToggle={() => {
+                      if (!docPanelMounted) {
+                        setDocCollapsed(false)
+                        setKnowledgeDocOpen(true)
+                        return
+                      }
+                      if (docCollapsed) {
+                        docPanelRef.current?.expand()
+                        setDocCollapsed(false)
+                      } else {
+                        docPanelRef.current?.collapse()
+                        setDocCollapsed(true)
+                      }
+                    }}
+                  />
+                ) : null
+              }
+            />
+          )}
+          <main className="relative flex min-h-0 min-w-0 flex-1 @container">
             {error ? (
               <div
                 role="alert"
@@ -156,7 +206,17 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
               </div>
             ) : null}
             {pending || !loadedThreadId || !runtimeRecord?.runtime ? (
-              <div className="flex-1" aria-busy="true" />
+              <div
+                className="bg-background absolute inset-0 overflow-y-scroll"
+                aria-busy="true"
+              >
+                <div
+                  data-slot="aui_thread-content"
+                  className="mx-auto flex w-full flex-col px-4 pt-4"
+                >
+                  <ChatHistorySkeleton />
+                </div>
+              </div>
             ) : null}
             <div
               ref={runtimeViewRef}

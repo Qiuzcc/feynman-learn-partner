@@ -12,7 +12,6 @@ import { ConversationRuntimeSlot } from './conversation-runtime-slot'
 const mocks = vi.hoisted(() => ({
   useChatRuntime: vi.fn(),
   createChatTransport: vi.fn(),
-  getWelcomeSuggestions: vi.fn(),
   assistant: vi.fn(),
 }))
 
@@ -22,11 +21,6 @@ vi.mock('@assistant-ui/ai-sdk', () => ({
 
 vi.mock('./chat-transport', () => ({
   createChatTransport: mocks.createChatTransport,
-}))
-
-vi.mock('./api', async importOriginal => ({
-  ...(await importOriginal<typeof import('./api')>()),
-  getWelcomeSuggestions: mocks.getWelcomeSuggestions,
 }))
 
 vi.mock('@assistant-ui/react', () => ({
@@ -87,6 +81,7 @@ function contextValue(
 ): ConversationsContextValue {
   return {
     resourceId: 'resource-a',
+    welcomeSuggestions: ['Dynamic one', 'Dynamic two'],
     conversations: [],
     loadedThreadId: 'new',
     page: { messages: [], hasMore: false, nextCursor: null },
@@ -150,9 +145,6 @@ beforeEach(() => {
   } as unknown as AssistantRuntime
   mocks.useChatRuntime.mockReset().mockReturnValue(runtime)
   mocks.createChatTransport.mockReset().mockReturnValue({})
-  mocks.getWelcomeSuggestions
-    .mockReset()
-    .mockResolvedValue(['Dynamic one', 'Dynamic two'])
   mocks.assistant.mockReset()
 })
 
@@ -230,24 +222,19 @@ describe('ConversationRuntimeSlot', () => {
     expect(value.attachRuntime).toHaveBeenCalledWith('draft:1', runtime)
   })
 
-  it('loads dynamic suggestions for an empty draft', async () => {
+  it('uses shared suggestions for an empty draft', () => {
     renderSlot()
 
-    await waitFor(() => {
-      const options = mocks.useChatRuntime.mock.calls.at(
-        -1,
-      )?.[0] as RuntimeOptions
-      expect(options.suggestions).toEqual([
-        { prompt: 'Dynamic one' },
-        { prompt: 'Dynamic two' },
-      ])
-    })
-    expect(mocks.getWelcomeSuggestions).toHaveBeenCalledWith('resource-a', {
-      signal: expect.any(AbortSignal),
-    })
+    const options = mocks.useChatRuntime.mock.calls.at(
+      -1,
+    )?.[0] as RuntimeOptions
+    expect(options.suggestions).toEqual([
+      { prompt: 'Dynamic one' },
+      { prompt: 'Dynamic two' },
+    ])
   })
 
-  it('does not load suggestions when the thread already has messages', () => {
+  it('hides shared suggestions when the thread already has messages', () => {
     renderSlot(contextValue(), [
       {
         id: 'message-a',
@@ -256,74 +243,14 @@ describe('ConversationRuntimeSlot', () => {
       },
     ])
 
-    expect(mocks.getWelcomeSuggestions).not.toHaveBeenCalled()
     const options = mocks.useChatRuntime.mock.calls.at(
       -1,
     )?.[0] as RuntimeOptions
     expect(options.suggestions).toEqual([])
   })
 
-  it('keeps suggestions empty when loading fails', async () => {
-    mocks.getWelcomeSuggestions.mockRejectedValue(new Error('network failed'))
+  it('clears shared suggestions when a message starts', async () => {
     renderSlot()
-
-    await waitFor(() => expect(mocks.getWelcomeSuggestions).toHaveBeenCalled())
-    const options = mocks.useChatRuntime.mock.calls.at(
-      -1,
-    )?.[0] as RuntimeOptions
-    expect(options.suggestions).toEqual([])
-  })
-
-  it('aborts a pending suggestion request on unmount', async () => {
-    let resolveRequest!: (suggestions: string[]) => void
-    mocks.getWelcomeSuggestions.mockReturnValue(
-      new Promise<string[]>(resolve => {
-        resolveRequest = resolve
-      }),
-    )
-    const view = renderSlot()
-    const options = mocks.getWelcomeSuggestions.mock.calls[0]?.[1] as {
-      signal: AbortSignal
-    }
-
-    view.unmount()
-
-    expect(options.signal.aborted).toBe(true)
-    resolveRequest(['Late suggestion'])
-  })
-
-  it('aborts a pending suggestion request when a message starts', async () => {
-    let resolveRequest!: (suggestions: string[]) => void
-    mocks.getWelcomeSuggestions.mockReturnValue(
-      new Promise<string[]>(resolve => {
-        resolveRequest = resolve
-      }),
-    )
-    renderSlot()
-    const options = mocks.getWelcomeSuggestions.mock.calls[0]?.[1] as {
-      signal: AbortSignal
-    }
-
-    act(() => {
-      state = {
-        isRunning: true,
-        messages: [{ id: 'message-a', role: 'user', parts: [] }],
-      }
-      for (const listener of listeners) listener()
-    })
-
-    await waitFor(() => expect(options.signal.aborted).toBe(true))
-    resolveRequest(['Late suggestion'])
-  })
-
-  it('clears loaded suggestions when a message starts', async () => {
-    renderSlot()
-    await waitFor(() => {
-      const options = mocks.useChatRuntime.mock.calls.at(
-        -1,
-      )?.[0] as RuntimeOptions
-      expect(options.suggestions).toHaveLength(2)
-    })
 
     act(() => {
       state = {

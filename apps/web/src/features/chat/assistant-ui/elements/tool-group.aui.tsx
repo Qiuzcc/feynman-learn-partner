@@ -94,7 +94,7 @@ function ToolGroupRoot({
 function ToolGroupTrigger({
   count,
   active = false,
-  label = `${count} tool ${count === 1 ? 'call' : 'calls'}`,
+  label = `${count} 次工具调用`,
   className,
   ...props
 }: Omit<React.ComponentProps<typeof CollapsibleTrigger>, 'children'> & {

@@ -14,8 +14,16 @@ import { ChatRuntimeViewProvider } from './chat-runtime-view-context'
 import { KnowledgeDocBridge } from './knowledge-doc-bridge'
 import {
   ConversationsContext,
+  DRAFT_THREAD_ID,
   type ConversationsContextValue,
 } from './conversations-provider'
+
+const inset = vi.hoisted(() => ({ value: false }))
+
+vi.mock('@/components/workspace/use-desktop-traffic-light-inset', () => ({
+  useDesktopTrafficLightInset: () => inset.value,
+  useDesktopWindowed: () => inset.value,
+}))
 
 vi.mock('./chat-runtime-host', async () => {
   const { createPortal } = await import('react-dom')
@@ -98,6 +106,7 @@ function makeRun(
 }
 
 beforeEach(() => {
+  inset.value = false
   for (const mock of Object.values(knowledgeDocApiMocks)) mock.mockReset()
   knowledgeDocApiMocks.listKnowledgeDocRuns.mockResolvedValue([])
 })
@@ -143,6 +152,7 @@ function createValue(
 ): ConversationsContextValue {
   return {
     resourceId: 'resource-a',
+    welcomeSuggestions: [],
     conversations: [conversationA, conversationB],
     loadedThreadId: 'thread-a',
     page: { messages: [], hasMore: false, nextCursor: null },
@@ -204,17 +214,52 @@ function nonEmptyValue(
   })
 }
 
-async function renderRoute(value: ConversationsContextValue) {
+function draftValue(
+  overrides: Partial<ConversationsContextValue> = {},
+): ConversationsContextValue {
+  return createValue({
+    loadedThreadId: DRAFT_THREAD_ID,
+    activeRuntimeKey: 'draft:1',
+    records: [
+      {
+        runtimeKey: 'draft:1',
+        threadId: DRAFT_THREAD_ID,
+        runtime: activeRuntime,
+        isRunning: false,
+        initialMessages: [],
+        initialPage: { hasMore: false, nextCursor: null },
+      },
+    ],
+    ...overrides,
+  })
+}
+
+async function renderRoute(
+  value: ConversationsContextValue,
+  options: {
+    initialEntries?: string[]
+    sidebarCollapsed?: boolean
+    onToggleSidebar?: () => void
+  } = {},
+) {
+  const {
+    initialEntries = ['/chat/thread-a'],
+    sidebarCollapsed = false,
+    onToggleSidebar = () => {},
+  } = options
   return renderWithProbeRouter(
     <ConversationsContext.Provider value={value}>
       <KnowledgeDocBridge>
         <ChatRuntimeViewProvider>
           <ChatRuntimeHost />
-          <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+          <ChatPage
+            sidebarCollapsed={sidebarCollapsed}
+            onToggleSidebar={onToggleSidebar}
+          />
         </ChatRuntimeViewProvider>
       </KnowledgeDocBridge>
     </ConversationsContext.Provider>,
-    { initialEntries: ['/chat/thread-a'] },
+    { initialEntries },
   )
 }
 
@@ -394,11 +439,14 @@ describe('ChatRoute', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders a busy placeholder while pending', async () => {
-    const { container } = await renderRoute(createValue({ pending: true }))
+  it('renders a history skeleton while pending', async () => {
+    await renderRoute(createValue({ pending: true }))
 
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
-    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(screen.getByRole('status')).toHaveAttribute(
+      'data-slot',
+      'aui_thread-history-skeleton',
+    )
   })
 
   it('does not detach the persistent runtime on unmount', async () => {
@@ -408,5 +456,62 @@ describe('ChatRoute', () => {
     expect(screen.getByTestId('assistant')).toBeInTheDocument()
     unmount()
     expect(detachRuntime).not.toHaveBeenCalled()
+  })
+
+  it('hides the page header in draft and keeps the sidebar toggle working', async () => {
+    const onToggleSidebar = vi.fn()
+    const user = userEvent.setup()
+    await renderRoute(draftValue(), {
+      initialEntries: ['/chat/new'],
+      onToggleSidebar,
+    })
+
+    expect(screen.queryByTestId('page-header')).not.toBeInTheDocument()
+    expect(screen.getByTestId('draft-drag-region')).toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: '收起会话栏' })
+    await user.click(toggle)
+    expect(onToggleSidebar).toHaveBeenCalledTimes(1)
+  })
+
+  it('restores the page header and removes draft chrome after the first message', async () => {
+    const view = await renderRoute(draftValue(), {
+      initialEntries: ['/chat/new'],
+    })
+    expect(screen.queryByTestId('page-header')).not.toBeInTheDocument()
+
+    view.rerenderUi(
+      <ConversationsContext.Provider value={createValue()}>
+        <KnowledgeDocBridge>
+          <ChatRuntimeViewProvider>
+            <ChatRuntimeHost />
+            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+          </ChatRuntimeViewProvider>
+        </KnowledgeDocBridge>
+      </ConversationsContext.Provider>,
+    )
+
+    expect(screen.getByTestId('page-header')).toBeInTheDocument()
+    expect(screen.queryByTestId('draft-toolbar')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('draft-drag-region')).not.toBeInTheDocument()
+  })
+
+  it('shows header and hero chrome independently for a non-draft empty thread', async () => {
+    await renderRoute(createValue())
+
+    expect(screen.getByTestId('page-header')).toBeInTheDocument()
+    expect(screen.queryByTestId('draft-toolbar')).not.toBeInTheDocument()
+  })
+
+  it('marks the draft toggle to reserve traffic lights when inset applies', async () => {
+    inset.value = true
+    await renderRoute(draftValue(), {
+      initialEntries: ['/chat/new'],
+      sidebarCollapsed: true,
+    })
+
+    expect(screen.getByTestId('draft-toolbar')).toHaveAttribute(
+      'data-traffic-inset',
+      'true',
+    )
   })
 })
