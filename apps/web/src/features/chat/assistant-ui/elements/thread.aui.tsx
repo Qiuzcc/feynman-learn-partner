@@ -75,7 +75,10 @@ import {
 } from 'lucide-react'
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -252,9 +255,51 @@ const ThreadRoot: FC<{
     ThreadComponentsContext,
   )
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
+  const [scrollbarWidth, setScrollbarWidth] = useState(0)
+  const [isScrolling, setIsScrolling] = useState(false)
+  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const navigationRef = useRef<MessageMinimapController | null>(null)
   const paging = useHistoryPaging()
   const hasMessages = useAuiState(s => s.thread.messages.length > 0)
+  const handleScroll = useCallback(() => {
+    if (viewport) {
+      setScrollbarWidth(viewport.offsetWidth - viewport.clientWidth)
+    }
+    setIsScrolling(true)
+    if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current)
+    scrollTimeoutRef.current = setTimeout(() => setIsScrolling(false), 500)
+  }, [viewport])
+
+  useEffect(
+    () => () => {
+      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current)
+    },
+    [],
+  )
+  useEffect(() => {
+    if (!viewport) return
+    viewport.addEventListener('scroll', handleScroll, { passive: true })
+    return () => viewport.removeEventListener('scroll', handleScroll)
+  }, [handleScroll, viewport])
+  useLayoutEffect(() => {
+    if (!viewport) return
+    const measureScrollbar = () =>
+      setScrollbarWidth(viewport.offsetWidth - viewport.clientWidth)
+    measureScrollbar()
+    // The virtual list can add overflow after the first layout pass.
+    const timeout = setTimeout(measureScrollbar, 0)
+    const observer = new ResizeObserver(measureScrollbar)
+    observer.observe(viewport)
+    if (viewport.firstElementChild) observer.observe(viewport.firstElementChild)
+    const virtualMessages = viewport.querySelector<HTMLElement>(
+      '[data-slot="aui_virtual-messages"]',
+    )
+    if (virtualMessages) observer.observe(virtualMessages)
+    return () => {
+      clearTimeout(timeout)
+      observer.disconnect()
+    }
+  }, [viewport])
 
   return (
     <ThreadPrimitive.Root
@@ -264,6 +309,7 @@ const ThreadRoot: FC<{
           'color-mix(in oklab, var(--color-muted) 30%, transparent)',
         ['--composer-radius' as string]: '1rem',
         ['--composer-padding' as string]: '8px',
+        ['--thread-scrollbar-width' as string]: `${scrollbarWidth}px`,
       }}
     >
       <Viewport
@@ -272,6 +318,7 @@ const ThreadRoot: FC<{
         scrollToBottomOnInitialize={false}
         scrollToBottomOnThreadSwitch={false}
         data-slot="aui_thread-viewport"
+        data-scrolling={isScrolling ? 'true' : 'false'}
         className="relative flex flex-1 flex-col overflow-x-auto overflow-y-auto scroll-smooth"
       >
         <div
@@ -306,19 +353,25 @@ const ThreadRoot: FC<{
       </Viewport>
       <div
         data-slot="aui_thread-viewport-footer"
-        className="aui-thread-viewport-footer bg-background relative flex shrink-0 flex-col gap-4 overflow-visible pb-4 md:pb-6"
+        style={{ paddingRight: 'var(--thread-scrollbar-width, 0px)' }}
+        className="aui-thread-viewport-footer bg-background relative flex shrink-0 flex-col overflow-visible pb-4 md:pb-6"
       >
-        <ThreadScrollToBottom />
-        <ThreadFollowupSuggestions />
-        <Composer
-          autoFocus={autoFocus}
-          onKnowledgeDocCommand={onKnowledgeDocCommand}
-          canSend={canSend}
-          sendDisabledReason={sendDisabledReason}
-        />
-        <AuiIf condition={isNewChatView}>
-          <ThreadSuggestions canSend={canSend} />
-        </AuiIf>
+        <div
+          data-slot="aui_thread-footer-content"
+          className="mx-auto flex w-full flex-col gap-4 px-4"
+        >
+          <ThreadScrollToBottom />
+          <ThreadFollowupSuggestions />
+          <Composer
+            autoFocus={autoFocus}
+            onKnowledgeDocCommand={onKnowledgeDocCommand}
+            canSend={canSend}
+            sendDisabledReason={sendDisabledReason}
+          />
+          <AuiIf condition={isNewChatView}>
+            <ThreadSuggestions canSend={canSend} />
+          </AuiIf>
+        </div>
       </div>
       <MessageMinimap viewport={viewport} navigationRef={navigationRef} />
     </ThreadPrimitive.Root>
@@ -869,7 +922,6 @@ const AssistantMessage: FC = () => {
       >
         <BranchPicker />
         <AssistantActionBar />
-        <MessageTimestamp className="ms-auto" />
       </div>
     </MessagePrimitive.Root>
   )
@@ -880,7 +932,7 @@ const AssistantActionBar: FC = () => {
     <ActionBarPrimitive.Root
       hideWhenRunning
       autohide="not-last"
-      className="aui-assistant-action-bar-root text-muted-foreground animate-in fade-in col-start-3 row-start-2 -ms-1 flex gap-1 duration-200"
+      className="aui-assistant-action-bar-root text-muted-foreground animate-in fade-in col-start-3 row-start-2 -ms-1 flex items-center gap-1 duration-200"
     >
       <ActionBarPrimitive.Copy render={<TooltipIconButton tooltip="复制" />}>
         <AuiIf condition={s => s.message.isCopied}>
@@ -944,6 +996,7 @@ const AssistantActionBar: FC = () => {
           </ActionBarPrimitive.ExportMarkdown>
         </ActionBarMorePrimitive.Content>
       </ActionBarMorePrimitive.Root>
+      <MessageTimestamp className="opacity-0" />
     </ActionBarPrimitive.Root>
   )
 }
@@ -994,7 +1047,6 @@ const UserMessage: FC = () => {
           />
         </div>
         <div className="aui-user-action-bar-wrapper peer-empty:hidden mt-1 flex min-h-6 items-center justify-end gap-1">
-          <MessageTimestamp />
           <UserActionBar />
         </div>
       </div>
@@ -1011,9 +1063,10 @@ const UserActionBar: FC = () => {
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
-      autohide="not-last"
+      autohide="always"
       className="aui-user-action-bar-root flex items-center gap-1"
     >
+      <MessageTimestamp />
       <ActionBarPrimitive.Edit
         render={
           <TooltipIconButton tooltip="编辑" className="aui-user-action-edit" />

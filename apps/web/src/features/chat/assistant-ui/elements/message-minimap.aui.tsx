@@ -177,13 +177,6 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
           }),
     [structureKey],
   )
-  const messageCount = useMemo(
-    () =>
-      messages.filter(
-        message => message.role === 'user' || message.role === 'assistant',
-      ).length,
-    [messages],
-  )
   const turns = useMemo(() => projectMessageTurns(messages), [messages])
   const [metrics, setMetrics] = useState<MinimapMetrics>(EMPTY_METRICS)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -330,7 +323,7 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
   )
 
   const visible = shouldShowMessageMinimap(
-    messageCount,
+    turns.length,
     metrics.scrollHeight,
     metrics.clientHeight,
   )

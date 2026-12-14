@@ -205,6 +205,44 @@ afterEach(() => {
 })
 
 describe('MessageMinimap integration', () => {
+  it('stays hidden when multiple messages still form a single conversation turn', async () => {
+    vi.stubGlobal('ResizeObserver', TestResizeObserver)
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+      setTimeout(() => callback(Date.now()), 0),
+    )
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout)
+    mocks.state.thread.messages = [
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: '用户消息' }] },
+      {
+        id: 'a1',
+        role: 'assistant',
+        parts: [{ type: 'text', text: '回复一' }],
+      },
+      {
+        id: 'a2',
+        role: 'assistant',
+        parts: [{ type: 'text', text: '回复二' }],
+      },
+    ]
+    const { viewport } = createViewport({ height: 600, scrollHeight: 1200 })
+    const navigationRef = {
+      current: {
+        jumpToMessageIndex: vi.fn(),
+        getFirstVisibleMessageIndex: () => 0,
+      },
+    }
+
+    render(<MessageMinimap viewport={viewport} navigationRef={navigationRef} />)
+    await waitFor(() => expect(observers.at(-1)?.observed).toContain(viewport))
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+
+    expect(
+      screen.queryByRole('group', { name: '消息缩略轨' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('observes message content and appears when streaming crosses one screen', async () => {
     vi.stubGlobal('ResizeObserver', TestResizeObserver)
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>

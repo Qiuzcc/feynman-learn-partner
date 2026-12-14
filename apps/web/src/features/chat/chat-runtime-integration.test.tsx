@@ -98,11 +98,19 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('persistent runtime view integration', () => {
-  it('renders a new user message creation time before assistant chunks arrive', async () => {
+  it('renders a new user message creation time in the hover action bar', async () => {
     const user = userEvent.setup()
+    const matches = HTMLElement.prototype.matches
+    vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (
+      this: HTMLElement,
+      selector: string,
+    ) {
+      return selector === ':hover' || matches.call(this, selector)
+    })
     apiMocks.listConversations.mockResolvedValue([])
     apiMocks.createConversation.mockResolvedValue(conversation)
     let streamController:
@@ -142,13 +150,17 @@ describe('persistent runtime view integration', () => {
     )
     await user.click(screen.getByRole('button', { name: '发送消息' }))
 
-    expect(await screen.findByText('新消息')).toBeInTheDocument()
+    const userMessage = await screen.findByText('新消息')
+    const userMessageRoot = userMessage.closest(
+      '[data-slot="aui_user-message-root"]',
+    )
+    expect(userMessageRoot).not.toBeNull()
+    streamController?.close()
     await waitFor(() => {
       expect(container.querySelector('time')).not.toBeNull()
     })
     const dateTime = container.querySelector('time')?.getAttribute('datetime')
     expect(Number.isNaN(Date.parse(dateTime ?? ''))).toBe(false)
-    streamController?.close()
   })
 
   it('renders a welcome suggestion for a new conversation', async () => {
