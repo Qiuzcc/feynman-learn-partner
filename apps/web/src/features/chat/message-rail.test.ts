@@ -69,7 +69,7 @@ describe('getMessageRailMaxBars', () => {
 })
 
 describe('shouldShowMessageMinimap', () => {
-  it('requires at least two messages and real overflow', () => {
+  it('requires at least two conversation turns and real overflow', () => {
     expect(shouldShowMessageMinimap(1, 2000, 600)).toBe(false)
     expect(shouldShowMessageMinimap(2, 600, 600)).toBe(false)
     expect(shouldShowMessageMinimap(2, 601, 600)).toBe(true)

@@ -177,13 +177,6 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
           }),
     [structureKey],
   )
-  const messageCount = useMemo(
-    () =>
-      messages.filter(
-        message => message.role === 'user' || message.role === 'assistant',
-      ).length,
-    [messages],
-  )
   const turns = useMemo(() => projectMessageTurns(messages), [messages])
   const [metrics, setMetrics] = useState<MinimapMetrics>(EMPTY_METRICS)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -195,14 +188,14 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
       return
     }
 
-    const footer = viewport.querySelector<HTMLElement>(
+    const footer = viewport.parentElement?.querySelector<HTMLElement>(
       '[data-slot="aui_thread-viewport-footer"]',
     )
     const footerHeight = footer?.offsetHeight ?? 0
     const scrollbarWidth = viewport.offsetWidth - viewport.clientWidth
     setMetrics({
       narrow: viewport.clientWidth < 420,
-      railHeight: Math.max(3, viewport.clientHeight - footerHeight - 16),
+      railHeight: Math.max(3, viewport.clientHeight - 16),
       right: scrollbarWidth + 4,
       bottom: footerHeight,
       scrollHeight: viewport.scrollHeight,
@@ -226,7 +219,7 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
     viewport.addEventListener('scroll', scheduleMeasure, { passive: true })
     const observer = new ResizeObserver(scheduleMeasure)
     observer.observe(viewport)
-    const footer = viewport.querySelector<HTMLElement>(
+    const footer = viewport.parentElement?.querySelector<HTMLElement>(
       '[data-slot="aui_thread-viewport-footer"]',
     )
     const virtualMessages = viewport.querySelector<HTMLElement>(
@@ -330,7 +323,7 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
   )
 
   const visible = shouldShowMessageMinimap(
-    messageCount,
+    turns.length,
     metrics.scrollHeight,
     metrics.clientHeight,
   )

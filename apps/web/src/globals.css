@@ -211,18 +211,54 @@
   }
 }
 
-[data-slot='aui_thread-content'] {
+[data-slot='aui_thread-content'],
+[data-slot='aui_thread-footer-content'] {
   max-width: 100%;
 }
 
+[data-slot='aui_thread-viewport'] {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+[data-slot='aui_thread-viewport'][data-scrolling='true'] {
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent)
+    transparent;
+}
+
+[data-slot='aui_thread-viewport']::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+[data-slot='aui_thread-viewport']::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background-color: transparent;
+}
+
+[data-slot='aui_thread-viewport'][data-scrolling='true']::-webkit-scrollbar-thumb {
+  background-color: color-mix(
+    in oklab,
+    var(--muted-foreground) 45%,
+    transparent
+  );
+}
+
+.aui-assistant-action-bar-root:is(:hover, :focus-within)
+  [data-slot='aui_message-timestamp'] {
+  opacity: 1;
+}
+
 @container (min-width: 720px) {
-  [data-slot='aui_thread-content'] {
+  [data-slot='aui_thread-content'],
+  [data-slot='aui_thread-footer-content'] {
     max-width: 768px;
   }
 }
 
 @container (min-width: 1120px) {
-  [data-slot='aui_thread-content'] {
+  [data-slot='aui_thread-content'],
+  [data-slot='aui_thread-footer-content'] {
     max-width: 960px;
   }
 }

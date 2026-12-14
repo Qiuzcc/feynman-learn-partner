@@ -29,6 +29,7 @@ import { TooltipIconButton } from '@/features/chat/assistant-ui/elements/tooltip
 import { VirtualMessageList } from '@/features/chat/assistant-ui/elements/virtual-message-list'
 import { useHistoryPaging } from '@/features/chat/history-paging'
 import type { MessageMinimapController } from '@/features/chat/message-rail'
+import { formatMessageTime } from '@/features/chat/message-time'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
@@ -74,7 +75,10 @@ import {
 } from 'lucide-react'
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -187,6 +191,25 @@ const ThreadComponentsContext =
 const isNewChatView = (s: AssistantState) =>
   s.thread.messages.length === 0 && (!s.thread.isLoading || s.threads.isLoading)
 
+const MessageTimestamp: FC<{ className?: string }> = ({ className }) => {
+  const createdAt = useAuiState(s => s.message.metadata.custom.createdAt)
+  const formatted = formatMessageTime(createdAt)
+  if (!formatted) return null
+
+  return (
+    <time
+      data-slot="aui_message-timestamp"
+      dateTime={typeof createdAt === 'string' ? createdAt : undefined}
+      className={cn(
+        'text-muted-foreground text-caption tabular-nums',
+        className,
+      )}
+    >
+      {formatted}
+    </time>
+  )
+}
+
 export const Thread: FC<ThreadProps> = ({
   components = EMPTY_COMPONENTS,
   autoFocus = true,
@@ -232,9 +255,51 @@ const ThreadRoot: FC<{
     ThreadComponentsContext,
   )
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
+  const [scrollbarWidth, setScrollbarWidth] = useState(0)
+  const [isScrolling, setIsScrolling] = useState(false)
+  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const navigationRef = useRef<MessageMinimapController | null>(null)
   const paging = useHistoryPaging()
   const hasMessages = useAuiState(s => s.thread.messages.length > 0)
+  const handleScroll = useCallback(() => {
+    if (viewport) {
+      setScrollbarWidth(viewport.offsetWidth - viewport.clientWidth)
+    }
+    setIsScrolling(true)
+    if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current)
+    scrollTimeoutRef.current = setTimeout(() => setIsScrolling(false), 500)
+  }, [viewport])
+
+  useEffect(
+    () => () => {
+      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current)
+    },
+    [],
+  )
+  useEffect(() => {
+    if (!viewport) return
+    viewport.addEventListener('scroll', handleScroll, { passive: true })
+    return () => viewport.removeEventListener('scroll', handleScroll)
+  }, [handleScroll, viewport])
+  useLayoutEffect(() => {
+    if (!viewport) return
+    const measureScrollbar = () =>
+      setScrollbarWidth(viewport.offsetWidth - viewport.clientWidth)
+    measureScrollbar()
+    // The virtual list can add overflow after the first layout pass.
+    const timeout = setTimeout(measureScrollbar, 0)
+    const observer = new ResizeObserver(measureScrollbar)
+    observer.observe(viewport)
+    if (viewport.firstElementChild) observer.observe(viewport.firstElementChild)
+    const virtualMessages = viewport.querySelector<HTMLElement>(
+      '[data-slot="aui_virtual-messages"]',
+    )
+    if (virtualMessages) observer.observe(virtualMessages)
+    return () => {
+      clearTimeout(timeout)
+      observer.disconnect()
+    }
+  }, [viewport])
 
   return (
     <ThreadPrimitive.Root
@@ -244,6 +309,7 @@ const ThreadRoot: FC<{
           'color-mix(in oklab, var(--color-muted) 30%, transparent)',
         ['--composer-radius' as string]: '1rem',
         ['--composer-padding' as string]: '8px',
+        ['--thread-scrollbar-width' as string]: `${scrollbarWidth}px`,
       }}
     >
       <Viewport
@@ -252,6 +318,7 @@ const ThreadRoot: FC<{
         scrollToBottomOnInitialize={false}
         scrollToBottomOnThreadSwitch={false}
         data-slot="aui_thread-viewport"
+        data-scrolling={isScrolling ? 'true' : 'false'}
         className="relative flex flex-1 flex-col overflow-x-auto overflow-y-auto scroll-smooth"
       >
         <div
@@ -282,29 +349,30 @@ const ThreadRoot: FC<{
               navigationRef={navigationRef}
             />
           </div>
-
-          <ThreadPrimitive.ViewportFooter
-            data-slot="aui_thread-viewport-footer"
-            className={cn(
-              'aui-thread-viewport-footer bg-background flex flex-col gap-4 overflow-visible pb-4 md:pb-6',
-              !isEmpty &&
-                'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
-            )}
-          >
-            <ThreadScrollToBottom />
-            <ThreadFollowupSuggestions />
-            <Composer
-              autoFocus={autoFocus}
-              onKnowledgeDocCommand={onKnowledgeDocCommand}
-              canSend={canSend}
-              sendDisabledReason={sendDisabledReason}
-            />
-            <AuiIf condition={isNewChatView}>
-              <ThreadSuggestions canSend={canSend} />
-            </AuiIf>
-          </ThreadPrimitive.ViewportFooter>
         </div>
       </Viewport>
+      <div
+        data-slot="aui_thread-viewport-footer"
+        style={{ paddingRight: 'var(--thread-scrollbar-width, 0px)' }}
+        className="aui-thread-viewport-footer bg-background relative flex shrink-0 flex-col overflow-visible pb-4 md:pb-6"
+      >
+        <div
+          data-slot="aui_thread-footer-content"
+          className="mx-auto flex w-full flex-col gap-4 px-4"
+        >
+          <ThreadScrollToBottom />
+          <ThreadFollowupSuggestions />
+          <Composer
+            autoFocus={autoFocus}
+            onKnowledgeDocCommand={onKnowledgeDocCommand}
+            canSend={canSend}
+            sendDisabledReason={sendDisabledReason}
+          />
+          <AuiIf condition={isNewChatView}>
+            <ThreadSuggestions canSend={canSend} />
+          </AuiIf>
+        </div>
+      </div>
       <MessageMinimap viewport={viewport} navigationRef={navigationRef} />
     </ThreadPrimitive.Root>
   )
@@ -767,7 +835,7 @@ const AssistantMessage: FC = () => {
     <MessagePrimitive.Root
       data-slot="aui_assistant-message-root"
       data-role="assistant"
-      className="fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 pb-7.5 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
+      className="fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 pb-7.5 duration-150"
     >
       <div
         data-slot="aui_assistant-message-content"
@@ -850,7 +918,7 @@ const AssistantMessage: FC = () => {
 
       <div
         data-slot="aui_assistant-message-footer"
-        className={cn('ms-2 flex items-center', ACTION_BAR_HEIGHT)}
+        className={cn('ms-2 flex items-center pe-2', ACTION_BAR_HEIGHT)}
       >
         <BranchPicker />
         <AssistantActionBar />
@@ -864,7 +932,7 @@ const AssistantActionBar: FC = () => {
     <ActionBarPrimitive.Root
       hideWhenRunning
       autohide="not-last"
-      className="aui-assistant-action-bar-root text-muted-foreground animate-in fade-in col-start-3 row-start-2 -ms-1 flex gap-1 duration-200"
+      className="aui-assistant-action-bar-root text-muted-foreground animate-in fade-in col-start-3 row-start-2 -ms-1 flex items-center gap-1 duration-200"
     >
       <ActionBarPrimitive.Copy render={<TooltipIconButton tooltip="复制" />}>
         <AuiIf condition={s => s.message.isCopied}>
@@ -928,6 +996,7 @@ const AssistantActionBar: FC = () => {
           </ActionBarPrimitive.ExportMarkdown>
         </ActionBarMorePrimitive.Content>
       </ActionBarMorePrimitive.Root>
+      <MessageTimestamp className="opacity-0" />
     </ActionBarPrimitive.Root>
   )
 }
@@ -966,7 +1035,7 @@ const UserMessage: FC = () => {
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
-      className="fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto] [&:where(>*)]:col-start-2"
+      className="fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 duration-150 [&:where(>*)]:col-start-2"
       data-role="user"
     >
       <UserMessageAttachments />
@@ -977,7 +1046,7 @@ const UserMessage: FC = () => {
             components={{ File: UserFilePart, Image: UserImagePart }}
           />
         </div>
-        <div className="aui-user-action-bar-wrapper absolute start-0 top-1/2 -translate-x-full -translate-y-1/2 pe-2 peer-empty:hidden rtl:translate-x-full">
+        <div className="aui-user-action-bar-wrapper peer-empty:hidden mt-1 flex min-h-6 items-center justify-end gap-1">
           <UserActionBar />
         </div>
       </div>
@@ -994,9 +1063,10 @@ const UserActionBar: FC = () => {
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
-      autohide="not-last"
-      className="aui-user-action-bar-root flex flex-col items-end"
+      autohide="always"
+      className="aui-user-action-bar-root flex items-center gap-1"
     >
+      <MessageTimestamp />
       <ActionBarPrimitive.Edit
         render={
           <TooltipIconButton tooltip="编辑" className="aui-user-action-edit" />
@@ -1004,6 +1074,14 @@ const UserActionBar: FC = () => {
       >
         <PencilIcon />
       </ActionBarPrimitive.Edit>
+      <ActionBarPrimitive.Copy render={<TooltipIconButton tooltip="复制" />}>
+        <AuiIf condition={s => s.message.isCopied}>
+          <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
+        </AuiIf>
+        <AuiIf condition={s => !s.message.isCopied}>
+          <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
+        </AuiIf>
+      </ActionBarPrimitive.Copy>
     </ActionBarPrimitive.Root>
   )
 }
@@ -1012,7 +1090,7 @@ const EditComposer: FC = () => {
   return (
     <MessagePrimitive.Root
       data-slot="aui_edit-composer-wrapper"
-      className="flex flex-col px-2 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
+      className="flex flex-col px-2"
     >
       <ComposerPrimitive.Root className="aui-edit-composer-root border-foreground/10 focus-within:border-foreground/25 ms-auto flex w-full max-w-[85%] cursor-text flex-col rounded-(--composer-radius) border bg-(--composer-bg) transition-[border-color]">
         <ComposerPrimitive.Input

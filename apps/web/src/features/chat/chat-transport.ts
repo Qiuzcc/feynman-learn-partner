@@ -23,11 +23,28 @@ export function createChatTransport({
     api: CHAT_ENDPOINT,
     ...(fetchImpl === undefined ? {} : { fetch: fetchImpl }),
     async prepareSendMessagesRequest({ messages }) {
-      const newestMessage = messages.at(-1)
-      if (!newestMessage) throw new Error('Cannot send an empty conversation')
+      const latestMessage = messages.at(-1)
+      if (!latestMessage) throw new Error('Cannot send an empty conversation')
       if (beforeSend && activeThreadId === threadId) {
         activeThreadId = await beforeSend()
       }
+      const metadata = latestMessage.metadata as
+        Record<string, unknown> | undefined
+      const existingCreatedAt = metadata?.createdAt
+      const newestMessage =
+        latestMessage.role === 'user'
+          ? {
+              ...latestMessage,
+              metadata: {
+                ...metadata,
+                createdAt:
+                  typeof existingCreatedAt === 'string' &&
+                  !Number.isNaN(Date.parse(existingCreatedAt))
+                    ? existingCreatedAt
+                    : new Date().toISOString(),
+              },
+            }
+          : latestMessage
       if (newestMessage.role === 'user') {
         onUserMessage?.(activeThreadId, newestMessage)
       }

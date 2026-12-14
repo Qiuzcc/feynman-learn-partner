@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
 import { ChatPage } from './chat-page'
@@ -96,7 +96,73 @@ beforeEach(() => {
   apiMocks.getWelcomeSuggestions.mockResolvedValue(['帮我规划今天的任务'])
 })
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
 describe('persistent runtime view integration', () => {
+  it('renders a new user message creation time in the hover action bar', async () => {
+    const user = userEvent.setup()
+    const matches = HTMLElement.prototype.matches
+    vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (
+      this: HTMLElement,
+      selector: string,
+    ) {
+      return selector === ':hover' || matches.call(this, selector)
+    })
+    apiMocks.listConversations.mockResolvedValue([])
+    apiMocks.createConversation.mockResolvedValue(conversation)
+    let streamController:
+      ReadableStreamDefaultController<Uint8Array> | undefined
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        streamController = controller
+      },
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).includes('/chat/')) {
+          return new Response(stream, {
+            headers: { 'content-type': 'text/event-stream' },
+          })
+        }
+        return new Response(null, { status: 500 })
+      }),
+    )
+
+    const { container } = await renderWithProbeRouter(
+      <ConversationsProvider>
+        <KnowledgeDocBridge>
+          <ChatRuntimeViewProvider>
+            <ChatRuntimeHost />
+            <Harness />
+          </ChatRuntimeViewProvider>
+        </KnowledgeDocBridge>
+      </ConversationsProvider>,
+      { initialEntries: ['/chat/new'] },
+    )
+
+    await user.type(
+      screen.getByRole('textbox', { name: '消息输入框' }),
+      '新消息',
+    )
+    await user.click(screen.getByRole('button', { name: '发送消息' }))
+
+    const userMessage = await screen.findByText('新消息')
+    const userMessageRoot = userMessage.closest(
+      '[data-slot="aui_user-message-root"]',
+    )
+    expect(userMessageRoot).not.toBeNull()
+    streamController?.close()
+    await waitFor(() => {
+      expect(container.querySelector('time')).not.toBeNull()
+    })
+    const dateTime = container.querySelector('time')?.getAttribute('datetime')
+    expect(Number.isNaN(Date.parse(dateTime ?? ''))).toBe(false)
+  })
+
   it('renders a welcome suggestion for a new conversation', async () => {
     apiMocks.listConversations.mockResolvedValue([])
 

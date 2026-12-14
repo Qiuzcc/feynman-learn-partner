@@ -1,6 +1,6 @@
 import { AssistantRuntimeProvider } from '@assistant-ui/react'
-import { useChatRuntime } from '@assistant-ui/ai-sdk'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAISDKChat, useChatRuntime } from '@assistant-ui/ai-sdk'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import type {
@@ -25,6 +25,21 @@ export type ConversationRuntimeSlotProps = {
   threadId: string
   initialMessages: UIMessage[]
   initialPage: HistoryPage
+}
+
+type ChatHelpers = ReturnType<typeof useAISDKChat>
+
+function ChatRuntimeAccess({
+  onReady,
+}: {
+  onReady: (chat: ChatHelpers) => void
+}) {
+  const chat = useAISDKChat()
+  useEffect(() => {
+    onReady(chat)
+    return () => onReady(undefined)
+  }, [chat, onReady])
+  return null
 }
 
 export function ConversationRuntimeSlot({
@@ -53,11 +68,10 @@ export function ConversationRuntimeSlot({
     releaseRun,
   } = useConversations()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
+  const chatRef = useRef<ChatHelpers>(undefined)
   const isDraft = threadId === DRAFT_THREAD_ID
   const modelOptions = useModelOptions()
-  const conversation = conversations.find(
-    item => item.id === resolvedThreadId,
-  )
+  const conversation = conversations.find(item => item.id === resolvedThreadId)
   const modelConfig = useMemo<ConversationModelConfig | null>(() => {
     if (!isDraft && conversation?.modelConfig) return conversation.modelConfig
     if (isDraft && draftModelConfig) {
@@ -75,23 +89,29 @@ export function ConversationRuntimeSlot({
           contextUsageLimit: defaults.contextUsageLimit,
         }
       : null
-  }, [conversation?.modelConfig, draftModelConfig, isDraft, modelOptions.defaults])
+  }, [
+    conversation?.modelConfig,
+    draftModelConfig,
+    isDraft,
+    modelOptions.defaults,
+  ])
   const contextUsageLimit = isDraft
     ? (draftModelConfig?.contextUsageLimit ??
       modelOptions.defaults?.contextUsageLimit ??
       DEFAULT_CONTEXT_USAGE_LIMIT)
     : conversation?.contextUsageLimit
-  const modelBlockReason = isDraft && modelOptions.status === 'ready'
-    ? modelOptions.models.length === 0
-      ? '未配置模型，无法发送'
-      : !draftModelConfig && !modelOptions.defaults?.modelEntryId
-        ? '请先选择模型'
-        : undefined
-    : undefined
+  const modelBlockReason =
+    isDraft && modelOptions.status === 'ready'
+      ? modelOptions.models.length === 0
+        ? '未配置模型，无法发送'
+        : !draftModelConfig && !modelOptions.defaults?.modelEntryId
+          ? '请先选择模型'
+          : undefined
+      : undefined
   const onModelConfigChange = useCallback(
-    async (input: ConversationModelConfigInput): Promise<
-      { ok: true } | { ok: false; message: string }
-    > => {
+    async (
+      input: ConversationModelConfigInput,
+    ): Promise<{ ok: true } | { ok: false; message: string }> => {
       if (isDraft) {
         setDraftModelConfig(input)
         return { ok: true }
@@ -123,15 +143,35 @@ export function ConversationRuntimeSlot({
     }
   }, [ensureDraftThread, releaseRun, runtimeKey, threadId, tryReserveRun])
 
+  const handleChatReady = useCallback((chat: ChatHelpers) => {
+    chatRef.current = chat
+  }, [])
+  const handleUserMessage = useCallback(
+    (activeThreadId: string, message: UIMessage) => {
+      previewTitle(activeThreadId, message)
+      const chat = chatRef.current
+      if (!chat) return
+      chat.setMessages(current =>
+        current.map(item =>
+          item.id === message.id
+            ? { ...item, metadata: message.metadata }
+            : item,
+        ),
+      )
+    },
+    [previewTitle],
+  )
   const transport = useMemo(
     () =>
+      // The transport only reads the chat ref inside its send callback, never during render.
+      // eslint-disable-next-line react-hooks/refs
       createChatTransport({
         resourceId: resourceId ?? '',
         threadId,
         beforeSend,
-        onUserMessage: previewTitle,
+        onUserMessage: handleUserMessage,
       }),
-    [beforeSend, previewTitle, resourceId, threadId],
+    [beforeSend, handleUserMessage, resourceId, threadId],
   )
   const messages = useMemo(
     () => renderableMessages(initialMessages),
@@ -196,6 +236,7 @@ export function ConversationRuntimeSlot({
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
+      <ChatRuntimeAccess onReady={handleChatReady} />
       {viewTarget
         ? createPortal(
             <Assistant

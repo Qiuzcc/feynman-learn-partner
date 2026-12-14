@@ -599,10 +599,12 @@ describe('ConversationService', () => {
       id: 'message-user',
       role: 'user',
       parts: [{ type: 'text', text: 'Search for DeepSeek news' }],
+      metadata: { createdAt: '2026-01-01T00:00:00.000Z' },
     })
     expect(page.messages[1]).toMatchObject({
       id: 'message-assistant',
       role: 'assistant',
+      metadata: { createdAt: '2026-01-01T00:00:01.000Z' },
     })
     expect(page.messages[1]?.parts).toContainEqual(
       expect.objectContaining({

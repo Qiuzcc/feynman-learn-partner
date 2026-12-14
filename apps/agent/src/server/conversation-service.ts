@@ -185,9 +185,18 @@ export class ConversationService {
       (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
     )
     const oldest = ordered[0]
+    const createdAtById = new Map(
+      ordered.map(message => [message.id, message.createdAt.toISOString()]),
+    )
 
     return {
-      messages: toAISdkMessages(ordered, { version: 'v7' }),
+      messages: toAISdkMessages(ordered, { version: 'v7' }).map(message => ({
+        ...message,
+        metadata: {
+          ...(message.metadata as Record<string, unknown> | undefined),
+          createdAt: createdAtById.get(message.id),
+        },
+      })),
       hasMore,
       nextCursor: hasMore && oldest ? oldest.createdAt.toISOString() : null,
     }
