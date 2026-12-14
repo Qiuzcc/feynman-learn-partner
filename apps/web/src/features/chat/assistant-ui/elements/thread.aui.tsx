@@ -283,28 +283,24 @@ const ThreadRoot: FC<{
             />
           </div>
 
-          <ThreadPrimitive.ViewportFooter
-            data-slot="aui_thread-viewport-footer"
-            className={cn(
-              'aui-thread-viewport-footer bg-background flex flex-col gap-4 overflow-visible pb-4 md:pb-6',
-              !isEmpty &&
-                'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
-            )}
-          >
-            <ThreadScrollToBottom />
-            <ThreadFollowupSuggestions />
-            <Composer
-              autoFocus={autoFocus}
-              onKnowledgeDocCommand={onKnowledgeDocCommand}
-              canSend={canSend}
-              sendDisabledReason={sendDisabledReason}
-            />
-            <AuiIf condition={isNewChatView}>
-              <ThreadSuggestions canSend={canSend} />
-            </AuiIf>
-          </ThreadPrimitive.ViewportFooter>
         </div>
       </Viewport>
+      <ThreadPrimitive.ViewportFooter
+        data-slot="aui_thread-viewport-footer"
+        className="aui-thread-viewport-footer bg-background relative flex shrink-0 flex-col gap-4 overflow-visible pb-4 md:pb-6"
+      >
+        <ThreadScrollToBottom />
+        <ThreadFollowupSuggestions />
+        <Composer
+          autoFocus={autoFocus}
+          onKnowledgeDocCommand={onKnowledgeDocCommand}
+          canSend={canSend}
+          sendDisabledReason={sendDisabledReason}
+        />
+        <AuiIf condition={isNewChatView}>
+          <ThreadSuggestions canSend={canSend} />
+        </AuiIf>
+      </ThreadPrimitive.ViewportFooter>
       <MessageMinimap viewport={viewport} navigationRef={navigationRef} />
     </ThreadPrimitive.Root>
   )

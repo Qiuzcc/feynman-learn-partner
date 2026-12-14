@@ -193,7 +193,9 @@ function createViewport({
   Object.defineProperty(footer, 'offsetHeight', { value: 100 })
   const virtualMessages = document.createElement('div')
   virtualMessages.dataset.slot = 'aui_virtual-messages'
-  viewport.append(footer, virtualMessages)
+  const root = document.createElement('div')
+  root.append(viewport, footer)
+  viewport.append(virtualMessages)
   return { viewport, footer, virtualMessages }
 }
 

@@ -195,7 +195,7 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
       return
     }
 
-    const footer = viewport.querySelector<HTMLElement>(
+    const footer = viewport.parentElement?.querySelector<HTMLElement>(
       '[data-slot="aui_thread-viewport-footer"]',
     )
     const footerHeight = footer?.offsetHeight ?? 0
@@ -226,7 +226,7 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
     viewport.addEventListener('scroll', scheduleMeasure, { passive: true })
     const observer = new ResizeObserver(scheduleMeasure)
     observer.observe(viewport)
-    const footer = viewport.querySelector<HTMLElement>(
+    const footer = viewport.parentElement?.querySelector<HTMLElement>(
       '[data-slot="aui_thread-viewport-footer"]',
     )
     const virtualMessages = viewport.querySelector<HTMLElement>(
