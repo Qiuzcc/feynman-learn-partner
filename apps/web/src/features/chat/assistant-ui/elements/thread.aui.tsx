@@ -304,7 +304,7 @@ const ThreadRoot: FC<{
           </div>
         </div>
       </Viewport>
-      <ThreadPrimitive.ViewportFooter
+      <div
         data-slot="aui_thread-viewport-footer"
         className="aui-thread-viewport-footer bg-background relative flex shrink-0 flex-col gap-4 overflow-visible pb-4 md:pb-6"
       >
@@ -319,7 +319,7 @@ const ThreadRoot: FC<{
         <AuiIf condition={isNewChatView}>
           <ThreadSuggestions canSend={canSend} />
         </AuiIf>
-      </ThreadPrimitive.ViewportFooter>
+      </div>
       <MessageMinimap viewport={viewport} navigationRef={navigationRef} />
     </ThreadPrimitive.Root>
   )
@@ -782,7 +782,7 @@ const AssistantMessage: FC = () => {
     <MessagePrimitive.Root
       data-slot="aui_assistant-message-root"
       data-role="assistant"
-      className="fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 pb-7.5 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
+      className="fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 pb-7.5 duration-150"
     >
       <div
         data-slot="aui_assistant-message-content"
@@ -982,7 +982,7 @@ const UserMessage: FC = () => {
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
-      className="fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto] [&:where(>*)]:col-start-2"
+      className="fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 duration-150 [&:where(>*)]:col-start-2"
       data-role="user"
     >
       <UserMessageAttachments />
@@ -1037,7 +1037,7 @@ const EditComposer: FC = () => {
   return (
     <MessagePrimitive.Root
       data-slot="aui_edit-composer-wrapper"
-      className="flex flex-col px-2 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
+      className="flex flex-col px-2"
     >
       <ComposerPrimitive.Root className="aui-edit-composer-root border-foreground/10 focus-within:border-foreground/25 ms-auto flex w-full max-w-[85%] cursor-text flex-col rounded-(--composer-radius) border bg-(--composer-bg) transition-[border-color]">
         <ComposerPrimitive.Input

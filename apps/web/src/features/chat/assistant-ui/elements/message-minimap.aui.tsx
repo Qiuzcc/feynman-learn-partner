@@ -202,7 +202,7 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
     const scrollbarWidth = viewport.offsetWidth - viewport.clientWidth
     setMetrics({
       narrow: viewport.clientWidth < 420,
-      railHeight: Math.max(3, viewport.clientHeight - footerHeight - 16),
+      railHeight: Math.max(3, viewport.clientHeight - 16),
       right: scrollbarWidth + 4,
       bottom: footerHeight,
       scrollHeight: viewport.scrollHeight,

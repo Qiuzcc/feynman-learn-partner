@@ -66,7 +66,13 @@ describe('chat transport', () => {
     await send('resource-a', 'new', fetchImpl, beforeSend, onUserMessage)
 
     expect(beforeSend).toHaveBeenCalledTimes(1)
-    expect(onUserMessage).toHaveBeenCalledWith('thread-created', messages[1])
+    expect(onUserMessage).toHaveBeenCalledWith(
+      'thread-created',
+      expect.objectContaining({
+        ...messages[1],
+        metadata: { createdAt: expect.any(String) },
+      }),
+    )
     expect(fetchImpl).toHaveBeenCalledTimes(1)
     expect(
       JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)).memory,
@@ -118,7 +124,12 @@ describe('chat transport', () => {
     expect(url).toBe('http://localhost:4111/chat/personalAssistant')
     expect(init?.method).toBe('POST')
     expect(JSON.parse(String(init?.body))).toEqual({
-      messages: [messages[1]],
+      messages: [
+        expect.objectContaining({
+          ...messages[1],
+          metadata: { createdAt: expect.any(String) },
+        }),
+      ],
       memory: { resource: 'resource-a', thread: 'thread-a' },
     })
   })
@@ -131,10 +142,16 @@ describe('chat transport', () => {
 
     await send('resource-a', 'thread-a', fetchImpl, undefined, onUserMessage)
 
-    expect(onUserMessage).toHaveBeenCalledWith('thread-a', messages[1])
+    expect(onUserMessage).toHaveBeenCalledWith(
+      'thread-a',
+      expect.objectContaining({
+        ...messages[1],
+        metadata: { createdAt: expect.any(String) },
+      }),
+    )
   })
 
-  it('records creation time on the newest user message and preserves metadata', async () => {
+  it('sends creation time with the newest user message and preserves metadata', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValue(emptyStreamResponse())
@@ -144,10 +161,12 @@ describe('chat transport', () => {
       parts: [{ type: 'text', text: 'Newest message' }],
       metadata: { custom: { preserved: true } },
     }
+    const onUserMessage = vi.fn()
     const transport = createChatTransport({
       resourceId: 'resource-a',
       threadId: 'thread-a',
       fetchImpl,
+      onUserMessage,
     })
 
     await transport.sendMessages({
@@ -158,16 +177,49 @@ describe('chat transport', () => {
       abortSignal: new AbortController().signal,
     })
 
-    const metadata = newestMessage.metadata as Record<string, unknown>
+    const sentMessage = onUserMessage.mock.calls[0]?.[1] as UIMessage
+    const metadata = sentMessage.metadata as Record<string, unknown>
     expect(metadata).toMatchObject({
       createdAt: expect.any(String),
       custom: { preserved: true },
     })
     expect(Number.isNaN(Date.parse(String(metadata.createdAt)))).toBe(false)
+    expect(newestMessage.metadata).toEqual({ custom: { preserved: true } })
     expect(
       JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)).messages[0]
         .metadata,
     ).toEqual(metadata)
+  })
+
+  it('keeps an existing creation time when a user message is sent again', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(emptyStreamResponse())
+    const newestMessage: UIMessage = {
+      id: 'new-message',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Newest message' }],
+      metadata: { createdAt: '2026-01-01T00:00:00.000Z' },
+    }
+    const onUserMessage = vi.fn()
+    const transport = createChatTransport({
+      resourceId: 'resource-a',
+      threadId: 'thread-a',
+      fetchImpl,
+      onUserMessage,
+    })
+
+    await transport.sendMessages({
+      chatId: 'thread-a',
+      messages: [newestMessage],
+      messageId: undefined,
+      trigger: 'submit-message',
+      abortSignal: new AbortController().signal,
+    })
+
+    expect(onUserMessage.mock.calls[0]?.[1]).toMatchObject({
+      metadata: { createdAt: '2026-01-01T00:00:00.000Z' },
+    })
   })
 
   it('uses the memory IDs of the currently selected conversation', async () => {

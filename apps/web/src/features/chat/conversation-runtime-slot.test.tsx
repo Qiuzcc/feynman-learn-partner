@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@assistant-ui/ai-sdk', () => ({
   useChatRuntime: mocks.useChatRuntime,
+  useAISDKChat: vi.fn(() => undefined),
 }))
 
 vi.mock('./chat-transport', () => ({
