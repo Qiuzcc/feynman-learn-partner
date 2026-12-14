@@ -4,7 +4,7 @@ import { RequestContext } from '@mastra/core/request-context'
 import type { MemoryConfigInternal } from '@mastra/core/memory'
 import { registerApiRoute, type ApiRoute } from '@mastra/core/server'
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
-import { createUIMessageStreamResponse } from 'ai'
+import { createUIMessageStreamResponse, type UIMessage } from 'ai'
 import type { Context } from 'hono'
 import { z } from 'zod'
 
@@ -14,6 +14,15 @@ import {
   ConversationValidationError,
   type ConversationMemory,
 } from '../server/conversation-service'
+import {
+  LatestUserEditError,
+  replaceLatestUserMessage,
+} from '../server/latest-user-edit'
+import {
+  ThreadMutationConflictError,
+  acquireThreadMutation,
+  withStreamFinally,
+} from '../server/thread-mutation-guard'
 import type { SettingsService } from '../server/settings-service'
 import { ContextService } from '../server/context-service'
 import type { ConversationRuntimeConfig } from '../server/settings-types'
@@ -40,6 +49,7 @@ const requestSchema = z.object({
     thread: z.string().min(1),
     options: z.record(z.string(), z.unknown()).optional(),
   }),
+  replaceFromMessageId: z.string().min(1).optional(),
 })
 
 const runtimeConfigSchema = z.object({
@@ -89,6 +99,12 @@ function errorResponse(c: Context, error: unknown): Response {
   if (error instanceof ConversationConfigurationError) {
     return c.json({ error: error.message }, 409)
   }
+  if (
+    error instanceof ThreadMutationConflictError ||
+    error instanceof LatestUserEditError
+  ) {
+    return c.json({ error: error.message, code: error.code }, 409)
+  }
   return c.json({ error: 'Internal server error' }, 500)
 }
 
@@ -99,8 +115,18 @@ export function createChatRoute(
   return registerApiRoute('/chat/:agentId', {
     method: 'POST',
     handler: async (c: Context): Promise<Response> => {
+      let release: (() => void) | undefined
       try {
         const body = await parseRequest(c)
+        const releaseMutation = acquireThreadMutation(body.memory.thread)
+        const abortSignal = c.req.raw.signal
+        const onAbort = () => releaseMutation()
+        abortSignal.addEventListener('abort', onAbort, { once: true })
+        release = () => {
+          abortSignal.removeEventListener('abort', onAbort)
+          releaseMutation()
+        }
+        if (abortSignal.aborted) onAbort()
         const memory = await getMemory()
         const contextService = new ContextService(memory)
         let thread = await memory.getThreadById({
@@ -123,6 +149,22 @@ export function createChatRoute(
           parsedConfig.data.connectionId,
         )
         if (!apiKey) throw new ConversationConfigurationError()
+
+        if (body.replaceFromMessageId) {
+          const newMessage = body.messages.at(-1)
+          if (!newMessage || newMessage.role !== 'user') {
+            throw new ConversationValidationError(
+              'Edited message must be a user message',
+            )
+          }
+          await replaceLatestUserMessage({
+            memory,
+            resourceId: body.memory.resource,
+            threadId: body.memory.thread,
+            replaceFromMessageId: body.replaceFromMessageId,
+            newMessage: newMessage as unknown as UIMessage,
+          })
+        }
 
         if (
           !thread.title &&
@@ -210,8 +252,11 @@ export function createChatRoute(
             )
           },
         })
-        return createUIMessageStreamResponse({ stream: streamWithFallback })
+        return createUIMessageStreamResponse({
+          stream: withStreamFinally(streamWithFallback, release),
+        })
       } catch (error) {
+        release?.()
         return errorResponse(c, error)
       }
     },

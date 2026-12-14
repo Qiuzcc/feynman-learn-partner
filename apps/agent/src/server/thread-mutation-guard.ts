@@ -2,6 +2,7 @@ const threadOwners = new Map<string, symbol>()
 
 export class ThreadMutationConflictError extends Error {
   readonly status = 409
+  readonly code = 'THREAD_MUTATION_IN_PROGRESS'
 
   constructor(threadId: string) {
     super('Thread mutation already in progress')
