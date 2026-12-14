@@ -2,7 +2,9 @@ import type { MastraDBMessage } from '@mastra/core/agent'
 import type { ObservationalMemoryRecord } from '@mastra/core/storage'
 import type { Memory } from '@mastra/memory'
 
-type OmMemory = Pick<Memory, 'omEngine'>
+type OmMemory = {
+  omEngine?: Memory['omEngine']
+}
 
 type RebuildInput = {
   memory: OmMemory

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { LibSQLStore } from '@mastra/libsql'
+import { Memory } from '@mastra/memory'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { ConversationService } from './conversation-service'
@@ -120,6 +121,71 @@ describe('ConversationService with real Mastra memory', () => {
       status: 404,
     })
     await expect(service.list('resource-a')).resolves.toEqual([])
+
+    await memory.settled()
+    await storage.close()
+  })
+
+  it('forks an assistant prefix into an independent conversation', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'conversation-fork-'))
+    directories.push(directory)
+    const storage = new LibSQLStore({
+      id: 'conversation-fork-storage',
+      url: `file:${join(directory, 'mastra.db')}`,
+    })
+    const memory = new Memory({
+      storage,
+      options: { observationalMemory: false },
+    })
+    const service = new ConversationService(memory, SETTINGS)
+    const source = await service.create('resource-a')
+    const sourceMessages = [
+      {
+        id: 'u1',
+        role: 'user' as const,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        threadId: source.id,
+        resourceId: 'resource-a',
+        content: { format: 2 as const, parts: [{ type: 'text' as const, text: 'First question' }] },
+      },
+      {
+        id: 'a1',
+        role: 'assistant' as const,
+        createdAt: new Date('2026-01-01T00:00:01.000Z'),
+        threadId: source.id,
+        resourceId: 'resource-a',
+        content: { format: 2 as const, parts: [{ type: 'text' as const, text: 'First answer' }] },
+      },
+      {
+        id: 'u2',
+        role: 'user' as const,
+        createdAt: new Date('2026-01-01T00:00:02.000Z'),
+        threadId: source.id,
+        resourceId: 'resource-a',
+        content: { format: 2 as const, parts: [{ type: 'text' as const, text: 'Second question' }] },
+      },
+      {
+        id: 'a2',
+        role: 'assistant' as const,
+        createdAt: new Date('2026-01-01T00:00:03.000Z'),
+        threadId: source.id,
+        resourceId: 'resource-a',
+        content: { format: 2 as const, parts: [{ type: 'text' as const, text: 'Second answer' }] },
+      },
+    ]
+    await memory.saveMessages({ messages: sourceMessages })
+
+    const fork = await service.fork('resource-a', source.id, 'a1')
+
+    expect(fork.conversation.title).toBe('新会话（分支）')
+    expect(fork.messages.map(message => message.parts)).toEqual([
+      [{ type: 'text', text: 'First question' }],
+      [{ type: 'text', text: 'First answer' }],
+    ])
+    expect(fork.messages.every(message => !['u1', 'a1'].includes(message.id))).toBe(true)
+    await expect(service.messages('resource-a', source.id)).resolves.toMatchObject({
+      messages: sourceMessages.map(message => expect.objectContaining({ id: message.id })),
+    })
 
     await memory.settled()
     await storage.close()

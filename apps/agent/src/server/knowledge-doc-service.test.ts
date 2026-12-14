@@ -75,6 +75,11 @@ class FakeMemory implements ConversationMemory {
     return updated
   }
   async deleteThread() {}
+  async cloneThread(): Promise<never> {
+    throw new Error('not used')
+  }
+  async saveMessages() {}
+  async deleteMessages() {}
   async recall(args: { threadId: string }) {
     return {
       messages: this.messages.filter(item => item.threadId === args.threadId),

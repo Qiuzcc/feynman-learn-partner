@@ -32,6 +32,10 @@ const renameBodySchema = z.object({
   resourceId: resourceIdSchema,
   title: z.string(),
 })
+const forkBodySchema = z.object({
+  resourceId: resourceIdSchema,
+  messageId: z.string().min(1),
+})
 const messagesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),
   before: z
@@ -156,6 +160,15 @@ export function createConversationRoutes(
               ? {}
               : { before: new Date(query.before) }),
           }),
+        )
+      }),
+    }),
+    registerApiRoute('/conversations/:threadId/forks', {
+      method: 'POST',
+      handler: handle(getMemory, getSettings, async (service, c) => {
+        const body = parseWith(forkBodySchema, await parseJson(c))
+        return c.json(
+          await service.fork(body.resourceId, pathThreadId(c), body.messageId),
         )
       }),
     }),

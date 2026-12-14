@@ -143,6 +143,45 @@ class FakeConversationMemory implements ConversationMemory {
     this.messages.delete(threadId)
   }
 
+  async cloneThread(input: Parameters<ConversationMemory['cloneThread']>[0]) {
+    const sourceMessages = this.messages.get(input.sourceThreadId) ?? []
+    const selectedIds = input.options?.messageFilter?.messageIds
+    const selected = selectedIds
+      ? sourceMessages.filter(message => selectedIds.includes(message.id))
+      : sourceMessages
+    const clonedMessages = selected.map(message => ({
+      ...message,
+      id: `fork-${message.id}`,
+      threadId: 'thread-fork',
+    }))
+    const clonedThread = thread({
+      id: 'thread-fork',
+      title: input.title ?? '',
+      metadata: input.metadata ?? {},
+    })
+    this.threads.set(clonedThread.id, clonedThread)
+    this.messages.set(clonedThread.id, clonedMessages)
+    return { thread: clonedThread, clonedMessages }
+  }
+
+  async saveMessages({ messages }: { messages: MastraDBMessage[] }) {
+    const threadId = messages[0]?.threadId ?? ''
+    this.messages.set(threadId, [
+      ...(this.messages.get(threadId) ?? []),
+      ...messages,
+    ])
+  }
+
+  async deleteMessages(messageIds: string[]) {
+    const ids = new Set(messageIds)
+    for (const [threadId, messages] of this.messages) {
+      this.messages.set(
+        threadId,
+        messages.filter(message => !ids.has(message.id)),
+      )
+    }
+  }
+
   async recall(args: Parameters<ConversationMemory['recall']>[0]) {
     this.recallCalls += 1
     this.lastRecallArgs = args

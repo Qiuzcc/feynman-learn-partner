@@ -1,5 +1,10 @@
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
+import type {
+  StorageCloneThreadInput,
+  StorageCloneThreadOutput,
+} from '@mastra/core/storage'
+import type { ObservationalMemory } from '@mastra/memory/processors'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
@@ -8,7 +13,9 @@ import type {
   ConversationModelConfigInput,
   ConversationMessagesPage,
   ConversationTitleKind,
+  ForkConversationResponse,
 } from '@mastra-demo/contracts'
+import { rebuildClonedThreadObservationalMemory } from './observational-memory-maintenance'
 import type { ConversationRuntimeConfig } from './settings-types'
 
 const NEW_CONVERSATION_TITLE = '新会话'
@@ -36,6 +43,10 @@ export type ConversationMemory = {
     metadata?: Record<string, unknown>
   }): Promise<StorageThreadType>
   deleteThread(threadId: string): Promise<void>
+  cloneThread(args: StorageCloneThreadInput): Promise<StorageCloneThreadOutput>
+  saveMessages(args: { messages: MastraDBMessage[] }): Promise<unknown>
+  deleteMessages(messageIds: string[]): Promise<void>
+  omEngine?: Promise<ObservationalMemory | null>
   recall(args: {
     threadId: string
     perPage?: number | false
@@ -162,6 +173,84 @@ export class ConversationService {
 
   async get(resourceId: string, threadId: string): Promise<ConversationDTO> {
     return toDTO(await this.ownedThread(resourceId, threadId))
+  }
+
+  async fork(
+    resourceId: string,
+    threadId: string,
+    messageId: string,
+  ): Promise<ForkConversationResponse> {
+    const source = await this.ownedThread(resourceId, threadId)
+    const { messages } = await this.memory.recall({
+      threadId,
+      perPage: false,
+      page: 0,
+      orderBy: { field: 'createdAt', direction: 'ASC' },
+      includeTotal: false,
+    })
+    const ordered = [...messages].sort(
+      (left, right) =>
+        left.createdAt.getTime() - right.createdAt.getTime() ||
+        left.id.localeCompare(right.id),
+    )
+    const forkIndex = ordered.findIndex(message => message.id === messageId)
+    if (forkIndex < 0 || ordered[forkIndex]?.role !== 'assistant') {
+      throw new ConversationNotFoundError()
+    }
+
+    let cloned: StorageCloneThreadOutput | undefined
+    try {
+      cloned = await this.memory.cloneThread({
+        sourceThreadId: source.id,
+        title: `${toDTO(source).title}（分支）`,
+        metadata: {
+          runtimeConfig: source.metadata?.runtimeConfig,
+          titleSource: source.metadata?.titleSource ?? 'auto',
+          forkedFromMessageId: messageId,
+        },
+        options: {
+          messageFilter: {
+            messageIds: ordered.slice(0, forkIndex + 1).map(message => message.id),
+          },
+        },
+      })
+      await rebuildClonedThreadObservationalMemory({
+        memory: this.memory,
+        threadId: cloned.thread.id,
+        resourceId: cloned.thread.resourceId,
+        messages: cloned.clonedMessages,
+      })
+      const clonedMessages = [...cloned.clonedMessages].sort(
+        (left, right) =>
+          left.createdAt.getTime() - right.createdAt.getTime() ||
+          left.id.localeCompare(right.id),
+      )
+      const createdAtById = new Map(
+        clonedMessages.map(message => [message.id, message.createdAt.toISOString()]),
+      )
+
+      return {
+        conversation: toDTO(cloned.thread),
+        messages: toAISdkMessages(clonedMessages, { version: 'v7' }).map(
+          message => ({
+            ...message,
+            metadata: {
+              ...(message.metadata as Record<string, unknown> | undefined),
+              createdAt: createdAtById.get(message.id),
+            },
+          }),
+        ),
+      }
+    } catch (error) {
+      if (cloned) {
+        try {
+          await this.memory.deleteThread(cloned.thread.id)
+        } catch {
+          // Preserve the original failure; the fork response is not returned.
+        }
+      }
+      throw error
+    }
   }
 
   async messages(
