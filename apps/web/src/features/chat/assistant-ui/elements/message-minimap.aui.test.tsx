@@ -241,6 +241,46 @@ describe('MessageMinimap integration', () => {
     )
   })
 
+  it('hides immediately when a conversation drops to one message', async () => {
+    vi.stubGlobal('ResizeObserver', TestResizeObserver)
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+      setTimeout(() => callback(Date.now()), 0),
+    )
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout)
+    setMessages(4)
+    const { viewport } = createViewport({ height: 600, scrollHeight: 1200 })
+    const navigationRef = {
+      current: {
+        jumpToMessageIndex: vi.fn(),
+        getFirstVisibleMessageIndex: () => 0,
+      },
+    }
+
+    const { rerender } = render(
+      <MessageMinimap viewport={viewport} navigationRef={navigationRef} />,
+    )
+    await waitFor(() =>
+      expect(
+        screen.getByRole('group', { name: '消息缩略轨' }),
+      ).toBeInTheDocument(),
+    )
+
+    mocks.state.thread.messages = [
+      {
+        id: 'a0',
+        role: 'assistant',
+        parts: [{ type: 'text', text: '长回复' }],
+      },
+    ]
+    rerender(
+      <MessageMinimap viewport={viewport} navigationRef={navigationRef} />,
+    )
+
+    expect(
+      screen.queryByRole('group', { name: '消息缩略轨' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('previews the visible turn from the narrow fallback button', async () => {
     vi.stubGlobal('ResizeObserver', TestResizeObserver)
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>

@@ -44,19 +44,21 @@ export type MessageMinimapPreviewProps = {
 }
 
 type MinimapMetrics = {
-  visible: boolean
   narrow: boolean
   railHeight: number
   right: number
   bottom: number
+  scrollHeight: number
+  clientHeight: number
 }
 
 const EMPTY_METRICS: MinimapMetrics = {
-  visible: false,
   narrow: false,
   railHeight: 0,
   right: 4,
   bottom: 0,
+  scrollHeight: 0,
+  clientHeight: 0,
 }
 
 export const MessageMinimapTrack: FC<MessageMinimapTrackProps> = ({
@@ -199,17 +201,14 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
     const footerHeight = footer?.offsetHeight ?? 0
     const scrollbarWidth = viewport.offsetWidth - viewport.clientWidth
     setMetrics({
-      visible: shouldShowMessageMinimap(
-        messageCount,
-        viewport.scrollHeight,
-        viewport.clientHeight,
-      ),
       narrow: viewport.clientWidth < 420,
       railHeight: Math.max(3, viewport.clientHeight - footerHeight - 16),
       right: scrollbarWidth + 4,
       bottom: footerHeight,
+      scrollHeight: viewport.scrollHeight,
+      clientHeight: viewport.clientHeight,
     })
-  }, [messageCount, viewport])
+  }, [viewport])
 
   useLayoutEffect(() => {
     if (!viewport) return
@@ -330,7 +329,13 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
     [bars, navigationRef, viewport],
   )
 
-  if (!metrics.visible || bars.length === 0) return null
+  const visible = shouldShowMessageMinimap(
+    messageCount,
+    metrics.scrollHeight,
+    metrics.clientHeight,
+  )
+
+  if (!visible || bars.length === 0) return null
 
   return (
     <>
