@@ -29,6 +29,7 @@ import { TooltipIconButton } from '@/features/chat/assistant-ui/elements/tooltip
 import { VirtualMessageList } from '@/features/chat/assistant-ui/elements/virtual-message-list'
 import { useHistoryPaging } from '@/features/chat/history-paging'
 import type { MessageMinimapController } from '@/features/chat/message-rail'
+import { formatMessageTime } from '@/features/chat/message-time'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
@@ -187,6 +188,25 @@ const ThreadComponentsContext =
 const isNewChatView = (s: AssistantState) =>
   s.thread.messages.length === 0 && (!s.thread.isLoading || s.threads.isLoading)
 
+const MessageTimestamp: FC<{ className?: string }> = ({ className }) => {
+  const createdAt = useAuiState(s => s.message.metadata.custom.createdAt)
+  const formatted = formatMessageTime(createdAt)
+  if (!formatted) return null
+
+  return (
+    <time
+      data-slot="aui_message-timestamp"
+      dateTime={typeof createdAt === 'string' ? createdAt : undefined}
+      className={cn(
+        'text-muted-foreground text-caption tabular-nums',
+        className,
+      )}
+    >
+      {formatted}
+    </time>
+  )
+}
+
 export const Thread: FC<ThreadProps> = ({
   components = EMPTY_COMPONENTS,
   autoFocus = true,
@@ -282,7 +302,6 @@ const ThreadRoot: FC<{
               navigationRef={navigationRef}
             />
           </div>
-
         </div>
       </Viewport>
       <ThreadPrimitive.ViewportFooter
@@ -846,10 +865,11 @@ const AssistantMessage: FC = () => {
 
       <div
         data-slot="aui_assistant-message-footer"
-        className={cn('ms-2 flex items-center', ACTION_BAR_HEIGHT)}
+        className={cn('ms-2 flex items-center pe-2', ACTION_BAR_HEIGHT)}
       >
         <BranchPicker />
         <AssistantActionBar />
+        <MessageTimestamp className="ms-auto" />
       </div>
     </MessagePrimitive.Root>
   )
@@ -973,7 +993,8 @@ const UserMessage: FC = () => {
             components={{ File: UserFilePart, Image: UserImagePart }}
           />
         </div>
-        <div className="aui-user-action-bar-wrapper absolute start-0 top-1/2 -translate-x-full -translate-y-1/2 pe-2 peer-empty:hidden rtl:translate-x-full">
+        <div className="aui-user-action-bar-wrapper peer-empty:hidden mt-1 flex min-h-6 items-center justify-end gap-1">
+          <MessageTimestamp />
           <UserActionBar />
         </div>
       </div>
@@ -991,7 +1012,7 @@ const UserActionBar: FC = () => {
     <ActionBarPrimitive.Root
       hideWhenRunning
       autohide="not-last"
-      className="aui-user-action-bar-root flex flex-col items-end"
+      className="aui-user-action-bar-root flex items-center gap-1"
     >
       <ActionBarPrimitive.Edit
         render={
@@ -1000,6 +1021,14 @@ const UserActionBar: FC = () => {
       >
         <PencilIcon />
       </ActionBarPrimitive.Edit>
+      <ActionBarPrimitive.Copy render={<TooltipIconButton tooltip="复制" />}>
+        <AuiIf condition={s => s.message.isCopied}>
+          <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
+        </AuiIf>
+        <AuiIf condition={s => !s.message.isCopied}>
+          <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
+        </AuiIf>
+      </ActionBarPrimitive.Copy>
     </ActionBarPrimitive.Root>
   )
 }
