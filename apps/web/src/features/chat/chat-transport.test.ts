@@ -134,6 +134,42 @@ describe('chat transport', () => {
     expect(onUserMessage).toHaveBeenCalledWith('thread-a', messages[1])
   })
 
+  it('records creation time on the newest user message and preserves metadata', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(emptyStreamResponse())
+    const newestMessage: UIMessage = {
+      id: 'new-message',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Newest message' }],
+      metadata: { custom: { preserved: true } },
+    }
+    const transport = createChatTransport({
+      resourceId: 'resource-a',
+      threadId: 'thread-a',
+      fetchImpl,
+    })
+
+    await transport.sendMessages({
+      chatId: 'thread-a',
+      messages: [messages[0]!, newestMessage],
+      messageId: undefined,
+      trigger: 'submit-message',
+      abortSignal: new AbortController().signal,
+    })
+
+    const metadata = newestMessage.metadata as Record<string, unknown>
+    expect(metadata).toMatchObject({
+      createdAt: expect.any(String),
+      custom: { preserved: true },
+    })
+    expect(Number.isNaN(Date.parse(String(metadata.createdAt)))).toBe(false)
+    expect(
+      JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)).messages[0]
+        .metadata,
+    ).toEqual(metadata)
+  })
+
   it('uses the memory IDs of the currently selected conversation', async () => {
     const firstFetch = vi
       .fn<typeof fetch>()

@@ -29,6 +29,10 @@ export function createChatTransport({
         activeThreadId = await beforeSend()
       }
       if (newestMessage.role === 'user') {
+        newestMessage.metadata = {
+          ...(newestMessage.metadata as Record<string, unknown> | undefined),
+          createdAt: new Date().toISOString(),
+        }
         onUserMessage?.(activeThreadId, newestMessage)
       }
 

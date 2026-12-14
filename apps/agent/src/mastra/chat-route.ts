@@ -167,12 +167,16 @@ export function createChatRoute(
         }
         // Resolve lazily to avoid a module initialization cycle with index.ts.
         const { mastra } = await import('./index')
+        const messageCreatedAt = new Date().toISOString()
         const stream = await handleChatStream({
           mastra,
           agentId: c.req.param('agentId') ?? '',
           version: 'v7',
           params,
           messageMetadata: ({ part }) => {
+            if (part.type === 'start') {
+              return { createdAt: messageCreatedAt }
+            }
             if (part.type === 'finish-step') {
               steps.push({
                 usage: part.usage,

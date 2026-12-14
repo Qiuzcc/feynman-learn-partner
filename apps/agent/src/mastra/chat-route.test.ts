@@ -195,6 +195,25 @@ describe('chat route', () => {
         title: 'Search the web',
       }),
     )
+    const start = frames.find(
+      frame =>
+        typeof frame === 'object' &&
+        frame !== null &&
+        'type' in frame &&
+        frame.type === 'start',
+    )
+    expect(start).toMatchObject({
+      type: 'start',
+      messageMetadata: { createdAt: expect.any(String) },
+    })
+    const startMetadata = (
+      start as
+        | { messageMetadata?: { createdAt?: unknown } }
+        | undefined
+    )?.messageMetadata
+    expect(Number.isNaN(Date.parse(String(startMetadata?.createdAt)))).toBe(
+      false,
+    )
     const finish = frames.find(
       frame =>
         typeof frame === 'object' &&
