@@ -207,7 +207,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
             ) : null}
             {pending || !loadedThreadId || !runtimeRecord?.runtime ? (
               <div
-                className="bg-background absolute inset-0 overflow-y-scroll"
+                className="bg-background absolute inset-0 overflow-y-auto"
                 aria-busy="true"
               >
                 <div
