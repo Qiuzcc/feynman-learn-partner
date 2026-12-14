@@ -10,6 +10,7 @@ import {
   getWelcomeSuggestions,
   listConversations,
   renameConversation,
+  updateConversationModelConfig,
 } from './api'
 
 const RESOURCE_ID = 'resource/a'
@@ -41,6 +42,22 @@ function requestBody(fetchImpl: ReturnType<typeof fetchReturning>): unknown {
 }
 
 describe('conversation API client', () => {
+  it('creates a conversation with an initial model config', async () => {
+    const fetchImpl = fetchReturning(jsonResponse({ conversation }, 201))
+    const modelConfig = { modelEntryId: 'model-b', contextUsageLimit: null }
+    await createConversation(RESOURCE_ID, modelConfig, fetchImpl)
+    expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID, modelConfig })
+  })
+
+  it('updates a conversation model config', async () => {
+    const fetchImpl = fetchReturning(jsonResponse({ conversation }))
+    await updateConversationModelConfig(RESOURCE_ID, THREAD_ID, {
+      modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000,
+    }, fetchImpl)
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`http://localhost:4111/conversations/${ENCODED_THREAD_ID}/model-config?resourceId=${ENCODED_RESOURCE_ID}`)
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
+  })
+
   it('lists conversations for one resource', async () => {
     const fetchImpl = fetchReturning(
       jsonResponse({ conversations: [conversation] }),
@@ -58,7 +75,7 @@ describe('conversation API client', () => {
   it('creates a conversation without sending messages', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ conversation }, 201))
 
-    await expect(createConversation(RESOURCE_ID, fetchImpl)).resolves.toEqual(
+    await expect(createConversation(RESOURCE_ID, undefined, fetchImpl)).resolves.toEqual(
       conversation,
     )
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(

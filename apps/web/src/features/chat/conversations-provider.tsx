@@ -15,6 +15,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router'
 import type {
   ConversationDTO,
   ConversationMessagesPage,
+  ConversationModelConfigInput,
 } from '@mastra-demo/contracts'
 import { getConversationTitlePreview } from '@mastra-demo/contracts'
 import {
@@ -25,6 +26,7 @@ import {
   getWelcomeSuggestions,
   listConversations,
   renameConversation,
+  updateConversationModelConfig,
 } from '@/features/chat/api'
 import {
   useChatRuntimeRegistry,
@@ -41,6 +43,12 @@ export const DRAFT_THREAD_ID = 'new'
 export type ConversationsContextValue = ChatRuntimeRegistry & {
   resourceId: string | null
   conversations: ConversationDTO[]
+  draftModelConfig: ConversationModelConfigInput | null
+  setDraftModelConfig: (input: ConversationModelConfigInput | null) => void
+  updateModelConfig: (
+    threadId: string,
+    input: ConversationModelConfigInput,
+  ) => Promise<{ ok: true } | { ok: false; message: string }>
   welcomeSuggestions: readonly string[]
   /** 消息已经就绪的会话；URL 表达"想看哪个"，这里表达"内容是哪个"。 */
   loadedThreadId: string | null
@@ -120,6 +128,8 @@ export function ConversationsProvider({
     getServerResourceId,
   )
   const [conversations, setConversations] = useState<ConversationDTO[]>([])
+  const [draftModelConfig, setDraftModelConfig] =
+    useState<ConversationModelConfigInput | null>(null)
   const [welcomeSuggestions, setWelcomeSuggestions] = useState<
     readonly string[]
   >([])
@@ -262,6 +272,7 @@ export function ConversationsProvider({
       return
     }
     const runtimeKey = `draft:${++draftSequenceRef.current}`
+    setDraftModelConfig(null)
     setConversations(current =>
       current.filter(conversation => conversation.id !== DRAFT_THREAD_ID),
     )
@@ -294,7 +305,11 @@ export function ConversationsProvider({
       if (!resourceId) throw new Error('Resource is not ready')
 
       const creation = (async () => {
-        const created = await createConversation(resourceId)
+        const created = await createConversation(
+          resourceId,
+          draftModelConfig ?? undefined,
+        )
+        setDraftModelConfig(null)
         updateRuntimeThread(runtimeKey, created.id)
         setConversations(current => {
           const exists = current.some(item => item.id === created.id)
@@ -330,6 +345,7 @@ export function ConversationsProvider({
       loadedThreadId,
       navigate,
       resourceId,
+      draftModelConfig,
       updateRuntimeThread,
     ],
   )
@@ -600,6 +616,25 @@ export function ConversationsProvider({
     [resourceId],
   )
 
+  const updateModelConfig = useCallback(
+    async (
+      threadId: string,
+      input: ConversationModelConfigInput,
+    ): Promise<{ ok: true } | { ok: false; message: string }> => {
+      if (!resourceId) return { ok: false, message: 'Resource is not ready' }
+      try {
+        const updated = await updateConversationModelConfig(resourceId, threadId, input)
+        setConversations(current =>
+          current.map(item => item.id === threadId ? updated : item),
+        )
+        return { ok: true }
+      } catch (cause) {
+        return { ok: false, message: errorMessage(cause) }
+      }
+    },
+    [resourceId],
+  )
+
   const previewTitle = useCallback((threadId: string, message: UIMessage) => {
     const text = firstUserText(message)
     if (!text) return
@@ -641,6 +676,9 @@ export function ConversationsProvider({
       ...registry,
       resourceId,
       conversations,
+      draftModelConfig,
+      setDraftModelConfig,
+      updateModelConfig,
       welcomeSuggestions,
       loadedThreadId,
       page,
@@ -660,6 +698,7 @@ export function ConversationsProvider({
       applyGeneratedTitle,
       conversations,
       create,
+      draftModelConfig,
       ensureDraftThread,
       error,
       loadedThreadId,
@@ -673,6 +712,7 @@ export function ConversationsProvider({
       rename,
       resourceId,
       select,
+      updateModelConfig,
       welcomeSuggestions,
     ],
   )

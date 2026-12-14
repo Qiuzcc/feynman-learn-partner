@@ -1,6 +1,7 @@
 import type {
   ContextCompactResult,
   ConversationDTO,
+  ConversationModelConfigInput,
   ConversationMessagesOptions,
   ConversationMessagesPage,
 } from '@mastra-demo/contracts'
@@ -63,11 +64,26 @@ export async function listConversations(
 
 export async function createConversation(
   resourceId: string,
+  modelConfig?: ConversationModelConfigInput,
   fetchImpl?: typeof fetch,
 ): Promise<ConversationDTO> {
   const result = await request<{ conversation: ConversationDTO }>(
     '/conversations',
-    { method: 'POST', body: JSON.stringify({ resourceId }) },
+    { method: 'POST', body: JSON.stringify({ resourceId, ...(modelConfig ? { modelConfig } : {}) }) },
+    fetchImpl,
+  )
+  return result.conversation
+}
+
+export async function updateConversationModelConfig(
+  resourceId: string,
+  threadId: string,
+  input: ConversationModelConfigInput,
+  fetchImpl?: typeof fetch,
+): Promise<ConversationDTO> {
+  const result = await request<{ conversation: ConversationDTO }>(
+    `/conversations/${encodeURIComponent(threadId)}/model-config?resourceId=${encodeURIComponent(resourceId)}`,
+    { method: 'PUT', body: JSON.stringify(input) },
     fetchImpl,
   )
   return result.conversation
