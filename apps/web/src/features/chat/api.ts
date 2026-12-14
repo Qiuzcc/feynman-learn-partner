@@ -83,7 +83,7 @@ export async function updateConversationModelConfig(
 ): Promise<ConversationDTO> {
   const result = await request<{ conversation: ConversationDTO }>(
     `/conversations/${encodeURIComponent(threadId)}/model-config?resourceId=${encodeURIComponent(resourceId)}`,
-    { method: 'PUT', body: JSON.stringify(input) },
+    { method: 'PUT', body: JSON.stringify({ resourceId, ...input }) },
     fetchImpl,
   )
   return result.conversation

@@ -56,6 +56,10 @@ describe('conversation API client', () => {
     }, fetchImpl)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(`http://localhost:4111/conversations/${ENCODED_THREAD_ID}/model-config?resourceId=${ENCODED_RESOURCE_ID}`)
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
+    expect(requestBody(fetchImpl)).toEqual({
+      resourceId: RESOURCE_ID,
+      modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000,
+    })
   })
 
   it('lists conversations for one resource', async () => {
