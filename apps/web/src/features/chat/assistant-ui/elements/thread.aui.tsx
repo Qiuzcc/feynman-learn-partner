@@ -27,6 +27,7 @@ import {
 import { TooltipIconButton } from '@/features/chat/assistant-ui/elements/tooltip-icon-button'
 import { VirtualMessageList } from '@/features/chat/assistant-ui/elements/virtual-message-list'
 import { useHistoryPaging } from '@/features/chat/history-paging'
+import type { MessageMinimapController } from '@/features/chat/message-rail'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
@@ -73,6 +74,7 @@ import {
 import {
   createContext,
   useContext,
+  useRef,
   useState,
   type ComponentProps,
   type ComponentType,
@@ -229,6 +231,7 @@ const ThreadRoot: FC<{
     ThreadComponentsContext,
   )
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
+  const navigationRef = useRef<MessageMinimapController | null>(null)
   const paging = useHistoryPaging()
   const hasMessages = useAuiState(s => s.thread.messages.length > 0)
 
@@ -275,6 +278,7 @@ const ThreadRoot: FC<{
               error={paging.error}
               onLoadEarlier={paging.loadEarlier}
               onRetryEarlier={paging.retryEarlier}
+              navigationRef={navigationRef}
             />
           </div>
 

@@ -6,7 +6,10 @@ import {
   useMemo,
   useRef,
   type ComponentProps,
+  type RefObject,
 } from 'react'
+
+import type { MessageMinimapController } from '../../message-rail'
 
 type MessageComponents = ComponentProps<
   typeof ThreadPrimitive.MessageByIndex
@@ -36,6 +39,7 @@ export type VirtualMessageListProps = {
   error: string | null
   onLoadEarlier: () => void
   onRetryEarlier: () => void
+  navigationRef: RefObject<MessageMinimapController | null>
 }
 
 export function VirtualMessageList({
@@ -46,6 +50,7 @@ export function VirtualMessageList({
   error,
   onLoadEarlier,
   onRetryEarlier,
+  navigationRef,
 }: VirtualMessageListProps) {
   const idsKey = useAuiState(state =>
     state.thread.messages.map(item => item.id).join('\u0000'),
@@ -68,6 +73,17 @@ export function VirtualMessageList({
   const totalSize = virtualizer.getTotalSize()
   const rangeEndIndex = virtualizer.range?.endIndex ?? -1
   const viewportHeight = scrollElement?.clientHeight ?? 0
+
+  useLayoutEffect(() => {
+    const controller: MessageMinimapController = {
+      jumpToMessageIndex: index =>
+        virtualizer.scrollToIndex(index, { align: 'start' }),
+    }
+    navigationRef.current = controller
+    return () => {
+      if (navigationRef.current === controller) navigationRef.current = null
+    }
+  }, [navigationRef, virtualizer])
 
   const didInitialAlignRef = useRef(false)
   const prevSnapshotRef = useRef<PrependScrollSnapshot | null>(null)
