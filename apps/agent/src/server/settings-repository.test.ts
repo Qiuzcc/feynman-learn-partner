@@ -64,6 +64,43 @@ function delayRollbackCompletion(): () => boolean {
 }
 
 describe('SettingsRepository', () => {
+  it('builds a runtime config for an arbitrary model entry', async () => {
+    const snapshot = await createModels([
+      { modelId: 'model-b', contextWindow: 400_000, reasoningLevels: ['off', 'standard'] },
+    ])
+    const model = snapshot.models[0]!
+    const runtime = await repository.buildRuntimeConfig({
+      modelEntryId: model.id,
+      reasoningLevel: 'standard',
+      contextUsageLimit: 400_000,
+    })
+    expect(runtime).toMatchObject({ modelEntryId: model.id, reasoningLevel: 'standard', contextUsageLimit: 400_000 })
+  })
+
+  it('omits the reasoning level for models without reasoning levels', async () => {
+    const snapshot = await createModels([{ modelId: 'custom-model' }])
+    const runtime = await repository.buildRuntimeConfig({
+      modelEntryId: snapshot.models[0]!.id,
+      contextUsageLimit: null,
+    })
+    expect(runtime).not.toHaveProperty('reasoningLevel')
+  })
+
+  it.each([
+    ['unknown model', null, null, 'Model not found'],
+    ['unsupported level', 400_000, 'deep', 'Invalid reasoning level'],
+    ['unsupported tier', 400_000, 'standard', 'Unsupported context usage limit'],
+  ] as const)('rejects %s', async (_name, window, reasoningLevel, message) => {
+    const snapshot = await createModels([
+      { modelId: 'model-b', ...(window !== null ? { contextWindow: window } : {}), reasoningLevels: ['off', 'standard'] },
+    ])
+    await expect(repository.buildRuntimeConfig({
+      modelEntryId: _name === 'unknown model' ? 'missing' : snapshot.models[0]!.id,
+      ...(reasoningLevel ? { reasoningLevel } : {}),
+      contextUsageLimit: _name === 'unsupported tier' ? 1_024_000 : null,
+    })).rejects.toThrow(message)
+  })
+
   it('returns an empty snapshot with safe defaults and no default runtime config', async () => {
     expect(await repository.isEmpty()).toBe(true)
     expect(await repository.getSnapshot()).toEqual({

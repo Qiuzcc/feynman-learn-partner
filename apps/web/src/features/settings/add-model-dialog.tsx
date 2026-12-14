@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { ConversationApiError } from '@/lib/request'
 import { createModels, getSettings } from './api'
+import { invalidateModelOptions } from './use-model-options'
 import type {
   ModelConnectionSummary,
   ProviderPreset,
@@ -217,6 +218,7 @@ export function AddModelDialog({
               })),
             }
       const settings = await createModels(input)
+      invalidateModelOptions()
       onSaved(settings)
       onClose()
     } catch (reason) {

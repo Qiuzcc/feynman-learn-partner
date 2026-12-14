@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { AddModelDialog } from './add-model-dialog'
 import { deleteModel, getSettings, updateModel } from './api'
+import { invalidateModelOptions } from './use-model-options'
 import type { ModelEntry, SettingsResponse } from '@mastra-demo/contracts'
 
 function formatContextWindow(value?: number) {
@@ -72,7 +73,9 @@ export function ModelSettings() {
     setActionError(null)
     setActionSuccess(null)
     try {
-      setSettings(await action())
+      const next = await action()
+      invalidateModelOptions()
+      setSettings(next)
       if (successMessage) setActionSuccess(successMessage)
     } catch (reason) {
       setActionError(

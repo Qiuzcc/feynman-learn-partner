@@ -136,7 +136,12 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
       onLayoutChanged={onLayoutChanged}
       className="h-full"
     >
-      <Panel id={CHAT_PANEL_ID} minSize={360} className="h-full">
+      <Panel
+        id={CHAT_PANEL_ID}
+        minSize={360}
+        className="h-full"
+        style={{ overflow: 'hidden' }}
+      >
         <div className="relative flex h-full min-w-0 flex-col">
           {isDraft ? (
             <>
@@ -207,7 +212,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
             ) : null}
             {pending || !loadedThreadId || !runtimeRecord?.runtime ? (
               <div
-                className="bg-background absolute inset-0 overflow-y-scroll"
+                className="bg-background absolute inset-0 overflow-y-auto"
                 aria-busy="true"
               >
                 <div

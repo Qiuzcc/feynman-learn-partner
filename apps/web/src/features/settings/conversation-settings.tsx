@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { getSettings, saveConversationDefaults } from './api'
+import { invalidateModelOptions } from './use-model-options'
 import {
   DEFAULT_CONTEXT_LIMIT,
+  defaultContextLimit,
+  defaultReasoningLevel,
   getAvailableContextLimits,
+  supportsReasoning,
 } from './model-options'
 import type { ReasoningLevel, SettingsResponse } from '@mastra-demo/contracts'
 
@@ -79,26 +83,17 @@ export function ConversationSettings() {
   )
   const selectedModel = models.find(model => model.id === draft.modelEntryId)
   const reasoningLevels = selectedModel?.reasoningLevels ?? []
-  const showReasoning =
-    selectedModel?.providerId !== 'custom' && reasoningLevels.length > 0
+  const showReasoning = selectedModel ? supportsReasoning(selectedModel) : false
   const contextLimits = getAvailableContextLimits(
     selectedModel?.contextWindow ?? null,
   )
 
   function selectModel(modelEntryId: string) {
     const model = models.find(item => item.id === modelEntryId)
-    const limits = getAvailableContextLimits(model?.contextWindow ?? null)
     setDraft({
       modelEntryId,
-      reasoningLevel:
-        model && model.providerId !== 'custom' && model.reasoningLevels.length
-          ? model.reasoningLevels.includes('standard')
-            ? 'standard'
-            : model.reasoningLevels[0]
-          : undefined,
-      contextUsageLimit: limits.includes(DEFAULT_CONTEXT_LIMIT)
-        ? DEFAULT_CONTEXT_LIMIT
-        : null,
+      reasoningLevel: model ? defaultReasoningLevel(model) : undefined,
+      contextUsageLimit: model ? defaultContextLimit(model) : null,
     })
     setError(null)
     setSuccess(null)
@@ -118,6 +113,7 @@ export function ConversationSettings() {
           : null,
       })
       setSettings(next)
+      invalidateModelOptions()
       setDraft(draftFromSettings(next))
       setSuccess('会话配置已保存')
     } catch (reason) {

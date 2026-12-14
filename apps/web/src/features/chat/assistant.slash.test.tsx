@@ -88,6 +88,9 @@ function AssistantHarness({
       <Assistant
         resourceId="resource-a"
         threadId={threadId}
+        modelConfig={null}
+        onModelConfigChange={vi.fn()}
+        modelOptions={{ models: [], status: 'ready' }}
         initialPage={{ hasMore: false, nextCursor: null }}
         canStartRun={canStartRun}
       />

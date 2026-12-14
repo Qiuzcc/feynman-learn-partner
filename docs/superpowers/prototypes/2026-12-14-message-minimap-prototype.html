@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>会话消息缩略轨 · HTML 原型</title>
+<style>
+:root{--page:#eef0f5;--bg:#fff;--side:#f6f7fb;--fg:#20222b;--muted:#6b7080;--line:#e5e7ed;--soft:#eef0f6;--hover:#e9ecf5;--blue:#3157d5;--blue-soft:#e8edff;--pop:#fff;--mark:#b8bdc9;--mark2:#8e95a5;--shadow:0 18px 50px #1c233a1f,0 2px 8px #1c233a0f}
+body.dark{--page:#111318;--bg:#191b21;--side:#1d2028;--fg:#f1f2f6;--muted:#a0a5b2;--line:#30343e;--soft:#252932;--hover:#292e3a;--blue:#9aaeff;--blue-soft:#293252;--pop:#242730;--mark:#4a505e;--mark2:#687084;--shadow:0 18px 50px #00000057,0 2px 8px #0000003d}
+*{box-sizing:border-box}body{margin:0;padding:28px 24px 64px;background:var(--page);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}button{font:inherit;color:inherit}button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--blue);outline-offset:3px}.page{max-width:1380px;margin:auto}.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:8px}h1{margin:0;font-size:20px;font-weight:650}.tag{padding:3px 9px;border-radius:99px;background:var(--blue);color:#fff;font-size:12px;font-weight:600}body.dark .tag{color:#171a2c}.intro{margin:0 0 20px;color:var(--muted);font-size:14px;line-height:1.7}.intro b{color:var(--fg)}.controls{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:18px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.control{display:flex;align-items:center;gap:8px}.label{color:var(--muted);font-size:12px;white-space:nowrap}.seg{display:flex;overflow:hidden;border:1px solid var(--line);border-radius:8px}.seg button{min-width:42px;padding:5px 10px;border:0;border-right:1px solid var(--line);background:var(--bg);color:var(--muted);font-size:12px;cursor:pointer}.seg button:last-child{border-right:0}.seg button:hover{background:var(--hover)}.seg button[aria-pressed=true]{background:var(--blue-soft);color:var(--blue);font-weight:650}
+.app{display:flex;width:1280px;max-width:100%;height:780px;margin:auto;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--bg);box-shadow:var(--shadow);transition:width .2s}.app[data-width=narrow]{width:960px}.app[data-width=wide]{width:1440px}.sidebar{display:flex;flex:0 0 260px;flex-direction:column;background:var(--side);border-right:1px solid var(--line)}.drag{height:22px;flex:none}.brand{display:flex;align-items:center;gap:10px;padding:0 16px 14px}.mark{display:grid;width:30px;height:30px;place-items:center;border-radius:9px;background:var(--blue-soft);color:var(--blue);font-weight:700}.brand-name{font-size:18px;font-weight:600}.nav{display:flex;flex-direction:column;gap:2px;padding:0 8px 14px}.nav button{padding:7px 9px;border:0;border-radius:8px;background:transparent;font-size:16px;text-align:left;cursor:pointer}.nav button:hover{background:var(--hover)}.side-middle{display:flex;flex:1;flex-direction:column;min-height:0}.list-title{padding:18px 16px 6px;color:var(--muted);font-size:12px}.conversations{flex:1;overflow:auto;padding:0 8px 12px}.group{position:sticky;top:0;padding:7px 8px;background:var(--side);color:var(--muted);font-size:12px}.conv{display:flex;align-items:center;gap:7px;width:100%;padding:7px 9px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:16px;text-align:left;cursor:pointer}.conv:hover{background:var(--hover)}.conv.active{background:var(--blue-soft);color:var(--fg);font-weight:500}.dot{width:6px;height:6px;flex:none;border-radius:50%;background:#a2a7b3}.conv.active .dot{background:var(--blue)}.conv span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.side-bottom{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-top:1px solid var(--line)}.icon{display:grid;width:32px;height:32px;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}.icon:hover{background:var(--hover);color:var(--fg)}
+.chat{position:relative;display:flex;flex:1;flex-direction:column;min-width:0}.header{display:flex;align-items:center;gap:8px;height:60px;flex:none;padding:0 8px;border-bottom:1px solid var(--line)}.header-copy{display:flex;flex:1;flex-direction:column;align-items:center;gap:2px;min-width:0;line-height:1.25}.header-title{max-width:100%;overflow:hidden;font-size:18px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.header-sub{color:var(--muted);font-size:12px}.main{position:relative;flex:1;min-height:0;container-type:inline-size}.viewport{height:100%;overflow-y:scroll;scroll-behavior:smooth;scrollbar-width:none}.viewport::-webkit-scrollbar{display:none}.thread{display:flex;flex-direction:column;width:100%;max-width:100%;min-height:100%;margin:auto;padding:18px 18px 0}@container(min-width:720px){.thread{max-width:768px}}@container(min-width:1120px){.thread{max-width:900px}}.messages{display:flex;flex-direction:column;gap:30px;padding-bottom:36px}.turn{scroll-margin-top:18px;border-radius:14px}.turn.flash{animation:flash 1.2s ease-out}@keyframes flash{0%{box-shadow:0 0 0 0 #3157d56b;background:#3157d517}100%{box-shadow:0 0 0 12px transparent;background:transparent}}.user{display:grid;grid-template-columns:minmax(48px,1fr) auto;padding:0 8px}.bubble{max-width:620px;padding:9px 15px;border-radius:16px;background:var(--soft);font-size:16px;line-height:1.55;overflow-wrap:anywhere}.assistant{padding:15px 8px 0;font-size:16px;line-height:1.75}.assistant p{margin:0 0 10px}.assistant p:last-child{margin:0}.assistant code{padding:1px 5px;border-radius:4px;background:var(--soft);font-family:ui-monospace,monospace;font-size:14px}.actions{display:flex;gap:3px;height:30px;margin:7px 0 -7px -5px;opacity:0}.turn:hover .actions,.turn:last-child .actions{opacity:1}.actions button{width:27px;height:27px;border:0;border-radius:7px;background:transparent;color:var(--muted);cursor:pointer}.actions button:hover{background:var(--hover);color:var(--fg)}.footer{position:sticky;bottom:0;margin-top:auto;padding:0 0 22px;background:linear-gradient(transparent,var(--bg) 20px)}.to-bottom{position:absolute;top:-48px;left:50%;width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:var(--bg);color:var(--muted);cursor:pointer;transform:translateX(-50%)}.to-bottom[hidden]{display:none}.composer{padding:9px 10px 8px;border:1px solid color-mix(in srgb,var(--fg) 12%,transparent);border-radius:16px;background:color-mix(in oklab,var(--soft) 48%,transparent)}.composer:focus-within{border-color:color-mix(in srgb,var(--blue) 45%,transparent);box-shadow:0 0 0 3px #3157d514}.input{min-height:42px;padding:3px 7px;color:var(--muted);font-size:16px;line-height:24px}.composer-bar{display:flex;align-items:center;justify-content:space-between}.tools{display:flex;align-items:center;gap:5px}.usage{color:var(--blue);font-size:12px}.send{width:30px;height:30px;border:0;border-radius:50%;background:var(--blue);color:#fff;cursor:pointer}body.dark .send{color:#171a2c}
+.minimap{position:absolute;top:0;right:5px;bottom:var(--composer-h,130px);z-index:20;width:56px;padding:8px 7px 8px 25px}.minimap[hidden]{display:none}.track{position:relative;width:22px;height:100%}.mini{position:absolute;right:0;display:flex;width:7px;height:3px;padding:0;border:0;background:transparent;cursor:pointer;transition:width .12s ease}.mini.hot,.mini.selected{width:11px}.mini i{display:block;height:3px}.mini-user{width:38%;background:var(--mark2);border-radius:2px 0 0 2px}.mini-model{width:62%;background:var(--mark);border-radius:0 2px 2px 0}.mini:hover .mini-user,.mini.hot .mini-user,.mini.selected .mini-user{background:var(--fg)}.mini:hover .mini-model,.mini.hot .mini-model,.mini.selected .mini-model{background:var(--muted)}.mini::after{content:"";position:absolute;inset:-4px -8px}.fallback{position:absolute;right:10px;bottom:calc(var(--composer-h,130px) + 12px);z-index:20;display:none;width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:var(--bg);color:var(--muted);cursor:pointer}.fallback[hidden]{display:none}.main.narrow .minimap{display:none}.main.narrow .fallback{display:grid;place-items:center}
+.preview{position:absolute;right:62px;z-index:40;width:306px;max-width:calc(100% - 76px);padding:13px 14px 14px;border:1px solid color-mix(in srgb,var(--fg) 9%,transparent);border-radius:14px;background:var(--pop);box-shadow:0 8px 24px #141b3024,0 2px 6px #141b300f;opacity:0;pointer-events:none;transform:translateX(4px) scale(.985);transform-origin:right center;transition:opacity .12s,transform .12s}.preview.visible{opacity:1;pointer-events:auto;transform:none}.preview-title{display:-webkit-box;overflow:hidden;color:var(--fg);font-size:14px;font-weight:600;line-height:1.5;-webkit-box-orient:vertical;-webkit-line-clamp:2}.preview-answer{display:-webkit-box;margin-top:6px;overflow:hidden;color:var(--muted);font-size:12px;line-height:1.65;-webkit-box-orient:vertical;-webkit-line-clamp:3}.notes{display:grid;grid-template-columns:1.2fr .8fr;gap:14px;max-width:1280px;margin:18px auto 0}.note{padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.note h2{margin:0 0 7px;font-size:14px}.note p{margin:0;color:var(--muted);font-size:13px;line-height:1.75}.note code{padding:1px 5px;border-radius:4px;background:var(--soft);font-family:ui-monospace,monospace;font-size:12px}@media(max-width:820px){body{padding:18px 12px 40px}.app{height:720px}.sidebar{flex-basis:210px}.notes{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="toolbar"><h1>会话消息缩略轨</h1><span class="tag">一次性原型</span></div>
+  <p class="intro">右侧 minimap 保持截图样式：<b>一轮问答对应一根短横条，仅选中的横条变长</b>，整组垂直居中且不显示选区框。至少 2 条消息且内容超出一屏时才显示；超多消息会自动聚合，避免横条重叠。</p>
+  <div class="controls">
+    <div class="control"><span class="label">主题</span><div class="seg" data-control="theme"><button data-value="light" aria-pressed="true">明亮</button><button data-value="dark" aria-pressed="false">暗色</button></div></div>
+    <div class="control"><span class="label">窗口</span><div class="seg" data-control="width"><button data-value="narrow" aria-pressed="false">960</button><button data-value="normal" aria-pressed="true">1280</button><button data-value="wide" aria-pressed="false">1440</button></div></div>
+    <div class="control"><span class="label">密度</span><div class="seg" data-control="density"><button data-value="full" aria-pressed="true">完整消息</button><button data-value="compact" aria-pressed="false">紧凑</button></div></div>
+    <div class="control"><span class="label">会话长度</span><div class="seg" data-control="length"><button data-value="long2" aria-pressed="false">2 轮长对话</button><button data-value="12" aria-pressed="true">12 轮</button><button data-value="120" aria-pressed="false">120 轮</button><button data-value="600" aria-pressed="false">600 轮</button></div></div>
+  </div>
+  <div class="app" id="app" data-width="normal">
+    <aside class="sidebar">
+      <div class="drag"></div>
+      <div class="brand"><span class="mark">F</span><span class="brand-name">费曼学习搭档</span></div>
+      <nav class="nav"><button>＋ 新建会话</button><button>▤ 知识库</button></nav>
+      <div class="side-middle"><div class="list-title">会话记录</div><div class="conversations">
+        <div class="group">今天</div>
+        <button class="conv active"><span class="dot"></span><span>傅里叶变换的直觉理解</span></button>
+        <button class="conv"><span class="dot"></span><span>React 渲染与并发调度</span></button>
+        <button class="conv"><span class="dot"></span><span>用费曼法拆解 CAP 定理</span></button>
+        <div class="group">昨天</div>
+        <button class="conv"><span class="dot"></span><span>梯度下降为什么要学习率</span></button>
+        <button class="conv"><span class="dot"></span><span>HTTP 缓存协商流程</span></button>
+        <div class="group">更早</div>
+        <button class="conv"><span class="dot"></span><span>数据库索引的 B+ 树结构</span></button>
+        <button class="conv"><span class="dot"></span><span>熵与信息量的关系</span></button>
+      </div></div>
+      <div class="side-bottom"><div class="seg" data-control="theme"><button data-value="light" aria-pressed="true" aria-label="明亮">☀</button><button data-value="dark" aria-pressed="false" aria-label="暗色">☾</button></div><button class="icon" aria-label="设置">⚙</button></div>
+    </aside>
+    <section class="chat">
+      <header class="header"><button class="icon" aria-label="切换会话栏">▣</button><div class="header-copy"><span class="header-title">傅里叶变换的直觉理解</span><span class="header-sub">费曼学习法 · 第 3 轮复述</span></div><button class="icon" aria-label="知识文档">▤</button></header>
+      <main class="main" id="main">
+        <div class="viewport" id="viewport">
+          <div class="thread">
+            <div class="messages" id="messages"></div>
+            <div class="footer" id="footer"><button class="to-bottom" id="toBottom" aria-label="滚动到底部">↓</button><div class="composer"><div class="input">问点什么，或输入 / 唤起命令…</div><div class="composer-bar"><div class="tools"><button class="icon" aria-label="添加附件">＋</button><span class="usage">上下文 34%</span></div><button class="send" aria-label="发送">↑</button></div></div></div>
+          </div>
+        </div>
+        <div class="minimap" id="minimap" role="group" aria-label="消息缩略轨"><div class="track" id="track"></div></div>
+        <button class="fallback" id="fallback" aria-label="消息缩略轨">☷</button>
+        <div class="preview" id="preview" role="tooltip"><div class="preview-title" id="previewUser"></div><div class="preview-answer" id="previewModel"></div></div>
+      </main>
+    </section>
+  </div>
+  <div class="notes">
+    <div class="note"><h2>交互</h2><p>横条之间固定间隔 8px，整组横条垂直居中；普通宽度 7px，悬停或点击选中时放宽到 11px。至少 2 条消息且内容超过一屏才显示，会话长度中的「2 轮长对话」可直接查看该场景。</p></div>
+    <div class="note"><h2>超多消息</h2><p>超过 48 轮时按位置聚合为最多 48 根横条，每根代表一段连续会话；点击跳到该段起始轮。正式列表应直接消费虚拟化器的索引与尺寸元数据，避免为屏幕外消息创建 DOM。</p></div>
+  </div>
+</div>
+<script>
+const baseTurns = [
+  ['傅里叶变换到底在做什么？我总是记不住公式。','先别记公式。把一段声音想成一杯混合果汁，傅里叶变换做的事就是告诉你这杯果汁里有哪些水果、各放了多少。','公式只是「怎么把水果分出来」的操作步骤，直觉先行，符号随后。'],
+  ['为什么要把信号拆成正弦波，而不是方波或者别的形状？','因为正弦波是线性时不变系统的「特征向量」：进去一个正弦，出来还是同频率的正弦，只有幅度和相位变了。','换成方波就没有这个性质，系统会把它揉成别的形状，分析立刻变复杂。'],
+  ['「线性时不变」这个词能拆开讲讲吗？','线性 = 输入加倍输出也加倍，两个输入相加输出也相加。时不变 = 今天做这个实验和明天做，结果一样，系统本身不随时间漂移。','两个条件合起来，才让「用一组固定探针去量信号」这件事成立。'],
+  ['那频率是负数是什么意思？现实里有负频率吗？','负频率来自复指数表示，它记录的是旋转方向：正频率逆时针转，负频率顺时针转。','实信号的正负频率成对出现、互为共轭，所以物理上你只看到一个频率。'],
+  ['变换就是把信号投影到一组旋转的探针上，看每个探针上留下多少影子。对吗？','方向对了，但「影子」要换成「内积」：把信号和探针逐点相乘再求和，得到的是一个复数。','幅度告诉你这个频率有多少，相位告诉你它从哪儿起步。'],
+  ['内积和相似度是一回事吗？','归一化之后可以这么理解。原始内积同时受「像不像」和「有多大」影响，除以两者的模长就变成了余弦相似度。','所以频谱幅度大，可能是频率对上了，也可能只是信号本身能量大。'],
+  ['离散傅里叶变换和连续版本差在哪？','连续版本在无穷区间上积分，离散版本只对 N 个采样点求和，并且隐含假设这 N 个点会无限周期重复。','这个「隐含周期」是后面所有坑的来源，包括频谱泄漏。'],
+  ['采样定理为什么要求两倍最高频率？','因为每个周期至少要两个点才能确定一个正弦：一个点无法区分它和更低频的冒名顶替者。','低于两倍就会发生折叠，高频伪装成低频，且事后无法还原。'],
+  ['那 FFT 只是 DFT 的快速算法，结果完全一样？','是的。FFT 把 O(N²) 降到 O(N log N)，靠的是把偶数项和奇数项拆开、复用中间结果。','数学结果一致，只有浮点舍入误差的差别。'],
+  ['频谱泄漏是怎么产生的？','因为你截取的那一段信号在首尾不连续，周期延拓时出现一个跳变，跳变需要很多高频成分来表示。','于是本该集中在一根谱线上的能量，摊到了邻近频率上。'],
+  ['加窗为什么能缓解泄漏，代价是什么？','窗函数把两端压到零，让首尾接得上，跳变消失，旁瓣显著降低。','代价是主瓣变宽，两个靠得很近的频率可能被糊成一个峰。'],
+  ['相位谱为什么看起来那么乱，有用吗？','相位携带结构信息。把两张图的幅度谱和相位谱互换后重建，你会看到图像内容跟着相位走。','看起来乱是因为它被包裹在 ±π 之间，解包裹之后往往是一条平滑曲线。']
+];
+let turns=baseTurns.slice();
+const state={theme:'light',width:'normal',density:'full',length:12,hot:-1,selected:-1,current:0};
+const $=id=>document.getElementById(id);
+const viewport=$('viewport'),messages=$('messages'),track=$('track'),preview=$('preview'),main=$('main'),footer=$('footer'),minimap=$('minimap'),fallback=$('fallback');
+function renderMessages(){
+  messages.innerHTML=turns.map((t,i)=>`<article class="turn" data-turn="${i}"><div class="user"><div class="bubble">${t[0]}</div></div><div class="assistant">${t.slice(1).map(p=>`<p>${p}</p>`).join('')}<div class="actions"><button aria-label="复制">⧉</button><button aria-label="有帮助">↑</button><button aria-label="无帮助">↓</button><button aria-label="重新生成">↻</button></div></div></article>`).join('');
+  messages.querySelectorAll('.turn').forEach(node=>{node.style.marginBottom=state.density==='compact'?'-8px':'0';node.querySelector('.assistant').style.fontSize=state.density==='compact'?'15px':'16px';});
+}
+function setTurnCount(count){
+  turns=count<=baseTurns.length?baseTurns.slice(0,count):Array.from({length:count},(_,i)=>{
+    const source=baseTurns[i%baseTurns.length];
+    return i<baseTurns.length?source:[`第 ${i+1} 轮追问：${source[0]}`,source[1],source[2]];
+  });
+  state.selected=-1;state.hot=-1;
+  renderMessages();viewport.scrollTop=viewport.scrollHeight;
+}
+function setLongConversation(){
+  turns=[
+    ['请把傅里叶变换的直觉、公式和物理意义完整讲一遍，我想确认自己真的理解，而不是只记住结论。',
+      '先把傅里叶变换看成一种“换视角”：同一个信号既可以看成随时间变化的样本，也可以看成由不同频率、幅度和相位的正弦波叠加而成。时间视角擅长回答“某一刻发生了什么”，频率视角擅长回答“这个信号由哪些稳定成分组成”。',
+      '公式里的积分是在做内积：把原始信号与某个频率的复指数探针逐点相乘，再累加。探针与信号越相似，内积越大；最后得到的复数幅度表示该频率成分有多强，相位表示它从哪个时间点开始。',
+      '混合果汁的类比适合建立直觉，但要注意它省略了相位。果汁只能告诉你“每种水果有多少”，却不能告诉你“每种水果什么时候加入”。要完整描述一个信号，幅度和相位缺一不可。',
+      '在物理系统里，正弦波之所以重要，是因为线性时不变系统不会改变输入正弦波的频率。系统可能改变它的幅度和相位，但不会凭空产生其他频率，这让复杂系统的分析可以拆成许多简单问题。',
+      '你可以用三个检查点验证理解：幅度谱回答“有哪些频率”，相位谱回答“它们如何对齐”，逆变换回答“如何把这些频率重新合成原信号”。任何一步说不清，都说明还有一块需要补。'],
+    ['那采样、频谱泄漏和加窗之间是什么关系？为什么实际做 FFT 时不能直接把一段信号丢进去？',
+      '采样先把连续时间变成离散点，FFT 再把这些点看成无限周期重复的序列。问题在于，真实信号通常不会在截取区间的首尾正好相等，于是周期延拓时会出现跳变。',
+      '时域里的突然跳变需要许多高频正弦波才能描述，所以能量会从原本集中的谱线扩散到邻近频率，这就是频谱泄漏。它不是 FFT 的 bug，而是“有限长度截取”与“无限周期假设”共同造成的。',
+      '加窗相当于在截取时给两端逐渐降低权重，让信号在边界处更平滑地接近零，减少周期延拓的跳变。常见矩形窗实现最简单，但泄漏最明显；汉宁窗、海明窗等会牺牲一点主瓣宽度，换取更低的旁瓣。',
+      '这里有一个典型取舍：窗函数压低了旁瓣，却会让主瓣变宽。也就是说，两个原本很接近的频率可能变得不容易区分。窗的选择取决于你更担心泄漏掩盖弱信号，还是分辨率不足掩盖邻近频率。',
+      '因此实际流程通常是先确定采样率，再截取合适长度，然后根据分析目标选择窗函数，最后才做 FFT。采样率决定能看见的频率范围，窗口长度决定频率分辨率，而窗形状决定泄漏与分辨率之间的折中。']
+  ];
+  state.selected=-1;state.hot=-1;
+  renderMessages();viewport.scrollTop=0;
+}
+let railOffset=0,railContentHeight=0;
+const BAR_GAP=8;
+function updateIndicatorVisibility(){
+  const count=messages.querySelectorAll('.user,.assistant').length;
+  const visible=count>=2&&viewport.scrollHeight>viewport.clientHeight+1;
+  minimap.hidden=!visible;fallback.hidden=!visible;
+  if(!visible)preview.classList.remove('visible');
+  return visible;
+}
+function layout(){
+  main.style.setProperty('--composer-h',footer.offsetHeight+'px');
+  track.querySelectorAll('.mini').forEach(n=>n.remove());
+  updateWindow();
+  if(!updateIndicatorVisibility())return;
+  const railH=track.clientHeight;
+  const turnNodes=[...messages.querySelectorAll('.turn')];
+  const maxBars=48;
+  const step=turnNodes.length>maxBars?Math.ceil(turnNodes.length/maxBars):1;
+  const items=[];
+  for(let i=0;i<turnNodes.length;i+=step)items.push({turn:i});
+  railContentHeight=Math.max(3,(items.length-1)*BAR_GAP+3);
+  railOffset=(railH-railContentHeight)/2;
+  items.forEach((item,index)=>{
+    const button=document.createElement('button');
+    button.className='mini'+(state.selected===item.turn?' selected':'');
+    button.dataset.turn=item.turn;
+    button.style.top=(railOffset+index*BAR_GAP)+'px';
+    button.setAttribute('aria-label',`跳到第 ${item.turn+1} 轮：${turns[item.turn][0]}`);
+    const user=document.createElement('i');user.className='mini-user';
+    const model=document.createElement('i');model.className='mini-model';
+    button.append(user,model);
+    button.addEventListener('mouseenter',()=>showPreview(item.turn,button));
+    button.addEventListener('focus',()=>showPreview(item.turn,button));
+    button.addEventListener('click',()=>jump(item.turn));
+    button.addEventListener('mouseleave',hidePreview);
+    button.addEventListener('blur',hidePreview);
+    track.appendChild(button);
+  });
+}
+function updateWindow(){
+  const total=viewport.scrollHeight,footerH=footer.offsetHeight;
+  const visible=Math.max(40,viewport.clientHeight-footerH);
+  state.current=Math.min(turns.length-1,Math.max(0,Math.floor((viewport.scrollTop+visible/2)/total*turns.length)));
+  $('toBottom').hidden=viewport.scrollTop+viewport.clientHeight>=total-8;
+}
+function showPreview(i,anchor){
+  state.hot=i;const t=turns[i];
+  $('previewUser').textContent=t[0];$('previewModel').textContent=t[1];
+  preview.classList.add('visible');
+  const anchorTop=anchor?Number.parseFloat(anchor.style.top):railOffset+state.current/Math.max(1,turns.length)*railContentHeight;
+  const max=Math.max(8,main.clientHeight-preview.offsetHeight-8);
+  preview.style.top=Math.min(Math.max(8,anchorTop-36),max)+'px';
+  track.querySelectorAll('.mini').forEach(n=>n.classList.toggle('hot',Number(n.dataset.turn)===i));
+}
+function hidePreview(){state.hot=-1;preview.classList.remove('visible');track.querySelectorAll('.mini').forEach(n=>n.classList.remove('hot'));}
+function jump(i){
+  const node=messages.querySelector(`[data-turn="${i}"]`);if(!node)return;
+  state.selected=i;
+  track.querySelectorAll('.mini').forEach(n=>n.classList.toggle('selected',Number(n.dataset.turn)===i));
+  viewport.scrollTo({top:Math.max(0,node.offsetTop-16),behavior:'smooth'});hidePreview();
+  messages.querySelectorAll('.flash').forEach(n=>n.classList.remove('flash'));
+  requestAnimationFrame(()=>node.classList.add('flash'));setTimeout(()=>node.classList.remove('flash'),1300);
+}
+viewport.addEventListener('scroll',updateWindow,{passive:true});
+$('toBottom').addEventListener('click',()=>viewport.scrollTo({top:viewport.scrollHeight,behavior:'smooth'}));
+$('fallback').addEventListener('click',()=>showPreview(state.current));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hidePreview()});
+document.querySelectorAll('[data-control]').forEach(group=>group.addEventListener('click',e=>{
+  const button=e.target.closest('button[data-value]');if(!button)return;const key=group.dataset.control,value=button.dataset.value;state[key]=value;
+  document.querySelectorAll(`[data-control="${key}"] button`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===value)));
+  if(key==='theme')document.body.classList.toggle('dark',value==='dark');
+  if(key==='width'){$('app').dataset.width=value;main.classList.toggle('narrow',value==='narrow');}
+  if(key==='density'){renderMessages();viewport.scrollTop=viewport.scrollHeight;}
+  if(key==='length'){if(value==='long2')setLongConversation();else setTurnCount(Number(value));}
+  setTimeout(layout,0);
+}));
+window.addEventListener('resize',()=>setTimeout(layout,0));
+renderMessages();viewport.scrollTop=viewport.scrollHeight;layout();setTimeout(layout,80);
+</script>
+</body>
+</html>

@@ -21,6 +21,7 @@ const apiMocks = vi.hoisted(() => ({
   renameConversation: vi.fn(),
   deleteConversation: vi.fn(),
   getWelcomeSuggestions: vi.fn(),
+  updateConversationModelConfig: vi.fn(),
 }))
 
 vi.mock('@/features/chat/api', () => ({
@@ -34,6 +35,7 @@ const conversationA: ConversationDTO = {
   title: 'Conversation A',
   titleKind: 'generated',
   contextUsageLimit: 128_000,
+  modelConfig: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
@@ -107,6 +109,21 @@ function Probe() {
       <output data-testid="titles">
         {conversations.conversations.map(item => item.title).join('|')}
       </output>
+      <output data-testid="model-config">
+        {JSON.stringify(conversations.conversations.find(item => item.id === 'thread-a')?.modelConfig ?? null)}
+      </output>
+      <button type="button" onClick={() => conversations.setDraftModelConfig({ modelEntryId: 'model-b', contextUsageLimit: null })}>
+        choose-draft-model
+      </button>
+      <button type="button" onClick={() => void conversations.updateModelConfig('thread-a', { modelEntryId: 'model-b', contextUsageLimit: 400_000 }).then(result => {
+        const output = screen.getByTestId('draft-thread')
+        output.textContent = JSON.stringify(result)
+      })}>
+        update-model
+      </button>
+      <button type="button" onClick={() => void conversations.updateModelConfig('thread-a', { modelEntryId: 'model-c', contextUsageLimit: 1_024_000 })}>
+        update-model-c
+      </button>
       <output data-testid="active-key">
         {conversations.activeRuntimeKey ?? ''}
       </output>
@@ -385,6 +402,57 @@ describe('ConversationsProvider', () => {
     await waitForLoaded('thread-b')
     expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+  })
+
+  it('passes the draft model config at thread creation', async () => {
+    const user = userEvent.setup()
+    await renderProvider()
+    await waitForLoaded(DRAFT_THREAD_ID)
+    await user.click(screen.getByRole('button', { name: 'choose-draft-model' }))
+    await user.click(screen.getByRole('button', { name: 'ensure-draft' }))
+    await waitForLoaded('thread-b')
+    expect(apiMocks.createConversation).toHaveBeenCalledWith(expect.any(String), { modelEntryId: 'model-b', contextUsageLimit: null })
+  })
+
+  it('replaces the conversation after a model config update', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    apiMocks.updateConversationModelConfig.mockResolvedValue({ ...conversationA, modelConfig: { modelEntryId: 'model-b', reasoningLevel: null, contextUsageLimit: 400_000 } })
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'update-model' }))
+    await waitFor(() => expect(screen.getByTestId('model-config')).toHaveTextContent('model-b'))
+    expect(apiMocks.updateConversationModelConfig).toHaveBeenCalledWith(expect.any(String), 'thread-a', { modelEntryId: 'model-b', contextUsageLimit: 400_000 })
+  })
+
+  it('keeps the newest model config when responses complete out of order', async () => {
+    const user = userEvent.setup()
+    let resolveFirst!: (value: ConversationDTO) => void
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    apiMocks.updateConversationModelConfig
+      .mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
+      .mockResolvedValueOnce({ ...conversationA, modelConfig: { modelEntryId: 'model-c', reasoningLevel: null, contextUsageLimit: 1_024_000 } })
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'update-model' }))
+    await user.click(screen.getByRole('button', { name: 'update-model-c' }))
+    expect(apiMocks.updateConversationModelConfig).toHaveBeenCalledTimes(1)
+    await act(async () => resolveFirst({ ...conversationA, modelConfig: { modelEntryId: 'model-b', reasoningLevel: null, contextUsageLimit: 400_000 } }))
+    await waitFor(() => expect(screen.getByTestId('model-config').textContent).toContain('model-c'))
+    expect(apiMocks.updateConversationModelConfig).toHaveBeenNthCalledWith(2, expect.any(String), 'thread-a', { modelEntryId: 'model-c', contextUsageLimit: 1_024_000 })
+    expect(screen.getByTestId('model-config').textContent).toContain('model-c')
+  })
+
+  it('keeps state and global error untouched when model config update fails', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    apiMocks.updateConversationModelConfig.mockRejectedValue(new Error('offline'))
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'update-model' }))
+    await waitFor(() => expect(screen.getByTestId('draft-thread').textContent).toContain('offline'))
+    expect(screen.getByTestId('model-config').textContent).toBe('null')
+    expect(screen.getByTestId('error').textContent).toBe('')
   })
 
   it('keeps new chat idempotent across repeated clicks', async () => {

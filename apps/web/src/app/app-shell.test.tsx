@@ -69,6 +69,9 @@ vi.mock('@/features/chat/chat-runtime-host', async () => {
             <FakeAssistant
               resourceId={resourceId ?? ''}
               threadId={active.threadId}
+              modelConfig={null}
+              onModelConfigChange={vi.fn()}
+              modelOptions={{ models: [], status: 'ready' }}
               initialPage={active.initialPage}
               canStartRun={canStartRun}
             />,
@@ -128,6 +131,7 @@ const conversationA: ConversationDTO = {
   title: 'Conversation A',
   titleKind: 'generated',
   contextUsageLimit: 128_000,
+  modelConfig: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }

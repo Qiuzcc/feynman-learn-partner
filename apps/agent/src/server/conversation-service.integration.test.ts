@@ -11,6 +11,20 @@ import { createOpenAICompatibleModel } from '../mastra/model'
 
 const directories: string[] = []
 const SETTINGS = {
+  buildRuntimeConfig: async (input: {
+    modelEntryId: string
+    reasoningLevel?: 'off' | 'standard' | 'deep'
+    contextUsageLimit: number | null
+  }) => ({
+    modelEntryId: input.modelEntryId,
+    connectionId: 'connection-a',
+    providerId: 'openai',
+    providerName: 'OpenAI',
+    baseUrl: 'http://localhost:1/v1',
+    modelId: 'test-model',
+    ...(input.reasoningLevel ? { reasoningLevel: input.reasoningLevel } : {}),
+    contextUsageLimit: input.contextUsageLimit,
+  }),
   getConversationRuntimeConfig: async () => ({
     modelEntryId: 'model-a',
     connectionId: 'connection-a',

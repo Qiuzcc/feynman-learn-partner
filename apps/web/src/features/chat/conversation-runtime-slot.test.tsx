@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   useChatRuntime: vi.fn(),
   createChatTransport: vi.fn(),
   assistant: vi.fn(),
+  useModelOptions: vi.fn(),
 }))
 
 vi.mock('@assistant-ui/ai-sdk', () => ({
@@ -52,6 +53,10 @@ vi.mock('./chat-runtime-view-context', () => ({
   },
 }))
 
+vi.mock('@/features/settings/use-model-options', () => ({
+  useModelOptions: mocks.useModelOptions,
+}))
+
 vi.mock('./assistant', () => ({
   Assistant: (props: { contextUsageLimit?: number }) => {
     mocks.assistant(props)
@@ -83,6 +88,9 @@ function contextValue(
     resourceId: 'resource-a',
     welcomeSuggestions: ['Dynamic one', 'Dynamic two'],
     conversations: [],
+    draftModelConfig: null,
+    setDraftModelConfig: vi.fn(),
+    updateModelConfig: vi.fn(async () => ({ ok: true as const })),
     loadedThreadId: 'new',
     page: { messages: [], hasMore: false, nextCursor: null },
     loading: false,
@@ -117,12 +125,12 @@ function contextValue(
   }
 }
 
-function renderSlot(value = contextValue(), initialMessages: UIMessage[] = []) {
+function renderSlot(value = contextValue(), initialMessages: UIMessage[] = [], threadId = 'new') {
   return render(
     <ConversationsContext.Provider value={value}>
       <ConversationRuntimeSlot
         runtimeKey="draft:1"
-        threadId="new"
+        threadId={threadId}
         initialMessages={initialMessages}
         initialPage={{ hasMore: false, nextCursor: null }}
       />
@@ -146,6 +154,9 @@ beforeEach(() => {
   mocks.useChatRuntime.mockReset().mockReturnValue(runtime)
   mocks.createChatTransport.mockReset().mockReturnValue({})
   mocks.assistant.mockReset()
+  mocks.useModelOptions.mockReset().mockReturnValue({
+    models: [], defaults: { modelEntryId: 'default-model', reasoningLevel: 'standard', contextUsageLimit: 200_000 }, status: 'ready',
+  })
 })
 
 describe('ConversationRuntimeSlot', () => {
@@ -169,18 +180,58 @@ describe('ConversationRuntimeSlot', () => {
     target.remove()
   })
 
-  it('passes no context limit for an unresolved draft', async () => {
+  it('passes the default threshold for an unresolved draft', async () => {
     const target = document.createElement('div')
     target.id = 'chat-runtime-view'
     document.body.append(target)
     renderSlot()
+    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({ contextUsageLimit: 200_000 }))
+    target.remove()
+  })
 
-    expect(
-      await within(target).findByTestId('assistant-view'),
-    ).toBeInTheDocument()
-    expect(mocks.assistant).toHaveBeenLastCalledWith(
-      expect.objectContaining({ contextUsageLimit: undefined }),
-    )
+  it('prefers the draft selection for the threshold and blocks without a default model', async () => {
+    const target = document.createElement('div')
+    target.id = 'chat-runtime-view'
+    document.body.append(target)
+    mocks.useModelOptions.mockReturnValue({
+      models: [{ id: 'picked', modelId: 'picked', reasoningLevels: [] }],
+      defaults: null,
+      status: 'ready',
+    })
+    renderSlot(contextValue({ draftModelConfig: { modelEntryId: 'picked', contextUsageLimit: 400_000 } }))
+    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({ contextUsageLimit: 400_000, modelBlockReason: undefined }))
+    target.remove()
+  })
+
+  it('blocks a draft with no default model until the user selects one', async () => {
+    const target = document.createElement('div')
+    target.id = 'chat-runtime-view'
+    document.body.append(target)
+    mocks.useModelOptions.mockReturnValue({
+      models: [{ id: 'picked', modelId: 'picked', reasoningLevels: [] }],
+      defaults: null,
+      status: 'ready',
+    })
+    renderSlot()
+    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({ modelBlockReason: '请先选择模型' }))
+    target.remove()
+  })
+
+  it('blocks a draft without connected models and ignores model state for existing conversations', async () => {
+    const target = document.createElement('div')
+    target.id = 'chat-runtime-view'
+    document.body.append(target)
+    renderSlot()
+    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({ modelBlockReason: '未配置模型，无法发送' }))
+    mocks.assistant.mockClear()
+    mocks.useModelOptions.mockReturnValue({ models: [], defaults: null, status: 'loading' })
+    renderSlot(contextValue({ loadedThreadId: 'thread-a' }), [], 'thread-a')
+    await waitFor(() => expect(mocks.assistant).toHaveBeenCalled())
+    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({ modelBlockReason: undefined }))
     target.remove()
   })
 
@@ -196,6 +247,7 @@ describe('ConversationRuntimeSlot', () => {
           title: 'Conversation A',
           titleKind: 'generated',
           contextUsageLimit: 200_000,
+          modelConfig: null,
           createdAt: '2026-01-01T00:00:00.000Z',
           updatedAt: '2026-01-01T00:00:00.000Z',
         },
@@ -212,6 +264,27 @@ describe('ConversationRuntimeSlot', () => {
     expect(mocks.assistant).toHaveBeenLastCalledWith(
       expect.objectContaining({ contextUsageLimit: 200_000 }),
     )
+    target.remove()
+  })
+
+  it('falls back to global defaults for display on a legacy conversation', async () => {
+    const target = document.createElement('div')
+    target.id = 'chat-runtime-view'
+    document.body.append(target)
+    const value = contextValue({
+      loadedThreadId: 'thread-a',
+      conversations: [{
+        id: 'thread-a', resourceId: 'resource-a', title: 'Legacy', titleKind: 'generated',
+        contextUsageLimit: 128_000, modelConfig: null,
+        createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+      }],
+    })
+    renderSlot(value, [], 'thread-a')
+    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({
+      modelConfig: { modelEntryId: 'default-model', reasoningLevel: 'standard', contextUsageLimit: 200_000 },
+    }))
+    expect(value.updateModelConfig).not.toHaveBeenCalled()
     target.remove()
   })
 

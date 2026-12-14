@@ -3,6 +3,13 @@ import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import type {
+  ConversationModelConfig,
+  ConversationModelConfigInput,
+} from '@mastra-demo/contracts'
+import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
+import { useModelOptions } from '@/features/settings/use-model-options'
+
 import { Assistant } from './assistant'
 import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 
@@ -29,6 +36,9 @@ export function ConversationRuntimeSlot({
   const {
     resourceId,
     conversations,
+    draftModelConfig,
+    setDraftModelConfig,
+    updateModelConfig,
     welcomeSuggestions,
     canStartRun,
     ensureDraftThread,
@@ -43,9 +53,53 @@ export function ConversationRuntimeSlot({
     releaseRun,
   } = useConversations()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
-  const contextUsageLimit = conversations.find(
-    conversation => conversation.id === resolvedThreadId,
-  )?.contextUsageLimit
+  const isDraft = threadId === DRAFT_THREAD_ID
+  const modelOptions = useModelOptions()
+  const conversation = conversations.find(
+    item => item.id === resolvedThreadId,
+  )
+  const modelConfig = useMemo<ConversationModelConfig | null>(() => {
+    if (!isDraft && conversation?.modelConfig) return conversation.modelConfig
+    if (isDraft && draftModelConfig) {
+      return {
+        modelEntryId: draftModelConfig.modelEntryId,
+        reasoningLevel: draftModelConfig.reasoningLevel ?? null,
+        contextUsageLimit: draftModelConfig.contextUsageLimit,
+      }
+    }
+    const defaults = modelOptions.defaults
+    return defaults?.modelEntryId
+      ? {
+          modelEntryId: defaults.modelEntryId,
+          reasoningLevel: defaults.reasoningLevel,
+          contextUsageLimit: defaults.contextUsageLimit,
+        }
+      : null
+  }, [conversation?.modelConfig, draftModelConfig, isDraft, modelOptions.defaults])
+  const contextUsageLimit = isDraft
+    ? (draftModelConfig?.contextUsageLimit ??
+      modelOptions.defaults?.contextUsageLimit ??
+      DEFAULT_CONTEXT_USAGE_LIMIT)
+    : conversation?.contextUsageLimit
+  const modelBlockReason = isDraft && modelOptions.status === 'ready'
+    ? modelOptions.models.length === 0
+      ? '未配置模型，无法发送'
+      : !draftModelConfig && !modelOptions.defaults?.modelEntryId
+        ? '请先选择模型'
+        : undefined
+    : undefined
+  const onModelConfigChange = useCallback(
+    async (input: ConversationModelConfigInput): Promise<
+      { ok: true } | { ok: false; message: string }
+    > => {
+      if (isDraft) {
+        setDraftModelConfig(input)
+        return { ok: true }
+      }
+      return updateModelConfig(resolvedThreadId, input)
+    },
+    [isDraft, resolvedThreadId, setDraftModelConfig, updateModelConfig],
+  )
   const [hasMessages, setHasMessages] = useState(initialMessages.length > 0)
   const suggestions = useMemo(
     () => welcomeSuggestions.map(prompt => ({ prompt })),
@@ -148,6 +202,10 @@ export function ConversationRuntimeSlot({
               resourceId={resourceId ?? ''}
               threadId={resolvedThreadId}
               contextUsageLimit={contextUsageLimit}
+              modelConfig={modelConfig}
+              onModelConfigChange={onModelConfigChange}
+              modelOptions={modelOptions}
+              modelBlockReason={modelBlockReason}
               initialPage={initialPage}
               canStartRun={canStartRun}
             />,

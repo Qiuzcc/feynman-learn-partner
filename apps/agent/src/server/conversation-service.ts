@@ -5,6 +5,7 @@ import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
 import type {
   ConversationDTO,
+  ConversationModelConfigInput,
   ConversationMessagesPage,
   ConversationTitleKind,
 } from '@mastra-demo/contracts'
@@ -47,6 +48,9 @@ export type ConversationMemory = {
 
 export type ConversationSettingsProvider = {
   getConversationRuntimeConfig(): Promise<ConversationRuntimeConfig>
+  buildRuntimeConfig(
+    input: ConversationModelConfigInput,
+  ): Promise<ConversationRuntimeConfig>
 }
 
 export class ConversationConfigurationError extends Error {
@@ -106,6 +110,13 @@ function toDTO(thread: StorageThreadType): ConversationDTO {
     titleKind,
     contextUsageLimit:
       runtimeConfig?.contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT,
+    modelConfig: runtimeConfig
+      ? {
+          modelEntryId: runtimeConfig.modelEntryId,
+          reasoningLevel: runtimeConfig.reasoningLevel ?? null,
+          contextUsageLimit: runtimeConfig.contextUsageLimit,
+        }
+      : null,
     createdAt: new Date(thread.createdAt).toISOString(),
     updatedAt: new Date(thread.updatedAt).toISOString(),
   }
@@ -134,8 +145,13 @@ export class ConversationService {
       .map(toDTO)
   }
 
-  async create(resourceId: string): Promise<ConversationDTO> {
-    const runtimeConfig = await this.settings.getConversationRuntimeConfig()
+  async create(
+    resourceId: string,
+    modelConfig?: ConversationModelConfigInput,
+  ): Promise<ConversationDTO> {
+    const runtimeConfig = modelConfig
+      ? await this.buildRuntimeConfig(modelConfig)
+      : await this.settings.getConversationRuntimeConfig()
     const created = await this.memory.createThread({
       threadId: crypto.randomUUID(),
       resourceId,
@@ -205,9 +221,35 @@ export class ConversationService {
     return toDTO(updated)
   }
 
+  async updateModelConfig(
+    resourceId: string,
+    threadId: string,
+    input: ConversationModelConfigInput,
+  ): Promise<ConversationDTO> {
+    const thread = await this.ownedThread(resourceId, threadId)
+    const runtimeConfig = await this.buildRuntimeConfig(input)
+    const updated = await this.memory.updateThread({
+      id: thread.id,
+      metadata: { ...thread.metadata, runtimeConfig },
+    })
+    return toDTO(updated)
+  }
+
   async delete(resourceId: string, threadId: string): Promise<void> {
     const thread = await this.ownedThread(resourceId, threadId)
     await this.memory.deleteThread(thread.id)
+  }
+
+  private async buildRuntimeConfig(
+    input: ConversationModelConfigInput,
+  ): Promise<ConversationRuntimeConfig> {
+    try {
+      return await this.settings.buildRuntimeConfig(input)
+    } catch (cause) {
+      throw new ConversationValidationError(
+        cause instanceof Error ? cause.message : 'Invalid model config',
+      )
+    }
   }
 
   private async ownedThread(

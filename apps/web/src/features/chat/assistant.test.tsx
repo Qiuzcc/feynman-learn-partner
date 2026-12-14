@@ -49,6 +49,9 @@ describe('Assistant', () => {
       <Assistant
         resourceId="resource-a"
         threadId="thread-a"
+        modelConfig={null}
+        onModelConfigChange={vi.fn()}
+        modelOptions={{ models: [], status: 'ready' }}
         initialPage={{ hasMore: true, nextCursor: 'cursor-a' }}
         canStartRun
       />,
@@ -62,11 +65,49 @@ describe('Assistant', () => {
     })
   })
 
+  it('passes a model-related block reason to the thread', () => {
+    render(
+      <Assistant
+        resourceId="resource-a"
+        threadId="thread-a"
+        modelConfig={null}
+        onModelConfigChange={vi.fn()}
+        modelBlockReason="请先选择模型"
+        modelOptions={{ models: [], status: 'ready' }}
+        initialPage={{ hasMore: false, nextCursor: null }}
+        canStartRun
+      />,
+    )
+    expect(mocks.thread).toHaveBeenCalledWith(expect.objectContaining({
+      canSend: false,
+      sendDisabledReason: '请先选择模型',
+    }))
+  })
+
+  it('registers the model selector in the composer extra slot', () => {
+    render(
+      <Assistant
+        resourceId="resource-a"
+        threadId="thread-a"
+        modelConfig={null}
+        onModelConfigChange={vi.fn()}
+        modelOptions={{ models: [], status: 'ready' }}
+        initialPage={{ hasMore: false, nextCursor: null }}
+        canStartRun
+      />,
+    )
+    const props = mocks.thread.mock.calls.at(-1)?.[0] as { components?: { ComposerExtra?: unknown } }
+    expect(props.components?.ComposerExtra).toBeTypeOf('function')
+  })
+
   it('passes the send limit state to the thread', () => {
     render(
       <Assistant
         resourceId="resource-a"
         threadId="thread-a"
+        modelConfig={null}
+        onModelConfigChange={vi.fn()}
+        modelOptions={{ models: [], status: 'ready' }}
         initialPage={{ hasMore: false, nextCursor: null }}
         canStartRun={false}
       />,
