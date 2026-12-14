@@ -1124,7 +1124,13 @@ const EditComposer: FC = () => {
             取消
           </ComposerPrimitive.Cancel>
           <ComposerPrimitive.Send
-            render={<Button size="sm" className="h-8 px-3" />}
+            render={
+              <Button
+                size="sm"
+                className="h-8 px-3"
+                onClick={() => setReplaceFromMessageId(messageId)}
+              />
+            }
           >
             更新
           </ComposerPrimitive.Send>
