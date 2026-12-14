@@ -1,0 +1,142 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { ModelEntry } from '@mastra-demo/contracts'
+import { ModelSelector } from './model-selector.aui'
+
+const navigate = vi.hoisted(() => vi.fn())
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
+
+const gpt: ModelEntry = {
+  id: 'gpt', connectionId: 'c', providerId: 'openai', providerName: 'OpenAI',
+  baseUrl: 'https://example.com', modelId: 'gpt', contextWindow: 400_000,
+  reasoningLevels: ['off', 'standard', 'deep'], status: 'connected',
+}
+const claude: ModelEntry = {
+  ...gpt, id: 'claude', providerName: 'Anthropic', modelId: 'claude', contextWindow: 200_000,
+}
+const custom: ModelEntry = {
+  id: 'custom', connectionId: 'c', providerId: 'custom', providerName: '自定义',
+  baseUrl: 'https://example.com', modelId: 'local',
+  reasoningLevels: [], status: 'connected',
+}
+const config = { modelEntryId: 'gpt', reasoningLevel: 'standard' as const, contextUsageLimit: 200_000 }
+
+function props(overrides: Partial<Parameters<typeof ModelSelector>[0]> = {}) {
+  return {
+    modelConfig: config,
+    models: [gpt, claude, custom],
+    status: 'ready' as const,
+    onChange: vi.fn(async () => ({ ok: true as const })),
+    ...overrides,
+  }
+}
+
+beforeEach(() => navigate.mockReset())
+
+describe('ModelSelector', () => {
+  it('opens the current model settings', async () => {
+    const user = userEvent.setup()
+    render(<ModelSelector {...props()} />)
+    await user.click(screen.getByRole('button', { name: /gpt/i }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /gpt/i })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('writes the full triple when the model changes', async () => {
+    const user = userEvent.setup()
+    const value = props()
+    render(<ModelSelector {...value} />)
+    await user.click(screen.getByRole('button', { name: /gpt/i }))
+    await user.click(screen.getByRole('radio', { name: /claude/i }))
+    expect(value.onChange).toHaveBeenCalledWith({ modelEntryId: 'claude', reasoningLevel: 'standard', contextUsageLimit: 200_000 })
+  })
+
+  it('hides unsupported sections', async () => {
+    const user = userEvent.setup()
+    render(<ModelSelector {...props({ modelConfig: { ...config, modelEntryId: 'custom', reasoningLevel: null, contextUsageLimit: null } })} />)
+    await user.click(screen.getByRole('button', { name: /local/i }))
+    expect(screen.queryByRole('radio', { name: '深度' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: '400K' })).not.toBeInTheDocument()
+  })
+
+  it('disables tiers above the model window', async () => {
+    const user = userEvent.setup()
+    render(<ModelSelector {...props({ modelConfig: { ...config, modelEntryId: 'claude' } })} />)
+    await user.click(screen.getByRole('button', { name: /claude/i }))
+    expect(screen.getByRole('radio', { name: '1M' })).toBeDisabled()
+  })
+
+  it('normalizes a stale snapshot for display without writing', async () => {
+    const user = userEvent.setup()
+    const value = props({ models: [{ ...gpt, reasoningLevels: ['off', 'standard'] }] })
+    render(<ModelSelector {...value} modelConfig={{ ...config, reasoningLevel: 'deep', contextUsageLimit: 1_024_000 }} />)
+    await user.click(screen.getByRole('button', { name: /gpt/i }))
+    expect(screen.getByRole('radio', { name: '标准' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: '200K' })).toHaveAttribute('aria-checked', 'true')
+    expect(value.onChange).not.toHaveBeenCalled()
+  })
+
+  it('renders a static row only when the single model is current', async () => {
+    const user = userEvent.setup()
+    const view = render(<ModelSelector {...props({ models: [gpt] })} />)
+    await user.click(screen.getByRole('button', { name: /gpt/i }))
+    expect(screen.queryByRole('radio', { name: /gpt/i })).not.toBeInTheDocument()
+    view.unmount()
+    render(<ModelSelector {...props({ models: [claude] })} />)
+    await user.click(screen.getByRole('button', { name: '选择模型' }))
+    expect(screen.getByRole('radio', { name: /claude/i })).toBeInTheDocument()
+  })
+
+  it('filters many models and keeps search focus', async () => {
+    const user = userEvent.setup()
+    const models = Array.from({ length: 9 }, (_, index) => ({ ...gpt, id: `m${index}`, modelId: `model-${index}` }))
+    render(<ModelSelector {...props({ models, modelConfig: { ...config, modelEntryId: 'm0' } })} />)
+    await user.click(screen.getByRole('button', { name: /model-0/i }))
+    const search = screen.getByRole('searchbox')
+    await user.type(search, 'model-8')
+    expect(within(screen.getByRole('radiogroup', { name: '模型' })).getAllByRole('radio')).toHaveLength(1)
+    expect(search).toHaveFocus()
+  })
+
+  it('shows the empty state and navigates to model management', async () => {
+    const user = userEvent.setup()
+    render(<ModelSelector {...props({ models: [], modelConfig: null })} />)
+    await user.click(screen.getByRole('button'))
+    await user.click(screen.getByRole('button', { name: '前往模型管理' }))
+    expect(navigate).toHaveBeenCalledWith({ to: '/settings/models' })
+  })
+
+  it('rolls back and shows a local error on failure', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn(async () => ({ ok: false as const, message: 'offline' }))
+    render(<ModelSelector {...props({ onChange })} />)
+    await user.click(screen.getByRole('button', { name: /gpt/i }))
+    await user.click(screen.getByRole('radio', { name: /claude/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('offline')
+    expect(screen.getByRole('radio', { name: /gpt/i })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('ignores a stale response', async () => {
+    const user = userEvent.setup()
+    let resolveFirst!: (value: { ok: false; message: string }) => void
+    const onChange = vi.fn()
+      .mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
+      .mockResolvedValueOnce({ ok: true })
+    render(<ModelSelector {...props({ onChange })} />)
+    await user.click(screen.getByRole('button', { name: /gpt/i }))
+    await user.click(screen.getByRole('radio', { name: /claude/i }))
+    await user.click(screen.getByRole('radio', { name: /自定义/i }))
+    resolveFirst({ ok: false, message: 'late failure' })
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(within(screen.getByRole('dialog')).getByRole('radio', { name: /自定义/i })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('shows a loading state without model rows', async () => {
+    const user = userEvent.setup()
+    render(<ModelSelector {...props({ status: 'loading', modelConfig: null })} />)
+    await user.click(screen.getByRole('button'))
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  })
+})
