@@ -67,6 +67,9 @@ function MarkdownAssistant({
       <Assistant
         resourceId="resource-markdown"
         threadId="thread-markdown"
+        modelConfig={null}
+        onModelConfigChange={vi.fn()}
+        modelOptions={{ models: [], status: 'ready' }}
         initialPage={{ hasMore: false, nextCursor: null }}
         canStartRun
       />

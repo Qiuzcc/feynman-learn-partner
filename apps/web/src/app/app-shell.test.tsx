@@ -69,6 +69,9 @@ vi.mock('@/features/chat/chat-runtime-host', async () => {
             <FakeAssistant
               resourceId={resourceId ?? ''}
               threadId={active.threadId}
+              modelConfig={null}
+              onModelConfigChange={vi.fn()}
+              modelOptions={{ models: [], status: 'ready' }}
               initialPage={active.initialPage}
               canStartRun={canStartRun}
             />,
