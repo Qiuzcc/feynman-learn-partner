@@ -28,6 +28,8 @@ import {
 import { TooltipIconButton } from '@/features/chat/assistant-ui/elements/tooltip-icon-button'
 import { VirtualMessageList } from '@/features/chat/assistant-ui/elements/virtual-message-list'
 import { useHistoryPaging } from '@/features/chat/history-paging'
+import { useChatActions } from '@/features/chat/chat-actions-context'
+import { isLatestMessageOfRole } from '@/features/chat/message-actions'
 import type { MessageMinimapController } from '@/features/chat/message-rail'
 import { formatMessageTime } from '@/features/chat/message-time'
 import { Button } from '@/components/ui/button'
@@ -37,7 +39,6 @@ import {
   ActionBarPrimitive,
   AuiIf,
   type AssistantState,
-  BranchPickerPrimitive,
   ComposerPrimitive,
   ErrorPrimitive,
   groupPartByType,
@@ -56,10 +57,9 @@ import {
   ArrowUpIcon,
   AudioLinesIcon,
   CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
+  GitForkIcon,
   MessageCircleQuestionIcon,
   MicIcon,
   MoreHorizontalIcon,
@@ -920,7 +920,6 @@ const AssistantMessage: FC = () => {
         data-slot="aui_assistant-message-footer"
         className={cn('ms-2 flex items-center pe-2', ACTION_BAR_HEIGHT)}
       >
-        <BranchPicker />
         <AssistantActionBar />
       </div>
     </MessagePrimitive.Root>
@@ -928,6 +927,11 @@ const AssistantMessage: FC = () => {
 }
 
 const AssistantActionBar: FC = () => {
+  const messageId = useAuiState(s => s.message.id)
+  const isRunning = useAuiState(s => s.thread.isRunning)
+  const { fork } = useChatActions()
+  const [forking, setForking] = useState(false)
+
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
@@ -964,11 +968,20 @@ const AssistantActionBar: FC = () => {
           <ThumbsDownIcon />
         </ActionBarPrimitive.FeedbackNegative>
       </AuiIf>
-      <ActionBarPrimitive.Reload
-        render={<TooltipIconButton tooltip="重新生成" />}
+      <TooltipIconButton
+        tooltip="Fork"
+        disabled={forking || isRunning}
+        onClick={() => {
+          setForking(true)
+          void fork(messageId).finally(() => setForking(false))
+        }}
       >
-        <RefreshCwIcon />
-      </ActionBarPrimitive.Reload>
+        {forking ? (
+          <Loader2Icon className="size-3.5 animate-spin" />
+        ) : (
+          <GitForkIcon className="size-3.5" />
+        )}
+      </TooltipIconButton>
       <ActionBarMorePrimitive.Root>
         <ActionBarMorePrimitive.Trigger
           render={
@@ -1050,16 +1063,15 @@ const UserMessage: FC = () => {
           <UserActionBar />
         </div>
       </div>
-
-      <BranchPicker
-        data-slot="aui_user-branch-picker"
-        className="col-span-full col-start-1 -me-1 justify-end"
-      />
     </MessagePrimitive.Root>
   )
 }
 
 const UserActionBar: FC = () => {
+  const canEdit = useAuiState(s =>
+    isLatestMessageOfRole(s.thread.messages, s.message.index, 'user'),
+  )
+
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
@@ -1067,13 +1079,15 @@ const UserActionBar: FC = () => {
       className="aui-user-action-bar-root flex items-center gap-1"
     >
       <MessageTimestamp />
-      <ActionBarPrimitive.Edit
-        render={
-          <TooltipIconButton tooltip="编辑" className="aui-user-action-edit" />
-        }
-      >
-        <PencilIcon />
-      </ActionBarPrimitive.Edit>
+      {canEdit ? (
+        <ActionBarPrimitive.Edit
+          render={
+            <TooltipIconButton tooltip="编辑" className="aui-user-action-edit" />
+          }
+        >
+          <PencilIcon />
+        </ActionBarPrimitive.Edit>
+      ) : null}
       <ActionBarPrimitive.Copy render={<TooltipIconButton tooltip="复制" />}>
         <AuiIf condition={s => s.message.isCopied}>
           <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
@@ -1087,12 +1101,18 @@ const UserActionBar: FC = () => {
 }
 
 const EditComposer: FC = () => {
+  const messageId = useAuiState(s => s.message.id)
+  const { setReplaceFromMessageId } = useChatActions()
+
   return (
     <MessagePrimitive.Root
       data-slot="aui_edit-composer-wrapper"
       className="flex flex-col px-2"
     >
-      <ComposerPrimitive.Root className="aui-edit-composer-root border-foreground/10 focus-within:border-foreground/25 ms-auto flex w-full max-w-[85%] cursor-text flex-col rounded-(--composer-radius) border bg-(--composer-bg) transition-[border-color]">
+      <ComposerPrimitive.Root
+        className="aui-edit-composer-root border-foreground/10 focus-within:border-foreground/25 ms-auto flex w-full max-w-[85%] cursor-text flex-col rounded-(--composer-radius) border bg-(--composer-bg) transition-[border-color]"
+        onSubmit={() => setReplaceFromMessageId(messageId)}
+      >
         <ComposerPrimitive.Input
           className="aui-edit-composer-input text-foreground min-h-14 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-body outline-none"
           autoFocus
@@ -1111,35 +1131,5 @@ const EditComposer: FC = () => {
         </div>
       </ComposerPrimitive.Root>
     </MessagePrimitive.Root>
-  )
-}
-
-const BranchPicker: FC<BranchPickerPrimitive.Root.Props> = ({
-  className,
-  ...rest
-}) => {
-  return (
-    <BranchPickerPrimitive.Root
-      hideWhenSingleBranch
-      className={cn(
-        'aui-branch-picker-root text-muted-foreground -ms-2 me-2 inline-flex items-center text-caption',
-        className,
-      )}
-      {...rest}
-    >
-      <BranchPickerPrimitive.Previous
-        render={<TooltipIconButton tooltip="上一个" />}
-      >
-        <ChevronLeftIcon />
-      </BranchPickerPrimitive.Previous>
-      <span className="aui-branch-picker-state font-medium">
-        <BranchPickerPrimitive.Number /> / <BranchPickerPrimitive.Count />
-      </span>
-      <BranchPickerPrimitive.Next
-        render={<TooltipIconButton tooltip="下一个" />}
-      >
-        <ChevronRightIcon />
-      </BranchPickerPrimitive.Next>
-    </BranchPickerPrimitive.Root>
   )
 }
