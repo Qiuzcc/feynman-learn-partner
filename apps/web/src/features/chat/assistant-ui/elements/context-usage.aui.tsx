@@ -37,12 +37,14 @@ export type ContextUsageIndicatorProps = {
   resourceId: string
   threadId: string
   contextUsageLimit?: number
+  isRunning?: boolean
 }
 
 export function ContextUsageIndicator({
   resourceId,
   threadId,
   contextUsageLimit,
+  isRunning = false,
 }: ContextUsageIndicatorProps) {
   const { used, messageId } = useContextUsage()
   const [open, setOpen] = useState(false)
@@ -59,10 +61,14 @@ export function ContextUsageIndicator({
   const percent = usagePercent(used, limit)
   const tone = usageTone(percent)
   const disabled =
-    !messageId || used === 0 || status === 'compacting' || status === 'empty'
+    !messageId ||
+    used === 0 ||
+    status === 'compacting' ||
+    status === 'empty' ||
+    isRunning
 
   const compact = useCallback(async () => {
-    if (!messageId || used === 0 || status === 'compacting') return
+    if (!messageId || used === 0 || status === 'compacting' || isRunning) return
     setStatus('compacting')
     setCompactError(null)
 
@@ -75,7 +81,7 @@ export function ContextUsageIndicator({
         (cause instanceof Error ? cause.message : String(cause)).slice(0, 200),
       )
     }
-  }, [messageId, resourceId, status, threadId, used])
+  }, [isRunning, messageId, resourceId, status, threadId, used])
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>

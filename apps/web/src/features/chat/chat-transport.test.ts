@@ -163,6 +163,33 @@ describe('chat transport', () => {
     expect(onEditStart).toHaveBeenCalledTimes(1)
   })
 
+  it('consumes the edit target before a failed beforeSend can leave it stale', async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+    const getReplaceFromMessageId = vi.fn(() => 'old-message')
+    const transport = createChatTransport({
+      resourceId: 'resource-a',
+      threadId: 'thread-a',
+      fetchImpl,
+      beforeSend: async () => {
+        throw new Error('thread creation failed')
+      },
+      getReplaceFromMessageId,
+    })
+
+    await expect(
+      transport.sendMessages({
+        chatId: 'thread-a',
+        messages,
+        messageId: undefined,
+        trigger: 'submit-message',
+        abortSignal: new AbortController().signal,
+      }),
+    ).rejects.toThrow('thread creation failed')
+
+    expect(getReplaceFromMessageId).toHaveBeenCalledTimes(1)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
   it('passes the current thread and newest user message to the preview callback', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

@@ -1082,7 +1082,10 @@ const UserActionBar: FC = () => {
       {canEdit ? (
         <ActionBarPrimitive.Edit
           render={
-            <TooltipIconButton tooltip="编辑" className="aui-user-action-edit" />
+            <TooltipIconButton
+              tooltip="编辑"
+              className="aui-user-action-edit"
+            />
           }
         >
           <PencilIcon />
@@ -1102,7 +1105,9 @@ const UserActionBar: FC = () => {
 
 const EditComposer: FC = () => {
   const messageId = useAuiState(s => s.message.id)
-  const { setReplaceFromMessageId } = useChatActions()
+  const canSend = useAuiState(s => s.composer.canSend)
+  const { setReplaceFromMessageId, clearReplaceFromMessageId } =
+    useChatActions()
 
   return (
     <MessagePrimitive.Root
@@ -1111,7 +1116,9 @@ const EditComposer: FC = () => {
     >
       <ComposerPrimitive.Root
         className="aui-edit-composer-root border-foreground/10 focus-within:border-foreground/25 ms-auto flex w-full max-w-[85%] cursor-text flex-col rounded-(--composer-radius) border bg-(--composer-bg) transition-[border-color]"
-        onSubmit={() => setReplaceFromMessageId(messageId)}
+        onSubmit={() => {
+          if (canSend) setReplaceFromMessageId(messageId)
+        }}
       >
         <ComposerPrimitive.Input
           className="aui-edit-composer-input text-foreground min-h-14 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-body outline-none"
@@ -1119,7 +1126,14 @@ const EditComposer: FC = () => {
         />
         <div className="aui-edit-composer-footer mx-2.5 mb-2.5 flex items-center gap-1.5 self-end">
           <ComposerPrimitive.Cancel
-            render={<Button variant="ghost" size="sm" className="h-8 px-3" />}
+            render={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 px-3"
+                onClick={clearReplaceFromMessageId}
+              />
+            }
           >
             取消
           </ComposerPrimitive.Cancel>
@@ -1128,7 +1142,9 @@ const EditComposer: FC = () => {
               <Button
                 size="sm"
                 className="h-8 px-3"
-                onClick={() => setReplaceFromMessageId(messageId)}
+                onClick={() => {
+                  if (canSend) setReplaceFromMessageId(messageId)
+                }}
               />
             }
           >

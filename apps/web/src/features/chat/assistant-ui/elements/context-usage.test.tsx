@@ -21,12 +21,13 @@ vi.mock('@/features/chat/api', () => ({
   getContextUsage: mocks.getContextUsage,
 }))
 
-function renderIndicator(contextUsageLimit?: number) {
+function renderIndicator(contextUsageLimit?: number, isRunning = false) {
   return render(
     <ContextUsageIndicator
       resourceId="resource-a"
       threadId="thread-a"
       contextUsageLimit={contextUsageLimit}
+      isRunning={isRunning}
     />,
   )
 }
@@ -60,7 +61,9 @@ describe('ContextUsageIndicator', () => {
     renderIndicator(200_000)
     await openPanel()
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0')
-    expect(screen.getByRole('meter').getAttribute('aria-valuetext')).toContain('200K')
+    expect(screen.getByRole('meter').getAttribute('aria-valuetext')).toContain(
+      '200K',
+    )
     expect(screen.getByRole('button', { name: '整理上下文' })).toBeDisabled()
   })
 
@@ -86,6 +89,16 @@ describe('ContextUsageIndicator', () => {
       'data-tone',
       'warning',
     )
+  })
+
+  it('disables compaction while the assistant is running', async () => {
+    renderIndicator(6_000, true)
+    const user = await openPanel()
+
+    const button = screen.getByRole('button', { name: '整理上下文' })
+    expect(button).toBeDisabled()
+    await user.click(button)
+    expect(mocks.compactContext).not.toHaveBeenCalled()
   })
 
   it('disables compaction while running and keeps the official numbers', async () => {

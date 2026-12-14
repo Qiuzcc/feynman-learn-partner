@@ -1,4 +1,5 @@
 import { useMemo, type FC } from 'react'
+import { useAuiState } from '@assistant-ui/react'
 
 import type {
   ConversationModelConfig,
@@ -27,7 +28,10 @@ export type AssistantProps = {
   onModelConfigChange: (
     input: ConversationModelConfigInput,
   ) => Promise<{ ok: true } | { ok: false; message: string }>
-  modelOptions: { models: Parameters<typeof ModelSelector>[0]['models']; status: Parameters<typeof ModelSelector>[0]['status'] }
+  modelOptions: {
+    models: Parameters<typeof ModelSelector>[0]['models']
+    status: Parameters<typeof ModelSelector>[0]['status']
+  }
   modelBlockReason?: string
   initialPage: HistoryPage
   canStartRun: boolean
@@ -38,19 +42,23 @@ const ContextUsageSlot: FC<{
   threadId: string
   contextUsageLimit?: number
 }> = ({ resourceId, threadId, contextUsageLimit }) => {
+  const isRunning = useAuiState(state => state.thread.isRunning)
   return (
     <ContextUsageIndicator
       resourceId={resourceId}
       threadId={threadId}
       contextUsageLimit={contextUsageLimit}
+      isRunning={isRunning}
     />
   )
 }
 
-const ThreadWithContextUsage: FC<Omit<AssistantProps, 'initialPage' | 'canStartRun'> & {
-  canSend: boolean
-  sendDisabledReason?: string
-}> = ({
+const ThreadWithContextUsage: FC<
+  Omit<AssistantProps, 'initialPage' | 'canStartRun'> & {
+    canSend: boolean
+    sendDisabledReason?: string
+  }
+> = ({
   resourceId,
   threadId,
   contextUsageLimit,
@@ -85,7 +93,15 @@ const ThreadWithContextUsage: FC<Omit<AssistantProps, 'initialPage' | 'canStartR
       ),
       ...(hasKnowledgeDoc ? { ExchangeTail: KnowledgeDocExchangeSlot } : {}),
     }),
-    [resourceId, threadId, contextUsageLimit, modelConfig, onModelConfigChange, modelOptions, hasKnowledgeDoc],
+    [
+      resourceId,
+      threadId,
+      contextUsageLimit,
+      modelConfig,
+      onModelConfigChange,
+      modelOptions,
+      hasKnowledgeDoc,
+    ],
   )
 
   const onKnowledgeDocCommand = useMemo(

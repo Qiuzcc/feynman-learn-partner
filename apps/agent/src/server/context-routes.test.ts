@@ -10,6 +10,7 @@ import type {
   ContextOmStatus,
 } from './context-service'
 import { createContextRoutes } from './context-routes'
+import { acquireThreadMutation } from './thread-mutation-guard'
 
 const RESOURCE_ID = 'resource-a'
 const THREAD_ID = 'thread-a'
@@ -76,6 +77,11 @@ function createApp(memory: ContextMemory, settings?: SettingsService) {
 
 async function json(response: Response): Promise<unknown> {
   return response.json()
+}
+
+function expectThreadUnlocked() {
+  const release = acquireThreadMutation(THREAD_ID)
+  release()
 }
 
 describe('context routes', () => {
@@ -156,6 +162,30 @@ describe('context routes', () => {
     })
   })
 
+  it('returns 409 when a thread mutation is already running', async () => {
+    const engine: ContextOmEngine = {
+      getStatus: vi.fn(async () => status()),
+      observe: vi.fn(async () => ({ observed: true, reflected: false })),
+    }
+    const app = createApp(memoryWith(engine))
+    const release = acquireThreadMutation(THREAD_ID)
+    try {
+      const response = await app.request('/context/compact', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ resourceId: RESOURCE_ID, threadId: THREAD_ID }),
+      })
+
+      expect(response.status).toBe(409)
+      expect(await json(response)).toMatchObject({
+        code: 'THREAD_MUTATION_IN_PROGRESS',
+      })
+      expect(engine.observe).not.toHaveBeenCalled()
+    } finally {
+      release()
+    }
+  })
+
   it('surfaces a failing observation as a 500', async () => {
     const engine: ContextOmEngine = {
       getStatus: vi.fn(async () => status()),
@@ -173,5 +203,6 @@ describe('context routes', () => {
 
     expect(response.status).toBe(500)
     expect(await json(response)).toEqual({ error: 'Internal server error' })
+    expectThreadUnlocked()
   })
 })
