@@ -78,6 +78,7 @@ export function VirtualMessageList({
     const controller: MessageMinimapController = {
       jumpToMessageIndex: index =>
         virtualizer.scrollToIndex(index, { align: 'start' }),
+      getFirstVisibleMessageIndex: () => virtualizer.range?.startIndex ?? null,
     }
     navigationRef.current = controller
     return () => {

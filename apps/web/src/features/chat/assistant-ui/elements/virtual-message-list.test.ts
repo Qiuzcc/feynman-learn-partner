@@ -20,7 +20,7 @@ vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: () => ({
     getVirtualItems: () => [],
     getTotalSize: () => 0,
-    range: null,
+    range: { startIndex: 3, endIndex: 3 },
     scrollToIndex,
     measureElement: () => {},
   }),
@@ -75,6 +75,7 @@ describe('VirtualMessageList navigation', () => {
 
     navigationRef.current?.jumpToMessageIndex(7)
     expect(scrollToIndex).toHaveBeenCalledWith(7, { align: 'start' })
+    expect(navigationRef.current?.getFirstVisibleMessageIndex()).toBe(3)
 
     unmount()
     expect(navigationRef.current).toBeNull()

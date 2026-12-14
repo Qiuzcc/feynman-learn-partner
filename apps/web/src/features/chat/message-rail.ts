@@ -18,6 +18,7 @@ export type MessageRailBar = {
 
 export type MessageMinimapController = {
   jumpToMessageIndex: (index: number) => void
+  getFirstVisibleMessageIndex: () => number | null
 }
 
 export const MESSAGE_RAIL_GAP = 8

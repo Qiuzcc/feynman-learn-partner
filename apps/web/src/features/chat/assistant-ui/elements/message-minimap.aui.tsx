@@ -39,6 +39,7 @@ export type MessageMinimapPreviewProps = {
   modelSummary: string
   top: number
   right?: number
+  turnId?: string
   onClose: () => void
 }
 
@@ -74,7 +75,7 @@ export const MessageMinimapTrack: FC<MessageMinimapTrackProps> = ({
         data-selected={selectedId === bar.id ? 'true' : undefined}
         aria-pressed={selectedId === bar.id}
         aria-label={`跳到第 ${bar.turnIndex + 1} 轮${bar.turnCount > 1 ? `起的 ${bar.turnCount} 轮` : ''}`}
-        className="group absolute flex h-[3px] w-[7px] cursor-pointer border-0 bg-transparent p-0 transition-[width] duration-150 after:absolute after:-inset-x-2 after:-inset-y-1 after:content-[''] hover:w-[11px] focus-visible:w-[11px] data-[selected=true]:w-[11px]"
+        className="group absolute flex h-[3px] w-[7px] cursor-pointer border-0 bg-transparent p-0 transition-[width] duration-150 after:absolute after:-inset-x-2 after:-inset-y-1 after:content-[''] hover:w-[11px] focus-visible:w-[11px] data-[selected=true]:w-[11px] pointer-events-auto"
         style={{ top: index * MESSAGE_RAIL_GAP, right: 0 }}
         onClick={() => onSelect(bar.messageIndex)}
         onMouseEnter={() => onPreview(bar)}
@@ -94,6 +95,7 @@ export const MessageMinimapPreview: FC<MessageMinimapPreviewProps> = ({
   modelSummary,
   top,
   right = 62,
+  turnId,
   onClose,
 }) => {
   useEffect(() => {
@@ -107,6 +109,7 @@ export const MessageMinimapPreview: FC<MessageMinimapPreviewProps> = ({
   return (
     <div
       role="tooltip"
+      data-turn-id={turnId}
       className="absolute z-40 w-[306px] max-w-[calc(100%-76px)] rounded-[14px] border border-foreground/10 bg-popover p-[13px_14px_14px] text-popover-foreground shadow-[0_8px_24px_rgb(20_27_48/0.14),0_2px_6px_rgb(20_27_48/0.06)]"
       style={{ top, right }}
     >
@@ -144,6 +147,7 @@ const MessagePreviewContent: FC<{
       modelSummary={summarizeMessageParts(model?.parts ?? [], 240)}
       top={top}
       right={right}
+      turnId={turn.id}
       onClose={onClose}
     />
   )
@@ -226,7 +230,11 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
     const footer = viewport.querySelector<HTMLElement>(
       '[data-slot="aui_thread-viewport-footer"]',
     )
+    const virtualMessages = viewport.querySelector<HTMLElement>(
+      '[data-slot="aui_virtual-messages"]',
+    )
     if (footer) observer.observe(footer)
+    if (virtualMessages) observer.observe(virtualMessages)
 
     return () => {
       viewport.removeEventListener('scroll', scheduleMeasure)
@@ -263,6 +271,36 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
         )?.id ?? null)
 
   const closePreview = useCallback(() => setPreviewTurn(null), [])
+  const previewCurrentTurn = useCallback(() => {
+    let messageIndex =
+      navigationRef.current?.getFirstVisibleMessageIndex() ?? null
+    if (viewport) {
+      const viewportTop = viewport.getBoundingClientRect().top
+      const firstVisible = [
+        ...viewport.querySelectorAll<HTMLElement>('[data-index]'),
+      ].find(
+        element => element.getBoundingClientRect().bottom > viewportTop + 1,
+      )
+      if (firstVisible) messageIndex = Number(firstVisible.dataset.index)
+    }
+    if (messageIndex === null && viewport) {
+      messageIndex = Math.floor(
+        (viewport.scrollTop / Math.max(1, viewport.scrollHeight)) *
+          turns.length,
+      )
+    }
+    if (messageIndex === null) {
+      setPreviewTurn(turns.at(-1) ?? null)
+      return
+    }
+    for (let index = turns.length - 1; index >= 0; index -= 1) {
+      if (turns[index]!.messageIndex <= messageIndex) {
+        setPreviewTurn(turns[index]!)
+        return
+      }
+    }
+    setPreviewTurn(turns[0] ?? null)
+  }, [navigationRef, turns, viewport])
   const showPreview = useCallback(
     (bar: MessageRailBar) => setPreviewTurn(turns[bar.turnIndex] ?? null),
     [turns],
@@ -302,7 +340,7 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
           aria-label="消息缩略轨"
           className="absolute z-20 grid h-[34px] w-[34px] cursor-pointer place-items-center rounded-full border border-border bg-background text-muted-foreground shadow-sm"
           style={{ right: metrics.right, bottom: metrics.bottom + 12 }}
-          onClick={() => setPreviewTurn(turns.at(-1) ?? null)}
+          onClick={previewCurrentTurn}
         >
           <span aria-hidden className="flex flex-col gap-[3px]">
             <span className="block h-px w-3 bg-foreground/50" />
@@ -314,7 +352,7 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
         <div
           role="group"
           aria-label="消息缩略轨"
-          className="absolute top-0 z-20 flex w-[56px] justify-end py-2 pr-2 pl-[25px]"
+          className="pointer-events-none absolute top-0 z-20 flex w-[56px] justify-end py-2 pr-2 pl-[25px]"
           style={{ right: metrics.right, bottom: metrics.bottom }}
         >
           <div
