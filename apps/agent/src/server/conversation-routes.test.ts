@@ -167,6 +167,49 @@ async function json(response: Response): Promise<unknown> {
 }
 
 describe('conversation routes', () => {
+  it('updates the model config of an owned conversation', async () => {
+    const app = createApp(new FakeConversationMemory([makeThread()]))
+    const response = await app.request('/conversations/thread-a/model-config', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resourceId: RESOURCE_ID, modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000 }),
+    })
+    expect(response.status).toBe(200)
+    expect(await json(response)).toMatchObject({ conversation: { modelConfig: { modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000 } } })
+  })
+
+  it.each([
+    { resourceId: RESOURCE_ID, modelEntryId: '', contextUsageLimit: null },
+    { resourceId: RESOURCE_ID, modelEntryId: 'model-b' },
+    { resourceId: RESOURCE_ID, modelEntryId: 'model-b', reasoningLevel: 'invalid', contextUsageLimit: null },
+  ])('rejects an invalid model config body', async body => {
+    const app = createApp(new FakeConversationMemory([makeThread()]))
+    const response = await app.request('/conversations/thread-a/model-config', {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    })
+    expect(response.status).toBe(400)
+  })
+
+  it('returns 404 when updating a thread owned by another resource', async () => {
+    const app = createApp(new FakeConversationMemory([makeThread()]))
+    const response = await app.request('/conversations/thread-a/model-config', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resourceId: OTHER_RESOURCE_ID, modelEntryId: 'model-b', contextUsageLimit: null }),
+    })
+    expect(response.status).toBe(404)
+  })
+
+  it('creates a conversation with an initial model config', async () => {
+    const memory = new FakeConversationMemory()
+    const app = createApp(memory)
+    const response = await app.request('/conversations', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resourceId: RESOURCE_ID, modelConfig: { modelEntryId: 'model-b', contextUsageLimit: null } }),
+    })
+    expect(response.status).toBe(201)
+    expect([...memory.threads.values()][0]?.metadata).toMatchObject({ runtimeConfig: { modelEntryId: 'model-b', contextUsageLimit: null } })
+  })
+
   it('lists conversations for a resource', async () => {
     const app = createApp(
       new FakeConversationMemory([

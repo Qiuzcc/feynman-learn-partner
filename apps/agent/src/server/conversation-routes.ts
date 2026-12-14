@@ -16,7 +16,18 @@ const resourceIdSchema = z
   .trim()
   .min(1, 'resourceId is required')
   .max(128)
-const createBodySchema = z.object({ resourceId: resourceIdSchema })
+const modelConfigSchema = z.object({
+  modelEntryId: z.string().min(1),
+  reasoningLevel: z.enum(['off', 'standard', 'deep']).optional(),
+  contextUsageLimit: z.number().nullable(),
+})
+const createBodySchema = z.object({
+  resourceId: resourceIdSchema,
+  modelConfig: modelConfigSchema.optional(),
+})
+const updateModelConfigBodySchema = modelConfigSchema.extend({
+  resourceId: resourceIdSchema,
+})
 const renameBodySchema = z.object({
   resourceId: resourceIdSchema,
   title: z.string(),
@@ -105,7 +116,20 @@ export function createConversationRoutes(
       handler: handle(getMemory, getSettings, async (service, c) => {
         const body = parseWith(createBodySchema, await parseJson(c))
         return c.json(
-          { conversation: await service.create(body.resourceId) },
+          {
+            conversation: await service.create(
+              body.resourceId,
+              body.modelConfig
+                ? {
+                    modelEntryId: body.modelConfig.modelEntryId,
+                    ...(body.modelConfig.reasoningLevel
+                      ? { reasoningLevel: body.modelConfig.reasoningLevel }
+                      : {}),
+                    contextUsageLimit: body.modelConfig.contextUsageLimit,
+                  }
+                : undefined,
+            ),
+          },
           201,
         )
       }),
@@ -133,6 +157,28 @@ export function createConversationRoutes(
               : { before: new Date(query.before) }),
           }),
         )
+      }),
+    }),
+    registerApiRoute('/conversations/:threadId/model-config', {
+      method: 'PUT',
+      handler: handle(getMemory, getSettings, async (service, c) => {
+        const body = parseWith(
+          updateModelConfigBodySchema,
+          await parseJson(c),
+        )
+        return c.json({
+          conversation: await service.updateModelConfig(
+            body.resourceId,
+            pathThreadId(c),
+            {
+              modelEntryId: body.modelEntryId,
+              ...(body.reasoningLevel
+                ? { reasoningLevel: body.reasoningLevel }
+                : {}),
+              contextUsageLimit: body.contextUsageLimit,
+            },
+          ),
+        })
       }),
     }),
     registerApiRoute('/conversations/:threadId', {
