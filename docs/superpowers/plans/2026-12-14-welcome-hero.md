@@ -30,7 +30,7 @@
 
 ---
 
-### 任务 1：Hero 组件 + 命令名常量
+### Task 1：Hero 组件 + 命令名常量
 
 **文件：**
 - 修改：`apps/web/src/features/chat/assistant-ui/elements/slash-command.aui.tsx`（导出常量）
@@ -102,7 +102,7 @@ git commit -m "feat(chat): 新会话欢迎页展示费曼学习法 Hero 与命�
 - 一并提交输入框 placeholder 文案更新（用户改动）"
 ```
 
-### 任务 2：草稿态去标题栏 + 悬浮开关 + 拖拽条
+### Task 2：草稿态去标题栏 + 悬浮开关 + 拖拽条
 
 **文件：**
 - 修改：`apps/web/src/features/chat/chat-page.tsx:138-172`（对话列容器与 PageHeader 分支）
@@ -186,7 +186,7 @@ git add apps/web/src/features/chat/chat-page.tsx apps/web/src/features/chat/chat
 git commit -m "feat(chat): 新会话草稿态隐藏标题栏，保留悬浮左栏开关与窗口拖拽区"
 ```
 
-### 任务 3：全量回归与手动验证
+### Task 3：全量回归与手动验证
 
 **文件：** 无新增（如验证发现问题，修复落在对应文件并单独提交）。
 
