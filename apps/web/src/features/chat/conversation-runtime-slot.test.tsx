@@ -99,6 +99,7 @@ function contextValue(
     error: null,
     create: vi.fn(),
     ensureDraftThread: vi.fn(async () => 'thread-a'),
+    fork: vi.fn(async () => false),
     select: vi.fn(),
     rename: vi.fn(async () => true),
     remove: vi.fn(),

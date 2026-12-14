@@ -20,6 +20,7 @@ const apiMocks = vi.hoisted(() => ({
   getConversationMessages: vi.fn(),
   renameConversation: vi.fn(),
   deleteConversation: vi.fn(),
+  forkConversation: vi.fn(),
   getWelcomeSuggestions: vi.fn(),
   updateConversationModelConfig: vi.fn(),
 }))
@@ -187,6 +188,12 @@ function Probe() {
         onClick={() => void conversations.select('thread-a')}
       >
         select-a
+      </button>
+      <button
+        type="button"
+        onClick={() => void conversations.fork('thread-a', 'message-a')}
+      >
+        fork-a
       </button>
       <button type="button" onClick={() => navigate({ to: '/knowledge' })}>
         knowledge
@@ -368,6 +375,55 @@ describe('ConversationsProvider', () => {
       'thread-a',
       { limit: 50 },
     )
+  })
+
+  it('opens a forked conversation using the returned history', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    apiMocks.getConversationMessages.mockClear()
+    const forked = {
+      ...conversationA,
+      id: 'thread-c',
+      title: 'Conversation A（分支）',
+    }
+    apiMocks.forkConversation.mockResolvedValue({
+      conversation: forked,
+      messages: [message('fork-user', 'Forked question')],
+    })
+
+    await user.click(screen.getByRole('button', { name: 'fork-a' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-c'),
+    )
+    expect(screen.getByTestId('titles')).toHaveTextContent('Conversation A（分支）')
+    expect(apiMocks.forkConversation).toHaveBeenCalledWith(
+      expect.any(String),
+      'thread-a',
+      'message-a',
+    )
+    expect(apiMocks.getConversationMessages).not.toHaveBeenCalledWith(
+      expect.any(String),
+      'thread-c',
+      expect.anything(),
+    )
+  })
+
+  it('keeps the current conversation when forking fails', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    apiMocks.forkConversation.mockRejectedValue(new Error('Fork failed'))
+
+    await user.click(screen.getByRole('button', { name: 'fork-a' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('error')).toHaveTextContent('Fork failed'),
+    )
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
   })
 
   it('falls back to the first conversation when the stored id is gone', async () => {
