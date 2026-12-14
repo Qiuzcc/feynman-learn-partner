@@ -56,6 +56,7 @@ export function VirtualMessageList({
   )
   const count = ids.length
   const firstId = ids[0] ?? null
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual 返回值无法安全 memo（已知库限制），本组件已用 useMemo/refs 手动控制重渲染。
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollElement,

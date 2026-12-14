@@ -1,6 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
 import { CircleGauge } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
@@ -48,6 +48,13 @@ export function ContextUsageIndicator({
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<CompactStatus>('idle')
   const [compactError, setCompactError] = useState<string | null>(null)
+  // 新消息到达即重置整理状态：渲染期守卫式调整，避免 effect 内同步 setState 的级联渲染。
+  const [prevMessageId, setPrevMessageId] = useState(messageId)
+  if (prevMessageId !== messageId) {
+    setPrevMessageId(messageId)
+    setStatus('idle')
+    setCompactError(null)
+  }
   const limit = messageId
     ? (contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT)
     : 0
@@ -55,11 +62,6 @@ export function ContextUsageIndicator({
   const tone = usageTone(percent)
   const disabled =
     !messageId || used === 0 || status === 'compacting' || status === 'empty'
-
-  useEffect(() => {
-    setStatus('idle')
-    setCompactError(null)
-  }, [messageId])
 
   const compact = useCallback(async () => {
     if (!messageId || used === 0 || status === 'compacting') return

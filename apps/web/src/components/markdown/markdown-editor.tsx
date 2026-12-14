@@ -19,10 +19,12 @@ export function MarkdownEditor({
 }: MarkdownEditorProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const crepeRef = useRef<Crepe | null>(null)
-  const syncedReadOnlyRef = useRef(false)
+  const syncedReadOnlyRef = useRef(readOnly)
   const readyRef = useRef(false)
   const onChangeRef = useRef(onChange)
   const initialValueRef = useRef(defaultValue)
+  // 创建 effect 仅在挂载时执行：minimal 取初始值，后续变化不重建编辑器。
+  const initialMinimalRef = useRef(minimal)
 
   useEffect(() => {
     onChangeRef.current = onChange
@@ -35,7 +37,7 @@ export function MarkdownEditor({
     const crepe = new Crepe({
       root,
       defaultValue: initialValueRef.current,
-      ...(minimal
+      ...(initialMinimalRef.current
         ? {
             features: {
               [Crepe.Feature.Toolbar]: false,
@@ -52,7 +54,6 @@ export function MarkdownEditor({
         if (!disposed) onChangeRef.current(markdown)
       })
     })
-    syncedReadOnlyRef.current = readOnly
     void crepe
       .create()
       .then(() => {
