@@ -117,6 +117,37 @@ describe('persistent runtime view integration', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps suggestions mounted but hidden while the composer has text', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([])
+
+    await renderWithProbeRouter(
+      <ConversationsProvider>
+        <KnowledgeDocBridge>
+          <ChatRuntimeViewProvider>
+            <ChatRuntimeHost />
+            <Harness />
+          </ChatRuntimeViewProvider>
+        </KnowledgeDocBridge>
+      </ConversationsProvider>,
+      { initialEntries: ['/chat/new'] },
+    )
+
+    const suggestion = await screen.findByRole('button', {
+      name: /帮我规划今天的任务/,
+    })
+    expect(suggestion).toBeVisible()
+
+    await user.type(screen.getByRole('textbox', { name: '消息输入框' }), '你')
+
+    expect(
+      screen.queryByRole('button', { name: /帮我规划今天的任务/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /帮我规划今天的任务/, hidden: true }),
+    ).toBeInTheDocument()
+  })
+
   it('keeps rendered messages when the real chat view unmounts and remounts', async () => {
     const user = userEvent.setup()
     await renderWithProbeRouter(

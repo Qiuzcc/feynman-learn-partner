@@ -288,7 +288,7 @@ const ThreadRoot: FC<{
               canSend={canSend}
               sendDisabledReason={sendDisabledReason}
             />
-            <AuiIf condition={s => isNewChatView(s) && s.composer.isEmpty}>
+            <AuiIf condition={isNewChatView}>
               <ThreadSuggestions canSend={canSend} />
             </AuiIf>
           </ThreadPrimitive.ViewportFooter>
@@ -451,8 +451,16 @@ const ThreadWelcome: FC = () => {
 }
 
 const ThreadSuggestions: FC<{ canSend: boolean }> = ({ canSend }) => {
+  const isComposerEmpty = useAuiState(s => s.composer.isEmpty)
+
   return (
-    <div className="aui-thread-welcome-suggestions flex w-full flex-col">
+    <div
+      aria-hidden={!isComposerEmpty}
+      className={cn(
+        'aui-thread-welcome-suggestions flex w-full flex-col',
+        !isComposerEmpty && 'invisible pointer-events-none',
+      )}
+    >
       <ThreadPrimitive.Suggestions>
         {() => <ThreadSuggestionItem canSend={canSend} />}
       </ThreadPrimitive.Suggestions>
