@@ -9,6 +9,8 @@ type ChatTransportOptions = {
   fetchImpl?: typeof fetch
   beforeSend?: () => Promise<string>
   onUserMessage?: (threadId: string, message: UIMessage) => void
+  getReplaceFromMessageId?: () => string | null
+  onEditStart?: () => void
 }
 
 export function createChatTransport({
@@ -17,6 +19,8 @@ export function createChatTransport({
   fetchImpl,
   beforeSend,
   onUserMessage,
+  getReplaceFromMessageId,
+  onEditStart,
 }: ChatTransportOptions) {
   let activeThreadId = threadId
   return new AssistantChatTransport({
@@ -49,10 +53,13 @@ export function createChatTransport({
         onUserMessage?.(activeThreadId, newestMessage)
       }
 
+      const replaceFromMessageId = getReplaceFromMessageId?.()
+      if (replaceFromMessageId) onEditStart?.()
       return {
         body: {
           messages: [newestMessage],
           memory: { resource: resourceId, thread: activeThreadId },
+          ...(replaceFromMessageId ? { replaceFromMessageId } : {}),
         },
       }
     },
