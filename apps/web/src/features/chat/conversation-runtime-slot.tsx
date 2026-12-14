@@ -59,8 +59,8 @@ export function ConversationRuntimeSlot({
     item => item.id === resolvedThreadId,
   )
   const modelConfig = useMemo<ConversationModelConfig | null>(() => {
-    if (!isDraft) return conversation?.modelConfig ?? null
-    if (draftModelConfig) {
+    if (!isDraft && conversation?.modelConfig) return conversation.modelConfig
+    if (isDraft && draftModelConfig) {
       return {
         modelEntryId: draftModelConfig.modelEntryId,
         reasoningLevel: draftModelConfig.reasoningLevel ?? null,

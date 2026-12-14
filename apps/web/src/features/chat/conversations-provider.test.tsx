@@ -121,6 +121,9 @@ function Probe() {
       })}>
         update-model
       </button>
+      <button type="button" onClick={() => void conversations.updateModelConfig('thread-a', { modelEntryId: 'model-c', contextUsageLimit: 1_024_000 })}>
+        update-model-c
+      </button>
       <output data-testid="active-key">
         {conversations.activeRuntimeKey ?? ''}
       </output>
@@ -420,6 +423,24 @@ describe('ConversationsProvider', () => {
     await user.click(screen.getByRole('button', { name: 'update-model' }))
     await waitFor(() => expect(screen.getByTestId('model-config')).toHaveTextContent('model-b'))
     expect(apiMocks.updateConversationModelConfig).toHaveBeenCalledWith(expect.any(String), 'thread-a', { modelEntryId: 'model-b', contextUsageLimit: 400_000 })
+  })
+
+  it('keeps the newest model config when responses complete out of order', async () => {
+    const user = userEvent.setup()
+    let resolveFirst!: (value: ConversationDTO) => void
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    apiMocks.updateConversationModelConfig
+      .mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
+      .mockResolvedValueOnce({ ...conversationA, modelConfig: { modelEntryId: 'model-c', reasoningLevel: null, contextUsageLimit: 1_024_000 } })
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    await user.click(screen.getByRole('button', { name: 'update-model' }))
+    await user.click(screen.getByRole('button', { name: 'update-model-c' }))
+    expect(apiMocks.updateConversationModelConfig).toHaveBeenCalledTimes(1)
+    await act(async () => resolveFirst({ ...conversationA, modelConfig: { modelEntryId: 'model-b', reasoningLevel: null, contextUsageLimit: 400_000 } }))
+    await waitFor(() => expect(screen.getByTestId('model-config').textContent).toContain('model-c'))
+    expect(apiMocks.updateConversationModelConfig).toHaveBeenNthCalledWith(2, expect.any(String), 'thread-a', { modelEntryId: 'model-c', contextUsageLimit: 1_024_000 })
+    expect(screen.getByTestId('model-config').textContent).toContain('model-c')
   })
 
   it('keeps state and global error untouched when model config update fails', async () => {

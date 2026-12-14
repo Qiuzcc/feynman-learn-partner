@@ -169,6 +169,8 @@ export function ConversationsProvider({
   const pendingRef = useRef(false)
   const initialLoadRef = useRef<Promise<void> | null>(null)
   const titleRevisionRef = useRef(new Map<string, number>())
+  const modelConfigRevisionRef = useRef(new Map<string, number>())
+  const modelConfigQueueRef = useRef(new Map<string, Promise<unknown>>())
   const draftCreationRef = useRef(new Map<string, Promise<string>>())
   const draftSequenceRef = useRef(0)
 
@@ -622,14 +624,29 @@ export function ConversationsProvider({
       input: ConversationModelConfigInput,
     ): Promise<{ ok: true } | { ok: false; message: string }> => {
       if (!resourceId) return { ok: false, message: 'Resource is not ready' }
+      const revision = (modelConfigRevisionRef.current.get(threadId) ?? 0) + 1
+      modelConfigRevisionRef.current.set(threadId, revision)
+      const previous = modelConfigQueueRef.current.get(threadId) ?? Promise.resolve()
+      const operation: Promise<{ ok: true } | { ok: false; message: string }> = previous.catch(() => undefined).then(async () => {
+        try {
+          const updated = await updateConversationModelConfig(resourceId, threadId, input)
+          if (modelConfigRevisionRef.current.get(threadId) === revision) {
+            setConversations(current =>
+              current.map(item => item.id === threadId ? updated : item),
+            )
+          }
+          return { ok: true }
+        } catch (cause) {
+          return { ok: false, message: errorMessage(cause) }
+        }
+      })
+      modelConfigQueueRef.current.set(threadId, operation)
       try {
-        const updated = await updateConversationModelConfig(resourceId, threadId, input)
-        setConversations(current =>
-          current.map(item => item.id === threadId ? updated : item),
-        )
-        return { ok: true }
-      } catch (cause) {
-        return { ok: false, message: errorMessage(cause) }
+        return await operation
+      } finally {
+        if (modelConfigQueueRef.current.get(threadId) === operation) {
+          modelConfigQueueRef.current.delete(threadId)
+        }
       }
     },
     [resourceId],

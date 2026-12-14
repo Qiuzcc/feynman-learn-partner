@@ -10,6 +10,7 @@ import type {
   ReasoningLevel,
 } from '@mastra-demo/contracts'
 
+import { invalidateModelOptions } from '@/features/settings/use-model-options'
 import {
   defaultContextLimit,
   defaultReasoningLevel,
@@ -84,7 +85,7 @@ export function ModelSelector({
     : null
   const modelName = selected?.displayName ?? selected?.modelId
   const triggerName = modelName ?? (
-    status === 'loading' ? '加载中…' : models.length === 0 ? '未配置模型' : '选择模型'
+    status === 'loading' ? '加载中…' : status === 'error' ? '模型加载失败' : models.length === 0 ? '未配置模型' : '选择模型'
   )
   const filtered = models.filter(model => {
     const keyword = query.trim().toLowerCase()
@@ -188,6 +189,18 @@ export function ModelSelector({
                   onClick={() => navigate({ to: '/settings/models' })}
                 >
                   前往模型管理
+                </button>
+              </div>
+            ) : status === 'error' ? (
+              <div className="p-1">
+                <p role="alert" className="text-meta font-medium">模型加载失败</p>
+                <p className="text-caption text-muted-foreground mt-1">请检查网络后重试。</p>
+                <button
+                  type="button"
+                  className="border-border hover:bg-muted mt-3 h-8 rounded-lg border px-3 text-meta"
+                  onClick={() => invalidateModelOptions()}
+                >
+                  重试
                 </button>
               </div>
             ) : (

@@ -3,10 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ModelEntry } from '@mastra-demo/contracts'
+import { invalidateModelOptions } from '@/features/settings/use-model-options'
 import { ModelSelector } from './model-selector.aui'
 
 const navigate = vi.hoisted(() => vi.fn())
+const invalidate = vi.hoisted(() => vi.fn())
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
+vi.mock('@/features/settings/use-model-options', () => ({ invalidateModelOptions: invalidate }))
 
 const gpt: ModelEntry = {
   id: 'gpt', connectionId: 'c', providerId: 'openai', providerName: 'OpenAI',
@@ -33,7 +36,10 @@ function props(overrides: Partial<Parameters<typeof ModelSelector>[0]> = {}) {
   }
 }
 
-beforeEach(() => navigate.mockReset())
+beforeEach(() => {
+  navigate.mockReset()
+  invalidate.mockReset()
+})
 
 describe('ModelSelector', () => {
   it('opens the current model settings', async () => {
@@ -131,6 +137,15 @@ describe('ModelSelector', () => {
     resolveFirst({ ok: false, message: 'late failure' })
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     expect(within(screen.getByRole('dialog')).getByRole('radio', { name: /自定义/i })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('shows a retry action when model options fail to load', async () => {
+    const user = userEvent.setup()
+    render(<ModelSelector {...props({ status: 'error' })} />)
+    await user.click(screen.getByRole('button'))
+    expect(screen.queryByRole('button', { name: '前往模型管理' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '重试' }))
+    expect(invalidateModelOptions).toHaveBeenCalled()
   })
 
   it('shows a loading state without model rows', async () => {

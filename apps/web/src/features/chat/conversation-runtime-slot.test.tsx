@@ -267,6 +267,27 @@ describe('ConversationRuntimeSlot', () => {
     target.remove()
   })
 
+  it('falls back to global defaults for display on a legacy conversation', async () => {
+    const target = document.createElement('div')
+    target.id = 'chat-runtime-view'
+    document.body.append(target)
+    const value = contextValue({
+      loadedThreadId: 'thread-a',
+      conversations: [{
+        id: 'thread-a', resourceId: 'resource-a', title: 'Legacy', titleKind: 'generated',
+        contextUsageLimit: 128_000, modelConfig: null,
+        createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+      }],
+    })
+    renderSlot(value, [], 'thread-a')
+    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({
+      modelConfig: { modelEntryId: 'default-model', reasoningLevel: 'standard', contextUsageLimit: 200_000 },
+    }))
+    expect(value.updateModelConfig).not.toHaveBeenCalled()
+    target.remove()
+  })
+
   it('attaches its runtime on mount', () => {
     const value = contextValue()
     renderSlot(value)

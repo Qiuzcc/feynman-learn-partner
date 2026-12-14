@@ -47,10 +47,12 @@ describe('useModelOptions', () => {
     await waitFor(() => expect(view.result.current.status).toBe('ready'))
   })
 
-  it('exposes a failure state without caching it', async () => {
+  it('can retry after a failure without caching the error', async () => {
     vi.mocked(getSettings).mockRejectedValueOnce(new Error('offline'))
     const view = renderHook(() => useModelOptions())
     await waitFor(() => expect(view.result.current.status).toBe('error'))
-    expect(view.result.current.models).toEqual([])
+    invalidateModelOptions()
+    await waitFor(() => expect(view.result.current.status).toBe('ready'))
+    expect(getSettings).toHaveBeenCalledTimes(2)
   })
 })
