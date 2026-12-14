@@ -55,6 +55,15 @@ describe('ContextUsageIndicator', () => {
     expect(mocks.getContextUsage).not.toHaveBeenCalled()
   })
 
+  it('shows the real threshold before the first reply', async () => {
+    mocks.useContextUsage.mockReturnValue({ used: 0, messageId: '' })
+    renderIndicator(200_000)
+    await openPanel()
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0')
+    expect(screen.getByRole('meter').getAttribute('aria-valuetext')).toContain('200K')
+    expect(screen.getByRole('button', { name: '整理上下文' })).toBeDisabled()
+  })
+
   it('renders a zero state for a new conversation and disables compaction', async () => {
     mocks.useContextUsage.mockReturnValue({ used: 0, messageId: '' })
     renderIndicator(128_000)

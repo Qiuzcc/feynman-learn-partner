@@ -55,9 +55,7 @@ export function ContextUsageIndicator({
     setStatus('idle')
     setCompactError(null)
   }
-  const limit = messageId
-    ? (contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT)
-    : 0
+  const limit = contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT
   const percent = usagePercent(used, limit)
   const tone = usageTone(percent)
   const disabled =
