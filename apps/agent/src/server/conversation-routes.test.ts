@@ -14,6 +14,16 @@ import { createConversationRoutes } from './conversation-routes'
 const RESOURCE_ID = 'resource-a'
 const OTHER_RESOURCE_ID = 'resource-b'
 const SETTINGS: ConversationSettingsProvider = {
+  buildRuntimeConfig: async input => ({
+    modelEntryId: input.modelEntryId,
+    connectionId: 'connection-a',
+    providerId: 'openai',
+    providerName: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    modelId: 'gpt-4o-mini',
+    ...(input.reasoningLevel ? { reasoningLevel: input.reasoningLevel } : {}),
+    contextUsageLimit: input.contextUsageLimit,
+  }),
   getConversationRuntimeConfig: async () => ({
     modelEntryId: 'model-a',
     connectionId: 'connection-a',
@@ -211,6 +221,7 @@ describe('conversation routes', () => {
   it('returns 409 without creating a thread when no default model is configured', async () => {
     const memory = new FakeConversationMemory()
     const app = createApp(memory, {
+      buildRuntimeConfig: SETTINGS.buildRuntimeConfig,
       getConversationRuntimeConfig: async () => {
         throw new ConversationConfigurationError()
       },

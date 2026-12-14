@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { MastraDBMessage } from '@mastra/core/agent'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
@@ -27,6 +27,16 @@ const RUNTIME_CONFIG: ConversationRuntimeConfig = {
 }
 const SETTINGS = {
   getConversationRuntimeConfig: async () => RUNTIME_CONFIG,
+  buildRuntimeConfig: vi.fn(async (input: {
+    modelEntryId: string
+    reasoningLevel?: 'off' | 'standard' | 'deep'
+    contextUsageLimit: number | null
+  }): Promise<ConversationRuntimeConfig> => ({
+    ...RUNTIME_CONFIG,
+    modelEntryId: input.modelEntryId,
+    ...(input.reasoningLevel ? { reasoningLevel: input.reasoningLevel } : {}),
+    contextUsageLimit: input.contextUsageLimit,
+  })),
 }
 
 function thread(overrides: Partial<StorageThreadType> = {}): StorageThreadType {
@@ -165,6 +175,52 @@ class FakeConversationMemory implements ConversationMemory {
 }
 
 describe('ConversationService', () => {
+  it('writes model config while preserving other metadata', async () => {
+    const memory = seeded()
+    const service = new ConversationService(memory, SETTINGS)
+    const updated = await service.updateModelConfig(RESOURCE_ID, 'thread-a', {
+      modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000,
+    })
+    expect(memory.threads.get('thread-a')?.metadata).toMatchObject({
+      titleSource: 'auto', preserved: true,
+      runtimeConfig: { modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000 },
+    })
+    expect(updated.modelConfig).toEqual({ modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000 })
+  })
+
+  it('rejects model config updates for another resource', async () => {
+    const service = new ConversationService(seeded(), SETTINGS)
+    await expect(service.updateModelConfig(OTHER_RESOURCE_ID, 'thread-a', {
+      modelEntryId: 'model-b', contextUsageLimit: null,
+    })).rejects.toBeInstanceOf(ConversationNotFoundError)
+  })
+
+  it('translates model config construction failures to validation errors', async () => {
+    const service = new ConversationService(seeded(), {
+      ...SETTINGS,
+      buildRuntimeConfig: async () => { throw new Error('Model not found') },
+    })
+    await expect(service.updateModelConfig(RESOURCE_ID, 'thread-a', {
+      modelEntryId: 'missing', contextUsageLimit: null,
+    })).rejects.toMatchObject({ status: 400, message: 'Model not found' })
+  })
+
+  it('uses an explicit model config at creation and defaults otherwise', async () => {
+    const memory = new FakeConversationMemory()
+    const service = new ConversationService(memory, SETTINGS)
+    await service.create(RESOURCE_ID, { modelEntryId: 'model-b', contextUsageLimit: null })
+    expect(SETTINGS.buildRuntimeConfig).toHaveBeenCalledWith({ modelEntryId: 'model-b', contextUsageLimit: null })
+    await service.create(RESOURCE_ID)
+    expect(memory.threads.size).toBe(2)
+  })
+
+  it('returns null model config for a legacy thread', async () => {
+    const service = new ConversationService(new FakeConversationMemory([
+      thread({ metadata: { titleSource: 'auto' } }),
+    ]), SETTINGS)
+    expect((await service.get(RESOURCE_ID, 'thread-a')).modelConfig).toBeNull()
+  })
+
   it('creates a server-generated conversation with an automatic title source and runtime snapshot', async () => {
     const memory = new FakeConversationMemory()
     const service = new ConversationService(memory, SETTINGS)
@@ -265,6 +321,7 @@ describe('ConversationService', () => {
       contextUsageLimit: null,
     }
     const service = new ConversationService(memory, {
+      ...SETTINGS,
       getConversationRuntimeConfig: async () => runtimeConfig,
     })
 
@@ -286,6 +343,7 @@ describe('ConversationService', () => {
   it('rejects creation without a default model before writing a thread', async () => {
     const memory = new FakeConversationMemory()
     const service = new ConversationService(memory, {
+      ...SETTINGS,
       getConversationRuntimeConfig: async () => {
         throw new ConversationConfigurationError()
       },
