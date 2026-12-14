@@ -106,6 +106,13 @@ function toDTO(thread: StorageThreadType): ConversationDTO {
     titleKind,
     contextUsageLimit:
       runtimeConfig?.contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT,
+    modelConfig: runtimeConfig
+      ? {
+          modelEntryId: runtimeConfig.modelEntryId,
+          reasoningLevel: runtimeConfig.reasoningLevel ?? null,
+          contextUsageLimit: runtimeConfig.contextUsageLimit,
+        }
+      : null,
     createdAt: new Date(thread.createdAt).toISOString(),
     updatedAt: new Date(thread.updatedAt).toISOString(),
   }

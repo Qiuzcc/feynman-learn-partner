@@ -1,4 +1,5 @@
 import type {
+  ConversationModelConfigInput,
   CreateModelsInput,
   ModelTestResult,
   ReasoningLevel,
@@ -277,6 +278,12 @@ export class SettingsService {
     return this.toResponse(
       await this.repository.saveConversationDefaults(input),
     )
+  }
+
+  buildRuntimeConfig(
+    input: ConversationModelConfigInput,
+  ): Promise<ConversationRuntimeConfig> {
+    return this.repository.buildRuntimeConfig(input)
   }
 
   async getConversationRuntimeConfig(): Promise<ConversationRuntimeConfig> {

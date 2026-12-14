@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>输入框模型选择器 · HTML 原型</title>
+<style>
+:root{--page:#eef0f5;--bg:#fff;--side:#f6f7fb;--fg:#20222b;--muted:#6b7080;--line:#e5e7ed;--soft:#eef0f6;--hover:#e9ecf5;--blue:#3157d5;--blue-soft:#e8edff;--pop:#fff;--shadow:0 18px 50px #1c233a24,0 2px 8px #1c233a12}
+body.dark{--page:#111318;--bg:#191b21;--side:#1d2028;--fg:#f1f2f6;--muted:#a0a5b2;--line:#30343e;--soft:#252932;--hover:#292e3a;--blue:#9aaeff;--blue-soft:#293252;--pop:#242730;--shadow:0 18px 50px #00000066,0 2px 8px #00000040}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 24px 64px;background:var(--page);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+button:focus-visible,.search:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.page{max-width:1380px;margin:auto}
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+h1{margin:0;font-size:20px;font-weight:650}
+.tag{padding:3px 9px;border-radius:99px;background:var(--blue);color:#fff;font-size:12px;font-weight:600}
+body.dark .tag{color:#171a2c}
+.intro{margin:0 0 20px;color:var(--muted);font-size:14px;line-height:1.7}
+.intro b{color:var(--fg)}
+.controls{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:18px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.control{display:flex;align-items:center;gap:8px}
+.label{color:var(--muted);font-size:12px;white-space:nowrap}
+.seg{display:flex;overflow:hidden;border:1px solid var(--line);border-radius:8px}
+.seg button{padding:5px 11px;border:0;border-right:1px solid var(--line);background:var(--bg);color:var(--muted);font-size:12px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:var(--hover)}
+.seg button[aria-pressed=true]{background:var(--blue-soft);color:var(--blue);font-weight:650}
+.status{margin-left:auto;color:var(--muted);font-size:12px}
+.status b{color:var(--fg);font-weight:600}
+
+.app{display:flex;width:1180px;max-width:100%;height:720px;margin:auto;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--bg);box-shadow:var(--shadow);transition:width .2s}
+.app[data-width=narrow]{width:860px}
+.app[data-width=wide]{width:1360px}
+.sidebar{display:flex;flex:0 0 248px;flex-direction:column;background:var(--side);border-right:1px solid var(--line)}
+.drag{height:22px;flex:none}
+.brand{display:flex;align-items:center;gap:10px;padding:0 16px 14px}
+.mark{display:grid;width:30px;height:30px;place-items:center;border-radius:9px;background:var(--blue-soft);color:var(--blue);font-weight:700}
+.brand-name{font-size:18px;font-weight:600}
+.nav{display:flex;flex-direction:column;gap:2px;padding:0 8px 14px}
+.nav button{padding:7px 9px;border:0;border-radius:8px;background:transparent;font-size:16px;text-align:left;cursor:pointer}
+.nav button:hover{background:var(--hover)}
+.list-title{padding:14px 16px 6px;color:var(--muted);font-size:12px}
+.conversations{flex:1;overflow:auto;padding:0 8px 12px}
+.group{padding:7px 8px;color:var(--muted);font-size:12px}
+.conv{display:flex;align-items:center;gap:7px;width:100%;padding:7px 9px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:16px;text-align:left;cursor:pointer}
+.conv:hover{background:var(--hover)}
+.conv.active{background:var(--blue-soft);color:var(--fg);font-weight:500}
+.dot{width:6px;height:6px;flex:none;border-radius:50%;background:#a2a7b3}
+.conv.active .dot{background:var(--blue)}
+.conv span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-bottom{display:flex;align-items:center;justify-content:flex-end;padding:9px 12px;border-top:1px solid var(--line)}
+.icon{display:grid;width:30px;height:30px;flex:none;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:16px;cursor:pointer}
+.icon:hover{background:var(--hover);color:var(--fg)}
+
+.chat{position:relative;display:flex;flex:1;flex-direction:column;min-width:0}
+.header{display:flex;align-items:center;gap:8px;height:60px;flex:none;padding:0 8px;border-bottom:1px solid var(--line)}
+.header-copy{display:flex;flex:1;flex-direction:column;align-items:center;gap:2px;min-width:0;line-height:1.25}
+.header-title{max-width:100%;overflow:hidden;font-size:18px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.header-sub{color:var(--muted);font-size:12px}
+.viewport{flex:1;min-height:0;overflow-y:scroll;scrollbar-width:none}
+.viewport::-webkit-scrollbar{display:none}
+.thread{display:flex;flex-direction:column;width:100%;max-width:900px;min-height:100%;margin:auto;padding:18px 18px 0}
+.messages{display:flex;flex-direction:column;gap:26px;padding-bottom:30px}
+.user{display:grid;grid-template-columns:minmax(48px,1fr) auto;padding:0 8px}
+.bubble{max-width:620px;padding:9px 15px;border-radius:16px;background:var(--soft);font-size:16px;line-height:1.55}
+.assistant{padding:12px 8px 0;font-size:16px;line-height:1.75}
+.assistant p{margin:0 0 10px}
+.assistant p:last-child{margin:0}
+.footer{position:sticky;bottom:0;margin-top:auto;padding:0 0 22px;background:linear-gradient(transparent,var(--bg) 20px)}
+
+.composer{position:relative;padding:10px 12px 9px;border:1px solid color-mix(in srgb,var(--fg) 12%,transparent);border-radius:18px;background:color-mix(in oklab,var(--soft) 48%,transparent);transition:border-color .15s,box-shadow .15s}
+.composer:focus-within{border-color:color-mix(in srgb,var(--blue) 45%,transparent);box-shadow:0 0 0 3px #3157d514}
+.input{min-height:42px;padding:3px 7px;color:var(--muted);font-size:16px;line-height:24px;opacity:.75}
+.composer-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tools,.right{display:flex;align-items:center;gap:6px}
+.send{width:30px;height:30px;border:0;border-radius:50%;background:var(--blue);color:#fff;font-size:15px;cursor:pointer}
+.send[aria-disabled=true]{opacity:.38;cursor:not-allowed}
+body.dark .send{color:#171a2c}
+.send-reason{margin:4px 2px 0;padding:0 4px;color:var(--muted);font-size:12px}
+.send-reason[hidden]{display:none}
+
+.model-slot{position:relative}
+.ms-trigger{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 8px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:14px;white-space:nowrap;cursor:pointer;transition:background .12s,color .12s}
+.ms-trigger:hover{background:var(--hover);color:var(--fg)}
+.ms-trigger[aria-expanded=true]{background:var(--blue-soft);color:var(--blue)}
+.ms-sum{opacity:.8}
+.ms-trigger .chev{width:12px;height:12px;flex:none;opacity:.7}
+
+.ms-panel{position:absolute;left:0;bottom:calc(100% + 10px);z-index:30;width:320px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--pop);box-shadow:var(--shadow);transform-origin:left bottom;animation:pop .14s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.sec+.sec{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.sec-title{margin-bottom:7px;color:var(--muted);font-size:12px}
+.row{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:9px;background:transparent;font-size:14px;text-align:left;cursor:pointer}
+.row:hover{background:var(--hover)}
+.row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row[aria-selected=true] .row-name,.static-model .row-name{font-weight:600}
+.row-meta{flex:none;color:var(--muted);font-size:12px}
+.check{width:14px;height:14px;flex:none;color:var(--blue);opacity:0}
+.row[aria-selected=true] .check,.static-model .check{opacity:1}
+.static-model{display:flex;align-items:center;gap:8px;padding:7px 8px;font-size:14px}
+.search{display:block;width:100%;height:30px;margin-bottom:6px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;font-size:14px;outline:none}
+.search::placeholder{color:var(--muted);opacity:.7}
+.search:focus{border-color:color-mix(in srgb,var(--blue) 45%,transparent)}
+.list.scroll{max-height:196px;overflow-y:auto;scrollbar-width:thin}
+.list-empty{padding:14px 8px;color:var(--muted);font-size:13px;text-align:center}
+.seg3{display:flex;padding:2px;border-radius:9px;background:var(--soft)}
+.seg3 button{flex:1;height:28px;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:14px;cursor:pointer}
+.seg3 button:hover{color:var(--fg)}
+.seg3 button[aria-pressed=true]{background:var(--pop);color:var(--fg);font-weight:600;box-shadow:0 1px 2px #1c233a1f}
+.seg3 button:disabled{opacity:.38;cursor:not-allowed}
+.foot{margin-top:10px;color:var(--muted);font-size:12px;line-height:1.6}
+.foot span+span{display:block;margin-top:2px}
+.empty{padding:2px 4px}
+.empty-title{font-size:14px;font-weight:600}
+.empty-sub{margin-top:4px;color:var(--muted);font-size:13px;line-height:1.7}
+.empty-act{height:30px;margin-top:10px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:transparent;font-size:14px;cursor:pointer}
+.empty-act:hover{background:var(--hover)}
+
+.ms-panel.b{display:flex;width:472px;max-height:360px;padding:0;overflow:hidden}
+.ms-panel.b.single{width:300px}
+.ms-panel.b.single .b-list{display:none}
+.b-list{display:flex;flex:0 0 190px;flex-direction:column;min-height:0;padding:8px;border-right:1px solid var(--line);background:color-mix(in oklab,var(--soft) 45%,transparent)}
+.b-list .search{flex:none}
+.b-items{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
+.b-list .row[aria-selected=true]{background:var(--blue-soft)}
+.b-list .row[aria-selected=true] .row-name{color:var(--blue)}
+.row.col{display:block;padding:7px 9px}
+.row.col .row-name{display:block}
+.row-sub{margin-top:1px;color:var(--muted);font-size:12px}
+.b-detail{flex:1;min-width:0;padding:14px 14px 12px;overflow-y:auto}
+.d-name{font-size:16px;font-weight:600}
+.d-sub{margin-top:2px;color:var(--muted);font-size:12px}
+.field{margin-top:12px}
+.usage{margin-top:12px}
+.usage-top{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.bar{height:4px;margin-top:6px;border-radius:99px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--blue)}
+
+.strip{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px;padding:9px 38px 9px 12px;border:1px solid var(--line);border-radius:14px;background:var(--pop);animation:pop .14s ease-out}
+.strip .group{display:flex;align-items:center;gap:7px;min-width:0}
+.strip .empty-act{margin-top:0}
+.glabel{color:var(--muted);font-size:12px;white-space:nowrap}
+.chips{position:relative;display:flex;flex:1 1 auto;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips.fade{padding-right:32px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
+.chip{height:28px;flex:none;padding:0 10px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--muted);font-size:14px;white-space:nowrap;cursor:pointer}
+.chip:hover{background:var(--hover);color:var(--fg)}
+.chip[aria-pressed=true]{border-color:color-mix(in srgb,var(--blue) 45%,transparent);background:var(--blue-soft);color:var(--blue);font-weight:600}
+.strip .seg3 button{height:26px;padding:0 10px;flex:none}
+.strip-close{position:absolute;top:8px;right:8px;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer}
+.strip-close:hover{background:var(--hover);color:var(--fg)}
+
+.ms-panel.d{width:300px}
+.ms-panel.d .row{padding:6px 8px}
+.slider{padding:4px 12px 0}
+.slider input{display:block;width:100%;height:16px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
+.slider input::-webkit-slider-runnable-track{height:4px;border-radius:99px;background:var(--soft)}
+.slider input::-moz-range-track{height:4px;border-radius:99px;background:var(--soft)}
+.slider input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border:2px solid var(--blue);border-radius:50%;background:var(--pop);box-shadow:0 1px 2px #1c233a26}
+.slider input::-moz-range-thumb{width:12px;height:12px;border:2px solid var(--blue);border-radius:50%;background:var(--pop)}
+.ticks{position:relative;height:22px;margin-top:3px}
+.tick{position:absolute;top:0;padding:2px 4px;border:0;background:transparent;color:var(--muted);font-size:12px;white-space:nowrap;cursor:pointer;transform:translateX(-50%)}
+.tick.on{color:var(--blue);font-weight:600}
+
+.notes-title{margin:26px auto 0;max-width:1380px;font-size:14px}
+.notes{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:10px auto 0}
+.notes.three{grid-template-columns:repeat(3,1fr)}
+.note{padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.note.pick{border-color:color-mix(in srgb,var(--blue) 45%,transparent)}
+.note h2{margin:0 0 7px;font-size:14px}
+.note h2 span{margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--blue-soft);color:var(--blue);font-size:12px;font-weight:600}
+.note p{margin:0 0 6px;color:var(--muted);font-size:13px;line-height:1.75}
+.note p:last-child{margin:0}
+.note b{color:var(--fg);font-weight:600}
+@media(max-width:1180px){.notes,.notes.three{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:820px){body{padding:18px 12px 40px}.app{height:700px}.sidebar{flex-basis:200px}.notes,.notes.three{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="toolbar"><h1>输入框模型选择器</h1><span class="tag">多方案原型</span></div>
+  <p class="intro">左下角展示模型名称，点击后弹出小面板设置<b>当前会话</b>的模型、思考强度、上下文窗口。四套方案共用同一份状态，可随时切换对比；「模型数量」用于演示<b>无模型、只有 1 个、模型很多</b>三种极端情况。</p>
+  <div class="controls">
+    <div class="control"><span class="label">方案</span><div class="seg" data-control="scheme"><button data-act="scheme" data-value="a" aria-pressed="true">A 单列浮层</button><button data-act="scheme" data-value="b" aria-pressed="false">B 主从双栏</button><button data-act="scheme" data-value="c" aria-pressed="false">C 内联展开</button><button data-act="scheme" data-value="d" aria-pressed="false">D 摘要＋滑块</button></div></div>
+    <div class="control"><span class="label">模型数量</span><div class="seg" data-control="count"><button data-act="count" data-value="none" aria-pressed="false">无模型</button><button data-act="count" data-value="one" aria-pressed="false">1 个</button><button data-act="count" data-value="few" aria-pressed="true">4 个</button><button data-act="count" data-value="many" aria-pressed="false">24 个</button></div></div>
+    <div class="control"><span class="label">主题</span><div class="seg" data-control="theme"><button data-act="theme" data-value="light" aria-pressed="true">明亮</button><button data-act="theme" data-value="dark" aria-pressed="false">暗色</button></div></div>
+    <div class="control"><span class="label">窗口</span><div class="seg" data-control="width"><button data-act="width" data-value="narrow" aria-pressed="false">860</button><button data-act="width" data-value="normal" aria-pressed="true">1180</button><button data-act="width" data-value="wide" aria-pressed="false">1360</button></div></div>
+    <span class="status" id="status"></span>
+  </div>
+  <div class="app" id="app" data-width="normal">
+    <aside class="sidebar">
+      <div class="drag"></div>
+      <div class="brand"><span class="mark">F</span><span class="brand-name">费曼学习搭档</span></div>
+      <nav class="nav"><button>＋ 新建会话</button><button>▤ 知识库</button></nav>
+      <div class="list-title">会话记录</div>
+      <div class="conversations">
+        <div class="group">今天</div>
+        <button class="conv active"><span class="dot"></span><span>傅里叶变换的直觉理解</span></button>
+        <button class="conv"><span class="dot"></span><span>React 渲染与并发调度</span></button>
+        <button class="conv"><span class="dot"></span><span>用费曼法拆解 CAP 定理</span></button>
+        <div class="group">昨天</div>
+        <button class="conv"><span class="dot"></span><span>梯度下降为什么要学习率</span></button>
+        <button class="conv"><span class="dot"></span><span>HTTP 缓存协商流程</span></button>
+      </div>
+      <div class="side-bottom"><button class="icon" aria-label="设置">⚙</button></div>
+    </aside>
+    <section class="chat">
+      <header class="header"><button class="icon" aria-label="切换会话栏">▣</button><div class="header-copy"><span class="header-title">傅里叶变换的直觉理解</span><span class="header-sub">费曼学习法 · 第 3 轮复述</span></div><button class="icon" aria-label="知识文档">▤</button></header>
+      <div class="viewport" id="viewport">
+        <div class="thread">
+          <div class="messages">
+            <article class="turn"><div class="user"><div class="bubble">傅里叶变换到底在做什么？我总是记不住公式。</div></div><div class="assistant"><p>先别记公式。把一段声音想成一杯混合果汁，傅里叶变换做的事就是告诉你这杯果汁里有哪些水果、各放了多少。</p><p>公式只是「怎么把水果分出来」的操作步骤，直觉先行，符号随后。</p></div></article>
+            <article class="turn"><div class="user"><div class="bubble">为什么要把信号拆成正弦波，而不是方波？</div></div><div class="assistant"><p>因为正弦波是线性时不变系统的「特征向量」：进去一个正弦，出来还是同频率的正弦，只有幅度和相位变了。</p><p>换成方波就没有这个性质，系统会把它揉成别的形状，分析立刻变复杂。</p></div></article>
+            <article class="turn"><div class="user"><div class="bubble">那频率是负数是什么意思？现实里有负频率吗？</div></div><div class="assistant"><p>负频率来自复指数表示，它记录的是旋转方向：正频率逆时针转，负频率顺时针转。</p></div></article>
+          </div>
+          <div class="footer">
+            <div id="inlineHost"></div>
+            <div class="composer">
+              <div class="input">问点什么，或输入 / 唤起命令…</div>
+              <div class="composer-bar">
+                <div class="tools">
+                  <button class="icon" aria-label="添加附件">＋</button>
+                  <div class="model-slot"><span id="triggerHost"></span><span id="popHost"></span></div>
+                </div>
+                <div class="right"><button class="icon" aria-label="上下文用量">⏱</button><button class="send" id="send" aria-label="发送">↑</button></div>
+              </div>
+            </div>
+            <p class="send-reason" id="sendReason" hidden>未配置模型，无法发送</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="notes">
+    <div class="note pick"><h2>A 单列浮层<span>推荐</span></h2><p><b>结构</b>：模型列表在上，思考强度与上下文窗口各用一组三段式控件，即选即生效，无保存按钮。</p><p><b>适用</b>：模型 2–5 个、参数固定三项的常见情况。</p><p><b>代价</b>：模型变多后面板会变长，需要限高滚动。</p></div>
+    <div class="note"><h2>B 主从双栏</h2><p><b>结构</b>：左栏选模型，右栏展示该模型能力与两项设置，并带「已用 / 上限」用量条。</p><p><b>适用</b>：模型多、且各模型能力差异大，需要解释「为什么这项不可选」。</p><p><b>代价</b>：面板更宽，窄窗口下会压住输入框左侧。</p></div>
+    <div class="note"><h2>C 内联展开</h2><p><b>结构</b>：不弹浮层，在输入框上方展开一条设置条，模型用胶囊、其余两项用三段式。</p><p><b>适用</b>：希望零遮挡、不打断阅读，参数需要频繁来回调整。</p><p><b>代价</b>：展开时会顶起消息区，窄窗口下会换行占高。</p></div>
+    <div class="note"><h2>D 摘要＋滑块</h2><p><b>结构</b>：触发器直接显示「模型 · 强度 · 窗口」，面板内两项参数改为滑块，档位标签可点。</p><p><b>适用</b>：想在输入框就一眼确认当前参数，减少误发。</p><p><b>代价</b>：触发器更长；滑块的可访问性与精确点击不如三段式。</p></div>
+  </div>
+  <div class="notes-title">极端情况</div>
+  <div class="notes three">
+    <div class="note"><h2>无模型</h2><p><b>触发器</b>：显示「未配置模型」，仍可点击，点击后给出空状态与「前往模型管理」入口。</p><p><b>输入框</b>：发送按钮置灰，输入框下方用一行说明原因，避免用户以为界面坏了。</p><p><b>不做</b>：不显示空列表，也不显示只有两项参数的半截面板。</p></div>
+    <div class="note"><h2>只有 1 个模型</h2><p><b>面板</b>：不再渲染可选列表，改为静态一行展示当前模型（B 隐藏左栏），把注意力留给强度与窗口。</p><p><b>备选</b>：保留单行列表视觉更一致，但多了一层没有意义的选择。</p></div>
+    <div class="note"><h2>模型很多（24 个）</h2><p><b>浮层</b>：超过 8 个时列表限高滚动并出现搜索框，B 的左栏独立滚动、右侧参数始终可见。</p><p><b>内联</b>：胶囊改为横向滚动，右侧渐隐提示还有更多，并把选中项滚入视野。</p><p><b>不做</b>：不按供应商分组，避免面板再变高。</p></div>
+  </div>
+</div>
+<script>
+const ALL=['off','standard','deep'],NONE=[];
+const FEW=[
+  {id:'gpt-5',name:'GPT-5',provider:'OpenAI',window:400000,levels:ALL},
+  {id:'claude-sonnet-4-5',name:'Claude Sonnet 4.5',provider:'Anthropic',window:200000,levels:ALL},
+  {id:'gemini-2-5-pro',name:'Gemini 2.5 Pro',provider:'Google',window:1024000,levels:ALL},
+  {id:'qwen3-local',name:'Qwen3 本地',provider:'自定义',window:null,levels:NONE}
+];
+const MANY=[
+  ['gpt-5','GPT-5','OpenAI',400000,ALL],
+  ['gpt-5-mini','GPT-5 mini','OpenAI',400000,ALL],
+  ['o4-mini','o4-mini','OpenAI',200000,ALL],
+  ['gpt-4.1','GPT-4.1','OpenAI',1024000,NONE],
+  ['gpt-4.1-mini','GPT-4.1 mini','OpenAI',1024000,NONE],
+  ['claude-sonnet-4-5','Claude Sonnet 4.5','Anthropic',200000,ALL],
+  ['claude-opus-4-1','Claude Opus 4.1','Anthropic',200000,ALL],
+  ['claude-haiku-4-5','Claude Haiku 4.5','Anthropic',200000,ALL],
+  ['gemini-2-5-pro','Gemini 2.5 Pro','Google',1024000,ALL],
+  ['gemini-2-5-flash','Gemini 2.5 Flash','Google',1024000,ALL],
+  ['gemini-2-0-flash','Gemini 2.0 Flash','Google',1024000,NONE],
+  ['deepseek-v3','DeepSeek V3','DeepSeek',128000,NONE],
+  ['deepseek-r1','DeepSeek R1','DeepSeek',128000,['standard','deep']],
+  ['grok-4','Grok 4','xAI',256000,ALL],
+  ['grok-3-mini','Grok 3 mini','xAI',131072,NONE],
+  ['glm-4-6','GLM-4.6','智谱',200000,['standard','deep']],
+  ['glm-4-5-air','GLM-4.5 Air','智谱',128000,NONE],
+  ['kimi-k2','Kimi K2','月之暗面',256000,['standard','deep']],
+  ['kimi-k2-turbo','Kimi K2 Turbo','月之暗面',256000,NONE],
+  ['qwen3-max','Qwen3 Max','阿里云',256000,ALL],
+  ['qwen3-plus','Qwen3 Plus','阿里云',128000,ALL],
+  ['qwen3-local','Qwen3 本地','自定义',null,NONE],
+  ['mistral-large-3','Mistral Large 3','Mistral',128000,NONE],
+  ['codestral','Codestral','Mistral',256000,NONE]
+].map(([id,name,provider,window,levels])=>({id,name,provider,window,levels}));
+const DATASETS={none:[],one:[FEW[0]],few:FEW,many:MANY};
+const LEVEL_LABEL={off:'关闭',standard:'标准',deep:'深度'};
+const LEVELS=['off','standard','deep'];
+const TIERS=[200000,400000,1024000];
+const SEARCH_THRESHOLD=8;
+const USED=68000;
+const state={scheme:'a',count:'few',theme:'light',width:'normal',open:true,modelId:'gpt-5',level:'standard',limit:200000,query:''};
+const $=id=>document.getElementById(id);
+const esc=text=>String(text).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+const models=()=>DATASETS[state.count];
+const model=()=>models().find(m=>m.id===state.modelId)||null;
+const visibleModels=()=>{const q=state.query.trim().toLowerCase();return q?models().filter(m=>m.name.toLowerCase().includes(q)||m.provider.toLowerCase().includes(q)):models()};
+const limitsOf=m=>(m.window===null?[]:TIERS.filter(t=>t<=m.window));
+const fmt=n=>(n===1024000?'1M':n/1000+'K');
+const CHECK='<svg class="check" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5 5.5 10.5 11.5 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHEV='<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function normalize(){
+  const m=model();
+  if(!m){state.level=null;state.limit=null;return}
+  if(!m.levels.includes(state.level))state.level=m.levels.includes('standard')?'standard':(m.levels[0]??null);
+  const limits=limitsOf(m);
+  if(!limits.includes(state.limit))state.limit=limits.includes(200000)?200000:null;
+}
+function selectModel(id){state.modelId=id;normalize()}
+function setCount(count){
+  state.count=count;state.query='';state.open=true;
+  if(!models().some(m=>m.id===state.modelId))state.modelId=models()[0]?.id??null;
+  normalize();
+}
+function levelOptions(){const m=model();return LEVELS.map(v=>({value:v,label:LEVEL_LABEL[v],disabled:!m||!m.levels.includes(v)}))}
+function limitOptions(){const m=model();return TIERS.map(v=>({value:v,label:fmt(v),disabled:!m||!limitsOf(m).includes(v)}))}
+function supportedOptions(kind){return (kind==='level'?levelOptions():limitOptions()).filter(o=>!o.disabled)}
+function footHTML(){
+  const m=model();
+  if(!m)return '';
+  const notes=['仅对当前会话生效'];
+  if(!m.levels.length||!limitsOf(m).length)notes.push('该模型不支持思考强度与上下文窗口设置');
+  return `<div class="foot">${notes.map(n=>`<span>${n}</span>`).join('')}</div>`;
+}
+function segHTML(kind,options,current){
+  return `<div class="seg3" role="group">${options.map(o=>`<button type="button" data-act="${kind}" data-value="${o.value}" aria-pressed="${o.value===current}"${o.disabled?' disabled':''}>${o.label}</button>`).join('')}</div>`;
+}
+function searchHTML(){return `<input type="search" class="search" data-search placeholder="搜索模型" value="${esc(state.query)}" aria-label="搜索模型">`}
+function rowsHTML(){
+  const list=visibleModels();
+  if(!list.length)return '<div class="list-empty">未找到匹配的模型</div>';
+  return list.map(m=>`<button type="button" class="row" data-act="model" data-value="${m.id}" aria-selected="${m.id===state.modelId}"><span class="row-name">${m.name}</span><span class="row-meta">${m.provider}${m.window?' · '+fmt(m.window):''}</span>${CHECK}</button>`).join('');
+}
+function bRowsHTML(){
+  const list=visibleModels();
+  if(!list.length)return '<div class="list-empty">未找到匹配的模型</div>';
+  return list.map(m=>`<button type="button" class="row col" data-act="model" data-value="${m.id}" aria-selected="${m.id===state.modelId}"><span class="row-name">${m.name}</span><span class="row-sub">${m.provider}</span></button>`).join('');
+}
+function modelSection(){
+  const list=models();
+  if(list.length===1){
+    const m=list[0];
+    return `<div class="sec"><div class="sec-title">模型</div><div class="static-model"><span class="row-name">${m.name}</span><span class="row-meta">${m.provider}${m.window?' · '+fmt(m.window):''}</span>${CHECK}</div></div>`;
+  }
+  const many=list.length>SEARCH_THRESHOLD;
+  return `<div class="sec"><div class="sec-title">模型</div>${many?searchHTML():''}<div class="list${many?' scroll':''}" id="modelList" data-kind="rows">${rowsHTML()}</div></div>`;
+}
+function emptyPanel(){
+  return `<div class="ms-panel a" role="dialog" aria-label="会话模型设置"><div class="empty"><div class="empty-title">暂无已连接的模型</div><div class="empty-sub">请先在模型管理中添加并连接模型，再为当前会话选择模型。</div><button type="button" class="empty-act" data-act="goto-models">前往模型管理</button></div></div>`;
+}
+function triggerHTML(){
+  const m=model();
+  if(!m)return `<button type="button" class="ms-trigger" data-act="toggle" aria-haspopup="dialog" aria-expanded="${state.open}">未配置模型${CHEV}</button>`;
+  const parts=state.scheme==='d'?[state.level?LEVEL_LABEL[state.level]:null,state.limit?fmt(state.limit):null].filter(Boolean):[];
+  return `<button type="button" class="ms-trigger" data-act="toggle" aria-haspopup="dialog" aria-expanded="${state.open}">${m.name}${parts.length?`<span class="ms-sum">· ${parts.join(' · ')}</span>`:''}${CHEV}</button>`;
+}
+function panelA(){
+  const m=model();
+  if(!m)return emptyPanel();
+  return `<div class="ms-panel a" role="dialog" aria-label="会话模型设置">
+    ${modelSection()}
+    ${m.levels.length?`<div class="sec"><div class="sec-title">思考强度</div>${segHTML('level',levelOptions(),state.level)}</div>`:''}
+    ${limitsOf(m).length?`<div class="sec"><div class="sec-title">上下文窗口</div>${segHTML('limit',limitOptions(),state.limit)}</div>`:''}
+    ${footHTML()}
+  </div>`;
+}
+function panelB(){
+  const m=model();
+  if(!m)return emptyPanel();
+  const list=models(),single=list.length===1,many=list.length>SEARCH_THRESHOLD;
+  const pct=state.limit?Math.min(100,Math.round(USED/state.limit*100)):0;
+  return `<div class="ms-panel b${single?' single':''}" role="dialog" aria-label="会话模型设置">
+    ${single?'':`<div class="b-list">${many?searchHTML():''}<div class="b-items" id="modelList" data-kind="brows">${bRowsHTML()}</div></div>`}
+    <div class="b-detail">
+      <div class="d-name">${m.name}</div>
+      <div class="d-sub">${m.provider}${m.window?' · 模型窗口 '+fmt(m.window):' · 未声明窗口'}</div>
+      ${m.levels.length?`<div class="field"><div class="sec-title">思考强度</div>${segHTML('level',levelOptions(),state.level)}</div>`:''}
+      ${limitsOf(m).length?`<div class="field"><div class="sec-title">上下文窗口</div>${segHTML('limit',limitOptions(),state.limit)}</div>`:''}
+      ${state.limit?`<div class="usage"><div class="usage-top"><span>已用 ${fmt(USED)}</span><span>上限 ${fmt(state.limit)} · ${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`:''}
+      ${footHTML()}
+    </div>
+  </div>`;
+}
+function stripC(){
+  const list=models(),m=model();
+  if(!m)return `<div class="strip" role="group" aria-label="会话模型设置"><span class="glabel">暂无已连接的模型</span><button type="button" class="empty-act" data-act="goto-models">前往模型管理</button><button type="button" class="strip-close" data-act="close" aria-label="收起">✕</button></div>`;
+  return `<div class="strip" role="group" aria-label="会话模型设置">
+    <div class="group"><span class="glabel">模型</span><div class="chips">${list.map(item=>`<button type="button" class="chip" data-act="model" data-value="${item.id}" aria-pressed="${item.id===state.modelId}">${item.name}</button>`).join('')}</div></div>
+    ${m.levels.length?`<div class="group"><span class="glabel">思考强度</span>${segHTML('level',levelOptions(),state.level)}</div>`:''}
+    ${limitsOf(m).length?`<div class="group"><span class="glabel">上下文窗口</span>${segHTML('limit',limitOptions(),state.limit)}</div>`:''}
+    <button type="button" class="strip-close" data-act="close" aria-label="收起">✕</button>
+  </div>`;
+}
+function sliderHTML(kind,options,current,label){
+  const index=Math.max(0,options.findIndex(o=>o.value===current));
+  const last=Math.max(1,options.length-1);
+  return `<div class="slider"><input type="range" min="0" max="${options.length-1}" step="1" value="${index}" data-slider="${kind}" aria-label="${label}"><div class="ticks">${options.map((o,i)=>`<button type="button" class="tick${i===index?' on':''}" data-act="${kind}" data-value="${o.value}" style="left:calc(8px + (100% - 16px) * ${i/last})">${o.label}</button>`).join('')}</div></div>`;
+}
+function panelD(){
+  const m=model();
+  if(!m)return emptyPanel();
+  const levels=supportedOptions('level'),limits=supportedOptions('limit');
+  return `<div class="ms-panel d" role="dialog" aria-label="会话模型设置">
+    ${modelSection()}
+    ${levels.length?`<div class="sec"><div class="sec-title">思考强度</div>${sliderHTML('level',levels,state.level,'思考强度')}</div>`:''}
+    ${limits.length?`<div class="sec"><div class="sec-title">上下文窗口</div>${sliderHTML('limit',limits,state.limit,'上下文窗口')}</div>`:''}
+    ${footHTML()}
+  </div>`;
+}
+function statusText(){
+  const m=model();
+  if(!m)return '当前会话：<b>未配置模型</b>';
+  return `当前会话：<b>${m.name}</b>${state.level?' · <b>'+LEVEL_LABEL[state.level]+'</b>':''}${state.limit?' · <b>'+fmt(state.limit)+'</b>':''}`;
+}
+function syncChips(){
+  const chips=document.querySelector('.chips');
+  if(!chips)return;
+  chips.classList.toggle('fade',chips.scrollWidth>chips.clientWidth+1);
+  const selected=chips.querySelector('[aria-pressed=true]');
+  if(!selected)return;
+  const view=chips.clientWidth-(chips.classList.contains('fade')?32:0);
+  const centered=selected.offsetLeft+selected.offsetWidth/2-view/2;
+  chips.scrollLeft=Math.max(0,Math.min(chips.scrollWidth-chips.clientWidth,centered));
+}
+function renderTrigger(){$('triggerHost').innerHTML=triggerHTML()}
+function render(){
+  document.body.classList.toggle('dark',state.theme==='dark');
+  $('app').dataset.width=state.width;
+  document.querySelectorAll('.controls [data-act]').forEach(btn=>{
+    const group=btn.closest('[data-control]').dataset.control;
+    btn.setAttribute('aria-pressed',String(state[group]===btn.dataset.value));
+  });
+  renderTrigger();
+  const inline=state.scheme==='c';
+  $('popHost').innerHTML=!inline&&state.open?({a:panelA,b:panelB,d:panelD}[state.scheme])():'';
+  $('inlineHost').innerHTML=inline&&state.open?stripC():'';
+  $('send').setAttribute('aria-disabled',String(!model()));
+  $('sendReason').hidden=!!model();
+  $('status').innerHTML=statusText();
+  $('viewport').scrollTop=$('viewport').scrollHeight;
+  syncChips();
+}
+document.addEventListener('click',event=>{
+  const target=event.target.closest('[data-act]');
+  if(target&&!target.disabled){
+    const act=target.dataset.act,value=target.dataset.value;
+    if(act==='toggle'){state.open=!state.open;render();return}
+    if(act==='close'){state.open=false;render();return}
+    if(act==='scheme'){state.scheme=value;state.open=true;render();return}
+    if(act==='count'){setCount(value);render();return}
+    if(act==='theme'){state.theme=value;render();return}
+    if(act==='width'){state.width=value;render();return}
+    if(act==='model'){selectModel(value);render();return}
+    if(act==='level'){state.level=value;render();return}
+    if(act==='limit'){state.limit=Number(value);render();return}
+    if(act==='goto-models'){$('status').innerHTML='原型：此处跳转到模型管理（未实现）';return}
+  }
+  if(state.open&&!event.target.closest('.model-slot')&&!event.target.closest('.strip')&&!event.target.closest('.controls')){state.open=false;render()}
+});
+document.addEventListener('input',event=>{
+  const target=event.target;
+  if(target.dataset&&target.dataset.search!==undefined){
+    state.query=target.value;
+    const host=$('modelList');
+    if(host)host.innerHTML=host.dataset.kind==='brows'?bRowsHTML():rowsHTML();
+    return;
+  }
+  const kind=target.dataset&&target.dataset.slider;
+  if(!kind)return;
+  const option=supportedOptions(kind)[Number(target.value)];
+  if(!option)return;
+  if(kind==='level')state.level=option.value;else state.limit=option.value;
+  target.parentElement.querySelectorAll('.tick').forEach(tick=>tick.classList.toggle('on',tick.dataset.value===String(option.value)));
+  renderTrigger();
+  $('status').innerHTML=statusText();
+});
+document.addEventListener('change',event=>{if(event.target.dataset&&event.target.dataset.slider)render()});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.open){state.open=false;render()}});
+render();
+</script>
+</body>
+</html>

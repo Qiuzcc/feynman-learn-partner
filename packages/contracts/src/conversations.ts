@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai'
+import type { ReasoningLevel } from './settings'
 
 export const CONVERSATION_TITLE_PREVIEW_LENGTH = 30
 
@@ -11,12 +12,25 @@ export function getConversationTitlePreview(text: string): string {
     .join('')
 }
 
+export type ConversationModelConfig = {
+  modelEntryId: string
+  reasoningLevel: ReasoningLevel | null
+  contextUsageLimit: number | null
+}
+
+export type ConversationModelConfigInput = {
+  modelEntryId: string
+  reasoningLevel?: ReasoningLevel
+  contextUsageLimit: number | null
+}
+
 export type ConversationDTO = {
   id: string
   resourceId: string
   title: string
   titleKind: ConversationTitleKind
   contextUsageLimit: number
+  modelConfig: ConversationModelConfig | null
   createdAt: string
   updatedAt: string
 }

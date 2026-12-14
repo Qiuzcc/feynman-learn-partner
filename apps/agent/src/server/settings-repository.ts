@@ -9,6 +9,7 @@ import {
 
 import type {
   CreateModelsInput,
+  ConversationModelConfigInput,
   ModelEntry,
   ReasoningLevel,
   SaveConversationDefaultsInput,
@@ -18,6 +19,7 @@ import type {
 import {
   CONTEXT_LIMIT_TIERS,
   DEFAULT_CONTEXT_LIMIT,
+  getAvailableContextLimits,
   type ConversationRuntimeConfig,
 } from './settings-types'
 
@@ -387,6 +389,45 @@ export class SettingsRepository {
         ? { reasoningLevel: row.default_reasoning_level }
         : {}),
       contextUsageLimit: row.context_usage_limit,
+    }
+  }
+
+  async buildRuntimeConfig(
+    input: ConversationModelConfigInput,
+  ): Promise<ConversationRuntimeConfig> {
+    await this.init()
+    const result = await this.client.execute({
+      sql: 'SELECT * FROM model_entries WHERE id = ?',
+      args: [input.modelEntryId],
+    })
+    const row = result.rows[0] as ModelRow | undefined
+    if (!row) throw new Error('Model not found')
+    const levels = parseReasoningLevels(row.reasoning_levels)
+    if (
+      input.reasoningLevel !== undefined &&
+      !levels.includes(input.reasoningLevel)
+    ) {
+      throw new Error('Invalid reasoning level')
+    }
+    if (
+      input.contextUsageLimit !== null &&
+      !getAvailableContextLimits(row.context_window).includes(
+        input.contextUsageLimit,
+      )
+    ) {
+      throw new Error('Unsupported context usage limit')
+    }
+    return {
+      modelEntryId: row.id,
+      connectionId: row.connection_id,
+      providerId: row.provider_id,
+      providerName: row.provider_name,
+      baseUrl: row.base_url,
+      modelId: row.model_id,
+      ...(input.reasoningLevel !== undefined
+        ? { reasoningLevel: input.reasoningLevel }
+        : {}),
+      contextUsageLimit: input.contextUsageLimit,
     }
   }
 
