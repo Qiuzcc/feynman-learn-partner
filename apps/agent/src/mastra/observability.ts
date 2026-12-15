@@ -29,6 +29,7 @@ const SENSITIVE_FIELDS = [
   'connectionapikey',
   'openiapikey',
   'deepseekapikey',
+  'runtime-api-key',
 ]
 
 export function createObservability(): Observability {

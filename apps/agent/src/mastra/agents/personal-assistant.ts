@@ -34,5 +34,11 @@ export function createPersonalAssistant({
       webFetchTool: createWebFetchTool({ getApiKey: getWebSearchApiKey }),
     },
     memory,
+    defaultOptions: {
+      /** 本次 run 最多执行多少个“模型调用 + 工具调用”步
+       * 默认值是 5，经常出现模型还在调搜索工具，就触发了上限，导致意外结束，没有任何正文输出。
+       */
+      maxSteps: 100,
+    },
   })
 }

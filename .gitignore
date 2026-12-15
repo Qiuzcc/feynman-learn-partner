@@ -18,3 +18,4 @@ apps/desktop/release/
 .superpowers/
 .DS_Store
 data/
+logs/
