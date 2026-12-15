@@ -13,6 +13,16 @@ type RebuildInput = {
   messages: readonly MastraDBMessage[]
 }
 
+export class ObservationalMemoryRebuildError extends Error {
+  readonly status = 500
+  readonly code = 'OM_REBUILD_FAILED'
+
+  constructor(cause: unknown) {
+    super('上下文记忆重建失败', { cause })
+    this.name = 'ObservationalMemoryRebuildError'
+  }
+}
+
 export function stripObservationalMemoryMarkers(
   messages: readonly MastraDBMessage[],
 ): MastraDBMessage[] {
@@ -43,7 +53,7 @@ export function deletedTailAffectsObservationalMemory(
     if (observedIds.has(message.id) || bufferedIds.has(message.id)) return true
     return Boolean(
       record.lastObservedAt &&
-        message.createdAt.getTime() <= record.lastObservedAt.getTime(),
+      message.createdAt.getTime() <= record.lastObservedAt.getTime(),
     )
   })
 }
@@ -58,12 +68,16 @@ export async function rebuildObservationalMemoryFromMessages({
   if (!om) return
   const sanitizedMessages = stripObservationalMemoryMarkers(messages)
   if (sanitizedMessages.length === 0) return
-  await om.observe({
-    threadId,
-    resourceId,
-    messages: sanitizedMessages,
-    force: true,
-  })
+  try {
+    await om.observe({
+      threadId,
+      resourceId,
+      messages: sanitizedMessages,
+      force: true,
+    })
+  } catch (error) {
+    throw new ObservationalMemoryRebuildError(error)
+  }
 }
 
 export async function prepareObservationalMemoryForTailMutation({
@@ -79,13 +93,18 @@ export async function prepareObservationalMemoryForTailMutation({
   const om = await memory.omEngine
   if (!om) return
   const record = await om.getRecord(threadId, resourceId)
-  if (!record || !deletedTailAffectsObservationalMemory(record, deletedMessages)) {
+  if (
+    !record ||
+    !deletedTailAffectsObservationalMemory(record, deletedMessages)
+  ) {
     return
   }
 
   const snapshot = structuredClone(record)
-  await om.clear(threadId, resourceId)
+  let cleared = false
   try {
+    await om.clear(threadId, resourceId)
+    cleared = true
     await rebuildObservationalMemoryFromMessages({
       memory,
       threadId,
@@ -93,22 +112,30 @@ export async function prepareObservationalMemoryForTailMutation({
       messages: retainedMessages,
     })
   } catch (error) {
-    const restore = {
-      ...snapshot,
-      isObserving: false,
-      isReflecting: false,
-      isBufferingObservation: false,
-      isBufferingReflection: false,
+    const failure =
+      error instanceof ObservationalMemoryRebuildError
+        ? error
+        : new ObservationalMemoryRebuildError(error)
+    if (cleared) {
+      const restore = {
+        ...snapshot,
+        isObserving: false,
+        isReflecting: false,
+        isBufferingObservation: false,
+        isBufferingReflection: false,
+      }
+      try {
+        await om.getStorage().insertObservationalMemoryRecord(restore)
+      } catch (restoreError) {
+        throw new ObservationalMemoryRebuildError(
+          new AggregateError(
+            [failure, restoreError],
+            'Failed to rebuild and restore observational memory',
+          ),
+        )
+      }
     }
-    try {
-      await om.getStorage().insertObservationalMemoryRecord(restore)
-    } catch (restoreError) {
-      throw new AggregateError(
-        [error, restoreError],
-        'Failed to rebuild and restore observational memory',
-      )
-    }
-    throw error
+    throw failure
   }
 }
 
@@ -120,7 +147,11 @@ export async function rebuildClonedThreadObservationalMemory({
 }: RebuildInput): Promise<void> {
   const om = await memory.omEngine
   if (!om) return
-  await om.clear(threadId, resourceId)
+  try {
+    await om.clear(threadId, resourceId)
+  } catch (error) {
+    throw new ObservationalMemoryRebuildError(error)
+  }
   await rebuildObservationalMemoryFromMessages({
     memory,
     threadId,

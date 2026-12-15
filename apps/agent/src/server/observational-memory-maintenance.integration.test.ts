@@ -261,9 +261,12 @@ describe('observational memory maintenance with LibSQL', () => {
     ])
     const service = new ConversationService(memory, SETTINGS)
 
-    await expect(service.fork(RESOURCE_ID, 'thread-a', 'a1')).rejects.toThrow(
-      'observer failed',
-    )
+    await expect(
+      service.fork(RESOURCE_ID, 'thread-a', 'a1'),
+    ).rejects.toMatchObject({
+      status: 500,
+      code: 'OM_REBUILD_FAILED',
+    })
 
     const { threads } = await memory.listThreads({
       filter: { resourceId: RESOURCE_ID },

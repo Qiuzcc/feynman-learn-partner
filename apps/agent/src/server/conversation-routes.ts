@@ -10,6 +10,7 @@ import {
   type ConversationMemory,
   type ConversationSettingsProvider,
 } from './conversation-service'
+import { ObservationalMemoryRebuildError } from './observational-memory-maintenance'
 
 const resourceIdSchema = z
   .string()
@@ -85,6 +86,9 @@ function errorResponse(c: Context, error: unknown): Response {
   }
   if (error instanceof ConversationConfigurationError) {
     return c.json({ error: error.message }, 409)
+  }
+  if (error instanceof ObservationalMemoryRebuildError) {
+    return c.json({ error: error.message, code: error.code }, 500)
   }
   return c.json({ error: 'Internal server error' }, 500)
 }
@@ -175,10 +179,7 @@ export function createConversationRoutes(
     registerApiRoute('/conversations/:threadId/model-config', {
       method: 'PUT',
       handler: handle(getMemory, getSettings, async (service, c) => {
-        const body = parseWith(
-          updateModelConfigBodySchema,
-          await parseJson(c),
-        )
+        const body = parseWith(updateModelConfigBodySchema, await parseJson(c))
         return c.json({
           conversation: await service.updateModelConfig(
             body.resourceId,

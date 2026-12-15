@@ -25,6 +25,7 @@ import {
 } from '../server/thread-mutation-guard'
 import type { SettingsService } from '../server/settings-service'
 import { ContextService } from '../server/context-service'
+import { ObservationalMemoryRebuildError } from '../server/observational-memory-maintenance'
 import type { ConversationRuntimeConfig } from '../server/settings-types'
 import {
   RUNTIME_API_KEY_CONTEXT_KEY,
@@ -104,6 +105,9 @@ function errorResponse(c: Context, error: unknown): Response {
     error instanceof LatestUserEditError
   ) {
     return c.json({ error: error.message, code: error.code }, 409)
+  }
+  if (error instanceof ObservationalMemoryRebuildError) {
+    return c.json({ error: error.message, code: error.code }, 500)
   }
   return c.json({ error: 'Internal server error' }, 500)
 }

@@ -178,31 +178,39 @@ describe('prepareObservationalMemoryForTailMutation', () => {
     expect(om.observe).toHaveBeenCalledWith({
       threadId: 'thread-a',
       resourceId: 'resource-a',
-      messages: [expect.objectContaining({
-        id: 'u1',
-        content: expect.objectContaining({
-          parts: [{ type: 'text', text: 'keep' }],
+      messages: [
+        expect.objectContaining({
+          id: 'u1',
+          content: expect.objectContaining({
+            parts: [{ type: 'text', text: 'keep' }],
+          }),
         }),
-      })],
+      ],
       force: true,
     })
   })
 
   it('restores the snapshot when rebuilding fails', async () => {
     const snapshot = record({ observedMessageIds: ['u2'] })
-    const { memory, om, calls, insertObservationalMemoryRecord } = fakeMemory(snapshot)
+    const { memory, om, calls, insertObservationalMemoryRecord } =
+      fakeMemory(snapshot)
     om.observe.mockImplementationOnce(async () => {
       calls.push('observe')
       throw new Error('observer failed')
     })
 
-    await expect(prepareObservationalMemoryForTailMutation({
-      memory,
-      threadId: 'thread-a',
-      resourceId: 'resource-a',
-      retainedMessages: [dbMessage({ id: 'u1' })],
-      deletedMessages: [dbMessage({ id: 'u2' })],
-    })).rejects.toThrow('observer failed')
+    await expect(
+      prepareObservationalMemoryForTailMutation({
+        memory,
+        threadId: 'thread-a',
+        resourceId: 'resource-a',
+        retainedMessages: [dbMessage({ id: 'u1' })],
+        deletedMessages: [dbMessage({ id: 'u2' })],
+      }),
+    ).rejects.toMatchObject({
+      status: 500,
+      code: 'OM_REBUILD_FAILED',
+    })
 
     expect(calls).toEqual(['clear', 'observe', 'restore'])
     expect(insertObservationalMemoryRecord).toHaveBeenCalledWith(
@@ -225,13 +233,15 @@ describe('rebuildClonedThreadObservationalMemory', () => {
       memory,
       threadId: 'thread-b',
       resourceId: 'resource-a',
-      messages: [dbMessage({
-        id: 'cloned-u1',
-        parts: [
-          { type: 'text', text: 'keep' },
-          { type: 'data-om-observation-start', data: {} },
-        ],
-      })],
+      messages: [
+        dbMessage({
+          id: 'cloned-u1',
+          parts: [
+            { type: 'text', text: 'keep' },
+            { type: 'data-om-observation-start', data: {} },
+          ],
+        }),
+      ],
     })
 
     expect(calls).toEqual(['clear', 'observe'])

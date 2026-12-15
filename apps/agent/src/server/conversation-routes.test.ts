@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
@@ -147,7 +147,10 @@ class FakeConversationMemory implements ConversationMemory {
   async deleteMessages(messageIds: string[]) {
     const ids = new Set(messageIds)
     for (const [threadId, messages] of this.messages) {
-      this.messages.set(threadId, messages.filter(message => !ids.has(message.id)))
+      this.messages.set(
+        threadId,
+        messages.filter(message => !ids.has(message.id)),
+      )
     }
   }
 
@@ -207,20 +210,40 @@ describe('conversation routes', () => {
     const response = await app.request('/conversations/thread-a/model-config', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ resourceId: RESOURCE_ID, modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000 }),
+      body: JSON.stringify({
+        resourceId: RESOURCE_ID,
+        modelEntryId: 'model-b',
+        reasoningLevel: 'deep',
+        contextUsageLimit: 400_000,
+      }),
     })
     expect(response.status).toBe(200)
-    expect(await json(response)).toMatchObject({ conversation: { modelConfig: { modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000 } } })
+    expect(await json(response)).toMatchObject({
+      conversation: {
+        modelConfig: {
+          modelEntryId: 'model-b',
+          reasoningLevel: 'deep',
+          contextUsageLimit: 400_000,
+        },
+      },
+    })
   })
 
   it.each([
     { resourceId: RESOURCE_ID, modelEntryId: '', contextUsageLimit: null },
     { resourceId: RESOURCE_ID, modelEntryId: 'model-b' },
-    { resourceId: RESOURCE_ID, modelEntryId: 'model-b', reasoningLevel: 'invalid', contextUsageLimit: null },
+    {
+      resourceId: RESOURCE_ID,
+      modelEntryId: 'model-b',
+      reasoningLevel: 'invalid',
+      contextUsageLimit: null,
+    },
   ])('rejects an invalid model config body', async body => {
     const app = createApp(new FakeConversationMemory([makeThread()]))
     const response = await app.request('/conversations/thread-a/model-config', {
-      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
     })
     expect(response.status).toBe(400)
   })
@@ -228,8 +251,13 @@ describe('conversation routes', () => {
   it('returns 404 when updating a thread owned by another resource', async () => {
     const app = createApp(new FakeConversationMemory([makeThread()]))
     const response = await app.request('/conversations/thread-a/model-config', {
-      method: 'PUT', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ resourceId: OTHER_RESOURCE_ID, modelEntryId: 'model-b', contextUsageLimit: null }),
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        resourceId: OTHER_RESOURCE_ID,
+        modelEntryId: 'model-b',
+        contextUsageLimit: null,
+      }),
     })
     expect(response.status).toBe(404)
   })
@@ -238,11 +266,17 @@ describe('conversation routes', () => {
     const memory = new FakeConversationMemory()
     const app = createApp(memory)
     const response = await app.request('/conversations', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ resourceId: RESOURCE_ID, modelConfig: { modelEntryId: 'model-b', contextUsageLimit: null } }),
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        resourceId: RESOURCE_ID,
+        modelConfig: { modelEntryId: 'model-b', contextUsageLimit: null },
+      }),
     })
     expect(response.status).toBe(201)
-    expect([...memory.threads.values()][0]?.metadata).toMatchObject({ runtimeConfig: { modelEntryId: 'model-b', contextUsageLimit: null } })
+    expect([...memory.threads.values()][0]?.metadata).toMatchObject({
+      runtimeConfig: { modelEntryId: 'model-b', contextUsageLimit: null },
+    })
   })
 
   it('lists conversations for a resource', async () => {
@@ -391,7 +425,10 @@ describe('conversation routes', () => {
     const response = await app.request('/conversations/thread-a/forks', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ resourceId: RESOURCE_ID, messageId: 'message-assistant' }),
+      body: JSON.stringify({
+        resourceId: RESOURCE_ID,
+        messageId: 'message-assistant',
+      }),
     })
 
     expect(response.status).toBe(200)
@@ -404,22 +441,66 @@ describe('conversation routes', () => {
     })
   })
 
-  it('returns 404 when forking a non-assistant message', async () => {
+  it('returns a typed error when forked OM rebuilding fails', async () => {
     const memory = new FakeConversationMemory([makeThread()])
-    memory.messages.set('thread-a', [{
-      id: 'message-user',
-      role: 'user',
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      threadId: 'thread-a',
-      resourceId: RESOURCE_ID,
-      content: { format: 2, parts: [{ type: 'text', text: 'Hello' }] },
-    }])
+    memory.messages.set('thread-a', [
+      {
+        id: 'message-assistant',
+        role: 'assistant',
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        threadId: 'thread-a',
+        resourceId: RESOURCE_ID,
+        content: { format: 2, parts: [{ type: 'text', text: 'Hello' }] },
+      },
+    ])
+    Object.assign(memory, {
+      omEngine: Promise.resolve({
+        clear: vi.fn(async () => undefined),
+        observe: vi.fn(async () => {
+          throw new Error('observer failed')
+        }),
+      }),
+    })
     const app = createApp(memory)
 
     const response = await app.request('/conversations/thread-a/forks', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ resourceId: RESOURCE_ID, messageId: 'message-user' }),
+      body: JSON.stringify({
+        resourceId: RESOURCE_ID,
+        messageId: 'message-assistant',
+      }),
+    })
+
+    expect(response.status).toBe(500)
+    expect(await json(response)).toEqual({
+      error: '上下文记忆重建失败',
+      code: 'OM_REBUILD_FAILED',
+    })
+    expect(memory.threads.has('thread-fork')).toBe(false)
+  })
+
+  it('returns 404 when forking a non-assistant message', async () => {
+    const memory = new FakeConversationMemory([makeThread()])
+    memory.messages.set('thread-a', [
+      {
+        id: 'message-user',
+        role: 'user',
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        threadId: 'thread-a',
+        resourceId: RESOURCE_ID,
+        content: { format: 2, parts: [{ type: 'text', text: 'Hello' }] },
+      },
+    ])
+    const app = createApp(memory)
+
+    const response = await app.request('/conversations/thread-a/forks', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        resourceId: RESOURCE_ID,
+        messageId: 'message-user',
+      }),
     })
 
     expect(response.status).toBe(404)
@@ -431,7 +512,10 @@ describe('conversation routes', () => {
     const response = await app.request('/conversations/thread-a/forks', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ resourceId: OTHER_RESOURCE_ID, messageId: 'message-assistant' }),
+      body: JSON.stringify({
+        resourceId: OTHER_RESOURCE_ID,
+        messageId: 'message-assistant',
+      }),
     })
 
     expect(response.status).toBe(404)
