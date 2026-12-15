@@ -5,6 +5,7 @@ import {
   compactContext,
   createConversation,
   deleteConversation,
+  forkConversation,
   getConversation,
   getConversationMessages,
   getWelcomeSuggestions,
@@ -74,6 +75,27 @@ describe('conversation API client', () => {
       `http://localhost:4111/conversations?resourceId=${ENCODED_RESOURCE_ID}`,
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
+  })
+
+  it('forks an assistant message into a new conversation', async () => {
+    const response = {
+      conversation: { ...conversation, id: 'thread-b' },
+      messages: [{ id: 'message-b', role: 'user', parts: [] }],
+    }
+    const fetchImpl = fetchReturning(jsonResponse(response))
+
+    await expect(
+      forkConversation(RESOURCE_ID, THREAD_ID, 'message-a', fetchImpl),
+    ).resolves.toEqual(response)
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      'http://localhost:4111/conversations/thread%2Fa/forks?resourceId=resource%2Fa',
+    )
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
+    expect(requestBody(fetchImpl)).toEqual({
+      resourceId: RESOURCE_ID,
+      messageId: 'message-a',
+    })
   })
 
   it('creates a conversation without sending messages', async () => {

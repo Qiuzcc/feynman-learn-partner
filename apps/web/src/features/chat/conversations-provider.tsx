@@ -22,6 +22,7 @@ import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
   createConversation,
   deleteConversation,
+  forkConversation,
   getConversationMessages,
   getWelcomeSuggestions,
   listConversations,
@@ -58,6 +59,7 @@ export type ConversationsContextValue = ChatRuntimeRegistry & {
   error: string | null
   create: () => void
   ensureDraftThread: (runtimeKey: string) => Promise<string>
+  fork: (threadId: string, messageId: string) => Promise<boolean>
   select: (threadId: string) => Promise<boolean>
   rename: (threadId: string, title: string) => Promise<boolean>
   remove: (threadId: string) => void
@@ -466,6 +468,24 @@ export function ConversationsProvider({
     ],
   )
 
+  const fork = useCallback(
+    (threadId: string, messageId: string): Promise<boolean> =>
+      runTransition(async () => {
+        if (!resourceId) return
+        const result = await forkConversation(resourceId, threadId, messageId)
+        applyConversation(result.conversation, {
+          messages: result.messages,
+          hasMore: false,
+          nextCursor: null,
+        })
+        navigate({
+          to: '/chat/$threadId',
+          params: { threadId: result.conversation.id },
+        })
+      }),
+    [applyConversation, navigate, resourceId, runTransition],
+  )
+
   // URL 表达"想看哪个会话"；与已就绪的会话不一致时补齐加载。
   //
   // 只在 pathname 真的变了才动：select 先写 loadedThreadId 再 navigate，navigate 延迟提交期间
@@ -704,6 +724,7 @@ export function ConversationsProvider({
       error,
       create,
       ensureDraftThread,
+      fork,
       select,
       rename,
       remove,
@@ -718,6 +739,7 @@ export function ConversationsProvider({
       draftModelConfig,
       ensureDraftThread,
       error,
+      fork,
       loadedThreadId,
       loading,
       markThreadDirty,

@@ -19,6 +19,10 @@ import {
 } from './conversation-service'
 import type { SettingsService } from './settings-service'
 import type { ConversationRuntimeConfig } from './settings-types'
+import {
+  ThreadMutationConflictError,
+  acquireThreadMutation,
+} from './thread-mutation-guard'
 
 const resourceIdSchema = z
   .string({ error: 'resourceId is required' })
@@ -69,6 +73,9 @@ function errorResponse(c: Context, error: unknown): Response {
   if (error instanceof ContextUnavailableError) {
     return c.json({ error: error.message }, 503)
   }
+  if (error instanceof ThreadMutationConflictError) {
+    return c.json({ error: error.message, code: error.code }, 409)
+  }
   return c.json({ error: 'Internal server error' }, 500)
 }
 
@@ -103,8 +110,10 @@ export function createContextRoutes(
     registerApiRoute('/context/compact', {
       method: 'POST',
       handler: async (c: Context): Promise<Response> => {
+        let release: (() => void) | undefined
         try {
           const body = parseWith(compactBodySchema, await parseJson(c))
+          release = acquireThreadMutation(body.threadId)
           const memory = await getMemory()
           const service = new ContextService(memory)
           const requestContext = await createRuntimeContext(
@@ -122,6 +131,8 @@ export function createContextRoutes(
           )
         } catch (error) {
           return errorResponse(c, error)
+        } finally {
+          release?.()
         }
       },
     }),

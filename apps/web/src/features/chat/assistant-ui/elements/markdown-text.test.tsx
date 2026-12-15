@@ -6,6 +6,7 @@ import { Assistant } from '@/features/chat/assistant'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import { AssistantRuntimeProvider } from '@assistant-ui/react'
 import { renderableMessages } from '@/features/chat/renderable-messages'
+import { ChatActionsProvider } from '@/features/chat/chat-actions-context'
 
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
@@ -64,15 +65,23 @@ function MarkdownAssistant({
   })
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <Assistant
-        resourceId="resource-markdown"
-        threadId="thread-markdown"
-        modelConfig={null}
-        onModelConfigChange={vi.fn()}
-        modelOptions={{ models: [], status: 'ready' }}
-        initialPage={{ hasMore: false, nextCursor: null }}
-        canStartRun
-      />
+      <ChatActionsProvider
+        value={{
+          setReplaceFromMessageId: vi.fn(),
+          clearReplaceFromMessageId: vi.fn(),
+          fork: vi.fn(async () => false),
+        }}
+      >
+        <Assistant
+          resourceId="resource-markdown"
+          threadId="thread-markdown"
+          modelConfig={null}
+          onModelConfigChange={vi.fn()}
+          modelOptions={{ models: [], status: 'ready' }}
+          initialPage={{ hasMore: false, nextCursor: null }}
+          canStartRun
+        />
+      </ChatActionsProvider>
     </AssistantRuntimeProvider>
   )
 }

@@ -4,6 +4,7 @@ import type {
   ConversationModelConfigInput,
   ConversationMessagesOptions,
   ConversationMessagesPage,
+  ForkConversationResponse,
 } from '@mastra-demo/contracts'
 
 import { request } from '@/lib/request'
@@ -115,6 +116,22 @@ export async function getConversationMessages(
   return request<ConversationMessagesPage>(
     `/conversations/${encodeURIComponent(threadId)}/messages?${params}`,
     { method: 'GET' },
+    fetchImpl,
+  )
+}
+
+export async function forkConversation(
+  resourceId: string,
+  threadId: string,
+  messageId: string,
+  fetchImpl?: typeof fetch,
+): Promise<ForkConversationResponse> {
+  return request<ForkConversationResponse>(
+    `/conversations/${encodeURIComponent(threadId)}/forks?resourceId=${encodeURIComponent(resourceId)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ resourceId, messageId }),
+    },
     fetchImpl,
   )
 }

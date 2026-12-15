@@ -134,6 +134,62 @@ describe('chat transport', () => {
     })
   })
 
+  it('includes the edit target only for an edited send', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(emptyStreamResponse())
+    const onEditStart = vi.fn()
+    const transport = createChatTransport({
+      resourceId: 'resource-a',
+      threadId: 'thread-a',
+      fetchImpl,
+      getReplaceFromMessageId: () => 'old-message',
+      onEditStart,
+    })
+
+    await transport.sendMessages({
+      chatId: 'thread-a',
+      messages,
+      messageId: undefined,
+      trigger: 'submit-message',
+      abortSignal: new AbortController().signal,
+    })
+
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual({
+      messages: [expect.objectContaining({ id: 'new-message' })],
+      memory: { resource: 'resource-a', thread: 'thread-a' },
+      replaceFromMessageId: 'old-message',
+    })
+    expect(onEditStart).toHaveBeenCalledTimes(1)
+  })
+
+  it('consumes the edit target before a failed beforeSend can leave it stale', async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+    const getReplaceFromMessageId = vi.fn(() => 'old-message')
+    const transport = createChatTransport({
+      resourceId: 'resource-a',
+      threadId: 'thread-a',
+      fetchImpl,
+      beforeSend: async () => {
+        throw new Error('thread creation failed')
+      },
+      getReplaceFromMessageId,
+    })
+
+    await expect(
+      transport.sendMessages({
+        chatId: 'thread-a',
+        messages,
+        messageId: undefined,
+        trigger: 'submit-message',
+        abortSignal: new AbortController().signal,
+      }),
+    ).rejects.toThrow('thread creation failed')
+
+    expect(getReplaceFromMessageId).toHaveBeenCalledTimes(1)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
   it('passes the current thread and newest user message to the preview callback', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

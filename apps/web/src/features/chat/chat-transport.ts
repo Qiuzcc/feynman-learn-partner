@@ -9,6 +9,8 @@ type ChatTransportOptions = {
   fetchImpl?: typeof fetch
   beforeSend?: () => Promise<string>
   onUserMessage?: (threadId: string, message: UIMessage) => void
+  getReplaceFromMessageId?: () => string | null
+  onEditStart?: () => void
 }
 
 export function createChatTransport({
@@ -17,12 +19,15 @@ export function createChatTransport({
   fetchImpl,
   beforeSend,
   onUserMessage,
+  getReplaceFromMessageId,
+  onEditStart,
 }: ChatTransportOptions) {
   let activeThreadId = threadId
   return new AssistantChatTransport({
     api: CHAT_ENDPOINT,
     ...(fetchImpl === undefined ? {} : { fetch: fetchImpl }),
     async prepareSendMessagesRequest({ messages }) {
+      const replaceFromMessageId = getReplaceFromMessageId?.()
       const latestMessage = messages.at(-1)
       if (!latestMessage) throw new Error('Cannot send an empty conversation')
       if (beforeSend && activeThreadId === threadId) {
@@ -49,10 +54,12 @@ export function createChatTransport({
         onUserMessage?.(activeThreadId, newestMessage)
       }
 
+      if (replaceFromMessageId) onEditStart?.()
       return {
         body: {
           messages: [newestMessage],
           memory: { resource: resourceId, thread: activeThreadId },
+          ...(replaceFromMessageId ? { replaceFromMessageId } : {}),
         },
       }
     },

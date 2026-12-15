@@ -1,10 +1,12 @@
+import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 import { RequestContext } from '@mastra/core/request-context'
 import { Hono } from 'hono'
 import { uiMessageChunkSchema } from 'ai'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ConversationMemory } from '../server/conversation-service'
+import { acquireThreadMutation } from '../server/thread-mutation-guard'
 import type { SettingsService } from '../server/settings-service'
 import { createChatRoute } from './chat-route'
 
@@ -113,6 +115,76 @@ function installMastra() {
   }
 }
 
+function installFailingMastra() {
+  singleton.mastra = {
+    getAgentById: () => ({
+      stream: async () => {
+        throw new Error('stream failed')
+      },
+    }),
+    getEditor: () => undefined,
+    getLogger: () => undefined,
+  }
+}
+
+function installOpenMastra() {
+  const fullStream = new ReadableStream({
+    start(controller) {
+      controller.enqueue({
+        type: 'start',
+        runId: 'run-open',
+        payload: { id: 'run-open' },
+      })
+    },
+  })
+  singleton.mastra = {
+    getAgentById: () => ({
+      stream: async () => ({ fullStream }),
+    }),
+    getEditor: () => undefined,
+    getLogger: () => undefined,
+  }
+}
+
+function editableMemory() {
+  const initial = makeThread()
+  const messages: MastraDBMessage[] = [
+    {
+      id: 'old-user',
+      role: 'user',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      threadId: initial.id,
+      resourceId: initial.resourceId,
+      content: { format: 2, parts: [{ type: 'text', text: 'Old question' }] },
+    },
+    {
+      id: 'old-assistant',
+      role: 'assistant',
+      createdAt: new Date('2026-01-01T00:00:01.000Z'),
+      threadId: initial.id,
+      resourceId: initial.resourceId,
+      content: { format: 2, parts: [{ type: 'text', text: 'Old answer' }] },
+    },
+  ]
+  const memory = {
+    getThreadById: vi.fn(async () => initial),
+    updateThread: vi.fn(async input => ({
+      ...initial,
+      ...input,
+      metadata: { ...initial.metadata, ...input.metadata },
+    })),
+    recall: vi.fn(async () => ({ messages, hasMore: false })),
+    saveMessages: vi.fn(async () => undefined),
+    deleteMessages: vi.fn(async () => undefined),
+  } as unknown as ConversationMemory
+  return memory
+}
+
+function expectThreadUnlocked() {
+  const release = acquireThreadMutation('thread-1')
+  release()
+}
+
 function createApp(memory: ConversationMemory) {
   const settings = {
     getConnectionApiKey: async () => 'current-secret-key',
@@ -125,21 +197,112 @@ function createApp(memory: ConversationMemory) {
   return app
 }
 
+const pendingResponses: Response[] = []
+
+afterEach(async () => {
+  await Promise.all(
+    pendingResponses.splice(0).map(async response => {
+      try {
+        await response.body?.cancel()
+      } catch {
+        // Already consumed or locked by the test.
+      }
+    }),
+  )
+})
+
 async function sendChat(
   app: Hono,
   messages: Array<{ id: string; role: 'user' | 'assistant'; parts: unknown[] }>,
+  extra: Record<string, unknown> = {},
+  signal?: AbortSignal,
 ) {
-  return app.request('/chat/personalAssistant', {
+  const response = await app.request('/chat/personalAssistant', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       messages,
       memory: { resource: 'resource-1', thread: 'thread-1' },
+      ...extra,
     }),
+    ...(signal ? { signal } : {}),
   })
+  pendingResponses.push(response)
+  return response
 }
 
 describe('chat route', () => {
+  it('replaces the latest user tail when replaceFromMessageId is provided', async () => {
+    installMastra()
+    const memory = editableMemory()
+    const app = createApp(memory)
+
+    const response = await sendChat(app, [
+      {
+        id: 'new-user',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Edited question' }],
+      },
+    ], { replaceFromMessageId: 'old-user' })
+
+    expect(response.status).toBe(200)
+    await response.text()
+    expect(memory.saveMessages).toHaveBeenCalledTimes(1)
+    expect(memory.deleteMessages).toHaveBeenCalledWith(['old-user', 'old-assistant'])
+    expectThreadUnlocked()
+  })
+
+  it('returns 409 when the thread mutation guard is busy', async () => {
+    installMastra()
+    const app = createApp(editableMemory())
+    const release = acquireThreadMutation('thread-1')
+    try {
+      const response = await sendChat(app, [
+        { id: 'new-user', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
+      ])
+      expect(response.status).toBe(409)
+    } finally {
+      release()
+    }
+  })
+
+  it('releases the guard after a normal stream', async () => {
+    installMastra()
+    const app = createApp(editableMemory())
+
+    const response = await sendChat(app, [
+      { id: 'new-user', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
+    ])
+    await response.text()
+
+    expectThreadUnlocked()
+  })
+
+  it('releases the guard when stream setup fails', async () => {
+    installFailingMastra()
+    const app = createApp(editableMemory())
+
+    const response = await sendChat(app, [
+      { id: 'new-user', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
+    ])
+
+    expect(response.status).toBe(500)
+    expectThreadUnlocked()
+  })
+
+  it('releases the guard when the request is aborted', async () => {
+    installOpenMastra()
+    const app = createApp(editableMemory())
+    const controller = new AbortController()
+
+    await sendChat(app, [
+      { id: 'new-user', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
+    ], {}, controller.signal)
+    controller.abort()
+
+    expectThreadUnlocked()
+  })
+
   it('streams AI SDK v7 UI message chunks with official usage metadata', async () => {
     installMastra()
     const initial = makeThread({

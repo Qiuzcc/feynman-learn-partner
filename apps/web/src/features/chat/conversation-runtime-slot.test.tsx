@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   createChatTransport: vi.fn(),
   assistant: vi.fn(),
   useModelOptions: vi.fn(),
+  collapseVisibleThreadPath: vi.fn(),
 }))
 
 vi.mock('@assistant-ui/ai-sdk', () => ({
@@ -23,6 +24,10 @@ vi.mock('@assistant-ui/ai-sdk', () => ({
 
 vi.mock('./chat-transport', () => ({
   createChatTransport: mocks.createChatTransport,
+}))
+
+vi.mock('./linear-thread', () => ({
+  collapseVisibleThreadPath: mocks.collapseVisibleThreadPath,
 }))
 
 vi.mock('@assistant-ui/react', () => ({
@@ -75,6 +80,8 @@ type RuntimeOptions = {
 type TransportOptions = {
   beforeSend?: () => Promise<string>
   onUserMessage?: (threadId: string, message: UIMessage) => void
+  getReplaceFromMessageId?: () => string | null
+  onEditStart?: () => void
 }
 
 let state = { isRunning: false, messages: [] as UIMessage[] }
@@ -99,6 +106,7 @@ function contextValue(
     error: null,
     create: vi.fn(),
     ensureDraftThread: vi.fn(async () => 'thread-a'),
+    fork: vi.fn(async () => false),
     select: vi.fn(),
     rename: vi.fn(async () => true),
     remove: vi.fn(),
@@ -155,6 +163,7 @@ beforeEach(() => {
   mocks.useChatRuntime.mockReset().mockReturnValue(runtime)
   mocks.createChatTransport.mockReset().mockReturnValue({})
   mocks.assistant.mockReset()
+  mocks.collapseVisibleThreadPath.mockReset()
   mocks.useModelOptions.mockReset().mockReturnValue({
     models: [], defaults: { modelEntryId: 'default-model', reasoningLevel: 'standard', contextUsageLimit: 200_000 }, status: 'ready',
   })
@@ -294,6 +303,58 @@ describe('ConversationRuntimeSlot', () => {
     renderSlot(value)
 
     expect(value.attachRuntime).toHaveBeenCalledWith('draft:1', runtime)
+  })
+
+  it('collapses the visible path after an edit stream finishes', () => {
+    renderSlot()
+    const transport = mocks.createChatTransport.mock.calls[0]?.[0] as TransportOptions
+    const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+
+    act(() => {
+      transport.onEditStart?.()
+      options.onFinish({ messages: [] })
+    })
+
+    expect(mocks.collapseVisibleThreadPath).toHaveBeenCalledWith(runtime)
+  })
+
+  it('collapses the visible path after an edit stream fails', () => {
+    renderSlot()
+    const transport = mocks.createChatTransport.mock.calls[0]?.[0] as TransportOptions
+    const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+
+    act(() => {
+      transport.onEditStart?.()
+      options.onError()
+    })
+
+    expect(mocks.collapseVisibleThreadPath).toHaveBeenCalledWith(runtime)
+  })
+
+  it('collapses the visible path when an edit run stops', () => {
+    renderSlot()
+    const transport = mocks.createChatTransport.mock.calls[0]?.[0] as TransportOptions
+
+    act(() => {
+      transport.onEditStart?.()
+      state = { isRunning: true, messages: [] }
+      for (const listener of listeners) listener()
+    })
+    act(() => {
+      state = { isRunning: false, messages: [] }
+      for (const listener of listeners) listener()
+    })
+
+    expect(mocks.collapseVisibleThreadPath).toHaveBeenCalledWith(runtime)
+  })
+
+  it('does not collapse a normal stream', () => {
+    renderSlot()
+    const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+
+    act(() => options.onFinish({ messages: [] }))
+
+    expect(mocks.collapseVisibleThreadPath).not.toHaveBeenCalled()
   })
 
   it('uses shared suggestions for an empty draft', () => {

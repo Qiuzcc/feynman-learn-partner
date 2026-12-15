@@ -10,6 +10,7 @@ import {
   type ConversationMemory,
   type ConversationSettingsProvider,
 } from './conversation-service'
+import { ObservationalMemoryRebuildError } from './observational-memory-maintenance'
 
 const resourceIdSchema = z
   .string()
@@ -31,6 +32,10 @@ const updateModelConfigBodySchema = modelConfigSchema.extend({
 const renameBodySchema = z.object({
   resourceId: resourceIdSchema,
   title: z.string(),
+})
+const forkBodySchema = z.object({
+  resourceId: resourceIdSchema,
+  messageId: z.string().min(1),
 })
 const messagesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),
@@ -81,6 +86,9 @@ function errorResponse(c: Context, error: unknown): Response {
   }
   if (error instanceof ConversationConfigurationError) {
     return c.json({ error: error.message }, 409)
+  }
+  if (error instanceof ObservationalMemoryRebuildError) {
+    return c.json({ error: error.message, code: error.code }, 500)
   }
   return c.json({ error: 'Internal server error' }, 500)
 }
@@ -159,13 +167,19 @@ export function createConversationRoutes(
         )
       }),
     }),
+    registerApiRoute('/conversations/:threadId/forks', {
+      method: 'POST',
+      handler: handle(getMemory, getSettings, async (service, c) => {
+        const body = parseWith(forkBodySchema, await parseJson(c))
+        return c.json(
+          await service.fork(body.resourceId, pathThreadId(c), body.messageId),
+        )
+      }),
+    }),
     registerApiRoute('/conversations/:threadId/model-config', {
       method: 'PUT',
       handler: handle(getMemory, getSettings, async (service, c) => {
-        const body = parseWith(
-          updateModelConfigBodySchema,
-          await parseJson(c),
-        )
+        const body = parseWith(updateModelConfigBodySchema, await parseJson(c))
         return c.json({
           conversation: await service.updateModelConfig(
             body.resourceId,

@@ -1,4 +1,7 @@
-import { AssistantRuntimeProvider } from '@assistant-ui/react'
+import {
+  AssistantRuntimeProvider,
+  type AssistantRuntime,
+} from '@assistant-ui/react'
 import { useAISDKChat, useChatRuntime } from '@assistant-ui/ai-sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -14,6 +17,8 @@ import { Assistant } from './assistant'
 import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 
 import { createChatTransport } from './chat-transport'
+import { ChatActionsProvider } from './chat-actions-context'
+import { collapseVisibleThreadPath } from './linear-thread'
 import { DRAFT_THREAD_ID, useConversations } from './conversations-provider'
 import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
 import { renderableMessages } from './renderable-messages'
@@ -66,6 +71,7 @@ export function ConversationRuntimeSlot({
     detachRuntime,
     tryReserveRun,
     releaseRun,
+    fork,
   } = useConversations()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
   const chatRef = useRef<ChatHelpers>(undefined)
@@ -121,6 +127,9 @@ export function ConversationRuntimeSlot({
     [isDraft, resolvedThreadId, setDraftModelConfig, updateModelConfig],
   )
   const [hasMessages, setHasMessages] = useState(initialMessages.length > 0)
+  const replaceFromMessageIdRef = useRef<string | null>(null)
+  const pendingMutationRef = useRef(false)
+  const runtimeRef = useRef<AssistantRuntime | null>(null)
   const suggestions = useMemo(
     () => welcomeSuggestions.map(prompt => ({ prompt })),
     [welcomeSuggestions],
@@ -161,6 +170,12 @@ export function ConversationRuntimeSlot({
     },
     [previewTitle],
   )
+  const finishEditMutation = useCallback(() => {
+    if (!pendingMutationRef.current) return
+    pendingMutationRef.current = false
+    if (runtimeRef.current) collapseVisibleThreadPath(runtimeRef.current)
+  }, [])
+
   const transport = useMemo(
     () =>
       // The transport only reads the chat ref inside its send callback, never during render.
@@ -170,6 +185,14 @@ export function ConversationRuntimeSlot({
         threadId,
         beforeSend,
         onUserMessage: handleUserMessage,
+        getReplaceFromMessageId: () => {
+          const messageId = replaceFromMessageIdRef.current
+          replaceFromMessageIdRef.current = null
+          return messageId
+        },
+        onEditStart: () => {
+          pendingMutationRef.current = true
+        },
       }),
     [beforeSend, handleUserMessage, resourceId, threadId],
   )
@@ -196,13 +219,23 @@ export function ConversationRuntimeSlot({
         applyGeneratedTitle(threadId, title)
       }
     },
-    onFinish: () => releaseRun(runtimeKey),
-    onError: () => releaseRun(runtimeKey),
+    onFinish: () => {
+      releaseRun(runtimeKey)
+      finishEditMutation()
+    },
+    onError: () => {
+      releaseRun(runtimeKey)
+      finishEditMutation()
+    },
   })
 
   useEffect(() => {
+    runtimeRef.current = runtime
     attachRuntime(runtimeKey, runtime)
-    return () => detachRuntime(runtimeKey)
+    return () => {
+      runtimeRef.current = null
+      detachRuntime(runtimeKey)
+    }
   }, [attachRuntime, detachRuntime, runtime, runtimeKey])
 
   useEffect(() => {
@@ -215,6 +248,7 @@ export function ConversationRuntimeSlot({
       if (state.isRunning !== lastRunning) {
         lastRunning = state.isRunning
         updateRuntimeRunning(runtimeKey, state.isRunning)
+        if (!state.isRunning) finishEditMutation()
       }
       if (messageCount !== lastMessageCount) {
         lastMessageCount = messageCount
@@ -226,6 +260,7 @@ export function ConversationRuntimeSlot({
       }
     })
   }, [
+    finishEditMutation,
     markThreadDirty,
     runtime,
     runtimeKey,
@@ -234,22 +269,37 @@ export function ConversationRuntimeSlot({
     updateRuntimeRunning,
   ])
 
+  const chatActions = useMemo(
+    () => ({
+      setReplaceFromMessageId: (messageId: string) => {
+        replaceFromMessageIdRef.current = messageId
+      },
+      clearReplaceFromMessageId: () => {
+        replaceFromMessageIdRef.current = null
+      },
+      fork: (messageId: string) => fork(resolvedThreadId, messageId),
+    }),
+    [fork, resolvedThreadId],
+  )
+
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <ChatRuntimeAccess onReady={handleChatReady} />
       {viewTarget
         ? createPortal(
-            <Assistant
-              resourceId={resourceId ?? ''}
-              threadId={resolvedThreadId}
-              contextUsageLimit={contextUsageLimit}
-              modelConfig={modelConfig}
-              onModelConfigChange={onModelConfigChange}
-              modelOptions={modelOptions}
-              modelBlockReason={modelBlockReason}
-              initialPage={initialPage}
-              canStartRun={canStartRun}
-            />,
+            <ChatActionsProvider value={chatActions}>
+              <Assistant
+                resourceId={resourceId ?? ''}
+                threadId={resolvedThreadId}
+                contextUsageLimit={contextUsageLimit}
+                modelConfig={modelConfig}
+                onModelConfigChange={onModelConfigChange}
+                modelOptions={modelOptions}
+                modelBlockReason={modelBlockReason}
+                initialPage={initialPage}
+                canStartRun={canStartRun}
+              />
+            </ChatActionsProvider>,
             viewTarget,
           )
         : null}

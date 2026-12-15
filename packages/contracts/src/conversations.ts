@@ -41,6 +41,16 @@ export type ConversationMessagesPage = {
   nextCursor: string | null
 }
 
+export type ForkConversationRequest = {
+  resourceId: string
+  messageId: string
+}
+
+export type ForkConversationResponse = {
+  conversation: ConversationDTO
+  messages: UIMessage[]
+}
+
 export type ConversationMessagesOptions = {
   limit?: number
   before?: string
