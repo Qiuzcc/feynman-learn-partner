@@ -10,6 +10,9 @@
     "smoke:studio:pg": "tsx src/pg-validation/studio.smoke.ts",
     "build": "mastra build",
     "test": "vitest run",
+    "identity:init": "node --import tsx src/identity-validation/bootstrap.ts",
+    "smoke:identity": "node --import tsx src/identity-validation/smoke.mjs",
+    "test:identity": "node --import tsx --test --test-concurrency=1 src/identity-validation/*.integration.ts",
     "test:db": "node --import tsx --test src/db/postgres.integration.ts",
     "test:mastra-pg": "node --import tsx --test --test-concurrency=1 src/pg-validation/*.integration.ts",
     "settings:import-env": "tsx src/scripts/import-settings-from-env.ts",
@@ -30,12 +33,16 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@hono/node-server": "^2.1.12",
+    "@mastra/hono": "1.7.31",
     "@mastra/pg": "1.40.1",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
+    "better-auth": "1.7.30",
     "drizzle-kit": "^0.31.11",
     "hono": "4.13.24",
     "mastra": "^1.41.0",
+    "playwright": "^1.66.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

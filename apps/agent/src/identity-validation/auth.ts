@@ -1,0 +1,61 @@
+import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { betterAuth } from 'better-auth'
+import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { user, session, account, verification } from '../db/schema'
+import type { createDatabasePools } from '../db/pools'
+
+export type Pools = ReturnType<typeof createDatabasePools>
+export type AuthOptions = {
+  db: Pick<
+    Pools['db'],
+    'select' | 'insert' | 'update' | 'delete' | 'transaction'
+  >
+  baseURL: string
+  origins: string[]
+  secret: string
+  registrationOpen?: boolean
+}
+export function createAuth(options: AuthOptions, autoSignIn = true) {
+  if (!options.secret.trim()) throw new Error('Missing authentication secret')
+  return betterAuth({
+    baseURL: options.baseURL,
+    basePath: '/auth',
+    trustedOrigins: options.origins,
+    secret: options.secret,
+    database: drizzleAdapter(options.db, {
+      provider: 'pg',
+      transaction: true,
+      schema: { user, session, account, verification },
+    }),
+    session: { cookieCache: { enabled: false } },
+    logger: { disabled: true },
+    emailAndPassword: {
+      enabled: true,
+      autoSignIn,
+      disableSignUp: !options.registrationOpen,
+    },
+    hooks: {
+      before: createAuthMiddleware(async ctx => {
+        if (
+          ctx.path === '/update-user' &&
+          (typeof ctx.body?.name !== 'string' ||
+            !ctx.body.name.trim() ||
+            Object.keys(ctx.body).length !== 1)
+        )
+          throw new APIError('BAD_REQUEST')
+        if (ctx.path === '/change-password')
+          return {
+            context: { body: { ...ctx.body, revokeOtherSessions: true } },
+          }
+      }),
+    },
+    advanced: {
+      defaultCookieAttributes: {
+        sameSite: 'none',
+        secure: true,
+        httpOnly: true,
+      },
+    },
+  })
+}
+export type Auth = ReturnType<typeof createAuth>

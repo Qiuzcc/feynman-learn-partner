@@ -17,6 +17,10 @@ vi.mock('@/features/chat/api', () => ({
   CONVERSATION_MESSAGES_PAGE_SIZE: 50,
 }))
 
+// Hash History 在模块加载时读取地址；先设置初始路由，避免冷加载占用用例超时。
+window.location.hash = '#/settings/appearance'
+const { App } = await import('./app')
+
 beforeEach(() => {
   window.localStorage.clear()
   window.location.hash = '#/settings/appearance'
@@ -29,7 +33,6 @@ describe('app startup with unavailable storage', () => {
       throw new Error('storage unavailable')
     })
     const user = userEvent.setup()
-    const { App } = await import('./app')
 
     render(<App />)
 
@@ -45,7 +48,6 @@ describe('app startup with unavailable storage', () => {
       throw new Error('storage unavailable')
     })
     const user = userEvent.setup()
-    const { App } = await import('./app')
 
     render(<App />)
 

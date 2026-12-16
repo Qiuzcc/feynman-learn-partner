@@ -8,6 +8,13 @@
       "when": 1797394034498,
       "tag": "0000_init_schemas",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797412769948,
+      "tag": "0001_wooden_whistler",
+      "breakpoints": true
     }
   ]
 }
