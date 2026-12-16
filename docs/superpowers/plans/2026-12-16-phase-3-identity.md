@@ -188,5 +188,5 @@ assert.equal(afterWebLogout, 401)
 
 - [x] **2. 确认红灯。** 运行 `pnpm --filter agent exec tsx src/identity-validation/smoke.mjs`，确认旧探针的分端注册不满足同一用户与重启断言。
 - [x] **3. 实现。** 编排两端测试生命周期，逐端复查 3.1 的来源、Cookie、事件顺序与失效重连。结束时释放窗口、服务、连接和临时用户。只记录版本、来源、状态与通过项。
-- [ ] **4. 复验。** 串行运行 `pnpm db:test:up && pnpm --filter agent test:identity && pnpm --filter agent smoke:identity && pnpm typecheck && pnpm test`。预期全部退出码为 0；缺少浏览器、Electron 或 PostgreSQL 均标为未覆盖，不得关闭 R03。
+- [x] **4. 复验。** 串行运行 `pnpm db:test:up && pnpm --filter agent test:identity && pnpm --filter agent smoke:identity && pnpm typecheck && pnpm test`。预期全部退出码为 0；缺少浏览器、Electron 或 PostgreSQL 均标为未覆盖，不得关闭 R03。
 - [x] **5. 提交。** `test(agent): 验收跨端数据库会话与流式重连（3.7）`。整分支独立审查后再准备 PR，核对账本与证据。合入、部署和正式切换分别核实。
