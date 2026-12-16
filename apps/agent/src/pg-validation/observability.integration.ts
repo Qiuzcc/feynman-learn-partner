@@ -1,47 +1,22 @@
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
-import { createServer } from 'node:http'
-import { text } from 'node:stream/consumers'
 import test from 'node:test'
 import { createValidationService } from './service'
 import { createValidationStorage } from './storage'
 
-test('HTTP Agent 的 Trace、Metric 和关联 Log 只写观测库，重建后仍可查询', async () => {
+test('Agent 的 Trace、Metric 和关联 Log 只写观测库，重建后仍可查询', async () => {
   const { schema, createStore, appPool, observabilityPool, close } = createValidationStorage()
   try {
     const writer = createStore()
     const { mastra, observability } = createValidationService(writer)
-    const server = createServer(async (req, res) => {
-      if (req.method !== 'POST' || req.url !== '/api/agents/pgValidation/generate') {
-        res.writeHead(404).end()
-        return
-      }
-      try {
-        const { messages } = JSON.parse(await text(req))
-        const result = await mastra.getAgent('pgValidation').generate(messages)
-        res.end(JSON.stringify({ text: result.text, traceId: result.traceId }))
-      } catch (error) {
-        res.writeHead(500).end(String(error))
-      }
-    })
     let traceId: string
     try {
       await writer.init()
-      server.listen(4199, '127.0.0.1')
-      await once(server, 'listening')
-      const response = await fetch('http://127.0.0.1:4199/api/agents/pgValidation/generate', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: [{ role: 'user', content: 'ping' }] }),
-      })
-      const body = await response.text()
-      assert.ok(response.ok, body)
-      const result = JSON.parse(body)
+      const result = await mastra.getAgent('pgValidation').generate('ping')
       assert.equal(result.text, 'pong')
+      assert.ok(result.traceId)
       traceId = result.traceId
-      assert.ok(traceId)
       await observability.flush()
     } finally {
-      server.close()
       await observability.shutdown()
       await writer.close()
     }

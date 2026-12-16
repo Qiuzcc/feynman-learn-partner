@@ -9,7 +9,7 @@ export function createValidationStorage(mode: 'temporary' | 'studio' = 'temporar
     OBSERVABILITY_DATABASE_URL:
       'postgresql://feynman_observability:test_observability@127.0.0.1:5433/feynman_observability',
   })
-  const schema = mode === 'studio' ? 'pg_validation_studio' : `v_${randomUUID().replaceAll('-', '')}`
+  const schema = mode === 'studio' ? 'mastra_validation_studio' : `v_${randomUUID().replaceAll('-', '')}`
   return {
     ...pools,
     schema,
