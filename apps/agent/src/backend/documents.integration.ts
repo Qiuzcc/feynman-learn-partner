@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+import { randomBytes, randomUUID } from 'node:crypto'
+import test from 'node:test'
+import { inArray } from 'drizzle-orm'
+import { user } from '../db/schema'
+import { prepareBackendDatabase, registerClient } from './fixture'
+import { startBackend } from './server'
+import { documentsFor } from './documents'
+import { modelConnections, modelEntries } from '../db/schema'
+
+test('同一运行只保存一次且删除不复活', async () => {
+  const pools = await prepareBackendDatabase()
+  const url = 'http://127.0.0.1:4198'
+  const server = await startBackend({ pools, baseURL: url, origins: [url], secret: 'backend-test-secret-at-least-32-characters', encryptionKey: randomBytes(32).toString('base64'), registrationOpen: true })
+  const suffix = randomUUID()
+  const clients = [await registerClient(url, `${suffix}-a`), await registerClient(url, `${suffix}-b`)]
+  const first = documentsFor({ userId: (await (await fetch(`${url}/identity`, { headers: { cookie: clients[0]!.cookie } })).json()).userId }, pools.db)
+  const second = documentsFor({ userId: (await (await fetch(`${url}/identity`, { headers: { cookie: clients[1]!.cookie } })).json()).userId }, pools.db)
+  const connectionId = randomUUID()
+  const modelEntryId = randomUUID()
+  await pools.db.insert(modelConnections).values({ id: connectionId, userId: first.owner.userId, providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1/v1', encryptedApiKey: 'sealed', nonce: 'nonce' })
+  await pools.db.insert(modelEntries).values({ id: modelEntryId, userId: first.owner.userId, connectionId, providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1/v1', modelId: 'model' })
+  const run = { runId: randomUUID(), threadId: randomUUID(), anchorMessageId: null, modelEntryId, connectionId }
+  await first.register(run)
+  try {
+    const ids = [await first.save(run.runId, 'title', 'body'), await first.save(run.runId, 'changed', 'changed')]
+    assert.equal(new Set(ids.map(result => result.documentId)).size, 1)
+    await assert.rejects(first.save(randomUUID(), 'title', 'body'), { status: 404 })
+    for (const content of ['', 'a'.repeat(200001)]) await assert.rejects(first.update(ids[0]!.documentId, content), { status: 400 })
+    const updated = await first.update(ids[0]!.documentId, '# Edited\nbody')
+    const retried = await first.save(run.runId, 'changed', 'changed')
+    assert.equal((await first.visit(retried.documentId)).content, updated.content)
+    await assert.rejects(second.visit(ids[0]!.documentId), { status: 404 })
+    await first.setFavorite(ids[0]!.documentId, true)
+    assert.equal((await first.list({ tab: 'favorites', sort: 'created', query: '' })).length, 1)
+    await first.delete(ids[0]!.documentId)
+    await assert.rejects(first.save(run.runId, 'title', 'body'), { status: 409 })
+    const list = await fetch(`${url}/knowledge-docs`, { headers: { cookie: clients[0]!.cookie } })
+    assert.equal(list.status, 200)
+    assert.equal((await list.json()).documents.length, 0)
+  } finally {
+    await server.close()
+    await pools.db.delete(user).where(inArray(user.email, clients.map(client => client.email)))
+    await pools.close()
+  }
+})

@@ -96,11 +96,11 @@
 
 **接口：** `RunRef = Ref & { runId: string; threadId: string; anchorMessageId: string | null }`；`documentsFor(owner: Owner)` 提供 `register(run: RunRef): Promise<void>`、`save(runId: string, title: string, content: string): Promise<{ documentId: string; savedAt: string }>` 及旧文档服务去掉 resourceId 的列表、访问、收藏、编辑和删除接口。登记和生成保存仅内部调用。
 
-- [ ] 1. 测试 `同一运行只保存一次且删除不复活`：`assert.equal(new Set(ids).size, 1)`、`assert.equal(afterRetry.content, edited)`、`assert.equal(countAfterDeleteRetry, 0)`。覆盖 0、1、200000、200001 字符，跨用户操作、排序和服务重启。
-- [ ] 2. 运行 T，确认文档路由尚未发布。
-- [ ] 3. 对照 `S/server/knowledge-document-routes.ts` 实现应用路由。事务锁定本人运行登记，插入正文并写完成标记；重复请求返回既有凭据，删除后同一运行返回 409。验证用户、线程、运行组合，文档不依赖客户端文件。
-- [ ] 4. 运行 T、V，复核 Phase 4 五项证据；注明此处用登记夹具，真实 Workflow 见 5.5。
-- [ ] 5. 提交 `feat(agent): 持久化个人知识文档与幂等保存凭据（4.5）`。
+- [x] 1. 测试 `同一运行只保存一次且删除不复活`：`assert.equal(new Set(ids).size, 1)`、`assert.equal(afterRetry.content, edited)`、`assert.equal(countAfterDeleteRetry, 0)`。覆盖 0、1、200000、200001 字符，跨用户操作、排序和服务重启。
+- [x] 2. 运行 T，确认文档路由尚未发布。
+- [x] 3. 对照 `S/server/knowledge-document-routes.ts` 实现应用路由。事务锁定本人运行登记，插入正文并写完成标记；重复请求返回既有凭据，删除后同一运行返回 409。验证用户、线程、运行组合，文档不依赖客户端文件。
+- [x] 4. 运行 T、V，复核 Phase 4 五项证据；注明此处用登记夹具，真实 Workflow 见 5.5。
+- [x] 5. 提交 `feat(agent): 持久化个人知识文档与幂等保存凭据（4.5）`。
 
 ### Task 5.1：跨实例执行权与失锁验证门槛
 

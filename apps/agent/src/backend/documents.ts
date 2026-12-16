@@ -1,0 +1,69 @@
+import { randomUUID } from 'node:crypto'
+import { and, desc, eq, ilike, or } from 'drizzle-orm'
+import type { KnowledgeDocumentDetail, KnowledgeDocumentListOptions, KnowledgeDocumentSummary } from '@feynman-learn-partner/contracts'
+import { knowledgeDocuments, knowledgeRuns } from '../db/schema'
+import { firstHeadingTitle } from '../mastra/workflows/knowledge-doc-transcript'
+import type { BackendPools } from './storage'
+import type { Ref } from './settings'
+
+export type RunRef = Ref & { runId: string; threadId: string; anchorMessageId: string | null }
+export class DocumentError extends Error { constructor(readonly status: number, message: string) { super(message) } }
+function summary(row: typeof knowledgeDocuments.$inferSelect): KnowledgeDocumentSummary {
+  return { id: row.id, title: row.title, favorite: row.favorite, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), lastAccessedAt: row.lastAccessedAt.toISOString() }
+}
+function detail(row: typeof knowledgeDocuments.$inferSelect): KnowledgeDocumentDetail { return { ...summary(row), content: row.content } }
+
+export class DocumentStore {
+  constructor(readonly owner: { userId: string }, private readonly db: BackendPools['db']) {}
+  async register(run: RunRef) {
+    await this.db.insert(knowledgeRuns).values({ id: run.runId, userId: this.owner.userId, threadId: run.threadId, anchorMessageId: run.anchorMessageId, modelEntryId: run.modelEntryId, connectionId: run.connectionId, status: 'running' })
+  }
+  async save(runId: string, title: string, content: string) {
+    if (Array.from(content).length < 1 || Array.from(content).length > 200000) throw new DocumentError(400, 'Invalid content length')
+    return this.db.transaction(async tx => {
+      const runs = await tx.select().from(knowledgeRuns).where(and(eq(knowledgeRuns.id, runId), eq(knowledgeRuns.userId, this.owner.userId))).for('update')
+      const run = runs[0]
+      if (!run) throw new DocumentError(404, 'Run not found')
+      const existing = await tx.select().from(knowledgeDocuments).where(and(eq(knowledgeDocuments.runId, runId), eq(knowledgeDocuments.userId, this.owner.userId))).limit(1)
+      if (existing[0]) return { documentId: existing[0].id, savedAt: existing[0].updatedAt.toISOString() }
+      if (run.savedAt) throw new DocumentError(409, 'Run already saved')
+      const id = randomUUID()
+      const now = new Date()
+      await tx.insert(knowledgeDocuments).values({ id, userId: this.owner.userId, threadId: run.threadId, runId, title, content, createdAt: now, updatedAt: now, lastAccessedAt: now })
+      await tx.update(knowledgeRuns).set({ status: 'completed', savedAt: now, updatedAt: now }).where(eq(knowledgeRuns.id, runId))
+      return { documentId: id, savedAt: now.toISOString() }
+    })
+  }
+  async list(options: KnowledgeDocumentListOptions): Promise<KnowledgeDocumentSummary[]> {
+    if (!['recent', 'favorites'].includes(options.tab) || !['recent', 'created'].includes(options.sort)) throw new DocumentError(400, 'Invalid list options')
+    const query = options.query.trim()
+    if (Array.from(query).length > 100) throw new DocumentError(400, 'Query too long')
+    const where = and(eq(knowledgeDocuments.userId, this.owner.userId), options.tab === 'favorites' ? eq(knowledgeDocuments.favorite, true) : undefined, query ? or(ilike(knowledgeDocuments.title, `%${query}%`), ilike(knowledgeDocuments.content, `%${query}%`)) : undefined)
+    const order = options.sort === 'created' ? desc(knowledgeDocuments.createdAt) : desc(knowledgeDocuments.lastAccessedAt)
+    const rows = await this.db.select().from(knowledgeDocuments).where(where).orderBy(order, desc(knowledgeDocuments.id))
+    return rows.map(summary)
+  }
+  private async get(id: string) {
+    const rows = await this.db.select().from(knowledgeDocuments).where(and(eq(knowledgeDocuments.id, id), eq(knowledgeDocuments.userId, this.owner.userId))).limit(1)
+    if (!rows[0]) throw new DocumentError(404, 'Document not found')
+    return rows[0]
+  }
+  async visit(id: string) {
+    const old = await this.get(id)
+    const rows = await this.db.update(knowledgeDocuments).set({ lastAccessedAt: new Date() }).where(and(eq(knowledgeDocuments.id, id), eq(knowledgeDocuments.userId, this.owner.userId))).returning()
+    return detail(rows[0] ?? old)
+  }
+  async update(id: string, content: string) {
+    if (Array.from(content).length < 1 || Array.from(content).length > 200000) throw new DocumentError(400, 'Invalid content length')
+    const old = await this.get(id)
+    const rows = await this.db.update(knowledgeDocuments).set({ content, title: firstHeadingTitle(content) ?? old.title, updatedAt: new Date() }).where(and(eq(knowledgeDocuments.id, id), eq(knowledgeDocuments.userId, this.owner.userId))).returning()
+    return detail(rows[0]!)
+  }
+  async setFavorite(id: string, favorite: boolean) {
+    await this.get(id)
+    const rows = await this.db.update(knowledgeDocuments).set({ favorite, updatedAt: new Date() }).where(and(eq(knowledgeDocuments.id, id), eq(knowledgeDocuments.userId, this.owner.userId))).returning()
+    return detail(rows[0]!)
+  }
+  async delete(id: string) { await this.get(id); await this.db.delete(knowledgeDocuments).where(and(eq(knowledgeDocuments.id, id), eq(knowledgeDocuments.userId, this.owner.userId))) }
+}
+export function documentsFor(owner: { userId: string }, db: BackendPools['db']) { return new DocumentStore(owner, db) }

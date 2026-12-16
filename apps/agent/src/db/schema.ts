@@ -139,6 +139,7 @@ export const knowledgeRuns = app.table('knowledge_runs', {
   modelEntryId: text('model_entry_id').notNull(),
   connectionId: text('connection_id').notNull(),
   status: text('status').notNull(),
+  savedAt: timestamp('saved_at', { withTimezone: true }),
   suspendedStep: text('suspended_step'),
   ...dates(),
 }, t => [

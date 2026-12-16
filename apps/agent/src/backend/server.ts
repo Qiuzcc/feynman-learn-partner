@@ -12,6 +12,7 @@ import type { BackendPools } from './storage'
 import { createBackendStorage } from './storage'
 import { createCredentials } from './credentials'
 import { mountSettings } from './settings-routes'
+import { mountDocuments } from './document-routes'
 import type { ModelTestInput } from '../server/model-connection-tester'
 import type { ModelTestResult } from '@feynman-learn-partner/contracts'
 
@@ -40,7 +41,7 @@ export function createBackendApp(options: BackendOptions) {
   ])
   app.use('*', async (c, next) => {
     if (c.req.method === 'OPTIONS') return next()
-    if (allowed.has(`${c.req.method} ${c.req.path}`) || c.req.path.startsWith('/settings')) return next()
+    if (allowed.has(`${c.req.method} ${c.req.path}`) || c.req.path.startsWith('/settings') || c.req.path.startsWith('/knowledge-docs')) return next()
     return c.body(null, 404)
   })
   const requireOwner = async (headers: Headers): Promise<Owner> => {
@@ -50,6 +51,7 @@ export function createBackendApp(options: BackendOptions) {
     return Object.freeze(identity)
   }
   mountSettings(app, requireOwner, { db: options.pools.db, credentials: createCredentials(options.encryptionKey), modelTester: options.modelTester, webSearchTester: options.webSearchTester })
+  mountDocuments(app, requireOwner, options.pools.db)
   const apiRoutes = (['GET', 'POST'] as const).map(method =>
     registerApiRoute('/auth/*', { method, handler: c => auth.handler(c.req.raw) }),
   )
