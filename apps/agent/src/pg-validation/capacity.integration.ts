@@ -64,11 +64,34 @@ test('三信号共享物理容量，等于上限不删，超过后只清最旧�
   assert.deepEqual(new Set(await db.sizes()), new Set(rows.filter(row => !row.relname.endsWith('_2000'))))
 })
 
+test('活动跨度经 trace → log → run → metric → span 传递保护，追加完成版本后释放', async t => {
+  const db = await fixture(t)
+  const { pool, schema } = db
+  const spans = `"${schema}".mastra_span_events_2000`
+  await pool.query(`UPDATE ${spans} SET "isPending"=true WHERE "parentSpanId" IS NULL`)
+  await pool.query(`UPDATE "${schema}".mastra_log_events_2000 SET "runId"='bridge-run', "spanId"=NULL`)
+  await pool.query(`UPDATE "${schema}".mastra_metric_events_2001
+    SET "traceId"=NULL, "runId"='bridge-run', "spanId"='bridge-span'`)
+  await pool.query(`UPDATE "${schema}".mastra_log_events_2001
+    SET "traceId"=NULL, "runId"=NULL, "spanId"='bridge-span'`)
+  const config = capacityConfig({ OBSERVABILITY_MAX_SIZE_GB: '0.000001' })
+  const remaining = async () => (await db.sizes()).map(row => row.relname).filter(name => /_200[01]$/.test(name)).sort()
+  t.mock.method(console, 'warn', () => {})
+  await cleanCapacity(db, config)
+  assert.deepEqual(await remaining(), [...tables.map(name => `${name}_2000`),
+    'mastra_metric_events_2001', 'mastra_log_events_2001'].sort())
+  await pool.query(`INSERT INTO ${spans} SELECT (jsonb_populate_record(NULL::${spans},
+    to_jsonb(s) || jsonb_build_object('isPending', false, 'endedAt', s."endedAt" + interval '1 day'))).*
+    FROM ${spans} s WHERE "parentSpanId" IS NULL`)
+  await cleanCapacity(db, config)
+  assert.deepEqual(await remaining(), [])
+})
+
 test('跨连接互斥；定时清理保护 pending 及跨分区关联，无进展告警并可停止', async t => {
   const db = await fixture(t)
   const { pool, schema } = db
   await pool.query(`UPDATE "${schema}".mastra_span_events_2000 SET "isPending"=true WHERE "parentSpanId" IS NULL`)
-  await pool.query(`UPDATE "${schema}".mastra_log_events_2001 SET "traceId"=
+  await pool.query(`UPDATE "${schema}".mastra_log_events_2001 SET "runId"=NULL, "spanId"=NULL, "traceId"=
     (SELECT "traceId" FROM "${schema}".mastra_span_events_2000 LIMIT 1)`)
   const config = capacityConfig({ OBSERVABILITY_MAX_SIZE_GB: '0.000001', OBSERVABILITY_CLEANUP_INTERVAL_MS: '20' })
   const client = await pool.connect()

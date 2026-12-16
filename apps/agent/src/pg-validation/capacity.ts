@@ -39,18 +39,25 @@ async function trim(client: PoolClient, schema: string, { high, target }: Return
   const snapshot = await inventory(client, schema)
   let bytes = snapshot.bytes
   if (bytes <= high) return { status: 'within', bytes }
-  const active = await client.query<{ traceId: string | null, runId: string | null, spanId: string }>(`
-    SELECT DISTINCT s."traceId", s."runId", s."spanId" FROM ${parents[0]} s
-    WHERE (s."isPending" OR s."endedAt" IS NULL) AND NOT EXISTS (
-      SELECT 1 FROM ${parents[0]} done WHERE done."traceId"=s."traceId" AND done."spanId"=s."spanId"
-        AND NOT done."isPending" AND done."endedAt" > s."endedAt"
-    )`)
-  const ids = (['traceId', 'runId', 'spanId'] as const).map(key => active.rows.map(row => row[key]).filter(Boolean))
+  // UNION 对已访问的关联去重并终止环路，仅将受保护的分区名返回应用。
+  const events = parents.map(parent => `SELECT tableoid, "traceId", "runId", "spanId" FROM ${parent}`)
+  // 避免为大量分区的递归计划即时编译，延长写锁持有时间。
+  await client.query('SET LOCAL jit = off')
+  const active = await client.query<{ name: string }>(`
+    WITH RECURSIVE linked AS (
+      SELECT s.tableoid, s."traceId", s."runId", s."spanId" FROM ${parents[0]} s
+      WHERE s."isPending" AND NOT EXISTS (
+        SELECT 1 FROM ${parents[0]} done WHERE done."traceId"=s."traceId" AND done."spanId"=s."spanId"
+          AND NOT done."isPending" AND done."endedAt" > s."endedAt"
+      )
+      UNION
+      SELECT e.* FROM linked l JOIN (${events.join(' UNION ALL ')}) e
+        ON e."traceId"=l."traceId" OR e."runId"=l."runId" OR e."spanId"=l."spanId"
+    ) SELECT DISTINCT format('%I.%I', n.nspname, c.relname) AS name
+      FROM linked l JOIN pg_class c ON c.oid=l.tableoid JOIN pg_namespace n ON n.oid=c.relnamespace`)
+  const protectedParts = new Set(active.rows.map(row => row.name))
   for (const part of snapshot.rows) {
-    if (!part.closed || !part.bytes) continue
-    const protectedRows = await client.query(`SELECT 1 FROM ${part.name}
-      WHERE "traceId"=ANY($1) OR "runId"=ANY($2) OR "spanId"=ANY($3) LIMIT 1`, ids)
-    if (protectedRows.rowCount) continue
+    if (!part.closed || !part.bytes || protectedParts.has(part.name)) continue
     await client.query(`DROP TABLE ${part.name}`)
     const next = (await inventory(client, schema)).bytes
     if (next >= bytes) break
