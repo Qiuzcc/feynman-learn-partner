@@ -14,8 +14,8 @@ services:
       test:
         - CMD-SHELL
         - >-
-          PGPASSWORD="$${APP_DB_PASSWORD}" psql -h 127.0.0.1 -U feynman_app -d feynman_app -c 'SELECT 1' &&
-          PGPASSWORD="$${OBSERVABILITY_DB_PASSWORD}" psql -h 127.0.0.1 -U feynman_observability -d feynman_observability -c 'SELECT 1'
+          PGPASSWORD="$${APP_DB_PASSWORD}" psql -h postgres -U feynman_app -d feynman_app -c 'SELECT 1' &&
+          PGPASSWORD="$${OBSERVABILITY_DB_PASSWORD}" psql -h postgres -U feynman_observability -d feynman_observability -c 'SELECT 1'
       interval: 3s
       timeout: 5s
       retries: 10
