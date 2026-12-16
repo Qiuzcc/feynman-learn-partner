@@ -6,7 +6,7 @@ import type {
   KnowledgeDocRun,
   KnowledgeDocStep,
   KnowledgeDocStepStatus,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 import { KnowledgeDocContext } from './knowledge-doc-context'
 import {
   KnowledgeDocExchange,

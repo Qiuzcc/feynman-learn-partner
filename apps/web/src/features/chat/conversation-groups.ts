@@ -1,4 +1,4 @@
-import type { ConversationDTO } from '@mastra-demo/contracts'
+import type { ConversationDTO } from '@feynman-learn-partner/contracts'
 
 export type ConversationGroupKey = 'today' | 'yesterday' | 'earlier'
 

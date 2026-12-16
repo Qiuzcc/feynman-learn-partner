@@ -9,7 +9,7 @@ import {
   getAvailableContextLimits,
   supportsReasoning,
 } from './model-options'
-import type { ReasoningLevel, SettingsResponse } from '@mastra-demo/contracts'
+import type { ReasoningLevel, SettingsResponse } from '@feynman-learn-partner/contracts'
 
 const reasoningLabels: Record<ReasoningLevel, string> = {
   off: '关闭',

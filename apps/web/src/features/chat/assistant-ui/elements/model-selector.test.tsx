@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ModelEntry } from '@mastra-demo/contracts'
+import type { ModelEntry } from '@feynman-learn-partner/contracts'
 import { invalidateModelOptions } from '@/features/settings/use-model-options'
 import { ModelSelector } from './model-selector.aui'
 

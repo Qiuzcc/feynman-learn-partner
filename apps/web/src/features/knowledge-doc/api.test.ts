@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { KnowledgeDocRun } from '@mastra-demo/contracts'
+import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import {
   getKnowledgeDocRun,
   listKnowledgeDocRuns,

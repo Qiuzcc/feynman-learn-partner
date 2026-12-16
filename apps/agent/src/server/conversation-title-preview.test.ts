@@ -1,7 +1,7 @@
 import {
   CONVERSATION_TITLE_PREVIEW_LENGTH,
   getConversationTitlePreview,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 import { describe, expect, it } from 'vitest'
 
 describe('conversation title preview', () => {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { getSettings, saveWebSearch } from './api'
-import type { ModelStatus } from '@mastra-demo/contracts'
+import type { ModelStatus } from '@feynman-learn-partner/contracts'
 
 const statusLabels: Record<ModelStatus, string> = {
   connected: '连接正常',

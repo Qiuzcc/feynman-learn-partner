@@ -2,7 +2,7 @@ import type {
   KnowledgeDocumentDetail,
   KnowledgeDocumentListOptions,
   KnowledgeDocumentSummary,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 
 import { request } from '@/lib/request'
 

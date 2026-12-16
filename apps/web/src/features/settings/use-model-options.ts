@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import type { ModelEntry, SettingsResponse } from '@mastra-demo/contracts'
+import type { ModelEntry, SettingsResponse } from '@feynman-learn-partner/contracts'
 
 import { getSettings } from './api'
 

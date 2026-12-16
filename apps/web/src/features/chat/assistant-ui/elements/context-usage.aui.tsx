@@ -3,7 +3,7 @@ import { CircleGauge } from 'lucide-react'
 import { useCallback, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
+import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
 import { compactContext } from '@/features/chat/api'
 import { cn } from '@/lib/utils'
 

@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { SettingsResponse } from '@mastra-demo/contracts'
+import type { SettingsResponse } from '@feynman-learn-partner/contracts'
 import { getSettings } from './api'
 import { invalidateModelOptions, useModelOptions } from './use-model-options'
 

@@ -12,7 +12,7 @@ import {
 import { AddModelDialog } from './add-model-dialog'
 import { deleteModel, getSettings, updateModel } from './api'
 import { invalidateModelOptions } from './use-model-options'
-import type { ModelEntry, SettingsResponse } from '@mastra-demo/contracts'
+import type { ModelEntry, SettingsResponse } from '@feynman-learn-partner/contracts'
 
 function formatContextWindow(value?: number) {
   return value ? `${Math.round(value / 1000)}K 上下文` : ''

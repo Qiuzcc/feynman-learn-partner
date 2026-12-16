@@ -17,7 +17,7 @@ import type {
   ProviderPreset,
   SettingsResponse,
   ModelTestResult,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 
 export type AddModelDialogProps = {
   open: boolean

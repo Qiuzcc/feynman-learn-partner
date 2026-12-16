@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type {
   KnowledgeDocumentDetail,
   KnowledgeDocumentSummary,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 import { KnowledgeDocumentRepository } from './knowledge-document-repository'
 import { createKnowledgeDocumentRoutes } from './knowledge-document-routes'
 

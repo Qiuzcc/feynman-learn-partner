@@ -8,7 +8,7 @@ import type {
   ConversationModelConfigInput,
   ModelEntry,
   ReasoningLevel,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 
 import { invalidateModelOptions } from '@/features/settings/use-model-options'
 import {

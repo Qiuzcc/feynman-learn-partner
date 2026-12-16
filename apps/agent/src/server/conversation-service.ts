@@ -7,14 +7,14 @@ import type {
 import type { ObservationalMemory } from '@mastra/memory/processors'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 
-import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
+import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
 import type {
   ConversationDTO,
   ConversationModelConfigInput,
   ConversationMessagesPage,
   ConversationTitleKind,
   ForkConversationResponse,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 import { rebuildClonedThreadObservationalMemory } from './observational-memory-maintenance'
 import type { ConversationRuntimeConfig } from './settings-types'
 

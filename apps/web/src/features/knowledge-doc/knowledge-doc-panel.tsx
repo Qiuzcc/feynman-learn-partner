@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 
 import { MarkdownEditor } from '@/components/markdown/markdown-editor'
-import type { KnowledgeDocRun } from '@mastra-demo/contracts'
+import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import {
   STEP_LABELS,
   activeStepIndex,

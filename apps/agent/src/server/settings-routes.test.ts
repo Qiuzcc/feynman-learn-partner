@@ -11,7 +11,7 @@ import {
   type SettingsServiceOptions,
 } from './settings-service'
 import { SettingsRepository } from './settings-repository'
-import type { CreateModelsInput, ModelTestResult } from '@mastra-demo/contracts'
+import type { CreateModelsInput, ModelTestResult } from '@feynman-learn-partner/contracts'
 import { createSettingsRoutes } from './settings-routes'
 import { PROVIDER_PRESETS } from './provider-presets'
 import type { ModelTestInput } from './model-connection-tester'

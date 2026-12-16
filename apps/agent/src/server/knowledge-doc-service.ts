@@ -8,7 +8,7 @@ import type {
   KnowledgeDocRun,
   KnowledgeDocStep,
   KnowledgeDocStepStatus,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 
 import type { KnowledgeDocWorkflow } from '../mastra/workflows/knowledge-doc'
 import {

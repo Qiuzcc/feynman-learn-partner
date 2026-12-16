@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { KnowledgeDocRun } from '@mastra-demo/contracts'
+import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import {
   KnowledgeDocProvider,
   useKnowledgeDocContext,

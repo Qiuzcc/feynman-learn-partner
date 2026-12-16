@@ -16,8 +16,8 @@ import type {
   ConversationDTO,
   ConversationMessagesPage,
   ConversationModelConfigInput,
-} from '@mastra-demo/contracts'
-import { getConversationTitlePreview } from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
+import { getConversationTitlePreview } from '@feynman-learn-partner/contracts'
 import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
   createConversation,

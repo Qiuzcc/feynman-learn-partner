@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { KnowledgeDocRun } from '@mastra-demo/contracts'
+import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import { activeStepIndex, stageKey } from './knowledge-doc-steps'
 
 function makeStepRun(

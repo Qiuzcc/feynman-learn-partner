@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ModelEntry } from '@mastra-demo/contracts'
+import type { ModelEntry } from '@feynman-learn-partner/contracts'
 import {
   defaultContextLimit,
   defaultReasoningLevel,

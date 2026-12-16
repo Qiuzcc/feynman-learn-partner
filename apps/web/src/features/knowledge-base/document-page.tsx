@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { DocumentEditor } from '@/features/knowledge-base/document-editor'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
-import type { KnowledgeDocumentDetail } from '@mastra-demo/contracts'
+import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
 import {
   updateKnowledgeDocument,
   visitKnowledgeDocument,

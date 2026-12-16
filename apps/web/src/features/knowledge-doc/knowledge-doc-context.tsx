@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 
-import type { KnowledgeDocRun } from '@mastra-demo/contracts'
+import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import { stageKey } from '@/features/knowledge-doc/knowledge-doc-steps'
 import { useKnowledgeDocRun } from './use-knowledge-doc-run'
 

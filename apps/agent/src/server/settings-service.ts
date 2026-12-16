@@ -7,7 +7,7 @@ import type {
   SettingsResponse,
   SettingsSnapshot,
   UpdateModelInput,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 import {
   testModelConnections,
   testWebSearchConnection,

@@ -15,7 +15,7 @@ import type {
   SaveConversationDefaultsInput,
   SettingsSnapshot,
   UpdateModelInput,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 import {
   CONTEXT_LIMIT_TIERS,
   DEFAULT_CONTEXT_LIMIT,

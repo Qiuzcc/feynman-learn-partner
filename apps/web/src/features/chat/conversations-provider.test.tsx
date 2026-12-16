@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
-import type { ConversationDTO } from '@mastra-demo/contracts'
+import type { ConversationDTO } from '@feynman-learn-partner/contracts'
 import {
   ConversationsProvider,
   DRAFT_THREAD_ID,
