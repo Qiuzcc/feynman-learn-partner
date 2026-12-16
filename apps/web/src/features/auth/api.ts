@@ -1,6 +1,6 @@
 import { MASTRA_URL } from '@/lib/config'
 import { request } from '@/lib/request'
-import { workspaceFetch } from '@/lib/workspace'
+import { workspaceFetch, type Scope } from '@/lib/workspace'
 
 export type Account = { id: string; name: string; email: string }
 
@@ -28,6 +28,17 @@ export async function signIn(email: string, password: string): Promise<void> {
 
 export async function signUp(name: string, email: string, password: string): Promise<void> {
   await request('/auth/sign-up/email', { method: 'POST', body: JSON.stringify({ name, email, password }) })
+}
+
+export async function updateName(scope: Scope, name: string): Promise<void> {
+  await request('/auth/update-user', { method: 'POST', body: JSON.stringify({ name }) }, workspaceFetch(scope))
+}
+
+export async function changePassword(scope: Scope, currentPassword: string, newPassword: string): Promise<void> {
+  await request('/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword, revokeOtherSessions: true }),
+  }, workspaceFetch(scope))
 }
 
 export async function postSignOut(userId: string, signal: AbortSignal): Promise<void> {

@@ -25,18 +25,19 @@ export function useAuth() {
   return value
 }
 
-function PasswordField({
-  confirm = false,
+export function PasswordField({
+  id = 'password',
+  label = '密码',
   register,
 }: {
-  confirm?: boolean
+  id?: string
+  label?: string
   register: boolean
 }) {
   const [visible, setVisible] = useState(false)
-  const id = confirm ? 'confirm' : 'password'
   return (
     <div className="grid gap-2">
-      <label htmlFor={id}>{confirm ? '确认密码' : '密码'}</label>
+      <label htmlFor={id}>{label}</label>
       <div className="relative">
         <input
           id={id}
@@ -53,7 +54,7 @@ function PasswordField({
           variant="ghost"
           size="icon-sm"
           className="absolute right-1 top-1/2 -translate-y-1/2"
-          aria-label={`${visible ? '隐藏' : '显示'}${confirm ? '确认密码' : '密码'}`}
+          aria-label={`${visible ? '隐藏' : '显示'}${label}`}
           onClick={() => setVisible(!visible)}
         >
           {visible ? <EyeOff /> : <Eye />}
@@ -144,7 +145,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
               />
             </label>
             <PasswordField key={title} register={register} />
-            {register && <PasswordField register confirm />}
+            {register && <PasswordField register id="confirm" label="确认密码" />}
             {error && (
               <p role="alert" className="text-destructive">
                 {error}

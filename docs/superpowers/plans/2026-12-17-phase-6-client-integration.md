@@ -96,11 +96,11 @@
 
 **接口：** `updateName(scope:Scope,name:string):Promise<void>`、`changePassword(scope:Scope,currentPassword:string,newPassword:string):Promise<void>`，经工作区 fetch 调 `/auth/update-user` 和 `/auth/change-password`；退出复用 6.3。
 
-- [ ] 1. 覆盖修改成功、失败保留输入、邮箱只读、取消改密和错误确认：`expect(updateBody).toEqual({name:nextName})`、`expect(changeBody.revokeOtherSessions).toBe(true)`、`expect(signOut).toHaveBeenCalledTimes(1)`。
-- [ ] 2. 运行 `WEB account-settings`，确认现有设置缺少对应操作。
-- [ ] 3. 新增首个 Tab `/settings/account` 及路由白名单，保留其余顺序。昵称入口直达，保存后重新读取资料更新侧栏。改密弹窗保留标题和其他设备退出说明，清除敏感输入，成功核验当前会话。退出后清空私人路由及输入，不新增账户菜单。
-- [ ] 4. `pnpm --filter web build` 生成路由，再运行 `WEB account-settings settings-route` 与 Web 类型检查；验证改密失败没有改变当前身份。
-- [ ] 5. 提交 `feat(web): 接入账户设置与密码修改`。
+- [x] 1. 覆盖修改成功、失败保留输入、邮箱只读、取消改密和错误确认：`expect(updateBody).toEqual({name:nextName})`、`expect(changeBody.revokeOtherSessions).toBe(true)`、`expect(signOut).toHaveBeenCalledTimes(1)`。
+- [x] 2. 运行 `WEB account-settings`，确认现有设置缺少对应操作。
+- [x] 3. 新增首个 Tab `/settings/account` 及路由白名单，保留其余顺序。昵称入口直达，保存后重新读取资料更新侧栏。改密弹窗保留标题和其他设备退出说明，清除敏感输入，成功核验当前会话。退出后清空私人路由及输入，不新增账户菜单。
+- [x] 4. `pnpm --filter web build` 生成路由，再运行 `WEB account-settings settings-route` 与 Web 类型检查；验证改密失败没有改变当前身份。
+- [x] 5. 提交 `feat(web): 接入账户设置与密码修改`。
 
 ### Task 6.6：会话、聊天流和非空恢复（V3、V4、V5）
 
