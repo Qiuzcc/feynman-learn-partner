@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict'
+import test, { type TestContext } from 'node:test'
+import { Pool, type QueryResult } from 'pg'
+import { createValidationService } from './service'
+import { createValidationStorage } from './storage'
+
+const signals = [
+  ['mastra_span_events', 'endedAt'],
+  ['mastra_metric_events', 'timestamp'],
+  ['mastra_log_events', 'timestamp'],
+] as const
+
+function fixture(t: TestContext) {
+  const db = createValidationStorage()
+  const observabilityPool = new Pool(db.observabilityPool.options)
+  const store = db.createStore(observabilityPool)
+  let service: ReturnType<typeof createValidationService> | undefined
+  function start() {
+    service = createValidationService(store)
+    return service
+  }
+  t.after(async () => { await service?.observability.shutdown() })
+  t.after(() => store.close())
+  t.after(async () => { if (!observabilityPool.ended) await observabilityPool.end() })
+  t.after(db.close)
+  async function business(id: string) {
+    const memory = await store.getStore('memory')
+    assert.ok(memory)
+    const now = new Date()
+    await memory.saveThread({ thread: { id, resourceId: 'student', title: id, createdAt: now, updatedAt: now } })
+    const read = async () => assert.equal((await memory.getThreadById({ threadId: id }))?.title, id)
+    await read()
+    return read
+  }
+  async function noFallback() {
+    for (const [table] of signals) {
+      const result = await db.appPool.query('SELECT to_regclass($1) AS relation', [`${db.schema}.${table}`])
+      assert.equal(result.rows[0].relation, null, table)
+    }
+  }
+  return { schema: db.schema, observabilityPool, store, business, noFallback, start }
+}
+
+test('BLOCKER：三信号过滤结构化 password，但 Trace 仍保存请求正文中的模拟口令', async t => {
+  const { store, observabilityPool, schema, start } = fixture(t)
+  await store.init()
+  const { mastra, observability } = start()
+  const marker = 'synthetic-private-9472'
+  const metadata = { password: 'synthetic-structured-3821', control: 'visible-control-2051' }
+  const result = await mastra.getAgent('pgValidation').generate(`password=${marker}`, {
+    tracingOptions: { metadata },
+  })
+  assert.ok(result.traceId)
+  await observability.flush()
+  const exposed = []
+  for (const [table] of signals) {
+    const events: QueryResult = await observabilityPool.query(
+      `SELECT * FROM "${schema}"."${table}" WHERE "traceId" = $1`, [result.traceId],
+    )
+    const payload = JSON.stringify(events.rows)
+    assert.ok(payload.includes(metadata.control), table)
+    assert.ok(!payload.includes(metadata.password), table)
+    if (payload.includes(marker)) exposed.push(table)
+  }
+  assert.deepEqual(exposed, ['mastra_span_events'])
+})
+
+test('临时 schema 清理独立执行并汇总双库失败', async t => {
+  const db = createValidationStorage()
+  const appError = new Error('app cleanup failed')
+  const obsError = new Error('observability cleanup failed')
+  t.mock.method(db.appPool, 'query', async () => { throw appError })
+  t.mock.method(db.observabilityPool, 'query', async () => { throw obsError })
+  await assert.rejects(db.close(), (error: unknown) => {
+    assert.ok(error instanceof AggregateError)
+    assert.deepEqual(error.errors, [appError, obsError])
+    return true
+  })
+  assert.ok(db.appPool.ended && db.observabilityPool.ended)
+})
+
+test('30 天原生 prune 仅删除整分区，跨界分区由外部 SQL 补清且保留业务', async t => {
+  const { store, observabilityPool, schema, business, start } = fixture(t)
+  await store.init()
+  const read = await business('retained')
+  const { mastra, observability } = start()
+  const agent = mastra.getAgent('pgValidation')
+  const ids = []
+  for (const input of ['expired', 'boundary-expired', 'boundary-retained', 'recent']) {
+    const result = await agent.generate(input)
+    assert.ok(result.traceId)
+    ids.push(result.traceId)
+  }
+  await observability.flush()
+  const now = Date.now()
+  const hour = 3600000
+  const cutoff = now - 30 * 24 * hour
+  const at = (hours: number) => new Date(cutoff + hours * hour).toISOString()
+  for (const [table, time] of signals) {
+    const parent = `"${schema}"."${table}"`
+    for (const [index, center] of [-48, 0].entries()) {
+      await observabilityPool.query(
+        `CREATE TABLE "${schema}"."${table}_old${index}" PARTITION OF ${parent}
+         FOR VALUES FROM ('${at(center - 12)}') TO ('${at(center + 12)}')`,
+      )
+    }
+    for (const [index, offset] of [-48, -6, 6].entries()) {
+      const update: QueryResult = await observabilityPool.query(
+        `UPDATE ${parent} SET "${time}" = $1 WHERE "traceId" = $2`,
+        [at(offset), ids[index]],
+      )
+      assert.ok(update.rowCount, table)
+    }
+  }
+  const obs = await store.getStore('observability')
+  assert.ok(obs)
+  const policy = { maxAge: '30d' } as const
+  const clock = t.mock.method(Date, 'now', () => now)
+  try {
+    await obs.prune({ spans: policy, metrics: policy, logs: policy })
+  } finally {
+    clock.mock.restore()
+  }
+  for (const [table, time] of signals) {
+    const parent = `"${schema}"."${table}"`
+    async function remaining() {
+      const { rows } = await observabilityPool.query(`SELECT DISTINCT "traceId" FROM ${parent}`)
+      return new Set(rows.map(row => row.traceId))
+    }
+    assert.deepEqual(await remaining(), new Set(ids.slice(1)), table)
+    const boundary = await observabilityPool.query(`SELECT DISTINCT "traceId" FROM "${schema}"."${table}_old1"`)
+    assert.deepEqual(new Set(boundary.rows.map(row => row.traceId)), new Set([ids[1], ids[2]]), table)
+    await observabilityPool.query(`DELETE FROM ${parent} WHERE "${time}" < $1`, [at(0)])
+    assert.deepEqual(await remaining(), new Set(ids.slice(2)), table)
+  }
+  await read()
+})
+
+test('BLOCKER：观测池不可用阻断 VNext init，捕获失败后可单独读写 memory', async t => {
+  const { store, observabilityPool, business, noFallback } = fixture(t)
+  await observabilityPool.end()
+  await assert.rejects(store.init(), { id: 'MASTRA_STORAGE_PG_VNEXT_INIT_FAILED', message: /pool after calling end/i })
+  await business('startup')
+  await noFallback()
+})
+
+test('运行中断连不阻断业务，flush 不拒绝但三信号均记录导出错误', async t => {
+  const { store, observabilityPool, business, noFallback, start } = fixture(t)
+  const errors = new Set<string>()
+  function capture(_: unknown, details?: { signal: string, error: string }) {
+    if (details && /pool after calling end/i.test(details.error)) errors.add(details.signal)
+  }
+  t.mock.method(console, 'warn', capture)
+  t.mock.method(console, 'error', capture)
+  await store.init()
+  const { mastra, observability } = start()
+  const read = await business('before')
+  const agent = mastra.getAgent('pgValidation')
+  const online = await agent.generate('online')
+  await observability.flush()
+  const obs = await store.getStore('observability')
+  assert.ok(obs && online.traceId && await obs.getTrace({ traceId: online.traceId }))
+  assert.equal(errors.size, 0)
+  await observabilityPool.end()
+  assert.equal((await agent.generate('offline')).text, 'pong')
+  await read()
+  await business('after')
+  await observability.flush()
+  assert.deepEqual(errors, new Set(['log', 'metric', 'tracing']))
+  await noFallback()
+})
