@@ -3,7 +3,7 @@
 - 生命周期：**Living**（仅限[本轮架构升级](../specs/2026-12-16-feynman-learn-partner-architecture-design.md)，不记录日常迭代）
 - 最近更新：2026-12-16（上海时间）
 - 最近已合入的升级基线：`main` / `3ac8ff8`（[#6](https://github.com/Qiuzcc/feynman-learn-partner/pull/6)）。没有已确认的正式切换或部署。
-- 当前位置：Phase 4 + 5 / 整分支审查修复已完成，待提交并创建单个 PR；分支 `feat/phase-4-5-multi-user-backend`。
+- 当前位置：Phase 4 + 5 / 审查修复已提交 `f9fe04b`，[PR #7](https://github.com/Qiuzcc/feynman-learn-partner/pull/7) 待合入；分支 `feat/phase-4-5-multi-user-backend`。
 - 阶段依据：[联合规格](../specs/2026-12-16-phase-4-5-multi-user-backend-design.md) · [实施计划](../plans/2026-12-16-phase-4-5-multi-user-backend.md) · D06。
 - 4.2：独立 Hono 入口接通真实认证、PG 业务/观测域与白名单；双客户端登录、预检、撤销、非可信来源、默认路由拒绝和业务故障 503 通过。T 3/3、类型、认证 6/6、PG 19/19 通过。Ruling：暂保留 Phase 3 服务入口，仅复用认证和观测工厂，避免为重构增加旧探针风险 — 减少交叉影响 — 代价是入口代码暂时重复，Phase 6 合并。
 - 4.3：AES-256-GCM 随机 nonce、用途/用户绑定与主密钥校验通过；缺失或无效密钥拒绝启动。T 5/5、类型检查通过。
@@ -16,7 +16,7 @@
 - 5.5：真实知识 Workflow 接入双实例线程执行权与独立运行租约；start 登记后返回、后台至暂停/终态，resume 校验当前步骤与原模型引用，双实例恢复为 202/409。重启对账不重放外部调用，丢失快照转失败，已保存文档凭据优先；模型删除失败化未终结运行并清空引用，线程可删除。T 13/13、类型检查、Agent 470/470 通过。Ruling：历史运行引用改为可空，由设置删除事务先失败化并清引用，不用复合外键级联 — 复合 FK 的 SET NULL 会错误清空 user_id — 代价是删除路径必须与运行状态更新同事务。
 - 5.6：新增显式环境入口与 `start:backend`，tsx 纳入运行依赖；双独立进程完成登录、设置、跨实例 SSE、搜索、消息记忆、Workflow、文档和观测联合验收。观测 TCP 断开期间业务继续，恢复后 logs/metrics/traces 均落库；业务库故障进程退出，SIGTERM 取消活跃聊天并等待执行权释放，本轮租约与记忆代次清零。串行验证：全仓类型检查通过；Agent 470/470、Web 516/516、Desktop 23/23；test:db 1/1；mastra-pg 19/19；identity 6/6；identity smoke 通过；T 14/14。Ruling：identity 套件要求空认证库，运行前重建隔离测试卷 — 既有 `db:test:down` 保留 pgdata — 代价是仅测试环境数据重置。
 - 整分支审查：对 `3ac8ff8..65cc858` 完成一次独立审查，C1/C2 阻断合入；经用户批准在一轮中修复全部 Critical/Important 项。业务写入增加执行代次与终态保护，崩溃租约到期后自动重试对账，续约超时与释放失败会上报，观测容量清理接入独立后端，运行依赖归位，空密钥沿用仅测试本次模型。验证：后端 19/19、类型检查、Agent 470/470、Web 516/516、Desktop 23/23、双库 1/1、Mastra PG 19/19、观察记忆 8/8 通过。Minor M1/M2 延期；M1 原文在当前上下文未恢复，标记待核实，M2 为 `BACKEND_BASE_URL` 未显式指定端口时可能得到端口 0。
-- 下一步：提交审查修复，核对账本与差异后创建单个 PR；不自动合并、不切换旧入口，PR 待合入期间保持 `Living`。
+- 下一步：等待 PR #7 合入；获知合入后核实目标分支与合入提交，更新基线和验收结论。不自动合并、不切换旧入口，PR 待合入期间保持 `Living`。
 - 4.1：五张业务表、组合归属外键、唯一约束和正文长度已生成迁移；重复迁移保留数据、跨用户引用拒绝、观测库无业务表通过。T 1/1、Agent 类型检查、双库 1/1 通过。
 - 归档日期、最终版本与验收依据：未归档。
 
@@ -31,8 +31,8 @@
 | 2 | Mastra 分库、三类信号、Studio、故障验证 | 已合入，暴露阻塞项 | [#4](https://github.com/Qiuzcc/feynman-learn-partner/pull/4) / `99e27d4` |
 | 2.1 | 独立验证服务补齐降级、脱敏与容量清理 | 已合入，非正式切换 | [#5](https://github.com/Qiuzcc/feynman-learn-partner/pull/5) / `024fe39` |
 | 3 | 认证闭环、受保护路由、Desktop 原型 | 已验证、已合入 | [#6](https://github.com/Qiuzcc/feynman-learn-partner/pull/6) / `3ac8ff8` |
-| 4 | 移除全局单例设置，验证用户归属、密钥加密、事务与知识文档持久化 | 已验证，PR 待创建 | — |
-| 5 | 并发隔离、同会话冲突、Workflow 恢复 | 已验证，PR 待创建 | — |
+| 4 | 移除全局单例设置，验证用户归属、密钥加密、事务与知识文档持久化 | 已验证，PR 待合入 | [#7](https://github.com/Qiuzcc/feynman-learn-partner/pull/7) / 待合入（HEAD `f9fe04b`） |
+| 5 | 并发隔离、同会话冲突、Workflow 恢复 | 已验证，PR 待合入 | [#7](https://github.com/Qiuzcc/feynman-learn-partner/pull/7) / 待合入（HEAD `f9fe04b`） |
 | 6 | Web / Desktop 登录与缓存隔离，移除内置后端 | 未开始 | — |
 | 7 | 真实 PostgreSQL 回归，清除 LibSQL、旧导入和夹具 | 未开始 | — |
 | 8 | 自托管一键启动、重建与恢复演练 | 未开始 | — |
