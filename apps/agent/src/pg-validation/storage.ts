@@ -13,12 +13,12 @@ export function createValidationStorage(mode: 'temporary' | 'studio' = 'temporar
   return {
     ...pools,
     schema,
-    createStore() {
+    createStore(observabilityPool = pools.observabilityPool) {
       return new PostgresStoreVNext({
         id: schema,
         schemaName: schema,
         pool: pools.appPool,
-        observability: { pool: pools.observabilityPool },
+        observability: { pool: observabilityPool },
       })
     },
     async close() {
