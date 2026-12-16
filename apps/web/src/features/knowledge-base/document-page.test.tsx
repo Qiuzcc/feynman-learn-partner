@@ -14,6 +14,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
+import { ConversationApiError } from '@/lib/request'
 import { DocumentPage } from './document-page'
 
 const apiMocks = vi.hoisted(() => ({
@@ -104,6 +105,7 @@ async function renderRoute(entry = '/knowledge/doc-1') {
     const { documentId } = documentRoute.useParams()
     return (
       <DocumentPage
+        key={documentId}
         documentId={documentId}
         sidebarCollapsed={false}
         onToggleSidebar={vi.fn()}
@@ -308,6 +310,30 @@ describe('KnowledgeDocumentRoute', () => {
     expect(screen.getByRole('textbox', { name: '文档正文' })).toHaveAttribute(
       'readonly',
     )
+  })
+
+  it('keeps the new document open when the unmounted page receives a late save 404', async () => {
+    const user = userEvent.setup()
+    const next = { ...document, id: 'doc-2', content: '# 新文档' }
+    apiMocks.visitKnowledgeDocument
+      .mockResolvedValueOnce(document)
+      .mockResolvedValueOnce(next)
+    let rejectSave!: (error: Error) => void
+    apiMocks.updateKnowledgeDocument.mockReturnValueOnce(
+      new Promise((_, reject) => { rejectSave = reject }),
+    )
+    await renderRoute()
+    await user.click(await screen.findByRole('button', { name: '编辑' }))
+    await user.type(screen.getByRole('textbox'), '修改')
+    await user.click(screen.getByRole('button', { name: '更新' }))
+    expect(apiMocks.updateKnowledgeDocument).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: '打开新文档' }))
+    expect(await screen.findByRole('textbox')).toHaveValue(next.content)
+
+    await act(async () => {
+      rejectSave(new ConversationApiError('Document not found', 404))
+    })
+    expect(screen.queryByRole('textbox')).toHaveValue(next.content)
   })
 
   it('ignores a late visit response after the route id changes', async () => {

@@ -40,10 +40,13 @@ export function DocumentPage({
   const [error, setError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const requestKey = JSON.stringify([scope.origin, scope.userId, scope.epoch, documentId])
-  const currentRequestKey = useRef(requestKey)
+  const currentRequestKey = useRef<string | null>(null)
 
   useLayoutEffect(() => {
     currentRequestKey.current = requestKey
+    return () => {
+      currentRequestKey.current = null
+    }
   }, [requestKey])
 
   useEffect(() => {
