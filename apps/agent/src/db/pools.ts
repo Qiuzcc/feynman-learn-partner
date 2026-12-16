@@ -25,9 +25,13 @@ function databaseUrl(env: DatabaseEnv, key: keyof DatabaseEnv) {
     )
       throw new Error()
     url.port ||= '5432'
+    const hostname = url.hostname.toLowerCase()
+    const host = ['127.0.0.1', '[::1]'].includes(hostname)
+      ? 'localhost'
+      : hostname
     return {
       value: url.href,
-      target: `${url.host.toLowerCase()}/${name}`,
+      target: `${host}:${url.port}/${name}`,
     }
   } catch {
     throw new Error(`Invalid ${key}`)

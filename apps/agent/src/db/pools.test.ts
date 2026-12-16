@@ -34,6 +34,30 @@ it.each([
   },
 )
 
+it.each(['127.0.0.1', '[::1]'])(
+  'rejects localhost aliases for the same database: %s',
+  host => {
+    expect(() =>
+      createDatabasePools({
+        DATABASE_URL: 'postgres://app@LOCALHOST/app',
+        OBSERVABILITY_DATABASE_URL: `postgres://observer@${host}:5432/app`,
+      }),
+    ).toThrow(/different databases/)
+  },
+)
+
+it('preserves loopback hosts when connecting to different ports', ({
+  onTestFinished,
+}) => {
+  const { appPool, observabilityPool, close } = createDatabasePools({
+    DATABASE_URL: 'postgres://app@127.0.0.1/app',
+    OBSERVABILITY_DATABASE_URL: 'postgres://observer@[::1]:5433/app',
+  })
+  onTestFinished(close)
+  expect(new Client(appPool.options).host).toBe('127.0.0.1')
+  expect(new Client(observabilityPool.options).host).toBe('::1')
+})
+
 it('ignores PGPORT for omitted and explicit ports', ({ onTestFinished }) => {
   vi.stubEnv('PGPORT', '5433')
   onTestFinished(() => {

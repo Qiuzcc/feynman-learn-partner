@@ -17,7 +17,14 @@ function run(...args: string[]) {
   return execFileSync('pnpm', ['-s', ...args], {
     encoding: 'utf8',
     cwd: new URL('../../', import.meta.url),
-    env: { ...process.env, ...databaseEnv },
+    env: {
+      ...process.env,
+      ...databaseEnv,
+      POSTGRES_PORT: undefined,
+      POSTGRES_PASSWORD: 'placeholder',
+      APP_DB_PASSWORD: 'placeholder',
+      OBSERVABILITY_DB_PASSWORD: 'placeholder',
+    },
   }).trim()
 }
 
@@ -62,6 +69,30 @@ test('测试项目双库权限隔离，重复迁移和容器重建保留数据',
   )
   assert.equal(config.name, project)
   assert.equal(config.volumes.pgdata.name, volume)
+  const dev = JSON.parse(
+    run(
+      '-w',
+      'db:compose',
+      '--env-file',
+      '/dev/null',
+      'config',
+      '--format',
+      'json',
+    ),
+  )
+  assert.notEqual(dev.name, config.name)
+  assert.notEqual(dev.volumes.pgdata.name, config.volumes.pgdata.name)
+  const publishedPort = (ports: { target: number; published: string }[]) => {
+    const postgres = ports.filter(port => port.target === 5432)
+    assert.equal(postgres.length, 1)
+    const port = Number(postgres[0]?.published)
+    assert.ok(Number.isInteger(port) && port > 0)
+    return port
+  }
+  assert.notEqual(
+    publishedPort(dev.services.postgres.ports),
+    publishedPort(config.services.postgres.ports),
+  )
   run('-w', 'db:test:up')
   const before = testContainer()
   let pools = createDatabasePools(databaseEnv)
