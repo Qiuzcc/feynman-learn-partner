@@ -104,6 +104,19 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+async function loadReadableHistory(scope: Scope, threadId: string) {
+  try {
+    return await getConversationMessages(scope, threadId, {
+      limit: CONVERSATION_MESSAGES_PAGE_SIZE,
+    })
+  } catch (cause) {
+    if (cause instanceof ConversationApiError && [403, 404].includes(cause.status)) {
+      return null
+    }
+    throw cause
+  }
+}
+
 function firstUserText(message: UIMessage): string | null {
   if (message.role !== 'user') return null
   const text = message.parts
@@ -381,18 +394,9 @@ export function ConversationsProvider({
         const target = available.find(item => item.id === id)
         if (!target || urlId === DRAFT_THREAD_ID) return openDraft(true)
 
-        let history: ConversationMessagesPage
-        try {
-          history = await getConversationMessages(scope, target.id, {
-            limit: CONVERSATION_MESSAGES_PAGE_SIZE,
-          })
-        } catch (cause) {
-          if (cause instanceof ConversationApiError && [403, 404].includes(cause.status)) {
-            return openDraft(true)
-          }
-          throw cause
-        }
+        const history = await loadReadableHistory(scope, target.id)
         if (scope.signal.aborted) return
+        if (history === null) return openDraft(true)
         applyConversation(target, history)
         navigate({
           to: '/chat/$threadId',
@@ -430,39 +434,21 @@ export function ConversationsProvider({
         return true
       }
 
-      if (threadId === loadedThreadId) {
-        if (dirtyThreadIdsRef.current.has(threadId) && !scope.signal.aborted) {
-          return runTransition(async () => {
-            const history = await getConversationMessages(
-              scope,
-              threadId,
-              { limit: CONVERSATION_MESSAGES_PAGE_SIZE },
-            )
-            const conversation = conversations.find(
-              item => item.id === threadId,
-            )
-            if (!conversation)
-              throw new Error('Conversation is no longer available')
-            applyConversation(conversation, history)
-            if (pathname !== `/chat/${threadId}`)
-              navigate({ to: '/chat/$threadId', params: { threadId } })
-          })
-        }
+      if (threadId === loadedThreadId && !dirtyThreadIdsRef.current.has(threadId)) {
         if (pathname !== `/chat/${threadId}`)
           navigate({ to: '/chat/$threadId', params: { threadId } })
         return true
       }
 
       return runTransition(async () => {
-        if (scope.signal.aborted) return
-        const history = await getConversationMessages(scope, threadId, {
-          limit: CONVERSATION_MESSAGES_PAGE_SIZE,
-        })
+        const history = await loadReadableHistory(scope, threadId)
+        if (history === null) return openDraft(true)
         const conversation = conversations.find(item => item.id === threadId)
         if (!conversation)
           throw new Error('Conversation is no longer available')
         applyConversation(conversation, history)
-        navigate({ to: '/chat/$threadId', params: { threadId } })
+        if (pathname !== `/chat/${threadId}`)
+          navigate({ to: '/chat/$threadId', params: { threadId } })
       })
     },
     [
@@ -471,6 +457,7 @@ export function ConversationsProvider({
       getRuntimeForThread,
       loadedThreadId,
       navigate,
+      openDraft,
       pathname,
       scope,
       runTransition,

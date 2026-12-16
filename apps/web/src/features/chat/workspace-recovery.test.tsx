@@ -36,6 +36,7 @@ const origin = location.origin
 const key = JSON.stringify([origin, 'alice', 'thread'])
 let controller: AbortController
 let failList = false
+let deniedHistory: number | undefined
 const network = vi.fn<typeof fetch>(async input => {
   const path = new URL(String(input)).pathname
   if (path === '/suggestions/welcome') return Response.json({ suggestions: [] })
@@ -43,6 +44,8 @@ const network = vi.fn<typeof fetch>(async input => {
     return failList
       ? new Response(null, { status: 503 })
       : Response.json({ conversations: [{ id: 'a' }, { id: 'b' }] })
+  if (path === '/conversations/b/messages' && deniedHistory)
+    return new Response(null, { status: deniedHistory })
   const id = path.split('/')[2]
   return Response.json({
     messages: [{ id: `history-${id}`, role: 'user', parts: [] }],
@@ -77,6 +80,7 @@ function start(path = '/') {
 beforeEach(() => {
   controller = new AbortController()
   failList = false
+  deniedHistory = undefined
   network.mockClear()
   vi.stubGlobal('fetch', network)
 })
@@ -105,6 +109,26 @@ it('replaces an unreadable link with a draft without fetching its history', asyn
   expect(
     network.mock.calls.some(([url]) => String(url).includes('/messages')),
   ).toBe(false)
+})
+it.each([403, 404])('opens a draft on initial history %i despite a stale list', async status => {
+  deniedHistory = status
+  const { router } = await start('/chat/b')
+  await waitFor(() => expect(router.state.location.pathname).toBe('/chat/new'))
+  expect(screen.getByTestId('state').textContent).toBe('new:')
+})
+it.each([403, 404])('replaces a back target when its history returns %i', async status => {
+  const { router } = await start('/chat/b')
+  await screen.findByText('b:history-b')
+  await act(async () => {
+    await router.navigate({ to: '/chat/$threadId', params: { threadId: 'a' } })
+  })
+  await screen.findByText('a:history-a')
+  deniedHistory = status
+  await act(async () => router.history.back())
+  await waitFor(() => expect(router.state.location.pathname).toBe('/chat/new'))
+  expect(screen.getByTestId('state').textContent).toBe('new:')
+  expect(localStorage.getItem(key)).toBe('a')
+  expect(router.history.canGoBack()).toBe(false)
 })
 it('keeps the selection through a failed list and retry', async () => {
   localStorage.setItem(key, 'b')
