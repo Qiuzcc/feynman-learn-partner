@@ -28,13 +28,16 @@ export function run(...args: string[]) {
 export function testContainer() {
   const id = run('-w', 'db:test:compose', 'ps', '-q', 'postgres')
   assert.match(id, /^[a-f0-9]{64}$/)
-  const [container] = JSON.parse(execFileSync('docker', ['inspect', id], { encoding: 'utf8' }))
+  const [container] = JSON.parse(
+    execFileSync('docker', ['inspect', id], { encoding: 'utf8' }),
+  )
   assert.equal(container.Config.Labels['com.docker.compose.project'], project)
   assert.deepEqual(container.NetworkSettings.Ports['5432/tcp'], [
     { HostIp: '127.0.0.1', HostPort: '5433' },
   ])
   const data = container.Mounts.find(
-    (mount: { Destination: string }) => mount.Destination === '/var/lib/postgresql/data',
+    (mount: { Destination: string }) =>
+      mount.Destination === '/var/lib/postgresql/data',
   )
   assert.equal(data.Name, volume)
   return id
