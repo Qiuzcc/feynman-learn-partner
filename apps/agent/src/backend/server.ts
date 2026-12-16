@@ -96,6 +96,7 @@ export async function startBackend(options: BackendOptions) {
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: Number(new URL(options.baseURL).port) })
   await once(server, 'listening')
   return { url: options.baseURL, mastra: backend.mastra, memory: backend.memory, execution: backend.execution, store: backend.store, workflows: backend.workflows, workflow: backend.workflow, runtime: backend.runtime, close: async () => {
+    await backend.execution.shutdown()
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
     await backend.close()
   } }

@@ -72,6 +72,13 @@ export async function startProviders() {
         }
         response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
         const base = { id: `chatcmpl-${modelId}`, object: 'chat.completion.chunk', created: 1, model: modelId }
+        const hasToolResult = Array.isArray(body.messages) && body.messages.some(message => message && typeof message === 'object' && (message as { role?: unknown }).role === 'tool')
+        if (lastUserText(body).includes('joint-search') && !hasToolResult) {
+          response.write(`data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call-joint-search', type: 'function', function: { name: 'webSearchTool', arguments: JSON.stringify({ query: 'joint-query' }) } }] }, finish_reason: null }] })}\n\n`)
+          response.write(`data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] })}\n\n`)
+          response.end('data: [DONE]\n\n')
+          return
+        }
         const marker = `reply:${modelId}`
         const middle = Math.ceil(marker.length / 2)
         for (const content of [marker.slice(0, middle), marker.slice(middle)]) {

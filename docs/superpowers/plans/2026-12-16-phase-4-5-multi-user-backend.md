@@ -168,11 +168,11 @@
 
 **接口：** `main(env: NodeJS.ProcessEnv): Promise<void>`；`pnpm --filter agent start:backend` 使用 `node --import tsx src/backend/main.ts`，显式配置服务地址、可信来源、双库、注册策略、认证与加密密钥。不得隐式加载 `.env`。仅入口处理 SIGINT/SIGTERM。
 
-- [ ] 1. 测试 `两个独立进程贯通真实登录到文档恢复`：`assert.equal(overlap, true)`、`assert.equal(crossOwnerSuccesses, 0)`、`assert.equal(secretMarkerDetected, false)`、`assert.deepEqual(signals.sort(), ['logs','metrics','traces'])`。验证观测离线与恢复、业务失败不就绪、关闭后无残余锁。
-- [ ] 2. 运行 T，确认仅进程内工厂不能提供独立启动和重启证据。
-- [ ] 3. 实现入口及启动脚本，运行依赖含 tsx。用测试夹具传入已核验的隔离配置，在回环地址启动两进程。验证认证、设置、跨实例 SSE、搜索、记忆、Workflow、文档、观测全链路；观测故障仅针对测试观测连接，不停止共享业务库。
-- [ ] 4. 串行运行 `pnpm typecheck && pnpm test && pnpm test:db`。每个后续套件前执行 `pnpm db:test:up` 并核验隔离环境，依次 `pnpm --filter agent test:mastra-pg`、`pnpm --filter agent test:identity`、`pnpm --filter agent smoke:identity`、T。分别记录结果、未覆盖项及退出清理；不以旧三端通过替代联合验收。
-- [ ] 5. 提交 `test(agent): 验收多用户后端独立启动与跨实例恢复（5.6）`。
+- [x] 1. 测试 `两个独立进程贯通真实登录到文档恢复`：`assert.equal(overlap, true)`、`assert.equal(crossOwnerSuccesses, 0)`、`assert.equal(secretMarkerDetected, false)`、`assert.deepEqual(signals.sort(), ['logs','metrics','traces'])`。验证观测离线与恢复、业务失败不就绪、关闭后无残余锁。
+- [x] 2. 运行 T，确认仅进程内工厂不能提供独立启动和重启证据。
+- [x] 3. 实现入口及启动脚本，运行依赖含 tsx。用测试夹具传入已核验的隔离配置，在回环地址启动两进程。验证认证、设置、跨实例 SSE、搜索、记忆、Workflow、文档、观测全链路；观测故障仅针对测试观测连接，不停止共享业务库。
+- [x] 4. 串行运行 `pnpm typecheck && pnpm test && pnpm test:db`。每个后续套件前执行 `pnpm db:test:up` 并核验隔离环境，依次 `pnpm --filter agent test:mastra-pg`、`pnpm --filter agent test:identity`、`pnpm --filter agent smoke:identity`、T。分别记录结果、未覆盖项及退出清理；不以旧三端通过替代联合验收。
+- [x] 5. 提交 `test(agent): 验收多用户后端独立启动与跨实例恢复（5.6）`。
 
 ## 交付
 
