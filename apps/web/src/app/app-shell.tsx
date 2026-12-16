@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useContext, useRef, useState } from 'react'
 import {
   Group,
   Panel,
@@ -8,7 +8,10 @@ import {
   type LayoutChangedMeta,
   type PanelSize,
 } from 'react-resizable-panels'
-import { Outlet } from '@tanstack/react-router'
+import { GuestHome } from '@/features/auth/guest-home'
+import { useAuth } from '@/features/auth/auth-dialog'
+import { useSession } from '@/features/auth/session-provider'
+import { Outlet, useMatches, useNavigate } from '@tanstack/react-router'
 
 import { AppSidebar } from './app-sidebar'
 import { ConversationList } from '@/features/chat/conversation-list'
@@ -16,7 +19,7 @@ import { NewConversationButton } from '@/features/chat/new-conversation-button'
 import { WorkspaceLayoutProvider } from '@/components/workspace/workspace-context'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
-import { useConversations } from '@/features/chat/conversations-provider'
+import { ConversationsContext } from '@/features/chat/conversations-provider'
 
 const SIDEBAR_PANEL_ID = 'sidebar'
 const CONTENT_PANEL_ID = 'content'
@@ -24,17 +27,22 @@ const SHELL_LAYOUT_ID = 'app-shell'
 const PANEL_IDS = [SIDEBAR_PANEL_ID, CONTENT_PANEL_ID]
 
 /** 应用外壳：左侧固定边栏 + 右侧整块路由区域（文件路由经 Outlet 渲染）。 */
-export function AppShell() {
-  const {
-    conversations,
-    loadedThreadId,
-    pending,
-    create,
-    select,
-    rename,
-    remove,
-    runningThreadIds,
-  } = useConversations()
+export function AppShell({
+  guest = false,
+  protectedPath = false,
+}: {
+  guest?: boolean
+  protectedPath?: boolean
+}) {
+  const chat = useContext(ConversationsContext)
+  const { openAuth, setDraft } = useAuth()
+  const { state } = useSession()
+  const navigate = useNavigate()
+  const route = useMatches({ select: matches => matches.at(-1)?.routeId })
+  function newDraft() {
+    setDraft('')
+    void navigate({ to: '/' })
+  }
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const sidebarPanelRef = usePanelRef()
   const toggleIntentRef = useRef(false)
@@ -69,8 +77,36 @@ export function AppShell() {
     [onLayoutChanged],
   )
 
+  const sidebar = (
+    <AppSidebar
+      collapsed={sidebarCollapsed}
+      guest={guest}
+      name={state.kind === 'ready' ? state.account.name : ''}
+      openAuth={openAuth}
+      primaryAction={
+        <NewConversationButton
+          pending={chat?.pending ?? false}
+          onNew={chat?.create ?? newDraft}
+        />
+      }
+    >
+      {chat && (
+        <ConversationList
+          conversations={chat.conversations}
+          selectedId={chat.loadedThreadId}
+          pending={chat.pending}
+          runningThreadIds={chat.runningThreadIds}
+          onSelect={chat.select}
+          onRename={chat.rename}
+          onDelete={chat.remove}
+        />
+      )}
+    </AppSidebar>
+  )
+
   return (
-    <div className="relative h-dvh min-w-0">
+    <div className="relative flex h-dvh min-w-0">
+      {sidebarCollapsed && <div className="w-13 shrink-0">{sidebar}</div>}
       <Group
         orientation="horizontal"
         defaultLayout={defaultLayout}
@@ -89,21 +125,7 @@ export function AppShell() {
           onResize={handleSidebarResize}
           className="h-full"
         >
-          <AppSidebar
-            primaryAction={
-              <NewConversationButton pending={pending} onNew={create} />
-            }
-          >
-            <ConversationList
-              conversations={conversations}
-              selectedId={loadedThreadId}
-              pending={pending}
-              runningThreadIds={runningThreadIds}
-              onSelect={select}
-              onRename={rename}
-              onDelete={remove}
-            />
-          </AppSidebar>
+          {!sidebarCollapsed && sidebar}
         </Panel>
 
         <WorkspaceSeparator className="bg-sidebar" />
@@ -113,7 +135,15 @@ export function AppShell() {
             sidebarCollapsed={sidebarCollapsed}
             onToggleSidebar={handleToggleSidebar}
           >
-            <Outlet />
+            {guest &&
+            (protectedPath ||
+              (route !== '/' &&
+                route !== '/settings/' &&
+                route !== '/settings/appearance')) ? (
+              <GuestHome />
+            ) : (
+              <Outlet />
+            )}
           </WorkspaceLayoutProvider>
         </Panel>
       </Group>

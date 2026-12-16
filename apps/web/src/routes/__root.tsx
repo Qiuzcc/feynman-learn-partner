@@ -1,25 +1,161 @@
-import { createRootRoute } from '@tanstack/react-router'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import {
+  createRootRoute,
+  Navigate,
+  useLocation,
+  useNavigate,
+} from '@tanstack/react-router'
 
 import { AppShell } from '@/app/app-shell'
-import { ConversationsProvider } from '@/features/chat/conversations-provider'
+import { Button } from '@/components/ui/button'
+import {
+  AuthContext,
+  AuthDialog,
+  type AuthIntent,
+  useAuth,
+} from '@/features/auth/auth-dialog'
+import { useSession } from '@/features/auth/session-provider'
+import {
+  ConversationsProvider,
+  DRAFT_THREAD_ID,
+  useConversations,
+} from '@/features/chat/conversations-provider'
 import { ChatRuntimeHost } from '@/features/chat/chat-runtime-host'
 import { KnowledgeDocBridge } from '@/features/chat/knowledge-doc-bridge'
 import { ChatRuntimeViewProvider } from '@/features/chat/chat-runtime-view-context'
 
-export const Route = createRootRoute({
-  component: RootComponent,
-})
+export const Route = createRootRoute({ component: RootComponent })
 
-/** 全局布局：会话 Provider + 应用外壳；所有页面共享，切路由不重建。 */
+const targets = new Set([
+  '/knowledge',
+  '/settings/account',
+  '/settings/models',
+  '/settings/web-search',
+  '/settings/conversation',
+])
+const publicPaths = new Set([
+  '/',
+  '/chat/new',
+  '/settings',
+  '/settings/',
+  '/settings/appearance',
+])
+
+function DraftTransfer() {
+  const { takeGuestDraft } = useAuth()
+  const { records, activeRuntimeKey } = useConversations()
+  const runtime = records.find(
+    r => r.runtimeKey === activeRuntimeKey && r.threadId === DRAFT_THREAD_ID,
+  )?.runtime
+  useLayoutEffect(() => {
+    if (!runtime) return
+    const text = takeGuestDraft()
+    if (text) runtime.thread.composer.setText(text)
+  }, [runtime, takeGuestDraft])
+  return null
+}
+
 function RootComponent() {
+  const { state, verify, signOut } = useSession()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const [draft, setDraft] = useState('')
+  const transfer = useRef<string | null>(null)
+  const takeGuestDraft = useCallback(() => {
+    const text = transfer.current
+    transfer.current = null
+    return text
+  }, [])
+  const [intent, setIntent] = useState<AuthIntent | null>(null)
+  const trigger = useRef<HTMLElement | null>(null)
+  const openAuth = (next: AuthIntent) => {
+    if (intent || state.kind === 'signingOut') return
+    if (typeof next === 'object' && !targets.has(next.path)) return
+    trigger.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+    setIntent(next)
+  }
+  const deepLink = !publicPaths.has(pathname)
+  function cancel() {
+    setIntent(null)
+    if (deepLink) void navigate({ to: '/', replace: true })
+    else {
+      const previous = trigger.current
+      window.setTimeout(() => previous?.focus(), 0)
+    }
+  }
+
+  // Keep the existing tree during revalidation, never create one before verification.
+  const [mounted, setMounted] = useState<number | null>(null)
+  const ready = state.kind === 'ready'
+  const reset =
+    mounted !== null &&
+    (state.kind === 'guest' ||
+      state.kind === 'signingOut' ||
+      (ready && mounted !== state.scope.epoch))
+  const target = reset
+    ? '/'
+    : intent === 'account'
+      ? '/settings/account'
+      : typeof intent === 'object' && intent
+        ? intent.path
+        : draft.trim() && (pathname === '/' || pathname === '/chat/new')
+          ? '/chat/new'
+          : pathname
+  const redirect = (ready || reset) && target !== pathname
+  useLayoutEffect(() => {
+    if (redirect) return
+    if (reset) {
+      transfer.current = null
+      setMounted(null)
+      setIntent(null)
+      setDraft('')
+    } else if (ready && (mounted === null || intent || draft)) {
+      if (mounted === null)
+        transfer.current = pathname === '/chat/new' ? draft : null
+      setMounted(state.scope.epoch)
+      setDraft('')
+      setIntent(null)
+    }
+  }, [ready, state, reset, redirect, mounted, draft, pathname])
+
+  const masked = mounted !== null && (!ready || redirect) && !reset
+  const showDialog =
+    (state.kind === 'guest' && (intent || deepLink)) ||
+    (state.kind === 'checking' && intent)
   return (
-    <ConversationsProvider>
-      <KnowledgeDocBridge>
-        <ChatRuntimeViewProvider>
-          <ChatRuntimeHost />
-          <AppShell />
-        </ChatRuntimeViewProvider>
-      </KnowledgeDocBridge>
-    </ConversationsProvider>
+    <AuthContext.Provider value={{ openAuth, draft, setDraft, takeGuestDraft }}>
+      {state.kind === 'unavailable' && (
+        <div role="alert">
+          服务不可用<Button onClick={() => void verify()}>重试</Button>
+        </div>
+      )}
+      {state.kind === 'signingOut' && (
+        <div role="status">
+          正在退出
+          {state.retry && (
+            <Button onClick={() => void signOut()}>重试退出</Button>
+          )}
+        </div>
+      )}
+      {mounted !== null && !reset && (
+        <div hidden={masked} inert={masked} key={mounted}>
+          <ConversationsProvider>
+            <KnowledgeDocBridge>
+              <ChatRuntimeViewProvider>
+                <ChatRuntimeHost />
+                <DraftTransfer />
+                <AppShell />
+              </ChatRuntimeViewProvider>
+            </KnowledgeDocBridge>
+          </ConversationsProvider>
+        </div>
+      )}
+      {!ready && <AppShell guest protectedPath={deepLink} />}
+      {redirect && <Navigate to={target} replace />}
+      {!redirect && showDialog && <AuthDialog cancel={cancel} />}
+    </AuthContext.Provider>
   )
 }

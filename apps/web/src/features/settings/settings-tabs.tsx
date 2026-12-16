@@ -3,7 +3,11 @@ import { Link, useLocation } from '@tanstack/react-router'
 
 import { cn } from '@/lib/utils'
 
-const TABS = [
+import { useAuth } from '@/features/auth/auth-dialog'
+import { useSession } from '@/features/auth/session-provider'
+
+export const TABS = [
+  { to: '/settings/account', label: '账户设置' },
   { to: '/settings/models', label: '模型管理' },
   { to: '/settings/web-search', label: 'Web Search' },
   { to: '/settings/conversation', label: '会话配置' },
@@ -12,6 +16,8 @@ const TABS = [
 
 export function SettingsTabs() {
   const { pathname } = useLocation()
+  const { state } = useSession()
+  const { openAuth } = useAuth()
   const activeIndex = Math.max(
     0,
     TABS.findIndex(tab => tab.to === pathname),
@@ -58,6 +64,19 @@ export function SettingsTabs() {
               aria-controls={`settings-panel-${index}`}
               aria-selected={active}
               tabIndex={active ? 0 : -1}
+              onClick={event => {
+                if (
+                  state.kind !== 'ready' &&
+                  tab.to !== '/settings/appearance'
+                ) {
+                  event.preventDefault()
+                  openAuth(
+                    tab.to === '/settings/account'
+                      ? 'account'
+                      : { path: tab.to },
+                  )
+                }
+              }}
               onKeyDown={event => handleKeyDown(event, index)}
               className={cn(
                 'shrink-0 border-b-2 px-1 py-3 text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',

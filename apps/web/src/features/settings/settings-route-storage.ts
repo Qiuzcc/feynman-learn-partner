@@ -1,6 +1,7 @@
 export const SETTINGS_ROUTE_STORAGE_KEY = 'mastra-demo.settings-route'
 
 const VALID_SETTINGS_ROUTES = [
+  '/settings/account',
   '/settings/models',
   '/settings/web-search',
   '/settings/conversation',

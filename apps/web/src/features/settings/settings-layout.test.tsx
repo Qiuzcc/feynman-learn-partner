@@ -118,7 +118,7 @@ describe('settings routes and layout', () => {
     )
     expect(screen.getByRole('tabpanel')).toHaveAttribute(
       'aria-labelledby',
-      'settings-tab-0',
+      screen.getByRole('tab', { selected: true }).id,
     )
 
     await user.click(screen.getByRole('tab', { name: '会话配置' }))
@@ -135,7 +135,7 @@ describe('settings routes and layout', () => {
     )
     expect(screen.getByRole('tabpanel')).toHaveAttribute(
       'aria-labelledby',
-      'settings-tab-2',
+      screen.getByRole('tab', { selected: true }).id,
     )
 
     await user.click(screen.getByRole('tab', { name: '外观' }))
@@ -148,7 +148,7 @@ describe('settings routes and layout', () => {
     )
     expect(screen.getByRole('tabpanel')).toHaveAttribute(
       'aria-labelledby',
-      'settings-tab-3',
+      screen.getByRole('tab', { selected: true }).id,
     )
   })
 
@@ -170,7 +170,9 @@ describe('settings routes and layout', () => {
     )
     expect(view.router.state.location.pathname).toBe('/settings/appearance')
     await user.keyboard('{Home}')
-    expect(view.router.state.location.pathname).toBe('/settings/models')
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe('/settings/account'),
+    )
     await user.keyboard('{ArrowLeft}')
     await waitFor(() =>
       expect(screen.getByRole('tab', { name: '外观' })).toHaveFocus(),

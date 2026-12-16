@@ -84,11 +84,11 @@
 
 **接口：** `openAuth(intent: 'account'|'draft'|'login'|{path:string}):void` 仅存受信任站内目标；`signIn(email:string,password:string):Promise<void>`、`signUp(name:string,email:string,password:string):Promise<void>`。认证后调用 6.3 的 `verify()`；`takeGuestDraft():string|null` 只消费一次。
 
-- [ ] 1. 用角色和表单行为断言 `expect(privateRequests).toHaveLength(0)`、`expect(screen.getAllByRole('dialog')).toHaveLength(1)`、`expect(send).not.toHaveBeenCalled()`；覆盖取消保留草稿、注册无会话、键盘关闭、私人深链取消及访客外观可用。
-- [ ] 2. 运行 `WEB guest-flow app-storage-failure`，确认原全局 Provider 会请求私人数据。
-- [ ] 3. 将主题和字号留在公共层，根路由仅 ready 时挂载 ConversationsProvider、KnowledgeDocBridge、ChatRuntimeHost。公共首页复用输入外观，不启动模型、历史或建议请求。发送、选择模型、搜索与私人路由触发弹窗；取消深链用 replace 回首页。核验中等待，故障显示重试。齿轮访客默认外观，Tab 入口同样受控。
-- [ ] 4. 侧栏底部单行左「登录」或头像昵称、右主题与设置图标。共用无可见标题的弹窗，提供读屏名称、焦点恢复、密码清理、确认校验、防连点、登录注册互切。成功后仅恢复有效目标或待发送草稿，不重放操作；注册无会话回登录保留邮箱。重跑 WEB 与类型检查。
-- [ ] 5. 提交 `feat(web): 支持公共首页和按需认证弹窗`。
+- [x] 1. 用角色和表单行为断言 `expect(privateRequests).toHaveLength(0)`、`expect(screen.getAllByRole('dialog')).toHaveLength(1)`、`expect(send).not.toHaveBeenCalled()`；覆盖取消保留草稿、注册无会话、键盘关闭、私人深链取消及访客外观可用。
+- [x] 2. 运行 `WEB guest-flow app-storage-failure`，确认原全局 Provider 会请求私人数据。
+- [x] 3. 将主题和字号留在公共层，根路由仅 ready 时挂载 ConversationsProvider、KnowledgeDocBridge、ChatRuntimeHost。公共首页复用输入外观，不启动模型、历史或建议请求。发送、选择模型、搜索与私人路由触发弹窗；取消深链用 replace 回首页。核验中等待，故障显示重试。齿轮访客默认外观，Tab 入口同样受控。
+- [x] 4. 侧栏底部单行左「登录」或头像昵称、右主题与设置图标。共用无可见标题的弹窗，提供读屏名称、焦点恢复、密码清理、确认校验、防连点、登录注册互切。成功后仅恢复有效目标或待发送草稿，不重放操作；注册无会话回登录保留邮箱。重跑 WEB 与类型检查。
+- [x] 5. 提交 `feat(web): 支持公共首页和按需认证弹窗`。
 
 ### Task 6.5：账户设置与改密（V1、V2）
 

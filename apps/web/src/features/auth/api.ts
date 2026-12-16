@@ -22,6 +22,14 @@ export async function readAccount(signal: AbortSignal): Promise<Account | null> 
   return account
 }
 
+export async function signIn(email: string, password: string): Promise<void> {
+  await request('/auth/sign-in/email', { method: 'POST', body: JSON.stringify({ email, password }) })
+}
+
+export async function signUp(name: string, email: string, password: string): Promise<void> {
+  await request('/auth/sign-up/email', { method: 'POST', body: JSON.stringify({ name, email, password }) })
+}
+
 export async function postSignOut(userId: string, signal: AbortSignal): Promise<void> {
   const send = workspaceFetch({ origin: MASTRA_URL, userId, epoch: 0, signal })
   await request('/auth/sign-out', { method: 'POST', body: '{}' }, send)

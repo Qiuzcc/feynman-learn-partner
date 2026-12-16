@@ -12,7 +12,11 @@ import { useState, type ReactNode } from 'react'
 import { routeTree as appRouteTree } from '../routeTree.gen'
 import { FontSizeProvider } from '@/components/appearance/font-size-provider'
 
-type RouterOptions = { initialEntries?: string[] }
+import { vi } from 'vitest'
+import * as auth from '@/features/auth/api'
+import { SessionProvider } from '@/features/auth/session-provider'
+
+type RouterOptions = { initialEntries?: string[]; liveSession?: boolean }
 
 function makeRouter(routeTree: AnyRoute, options: RouterOptions) {
   return createRouter({
@@ -35,10 +39,19 @@ async function flushRouter(router: { load: () => Promise<unknown> }) {
 
 /** 用真实 routeTree + Memory History 渲染，用于路由/Provider 集成测试。 */
 export async function renderWithRouter(options: RouterOptions = {}) {
+  if (!options.liveSession) {
+    vi.spyOn(auth, 'readAccount').mockResolvedValue({
+      id: 'test',
+      email: 'test@example.org',
+      name: 'Test',
+    })
+  }
   const router = makeRouter(appRouteTree, options)
   const result = render(
     <FontSizeProvider>
-      <RouterProvider router={router} />
+      <SessionProvider>
+        <RouterProvider router={router} />
+      </SessionProvider>
     </FontSizeProvider>,
   )
   await flushRouter(router)

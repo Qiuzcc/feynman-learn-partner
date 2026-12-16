@@ -1,0 +1,172 @@
+import {
+  createContext,
+  useContext,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
+import { Eye, EyeOff } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { signIn, signUp } from './api'
+import { useSession } from './session-provider'
+
+export type AuthIntent = 'account' | 'draft' | 'login' | { path: string }
+export const AuthContext = createContext<{
+  openAuth: (intent: AuthIntent) => void
+  draft: string
+  setDraft: (text: string) => void
+  takeGuestDraft: () => string | null
+} | null>(null)
+
+export function useAuth() {
+  const value = useContext(AuthContext)
+  if (!value) throw new Error('Missing AuthContext')
+  return value
+}
+
+function PasswordField({
+  confirm = false,
+  register,
+}: {
+  confirm?: boolean
+  register: boolean
+}) {
+  const [visible, setVisible] = useState(false)
+  const id = confirm ? 'confirm' : 'password'
+  return (
+    <div className="grid gap-2">
+      <label htmlFor={id}>{confirm ? '确认密码' : '密码'}</label>
+      <div className="relative">
+        <input
+          id={id}
+          name={id}
+          type={visible ? 'text' : 'password'}
+          required
+          minLength={register ? 8 : undefined}
+          maxLength={128}
+          className="pr-10"
+          autoComplete={register ? 'new-password' : 'current-password'}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="absolute right-1 top-1/2 -translate-y-1/2"
+          aria-label={`${visible ? '隐藏' : '显示'}${confirm ? '确认密码' : '密码'}`}
+          onClick={() => setVisible(!visible)}
+        >
+          {visible ? <EyeOff /> : <Eye />}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export function AuthDialog({ cancel }: { cancel: () => void }) {
+  const { verify, state } = useSession()
+  const [register, setRegister] = useState(false)
+  const [pending, setPending] = useState(false)
+  const busy = useRef(false)
+  const [error, setError] = useState('')
+  const [email, setEmail] = useState('')
+  const title = register ? '注册' : '登录'
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy.current || state.kind !== 'guest') return
+    const form = event.currentTarget
+    const data = new FormData(form)
+    const password = String(data.get('password'))
+    if (register && password !== data.get('confirm'))
+      return setError('两次输入的密码不一致')
+    if (register && (password.length < 8 || password.length > 128))
+      return setError('密码需为 8 至 128 个字符')
+    busy.current = true
+    setPending(true)
+    setError('')
+    try {
+      if (register)
+        await signUp(String(data.get('name')).trim(), email.trim(), password)
+      else await signIn(email.trim(), password)
+      form.reset()
+      setRegister(false)
+      await verify()
+      setError(register ? '注册成功，请登录' : '尚未建立会话，请重新登录')
+    } catch {
+      setError(
+        register
+          ? '注册失败，请检查信息后重试'
+          : '登录失败，请检查邮箱和密码后重试',
+      )
+    } finally {
+      setPending(false)
+      busy.current = false
+    }
+  }
+
+  if (state.kind === 'checking' && !pending) return null
+
+  return (
+    <Dialog
+      open
+      onOpenChange={open => {
+        if (!open) cancel()
+      }}
+    >
+      <DialogContent className="p-6 pt-9">
+        <DialogTitle className="sr-only">{title}</DialogTitle>
+        <form onSubmit={submit}>
+          <fieldset
+            className="grid gap-4 [&_input]:h-9 [&_input]:w-full [&_input]:rounded-md [&_input]:border [&_input]:bg-background [&_input]:pl-2"
+            disabled={pending || state.kind !== 'guest'}
+          >
+            {register && (
+              <label className="grid gap-2">
+                昵称
+                <input
+                  name="name"
+                  required
+                  maxLength={24}
+                  pattern=".*\S.*"
+                  autoComplete="nickname"
+                />
+              </label>
+            )}
+            <label className="grid gap-2">
+              邮箱
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+              />
+            </label>
+            <PasswordField key={title} register={register} />
+            {register && <PasswordField register confirm />}
+            {error && (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
+            )}
+            <Button type="submit">{title}</Button>
+            <div className="text-center text-muted-foreground">
+              {register ? '已有账户？' : '还没有账户？'}
+              <Button
+                type="button"
+                variant="link"
+                onClick={() => {
+                  setRegister(!register)
+                  setError('')
+                }}
+              >
+                {register ? '立即登录' : '立即注册'}
+              </Button>
+            </div>
+          </fieldset>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
