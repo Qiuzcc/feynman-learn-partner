@@ -138,8 +138,8 @@ export class Session {
       this.accept(account)
     } catch {
       if (operation.signal.aborted) return
-      this.release()
       this.pending ??= this.unsaved
+      if (this.pending) this.release()
       this.publish(this.pending ? { kind: 'signingOut', retry: true } : { kind: 'unavailable' })
     }
   }

@@ -105,6 +105,23 @@ it('stops at null, fails closed on mismatch or outage and recovers', async () =>
   expect(ready(session).account.id).toBe('A')
 })
 
+it('masks A during a 503 and reuses its scope after successful verification', async () => {
+  const { server } = backend()
+  const session = new Session()
+  await session.verify()
+  const { scope } = ready(session)
+
+  server.offline = true
+  await session.verify()
+  expect(session.state).toEqual({ kind: 'unavailable' })
+  expect(session.isCurrent(scope)).toBe(false)
+
+  server.offline = false
+  await session.verify()
+  expect(ready(session).scope).toBe(scope)
+  expect(session.isCurrent(scope)).toBe(true)
+})
+
 it('masks verification, preserves unchanged scope and ignores obsolete probes and late 401 after A/B/A', async () => {
   const { server, http } = backend()
   const session = new Session()
