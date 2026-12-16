@@ -1,0 +1,72 @@
+import { serve } from '@hono/node-server'
+import { once } from 'node:events'
+import { Hono } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import { cors } from 'hono/cors'
+import { registerApiRoute } from '@mastra/core/server'
+import { MastraServer } from '@mastra/hono'
+import type { Mastra } from '@mastra/core/mastra'
+import { createAuth, type AuthOptions } from '../identity-validation/auth'
+import { resolveIdentity } from '../identity-validation/identity'
+import type { BackendPools } from './storage'
+import { createBackendStorage } from './storage'
+
+export type Owner = Readonly<{ userId: string; resourceId: string }>
+export type BackendOptions = Omit<AuthOptions, 'db'> & { pools: BackendPools }
+
+export function createBackendApp(options: BackendOptions) {
+  const app = new Hono()
+  const auth = createAuth({ ...options, db: options.pools.db })
+  app.use('*', cors({ origin: options.origins, credentials: true }))
+  app.use('*', async (c, next) => {
+    const origin = c.req.header('origin')
+    if (origin && !options.origins.includes(origin)) return c.body(null, 403)
+    return next()
+  })
+  const allowed = new Set([
+    'GET /auth/get-session', 'GET /auth/list-sessions',
+    'POST /auth/sign-up/email', 'POST /auth/sign-in/email', 'POST /auth/sign-out',
+    'POST /auth/revoke-session', 'POST /auth/revoke-other-sessions',
+    'POST /auth/update-user', 'POST /auth/change-password', 'GET /identity',
+  ])
+  app.use('*', async (c, next) => {
+    if (c.req.method === 'OPTIONS') return next()
+    if (allowed.has(`${c.req.method} ${c.req.path}`)) return next()
+    return c.body(null, 404)
+  })
+  const requireOwner = async (headers: Headers): Promise<Owner> => {
+    let identity
+    try { identity = await resolveIdentity(auth, headers) } catch { throw new HttpError(503, 'identity_unavailable') }
+    if (!identity) throw new HttpError(401, 'authentication_required')
+    return Object.freeze(identity)
+  }
+  const apiRoutes = (['GET', 'POST'] as const).map(method =>
+    registerApiRoute('/auth/*', { method, handler: c => auth.handler(c.req.raw) }),
+  )
+  apiRoutes.push(registerApiRoute('/identity', {
+    method: 'GET',
+    handler: async c => {
+      try { return c.json(await requireOwner(c.req.raw.headers)) }
+      catch (error) { return error instanceof HttpError ? c.body(null, error.status as ContentfulStatusCode) : c.body(null, 503) }
+    },
+  }))
+  return { app, auth, requireOwner, apiRoutes }
+}
+
+export class HttpError extends Error {
+  constructor(readonly status: number, readonly code: string) { super(code) }
+}
+
+export async function startBackend(options: BackendOptions) {
+  const { app, apiRoutes } = createBackendApp(options)
+  const backend = await createBackendStorage(options.pools, apiRoutes)
+  const routes = new Hono()
+  await new MastraServer({ app: routes, mastra: backend.mastra }).init()
+  app.all('*', c => routes.fetch(c.req.raw))
+  const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: Number(new URL(options.baseURL).port) })
+  await once(server, 'listening')
+  return { url: options.baseURL, close: async () => {
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+    await backend.close()
+  } }
+}

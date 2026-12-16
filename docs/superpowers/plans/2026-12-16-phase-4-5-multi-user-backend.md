@@ -60,11 +60,11 @@
 
 **接口：** `createBackendStorage(pools: Pools): Promise<{ mastra: Mastra; close(): Promise<void> }>`，`startBackend(options: BackendOptions): Promise<{ url: string; close(): Promise<void> }>`。`BackendOptions` 使用现有 `AuthOptions` 去掉 db，加 `pools: Pools`，4.3 加密钥；服务借用池，调用者负责最后关闭。`requireOwner(headers: Headers): Promise<Owner>` 绑定当前服务认证实例。
 
-- [ ] 1. 测试 `两端真实登录且只能访问白名单`：`assert.deepEqual([anonymous, valid, revoked, unavailable], [401,200,401,503])`；验证非可信来源、预检、默认框架和 Studio 路径不可访问、业务故障不就绪。
-- [ ] 2. 用 Phase 3 测试服务建立对照，运行 T，确认尚无同一服务的业务与观测域读写证据。
-- [ ] 3. 将现有白名单、来源处理、认证和 PG 退避清理抽成可注入工厂。保留旧探针接口，移除新路径对测试配置的依赖；将实际运行所需的认证、Hono、PG 适配依赖从 devDependencies 调整到 dependencies，锁定现有版本。夹具提供独立 Cookie 客户端和端口；关闭顺序为请求、观测、存储、池。
-- [ ] 4. 运行 T、V、`pnpm --filter agent test:identity`、`pnpm --filter agent test:mastra-pg`，每套前确认测试库就绪；观测断连不影响身份读取。
-- [ ] 5. 提交 `feat(agent): 组装独立认证与双库后端（4.2）`。
+- [x] 1. 测试 `两端真实登录且只能访问白名单`：`assert.deepEqual([anonymous, valid, revoked, unavailable], [401,200,401,503])`；验证非可信来源、预检、默认框架和 Studio 路径不可访问、业务故障不就绪。
+- [x] 2. 用 Phase 3 测试服务建立对照，运行 T，确认尚无同一服务的业务与观测域读写证据。
+- [x] 3. 将现有白名单、来源处理、认证和 PG 退避清理抽成可注入工厂。保留旧探针接口，移除新路径对测试配置的依赖；将实际运行所需的认证、Hono、PG 适配依赖从 devDependencies 调整到 dependencies，锁定现有版本。夹具提供独立 Cookie 客户端和端口；关闭顺序为请求、观测、存储、池。
+- [x] 4. 运行 T、V、`pnpm --filter agent test:identity`、`pnpm --filter agent test:mastra-pg`，每套前确认测试库就绪；观测断连不影响身份读取。
+- [x] 5. 提交 `feat(agent): 组装独立认证与双库后端（4.2）`。
 
 ### Task 4.3：凭据封装与配置校验
 
