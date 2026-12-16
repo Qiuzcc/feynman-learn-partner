@@ -24,9 +24,13 @@ export function createValidationStorage(mode: 'temporary' | 'studio' = 'temporar
     async close() {
       try {
         if (mode !== 'temporary') return
-        for (const pool of [pools.appPool, pools.observabilityPool]) {
-          await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`)
-        }
+        const results = await Promise.allSettled(
+          [pools.appPool, pools.observabilityPool].map(async pool =>
+            pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`),
+          ),
+        )
+        const errors = results.flatMap(result => result.status === 'rejected' ? [result.reason] : [])
+        if (errors.length) throw new AggregateError(errors, `清理临时 schema ${schema} 失败`)
       } finally {
         await pools.close()
       }

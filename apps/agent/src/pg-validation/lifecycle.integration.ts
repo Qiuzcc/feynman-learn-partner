@@ -65,6 +65,20 @@ test('BLOCKER：三信号过滤结构化 password，但 Trace 仍保存请求正
   assert.deepEqual(exposed, ['mastra_span_events'])
 })
 
+test('临时 schema 清理独立执行并汇总双库失败', async t => {
+  const db = createValidationStorage()
+  const appError = new Error('app cleanup failed')
+  const obsError = new Error('observability cleanup failed')
+  t.mock.method(db.appPool, 'query', async () => { throw appError })
+  t.mock.method(db.observabilityPool, 'query', async () => { throw obsError })
+  await assert.rejects(db.close(), (error: unknown) => {
+    assert.ok(error instanceof AggregateError)
+    assert.deepEqual(error.errors, [appError, obsError])
+    return true
+  })
+  assert.ok(db.appPool.ended && db.observabilityPool.ended)
+})
+
 test('30 天原生 prune 仅删除整分区，跨界分区由外部 SQL 补清且保留业务', async t => {
   const { store, observabilityPool, schema, business, start } = fixture(t)
   await store.init()
@@ -72,21 +86,28 @@ test('30 天原生 prune 仅删除整分区，跨界分区由外部 SQL 补清�
   const { mastra, observability } = start()
   const agent = mastra.getAgent('pgValidation')
   const ids = []
-  for (const input of ['expired', 'boundary', 'recent']) {
+  for (const input of ['expired', 'boundary-expired', 'boundary-retained', 'recent']) {
     const result = await agent.generate(input)
     assert.ok(result.traceId)
     ids.push(result.traceId)
   }
   await observability.flush()
+  const now = Date.now()
+  const hour = 3600000
+  const cutoff = now - 30 * 24 * hour
+  const at = (hours: number) => new Date(cutoff + hours * hour).toISOString()
   for (const [table, time] of signals) {
     const parent = `"${schema}"."${table}"`
-    for (const [index, age] of [32, 30.25].entries()) {
-      const from = new Date(Date.now() - (age + 0.5) * 86400000).toISOString()
-      const to = new Date(Date.now() - (age - 0.5) * 86400000).toISOString()
-      await observabilityPool.query(`CREATE TABLE "${schema}"."${table}_old${index}" PARTITION OF ${parent} FOR VALUES FROM ('${from}') TO ('${to}')`)
+    for (const [index, center] of [-48, 0].entries()) {
+      await observabilityPool.query(
+        `CREATE TABLE "${schema}"."${table}_old${index}" PARTITION OF ${parent}
+         FOR VALUES FROM ('${at(center - 12)}') TO ('${at(center + 12)}')`,
+      )
+    }
+    for (const [index, offset] of [-48, -6, 6].entries()) {
       const update: QueryResult = await observabilityPool.query(
         `UPDATE ${parent} SET "${time}" = $1 WHERE "traceId" = $2`,
-        [new Date(Date.now() - age * 86400000), ids[index]],
+        [at(offset), ids[index]],
       )
       assert.ok(update.rowCount, table)
     }
@@ -94,16 +115,23 @@ test('30 天原生 prune 仅删除整分区，跨界分区由外部 SQL 补清�
   const obs = await store.getStore('observability')
   assert.ok(obs)
   const policy = { maxAge: '30d' } as const
-  await obs.prune({ spans: policy, metrics: policy, logs: policy })
+  const clock = t.mock.method(Date, 'now', () => now)
+  try {
+    await obs.prune({ spans: policy, metrics: policy, logs: policy })
+  } finally {
+    clock.mock.restore()
+  }
   for (const [table, time] of signals) {
     const parent = `"${schema}"."${table}"`
     async function remaining() {
       const { rows } = await observabilityPool.query(`SELECT DISTINCT "traceId" FROM ${parent}`)
       return new Set(rows.map(row => row.traceId))
     }
-    assert.deepEqual(await remaining(), new Set([ids[1], ids[2]]), table)
-    await observabilityPool.query(`DELETE FROM ${parent} WHERE "${time}" < now() - interval '30 days'`)
-    assert.deepEqual(await remaining(), new Set([ids[2]]), table)
+    assert.deepEqual(await remaining(), new Set(ids.slice(1)), table)
+    const boundary = await observabilityPool.query(`SELECT DISTINCT "traceId" FROM "${schema}"."${table}_old1"`)
+    assert.deepEqual(new Set(boundary.rows.map(row => row.traceId)), new Set([ids[1], ids[2]]), table)
+    await observabilityPool.query(`DELETE FROM ${parent} WHERE "${time}" < $1`, [at(0)])
+    assert.deepEqual(await remaining(), new Set(ids.slice(2)), table)
   }
   await read()
 })
