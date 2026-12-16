@@ -16,6 +16,7 @@
     "dev:desktop": "dotenv -e .env -- concurrently -k -n agent,web,shell -c blue,green,magenta \"pnpm --filter agent dev\" \"pnpm --filter web dev:desktop\" \"wait-on tcp:127.0.0.1:3000 tcp:127.0.0.1:4111 && pnpm --filter desktop dev\"",
     "package:desktop": "pnpm --filter desktop package",
     "test": "pnpm --filter agent test && pnpm --filter web test && pnpm --filter desktop test",
+    "test:db": "pnpm --filter agent test:db",
     "test:agent": "pnpm --filter agent test",
     "test:web": "pnpm --filter web test",
     "typecheck": "pnpm --filter @feynman-learn-partner/contracts typecheck && pnpm --filter agent typecheck && pnpm --filter web typecheck && pnpm --filter desktop typecheck",

@@ -8,6 +8,7 @@
     "dev": "mastra dev",
     "build": "mastra build",
     "test": "vitest run",
+    "test:db": "node --import tsx --test src/db/postgres.integration.ts",
     "settings:import-env": "tsx src/scripts/import-settings-from-env.ts",
     "typecheck": "tsc --noEmit"
   },
