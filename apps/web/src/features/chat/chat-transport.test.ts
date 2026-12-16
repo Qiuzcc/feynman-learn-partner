@@ -121,7 +121,7 @@ describe('chat transport', () => {
     await send('resource-a', 'thread-a', fetchImpl)
 
     const [url, init] = fetchImpl.mock.calls[0] ?? []
-    expect(url).toBe('http://localhost:4111/chat/personalAssistant')
+    expect(url).toBe(location.origin + '/chat/personalAssistant')
     expect(init?.method).toBe('POST')
     expect(JSON.parse(String(init?.body))).toEqual({
       messages: [

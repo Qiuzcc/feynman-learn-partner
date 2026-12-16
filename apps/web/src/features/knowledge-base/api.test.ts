@@ -49,7 +49,7 @@ describe('knowledge document API client', () => {
       ),
     ).resolves.toEqual([document])
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs?resourceId=resource%2Fa&q=&sort=recent',
+      location.origin + '/knowledge-docs?resourceId=resource%2Fa&q=&sort=recent',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
   })
@@ -64,7 +64,7 @@ describe('knowledge document API client', () => {
     )
 
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs?resourceId=resource%2Fa&tab=favorites&q=A%26B+%2F+%E4%B8%AD%E6%96%87&sort=created',
+      location.origin + '/knowledge-docs?resourceId=resource%2Fa&tab=favorites&q=A%26B+%2F+%E4%B8%AD%E6%96%87&sort=created',
     )
   })
 
@@ -76,7 +76,7 @@ describe('knowledge document API client', () => {
       visitKnowledgeDocument(RESOURCE_ID, DOCUMENT_ID, fetchImpl),
     ).resolves.toEqual(visited)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs/document%2Fa/visit',
+      location.origin + '/knowledge-docs/document%2Fa/visit',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID })
@@ -95,7 +95,7 @@ describe('knowledge document API client', () => {
       ),
     ).resolves.toEqual(updated)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs/document%2Fa',
+      location.origin + '/knowledge-docs/document%2Fa',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PATCH')
     expect(requestBody(fetchImpl)).toEqual({
@@ -117,7 +117,7 @@ describe('knowledge document API client', () => {
       ),
     ).resolves.toEqual(updated)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs/document%2Fa/favorite',
+      location.origin + '/knowledge-docs/document%2Fa/favorite',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PATCH')
     expect(requestBody(fetchImpl)).toEqual({
@@ -133,7 +133,7 @@ describe('knowledge document API client', () => {
       deleteKnowledgeDocument(RESOURCE_ID, DOCUMENT_ID, fetchImpl),
     ).resolves.toBeUndefined()
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs/document%2Fa?resourceId=resource%2Fa',
+      location.origin + '/knowledge-docs/document%2Fa?resourceId=resource%2Fa',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('DELETE')
   })

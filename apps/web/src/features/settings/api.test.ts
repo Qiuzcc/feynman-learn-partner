@@ -47,7 +47,7 @@ describe('settings API client', () => {
     const fetchImpl = fetchReturning(jsonResponse(snapshot))
 
     await expect(getSettings(fetchImpl)).resolves.toEqual(snapshot)
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe('http://localhost:4111/settings')
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(location.origin + '/settings')
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
   })
 
@@ -65,7 +65,7 @@ describe('settings API client', () => {
 
     await expect(createModels(input, fetchImpl)).resolves.toEqual(snapshot)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/settings/models',
+      location.origin + '/settings/models',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(requestBody(fetchImpl)).toEqual(input)
@@ -79,7 +79,7 @@ describe('settings API client', () => {
       snapshot,
     )
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/settings/models/model%2Fa%20b',
+      location.origin + '/settings/models/model%2Fa%20b',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
     expect(requestBody(fetchImpl)).toEqual(input)
@@ -90,7 +90,7 @@ describe('settings API client', () => {
 
     await expect(deleteModel('model-1', fetchImpl)).resolves.toEqual(snapshot)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/settings/models/model-1',
+      location.origin + '/settings/models/model-1',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('DELETE')
     expect(fetchImpl.mock.calls[0]?.[1]?.body).toBeUndefined()
@@ -103,7 +103,7 @@ describe('settings API client', () => {
       saveWebSearch({ apiKey: 'search-key' }, fetchImpl),
     ).resolves.toEqual(snapshot)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/settings/web-search',
+      location.origin + '/settings/web-search',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
     expect(requestBody(fetchImpl)).toEqual({ apiKey: 'search-key' })
@@ -121,7 +121,7 @@ describe('settings API client', () => {
       snapshot,
     )
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/settings/conversation-defaults',
+      location.origin + '/settings/conversation-defaults',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
     expect(requestBody(fetchImpl)).toEqual(input)

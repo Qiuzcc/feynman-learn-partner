@@ -2,8 +2,9 @@
 
 - 生命周期：**Living** · 更新：2026-12-17（上海时间）· [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md) · [维护与归档规则](../../../.trae/rules/architecture-upgrade-rule.md)
 - 合入基线：`main` / `99af292`（[PR #7](https://github.com/Qiuzcc/feynman-learn-partner/pull/7)）。新后端独立运行；旧 LibSQL 入口未切换，未确认部署。
-- 当前：Phase 6 [双端接入设计](../specs/2026-12-17-phase-6-client-integration-design.md) 已批准，[实施计划](../plans/2026-12-17-phase-6-client-integration.md) 已确认；分支 `feat/phase-6-client-integration`，Task 6.1 预期主体契约已验证，待独立审查。
-- 下一步：审查 6.1，通过后进入 6.2 并补录 6.1 哈希；最终按 V1–V6 验收。
+- 当前：Phase 6 [双端接入设计](../specs/2026-12-17-phase-6-client-integration-design.md) 已批准，[实施计划](../plans/2026-12-17-phase-6-client-integration.md) 已确认；分支 `feat/phase-6-client-integration`，Task 6.1 预期主体契约已完成（`f8b794b`），6.2 服务源与请求传输已验证，暂无 PR。
+- 下一步：独立审查 6.2，通过后进入 6.3 并补录哈希；最终按 V1–V6 验收。
+- 2026-12-17 · Task 6.2：统一构建地址和 Cookie 策略，工作区绑定主体、限制来源并合并取消，区分身份冲突且保留原流。聚焦 27 项、Web 全套 537 项、类型检查和构建通过；Desktop 清除地址后因 `VITE_BACKEND_BASE_URL is required` 退出 1。尚未验证双端真实会话及安装包。
 
 ## 剩余路线
 

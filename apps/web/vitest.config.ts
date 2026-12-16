@@ -7,6 +7,7 @@ import { defineConfig } from 'vitest/config'
 // 构建侧该表达式被静态折叠为常量（已用产物对比验证）。
 // alias 两处重复是有意为之，改一处时请同步另一处。
 export default defineConfig({
+  envDir: false,
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

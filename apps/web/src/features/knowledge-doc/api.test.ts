@@ -15,7 +15,7 @@ const RUN_ID = 'run/a'
 const ENCODED_RESOURCE_ID = 'resource%2Fa'
 const ENCODED_THREAD_ID = 'thread%2Fa'
 const ENCODED_RUN_ID = 'run%2Fa'
-const BASE = 'http://localhost:4111'
+const BASE = location.origin
 
 const run: KnowledgeDocRun = {
   runId: RUN_ID,

@@ -55,7 +55,7 @@ describe('conversation API client', () => {
     await updateConversationModelConfig(RESOURCE_ID, THREAD_ID, {
       modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000,
     }, fetchImpl)
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`http://localhost:4111/conversations/${ENCODED_THREAD_ID}/model-config?resourceId=${ENCODED_RESOURCE_ID}`)
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${location.origin}/conversations/${ENCODED_THREAD_ID}/model-config?resourceId=${ENCODED_RESOURCE_ID}`)
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
     expect(requestBody(fetchImpl)).toEqual({
       resourceId: RESOURCE_ID,
@@ -72,7 +72,7 @@ describe('conversation API client', () => {
       conversation,
     ])
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `http://localhost:4111/conversations?resourceId=${ENCODED_RESOURCE_ID}`,
+      `${location.origin}/conversations?resourceId=${ENCODED_RESOURCE_ID}`,
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
   })
@@ -89,7 +89,7 @@ describe('conversation API client', () => {
     ).resolves.toEqual(response)
 
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/conversations/thread%2Fa/forks?resourceId=resource%2Fa',
+      location.origin + '/conversations/thread%2Fa/forks?resourceId=resource%2Fa',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(requestBody(fetchImpl)).toEqual({
@@ -105,7 +105,7 @@ describe('conversation API client', () => {
       conversation,
     )
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/conversations',
+      location.origin + '/conversations',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID })
@@ -120,7 +120,7 @@ describe('conversation API client', () => {
       getWelcomeSuggestions(RESOURCE_ID, { fetchImpl }),
     ).resolves.toEqual(['Plan my day', 'Review my goals'])
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/suggestions/welcome',
+      location.origin + '/suggestions/welcome',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID })
@@ -163,7 +163,7 @@ describe('conversation API client', () => {
       getConversation(RESOURCE_ID, THREAD_ID, fetchImpl),
     ).resolves.toEqual(conversation)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}?resourceId=${ENCODED_RESOURCE_ID}`,
+      `${location.origin}/conversations/${ENCODED_THREAD_ID}?resourceId=${ENCODED_RESOURCE_ID}`,
     )
   })
 
@@ -186,7 +186,7 @@ describe('conversation API client', () => {
       getConversationMessages(RESOURCE_ID, THREAD_ID, { limit: 50 }, fetchImpl),
     ).resolves.toEqual(page)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}&limit=50`,
+      `${location.origin}/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}&limit=50`,
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
     expect(fetchImpl.mock.calls[0]?.[1]?.body).toBeUndefined()
@@ -200,7 +200,7 @@ describe('conversation API client', () => {
     await getConversationMessages(RESOURCE_ID, THREAD_ID, {}, fetchImpl)
 
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}`,
+      `${location.origin}/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}`,
     )
   })
 
@@ -217,7 +217,7 @@ describe('conversation API client', () => {
     )
 
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}&limit=50&before=2026-01-01T00%3A00%3A00.000Z`,
+      `${location.origin}/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}&limit=50&before=2026-01-01T00%3A00%3A00.000Z`,
     )
   })
 
@@ -242,7 +242,7 @@ describe('conversation API client', () => {
       deleteConversation(RESOURCE_ID, THREAD_ID, fetchImpl),
     ).resolves.toBeUndefined()
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `http://localhost:4111/conversations/${ENCODED_THREAD_ID}?resourceId=${ENCODED_RESOURCE_ID}`,
+      `${location.origin}/conversations/${ENCODED_THREAD_ID}?resourceId=${ENCODED_RESOURCE_ID}`,
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('DELETE')
   })
@@ -317,7 +317,7 @@ describe('context usage API client', () => {
       compactContext(RESOURCE_ID, THREAD_ID, fetchImpl),
     ).resolves.toEqual(result)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/context/compact',
+      location.origin + '/context/compact',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(requestBody(fetchImpl)).toEqual({

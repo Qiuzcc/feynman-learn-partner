@@ -60,11 +60,11 @@
 
 **接口：** `resolveServiceOrigin(value: string | undefined, desktop: boolean, webOrigin: string): string`；`Scope = Readonly<{origin:string; userId:string; epoch:number; signal:AbortSignal}>`；`workspaceFetch(scope: Scope, fetchImpl?: typeof fetch): typeof fetch`。沿用 `request<T>(path, init, fetchImpl)` 的 JSON/204 解码，保留原始流响应。
 
-- [ ] 1. 增加 `expect(resolveServiceOrigin(undefined,false,'https://learn.test')).toBe('https://learn.test')`、`expect(sent.headers.get('X-Expected-User-Id')).toBe('A')`、`expect(sent.credentials).toBe('include')`。覆盖 Desktop 缺值、非回环 HTTP、凭据、路径、查询、片段、其他来源和调用方取消。
-- [ ] 2. 运行 `WEB src/lib/config src/lib/workspace`，确认现有默认 4111 和请求头不符。
-- [ ] 3. Web 默认同源，显式使用 `VITE_BACKEND_BASE_URL` 时规范化为 origin；移除 `VITE_MASTRA_URL` 和旧注入依赖。Vite 关闭文件式环境加载，直接从构建进程显式注入公开地址，Desktop 缺失或无效时构建报错。私有 fetch 捕获不可变 scope、合并取消信号、拒绝跨源目标；公共认证也带 Cookie，但不带主体头。保留状态和错误码，识别身份冲突时不得消耗调用方的流。
-- [ ] 4. 重跑上述 WEB、Web 类型检查和 `pnpm --filter web build`；清除进程中的地址后单独执行 `pnpm --filter web build:desktop` 应因缺地址失败，不以其他构建错误代替。
-- [ ] 5. 提交 `feat(web): 统一服务地址与工作区请求传输`。
+- [x] 1. 增加 `expect(resolveServiceOrigin(undefined,false,'https://learn.test')).toBe('https://learn.test')`、`expect(sent.headers.get('X-Expected-User-Id')).toBe('A')`、`expect(sent.credentials).toBe('include')`。覆盖 Desktop 缺值、非回环 HTTP、凭据、路径、查询、片段、其他来源和调用方取消。
+- [x] 2. 运行 `WEB src/lib/config src/lib/workspace`，确认现有默认 4111 和请求头不符。
+- [x] 3. Web 默认同源，显式使用 `VITE_BACKEND_BASE_URL` 时规范化为 origin；移除 `VITE_MASTRA_URL` 和旧注入依赖。Vite 关闭文件式环境加载，直接从构建进程显式注入公开地址，Desktop 缺失或无效时构建报错。私有 fetch 捕获不可变 scope、合并取消信号、拒绝跨源目标；公共认证也带 Cookie，但不带主体头。保留状态和错误码，识别身份冲突时不得消耗调用方的流。
+- [x] 4. 重跑上述 WEB、Web 类型检查和 `pnpm --filter web build`；清除进程中的地址后单独执行 `pnpm --filter web build:desktop` 应因缺地址失败，不以其他构建错误代替。
+- [x] 5. 提交 `feat(web): 统一服务地址与工作区请求传输`。
 
 ### Task 6.3：身份核验、换户与退出锁（V2、V3）
 
