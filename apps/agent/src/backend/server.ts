@@ -10,11 +10,13 @@ import { createAuth, type AuthOptions } from '../identity-validation/auth'
 import { resolveIdentity } from '../identity-validation/identity'
 import type { BackendPools } from './storage'
 import { createBackendStorage } from './storage'
+import { createCredentials } from './credentials'
 
 export type Owner = Readonly<{ userId: string; resourceId: string }>
-export type BackendOptions = Omit<AuthOptions, 'db'> & { pools: BackendPools }
+export type BackendOptions = Omit<AuthOptions, 'db'> & { pools: BackendPools; encryptionKey: string }
 
 export function createBackendApp(options: BackendOptions) {
+  createCredentials(options.encryptionKey)
   const app = new Hono()
   const auth = createAuth({ ...options, db: options.pools.db })
   app.use('*', cors({ origin: options.origins, credentials: true }))

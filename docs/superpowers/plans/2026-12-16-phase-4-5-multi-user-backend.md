@@ -72,11 +72,11 @@
 
 **接口：** `createCredentials(encodedKey: string): { seal(scope: Scope, value: string): string; open(scope: Scope, envelope: string): string }`，`Scope = { userId: string; purpose: 'model' | 'search'; id: string }`。`BackendOptions` 增加 `encryptionKey: string`。
 
-- [ ] 1. 测试 `同值随机化且不可跨用户或用途解密`：`assert.equal(first === second, false)`、`assert.equal(roundTripMatches, true)`、`assert.throws(() => credentials.open(otherScope, first))`；覆盖错误主密钥、损坏标签、缺失与无效长度。
-- [ ] 2. 运行 T，确认服务仍可在无密钥时启动的断言失败。
-- [ ] 3. 用 `node:crypto` 实现规格的 AES-256-GCM，附加数据用固定顺序 JSON 数组，信封版本 1。严格校验 Base64 与 32 字节长度，随机 nonce 12 字节，标签 16 字节。失败只返回安全错误，不覆盖输入记录。
-- [ ] 4. 运行 T、V，确认重启同密钥可读取，捕获错误和日志不含合成标记。
-- [ ] 5. 提交 `feat(agent): 加密保存个人模型与搜索凭据（4.3）`。
+- [x] 1. 测试 `同值随机化且不可跨用户或用途解密`：`assert.equal(first === second, false)`、`assert.equal(roundTripMatches, true)`、`assert.throws(() => credentials.open(otherScope, first))`；覆盖错误主密钥、损坏标签、缺失与无效长度。
+- [x] 2. 运行 T，确认服务仍可在无密钥时启动的断言失败。
+- [x] 3. 用 `node:crypto` 实现规格的 AES-256-GCM，附加数据用固定顺序 JSON 数组，信封版本 1。严格校验 Base64 与 32 字节长度，随机 nonce 12 字节，标签 16 字节。失败只返回安全错误，不覆盖输入记录。
+- [x] 4. 运行 T、V，确认重启同密钥可读取，捕获错误和日志不含合成标记。
+- [x] 5. 提交 `feat(agent): 加密保存个人模型与搜索凭据（4.3）`。
 
 ### Task 4.4：版本化设置和模型事务
 

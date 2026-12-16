@@ -1,15 +1,24 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, randomBytes } from 'node:crypto'
 import { user } from '../db/schema'
 import { inArray } from 'drizzle-orm'
 import { prepareBackendDatabase, registerClient } from './fixture'
-import { startBackend } from './server'
+import { startBackend, createBackendApp } from './server'
+
+test('服务缺少有效凭据主密钥时拒绝启动', async () => {
+  const pools = await prepareBackendDatabase()
+  try {
+    for (const encryptionKey of ['', 'invalid!', randomBytes(16).toString('base64')]) {
+      assert.throws(() => createBackendApp({ pools, baseURL: 'http://127.0.0.1:4198', origins: [], secret: 'backend-test-secret-at-least-32-characters', encryptionKey }))
+    }
+  } finally { await pools.close() }
+})
 
 test('两端真实登录且只能访问白名单', async () => {
   const pools = await prepareBackendDatabase()
   const url = 'http://127.0.0.1:4198'
-  const server = await startBackend({ pools, baseURL: url, origins: [url], secret: 'backend-test-secret-at-least-32-characters', registrationOpen: true })
+  const server = await startBackend({ pools, baseURL: url, origins: [url], secret: 'backend-test-secret-at-least-32-characters', encryptionKey: randomBytes(32).toString('base64'), registrationOpen: true })
   const suffix = randomUUID()
   const clients = [await registerClient(url, `${suffix}-web`), await registerClient(url, `${suffix}-desktop`)]
   try {
@@ -37,7 +46,7 @@ test('两端真实登录且只能访问白名单', async () => {
 test('业务存储故障时不返回身份', async () => {
   const pools = await prepareBackendDatabase()
   const url = 'http://127.0.0.1:4198'
-  const server = await startBackend({ pools, baseURL: url, origins: [url], secret: 'backend-test-secret-at-least-32-characters', registrationOpen: true })
+  const server = await startBackend({ pools, baseURL: url, origins: [url], secret: 'backend-test-secret-at-least-32-characters', encryptionKey: randomBytes(32).toString('base64'), registrationOpen: true })
   const client = await registerClient(url)
   await pools.appPool.end()
   try {
