@@ -4,6 +4,7 @@ import { connect, createServer, type Socket } from 'node:net'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Pool, type QueryResult } from 'pg'
+import { cleanCapacity } from './capacity'
 import { createStudioService } from './service'
 import { createValidationStorage } from './storage'
 
@@ -71,5 +72,9 @@ test('仅观测 TCP 启动超时、运行断连与静默丢包后自动恢复', 
       assert.equal(app.rows[0].relation, null)
     }
   }
+  for (const socket of sockets) socket.unpipe()
+  const before = pool.totalCount
+  await assert.rejects(cleanCapacity({ schema: db.schema, pool }))
+  assert.ok(pool.totalCount < before, '清理超时连接不得归还池中复用')
   assert.deepEqual(alerts, ['down', 'recovered', 'down', 'recovered', 'down', 'recovered'])
 })

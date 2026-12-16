@@ -35,7 +35,7 @@ function maskText(text: string) {
     .replace(/(\b[a-z][\w+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, '$1[REDACTED]@')
     .replace(/-----BEGIN ([A-Z ]*PRIVATE KEY)-----[\s\S]*?-----END \1-----/g, '[REDACTED]')
     .replace(
-      /((?:\b|_)(?:password|passwd|api[_-]?key|client[_-]?secret|access[_-]?token)["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[\w.~!@#$%+/=-]{6,}(?=\s|[,;&}]|$))/gi,
+      /((?:\b|_)(?:password|passwd|api[_-]?key|(?:client[_-]?)?secret|(?:(?:access|refresh|bearer)[_-]?)?token)["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[\w.~!@#$%+/=-]{6,}(?=\s|[,;&}]|$))/gi,
       (match, prefix: string, value: string, offset: number, source: string) => {
         if (/^(?:string|number|boolean|undefined)$/i.test(value)) return match
         if (/^(?:process|import\.meta)\.env\.[A-Z_][A-Z0-9_]*$/.test(value)) return match

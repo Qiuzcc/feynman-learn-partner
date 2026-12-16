@@ -75,12 +75,12 @@ export async function cleanCapacity({ pool, schema }: Database, config = capacit
     await client.query(`SET LOCAL lock_timeout = '500ms'`)
     const result = await trim(client, schema, config)
     await client.query('COMMIT')
+    client.release()
     return result
   } catch (error) {
-    await client.query('ROLLBACK')
+    // 断开连接让 PostgreSQL 回滚，避免复用事务状态未知的连接。
+    client.release(true)
     throw error
-  } finally {
-    client.release()
   }
 }
 

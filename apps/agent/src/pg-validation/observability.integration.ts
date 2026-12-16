@@ -15,6 +15,7 @@ test('Studio 仅在三信号导出时局部遮盖凭据，保留模型上下文�
   const code = 'const key = map.get(token); const password = getPassword(); type Login = { password: string }; const apiKey = config.apiKey;'
   const body = [code, 'Bearer synthetic.auth-8321', 'password="fake pass 123"',
     'postgresql://demo:fake-db-123@localhost/db', 'sk-proj-synthetic1234567890',
+    'refresh_token=fixture-3344-r', 'secret=fixture-3344-s', 'token=fixture-3344-t',
     'DB_PASSWORD=fake.dot-4823', 'password=fake.dot.synthetic4823', 'OPENAI_API_KEY=fixture-3344',
     '-----BEGIN PRIVATE KEY-----', 'fake-pem-321', '-----END PRIVATE KEY-----', 'end-control',
   ].join('\n')
