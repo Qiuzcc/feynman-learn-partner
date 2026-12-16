@@ -1,0 +1,227 @@
+import assert from 'node:assert/strict'
+import { randomBytes, randomUUID } from 'node:crypto'
+import test from 'node:test'
+import { inArray } from 'drizzle-orm'
+import { user } from '../db/schema'
+import type { ModelTestInput } from '../server/model-connection-tester'
+import { prepareBackendDatabase, registerClient } from './fixture'
+import { startProviders } from './providers'
+import { startBackend } from './server'
+
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>(done => { resolve = done })
+  return { promise, resolve }
+}
+
+async function assertStatus(response: Response, expected: number) {
+  if (response.status !== expected) assert.fail(await response.text())
+  assert.equal(response.status, expected)
+}
+
+async function waitFor(predicate: () => boolean | Promise<boolean>, label: string) {
+  const deadline = Date.now() + 10000
+  while (!(await predicate())) {
+    if (Date.now() > deadline) assert.fail(`Timed out waiting for ${label}`)
+    await new Promise(resolve => setTimeout(resolve, 25))
+  }
+}
+
+test('暂停后重启只允许本人恢复一次', async () => {
+  const pools = await prepareBackendDatabase()
+  const providers = await startProviders()
+  const firstUrl = 'http://127.0.0.1:4221'
+  const secondUrl = 'http://127.0.0.1:4222'
+  const options = {
+    pools,
+    secret: 'backend-test-secret-at-least-32-characters',
+    encryptionKey: randomBytes(32).toString('base64'),
+    registrationOpen: true,
+    modelTester: async (input: ModelTestInput) => input.models.map(model => ({ modelId: model.modelId, success: true as const })),
+    webSearchTester: async () => {},
+    runtimeFetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(typeof input === 'string' ? input.replace('https://api.deepseek.com', providers.url.replace(/\/v1$/, '')) : input, init),
+  }
+  let first = await startBackend({ ...options, baseURL: firstUrl, origins: [firstUrl] })
+  const second = await startBackend({ ...options, baseURL: secondUrl, origins: [secondUrl] })
+  const suffix = randomUUID()
+  const clientA = await registerClient(firstUrl, `${suffix}-a`)
+  const clientB = await registerClient(secondUrl, `${suffix}-b`)
+  const request = async (client: typeof clientA, baseURL: string, method: string, path: string, body?: unknown) => fetch(`${baseURL}${path}`, {
+    method,
+    headers: { cookie: client.cookie, origin: baseURL, 'content-type': 'application/json' },
+    body: body === undefined ? null : JSON.stringify(body),
+  })
+  const getSettings = async (client: typeof clientA, baseURL: string) => (await request(client, baseURL, 'GET', '/settings')).json()
+  const mutateSettings = async (client: typeof clientA, baseURL: string, method: string, path: string, body?: unknown) => {
+    const current = await getSettings(client, baseURL)
+    const response = await fetch(`${baseURL}${path}`, {
+      method,
+      headers: { cookie: client.cookie, origin: baseURL, 'content-type': 'application/json', 'if-match': `"${current.version}"` },
+      body: body === undefined ? null : JSON.stringify(body),
+    })
+    await assertStatus(response, 200)
+    return response.json()
+  }
+  const createModel = async (modelId: string, apiKey: string) => {
+    const settings = await mutateSettings(clientA, firstUrl, 'POST', '/settings/models', {
+      providerId: 'local', providerName: 'Local', baseUrl: providers.url, apiKey,
+      models: [{ modelId, contextWindow: 200000, reasoningLevels: ['standard'] }],
+    })
+    return settings.models.find((model: { modelId: string }) => model.modelId === modelId)
+  }
+  const setDefault = (modelEntryId: string) => mutateSettings(clientA, firstUrl, 'PUT', '/settings/conversation-defaults', { modelEntryId, reasoningLevel: 'standard', contextUsageLimit: 200000 })
+  const createConversation = async (withMessage = true) => {
+    const response = await request(clientA, firstUrl, 'POST', '/conversations', {})
+    await assertStatus(response, 201)
+    const conversation = (await response.json()).conversation
+    if (!withMessage) return conversation
+    const messageId = randomUUID()
+    const chat = await request(clientA, firstUrl, 'POST', '/chat/personalAssistant', {
+      messages: [{ id: messageId, role: 'user', parts: [{ type: 'text', text: '生成本轮知识文档' }] }],
+      memory: { thread: conversation.id },
+    })
+    await assertStatus(chat, 200)
+    await chat.text()
+    return { ...conversation, anchorMessageId: messageId }
+  }
+  const start = async (threadId: string) => {
+    const response = await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId })
+    await assertStatus(response, 201)
+    return (await response.json()).runId as string
+  }
+  const getRun = async (runId: string, client = clientA, baseURL = firstUrl) => {
+    const response = await request(client, baseURL, 'GET', `/knowledge-docs/runs/${runId}`)
+    await assertStatus(response, 200)
+    return (await response.json()).run
+  }
+  const waitRun = async (runId: string, predicate: (run: any) => boolean) => {
+    let last: any
+    try {
+      await waitFor(async () => {
+        last = await getRun(runId)
+        return predicate(last)
+      }, `run ${runId}`)
+    } catch (error) {
+      assert.fail(`Run ${runId} did not reach expected state: ${JSON.stringify(last)}; ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  let releaseGate = () => {}
+  try {
+    const modelA = await createModel('workflow-model-a', 'workflow-key-a')
+    await setDefault(modelA.id)
+    const a1 = await createConversation()
+    const a2 = await createConversation()
+    const a3 = await createConversation()
+    const a4 = await createConversation(false)
+    const a5 = await createConversation()
+
+    assert.equal((await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId: a1.id, resourceId: clientA.email })).status, 400)
+    assert.equal((await request(clientB, secondUrl, 'GET', `/knowledge-docs/runs/${randomUUID()}`)).status, 404)
+
+    const startGate = deferred()
+    releaseGate = startGate.resolve
+    providers.setChatGate(startGate.promise)
+    const runId = await start(a1.id)
+    const chatConflict = await request(clientA, firstUrl, 'POST', '/chat/personalAssistant', {
+      messages: [{ id: randomUUID(), role: 'user', parts: [{ type: 'text', text: '不应与生成并行' }] }],
+      memory: { thread: a1.id },
+    })
+    assert.equal(chatConflict.status, 409)
+    releaseGate()
+    providers.setChatGate()
+    await waitRun(runId, run => run.status === 'suspended' && run.stage === 'outline')
+    const suspended = await getRun(runId)
+    assert.equal(suspended.anchorMessageId, a1.anchorMessageId)
+    assert.equal(suspended.hasAnchor, true)
+    assert.equal(suspended.draft, null)
+    assert.equal(suspended.outline.includes('workflow-model-a'), true)
+    assert.equal(JSON.stringify(suspended).includes('workflow-key-a'), false)
+
+    const draft = await request(clientA, firstUrl, 'PATCH', `/knowledge-docs/runs/${runId}/draft`, { content: '用户审定大纲' })
+    await assertStatus(draft, 204)
+    assert.equal((await getRun(runId)).draft, '用户审定大纲')
+    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { outline: 'a', document: 'b' })).status, 400)
+
+    const resumeGate = deferred()
+    releaseGate = resumeGate.resolve
+    providers.setChatGate(resumeGate.promise)
+    const resumed = await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { outline: '用户审定大纲' })
+    await assertStatus(resumed, 202)
+    const conflict = await request(clientA, secondUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { outline: '用户审定大纲' })
+    assert.equal(conflict.status, 409)
+    releaseGate()
+    providers.setChatGate()
+    await waitRun(runId, run => run.status === 'suspended' && run.stage === 'document')
+    const documentResume = await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { document: '用户审定正文' })
+    await assertStatus(documentResume, 202)
+    await waitRun(runId, run => run.status === 'success' && run.stage === 'saved')
+    const saved = await getRun(runId)
+    assert.equal(saved.result.documentId.length > 0, true)
+    const snapshot = await first.workflows.getWorkflowRunById({ runId, workflowName: 'knowledge-doc' })
+    assert.equal(JSON.stringify(snapshot).includes('workflow-key-a'), false)
+
+    await first.workflows.deleteWorkflowRunById({ runId, workflowName: 'knowledge-doc' })
+    await first.close()
+    first = await startBackend({ ...options, baseURL: firstUrl, origins: [firstUrl] })
+    const savedWithoutSnapshot = await getRun(runId)
+    assert.equal(savedWithoutSnapshot.status, 'success')
+    assert.equal(savedWithoutSnapshot.stage, 'saved')
+    assert.equal(savedWithoutSnapshot.result.documentId, saved.result.documentId)
+    const documents = await (await request(clientA, firstUrl, 'GET', '/knowledge-docs')).json()
+    assert.equal(documents.documents.length, 1)
+    const documentDetail = await (await request(clientA, firstUrl, 'POST', `/knowledge-docs/${documents.documents[0].id}/visit`, {})).json()
+    assert.equal(documentDetail.document.content.includes('用户审定正文'), true)
+    await assertStatus(await request(clientA, firstUrl, 'DELETE', `/knowledge-docs/${documents.documents[0].id}`), 204)
+    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { outline: '用户审定大纲' })).status, 409)
+    assert.equal((await (await request(clientA, firstUrl, 'GET', '/knowledge-docs')).json()).documents.length, 0)
+
+    const lostRunId = await start(a2.id)
+    await waitRun(lostRunId, run => run.status === 'suspended')
+    await first.workflows.deleteWorkflowRunById({ runId: lostRunId, workflowName: 'knowledge-doc' })
+    await first.close()
+    first = await startBackend({ ...options, baseURL: firstUrl, origins: [firstUrl] })
+    assert.equal((await getRun(lostRunId)).status, 'failed')
+    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${lostRunId}/resume`, { outline: '旧步骤' })).status, 409)
+
+    const emptyRunId = await start(a4.id)
+    await waitRun(emptyRunId, run => run.status === 'failed')
+
+    const invalidRunId = await start(a3.id)
+    await waitRun(invalidRunId, run => run.status === 'suspended')
+    const activeGate = deferred()
+    releaseGate = activeGate.resolve
+    providers.setChatGate(activeGate.promise)
+    const activeRunId = await start(a5.id)
+    await waitFor(() => providers.calls.some(call => JSON.stringify(call.body).includes('生成知识文档的内容大纲')), 'active workflow model call')
+    const modelB = await createModel('workflow-model-b', 'workflow-key-b')
+    await setDefault(modelB.id)
+    await mutateSettings(clientA, firstUrl, 'DELETE', `/settings/models/${modelA.id}`)
+    releaseGate()
+    providers.setChatGate()
+    let activeSnapshot: any
+    try {
+      await waitFor(async () => {
+        activeSnapshot = await first.workflows.getWorkflowRunById({ runId: activeRunId, workflowName: 'knowledge-doc' })
+        return activeSnapshot?.snapshot?.status === 'suspended'
+      }, 'active workflow suspension')
+    } catch (error) {
+      assert.fail(`Active workflow did not suspend: ${activeSnapshot?.snapshot?.status ?? 'missing'}; ${error instanceof Error ? error.message : String(error)}`)
+    }
+    assert.equal((await getRun(invalidRunId)).status, 'failed')
+    assert.equal((await getRun(activeRunId)).status, 'failed')
+    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${invalidRunId}/resume`, { outline: '不可恢复' })).status, 409)
+    await assertStatus(await request(clientA, firstUrl, 'DELETE', `/conversations/${a3.id}`), 204)
+    await assertStatus(await request(clientA, firstUrl, 'DELETE', `/conversations/${a5.id}`), 204)
+
+    const list = await (await request(clientA, firstUrl, 'GET', `/knowledge-docs/runs?threadId=${a1.id}`)).json()
+    assert.equal(list.runs.some((run: { runId: string }) => run.runId === runId), true)
+    assert.equal(providers.fallbackCalls, 0)
+  } finally {
+    releaseGate()
+    providers.setChatGate()
+    await Promise.all([first.close(), second.close()])
+    await providers.close()
+    await pools.db.delete(user).where(inArray(user.email, [clientA.email, clientB.email]))
+    await pools.close()
+  }
+})

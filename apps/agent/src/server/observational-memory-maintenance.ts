@@ -1,5 +1,6 @@
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { ObservationalMemoryRecord } from '@mastra/core/storage'
+import type { RequestContext } from '@mastra/core/request-context'
 import type { Memory } from '@mastra/memory'
 
 type OmMemory = {
@@ -11,6 +12,7 @@ type RebuildInput = {
   threadId: string
   resourceId: string
   messages: readonly MastraDBMessage[]
+  requestContext?: RequestContext | undefined
 }
 
 export class ObservationalMemoryRebuildError extends Error {
@@ -63,6 +65,7 @@ export async function rebuildObservationalMemoryFromMessages({
   threadId,
   resourceId,
   messages,
+  requestContext,
 }: RebuildInput): Promise<void> {
   const om = await memory.omEngine
   if (!om) return
@@ -74,6 +77,7 @@ export async function rebuildObservationalMemoryFromMessages({
       resourceId,
       messages: sanitizedMessages,
       force: true,
+      ...(requestContext ? { requestContext } : {}),
     })
   } catch (error) {
     throw new ObservationalMemoryRebuildError(error)
@@ -86,6 +90,7 @@ export async function prepareObservationalMemoryForTailMutation({
   resourceId,
   retainedMessages,
   deletedMessages,
+  requestContext,
 }: Omit<RebuildInput, 'messages'> & {
   retainedMessages: readonly MastraDBMessage[]
   deletedMessages: readonly MastraDBMessage[]
@@ -110,6 +115,7 @@ export async function prepareObservationalMemoryForTailMutation({
       threadId,
       resourceId,
       messages: retainedMessages,
+      requestContext,
     })
   } catch (error) {
     const failure =
@@ -144,6 +150,7 @@ export async function rebuildClonedThreadObservationalMemory({
   threadId,
   resourceId,
   messages,
+  requestContext,
 }: RebuildInput): Promise<void> {
   const om = await memory.omEngine
   if (!om) return
@@ -157,5 +164,6 @@ export async function rebuildClonedThreadObservationalMemory({
     threadId,
     resourceId,
     messages,
+    requestContext,
   })
 }

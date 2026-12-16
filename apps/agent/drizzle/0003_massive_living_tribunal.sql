@@ -1,0 +1,2 @@
+ALTER TABLE "app"."knowledge_documents" DROP CONSTRAINT "knowledge_documents_run_id_unique";--> statement-breakpoint
+ALTER TABLE "app"."knowledge_documents" ADD CONSTRAINT "knowledge_documents_run_owner_unique" UNIQUE("run_id","user_id");

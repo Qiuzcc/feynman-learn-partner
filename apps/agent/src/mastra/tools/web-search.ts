@@ -1,4 +1,5 @@
 import { createTool } from '@mastra/core/tools'
+import type { RequestContext } from '@mastra/core/request-context'
 import { z } from 'zod'
 
 import { createDeepSeekClient, webSearchInputSchema } from './deepseek-client'
@@ -22,7 +23,7 @@ const toolInputSchema = z.object({
 })
 
 export type WebSearchToolOptions = {
-  getApiKey: () => Promise<string | null>
+  getApiKey: (requestContext?: RequestContext) => Promise<string | null>
   fetchImpl?: typeof fetch
 }
 
@@ -38,8 +39,8 @@ export function createWebSearchTool({
     outputSchema: z.object({
       results: z.array(searchResultSchema),
     }),
-    execute: async input => {
-      const apiKey = await getApiKey()
+    execute: async (input, context) => {
+      const apiKey = await getApiKey(context?.requestContext)
       if (!apiKey) throw new Error('Web search API key is not configured')
       return createDeepSeekClient({
         apiKey,

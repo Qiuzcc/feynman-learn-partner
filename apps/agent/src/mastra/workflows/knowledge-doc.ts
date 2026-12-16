@@ -8,7 +8,7 @@ import {
   type ConversationMemory,
 } from '../../server/conversation-service'
 import type { ConversationRuntimeConfig } from '../../server/settings-types'
-import type { KnowledgeDocGenerator } from './knowledge-doc-generator'
+import type { KnowledgeDocGenerator, KnowledgeDocGeneratorContext } from './knowledge-doc-generator'
 import {
   buildTranscript,
   firstHeadingTitle,
@@ -37,13 +37,19 @@ const runtimeConfigSchema = z
   })
   .transform(config => config as ConversationRuntimeConfig)
 
+const runtimeRefSchema = z.object({
+  modelEntryId: z.string().min(1),
+  connectionId: z.string().min(1),
+})
+
 const extractedSchema = z.object({
   resourceId: z.string(),
   threadId: z.string(),
   threadTitle: z.string(),
   transcript: z.string(),
   sources: z.array(sourceSchema),
-  runtimeConfig: runtimeConfigSchema,
+  runtimeConfig: runtimeConfigSchema.optional(),
+  runtimeRef: runtimeRefSchema.optional(),
   messageCount: z.number().optional(),
 })
 
@@ -53,7 +59,7 @@ export type SaveKnowledgeDocument = (input: {
   threadId: string
   title: string
   content: string
-}) => Promise<{ documentId: string; savedAt: string }>
+}, context?: KnowledgeDocGeneratorContext) => Promise<{ documentId: string; savedAt: string }>
 
 type KnowledgeDocWorkflowOptions = {
   getMemory: () => Promise<ConversationMemory>
@@ -81,12 +87,15 @@ export function createKnowledgeDocWorkflow({
       if (!thread || thread.resourceId !== inputData.resourceId) {
         throw new ConversationNotFoundError()
       }
-      if (!thread.metadata?.runtimeConfig) {
+      const rawRuntimeConfig = thread.metadata?.runtimeConfig
+      if (!rawRuntimeConfig) {
         throw new ConversationConfigurationError()
       }
-      const runtimeConfig = runtimeConfigSchema.parse(
-        thread.metadata.runtimeConfig,
-      ) as ConversationRuntimeConfig
+      const runtimeConfig = runtimeConfigSchema.safeParse(rawRuntimeConfig)
+      const runtimeRef = runtimeRefSchema.safeParse(rawRuntimeConfig)
+      if (!runtimeConfig.success && !runtimeRef.success) {
+        throw new ConversationConfigurationError()
+      }
 
       const { messages } = await memory.recall({
         threadId: inputData.threadId,
@@ -109,7 +118,8 @@ export function createKnowledgeDocWorkflow({
         threadTitle: thread.title ?? '新会话',
         transcript,
         sources,
-        runtimeConfig,
+        ...(runtimeConfig.success ? { runtimeConfig: runtimeConfig.data } : {}),
+        ...(runtimeRef.success ? { runtimeRef: runtimeRef.data } : {}),
         messageCount,
       }
     },
@@ -121,11 +131,11 @@ export function createKnowledgeDocWorkflow({
     outputSchema: extractedSchema.extend({ outline: z.string() }),
     resumeSchema: z.object({ outline: z.string() }),
     suspendSchema: z.object({ outline: z.string() }),
-    execute: async ({ inputData, resumeData, suspend }) => {
+    execute: async ({ inputData, resumeData, suspend, requestContext, abortSignal }) => {
       if (resumeData?.outline) {
         return { ...inputData, outline: resumeData.outline }
       }
-      const outline = await generator.generateOutline(inputData)
+      const outline = await generator.generateOutline(inputData, { requestContext, abortSignal })
       return await suspend({ outline })
     },
   })
@@ -141,7 +151,7 @@ export function createKnowledgeDocWorkflow({
     }),
     resumeSchema: z.object({ document: z.string() }),
     suspendSchema: z.object({ document: z.string(), title: z.string() }),
-    execute: async ({ inputData, resumeData, suspend }) => {
+    execute: async ({ inputData, resumeData, suspend, requestContext, abortSignal }) => {
       const title =
         firstHeadingTitle(inputData.outline) ?? inputData.threadTitle
       if (resumeData?.document) {
@@ -152,7 +162,7 @@ export function createKnowledgeDocWorkflow({
           title: firstHeadingTitle(resumeData.document) ?? title,
         }
       }
-      const document = await generator.generateDocument(inputData)
+      const document = await generator.generateDocument(inputData, { requestContext, abortSignal })
       const payload = { document, title }
       await suspend(payload)
       return {
@@ -172,14 +182,14 @@ export function createKnowledgeDocWorkflow({
       title: z.string(),
     }),
     outputSchema: z.object({ documentId: z.string(), savedAt: z.string() }),
-    execute: async ({ inputData, runId }) =>
+    execute: async ({ inputData, runId, requestContext, abortSignal }) =>
       saveDocument({
         runId,
         resourceId: inputData.resourceId,
         threadId: inputData.threadId,
         title: inputData.title,
         content: inputData.document,
-      }),
+      }, { requestContext, abortSignal }),
   })
 
   return createWorkflow({

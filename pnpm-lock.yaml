@@ -29,6 +29,9 @@ importers:
       '@feynman-learn-partner/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@hono/node-server':
+        specifier: ^2.1.12
+        version: 2.1.12(hono@4.13.24)
       '@libsql/client':
         specifier: ^0.18.0
         version: 0.18.0
@@ -38,6 +41,9 @@ importers:
       '@mastra/core':
         specifier: ^1.87.0
         version: 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@mastra/hono':
+        specifier: 1.7.31
+        version: 1.7.31(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(hono@4.13.24)(zod@4.6.7)
       '@mastra/libsql':
         specifier: ^1.33.0
         version: 1.33.0(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))
@@ -47,52 +53,46 @@ importers:
       '@mastra/observability':
         specifier: ^1.25.1
         version: 1.25.1(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)
+      '@mastra/pg':
+        specifier: 1.40.1
+        version: 1.40.1(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))
       ai:
         specifier: ^7.1.1
         version: 7.1.1(zod@4.6.7)
+      better-auth:
+        specifier: 1.7.30
+        version: 1.7.30(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@libsql/client@0.18.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vue@3.5.47(typescript@7.0.2))
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@libsql/client@0.18.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      hono:
+        specifier: 4.13.24
+        version: 4.13.24
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@hono/node-server':
-        specifier: ^2.1.12
-        version: 2.1.12(hono@4.13.24)
-      '@mastra/hono':
-        specifier: 1.7.31
-        version: 1.7.31(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(hono@4.13.24)(zod@4.6.7)
-      '@mastra/pg':
-        specifier: 1.40.1
-        version: 1.40.1(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
-      better-auth:
-        specifier: 1.7.30
-        version: 1.7.30(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@libsql/client@0.18.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vue@3.5.47(typescript@7.0.2))
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
-      hono:
-        specifier: 4.13.24
-        version: 4.13.24
       mastra:
         specifier: ^1.41.0
         version: 1.41.0(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(bare-buffer@3.7.4)(rxjs@7.8.2)(supports-color@7.2.0)(zod@4.6.7)
       playwright:
         specifier: ^1.66.0
         version: 1.66.0
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

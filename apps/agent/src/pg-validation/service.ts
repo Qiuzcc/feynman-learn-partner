@@ -11,6 +11,21 @@ const sensitiveFields = [
 ]
 const sensitiveKeys = new Set(sensitiveFields.map(field => field.toLowerCase()))
 
+export function createBackendObservability(lifecycle: Awaited<ReturnType<typeof initStudioStorage>>) {
+  return new Observability({
+    sensitiveDataFilter: { sensitiveFields },
+    configs: {
+      default: {
+        serviceName: 'feynman-learn-partner-agent', exporters: [new StudioExporter(lifecycle)],
+        serializationOptions: {
+          maxStringLength: Number.MAX_SAFE_INTEGER, maxArrayLength: Number.MAX_SAFE_INTEGER,
+          maxObjectKeys: Number.MAX_SAFE_INTEGER, maxDepth: 64,
+        },
+      },
+    },
+  })
+}
+
 export async function createStudioService(storage: StudioStore, timeoutMs?: number, startCleanup?: StartCleanup) {
   const lifecycle = await initStudioStorage(storage, timeoutMs, startCleanup)
   const service = buildService(storage, new Observability({
@@ -57,7 +72,7 @@ function maskEvent<T>(value: T): T {
   ])) as T
 }
 
-class StudioExporter extends MastraStorageExporter {
+export class StudioExporter extends MastraStorageExporter {
   constructor(private readonly lifecycle: Awaited<ReturnType<typeof initStudioStorage>>) {
     super({ maxRetries: 0, maxBufferSize: 1000 })
   }

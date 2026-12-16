@@ -1,0 +1,176 @@
+import { randomUUID } from 'node:crypto'
+import { and, eq, inArray, notInArray } from 'drizzle-orm'
+import type { CreateModelsInput, ModelEntry, ModelTestResult, ReasoningLevel, SaveConversationDefaultsInput, SettingsResponse, SettingsSnapshot, UpdateModelInput } from '@feynman-learn-partner/contracts'
+import { modelConnections, modelEntries, knowledgeRuns, userSettings } from '../db/schema'
+import { PROVIDER_PRESETS } from '../server/provider-presets'
+import { testModelConnections, testWebSearchConnection, type ModelTestInput } from '../server/model-connection-tester'
+import type { BackendPools } from './storage'
+import { createCredentials, type Scope } from './credentials'
+import type { ConversationRuntimeConfig } from '../server/settings-types'
+
+export type Ref = { modelEntryId: string; connectionId: string }
+export type View = SettingsResponse & { version: number }
+type Tx = Parameters<Parameters<BackendPools['db']['transaction']>[0]>[0]
+export type SettingsDeps = {
+  db: BackendPools['db']; credentials: ReturnType<typeof createCredentials>
+  modelTester?: ((input: ModelTestInput) => Promise<ModelTestResult[]>) | undefined
+  webSearchTester?: ((key: string) => Promise<void>) | undefined
+}
+export class SettingsError extends Error { constructor(readonly status: number, message: string) { super(message) } }
+
+function normalizeUrl(url: string) { return new URL(url).href.replace(/\/$/, '') }
+function model(row: typeof modelEntries.$inferSelect): ModelEntry {
+  return {
+    id: row.id, connectionId: row.connectionId,
+    providerId: row.providerId, providerName: row.providerName,
+    baseUrl: row.baseUrl, modelId: row.modelId,
+    ...(row.displayName && { displayName: row.displayName }),
+    ...(row.contextWindow !== null && { contextWindow: row.contextWindow }),
+    reasoningLevels: JSON.parse(row.reasoningLevels ?? '[]'),
+    status: row.status as ModelEntry['status'],
+    ...(row.lastTestedAt && { lastTestedAt: row.lastTestedAt.toISOString() }),
+    ...(row.lastError && { lastError: row.lastError }),
+  }
+}
+
+export class SettingsStore {
+  constructor(readonly owner: { userId: string }, private readonly deps: SettingsDeps) {}
+  private scope(id: string, purpose: Scope['purpose'] = 'model'): Scope { return { userId: this.owner.userId, purpose, id } }
+  private async snapshot(tx: BackendPools['db'] | Tx = this.deps.db): Promise<View> {
+    const settings = await tx.select().from(userSettings).where(eq(userSettings.userId, this.owner.userId)).limit(1)
+    const s = settings[0]
+    const models = await tx.select().from(modelEntries).where(eq(modelEntries.userId, this.owner.userId)).orderBy(modelEntries.createdAt, modelEntries.id)
+    const connections = await tx.select().from(modelConnections).where(eq(modelConnections.userId, this.owner.userId)).orderBy(modelConnections.createdAt, modelConnections.id)
+    const snapshot: SettingsSnapshot = {
+      models: models.map(row => model(row)),
+      connections: connections.map(row => ({ id: row.id, providerId: row.providerId, providerName: row.providerName, baseUrl: row.baseUrl, apiKeyConfigured: true })),
+      webSearch: { provider: 'deepseek', apiKeyConfigured: Boolean(s?.webSearchEncryptedApiKey), status: (s?.webSearchStatus ?? 'untested') as SettingsSnapshot['webSearch']['status'], ...(s?.webSearchLastTestedAt && { lastTestedAt: s.webSearchLastTestedAt.toISOString() }), ...(s?.webSearchLastError && { lastError: s.webSearchLastError }) },
+      conversationDefaults: { modelEntryId: s?.defaultModelEntryId ?? null, reasoningLevel: (s?.defaultReasoningLevel ?? 'standard') as ReasoningLevel, contextUsageLimit: s?.contextUsageLimit ?? null },
+    }
+    return { ...snapshot, providerPresets: PROVIDER_PRESETS, version: s?.version ?? 0 }
+  }
+  async getSettings(): Promise<View> {
+    await this.deps.db.insert(userSettings).values({ userId: this.owner.userId }).onConflictDoNothing()
+    return this.snapshot()
+  }
+  private async transaction(version: number, work: (tx: Tx) => Promise<void>): Promise<View> {
+    await this.getSettings()
+    return this.deps.db.transaction(async tx => {
+      const updated = await tx.update(userSettings).set({ version: version + 1 }).where(and(eq(userSettings.userId, this.owner.userId), eq(userSettings.version, version))).returning({ id: userSettings.userId })
+      if (!updated.length) throw new SettingsError(409, 'Settings version conflict')
+      await work(tx)
+      return this.snapshot(tx)
+    })
+  }
+  private async secret(id: string) {
+    const rows = await this.deps.db.select().from(modelConnections).where(and(eq(modelConnections.id, id), eq(modelConnections.userId, this.owner.userId))).limit(1)
+    if (!rows[0]) throw new SettingsError(404, 'Model not found')
+    return { row: rows[0], key: this.deps.credentials.open(this.scope(id), rows[0].encryptedApiKey) }
+  }
+  async runtimeModel(ref: Ref): Promise<{ config: ConversationRuntimeConfig; apiKey: string }> {
+    const rows = await this.deps.db.select().from(modelEntries).where(and(
+      eq(modelEntries.id, ref.modelEntryId),
+      eq(modelEntries.connectionId, ref.connectionId),
+      eq(modelEntries.userId, this.owner.userId),
+    )).limit(1)
+    const row = rows[0]
+    if (!row) throw new SettingsError(409, 'Model reference is no longer valid')
+    const { key } = await this.secret(ref.connectionId)
+    return {
+      config: {
+        modelEntryId: row.id,
+        connectionId: row.connectionId,
+        providerId: row.providerId,
+        providerName: row.providerName,
+        baseUrl: row.baseUrl,
+        modelId: row.modelId,
+        contextUsageLimit: null,
+      },
+      apiKey: key,
+    }
+  }
+  async webSearchApiKey(): Promise<string | null> {
+    const rows = await this.deps.db.select().from(userSettings).where(eq(userSettings.userId, this.owner.userId)).limit(1)
+    const sealed = rows[0]?.webSearchEncryptedApiKey
+    return sealed ? this.deps.credentials.open(this.scope(this.owner.userId, 'search'), sealed) : null
+  }
+  private async test(apiKey: string, input: ModelTestInput) {
+    const results = await (this.deps.modelTester ?? testModelConnections)(input)
+    return results.map(result => result.success ? result : { ...result, error: result.error.split(apiKey).join('[redacted]').slice(0, 500) })
+  }
+  async createModels(version: number, input: CreateModelsInput): Promise<View> {
+    if (!input.models.length) throw new SettingsError(400, 'At least one model is required')
+    const current = await this.getSettings()
+    const existing = current.connections.find(connection => connection.providerId === input.providerId && normalizeUrl(connection.baseUrl) === normalizeUrl(input.baseUrl))
+    const apiKey = input.apiKey?.trim() ? input.apiKey : existing ? (await this.secret(existing.id)).key : ''
+    if (!apiKey) throw new SettingsError(400, 'API key is required')
+    const all = existing && input.apiKey?.trim() ? [...current.models.filter(model => model.connectionId === existing.id), ...input.models] : input.models
+    const results = await this.test(apiKey, { apiKey, models: [...new Map(all.map(model => [model.modelId, { modelId: model.modelId, baseUrl: input.baseUrl }])).values()] })
+    const failed = results.find(result => !result.success)
+    if (failed && !failed.success) throw new SettingsError(502, failed.error)
+    const connectionId = existing?.id ?? randomUUID()
+    const sealed = this.deps.credentials.seal(this.scope(connectionId), apiKey)
+    const nonce = JSON.parse(sealed).nonce as string
+    return this.transaction(version, async tx => {
+      const conflict = await tx.select({ id: modelConnections.id }).from(modelConnections).where(and(eq(modelConnections.userId, this.owner.userId), eq(modelConnections.providerId, input.providerId), eq(modelConnections.baseUrl, normalizeUrl(input.baseUrl)))).limit(1)
+      if (conflict.length && conflict[0]!.id !== connectionId) throw new SettingsError(409, 'Connection conflict')
+      await tx.insert(modelConnections).values({ id: connectionId, userId: this.owner.userId, providerId: input.providerId, providerName: input.providerName, baseUrl: normalizeUrl(input.baseUrl), encryptedApiKey: sealed, nonce }).onConflictDoUpdate({ target: modelConnections.id, set: { encryptedApiKey: sealed, nonce } })
+      const passed = new Set(results.filter(result => result.success).map(result => result.modelId))
+      for (const item of input.models.filter(item => passed.has(item.modelId))) {
+        await tx.insert(modelEntries).values({ id: randomUUID(), userId: this.owner.userId, connectionId, providerId: input.providerId, providerName: input.providerName, baseUrl: normalizeUrl(input.baseUrl), modelId: item.modelId, displayName: item.displayName, contextWindow: item.contextWindow, reasoningLevels: JSON.stringify(item.reasoningLevels ?? []), status: 'connected', lastTestedAt: new Date() }).onConflictDoNothing()
+      }
+    })
+  }
+  async updateModel(version: number, id: string, input: UpdateModelInput): Promise<View> {
+    const current = await this.getSettings()
+    const target = current.models.find(model => model.id === id)
+    if (!target) throw new SettingsError(404, 'Model not found')
+    const { key } = await this.secret(target.connectionId)
+    const apiKey = input.apiKey?.trim() ? input.apiKey : key
+    const results = await this.test(apiKey, { apiKey, models: current.models.filter(model => model.connectionId === target.connectionId).map(model => ({ modelId: model.modelId, baseUrl: target.baseUrl })) })
+    const failed = results.find(result => !result.success)
+    if (failed && !failed.success) throw new SettingsError(502, failed.error)
+    return this.transaction(version, async tx => {
+      const sealed = this.deps.credentials.seal(this.scope(target.connectionId), apiKey)
+      await tx.update(modelConnections).set({ encryptedApiKey: sealed, nonce: JSON.parse(sealed).nonce }).where(and(eq(modelConnections.id, target.connectionId), eq(modelConnections.userId, this.owner.userId)))
+      await tx.update(modelEntries).set({ displayName: input.displayName, contextWindow: input.contextWindow, reasoningLevels: input.reasoningLevels ? JSON.stringify(input.reasoningLevels) : undefined, status: 'connected', lastTestedAt: new Date(), lastError: null }).where(and(eq(modelEntries.id, id), eq(modelEntries.userId, this.owner.userId)))
+      await tx.update(modelEntries).set({ status: 'connected', lastTestedAt: new Date() }).where(and(eq(modelEntries.connectionId, target.connectionId), eq(modelEntries.userId, this.owner.userId)))
+    })
+  }
+  async deleteModel(version: number, id: string): Promise<View> {
+    const current = await this.getSettings()
+    if (!current.models.some(model => model.id === id)) throw new SettingsError(404, 'Model not found')
+    if (current.conversationDefaults.modelEntryId === id) throw new SettingsError(409, 'Cannot delete the default model')
+    const connectionId = current.models.find(model => model.id === id)!.connectionId
+    return this.transaction(version, async tx => {
+      const left = await tx.select({ id: modelEntries.id }).from(modelEntries).where(and(eq(modelEntries.connectionId, connectionId), eq(modelEntries.userId, this.owner.userId)))
+      const remaining = left.filter(model => model.id !== id)
+      const invalidRuns = remaining.length ? eq(knowledgeRuns.modelEntryId, id) : eq(knowledgeRuns.connectionId, connectionId)
+      await tx.update(knowledgeRuns).set({ status: 'failed', suspendedStep: null }).where(and(eq(knowledgeRuns.userId, this.owner.userId), invalidRuns, notInArray(knowledgeRuns.status, ['completed', 'failed', 'cancelled'])))
+      await tx.update(knowledgeRuns).set(remaining.length ? { modelEntryId: null } : { modelEntryId: null, connectionId: null }).where(and(eq(knowledgeRuns.userId, this.owner.userId), invalidRuns))
+      const deleted = await tx.delete(modelEntries).where(and(eq(modelEntries.id, id), eq(modelEntries.userId, this.owner.userId))).returning()
+      if (!deleted.length) throw new SettingsError(404, 'Model not found')
+      if (!remaining.length) await tx.delete(modelConnections).where(and(eq(modelConnections.id, connectionId), eq(modelConnections.userId, this.owner.userId)))
+    })
+  }
+  async saveWebSearch(version: number, apiKey: string): Promise<View> {
+    const current = await this.getSettings()
+    const key = apiKey.trim() ? apiKey : current.webSearch.apiKeyConfigured ? this.deps.credentials.open(this.scope(this.owner.userId, 'search'), (await this.deps.db.select().from(userSettings).where(eq(userSettings.userId, this.owner.userId)).limit(1))[0]!.webSearchEncryptedApiKey!) : ''
+    if (!key) throw new SettingsError(400, 'API key is required')
+    try { await (this.deps.webSearchTester ?? testWebSearchConnection)(key) } catch (error) { throw new SettingsError(502, (error as Error).message.split(key).join('[redacted]')) }
+    const sealed = this.deps.credentials.seal(this.scope(this.owner.userId, 'search'), key)
+    return this.transaction(version, async tx => {
+      await tx.update(userSettings).set({ webSearchEncryptedApiKey: sealed, webSearchNonce: JSON.parse(sealed).nonce, webSearchStatus: 'connected', webSearchLastTestedAt: new Date(), webSearchLastError: null }).where(eq(userSettings.userId, this.owner.userId))
+    })
+  }
+  async saveConversationDefaults(version: number, input: SaveConversationDefaultsInput): Promise<View> {
+    const current = await this.getSettings()
+    if (!current.models.some(model => model.id === input.modelEntryId)) throw new SettingsError(404, 'Model not found')
+    if (input.contextUsageLimit != null && ![200000, 400000, 1024000].includes(input.contextUsageLimit)) throw new SettingsError(400, 'Unsupported context usage limit')
+    return this.transaction(version, async tx => {
+      await tx.update(userSettings).set({ defaultModelEntryId: input.modelEntryId, defaultReasoningLevel: input.reasoningLevel, contextUsageLimit: input.contextUsageLimit }).where(eq(userSettings.userId, this.owner.userId))
+    })
+  }
+}
+
+export function settingsFor(owner: { userId: string }, deps: SettingsDeps) { return new SettingsStore(owner, deps) }

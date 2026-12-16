@@ -1,5 +1,6 @@
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { ObservationalMemoryRecord } from '@mastra/core/storage'
+import { RequestContext } from '@mastra/core/request-context'
 import type { Memory } from '@mastra/memory'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -166,10 +167,12 @@ describe('prepareObservationalMemoryForTailMutation', () => {
       ],
     })
 
+    const requestContext = new RequestContext()
     await prepareObservationalMemoryForTailMutation({
       memory,
       threadId: 'thread-a',
       resourceId: 'resource-a',
+      requestContext,
       retainedMessages: [retained],
       deletedMessages: [dbMessage({ id: 'u2' })],
     })
@@ -187,6 +190,7 @@ describe('prepareObservationalMemoryForTailMutation', () => {
         }),
       ],
       force: true,
+      requestContext,
     })
   })
 

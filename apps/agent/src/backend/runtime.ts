@@ -1,0 +1,165 @@
+import type { LanguageModel } from 'ai'
+import { RequestContext } from '@mastra/core/request-context'
+import type { MastraModelConfig } from '@mastra/core/llm'
+import type { Memory } from '@mastra/memory'
+import { and, eq } from 'drizzle-orm'
+import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
+import { modelEntries, threadExecutions, userSettings } from '../db/schema'
+import { createRuntimeModel, toMemoryOptions, toReasoningProviderOptions } from '../mastra/model-registry'
+import { createDeepSeekClient, type DeepSeekSearchResult } from '../mastra/tools/deepseek-client'
+import { getAvailableContextLimits } from '../server/settings-types'
+import type { ConversationRuntimeConfig } from '../server/settings-types'
+import { generateWelcomeSuggestions } from '../server/suggestions-service'
+import type { createCredentials } from './credentials'
+import { settingsFor, type Ref } from './settings'
+import type { BackendPools } from './storage'
+import type { Owner } from './server'
+
+export const BACKEND_RUNTIME_CONTEXT_KEY = 'backend-runtime-context'
+export type Binding = Ref & { reasoningLevel?: ReasoningLevel; contextUsageLimit: number | null }
+export type BindingInput = { reasoningLevel?: ReasoningLevel; contextUsageLimit?: number | null }
+export type RuntimeRequest = {
+  owner: Owner
+  binding: Binding
+  threadId: string
+  generation: number
+}
+export type RuntimeDeps = {
+  db: BackendPools['db']
+  credentials: ReturnType<typeof createCredentials>
+  memory: Memory
+  fetchImpl?: typeof fetch
+}
+
+export class RuntimeError extends Error {
+  constructor(readonly status: number, message: string) { super(message) }
+}
+
+function reasoningLevels(value: string): ReasoningLevel[] {
+  const parsed: unknown = JSON.parse(value)
+  return Array.isArray(parsed) ? parsed.filter((level): level is ReasoningLevel => level === 'off' || level === 'standard' || level === 'deep') : []
+}
+
+export function runtimeFor(deps: RuntimeDeps) {
+  function bindingFromEntry(row: typeof modelEntries.$inferSelect, input: BindingInput = {}): Binding {
+    const levels = reasoningLevels(row.reasoningLevels)
+    if (input.reasoningLevel !== undefined && !levels.includes(input.reasoningLevel)) throw new RuntimeError(400, 'Invalid reasoning level')
+    if (input.contextUsageLimit !== undefined && input.contextUsageLimit !== null && !getAvailableContextLimits(row.contextWindow).includes(input.contextUsageLimit)) throw new RuntimeError(400, 'Unsupported context usage limit')
+    return {
+      modelEntryId: row.id,
+      connectionId: row.connectionId,
+      ...(input.reasoningLevel !== undefined ? { reasoningLevel: input.reasoningLevel } : {}),
+      contextUsageLimit: input.contextUsageLimit ?? null,
+    }
+  }
+
+  async function bindModel(owner: Owner, threadId: string, modelEntryId?: string, input: BindingInput = {}): Promise<Binding> {
+    if (modelEntryId) {
+      const rows = await deps.db.select().from(modelEntries).where(and(eq(modelEntries.id, modelEntryId), eq(modelEntries.userId, owner.userId))).limit(1)
+      if (!rows[0]) throw new RuntimeError(404, 'Model not found')
+      return bindingFromEntry(rows[0], input)
+    }
+    const thread = await deps.memory.getThreadById({ threadId })
+    if (thread) {
+      if (thread.resourceId !== owner.resourceId) throw new RuntimeError(404, 'Conversation not found')
+      const existing = thread.metadata?.runtimeConfig as Binding | undefined
+      if (existing) return existing
+    }
+    const settings = await deps.db.select().from(userSettings).where(eq(userSettings.userId, owner.userId)).limit(1)
+    const defaults = settings[0]
+    if (!defaults?.defaultModelEntryId) throw new RuntimeError(409, 'Default model is not configured')
+    const rows = await deps.db.select().from(modelEntries).where(and(eq(modelEntries.id, defaults.defaultModelEntryId), eq(modelEntries.userId, owner.userId))).limit(1)
+    const row = rows[0]
+    if (!row) throw new RuntimeError(409, 'Default model is no longer valid')
+    const levels = reasoningLevels(row.reasoningLevels)
+    return bindingFromEntry(row, {
+      ...(levels.length > 0 ? { reasoningLevel: defaults.defaultReasoningLevel as ReasoningLevel } : {}),
+      contextUsageLimit: defaults.contextUsageLimit,
+    })
+  }
+
+  function requestContext(input: RuntimeRequest): RequestContext {
+    const requestContext = new RequestContext()
+    requestContext.set(BACKEND_RUNTIME_CONTEXT_KEY, input)
+    return requestContext
+  }
+
+  function readRequest(requestContext: RequestContext): RuntimeRequest {
+    return requestContext.get(BACKEND_RUNTIME_CONTEXT_KEY) as RuntimeRequest
+  }
+
+  async function assertRequest(requestContext: RequestContext): Promise<RuntimeRequest> {
+    const request = readRequest(requestContext)
+    const rows = await deps.db.select({ generation: threadExecutions.generation }).from(threadExecutions).where(and(
+      eq(threadExecutions.threadId, request.threadId),
+      eq(threadExecutions.userId, request.owner.userId),
+      eq(threadExecutions.generation, BigInt(request.generation)),
+    )).limit(1)
+    if (!rows[0]) throw new RuntimeError(409, 'Execution superseded')
+    return request
+  }
+
+  async function resolveModel(owner: Owner, ref: Ref): Promise<LanguageModel> {
+    const { config, apiKey } = await settingsFor(owner, { db: deps.db, credentials: deps.credentials }).runtimeModel(ref)
+    return createRuntimeModel(config, apiKey) as LanguageModel
+  }
+
+  async function resolveRequestModel(requestContext: RequestContext): Promise<MastraModelConfig> {
+    const request = await assertRequest(requestContext)
+    const { config, apiKey } = await settingsFor(request.owner, { db: deps.db, credentials: deps.credentials }).runtimeModel(request.binding)
+    return createRuntimeModel(config, apiKey)
+  }
+
+  async function search(owner: Owner, query: string): Promise<{ results: DeepSeekSearchResult[] }> {
+    const apiKey = await settingsFor(owner, { db: deps.db, credentials: deps.credentials }).webSearchApiKey()
+    if (!apiKey) throw new RuntimeError(409, 'Web search is not configured')
+    return createDeepSeekClient({ apiKey, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) }).search({ query, count: 5 })
+  }
+
+  async function getRequestWebSearchApiKey(requestContext?: RequestContext): Promise<string | null> {
+    if (!requestContext) throw new RuntimeError(409, 'Request runtime is missing')
+    const request = await assertRequest(requestContext)
+    return settingsFor(request.owner, { db: deps.db, credentials: deps.credentials }).webSearchApiKey()
+  }
+
+  async function reasoningProviderOptions(requestContext: RequestContext): Promise<Record<string, unknown> | undefined> {
+    const request = await assertRequest(requestContext)
+    const rows = await deps.db.select({ providerId: modelEntries.providerId }).from(modelEntries).where(and(
+      eq(modelEntries.id, request.binding.modelEntryId),
+      eq(modelEntries.connectionId, request.binding.connectionId),
+      eq(modelEntries.userId, request.owner.userId),
+    )).limit(1)
+    if (!rows[0]) throw new RuntimeError(409, 'Model reference is no longer valid')
+    return toReasoningProviderOptions({ providerId: rows[0].providerId, reasoningLevel: request.binding.reasoningLevel } as ConversationRuntimeConfig)
+  }
+
+  async function generateSuggestions(requestContext: RequestContext, signal?: AbortSignal): Promise<string[]> {
+    const request = await assertRequest(requestContext)
+    const { config, apiKey } = await settingsFor(request.owner, { db: deps.db, credentials: deps.credentials }).runtimeModel(request.binding)
+    const workingMemory = await deps.memory.getWorkingMemory({
+      threadId: request.threadId.startsWith('welcome-suggestions:') ? 'welcome-suggestions' : request.threadId,
+      resourceId: request.owner.resourceId,
+    })
+    return generateWelcomeSuggestions({ runtimeConfig: config, apiKey, workingMemory, ...(signal ? { signal } : {}) })
+  }
+
+  function memoryOptions(requestContext: RequestContext) {
+    const request = readRequest(requestContext)
+    return toMemoryOptions({ contextUsageLimit: request.binding.contextUsageLimit } as Parameters<typeof toMemoryOptions>[0])
+  }
+
+  return {
+    bindModel,
+    resolveModel,
+    resolveRequestModel,
+    requestContext,
+    assertRequest,
+    search,
+    getRequestWebSearchApiKey,
+    reasoningProviderOptions,
+    generateSuggestions,
+    memoryOptions,
+  }
+}
+
+export type BackendRuntime = ReturnType<typeof runtimeFor>

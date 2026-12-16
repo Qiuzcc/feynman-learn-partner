@@ -96,6 +96,16 @@ export async function initStudioStorage(store: StudioStore, timeoutMs = 2000, st
   }
 }
 
+export function createPostgresStorage(pools: Pick<ReturnType<typeof createDatabasePools>, 'appPool' | 'observabilityPool'>, schema = 'mastra', observabilityPool = pools.observabilityPool) {
+  const store = new PostgresStoreVNext({
+    id: schema,
+    schemaName: schema,
+    pool: pools.appPool,
+    observability: { pool: observabilityPool },
+  })
+  return Object.assign(store, { [validationPool]: observabilityPool }) as StudioStore
+}
+
 export function createValidationStorage(mode: 'temporary' | 'studio' = 'temporary') {
   const pools = createDatabasePools({
     DATABASE_URL:
