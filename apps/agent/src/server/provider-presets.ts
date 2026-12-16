@@ -1,4 +1,4 @@
-import type { ProviderPreset } from '@mastra-demo/contracts'
+import type { ProviderPreset } from '@feynman-learn-partner/contracts'
 
 // Keep provider endpoints and capabilities here so the UI never duplicates them.
 // Calibrated against the official API documentation on 2026-12-11.

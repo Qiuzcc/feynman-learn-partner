@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { WebSearchSettings } from './web-search-settings'
-import type { SettingsResponse } from '@mastra-demo/contracts'
+import type { SettingsResponse } from '@feynman-learn-partner/contracts'
 
 const apiMocks = vi.hoisted(() => ({
   getSettings: vi.fn(),

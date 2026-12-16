@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 
 import { MarkdownEditor } from '@/components/markdown/markdown-editor'
-import type { KnowledgeDocumentDetail } from '@mastra-demo/contracts'
+import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
 import { ConfirmDialog } from './confirm-dialog'
 
 export type DocumentEditorProps = {

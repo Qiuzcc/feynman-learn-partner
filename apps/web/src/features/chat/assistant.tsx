@@ -4,7 +4,7 @@ import { useAuiState } from '@assistant-ui/react'
 import type {
   ConversationModelConfig,
   ConversationModelConfigInput,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 
 import { ContextUsageIndicator } from '@/features/chat/assistant-ui/elements/context-usage.aui'
 import { ModelSelector } from '@/features/chat/assistant-ui/elements/model-selector.aui'

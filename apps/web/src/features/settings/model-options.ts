@@ -1,4 +1,4 @@
-import type { ModelEntry, ReasoningLevel } from '@mastra-demo/contracts'
+import type { ModelEntry, ReasoningLevel } from '@feynman-learn-partner/contracts'
 
 export const CONTEXT_LIMIT_TIERS = [200_000, 400_000, 1_024_000] as const
 

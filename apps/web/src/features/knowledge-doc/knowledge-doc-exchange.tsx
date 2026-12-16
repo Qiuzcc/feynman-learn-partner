@@ -11,7 +11,7 @@ import type {
   KnowledgeDocRun,
   KnowledgeDocStep,
   KnowledgeDocStepStatus,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 import {
   countCharacters,
   documentPreview,

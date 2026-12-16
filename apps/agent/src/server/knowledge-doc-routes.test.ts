@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 
-import type { KnowledgeDocRun } from '@mastra-demo/contracts'
+import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import type { ConversationMemory } from './conversation-service'
 import type { ConversationRuntimeConfig } from './settings-types'
 import { createKnowledgeDocRoutes } from './knowledge-doc-routes'

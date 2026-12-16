@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { ConversationApiError } from '@/lib/request'
-import type { KnowledgeDocumentDetail } from '@mastra-demo/contracts'
+import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
 import {
   deleteKnowledgeDocument,
   listKnowledgeDocuments,

@@ -1,4 +1,4 @@
-import type { KnowledgeDocRun, KnowledgeDocStep } from '@mastra-demo/contracts'
+import type { KnowledgeDocRun, KnowledgeDocStep } from '@feynman-learn-partner/contracts'
 
 export const STEP_LABELS: Record<KnowledgeDocStep['id'], string> = {
   'extract-history': '提取会话',

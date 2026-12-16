@@ -9,8 +9,8 @@ import { createPortal } from 'react-dom'
 import type {
   ConversationModelConfig,
   ConversationModelConfigInput,
-} from '@mastra-demo/contracts'
-import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
+import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
 import { useModelOptions } from '@/features/settings/use-model-options'
 
 import { Assistant } from './assistant'

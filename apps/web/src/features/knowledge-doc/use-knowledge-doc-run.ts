@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   KnowledgeDocResumePayload,
   KnowledgeDocRun,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 import {
   getKnowledgeDocRun,
   listKnowledgeDocRuns,

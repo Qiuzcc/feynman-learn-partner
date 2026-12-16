@@ -3,7 +3,7 @@ import { Search, Star, Trash2 } from 'lucide-react'
 import type {
   KnowledgeDocumentListOptions,
   KnowledgeDocumentSummary,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 
 export type DocumentListProps = {
   documents: KnowledgeDocumentSummary[]

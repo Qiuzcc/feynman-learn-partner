@@ -5,7 +5,7 @@ import type {
   SaveWebSearchInput,
   SettingsResponse,
   UpdateModelInput,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 
 export function getSettings(
   fetchImpl?: typeof fetch,

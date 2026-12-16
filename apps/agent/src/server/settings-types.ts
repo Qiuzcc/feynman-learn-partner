@@ -1,4 +1,4 @@
-import type { ReasoningLevel } from '@mastra-demo/contracts'
+import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
 
 export type ConversationRuntimeConfig = {
   modelEntryId: string

@@ -20,7 +20,7 @@
     "@assistant-ui/react-streamdown": "^0.3.23",
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/geist": "^5.3.1",
-    "@mastra-demo/contracts": "workspace:*",
+    "@feynman-learn-partner/contracts": "workspace:*",
     "@milkdown/crepe": "^7.24.0",
     "@streamdown/cjk": "^1.0.5",
     "@streamdown/code": "^2.0.1",

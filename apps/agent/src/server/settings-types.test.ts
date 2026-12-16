@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { ReasoningLevel } from '@mastra-demo/contracts'
+import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
 import { PROVIDER_PRESETS } from './provider-presets'
 import {
   CONTEXT_LIMIT_TIERS,

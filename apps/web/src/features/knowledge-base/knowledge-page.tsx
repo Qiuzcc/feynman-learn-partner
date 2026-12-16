@@ -15,7 +15,7 @@ import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-
 import type {
   KnowledgeDocumentListOptions,
   KnowledgeDocumentSummary,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 import {
   deleteKnowledgeDocument,
   listKnowledgeDocuments,

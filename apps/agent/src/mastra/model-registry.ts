@@ -1,4 +1,4 @@
-import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@mastra-demo/contracts'
+import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import type { RequestContext } from '@mastra/core/request-context'
 

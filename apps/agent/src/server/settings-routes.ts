@@ -13,7 +13,7 @@ import type {
   CreateModelsInput,
   SaveConversationDefaultsInput,
   UpdateModelInput,
-} from '@mastra-demo/contracts'
+} from '@feynman-learn-partner/contracts'
 import { CONTEXT_LIMIT_TIERS } from './settings-types'
 
 const optionalText = z.string().trim().min(1).max(256)

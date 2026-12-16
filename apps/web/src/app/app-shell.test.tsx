@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithRouter } from '@/test/router'
 import type { AssistantProps } from '@/features/chat/assistant'
-import type { ConversationDTO } from '@mastra-demo/contracts'
+import type { ConversationDTO } from '@feynman-learn-partner/contracts'
 import { useConversations } from '@/features/chat/conversations-provider'
 import { useOptionalKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 

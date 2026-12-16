@@ -7,7 +7,7 @@ import {
   ConversationNotFoundError,
   ConversationValidationError,
 } from './conversation-service'
-import type { KnowledgeDocumentListOptions } from '@mastra-demo/contracts'
+import type { KnowledgeDocumentListOptions } from '@feynman-learn-partner/contracts'
 import { KnowledgeDocumentRepository } from './knowledge-document-repository'
 import { KnowledgeDocumentService } from './knowledge-document-service'
 
