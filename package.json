@@ -3,6 +3,11 @@
   "private": true,
   "packageManager": "pnpm@11.28.5",
   "scripts": {
+    "db:up": "docker compose -p feynman-learn-partner up -d --wait",
+    "db:down": "docker compose -p feynman-learn-partner down",
+    "db:test:compose": "POSTGRES_PORT=5433 POSTGRES_PASSWORD=test_admin APP_DB_PASSWORD=test_app OBSERVABILITY_DB_PASSWORD=test_observability docker compose --env-file /dev/null -f compose.yaml -p feynman-learn-partner-test",
+    "db:test:up": "pnpm db:test:compose up -d --wait",
+    "db:test:down": "pnpm db:test:compose down",
     "dev": "dotenv -e .env -- pnpm --parallel --filter agent --filter web dev",
     "dev:agent": "dotenv -e .env -- pnpm --filter agent dev",
     "dev:web": "dotenv -e .env -- pnpm --filter web dev",
