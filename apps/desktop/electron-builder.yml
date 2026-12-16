@@ -1,5 +1,5 @@
-appId: com.example.mastra-demo
-productName: Mastra Demo
+appId: com.example.feynman-learn-partner
+productName: Feynman Learn Partner
 directories:
   output: release
 files:

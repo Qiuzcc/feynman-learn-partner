@@ -36,7 +36,7 @@ export function createObservability(): Observability {
   return new Observability({
     configs: {
       default: {
-        serviceName: 'mastra-demo-agent',
+        serviceName: 'feynman-learn-partner-agent',
         sampling: { type: 'always' },
         exporters: [new MastraStorageExporter()],
         spanOutputProcessors: [
