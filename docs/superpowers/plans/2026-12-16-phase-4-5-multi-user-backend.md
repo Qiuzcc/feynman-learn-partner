@@ -84,11 +84,11 @@
 
 **接口：** `settingsFor(owner: Owner)` 为绑定 db 和 credentials 的工厂，返回 `getSettings(): Promise<View>`、`createModels`、`updateModel`、`deleteModel`、`saveWebSearch`、`saveConversationDefaults`。写方法沿用 `S/server/settings-service.ts` 同名参数，首参增加 `version: number`，返回 `Promise<View>`；`View = SettingsResponse & { version: number }`，不返回明文。`startProviders(): Promise<{ url: string; close(): Promise<void> }>` 为本机测试替身。
 
-- [ ] 1. 测试 `迟到的连接结果不覆盖新设置`：`assert.deepEqual(statuses.sort(), [200,409])`、`assert.equal(after.version, before.version + 1)`；覆盖首次读竞争、批量新增、默认切换与删除竞争、写入中途失败回滚、空密钥复测、改地址不发送原密钥、跨用户 404、无版本 400。
-- [ ] 2. 运行 T，确认新后端未提供设置响应。
-- [ ] 3. 对齐 `S/server/settings-routes.ts` 的方法和路径，去掉客户端身份输入，按规格解析 If-Match。外部测试完成后在 Drizzle 事务中条件更新、重验归属、清理空连接、返回同一事务快照；复用已有参数与连通性规则，不复用全局仓储。拒绝更改地址而未提供新凭据的请求。
-- [ ] 4. 运行 T、V，直接检查 PG 列与 HTTP 响应均不含合成明文；另一个账户版本和配置不变。
-- [ ] 5. 提交 `feat(agent): 按用户事务化管理模型与设置（4.4）`。
+- [x] 1. 测试 `迟到的连接结果不覆盖新设置`：`assert.deepEqual(statuses.sort(), [200,409])`、`assert.equal(after.version, before.version + 1)`；覆盖首次读竞争、批量新增、默认切换与删除竞争、写入中途失败回滚、空密钥复测、改地址不发送原密钥、跨用户 404、无版本 400。
+- [x] 2. 运行 T，确认新后端未提供设置响应。
+- [x] 3. 对齐 `S/server/settings-routes.ts` 的方法和路径，去掉客户端身份输入，按规格解析 If-Match。外部测试完成后在 Drizzle 事务中条件更新、重验归属、清理空连接、返回同一事务快照；复用已有参数与连通性规则，不复用全局仓储。拒绝更改地址而未提供新凭据的请求。
+- [x] 4. 运行 T、V，直接检查 PG 列与 HTTP 响应均不含合成明文；另一个账户版本和配置不变。
+- [x] 5. 提交 `feat(agent): 按用户事务化管理模型与设置（4.4）`。
 
 ### Task 4.5：运行登记与文档持久化
 

@@ -1,0 +1,58 @@
+import { Hono, type Context } from 'hono'
+import { z } from 'zod'
+import type { CreateModelsInput, SaveConversationDefaultsInput, UpdateModelInput } from '@feynman-learn-partner/contracts'
+import { settingsFor, SettingsError, type SettingsDeps } from './settings'
+
+const optionalText = z.string().trim().min(1).max(256)
+const createSchema = z.object({
+  providerId: z.string().trim().min(1).max(128), providerName: z.string().trim().min(1).max(128),
+  baseUrl: z.url().max(2048), apiKey: z.string().max(4096).optional(),
+  models: z.array(z.object({ modelId: z.string().trim().min(1).max(256), displayName: optionalText.optional(), contextWindow: z.number().int().positive().optional(), reasoningLevels: z.array(z.enum(['off', 'standard', 'deep'])).max(3).optional() })).min(1).max(50),
+})
+const updateSchema = z.object({ displayName: optionalText.optional(), contextWindow: z.number().int().positive().nullable().optional(), reasoningLevels: z.array(z.enum(['off', 'standard', 'deep'])).max(3).optional(), apiKey: z.string().max(4096).optional() })
+
+type Env = { Variables: { owner: import('./server').Owner } }
+export function mountSettings(app: Hono, requireOwner: (headers: Headers) => Promise<import('./server').Owner>, deps: SettingsDeps) {
+  const routes = new Hono<Env>()
+  routes.use('*', async (c, next) => {
+    try { c.set('owner', await requireOwner(c.req.header('origin') ? c.req.raw.headers : c.req.raw.headers)); await next() }
+    catch (error) { return error instanceof SettingsError ? c.json({ error: error.message }, error.status as 400) : c.json({ error: 'identity_unavailable' }, 503) }
+  })
+  const version = (c: { req: { header(name: string): string | undefined } }) => {
+    const match = /^"(\d+)"$/.exec(c.req.header('if-match') ?? '')
+    if (!match) throw new SettingsError(400, 'If-Match version required')
+    return Number(match[1])
+  }
+  const handler = (operation: (c: Context<Env>, store: ReturnType<typeof settingsFor>) => Promise<Response>) => async (c: Context<Env>) => {
+    try { return await operation(c, settingsFor(c.get('owner'), deps)) }
+    catch (error) {
+      if (error instanceof SyntaxError || error instanceof z.ZodError) return c.json({ error: 'Invalid request' }, 400)
+      if (error instanceof SettingsError) return c.json({ error: error.message }, error.status as 400)
+      return c.json({ error: 'Internal server error' }, 500)
+    }
+  }
+  const parse = <T>(schema: z.ZodType<T>, value: unknown): T => {
+    const result = schema.safeParse(value)
+    if (!result.success) throw new SettingsError(400, 'Invalid request')
+    return result.data
+  }
+  routes.get('/', handler(async (_c, store) => _c.json(await store.getSettings())))
+  routes.post('/models', handler(async (c, store) => {
+    const body = parse(createSchema, await c.req.json())
+    const input: CreateModelsInput = { providerId: body.providerId, providerName: body.providerName, baseUrl: body.baseUrl, ...(body.apiKey !== undefined && { apiKey: body.apiKey }), models: body.models.map(model => ({ modelId: model.modelId, ...(model.displayName !== undefined && { displayName: model.displayName }), ...(model.contextWindow !== undefined && { contextWindow: model.contextWindow }), ...(model.reasoningLevels !== undefined && { reasoningLevels: model.reasoningLevels }) })) }
+    return c.json(await store.createModels(version(c), input), 200)
+  }))
+  routes.put('/models/:id', handler(async (c, store) => {
+    const body = parse(updateSchema, await c.req.json())
+    const input: UpdateModelInput = { ...(body.displayName !== undefined && { displayName: body.displayName }), ...(body.contextWindow !== undefined && { contextWindow: body.contextWindow }), ...(body.reasoningLevels !== undefined && { reasoningLevels: body.reasoningLevels }), ...(body.apiKey !== undefined && { apiKey: body.apiKey }) }
+    return c.json(await store.updateModel(version(c), c.req.param('id')!, input))
+  }))
+  routes.delete('/models/:id', handler(async (c, store) => c.json(await store.deleteModel(version(c), c.req.param('id')!))))
+  routes.put('/web-search', handler(async (c, store) => c.json(await store.saveWebSearch(version(c), parse(z.object({ apiKey: z.string().max(4096) }), await c.req.json()).apiKey))))
+  routes.put('/conversation-defaults', handler(async (c, store) => {
+    const body = parse(z.object({ modelEntryId: z.string().min(1), reasoningLevel: z.enum(['off', 'standard', 'deep']).optional(), contextUsageLimit: z.union([z.literal(null), z.literal(200000), z.literal(400000), z.literal(1024000)]).optional() }), await c.req.json())
+    const input: SaveConversationDefaultsInput = { modelEntryId: body.modelEntryId, ...(body.reasoningLevel !== undefined && { reasoningLevel: body.reasoningLevel }), ...(body.contextUsageLimit !== undefined && { contextUsageLimit: body.contextUsageLimit }) }
+    return c.json(await store.saveConversationDefaults(version(c), input))
+  }))
+  app.route('/settings', routes)
+}
