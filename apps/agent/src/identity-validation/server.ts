@@ -11,7 +11,7 @@ export async function startServer(options: AuthOptions) {
   const app = new Hono()
   const auth = createAuth(options)
   app.use('*',cors({origin:options.origins,credentials:true}))
-  const allowed = new Set(['GET /auth/get-session','GET /auth/list-sessions','POST /auth/sign-up/email','POST /auth/sign-in/email','POST /auth/sign-out','POST /auth/revoke-session','POST /auth/revoke-other-sessions'])
+  const allowed = new Set(['GET /auth/get-session','GET /auth/list-sessions','POST /auth/sign-up/email','POST /auth/sign-in/email','POST /auth/sign-out','POST /auth/revoke-session','POST /auth/revoke-other-sessions','POST /auth/update-user','POST /auth/change-password'])
   app.use('*', async (c,next)=>allowed.has(`${c.req.method} ${c.req.path}`) ? next() : c.notFound())
   const apiRoutes = (['GET','POST'] as const).map(method=>registerApiRoute('/auth/*',{
     method,handler:c=>auth.handler(c.req.raw),

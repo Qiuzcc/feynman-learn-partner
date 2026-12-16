@@ -1,3 +1,4 @@
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { user, session, account, verification } from '../db/schema'
@@ -11,6 +12,10 @@ export function createAuth(options: AuthOptions) {
     database:drizzleAdapter(options.db,{provider:'pg',schema:{user,session,account,verification}}),
     session:{cookieCache:{enabled:false}},logger:{disabled:true},
     emailAndPassword:{enabled:true,disableSignUp:!options.registrationOpen},
+    hooks:{before:createAuthMiddleware(async ctx=>{
+      if(ctx.path==='/update-user' && (typeof ctx.body?.name!=='string' || !ctx.body.name.trim() || Object.keys(ctx.body).length!==1)) throw new APIError('BAD_REQUEST')
+      if(ctx.path==='/change-password') return {context:{body:{...ctx.body,revokeOtherSessions:true}}}
+    })},
     advanced:{defaultCookieAttributes:{sameSite:'none',secure:true,httpOnly:true}},
   })
 }
