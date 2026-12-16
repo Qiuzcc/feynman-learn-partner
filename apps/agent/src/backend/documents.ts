@@ -7,6 +7,7 @@ import type { BackendPools } from './storage'
 import type { Ref } from './settings'
 
 export type RunRef = Ref & { runId: string; threadId: string; anchorMessageId: string | null }
+export type RunRecord = typeof knowledgeRuns.$inferSelect
 export class DocumentError extends Error { constructor(readonly status: number, message: string) { super(message) } }
 function summary(row: typeof knowledgeDocuments.$inferSelect): KnowledgeDocumentSummary {
   return { id: row.id, title: row.title, favorite: row.favorite, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), lastAccessedAt: row.lastAccessedAt.toISOString() }
@@ -17,6 +18,20 @@ export class DocumentStore {
   constructor(readonly owner: { userId: string }, private readonly db: BackendPools['db']) {}
   async register(run: RunRef) {
     await this.db.insert(knowledgeRuns).values({ id: run.runId, userId: this.owner.userId, threadId: run.threadId, anchorMessageId: run.anchorMessageId, modelEntryId: run.modelEntryId, connectionId: run.connectionId, status: 'running' })
+  }
+  async getRun(runId: string): Promise<RunRecord | null> {
+    const rows = await this.db.select().from(knowledgeRuns).where(and(eq(knowledgeRuns.id, runId), eq(knowledgeRuns.userId, this.owner.userId))).limit(1)
+    return rows[0] ?? null
+  }
+  async listRuns(threadId: string): Promise<RunRecord[]> {
+    return this.db.select().from(knowledgeRuns).where(and(eq(knowledgeRuns.userId, this.owner.userId), eq(knowledgeRuns.threadId, threadId))).orderBy(desc(knowledgeRuns.createdAt), desc(knowledgeRuns.id))
+  }
+  async updateRun(runId: string, values: Partial<Pick<RunRecord, 'status' | 'suspendedStep' | 'savedAt' | 'updatedAt'>>): Promise<void> {
+    await this.db.update(knowledgeRuns).set(values).where(and(eq(knowledgeRuns.id, runId), eq(knowledgeRuns.userId, this.owner.userId)))
+  }
+  async savedDocument(runId: string) {
+    const rows = await this.db.select().from(knowledgeDocuments).where(and(eq(knowledgeDocuments.runId, runId), eq(knowledgeDocuments.userId, this.owner.userId))).limit(1)
+    return rows[0] ?? null
   }
   async save(runId: string, title: string, content: string) {
     if (Array.from(content).length < 1 || Array.from(content).length > 200000) throw new DocumentError(400, 'Invalid content length')
@@ -30,7 +45,7 @@ export class DocumentStore {
       const id = randomUUID()
       const now = new Date()
       await tx.insert(knowledgeDocuments).values({ id, userId: this.owner.userId, threadId: run.threadId, runId, title, content, createdAt: now, updatedAt: now, lastAccessedAt: now })
-      await tx.update(knowledgeRuns).set({ status: 'completed', savedAt: now, updatedAt: now }).where(eq(knowledgeRuns.id, runId))
+      await tx.update(knowledgeRuns).set({ status: 'completed', savedAt: now, suspendedStep: null, updatedAt: now }).where(eq(knowledgeRuns.id, runId))
       return { documentId: id, savedAt: now.toISOString() }
     })
   }

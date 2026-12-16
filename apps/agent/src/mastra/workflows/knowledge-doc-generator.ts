@@ -1,5 +1,6 @@
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
+import type { RequestContext } from '@mastra/core/request-context'
 
 import type { ConversationRuntimeConfig } from '../../server/settings-types'
 import type { DocSource } from './knowledge-doc-transcript'
@@ -18,19 +19,23 @@ const KNOWLEDGE_DOC_GENERATOR_INSTRUCTIONS = `# 角色和任务
 - 只输出纯 markdown；
 - 按照给定的大纲来写，忠实于对话和引用的来源，保留来源 URL，绝不编造事实。`
 
+export type KnowledgeDocRuntimeRef = { modelEntryId: string; connectionId: string }
+export type KnowledgeDocGeneratorContext = { requestContext?: RequestContext; abortSignal?: AbortSignal }
+export type KnowledgeDocGeneratorInput = {
+  runtimeConfig?: ConversationRuntimeConfig | undefined
+  runtimeRef?: KnowledgeDocRuntimeRef | undefined
+}
 export type KnowledgeDocGenerator = {
-  generateOutline(input: {
+  generateOutline(input: KnowledgeDocGeneratorInput & {
     threadTitle: string
     transcript: string
     sources: DocSource[]
-    runtimeConfig: ConversationRuntimeConfig
-  }): Promise<string>
-  generateDocument(input: {
+  }, context?: KnowledgeDocGeneratorContext): Promise<string>
+  generateDocument(input: KnowledgeDocGeneratorInput & {
     transcript: string
     sources: DocSource[]
     outline: string
-    runtimeConfig: ConversationRuntimeConfig
-  }): Promise<string>
+  }, context?: KnowledgeDocGeneratorContext): Promise<string>
 }
 
 function formatSources(sources: DocSource[]): string {
@@ -45,19 +50,24 @@ export function createKnowledgeDocGenerator({
 }: {
   createModel: (
     config: ConversationRuntimeConfig,
+    context?: KnowledgeDocGeneratorContext,
   ) => MastraModelConfig | Promise<MastraModelConfig>
 }): KnowledgeDocGenerator {
-  const createAgent = async (config: ConversationRuntimeConfig) =>
-    new Agent({
+  const createAgent = async (config: ConversationRuntimeConfig | undefined, context?: KnowledgeDocGeneratorContext) => {
+    let model: MastraModelConfig
+    if (context) model = await createModel(config as ConversationRuntimeConfig, context)
+    else model = await createModel(config as ConversationRuntimeConfig)
+    return new Agent({
       id: 'knowledge-doc-writer',
       name: 'Knowledge Doc Writer',
       instructions: KNOWLEDGE_DOC_GENERATOR_INSTRUCTIONS,
-      model: await createModel(config),
+      model,
     })
+  }
 
   return {
-    async generateOutline({ threadTitle, transcript, sources, runtimeConfig }) {
-      const agent = await createAgent(runtimeConfig)
+    async generateOutline({ threadTitle, transcript, sources, runtimeConfig }, context) {
+      const agent = await createAgent(runtimeConfig, context)
       const result = await agent.generate(
         `请基于以下会话生成知识文档的内容大纲。
 
@@ -68,12 +78,13 @@ ${transcript}
 
 引用资料：
 ${formatSources(sources)}`,
+        { abortSignal: context?.abortSignal },
       )
       return result.text
     },
 
-    async generateDocument({ transcript, sources, outline, runtimeConfig }) {
-      const agent = await createAgent(runtimeConfig)
+    async generateDocument({ transcript, sources, outline, runtimeConfig }, context) {
+      const agent = await createAgent(runtimeConfig, context)
       const result = await agent.generate(
         `请基于会话记录与引用资料，按照给定大纲撰写完整的知识文档正文。
 
@@ -85,6 +96,7 @@ ${transcript}
 
 引用资料：
 ${formatSources(sources)}`,
+        { abortSignal: context?.abortSignal },
       )
       return result.text
     },

@@ -14,6 +14,16 @@ function promptText(body: Record<string, unknown>): string {
   }).join('\n')
 }
 
+function lastUserText(body: Record<string, unknown>): string {
+  if (!Array.isArray(body.messages)) return ''
+  for (const message of [...body.messages].reverse()) {
+    if (!message || typeof message !== 'object' || (message as { role?: unknown }).role !== 'user') continue
+    const content = (message as { content?: unknown }).content
+    if (typeof content === 'string') return content
+  }
+  return ''
+}
+
 export async function startProviders() {
   const calls: Array<{ path: string | undefined; authorization: string | undefined; body: Record<string, unknown> }> = []
   let fallbackCalls = 0
@@ -78,9 +88,12 @@ export async function startProviders() {
       return
     }
 
+    if (chatGate) await chatGate
     const content = prompt.includes('Generate exactly 3')
       ? JSON.stringify({ suggestions: [1, 2, 3].map(index => `suggestion:${modelId}:${index}`) })
-      : prompt.includes('简短、准确的中文标题') ? `title:${modelId}` : 'pong'
+      : prompt.includes('撰写完整的知识文档正文') ? `# workflow:${modelId}\n\n${lastUserText(body)}`
+        : prompt.includes('生成知识文档的内容大纲') ? `# workflow:${modelId}\n\n## 第一节\n\n大纲内容`
+          : prompt.includes('简短、准确的中文标题') ? `title:${modelId}` : 'pong'
     response.writeHead(200, { 'content-type': 'application/json' })
     response.end(JSON.stringify({ choices: [{ message: { content } }] }))
   })

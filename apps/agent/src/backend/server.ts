@@ -15,6 +15,10 @@ import { mountSettings } from './settings-routes'
 import { mountDocuments } from './document-routes'
 import { mountConversations } from './conversation-routes'
 import { mountChat } from './chat-routes'
+import { mountWorkflow } from './workflow-routes'
+import { workflowFor } from './workflow'
+import { knowledgeRuns } from '../db/schema'
+import { notInArray } from 'drizzle-orm'
 import type { ModelTestInput } from '../server/model-connection-tester'
 import type { ModelTestResult } from '@feynman-learn-partner/contracts'
 
@@ -44,7 +48,7 @@ export function createBackendApp(options: BackendOptions) {
   ])
   app.use('*', async (c, next) => {
     if (c.req.method === 'OPTIONS') return next()
-    if (allowed.has(`${c.req.method} ${c.req.path}`) || c.req.path.startsWith('/settings') || c.req.path.startsWith('/knowledge-docs') || c.req.path === '/conversations' || c.req.path.startsWith('/conversations/') || c.req.path.startsWith('/chat/') || c.req.path.startsWith('/context/') || c.req.path.startsWith('/suggestions/')) return next()
+    if (allowed.has(`${c.req.method} ${c.req.path}`) || c.req.path.startsWith('/settings') || c.req.path.startsWith('/knowledge-docs') || c.req.path.startsWith('/knowledge-workflow') || c.req.path === '/conversations' || c.req.path.startsWith('/conversations/') || c.req.path.startsWith('/chat/') || c.req.path.startsWith('/context/') || c.req.path.startsWith('/suggestions/')) return next()
     return c.body(null, 404)
   })
   const requireOwner = async (headers: Headers): Promise<Owner> => {
@@ -78,12 +82,20 @@ export async function startBackend(options: BackendOptions) {
   if (!backend.runtime) throw new Error('Backend runtime unavailable')
   mountConversations(app, requireOwner, { db: options.pools.db, memory: backend.memory, execution: backend.execution, runtime: backend.runtime })
   mountChat(app, requireOwner, { db: options.pools.db, mastra: backend.mastra, memory: backend.memory, execution: backend.execution, runtime: backend.runtime })
+  if (!backend.workflow) throw new Error('Knowledge workflow runtime is not configured')
+  const workflowDeps = { db: options.pools.db, memory: backend.memory, execution: backend.execution, runtime: backend.runtime, workflow: backend.workflow, workflows: backend.workflows }
+  mountWorkflow(app, requireOwner, workflowDeps)
+  const pendingRuns = await options.pools.db.select({ id: knowledgeRuns.id, userId: knowledgeRuns.userId }).from(knowledgeRuns).where(notInArray(knowledgeRuns.status, ['completed', 'failed', 'cancelled']))
+  for (const run of pendingRuns) {
+    try { await workflowFor({ userId: run.userId, resourceId: run.userId }, workflowDeps).reconcile(run.id) }
+    catch (error) { if (!(error instanceof Error && 'status' in error && error.status === 409)) throw error }
+  }
   const routes = new Hono()
   await new MastraServer({ app: routes, mastra: backend.mastra }).init()
   app.all('*', c => routes.fetch(c.req.raw))
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: Number(new URL(options.baseURL).port) })
   await once(server, 'listening')
-  return { url: options.baseURL, mastra: backend.mastra, memory: backend.memory, execution: backend.execution, store: backend.store, runtime: backend.runtime, close: async () => {
+  return { url: options.baseURL, mastra: backend.mastra, memory: backend.memory, execution: backend.execution, store: backend.store, workflows: backend.workflows, workflow: backend.workflow, runtime: backend.runtime, close: async () => {
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
     await backend.close()
   } }

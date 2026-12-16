@@ -4,11 +4,14 @@ import { z } from 'zod'
 import type { createDatabasePools } from '../db/pools'
 import { createAgentMemory } from '../mastra/memory'
 import { createPersonalAssistant } from '../mastra/agents/personal-assistant'
+import { createKnowledgeDocGenerator } from '../mastra/workflows/knowledge-doc-generator'
+import { createKnowledgeDocWorkflow, KNOWLEDGE_DOC_WORKFLOW_ID } from '../mastra/workflows/knowledge-doc'
 import type { RuntimeModelResolver } from '../mastra/model-registry'
 import { createPostgresStorage, initStudioStorage } from '../pg-validation/storage'
 import { createBackendObservability } from '../pg-validation/service'
 import { executionFor } from './execution'
 import { runtimeFor, type BackendRuntime } from './runtime'
+import { documentsFor } from './documents'
 import type { createCredentials } from './credentials'
 
 export type BackendPools = ReturnType<typeof createDatabasePools>
@@ -46,10 +49,27 @@ export async function createBackendStorage(
   if (options) runtime = runtimeFor({ db: pools.db, credentials: options.credentials, memory, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) })
   const execution = executionFor(pools, workflows, memoryStore)
   const personalAssistant = runtime ? createPersonalAssistant({ memory, model: resolveMemoryModel, getWebSearchApiKey: runtime.getRequestWebSearchApiKey, ...(options?.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) }) : undefined
-  const mastra = new Mastra({ storage: store, observability, logger: false, server: { apiRoutes }, ...(personalAssistant ? { agents: { personalAssistant } } : {}) })
+  const knowledgeDocWorkflow = runtime ? createKnowledgeDocWorkflow({
+    getMemory: async () => memory,
+    generator: createKnowledgeDocGenerator({
+      createModel: async (_config, context) => {
+        if (!runtime || !context?.requestContext) throw new Error('Workflow request runtime is missing')
+        return runtime.resolveRequestModel(context.requestContext)
+      },
+    }),
+    saveDocument: async (input, context) => {
+      if (!runtime || !context?.requestContext) throw new Error('Workflow request runtime is missing')
+      const request = await runtime.assertRequest(context.requestContext)
+      if (request.threadId !== input.threadId) throw new Error('Workflow thread mismatch')
+      return documentsFor(request.owner, pools.db).save(input.runId, input.title, input.content)
+    },
+  }) : undefined
+  const mastra = new Mastra({ storage: store, observability, logger: false, server: { apiRoutes }, ...(personalAssistant ? { agents: { personalAssistant } } : {}), ...(knowledgeDocWorkflow ? { workflows: { [KNOWLEDGE_DOC_WORKFLOW_ID]: knowledgeDocWorkflow } } : {}) })
   return {
     mastra,
     store,
+    workflows,
+    workflow: knowledgeDocWorkflow,
     memory,
     execution,
     runtime,

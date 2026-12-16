@@ -50,6 +50,13 @@
       "when": 1797423218784,
       "tag": "0006_cynical_blue_shield",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797427829455,
+      "tag": "0007_equal_hiroim",
+      "breakpoints": true
     }
   ]
 }

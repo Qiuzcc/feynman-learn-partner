@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, notInArray } from 'drizzle-orm'
 import type { CreateModelsInput, ModelEntry, ModelTestResult, ReasoningLevel, SaveConversationDefaultsInput, SettingsResponse, SettingsSnapshot, UpdateModelInput } from '@feynman-learn-partner/contracts'
-import { modelConnections, modelEntries, userSettings } from '../db/schema'
+import { modelConnections, modelEntries, knowledgeRuns, userSettings } from '../db/schema'
 import { PROVIDER_PRESETS } from '../server/provider-presets'
 import { testModelConnections, testWebSearchConnection, type ModelTestInput } from '../server/model-connection-tester'
 import type { BackendPools } from './storage'
@@ -143,10 +143,14 @@ export class SettingsStore {
     if (current.conversationDefaults.modelEntryId === id) throw new SettingsError(409, 'Cannot delete the default model')
     const connectionId = current.models.find(model => model.id === id)!.connectionId
     return this.transaction(version, async tx => {
+      const left = await tx.select({ id: modelEntries.id }).from(modelEntries).where(and(eq(modelEntries.connectionId, connectionId), eq(modelEntries.userId, this.owner.userId)))
+      const remaining = left.filter(model => model.id !== id)
+      const invalidRuns = remaining.length ? eq(knowledgeRuns.modelEntryId, id) : eq(knowledgeRuns.connectionId, connectionId)
+      await tx.update(knowledgeRuns).set({ status: 'failed', suspendedStep: null }).where(and(eq(knowledgeRuns.userId, this.owner.userId), invalidRuns, notInArray(knowledgeRuns.status, ['completed', 'failed', 'cancelled'])))
+      await tx.update(knowledgeRuns).set(remaining.length ? { modelEntryId: null } : { modelEntryId: null, connectionId: null }).where(and(eq(knowledgeRuns.userId, this.owner.userId), invalidRuns))
       const deleted = await tx.delete(modelEntries).where(and(eq(modelEntries.id, id), eq(modelEntries.userId, this.owner.userId))).returning()
       if (!deleted.length) throw new SettingsError(404, 'Model not found')
-      const left = await tx.select({ id: modelEntries.id }).from(modelEntries).where(and(eq(modelEntries.connectionId, connectionId), eq(modelEntries.userId, this.owner.userId))).limit(1)
-      if (!left.length) await tx.delete(modelConnections).where(and(eq(modelConnections.id, connectionId), eq(modelConnections.userId, this.owner.userId)))
+      if (!remaining.length) await tx.delete(modelConnections).where(and(eq(modelConnections.id, connectionId), eq(modelConnections.userId, this.owner.userId)))
     })
   }
   async saveWebSearch(version: number, apiKey: string): Promise<View> {

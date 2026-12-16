@@ -156,11 +156,11 @@
 
 **接口：** `workflowFor(owner: Owner)` 返回沿用 `S/server/knowledge-doc-service.ts` 去掉 resourceId 的 start、get、list、resume 和草稿操作；`reconcile(runId: string): Promise<void>` 在受控执行中核对登记、快照和保存凭据。Workflow 工厂同步返回，不能将带 `.then` 的构建器作为 Promise 返回值。
 
-- [ ] 1. 测试 `暂停后重启只允许本人恢复一次`：`assert.deepEqual(resumeStatuses.sort(), [202,409])`、`assert.equal(foreignStatus, 404)`、`assert.equal(savedCount, 1)`。另测消息锚点、空线程、聊天冲突、丢失快照、模型失效、提交后中断、删除后重试。
-- [ ] 2. 运行 T，确认跨实例恢复和最终保存尚不成立。
-- [ ] 3. 参照 `S/server/knowledge-doc-routes.ts` 接入真实 Workflow；同步确认获锁与登记后返回运行 ID，后台执行至暂停或终态才释放。重读归属与步骤，按原锚点生成；恢复提交携带当前暂停步骤标识，拒绝旧步骤重放。引用失效写失败终态并解除阻塞；重启协调只在获得线程执行权后处理，不重放不明确的外部调用。
-- [ ] 4. 运行 T、V、`pnpm test:agent`；核对真实快照不含凭据，用户编辑未丢失，旧 Workflow 回归通过。
-- [ ] 5. 提交 `feat(agent): 校验知识任务归属并恢复暂停执行（5.5）`。
+- [x] 1. 测试 `暂停后重启只允许本人恢复一次`：`assert.deepEqual(resumeStatuses.sort(), [202,409])`、`assert.equal(foreignStatus, 404)`、`assert.equal(savedCount, 1)`。另测消息锚点、空线程、聊天冲突、丢失快照、模型失效、提交后中断、删除后重试。
+- [x] 2. 运行 T，确认跨实例恢复和最终保存尚不成立。
+- [x] 3. 参照 `S/server/knowledge-doc-routes.ts` 接入真实 Workflow；同步确认获锁与登记后返回运行 ID，后台执行至暂停或终态才释放。重读归属与步骤，按原锚点生成；恢复提交携带当前暂停步骤标识，拒绝旧步骤重放。引用失效写失败终态并解除阻塞；重启协调只在获得线程执行权后处理，不重放不明确的外部调用。
+- [x] 4. 运行 T、V、`pnpm test:agent`；核对真实快照不含凭据，用户编辑未丢失，旧 Workflow 回归通过。
+- [x] 5. 提交 `feat(agent): 校验知识任务归属并恢复暂停执行（5.5）`。
 
 ### Task 5.6：可启动入口与联合验收
 

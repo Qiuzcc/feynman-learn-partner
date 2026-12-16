@@ -19,7 +19,11 @@ const fenceContext = setRunFenceContext({
 })
 
 export function withExecutionFence<T>(execution: Execution, work: () => T): T {
-  return fenceContext.run({ fenceFor: () => execution.fence }, work)
+  return fenceContext.run({ fenceFor: (_store, runId) => !runId || runId === execution.threadId ? execution.fence : undefined }, work)
+}
+
+export function withRunFence<T>(fence: RunFence, work: () => T): T {
+  return fenceContext.run({ fenceFor: (_store, runId) => runId === fence.runId ? fence : undefined }, work)
 }
 
 export function executionFor(pools: BackendPools, workflows: Workflows, memory: Memory, options: ExecutionOptions = {}) {
@@ -49,7 +53,7 @@ export function executionFor(pools: BackendPools, workflows: Workflows, memory: 
       try {
         await memory.raiseRunFence(fence)
         await pools.db.insert(threadExecutions).values({ threadId, userId: owner.userId, generation: BigInt(claim.record.generation) }).onConflictDoUpdate({ target: threadExecutions.threadId, set: { generation: BigInt(claim.record.generation), userId: owner.userId, updatedAt: new Date() } })
-        return await fenceContext.run({ fenceFor: () => fence, onConflict: () => controller.abort() }, () => work(execution))
+        return await fenceContext.run({ fenceFor: (_store, runId) => !runId || runId === threadId ? fence : undefined, onConflict: () => controller.abort() }, () => work(execution))
       } finally {
         clearInterval(renewTimer)
         try { await memory.retireRunFence(fence) }
