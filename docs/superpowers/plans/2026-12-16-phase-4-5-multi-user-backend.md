@@ -108,11 +108,11 @@
 
 **接口：** `Execution = { threadId: string; generation: bigint; signal: AbortSignal }`；`withExecution<T>(owner: Owner, threadId: string, work: (execution: Execution) => Promise<T>): Promise<T>`。`guardWrite<T>(execution: Execution, write: (tx: Tx) => Promise<T>): Promise<T>`，`Tx` 从 `Db['transaction']` 回调推导。
 
-- [ ] 1. 测试 `接管后旧代不能迟写`：两真实服务实例用屏障暂停旧执行，释放其测试锁连接，第二实例接管，再放行旧写入。`assert.deepEqual(lateWrites, { messages: 0, memory: 0, snapshots: 0, documents: 0 })`。另测同线程冲突、不同线程重叠、预算耗尽与异常释放。
-- [ ] 2. 运行 T，确认无协调时存在重叠或旧写入；先核实锁定版本的公开 PG 存储事务能力。
-- [ ] 3. `pnpm db:generate` 生成 app 线程代次表迁移。受限专用连接非阻塞取 advisory lock，锁内事务推进代次，所有短写事务锁行核对代次。锁断开取消，finally 解锁或销毁连接。使用真实 Mastra 存储 API 证明异步写入同样受控；不能对框架路径提供同事务保障则登记阻塞并暂停，不以自建表模拟通过。
-- [ ] 4. 运行 T、V，验证有序接管、旧代写入全部拒绝、无连接泄漏，记录适配器能力证据后才允许后续任务。
-- [ ] 5. 提交 `feat(agent): 协调跨实例线程执行与失锁写入（5.1）`。
+- [x] 1. 测试 `接管后旧代不能迟写`：两真实服务实例用屏障暂停旧执行，释放其测试锁连接，第二实例接管，再放行旧写入。`assert.deepEqual(lateWrites, { messages: 0, memory: 0, snapshots: 0, documents: 0 })`。另测同线程冲突、不同线程重叠、预算耗尽与异常释放。
+- [x] 2. 运行 T，确认无协调时存在重叠或旧写入；先核实锁定版本的公开 PG 存储事务能力。
+- [x] 3. `pnpm db:generate` 生成 app 线程代次表迁移。受限专用连接非阻塞取 advisory lock，锁内事务推进代次，所有短写事务锁行核对代次。锁断开取消，finally 解锁或销毁连接。使用真实 Mastra 存储 API 证明异步写入同样受控；不能对框架路径提供同事务保障则登记阻塞并暂停，不以自建表模拟通过。
+- [x] 4. 运行 T、V，验证有序接管、旧代写入全部拒绝、无连接泄漏，记录适配器能力证据后才允许后续任务。
+- [x] 5. 提交 `feat(agent): 协调跨实例线程执行与失锁写入（5.1）`。
 
 ### Task 5.2：会话和记忆作用域
 

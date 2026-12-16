@@ -13,6 +13,7 @@ export async function createBackendStorage(pools: BackendPools, apiRoutes: ApiRo
   const mastra = new Mastra({ storage: store, observability, logger: false, server: { apiRoutes } })
   return {
     mastra,
+    store,
     async close() {
       await observability.shutdown()
     },

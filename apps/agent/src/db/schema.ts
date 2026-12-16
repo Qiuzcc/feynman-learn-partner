@@ -1,5 +1,5 @@
 import {
-  boolean, check, foreignKey, index, integer, pgSchema, text, timestamp, unique,
+  boolean, bigint, check, foreignKey, index, integer, pgSchema, text, timestamp, unique,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 
@@ -77,6 +77,13 @@ export const verification = auth.table(
   },
   t => [index('verification_identifier_idx').on(t.identifier)],
 )
+
+export const threadExecutions = app.table('thread_executions', {
+  threadId: text('thread_id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  generation: bigint('generation', { mode: 'bigint' }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
 
 export const modelConnections = app.table('model_connections', {
   id: text('id').primaryKey(),
