@@ -79,6 +79,7 @@ const ThreadWithContextUsage: FC<
     () => ({
       ComposerExtra: () => (
         <ModelSelector
+          scope={scope}
           modelConfig={modelConfig}
           models={modelOptions.models}
           status={modelOptions.status}

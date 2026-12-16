@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import {
   Dialog,
@@ -10,22 +10,16 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { ConversationApiError } from '@/lib/request'
-import { createModels, getSettings } from './api'
-import { invalidateModelOptions } from './use-model-options'
-import type {
-  ModelConnectionSummary,
-  ProviderPreset,
-  SettingsResponse,
-  ModelTestResult,
-} from '@feynman-learn-partner/contracts'
+import type { SettingsView } from './api'
+import { useSettingsForm } from './use-model-options'
+import type { ModelTestResult } from '@feynman-learn-partner/contracts'
 
 export type AddModelDialogProps = {
   open: boolean
   onClose: () => void
-  onSaved: (settings: SettingsResponse) => void
-  providerPresets?: ProviderPreset[]
-  connections?: ModelConnectionSummary[]
-  models?: SettingsResponse['models']
+  onSaved: (settings: SettingsView) => void
+  initial?: SettingsView
+  onReload?: () => void
 }
 
 type Mode = 'provider' | 'custom'
@@ -38,14 +32,10 @@ export function AddModelDialog({
   open,
   onClose,
   onSaved,
-  providerPresets,
-  connections = [],
-  models,
+  initial,
+  onReload,
 }: AddModelDialogProps) {
-  const [loadedPresets, setLoadedPresets] = useState<ProviderPreset[]>([])
-  const [loadedModels, setLoadedModels] = useState<SettingsResponse['models']>(
-    [],
-  )
+  const form = useSettingsForm(initial, open)
   const [mode, setMode] = useState<Mode>('provider')
   const [providerId, setProviderId] = useState('')
   const [selectedModels, setSelectedModels] = useState<string[]>([])
@@ -55,55 +45,31 @@ export function AddModelDialog({
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [apiKey, setApiKey] = useState('')
   const [showKey, setShowKey] = useState(false)
-  const [loading, setLoading] = useState(!providerPresets)
+  const { loading, loadError } = form
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [batchResults, setBatchResults] = useState<ModelTestResult[]>([])
-  const [loadError, setLoadError] = useState<string | null>(null)
-
-  const presets = providerPresets ?? loadedPresets
-  const existingModels = models ?? loadedModels
+  const connections = form.settings?.connections ?? []
+  const existingModels = form.settings?.models ?? []
   const enabledPresets = useMemo(
-    () => presets.filter(preset => preset.enabled),
-    [presets],
+    () => form.settings?.providerPresets.filter(preset => preset.enabled) ?? [],
+    [form.settings],
   )
 
-  const loadPresets = useCallback(async () => {
-    try {
-      const settings = await getSettings()
-      setLoadedPresets(settings.providerPresets)
-      setLoadedModels(settings.models)
-    } catch (reason) {
-      setLoadError(reason instanceof Error ? reason.message : '加载供应商失败')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!open || providerPresets) return
-    let active = true
-    void getSettings()
-      .then(next => {
-        if (active) {
-          setLoadedPresets(next.providerPresets)
-          setLoadedModels(next.models)
-        }
-      })
-      .catch(reason => {
-        if (active) {
-          setLoadError(
-            reason instanceof Error ? reason.message : '加载供应商失败',
-          )
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [open, providerPresets])
+  function reload() {
+    if (onReload) return onReload()
+    setMode('provider')
+    setProviderId('')
+    setSelectedModels([])
+    setBaseUrl('')
+    setModelNames('')
+    setContextWindow('')
+    setApiKey('')
+    setShowKey(false)
+    setError(null)
+    setBatchResults([])
+    form.reload()
+  }
 
   const provider = enabledPresets.find(preset => preset.id === providerId)
   const existingModelIds = new Set(
@@ -217,8 +183,7 @@ export function AddModelDialog({
                 ...(context !== undefined ? { contextWindow: context } : {}),
               })),
             }
-      const settings = await createModels(input)
-      invalidateModelOptions()
+      const settings = await form.save(version => form.api.createModels(version, input))
       onSaved(settings)
       onClose()
     } catch (reason) {
@@ -279,11 +244,7 @@ export function AddModelDialog({
               type="button"
               variant="outline"
               className="w-fit"
-              onClick={() => {
-                setLoading(true)
-                setLoadError(null)
-                void loadPresets()
-              }}
+              onClick={reload}
             >
               重试
             </Button>
@@ -477,6 +438,7 @@ export function AddModelDialog({
           </p>
         )}
         <DialogFooter>
+          {form.conflict && <Button disabled={saving} onClick={reload}>重新加载</Button>}
           <Button
             type="button"
             variant="outline"

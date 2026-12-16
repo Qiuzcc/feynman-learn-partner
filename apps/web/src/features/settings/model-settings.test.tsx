@@ -12,9 +12,14 @@ const apiMocks = vi.hoisted(() => ({
   deleteModel: vi.fn(),
 }))
 
-vi.mock('./api', () => apiMocks)
+vi.mock('./api', () => ({ settingsApi: () => apiMocks }))
+vi.mock('@/features/chat/conversations-provider', () => {
+  const scope = { signal: new AbortController().signal }
+  return { useConversations: () => ({ scope }) }
+})
 
-const snapshot: SettingsResponse = {
+const snapshot: SettingsResponse & { version: number } = {
+  version: 7,
   models: [
     {
       id: 'model-1',
@@ -129,13 +134,14 @@ describe('ModelSettings', () => {
       ).not.toBeInTheDocument(),
     )
     expect(apiMocks.createModels).toHaveBeenCalledWith(
+      7,
       expect.objectContaining({
         providerId: 'openai',
         models: [{ modelId: 'gpt-5-mini', contextWindow: 200000 }],
         apiKey: 'new-key',
       }),
     )
-    expect(apiMocks.getSettings).toHaveBeenCalledTimes(2)
+    expect(apiMocks.getSettings).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the dialog and entered key visible when saving fails', async () => {
@@ -179,7 +185,7 @@ describe('ModelSettings', () => {
     expect(testButton.textContent).toBe('')
     await user.click(testButton)
     await waitFor(() =>
-      expect(apiMocks.updateModel).toHaveBeenCalledWith('model-1', {
+      expect(apiMocks.updateModel).toHaveBeenCalledWith(7, 'model-1', {
         displayName: 'GPT-5',
         contextWindow: 400000,
         reasoningLevels: ['standard', 'deep'],
@@ -265,7 +271,7 @@ describe('ModelSettings', () => {
     expect(key).toHaveAttribute('type', 'text')
     await user.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() =>
-      expect(apiMocks.updateModel).toHaveBeenCalledWith('model-1', {
+      expect(apiMocks.updateModel).toHaveBeenCalledWith(7, 'model-1', {
         displayName: 'GPT-5',
         contextWindow: 400000,
         reasoningLevels: ['standard', 'deep', 'off'],
@@ -282,6 +288,7 @@ describe('ModelSettings', () => {
     await user.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() =>
       expect(apiMocks.updateModel).toHaveBeenCalledWith(
+        7,
         'model-1',
         expect.not.objectContaining({ apiKey: expect.anything() }),
       ),
@@ -313,7 +320,7 @@ describe('ModelSettings', () => {
     await user.click(screen.getByRole('button', { name: '删除 gpt-5' }))
     expect(confirm).toHaveBeenCalledWith('确定删除模型 gpt-5？')
     await waitFor(() =>
-      expect(apiMocks.deleteModel).toHaveBeenCalledWith('model-1'),
+      expect(apiMocks.deleteModel).toHaveBeenCalledWith(7, 'model-1'),
     )
     confirm.mockRestore()
     expect(await screen.findByText('还没有添加模型')).toBeInTheDocument()

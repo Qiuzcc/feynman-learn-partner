@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { getSettings, saveWebSearch } from './api'
+import { useSettingsForm } from './use-model-options'
 import type { ModelStatus } from '@feynman-learn-partner/contracts'
 
 const statusLabels: Record<ModelStatus, string> = {
@@ -11,69 +11,27 @@ const statusLabels: Record<ModelStatus, string> = {
 }
 
 export function WebSearchSettings() {
-  const [configured, setConfigured] = useState(false)
-  const [status, setStatus] = useState<ModelStatus>('untested')
-  const [lastTestedAt, setLastTestedAt] = useState<string>()
-  const [lastError, setLastError] = useState<string>()
+  const form = useSettingsForm()
+  const { loading, loadError } = form
+  const { apiKeyConfigured: configured, status = 'untested', lastTestedAt, lastError } = form.settings?.webSearch ?? {}
   const [apiKey, setApiKey] = useState('')
   const [showKey, setShowKey] = useState(false)
-  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      const settings = await getSettings()
-      setConfigured(settings.webSearch.apiKeyConfigured)
-      setStatus(settings.webSearch.status)
-      setLastTestedAt(settings.webSearch.lastTestedAt)
-      setLastError(settings.webSearch.lastError)
-    } catch (reason) {
-      setLoadError(
-        reason instanceof Error ? reason.message : '加载 Web Search 失败',
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    void getSettings()
-      .then(next => {
-        if (active) {
-          setConfigured(next.webSearch.apiKeyConfigured)
-          setStatus(next.webSearch.status)
-          setLastTestedAt(next.webSearch.lastTestedAt)
-          setLastError(next.webSearch.lastError)
-        }
-      })
-      .catch(reason => {
-        if (active) {
-          setLoadError(
-            reason instanceof Error ? reason.message : '加载 Web Search 失败',
-          )
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
+  function reload() {
+    setApiKey('')
+    setShowKey(false)
+    setError(null)
+    form.reload()
+  }
 
   async function save() {
     if ((!apiKey.trim() && !configured) || saving) return
     setSaving(true)
     setError(null)
     try {
-      const settings = await saveWebSearch({ apiKey: apiKey.trim() })
-      setConfigured(settings.webSearch.apiKeyConfigured)
-      setStatus(settings.webSearch.status)
-      setLastTestedAt(settings.webSearch.lastTestedAt)
-      setLastError(settings.webSearch.lastError)
+      await form.save(version => form.api.saveWebSearch(version, { apiKey: apiKey.trim() }))
       setApiKey('')
       setShowKey(false)
     } catch (reason) {
@@ -103,11 +61,7 @@ export function WebSearchSettings() {
             <Button
               className="w-fit"
               variant="outline"
-              onClick={() => {
-                setLoading(true)
-                setLoadError(null)
-                void load()
-              }}
+              onClick={reload}
             >
               重试
             </Button>
@@ -170,6 +124,7 @@ export function WebSearchSettings() {
                 <p className="mt-1 text-destructive">{lastError}</p>
               )}
             </div>
+            {form.conflict && <Button disabled={saving} onClick={reload}>重新加载</Button>}
             {error && (
               <p role="alert" className="text-meta text-destructive">
                 {error}

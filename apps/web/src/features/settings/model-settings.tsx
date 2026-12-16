@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Eye, EyeOff, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,18 +10,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { AddModelDialog } from './add-model-dialog'
-import { deleteModel, getSettings, updateModel } from './api'
-import { invalidateModelOptions } from './use-model-options'
-import type { ModelEntry, SettingsResponse } from '@feynman-learn-partner/contracts'
+import type { SettingsView } from './api'
+import { useSettingsForm } from './use-model-options'
+import type { ModelEntry } from '@feynman-learn-partner/contracts'
 
 function formatContextWindow(value?: number) {
   return value ? `${Math.round(value / 1000)}K 上下文` : ''
 }
 
 export function ModelSettings() {
-  const [settings, setSettings] = useState<SettingsResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const { api, settings, setSettings, loading, loadError: error, conflict, reload, save } = useSettingsForm()
   const [addOpen, setAddOpen] = useState(false)
   const [editing, setEditing] = useState<ModelEntry | null>(null)
   const [editName, setEditName] = useState('')
@@ -35,47 +33,31 @@ export function ModelSettings() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      setSettings(await getSettings())
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '加载模型失败')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  function reloadModels() {
+    setActionError(null)
+    setActionSuccess(null)
+    setEditing(null)
+    setEditKey('')
+    setAddOpen(false)
+    reload()
+  }
 
-  useEffect(() => {
-    let active = true
-    void getSettings()
-      .then(next => {
-        if (active) setSettings(next)
-      })
-      .catch(reason => {
-        if (active) {
-          setError(reason instanceof Error ? reason.message : '加载模型失败')
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
+  const recovery = conflict && (
+    <Button disabled={Boolean(busyId)} onClick={reloadModels}>重新加载</Button>
+  )
 
   async function runAction(
     id: string,
-    action: () => Promise<SettingsResponse>,
+    action: (version: number) => Promise<SettingsView>,
     successMessage?: string,
   ) {
     setBusyId(id)
     setActionError(null)
     setActionSuccess(null)
     try {
-      const next = await action()
-      invalidateModelOptions()
-      setSettings(next)
+      await save(action)
+      setEditing(null)
+      setEditKey('')
       if (successMessage) setActionSuccess(successMessage)
     } catch (reason) {
       setActionError(
@@ -89,8 +71,8 @@ export function ModelSettings() {
   function testConnection(model: ModelEntry) {
     void runAction(
       model.id,
-      () =>
-        updateModel(model.id, {
+      version =>
+        api.updateModel(version, model.id, {
           displayName: model.displayName,
           contextWindow: model.contextWindow,
           reasoningLevels: model.reasoningLevels,
@@ -130,43 +112,16 @@ export function ModelSettings() {
 
   async function saveEdit() {
     if (!editing || busyId || !validEditContext) return
-    setBusyId(editing.id)
-    setActionError(null)
-    setActionSuccess(null)
-    try {
-      setSettings(
-        await updateModel(editing.id, {
-          displayName: editName.trim(),
-          contextWindow: editContext ? Number(editContext) : null,
-          ...(editing.providerId === 'custom'
-            ? {}
-            : { reasoningLevels: editReasoning }),
-          ...(editKey.trim() ? { apiKey: editKey } : {}),
-        }),
-      )
-      setEditing(null)
-    } catch (reason) {
-      setActionError(
-        reason instanceof Error ? reason.message : '保存失败，请重试',
-      )
-    } finally {
-      setBusyId(null)
-    }
+    await runAction(editing.id, version => api.updateModel(version, editing.id, {
+      displayName: editName.trim(),
+      contextWindow: editContext ? Number(editContext) : null,
+      ...(editing.providerId === 'custom' ? {} : { reasoningLevels: editReasoning }),
+      ...(editKey.trim() ? { apiKey: editKey } : {}),
+    }))
   }
 
-  async function remove(model: ModelEntry) {
-    setBusyId(model.id)
-    setActionError(null)
-    setActionSuccess(null)
-    try {
-      setSettings(await deleteModel(model.id))
-    } catch (reason) {
-      setActionError(
-        reason instanceof Error ? reason.message : '删除失败，请重试',
-      )
-    } finally {
-      setBusyId(null)
-    }
+  function remove(model: ModelEntry) {
+    return runAction(model.id, version => api.deleteModel(version, model.id))
   }
 
   const isDefault = (id: string) =>
@@ -181,7 +136,7 @@ export function ModelSettings() {
             管理模型供应商与可用模型，添加后自动测试连接，测试通过才会保存。
           </p>
         </div>
-        <Button type="button" onClick={() => setAddOpen(true)}>
+        <Button type="button" disabled={!settings || Boolean(busyId)} onClick={() => setAddOpen(true)}>
           添加模型
         </Button>
       </div>
@@ -208,11 +163,7 @@ export function ModelSettings() {
             <Button
               className="w-fit"
               variant="outline"
-              onClick={() => {
-                setLoading(true)
-                setError(null)
-                void load()
-              }}
+              onClick={reloadModels}
             >
               重试
             </Button>
@@ -301,6 +252,7 @@ export function ModelSettings() {
             {actionError}
           </p>
         )}
+        {!editing && recovery}
         {actionSuccess && (
           <p role="status" className="mt-3 text-meta text-muted-foreground">
             {actionSuccess}
@@ -312,10 +264,9 @@ export function ModelSettings() {
         <AddModelDialog
           open={addOpen}
           onClose={() => setAddOpen(false)}
-          onSaved={() => void load()}
-          providerPresets={settings?.providerPresets}
-          connections={settings?.connections}
-          models={settings?.models}
+          onSaved={setSettings}
+          initial={settings}
+          onReload={reloadModels}
         />
       )}
 
@@ -444,6 +395,7 @@ export function ModelSettings() {
               )}
             </div>
             <DialogFooter>
+              {recovery}
               <Button
                 variant="outline"
                 disabled={Boolean(busyId)}

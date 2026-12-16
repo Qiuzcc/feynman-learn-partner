@@ -2,10 +2,13 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SettingsResponse } from '@feynman-learn-partner/contracts'
-import { getSettings } from './api'
+import type { Scope } from '@/lib/workspace'
 import { invalidateModelOptions, useModelOptions } from './use-model-options'
 
-vi.mock('./api', () => ({ getSettings: vi.fn() }))
+let scope: Scope
+const getSettings = vi.fn()
+vi.mock('./api', () => ({ settingsApi: () => ({ getSettings }) }))
+vi.mock('@/features/chat/conversations-provider', () => ({ useConversations: () => ({ scope }) }))
 
 const snapshot: SettingsResponse = {
   models: [
@@ -25,8 +28,8 @@ const snapshot: SettingsResponse = {
 }
 
 beforeEach(() => {
-  invalidateModelOptions()
-  vi.mocked(getSettings).mockReset().mockResolvedValue(snapshot)
+  scope = { origin: location.origin, userId: 'a', epoch: 1, signal: new AbortController().signal }
+  getSettings.mockReset().mockResolvedValue({ ...snapshot, version: 0 })
 })
 
 describe('useModelOptions', () => {
@@ -42,7 +45,7 @@ describe('useModelOptions', () => {
   it('refetches after invalidation', async () => {
     const view = renderHook(() => useModelOptions())
     await waitFor(() => expect(view.result.current.status).toBe('ready'))
-    invalidateModelOptions()
+    invalidateModelOptions(scope)
     await waitFor(() => expect(getSettings).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(view.result.current.status).toBe('ready'))
   })
@@ -51,7 +54,7 @@ describe('useModelOptions', () => {
     vi.mocked(getSettings).mockRejectedValueOnce(new Error('offline'))
     const view = renderHook(() => useModelOptions())
     await waitFor(() => expect(view.result.current.status).toBe('error'))
-    invalidateModelOptions()
+    invalidateModelOptions(scope)
     await waitFor(() => expect(view.result.current.status).toBe('ready'))
     expect(getSettings).toHaveBeenCalledTimes(2)
   })

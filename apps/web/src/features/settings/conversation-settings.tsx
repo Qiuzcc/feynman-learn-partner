@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { getSettings, saveConversationDefaults } from './api'
-import { invalidateModelOptions } from './use-model-options'
+import { useSettingsForm } from './use-model-options'
 import {
   DEFAULT_CONTEXT_LIMIT,
   defaultContextLimit,
@@ -29,53 +28,22 @@ type Draft = {
 }
 
 export function ConversationSettings() {
-  const [settings, setSettings] = useState<SettingsResponse | null>(null)
-  const [draft, setDraft] = useState<Draft>({
-    modelEntryId: '',
-    contextUsageLimit: null,
+  const form = useSettingsForm()
+  const { settings, loading, loadError } = form
+  const [changes, setDraft] = useState<Draft | null>(null)
+  const draft: Draft = changes ?? (settings ? draftFromSettings(settings) : {
+    modelEntryId: '', contextUsageLimit: null,
   })
-  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      const next = await getSettings()
-      setSettings(next)
-      setDraft(draftFromSettings(next))
-      setSuccess(null)
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '加载会话配置失败')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    void getSettings()
-      .then(next => {
-        if (active) {
-          setSettings(next)
-          setDraft(draftFromSettings(next))
-          setSuccess(null)
-        }
-      })
-      .catch(reason => {
-        if (active) {
-          setError(
-            reason instanceof Error ? reason.message : '加载会话配置失败',
-          )
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
+  function reload() {
+    setDraft(null)
+    setSuccess(null)
+    setError(null)
+    form.reload()
+  }
 
   const models = useMemo(
     () => settings?.models.filter(model => model.status === 'connected') ?? [],
@@ -105,16 +73,14 @@ export function ConversationSettings() {
     setError(null)
     setSuccess(null)
     try {
-      const next = await saveConversationDefaults({
+      await form.save(version => form.api.saveConversationDefaults(version, {
         modelEntryId: draft.modelEntryId,
         ...(showReasoning ? { reasoningLevel: draft.reasoningLevel } : {}),
         contextUsageLimit: contextLimits.length
           ? draft.contextUsageLimit
           : null,
-      })
-      setSettings(next)
-      invalidateModelOptions()
-      setDraft(draftFromSettings(next))
+      }))
+      setDraft(null)
       setSuccess('会话配置已保存')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '保存失败，请重试')
@@ -136,17 +102,13 @@ export function ConversationSettings() {
           <p role="status" className="py-6 text-meta text-muted-foreground">
             加载中…
           </p>
-        ) : error && !settings ? (
+        ) : loadError ? (
           <div role="alert" className="grid gap-3 py-6 text-meta">
-            <p className="text-destructive">{error}</p>
+            <p className="text-destructive">{loadError}</p>
             <Button
               className="w-fit"
               variant="outline"
-              onClick={() => {
-                setLoading(true)
-                setError(null)
-                void load()
-              }}
+              onClick={reload}
             >
               重试
             </Button>
@@ -181,7 +143,7 @@ export function ConversationSettings() {
                   disabled={saving}
                   onChange={event =>
                     setDraft(current => ({
-                      ...current,
+                      ...(current ?? draft),
                       reasoningLevel: event.target.value as ReasoningLevel,
                     }))
                   }
@@ -204,7 +166,7 @@ export function ConversationSettings() {
                     disabled={saving}
                     onChange={event =>
                       setDraft(current => ({
-                        ...current,
+                        ...(current ?? draft),
                         contextUsageLimit: Number(event.target.value),
                       }))
                     }
@@ -231,6 +193,7 @@ export function ConversationSettings() {
                 暂无已连接的模型，请先在模型管理中配置。
               </p>
             )}
+            {form.conflict && <Button disabled={saving} onClick={reload}>重新加载</Button>}
             {error && (
               <p role="alert" className="text-meta text-destructive">
                 {error}

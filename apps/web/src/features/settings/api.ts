@@ -1,4 +1,5 @@
 import { request } from '@/lib/request'
+import { workspaceFetch, type Scope } from '@/lib/workspace'
 import type {
   CreateModelsInput,
   SaveConversationDefaultsInput,
@@ -7,64 +8,31 @@ import type {
   UpdateModelInput,
 } from '@feynman-learn-partner/contracts'
 
-export function getSettings(
-  fetchImpl?: typeof fetch,
-): Promise<SettingsResponse> {
-  return request<SettingsResponse>('/settings', { method: 'GET' }, fetchImpl)
-}
+export type SettingsView = SettingsResponse & { version: number }
 
-export function createModels(
-  input: CreateModelsInput,
-  fetchImpl?: typeof fetch,
-): Promise<SettingsResponse> {
-  return request<SettingsResponse>(
-    '/settings/models',
-    { method: 'POST', body: JSON.stringify(input) },
-    fetchImpl,
-  )
-}
+export function settingsApi(scope: Scope) {
+  const transport = workspaceFetch(scope)
+  async function send(path: string, method: string, version?: number, input?: unknown) {
+    const view = await request<SettingsView>(`/settings${path}`, {
+      method,
+      headers: version === undefined ? {} : { 'If-Match': `"${version}"` },
+      body: JSON.stringify(input),
+    }, transport, scope.origin)
+    scope.signal.throwIfAborted()
+    return view
+  }
 
-export function updateModel(
-  id: string,
-  input: UpdateModelInput,
-  fetchImpl?: typeof fetch,
-): Promise<SettingsResponse> {
-  return request<SettingsResponse>(
-    `/settings/models/${encodeURIComponent(id)}`,
-    { method: 'PUT', body: JSON.stringify(input) },
-    fetchImpl,
-  )
-}
-
-export function deleteModel(
-  id: string,
-  fetchImpl?: typeof fetch,
-): Promise<SettingsResponse> {
-  return request<SettingsResponse>(
-    `/settings/models/${encodeURIComponent(id)}`,
-    { method: 'DELETE' },
-    fetchImpl,
-  )
-}
-
-export function saveWebSearch(
-  input: SaveWebSearchInput,
-  fetchImpl?: typeof fetch,
-): Promise<SettingsResponse> {
-  return request<SettingsResponse>(
-    '/settings/web-search',
-    { method: 'PUT', body: JSON.stringify(input) },
-    fetchImpl,
-  )
-}
-
-export function saveConversationDefaults(
-  input: SaveConversationDefaultsInput,
-  fetchImpl?: typeof fetch,
-): Promise<SettingsResponse> {
-  return request<SettingsResponse>(
-    '/settings/conversation-defaults',
-    { method: 'PUT', body: JSON.stringify(input) },
-    fetchImpl,
-  )
+  return {
+    getSettings: () => send('', 'GET'),
+    createModels: (version: number, input: CreateModelsInput) =>
+      send('/models', 'POST', version, input),
+    updateModel: (version: number, id: string, input: UpdateModelInput) =>
+      send(`/models/${encodeURIComponent(id)}`, 'PUT', version, input),
+    deleteModel: (version: number, id: string) =>
+      send(`/models/${encodeURIComponent(id)}`, 'DELETE', version),
+    saveWebSearch: (version: number, input: SaveWebSearchInput) =>
+      send('/web-search', 'PUT', version, input),
+    saveConversationDefaults: (version: number, input: SaveConversationDefaultsInput) =>
+      send('/conversation-defaults', 'PUT', version, input),
+  }
 }

@@ -11,6 +11,7 @@ import type {
   ReasoningLevel,
 } from '@feynman-learn-partner/contracts'
 
+import type { Scope } from '@/lib/workspace'
 import { invalidateModelOptions } from '@/features/settings/use-model-options'
 import {
   defaultContextLimit,
@@ -22,6 +23,7 @@ import {
 import { cn } from '@/lib/utils'
 
 export type ModelSelectorProps = {
+  scope: Scope
   modelConfig: ConversationModelConfig | null
   models: ModelEntry[]
   status: 'loading' | 'ready' | 'error'
@@ -55,6 +57,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export function ModelSelector({
+  scope,
   modelConfig,
   models,
   status,
@@ -200,7 +203,7 @@ export function ModelSelector({
                 <button
                   type="button"
                   className="border-border hover:bg-muted mt-3 h-8 rounded-lg border px-3 text-meta"
-                  onClick={() => invalidateModelOptions()}
+                  onClick={() => invalidateModelOptions(scope)}
                 >
                   重试
                 </button>

@@ -10,9 +10,14 @@ const apiMocks = vi.hoisted(() => ({
   saveWebSearch: vi.fn(),
 }))
 
-vi.mock('./api', () => apiMocks)
+vi.mock('./api', () => ({ settingsApi: () => apiMocks }))
+vi.mock('@/features/chat/conversations-provider', () => {
+  const scope = { signal: new AbortController().signal }
+  return { useConversations: () => ({ scope }) }
+})
 
-const snapshot: SettingsResponse = {
+const snapshot: SettingsResponse & { version: number } = {
+  version: 7,
   models: [],
   connections: [],
   webSearch: {
@@ -52,7 +57,7 @@ describe('WebSearchSettings', () => {
     await user.click(screen.getByRole('button', { name: '保存' }))
 
     await waitFor(() =>
-      expect(apiMocks.saveWebSearch).toHaveBeenCalledWith({
+      expect(apiMocks.saveWebSearch).toHaveBeenCalledWith(7, {
         apiKey: 'search-key',
       }),
     )
@@ -105,7 +110,7 @@ describe('WebSearchSettings', () => {
     await user.click(save)
 
     await waitFor(() =>
-      expect(apiMocks.saveWebSearch).toHaveBeenCalledWith({ apiKey: '' }),
+      expect(apiMocks.saveWebSearch).toHaveBeenCalledWith(7, { apiKey: '' }),
     )
     expect(await screen.findByText('连接正常')).toBeInTheDocument()
     expect(screen.queryByText('搜索权限不足')).not.toBeInTheDocument()

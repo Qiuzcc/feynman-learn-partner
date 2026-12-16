@@ -120,11 +120,11 @@
 
 **接口：** `SettingsView = SettingsResponse & {version:number}` 对齐 `B/settings.ts` 的 `View`，不改旧全局响应。`settingsApi(scope:Scope)` 返回 `getSettings():Promise<SettingsView>` 和现有五个写方法，写方法在原业务参数前加 `version:number`，返回 `Promise<SettingsView>`，删除外部可选 fetch 参数，测试在传输层注入。
 
-- [ ] 1. 覆盖首版 0、五类写入、跨户 pending 请求、冲突和密钥：`expect(headers.get('If-Match')).toBe('"0"')`、`expect(writes).toHaveLength(1)`、`expect(update).not.toHaveProperty('apiKey')`。区分身份冲突与设置冲突。
-- [ ] 2. 运行 `WEB versioned-settings`，确认原请求没有版本头。
-- [ ] 3. 编辑时捕获表单来源版本，创建、更新、删除模型及保存搜索、对话默认值都携带该版本。成功采用返回快照；普通 409 提供重新加载，不自动重试。模型未改密钥则省略，搜索空值不发替代密钥。取消模块级跨户 pending 复用；无模型沿用添加引导。
-- [ ] 4. 运行 `WEB src/features/settings`、Web 类型检查及 BTEST，确认旧表单不能覆盖其他端修改，身份冲突转 6.3 而非设置重载。
-- [ ] 5. 提交 `feat(web): 按用户版本保存模型与对话配置`。
+- [x] 1. 覆盖首版 0、五类写入、跨户 pending 请求、冲突和密钥：`expect(headers.get('If-Match')).toBe('"0"')`、`expect(writes).toHaveLength(1)`、`expect(update).not.toHaveProperty('apiKey')`。区分身份冲突与设置冲突。
+- [x] 2. 运行 `WEB versioned-settings`，确认原请求没有版本头。
+- [x] 3. 编辑时捕获表单来源版本，创建、更新、删除模型及保存搜索、对话默认值都携带该版本。成功采用返回快照；普通 409 提供重新加载，不自动重试。模型未改密钥则省略，搜索空值不发替代密钥。取消模块级跨户 pending 复用；无模型沿用添加引导。
+- [x] 4. 运行 `WEB src/features/settings`、Web 类型检查及 BTEST，确认旧表单不能覆盖其他端修改，身份冲突转 6.3 而非设置重载。
+- [x] 5. 提交 `feat(web): 按用户版本保存模型与对话配置`。
 
 ### Task 6.8：知识库、任务恢复与身份路径收口（V3、V5）
 
