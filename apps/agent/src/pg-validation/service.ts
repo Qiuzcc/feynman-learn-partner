@@ -36,8 +36,11 @@ function maskText(text: string) {
     .replace(/-----BEGIN ([A-Z ]*PRIVATE KEY)-----[\s\S]*?-----END \1-----/g, '[REDACTED]')
     .replace(
       /((?:\b|_)(?:password|passwd|api[_-]?key|client[_-]?secret|access[_-]?token)["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[\w.~!@#$%+/=-]{6,}(?=\s|[,;&}]|$))/gi,
-      (match, prefix: string, value: string) => {
-        if (/^(?:string|number|boolean|undefined|[a-z_$][\w$]*(?:\.[a-z_$][\w$]*)+)$/i.test(value)) return match
+      (match, prefix: string, value: string, offset: number, source: string) => {
+        if (/^(?:string|number|boolean|undefined)$/i.test(value)) return match
+        if (/^(?:process|import\.meta)\.env\.[A-Z_][A-Z0-9_]*$/.test(value)) return match
+        if (/^[a-z_$][\w$]*(?:\.[a-z_$][\w$]*)+$/i.test(value)
+          && /\b(?:const|let|var)[ \t]+$/.test(source.slice(Math.max(0, offset - 32), offset))) return match
         const quote = /^["']/.test(value) ? value[0] : ''
         return `${prefix}${quote}[REDACTED]${quote}`
       },
