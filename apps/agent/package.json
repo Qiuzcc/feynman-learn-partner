@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate --config=drizzle.migrate.config.ts",
     "dev": "mastra dev",
     "build": "mastra build",
     "test": "vitest run",
@@ -26,6 +28,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "hono": "4.13.24",
     "mastra": "^1.41.0",
     "tsx": "^4.23.15",
