@@ -2,10 +2,11 @@
 
 - 生命周期：**Living**（仅限[本轮架构升级](../specs/2026-12-16-feynman-learn-partner-architecture-design.md)，不记录日常迭代）
 - 最近更新：2026-12-16（上海时间）
-- 最近已合入的升级基线：`main` / `024fe39`（[#5](https://github.com/Qiuzcc/feynman-learn-partner/pull/5)）。没有已确认的正式切换或部署。
-- 当前位置：Phase 3 身份认证 / Task 3.7 已审查、默认并发全量回归通过，`feat/phase-3-identity`，[#6](https://github.com/Qiuzcc/feynman-learn-partner/pull/6) 待合入。
-- 阶段依据：[规格与验收](../specs/2026-12-16-phase-3-identity-design.md) · [实施计划](../plans/2026-12-16-phase-3-identity.md)。
-- 下一步：等待 #6 审阅；合入后核实 `main` 与合入提交。
+- 最近已合入的升级基线：`main` / `3ac8ff8`（[#6](https://github.com/Qiuzcc/feynman-learn-partner/pull/6)）。没有已确认的正式切换或部署。
+- 当前位置：Phase 4 + 5 / Task 4.1 已完成，`feat/phase-4-5-multi-user-backend`。
+- 阶段依据：[联合规格](../specs/2026-12-16-phase-4-5-multi-user-backend-design.md) · [实施计划](../plans/2026-12-16-phase-4-5-multi-user-backend.md) · D06。
+- 下一步：执行 Task 4.2，组装独立认证与双库后端。
+- 4.1：五张业务表、组合归属外键、唯一约束和正文长度已生成迁移；重复迁移保留数据、跨用户引用拒绝、观测库无业务表通过。T 1/1、Agent 类型检查、双库 1/1 通过。
 - 归档日期、最终版本与验收依据：未归档。
 
 ## 路线与放行条件
@@ -18,15 +19,21 @@
 | 1 | 开发与测试双库隔离、重复迁移、持久化 | 已合入 | [#3](https://github.com/Qiuzcc/feynman-learn-partner/pull/3) / `5d7f249` |
 | 2 | Mastra 分库、三类信号、Studio、故障验证 | 已合入，暴露阻塞项 | [#4](https://github.com/Qiuzcc/feynman-learn-partner/pull/4) / `99e27d4` |
 | 2.1 | 独立验证服务补齐降级、脱敏与容量清理 | 已合入，非正式切换 | [#5](https://github.com/Qiuzcc/feynman-learn-partner/pull/5) / `024fe39` |
-| 3 | 认证闭环、受保护路由、Desktop 原型 | PR 待合入 | [#6](https://github.com/Qiuzcc/feynman-learn-partner/pull/6) |
-| 4 | 业务数据归属、密钥加密、事务、知识文档持久化 | 未开始 | — |
-| 5 | 并发隔离、同会话冲突、Workflow 恢复 | 未开始 | — |
+| 3 | 认证闭环、受保护路由、Desktop 原型 | 已验证、已合入 | [#6](https://github.com/Qiuzcc/feynman-learn-partner/pull/6) / `3ac8ff8` |
+| 4 | 移除全局单例设置，验证用户归属、密钥加密、事务与知识文档持久化 | 联合文档待审阅 | — |
+| 5 | 并发隔离、同会话冲突、Workflow 恢复 | 联合文档待审阅 | — |
 | 6 | Web / Desktop 登录与缓存隔离，移除内置后端 | 未开始 | — |
 | 7 | 真实 PostgreSQL 回归，清除 LibSQL、旧导入和夹具 | 未开始 | — |
 | 8 | 自托管一键启动、重建与恢复演练 | 未开始 | — |
 | 9 | 云端分离部署、HTTPS、备份恢复、监控与资源限制 | 未开始 | — |
 
 ## 当前阶段进展
+
+- 2026-12-16：核实 #6 已合入 `main`，合入树与 PR 末端 `c23036a` 一致。沿用下列隔离验证证据，未重跑。Phase 4 + 5 从该基线联合启动，正式入口仍为 LibSQL。
+
+- 2026-12-16：联合设计经独立构建者检查，补齐引用失效与失锁写入边界。Mastra 后台写入能否受事务约束尚未验证，5.1 不通过则暂停运行时接入。
+
+## Phase 3 已合入记录（[规格](../specs/2026-12-16-phase-3-identity-design.md) · [计划](../plans/2026-12-16-phase-3-identity.md)）
 
 - `d5bbfd6`：登记 Phase 3。2026-12-16 按用户要求将规格与计划独立维护，替代内联计划，保留任务编号。
 - 3.1 `f801da0`：规格与计划已审阅。Playwright 本机 Chrome 159（HTTP 回环）与 Electron 45.7.0（`app://mastra-shell`）直连 `/auth/*`、`/identity-stream`，预检、注册、HttpOnly Cookie 恢复、匿名 401、流顺序与非可信来源 403 通过。仅临时存储。
@@ -66,6 +73,7 @@
 - D03（用户确认、#5）：替代设计中按 30 天保留的建议。三信号共享 10 GiB 高水位，每 5 分钟检查，目标 80%；无安全分区可清时告警，允许暂时超限。
 - D04（#5）：业务初始化失败直接报错；观测故障降级、退避并恢复，不回写业务库，离线信号允许丢弃。
 - D05（用户确认、项目规则）：优先内联执行，原地独立分支，完整计划每 Task 一次提交，整分支一次独立审查，PR 不自动合并。
+- D06（2026-12-16，用户确认）：Phase 4 与 5 合并为一次交付，保留两组验收条件。新后端独立接入认证、双库和运行时；旧入口不切换、不迁移。Phase 6 接入客户端，Phase 7 清理旧路径，8–9 不变。
 
 ## 待处理与复核点
 

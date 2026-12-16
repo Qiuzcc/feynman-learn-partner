@@ -1,4 +1,7 @@
-import { boolean, index, pgSchema, text, timestamp } from 'drizzle-orm/pg-core'
+import {
+  boolean, check, foreignKey, index, integer, pgSchema, text, timestamp, unique,
+} from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
 
 export const app = pgSchema('app')
 export const auth = pgSchema('auth')
@@ -74,3 +77,91 @@ export const verification = auth.table(
   },
   t => [index('verification_identifier_idx').on(t.identifier)],
 )
+
+export const modelConnections = app.table('model_connections', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  providerId: text('provider_id').notNull(),
+  providerName: text('provider_name').notNull(),
+  baseUrl: text('base_url').notNull(),
+  encryptedApiKey: text('encrypted_api_key').notNull(),
+  nonce: text('nonce').notNull(),
+  ...dates(),
+}, t => [
+  unique('model_connections_id_owner_unique').on(t.id, t.userId),
+  unique('model_connections_owner_provider_url_unique').on(t.userId, t.providerId, t.baseUrl)])
+
+export const modelEntries = app.table('model_entries', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  connectionId: text('connection_id').notNull(),
+  providerId: text('provider_id').notNull(),
+  providerName: text('provider_name').notNull(),
+  baseUrl: text('base_url').notNull(),
+  modelId: text('model_id').notNull(),
+  displayName: text('display_name'),
+  contextWindow: integer('context_window'),
+  reasoningLevels: text('reasoning_levels').default('[]').notNull(),
+  status: text('status').default('untested').notNull(),
+  lastTestedAt: timestamp('last_tested_at', { withTimezone: true }),
+  lastError: text('last_error'),
+  ...dates(),
+}, t => [
+  unique('model_entries_id_owner_unique').on(t.id, t.userId),
+  unique('model_entries_connection_model_unique').on(t.connectionId, t.modelId),
+  index('model_entries_owner_idx').on(t.userId),
+  foreignKey({ columns: [t.connectionId, t.userId], foreignColumns: [modelConnections.id, modelConnections.userId], name: 'model_entries_connection_owner_fk' }),
+])
+
+export const userSettings = app.table('user_settings', {
+  userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  defaultModelEntryId: text('default_model_entry_id'),
+  defaultReasoningLevel: text('default_reasoning_level').default('standard').notNull(),
+  contextUsageLimit: integer('context_usage_limit').default(200000),
+  webSearchEncryptedApiKey: text('web_search_encrypted_api_key'),
+  webSearchNonce: text('web_search_nonce'),
+  webSearchStatus: text('web_search_status').default('untested').notNull(),
+  webSearchLastTestedAt: timestamp('web_search_last_tested_at', { withTimezone: true }),
+  webSearchLastError: text('web_search_last_error'),
+  version: integer('version').default(0).notNull(),
+  ...dates(),
+}, t => [
+  foreignKey({ columns: [t.defaultModelEntryId, t.userId], foreignColumns: [modelEntries.id, modelEntries.userId], name: 'user_settings_default_owner_fk' }),
+  check('user_settings_reasoning_check', sql`${t.defaultReasoningLevel} in ('off','standard','deep')`),
+  check('user_settings_context_check', sql`${t.contextUsageLimit} in (200000,400000,1024000)`),
+])
+
+export const knowledgeRuns = app.table('knowledge_runs', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  threadId: text('thread_id').notNull(),
+  anchorMessageId: text('anchor_message_id'),
+  modelEntryId: text('model_entry_id').notNull(),
+  connectionId: text('connection_id').notNull(),
+  status: text('status').notNull(),
+  suspendedStep: text('suspended_step'),
+  ...dates(),
+}, t => [
+  unique('knowledge_runs_id_owner_thread_unique').on(t.id, t.userId, t.threadId),
+  index('knowledge_runs_owner_thread_idx').on(t.userId, t.threadId),
+  foreignKey({ columns: [t.modelEntryId, t.userId], foreignColumns: [modelEntries.id, modelEntries.userId], name: 'knowledge_runs_model_owner_fk' }),
+  foreignKey({ columns: [t.connectionId, t.userId], foreignColumns: [modelConnections.id, modelConnections.userId], name: 'knowledge_runs_connection_owner_fk' }),
+])
+
+export const knowledgeDocuments = app.table('knowledge_documents', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  threadId: text('thread_id').notNull(),
+  runId: text('run_id').notNull(),
+  title: text('title').notNull(),
+  content: text('content').notNull(),
+  favorite: boolean('favorite').default(false).notNull(),
+  ...dates(),
+  lastAccessedAt: timestamp('last_accessed_at', { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  unique('knowledge_documents_run_owner_unique').on(t.runId, t.userId),
+  index('knowledge_documents_owner_accessed_idx').on(t.userId, t.lastAccessedAt, t.id),
+  index('knowledge_documents_owner_created_idx').on(t.userId, t.createdAt, t.id),
+  foreignKey({ columns: [t.runId, t.userId, t.threadId], foreignColumns: [knowledgeRuns.id, knowledgeRuns.userId, knowledgeRuns.threadId], name: 'knowledge_documents_run_owner_fk' }),
+  check('knowledge_documents_content_length_check', sql`char_length(${t.content}) between 1 and 200000`),
+])
