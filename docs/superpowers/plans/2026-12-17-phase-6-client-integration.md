@@ -72,11 +72,11 @@
 
 **接口：** `Account = {id:string; name:string; email:string}`；`readAccount(signal: AbortSignal): Promise<Account|null>`；`useSession()` 暴露 `state`、`verify():Promise<void>`、`signOut():Promise<void>`。状态为 `checking | guest | ready | unavailable | signingOut`，仅 ready 提供 `account` 和 6.2 的 `scope`。`isCurrent(scope:Scope):boolean` 必须比较代次。
 
-- [ ] 1. 使用可控 Promise 和两个共享存储的窗口模拟：`expect(isCurrent(firstA)).toBe(false)`、`expect(afterLate401.account.id).toBe('A')`、`expect(restarted.state.kind).toBe('signingOut')`、`expect(signOutB).not.toHaveBeenCalled()`。覆盖空 200、主体不一致、并发 401、503、存储写失败与重试。
-- [ ] 2. 运行 `WEB src/features/auth/session`，确认迟到结果或待退出恢复断言失败。
-- [ ] 3. 先 `/auth/get-session`，非空再 `/identity` 比对 ID。启动、重新可见、`pageshow` 及跨窗口身份通知先遮蔽再核验；只有身份改变才重建工作区。用代次和 AbortController 使旧回调失效，业务 401 或 `409 identity_changed` 合并核验，不把普通认证失败当掉线。
-- [ ] 4. 退出先以服务源为键持久化待退出主体 ID，通知其他窗口并卸载私人视图，再用原身份头 POST `/auth/sign-out`。存储写失败时锁住当前窗口并提示重试，不报告成功。重启优先处理标记；空会话或其他主体不再发旧退出，清除对应标记并重新核验。广播只发变更通知，不发资料。重跑 WEB 与类型检查。
-- [ ] 5. 提交 `feat(web): 管理账户核验与跨窗口退出状态`。
+- [x] 1. 使用可控 Promise 和两个共享存储的窗口模拟：`expect(isCurrent(firstA)).toBe(false)`、`expect(afterLate401.account.id).toBe('A')`、`expect(restarted.state.kind).toBe('signingOut')`、`expect(signOutB).not.toHaveBeenCalled()`。覆盖空 200、主体不一致、并发 401、503、存储写失败与重试。
+- [x] 2. 运行 `WEB src/features/auth/session`，确认迟到结果或待退出恢复断言失败。
+- [x] 3. 先 `/auth/get-session`，非空再 `/identity` 比对 ID。启动、重新可见、`pageshow` 及跨窗口身份通知先遮蔽再核验；只有身份改变才重建工作区。用代次和 AbortController 使旧回调失效，业务 401 或 `409 identity_changed` 合并核验，不把普通认证失败当掉线。
+- [x] 4. 退出先以服务源为键持久化待退出主体 ID，通知其他窗口并卸载私人视图，再用原身份头 POST `/auth/sign-out`。存储写失败时锁住当前窗口并提示重试，不报告成功。重启优先处理标记；空会话或其他主体不再发旧退出，清除对应标记并重新核验。广播只发变更通知，不发资料。重跑 WEB 与类型检查。
+- [x] 5. 提交 `feat(web): 管理账户核验与跨窗口退出状态`。
 
 ### Task 6.4：公共外壳与按需登录（V1、V2）
 

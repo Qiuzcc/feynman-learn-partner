@@ -1,0 +1,28 @@
+import { MASTRA_URL } from '@/lib/config'
+import { request } from '@/lib/request'
+import { workspaceFetch } from '@/lib/workspace'
+
+export type Account = { id: string; name: string; email: string }
+
+export async function readSession(signal: AbortSignal): Promise<Account | null> {
+  const session = await request<{ user: Account } | null>('/auth/get-session', { signal, cache: 'no-store' })
+  if (session === null) return null
+  const user = session?.user
+  if (!user?.id || typeof user.id !== 'string' || typeof user.name !== 'string' || typeof user.email !== 'string') {
+    throw new Error('Invalid session')
+  }
+  return { id: user.id, name: user.name, email: user.email }
+}
+
+export async function readAccount(signal: AbortSignal): Promise<Account | null> {
+  const account = await readSession(signal)
+  if (!account) return null
+  const owner = await request<{ userId: string }>('/identity', { signal, cache: 'no-store' })
+  if (owner.userId !== account.id) throw new Error('Identity mismatch')
+  return account
+}
+
+export async function postSignOut(userId: string, signal: AbortSignal): Promise<void> {
+  const send = workspaceFetch({ origin: MASTRA_URL, userId, epoch: 0, signal })
+  await request('/auth/sign-out', { method: 'POST', body: '{}' }, send)
+}

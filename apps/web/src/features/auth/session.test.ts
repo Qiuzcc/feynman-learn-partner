@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest'
+import { workspaceFetch } from '@/lib/workspace'
+import { pendingKey, Session } from './session'
+
+it('masks on page restore, visibility and storage changes and releases the lock when another window finishes', async () => {
+  const { http, server } = backend()
+  const session = new Session()
+  const stop = session.mount()
+  try {
+    await vi.waitFor(() => expect(session.state.kind).toBe('ready'))
+    for (const [node, event] of [[window, 'pageshow'], [document, 'visibilitychange']] as const) {
+      node.dispatchEvent(new Event(event))
+      expect(session.state.kind).toBe('checking')
+      await vi.waitFor(() => expect(session.state.kind).toBe('ready'))
+    }
+    const delayed = Promise.withResolvers<Response>()
+    http.mockReturnValueOnce(delayed.promise)
+    localStorage.setItem(pendingKey, 'A')
+    window.dispatchEvent(new StorageEvent('storage', { key: pendingKey }))
+    expect(session.state.kind).toBe('signingOut')
+    server.user = null
+    localStorage.removeItem(pendingKey)
+    window.dispatchEvent(new StorageEvent('storage', { key: pendingKey }))
+    delayed.resolve(Response.json({ user: { id: 'A', name: 'A', email: 'a@example.org' } }))
+    await vi.waitFor(() => expect(session.state.kind).toBe('guest'))
+    expect(server.logout).not.toHaveBeenCalled()
+  } finally {
+    stop()
+  }
+})
+
+function backend() {
+  const server = { user: 'A' as string | null, owner: '', offline: false, logout: vi.fn() }
+  const http = vi.fn(async (url: string, init: RequestInit) => {
+    const id = server.user
+    switch (new URL(url).pathname) {
+      case '/auth/get-session':
+        if (server.offline) return new Response(null, { status: 503 })
+        return Response.json(id && { user: { id, name: id, email: `${id}@example.org` } })
+      case '/identity': return Response.json({ userId: server.owner || id })
+      case '/auth/sign-out':
+        server.logout(init.method, new Headers(init.headers).get('X-Expected-User-Id'))
+        if (server.offline) throw new Error('offline')
+        server.user = null
+        return Response.json({ success: true })
+      default: throw new Error('Unexpected endpoint')
+    }
+  })
+  vi.stubGlobal('fetch', http)
+  return { server, http }
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  localStorage.clear()
+})
+
+function ready(session: Session) {
+  const state = session.state
+  if (state.kind !== 'ready') throw new Error(state.kind)
+  return state
+}
+
+it('locks a restarted window before probing a pending logout and never signs out B', async () => {
+  const { server } = backend()
+  const first = new Session()
+  await first.verify()
+  server.offline = true
+  await first.signOut()
+  const restarted = new Session()
+  const check = restarted.verify()
+  expect(restarted.state.kind).toBe('signingOut')
+  await check
+  expect(first.state).toMatchObject({ kind: 'signingOut', retry: true })
+  expect(restarted.state.kind).toBe('signingOut')
+  server.offline = false
+  server.user = 'B'
+  const signOutB = server.logout.mockClear()
+  await restarted.signOut()
+  expect(signOutB).not.toHaveBeenCalled()
+  expect(ready(restarted).account.id).toBe('B')
+  await first.verify()
+  expect(ready(first).account.id).toBe('B')
+})
+
+it('stops at null, fails closed on mismatch or outage and recovers', async () => {
+  const { server, http } = backend()
+  const session = new Session()
+  server.user = null
+  await session.verify()
+  expect(session.state.kind).toBe('guest')
+  expect(http).toHaveBeenCalledTimes(1)
+  server.user = 'A'
+  server.owner = 'B'
+  await session.verify()
+  expect(session.state.kind).toBe('unavailable')
+  server.owner = ''
+  server.offline = true
+  await session.verify()
+  expect(session.state.kind).toBe('unavailable')
+  server.offline = false
+  await session.verify()
+  expect(ready(session).account.id).toBe('A')
+})
+
+it('masks verification, preserves unchanged scope and ignores obsolete probes and late 401 after A/B/A', async () => {
+  const { server, http } = backend()
+  const session = new Session()
+  await session.verify()
+  const firstA = ready(session).scope
+  const check = session.verify()
+  expect(session.state.kind).toBe('checking')
+  await check
+  expect(ready(session).scope).toBe(firstA)
+  const late = Promise.withResolvers<Response>()
+  const pending = workspaceFetch(firstA, () => late.promise)('/threads')
+  const probe = Promise.withResolvers<Response>()
+  http.mockReturnValueOnce(probe.promise)
+  const old = session.verify()
+  server.user = 'B'
+  await session.verify()
+  expect(ready(session).account.id).toBe('B')
+  expect(firstA.signal.aborted).toBe(true)
+  server.user = 'A'
+  await session.verify()
+  expect(session.isCurrent(firstA)).toBe(false)
+  const count = http.mock.calls.length
+  probe.resolve(Response.json(null))
+  late.resolve(new Response(null, { status: 401 }))
+  await Promise.all([pending, old])
+  const afterLate401 = ready(session)
+  expect(afterLate401.account.id).toBe('A')
+  expect(http).toHaveBeenCalledTimes(count)
+})
+
+it.each([401, 409])('coalesces workspace invalidations (%i) but ignores version conflicts', async status => {
+  const { server, http } = backend()
+  const session = new Session()
+  await session.verify()
+  const { scope } = ready(session)
+  await workspaceFetch(scope, async () => Response.json({ error: 'version_conflict' }, { status: 409 }))('/settings')
+  expect(http).toHaveBeenCalledTimes(2)
+  server.user = null
+  const send = workspaceFetch(scope, async () => Response.json({ error: 'identity_changed' }, { status }))
+  await Promise.all([send('/a'), send('/b')])
+  await vi.waitFor(() => expect(session.state.kind).toBe('guest'))
+  expect(http).toHaveBeenCalledTimes(3)
+})
+
+it('keeps a local lock after storage failure and retries with the original expected user', async () => {
+  const { server } = backend()
+  const session = new Session()
+  await session.verify()
+  const { scope } = ready(session)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('quota') })
+  await session.signOut()
+  expect(scope.signal.aborted).toBe(true)
+  expect(session.state).toMatchObject({ kind: 'signingOut', retry: true })
+  await session.verify()
+  expect(session.state.kind).toBe('signingOut')
+  expect(server.logout).not.toHaveBeenCalled()
+  await session.signOut()
+  expect(server.logout).toHaveBeenCalledWith('POST', 'A')
+  expect(session.state.kind).toBe('guest')
+})

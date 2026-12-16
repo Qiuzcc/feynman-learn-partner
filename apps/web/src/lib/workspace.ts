@@ -14,9 +14,10 @@ export type Scope = Readonly<{
   userId: string
   epoch: number
   signal: AbortSignal
+  onInvalid?: () => void
 }>
 
-export function workspaceFetch({ origin, userId, signal }: Scope, fetchImpl: typeof fetch = fetch): typeof fetch {
+export function workspaceFetch({ origin, userId, signal, onInvalid }: Scope, fetchImpl: typeof fetch = fetch): typeof fetch {
   return async (input, init) => {
     const request = input instanceof Request ? input : undefined
     const url = new URL(request?.url ?? String(input), origin)
@@ -28,9 +29,13 @@ export function workspaceFetch({ origin, userId, signal }: Scope, fetchImpl: typ
     const caller = init?.signal ?? request?.signal
     const combined = caller ? AbortSignal.any([signal, caller]) : signal
     combined.throwIfAborted()
-    return fetchImpl(request ?? url.href, {
+    const response = await fetchImpl(request ?? url.href, {
       ...init, headers, credentials: 'include', redirect: 'error', signal: combined,
     })
+    if (onInvalid && (response.status === 401 || await isIdentityChanged(response)) && !combined.aborted) {
+      onInvalid()
+    }
+    return response
   }
 }
 
