@@ -1,5 +1,6 @@
 import { MessageList, type MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
+import type { RequestContext } from '@mastra/core/request-context'
 import type { UIMessage } from 'ai'
 
 import {
@@ -24,12 +25,14 @@ export async function replaceLatestUserMessage({
   threadId,
   replaceFromMessageId,
   newMessage,
+  requestContext,
 }: {
   memory: ConversationMemory
   resourceId: string
   threadId: string
   replaceFromMessageId: string
   newMessage: UIMessage
+  requestContext?: RequestContext | undefined
 }): Promise<{ thread: StorageThreadType; savedMessage: MastraDBMessage }> {
   const thread = await memory.getThreadById({ threadId, resourceId })
   if (!thread || thread.resourceId !== resourceId) {
@@ -66,6 +69,7 @@ export async function replaceLatestUserMessage({
     resourceId,
     retainedMessages,
     deletedMessages,
+    requestContext,
   })
 
   const messageList = new MessageList({ threadId, resourceId })

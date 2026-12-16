@@ -8,7 +8,7 @@ import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import { KnowledgeDocService } from '../server/knowledge-doc-service'
 import type { KnowledgeDocWorkflow } from '../mastra/workflows/knowledge-doc'
 import { documentsFor, type RunRecord } from './documents'
-import { withExecutionFence, withRunFence, type Execution, type executionFor } from './execution'
+import { releaseOwnership, renewOwnership, withExecutionFence, withRunFence, type Execution, type executionFor } from './execution'
 import { memoryFor } from './memory'
 import type { BackendRuntime } from './runtime'
 import type { Owner } from './server'
@@ -151,14 +151,14 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     await deps.memory.updateThread({ id: threadId, metadata: { ...thread.metadata, knowledgeDocDraft: null } })
   }
 
-  async function syncResult(runId: string, threadId: string, result: RunResult) {
+  async function syncResult(runId: string, threadId: string, result: RunResult, generation: number) {
     if (result.status === 'success') {
       const document = await store.savedDocument(runId)
       if (!document) {
-        await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() })
+        await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, generation)
         return
       }
-      await store.updateRun(runId, { status: 'completed', suspendedStep: null, updatedAt: new Date() })
+      await store.updateRun(runId, { status: 'completed', suspendedStep: null, updatedAt: new Date() }, generation)
       await clearDraft(threadId)
       return
     }
@@ -167,14 +167,14 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
       const state = await stateFor(run)
       const suspendedStep = state ? createWorkflowStateReader(state).getSuspendedStep() : null
       if (!suspendedStep) {
-        await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() })
+        await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, generation)
         return
       }
-      await store.updateRun(runId, { status: 'suspended', suspendedStep: suspendedStep.stepId, updatedAt: new Date() })
+      await store.updateRun(runId, { status: 'suspended', suspendedStep: suspendedStep.stepId, updatedAt: new Date() }, generation)
       if (suspendedStep.stepId === 'generate-document') await clearDraft(threadId)
       return
     }
-    await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() })
+    await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, generation)
   }
 
   async function executeRun(runId: string, threadId: string, execution: Execution, launch: (run: WorkflowRun, requestContext: RequestContext) => Promise<RunResult>, requestContext: RequestContext) {
@@ -198,24 +198,22 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
       renewTimer = setInterval(() => {
         if (renewing || execution.signal.aborted) return
         renewing = true
-        void deps.workflows.renewRunOwnership({ ...claimedFence, leaseMs: 300000 }).then(result => {
-          if (!result.renewed) cancel()
-        }).catch(cancel).finally(() => { renewing = false })
+        void renewOwnership(deps.workflows, claimedFence, 300000).catch(cancel).finally(() => { renewing = false })
       }, 60000)
       renewTimer.unref()
       execution.signal.addEventListener('abort', cancel, { once: true })
       run = await deps.workflow.createRun({ runId, resourceId: owner.resourceId })
       if (execution.signal.aborted) cancel()
       const result = await withRunFence(claimedFence, () => launch(run!, requestContext))
-      await syncResult(runId, threadId, result)
+      await syncResult(runId, threadId, result, execution.generation)
     } catch {
       const document = await store.savedDocument(runId)
-      if (document) await store.updateRun(runId, { status: 'completed', suspendedStep: null, updatedAt: new Date() })
-      else await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() })
+      if (document) await store.updateRun(runId, { status: 'completed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
+      else await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
     } finally {
       if (renewTimer) clearInterval(renewTimer)
       execution.signal.removeEventListener('abort', cancel)
-      if (fence) await deps.workflows.releaseRunOwnership(fence)
+      if (fence) await releaseOwnership(deps.workflows, fence, 300000)
     }
   }
 
@@ -224,6 +222,8 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     const initialBinding = await deps.runtime.bindModel(owner, threadId)
     await deps.runtime.resolveModel(owner, initialBinding)
     const ready = deferred<{ runId: string }>()
+    let responded = false
+    let runId: string | undefined
     const work = deps.execution.withExecution(owner, threadId, async execution => {
       try {
         await scoped.ownedThread(owner, threadId)
@@ -231,10 +231,11 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
         const anchorMessageId = [...messages].filter(message => message.role === 'user').sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime()).at(-1)?.id ?? null
         const binding = await deps.runtime.bindModel(owner, threadId)
         await deps.runtime.resolveModel(owner, binding)
-        const runId = randomUUID()
-        await store.register({ runId, threadId, anchorMessageId, modelEntryId: binding.modelEntryId, connectionId: binding.connectionId })
+        runId = randomUUID()
+        await store.register({ runId, threadId, anchorMessageId, modelEntryId: binding.modelEntryId, connectionId: binding.connectionId }, execution.generation)
         const requestContext = deps.runtime.requestContext({ owner, binding, threadId, generation: execution.generation })
         ready.resolve({ runId })
+        responded = true
         await executeRun(runId, threadId, execution, async run => run.start({
           inputData: { resourceId: owner.resourceId, threadId, anchorMessageId },
           requestContext,
@@ -245,7 +246,10 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
         throw error
       }
     })
-    void work.catch(error => ready.reject(error))
+    void work.catch(error => {
+      if (!responded) ready.reject(error)
+      else console.error('Knowledge workflow background failure', { runId, error: error instanceof Error ? error.name : 'UnknownError' })
+    })
     return ready.promise
   }
 
@@ -253,6 +257,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     const resume = parseResume(payload)
     const initial = await registration(runId)
     const ready = deferred<{ runId: string }>()
+    let responded = false
     const work = deps.execution.withExecution(owner, initial.threadId, async execution => {
       try {
         const run = await registration(runId)
@@ -263,18 +268,19 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
         if (!suspendedStep) throw new KnowledgeWorkflowError(409, 'Run is not suspended')
         if (suspendedStep.stepId !== stepIdForKey(resume.key)) throw new KnowledgeWorkflowError(409, 'Resume step is stale')
         if (!run.modelEntryId || !run.connectionId) {
-          await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() })
+          await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
           throw new KnowledgeWorkflowError(409, 'Model reference is no longer valid')
         }
         try {
           await deps.runtime.resolveModel(owner, { modelEntryId: run.modelEntryId, connectionId: run.connectionId })
         } catch {
-          await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() })
+          await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
           throw new KnowledgeWorkflowError(409, 'Model reference is no longer valid')
         }
-        await store.updateRun(runId, { status: 'running', suspendedStep: null, updatedAt: new Date() })
+        await store.updateRun(runId, { status: 'running', suspendedStep: null, updatedAt: new Date() }, execution.generation)
         const requestContext = deps.runtime.requestContext({ owner, binding: { modelEntryId: run.modelEntryId, connectionId: run.connectionId, contextUsageLimit: null }, threadId: run.threadId, generation: execution.generation })
         ready.resolve({ runId })
+        responded = true
         await executeRun(runId, run.threadId, execution, async workflowRun => workflowRun.resume({
           step: suspendedStep.stepId,
           resumeData: { [resume.key]: resume.content },
@@ -286,18 +292,23 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
         throw error
       }
     })
-    void work.catch(error => ready.reject(error))
+    void work.catch(error => {
+      if (!responded) ready.reject(error)
+      else console.error('Knowledge workflow background failure', { runId, error: error instanceof Error ? error.name : 'UnknownError' })
+    })
     return ready.promise
   }
 
-  async function saveDraft(runId: string, payload: unknown): Promise<{ ok: true }> {
-    const draft = parseResume(payload)
+  async function saveDraft(runId: string, content: string): Promise<{ ok: true }> {
+    if (!contentSchema.safeParse(content).success) throw new KnowledgeWorkflowError(400, 'Invalid draft content')
     const run = await registration(runId)
     return deps.execution.withExecution(owner, run.threadId, async execution => {
       const current = await registration(runId)
       const state = await stateFor(current)
-      if (!state || state.status !== 'suspended' || createWorkflowStateReader(state).getSuspendedStep()?.stepId !== stepIdForKey(draft.key)) throw new KnowledgeWorkflowError(409, 'Draft step is stale')
-      await withExecutionFence(execution, () => legacy.saveDraft(owner.resourceId, runId, draft.content))
+      if (!state || state.status !== 'suspended') throw new KnowledgeWorkflowError(409, 'Draft step is stale')
+      const suspendedStep = createWorkflowStateReader(state).getSuspendedStep()
+      if (!suspendedStep || !['generate-outline', 'generate-document'].includes(suspendedStep.stepId)) throw new KnowledgeWorkflowError(409, 'Draft step is stale')
+      await withExecutionFence(execution, () => legacy.saveDraft(owner.resourceId, runId, content))
       return { ok: true as const }
     })
   }
@@ -323,27 +334,27 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
   async function reconcile(runId: string): Promise<void> {
     const run = await registration(runId)
     if (['completed', 'failed', 'cancelled'].includes(run.status)) return
-    await deps.execution.withExecution(owner, run.threadId, async () => {
+    await deps.execution.withExecution(owner, run.threadId, async execution => {
       const current = await registration(runId)
       if (['completed', 'failed', 'cancelled'].includes(current.status)) return
       const document = await store.savedDocument(runId)
       if (document || current.savedAt) {
-        await store.updateRun(runId, { status: 'completed', suspendedStep: null, updatedAt: new Date() })
+        await store.updateRun(runId, { status: 'completed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
         return
       }
       if (!current.modelEntryId || !current.connectionId) {
-        await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() })
+        await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
         return
       }
       const state = await stateFor(current)
       if (state?.status === 'suspended') {
         const suspendedStep = createWorkflowStateReader(state).getSuspendedStep()
         if (suspendedStep) {
-          await store.updateRun(runId, { status: 'suspended', suspendedStep: suspendedStep.stepId, updatedAt: new Date() })
+          await store.updateRun(runId, { status: 'suspended', suspendedStep: suspendedStep.stepId, updatedAt: new Date() }, execution.generation)
           return
         }
       }
-      await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() })
+      await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
     })
   }
 

@@ -96,7 +96,7 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     BACKEND_REGISTRATION_OPEN: 'true',
     BACKEND_DEEPSEEK_BASE_URL: providers.url.replace(/\/v1$/, ''),
   }
-  const first = spawnBackend({ ...env, BACKEND_BASE_URL: firstUrl, BACKEND_ORIGINS: firstUrl })
+  let first = spawnBackend({ ...env, BACKEND_BASE_URL: firstUrl, BACKEND_ORIGINS: firstUrl })
   const second = spawnBackend({ ...env, BACKEND_BASE_URL: secondUrl, BACKEND_ORIGINS: secondUrl })
   const suffix = randomUUID()
   let clientA: Awaited<ReturnType<typeof registerClient>> | undefined
@@ -143,7 +143,7 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
       memory: { thread: threadId },
     })
     const getRun = async (runId: string) => {
-      const response = await request(clientA!, firstUrl, 'GET', `/knowledge-workflow/runs/${runId}`)
+      const response = await request(clientA!, firstUrl, 'GET', `/knowledge-docs/runs/${runId}`)
       await assertStatus(response, 200)
       return (await response.json()).run
     }
@@ -156,6 +156,7 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     const a1 = await createConversation(clientA, firstUrl)
     const a2 = await createConversation(clientA, firstUrl)
     const a3 = await createConversation(clientA, firstUrl)
+    const a4 = await createConversation(clientA, firstUrl)
     const b1 = await createConversation(clientB, secondUrl)
 
     const gate = deferred()
@@ -178,13 +179,13 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     assert.equal(streamText(await searchStream.text()).includes('reply:joint-model-a'), true)
     assert.equal(providers.calls.filter(call => call.path === '/v1/tools/search').length > searchCallsBefore, true)
 
-    const startResponse = await request(clientA, firstUrl, 'POST', `/knowledge-workflow/${a1.id}/start`, {})
+    const startResponse = await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId: a1.id })
     await assertStatus(startResponse, 201)
     const runId = (await startResponse.json()).runId
     await waitFor(async () => (await getRun(runId)).status === 'suspended', 'workflow outline')
-    await assertStatus(await request(clientA, firstUrl, 'POST', `/knowledge-workflow/runs/${runId}/resume`, { outline: '联合验收大纲' }), 202)
+    await assertStatus(await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { outline: '联合验收大纲' }), 202)
     await waitFor(async () => (await getRun(runId)).stage === 'document', 'workflow document')
-    await assertStatus(await request(clientA, secondUrl, 'POST', `/knowledge-workflow/runs/${runId}/resume`, { document: '# 联合验收文档\n\n正文' }), 202)
+    await assertStatus(await request(clientA, secondUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { document: '# 联合验收文档\n\n正文' }), 202)
     await waitFor(async () => (await getRun(runId)).status === 'success', 'workflow saved')
     const savedRun = await getRun(runId)
     const documents = await (await request(clientA, firstUrl, 'GET', '/knowledge-docs')).json()
@@ -198,8 +199,8 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
       await request(clientB, secondUrl, 'GET', `/conversations/${a1.id}`),
       await request(clientB, secondUrl, 'GET', `/conversations/${a1.id}/messages`),
       await chat(clientB, secondUrl, a1.id, 'cross-owner'),
-      await request(clientB, secondUrl, 'GET', `/knowledge-workflow/runs/${runId}`),
-      await request(clientB, secondUrl, 'GET', `/knowledge-workflow/runs?threadId=${a1.id}`),
+      await request(clientB, secondUrl, 'GET', `/knowledge-docs/runs/${runId}`),
+      await request(clientB, secondUrl, 'GET', `/knowledge-docs/runs?threadId=${a1.id}`),
       await request(clientB, secondUrl, 'POST', `/knowledge-docs/${documents.documents[0].id}/visit`, {}),
     ]
     const crossOwnerSuccesses = crossOwnerResponses.filter(response => response.status >= 200 && response.status < 300).length
@@ -213,7 +214,7 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     const recovered = await chat(clientA, firstUrl, a2.id, 'recovered')
     await assertStatus(recovered, 200)
     assert.equal(streamText(await recovered.text()).includes('reply:joint-model-a'), true)
-    const emptyRun = await request(clientA, firstUrl, 'POST', `/knowledge-workflow/${a3.id}/start`, {})
+    const emptyRun = await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId: a3.id })
     await assertStatus(emptyRun, 201)
     const emptyRunId = (await emptyRun.json()).runId
     await waitFor(async () => (await getRun(emptyRunId)).status === 'failed', 'observability log signal')
@@ -252,6 +253,23 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     assert.equal(secretMarkerDetected, false)
     assert.deepEqual(signals.sort(), ['logs', 'metrics', 'traces'])
 
+    const crashGate = deferred()
+    releaseGate = crashGate.resolve
+    providers.setChatGate(crashGate.promise)
+    const crashStart = await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId: a4.id })
+    await assertStatus(crashStart, 201)
+    const crashRunId = (await crashStart.json()).runId
+    await waitFor(() => providers.calls.some(call => JSON.stringify(call.body).includes('生成知识文档的内容大纲')), 'workflow provider call before crash')
+    first.child.kill('SIGKILL')
+    await once(first.child, 'exit')
+    releaseGate()
+    providers.setChatGate()
+    first = spawnBackend({ ...env, BACKEND_BASE_URL: firstUrl, BACKEND_ORIGINS: firstUrl })
+    await readyBackend(first, firstUrl)
+    await pools.appPool.query('UPDATE mastra.mastra_workflow_run_owners SET "leaseExpiresAt" = 0 WHERE "runId" = $1', [a4.id])
+    await waitFor(async () => (await getRun(crashRunId)).status === 'failed', 'post-crash reconciliation retry')
+    await assertStatus(await request(clientA, firstUrl, 'DELETE', `/conversations/${a4.id}`), 204)
+
     const shutdownGate = deferred()
     releaseGate = shutdownGate.resolve
     providers.setChatGate(shutdownGate.promise)
@@ -266,7 +284,7 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
 
     await stopBackend(second)
     const owners = await pools.appPool.query('SELECT count(*)::int AS count FROM mastra.mastra_workflow_run_owners WHERE "leaseExpiresAt" > floor(extract(epoch FROM now()) * 1000)::bigint AND "runId" = ANY($1::text[])', [[runId, emptyRunId]])
-    const fences = await pools.appPool.query('SELECT count(*)::int AS count FROM mastra.mastra_memory_run_fences WHERE "retiredAt" IS NULL AND "runId" = ANY($1::text[])', [[a1.id, a2.id, a3.id, b1.id]])
+    const fences = await pools.appPool.query('SELECT count(*)::int AS count FROM mastra.mastra_memory_run_fences WHERE "retiredAt" IS NULL AND "runId" = ANY($1::text[])', [[a1.id, a2.id, a3.id, a4.id, b1.id]])
     const advisory = await pools.appPool.query("SELECT count(*)::int AS count FROM pg_locks WHERE locktype = 'advisory' AND database = (SELECT oid FROM pg_database WHERE datname = 'feynman_app')")
     assert.deepEqual([owners.rows[0].count, fences.rows[0].count, advisory.rows[0].count], [0, 0, 0])
   } finally {

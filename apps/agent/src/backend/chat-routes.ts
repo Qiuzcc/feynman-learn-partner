@@ -196,6 +196,7 @@ export function chatFor(deps: ChatDeps) {
             threadId: thread.id,
             replaceFromMessageId: body.replaceFromMessageId!,
             newMessage: newMessage as unknown as UIMessage,
+            requestContext,
           }))
         }
 

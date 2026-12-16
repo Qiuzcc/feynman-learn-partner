@@ -15,8 +15,11 @@ type Env = { Variables: { owner: import('./server').Owner } }
 export function mountSettings(app: Hono, requireOwner: (headers: Headers) => Promise<import('./server').Owner>, deps: SettingsDeps) {
   const routes = new Hono<Env>()
   routes.use('*', async (c, next) => {
-    try { c.set('owner', await requireOwner(c.req.header('origin') ? c.req.raw.headers : c.req.raw.headers)); await next() }
-    catch (error) { return error instanceof SettingsError ? c.json({ error: error.message }, error.status as 400) : c.json({ error: 'identity_unavailable' }, 503) }
+    try { c.set('owner', await requireOwner(c.req.raw.headers)); await next() }
+    catch (error) {
+      if (error && typeof error === 'object' && 'status' in error && [401, 503].includes(Number(error.status))) return c.body(null, Number(error.status) as 401 | 503)
+      return c.json({ error: 'identity_unavailable' }, 503)
+    }
   })
   const version = (c: { req: { header(name: string): string | undefined } }) => {
     const match = /^"(\d+)"$/.exec(c.req.header('if-match') ?? '')

@@ -85,12 +85,12 @@ test('暂停后重启只允许本人恢复一次', async () => {
     return { ...conversation, anchorMessageId: messageId }
   }
   const start = async (threadId: string) => {
-    const response = await request(clientA, firstUrl, 'POST', `/knowledge-workflow/${threadId}/start`, {})
+    const response = await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId })
     await assertStatus(response, 201)
     return (await response.json()).runId as string
   }
   const getRun = async (runId: string, client = clientA, baseURL = firstUrl) => {
-    const response = await request(client, baseURL, 'GET', `/knowledge-workflow/runs/${runId}`)
+    const response = await request(client, baseURL, 'GET', `/knowledge-docs/runs/${runId}`)
     await assertStatus(response, 200)
     return (await response.json()).run
   }
@@ -113,9 +113,10 @@ test('暂停后重启只允许本人恢复一次', async () => {
     const a2 = await createConversation()
     const a3 = await createConversation()
     const a4 = await createConversation(false)
+    const a5 = await createConversation()
 
-    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-workflow/${a1.id}/start`, { resourceId: clientA.email })).status, 400)
-    assert.equal((await request(clientB, secondUrl, 'GET', `/knowledge-workflow/runs/${randomUUID()}`)).status, 404)
+    assert.equal((await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId: a1.id, resourceId: clientA.email })).status, 400)
+    assert.equal((await request(clientB, secondUrl, 'GET', `/knowledge-docs/runs/${randomUUID()}`)).status, 404)
 
     const startGate = deferred()
     releaseGate = startGate.resolve
@@ -136,22 +137,22 @@ test('暂停后重启只允许本人恢复一次', async () => {
     assert.equal(suspended.outline.includes('workflow-model-a'), true)
     assert.equal(JSON.stringify(suspended).includes('workflow-key-a'), false)
 
-    const draft = await request(clientA, firstUrl, 'POST', `/knowledge-workflow/runs/${runId}/draft`, { outline: '用户审定大纲' })
-    await assertStatus(draft, 200)
+    const draft = await request(clientA, firstUrl, 'PATCH', `/knowledge-docs/runs/${runId}/draft`, { content: '用户审定大纲' })
+    await assertStatus(draft, 204)
     assert.equal((await getRun(runId)).draft, '用户审定大纲')
-    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-workflow/runs/${runId}/resume`, { outline: 'a', document: 'b' })).status, 400)
+    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { outline: 'a', document: 'b' })).status, 400)
 
     const resumeGate = deferred()
     releaseGate = resumeGate.resolve
     providers.setChatGate(resumeGate.promise)
-    const resumed = await request(clientA, firstUrl, 'POST', `/knowledge-workflow/runs/${runId}/resume`, { outline: '用户审定大纲' })
+    const resumed = await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { outline: '用户审定大纲' })
     await assertStatus(resumed, 202)
-    const conflict = await request(clientA, secondUrl, 'POST', `/knowledge-workflow/runs/${runId}/resume`, { outline: '用户审定大纲' })
+    const conflict = await request(clientA, secondUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { outline: '用户审定大纲' })
     assert.equal(conflict.status, 409)
     releaseGate()
     providers.setChatGate()
     await waitRun(runId, run => run.status === 'suspended' && run.stage === 'document')
-    const documentResume = await request(clientA, firstUrl, 'POST', `/knowledge-workflow/runs/${runId}/resume`, { document: '用户审定正文' })
+    const documentResume = await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { document: '用户审定正文' })
     await assertStatus(documentResume, 202)
     await waitRun(runId, run => run.status === 'success' && run.stage === 'saved')
     const saved = await getRun(runId)
@@ -171,7 +172,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     const documentDetail = await (await request(clientA, firstUrl, 'POST', `/knowledge-docs/${documents.documents[0].id}/visit`, {})).json()
     assert.equal(documentDetail.document.content.includes('用户审定正文'), true)
     await assertStatus(await request(clientA, firstUrl, 'DELETE', `/knowledge-docs/${documents.documents[0].id}`), 204)
-    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-workflow/runs/${runId}/resume`, { outline: '用户审定大纲' })).status, 409)
+    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { outline: '用户审定大纲' })).status, 409)
     assert.equal((await (await request(clientA, firstUrl, 'GET', '/knowledge-docs')).json()).documents.length, 0)
 
     const lostRunId = await start(a2.id)
@@ -180,21 +181,39 @@ test('暂停后重启只允许本人恢复一次', async () => {
     await first.close()
     first = await startBackend({ ...options, baseURL: firstUrl, origins: [firstUrl] })
     assert.equal((await getRun(lostRunId)).status, 'failed')
-    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-workflow/runs/${lostRunId}/resume`, { outline: '旧步骤' })).status, 409)
+    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${lostRunId}/resume`, { outline: '旧步骤' })).status, 409)
 
     const emptyRunId = await start(a4.id)
     await waitRun(emptyRunId, run => run.status === 'failed')
 
     const invalidRunId = await start(a3.id)
     await waitRun(invalidRunId, run => run.status === 'suspended')
+    const activeGate = deferred()
+    releaseGate = activeGate.resolve
+    providers.setChatGate(activeGate.promise)
+    const activeRunId = await start(a5.id)
+    await waitFor(() => providers.calls.some(call => JSON.stringify(call.body).includes('生成知识文档的内容大纲')), 'active workflow model call')
     const modelB = await createModel('workflow-model-b', 'workflow-key-b')
     await setDefault(modelB.id)
     await mutateSettings(clientA, firstUrl, 'DELETE', `/settings/models/${modelA.id}`)
+    releaseGate()
+    providers.setChatGate()
+    let activeSnapshot: any
+    try {
+      await waitFor(async () => {
+        activeSnapshot = await first.workflows.getWorkflowRunById({ runId: activeRunId, workflowName: 'knowledge-doc' })
+        return activeSnapshot?.snapshot?.status === 'suspended'
+      }, 'active workflow suspension')
+    } catch (error) {
+      assert.fail(`Active workflow did not suspend: ${activeSnapshot?.snapshot?.status ?? 'missing'}; ${error instanceof Error ? error.message : String(error)}`)
+    }
     assert.equal((await getRun(invalidRunId)).status, 'failed')
-    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-workflow/runs/${invalidRunId}/resume`, { outline: '不可恢复' })).status, 409)
+    assert.equal((await getRun(activeRunId)).status, 'failed')
+    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${invalidRunId}/resume`, { outline: '不可恢复' })).status, 409)
     await assertStatus(await request(clientA, firstUrl, 'DELETE', `/conversations/${a3.id}`), 204)
+    await assertStatus(await request(clientA, firstUrl, 'DELETE', `/conversations/${a5.id}`), 204)
 
-    const list = await (await request(clientA, firstUrl, 'GET', `/knowledge-workflow/runs?threadId=${a1.id}`)).json()
+    const list = await (await request(clientA, firstUrl, 'GET', `/knowledge-docs/runs?threadId=${a1.id}`)).json()
     assert.equal(list.runs.some((run: { runId: string }) => run.runId === runId), true)
     assert.equal(providers.fallbackCalls, 0)
   } finally {

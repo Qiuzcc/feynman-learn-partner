@@ -9,6 +9,7 @@ import { createKnowledgeDocWorkflow, KNOWLEDGE_DOC_WORKFLOW_ID } from '../mastra
 import type { RuntimeModelResolver } from '../mastra/model-registry'
 import { createPostgresStorage, initStudioStorage } from '../pg-validation/storage'
 import { createBackendObservability } from '../pg-validation/service'
+import { capacityConfig, startCapacityCleanup } from '../pg-validation/capacity'
 import { executionFor } from './execution'
 import { runtimeFor, type BackendRuntime } from './runtime'
 import { documentsFor } from './documents'
@@ -27,7 +28,8 @@ export async function createBackendStorage(
   options?: BackendStorageOptions,
 ) {
   const store = createPostgresStorage(pools)
-  const lifecycle = await initStudioStorage(store)
+  const capacity = capacityConfig()
+  const lifecycle = await initStudioStorage(store, undefined, () => startCapacityCleanup({ schema: 'mastra', pool: pools.observabilityPool }, capacity))
   const observability = createBackendObservability(lifecycle)
   const workflows = await store.getStore('workflows')
   const memoryStore = await store.getStore('memory')
@@ -61,7 +63,7 @@ export async function createBackendStorage(
       if (!runtime || !context?.requestContext) throw new Error('Workflow request runtime is missing')
       const request = await runtime.assertRequest(context.requestContext)
       if (request.threadId !== input.threadId) throw new Error('Workflow thread mismatch')
-      return documentsFor(request.owner, pools.db).save(input.runId, input.title, input.content)
+      return documentsFor(request.owner, pools.db).save(input.runId, input.title, input.content, request.generation)
     },
   }) : undefined
   const mastra = new Mastra({ storage: store, observability, logger: false, server: { apiRoutes }, ...(personalAssistant ? { agents: { personalAssistant } } : {}), ...(knowledgeDocWorkflow ? { workflows: { [KNOWLEDGE_DOC_WORKFLOW_ID]: knowledgeDocWorkflow } } : {}) })

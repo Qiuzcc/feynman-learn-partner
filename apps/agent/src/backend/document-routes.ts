@@ -9,7 +9,10 @@ export function mountDocuments(app: Hono, requireOwner: (headers: Headers) => Pr
   const routes = new Hono<Env>()
   routes.use('*', async (c, next) => {
     try { c.set('owner', await requireOwner(c.req.raw.headers)); await next() }
-    catch (error) { return error instanceof DocumentError ? c.json({ error: error.message }, error.status as 400) : c.json({ error: 'identity_unavailable' }, 503) }
+    catch (error) {
+      if (error && typeof error === 'object' && 'status' in error && [401, 503].includes(Number(error.status))) return c.body(null, Number(error.status) as 401 | 503)
+      return c.json({ error: 'identity_unavailable' }, 503)
+    }
   })
   const handler = (operation: (c: Context<Env>, store: ReturnType<typeof documentsFor>) => Promise<Response>) => async (c: Context<Env>) => {
     try { return await operation(c, documentsFor(c.get('owner'), db)) }

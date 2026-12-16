@@ -9,6 +9,8 @@ import { KnowledgeWorkflowError, workflowFor, type BackendWorkflow } from './wor
 
 type Env = { Variables: { owner: Owner } }
 type WorkflowRouteDeps = Parameters<typeof workflowFor>[1]
+const createSchema = z.object({ threadId: z.string().trim().min(1).max(128) }).strict()
+const draftSchema = z.object({ content: z.string() }).strict()
 
 function threadId(value: string | undefined): string {
   if (!value || value.length > 128) throw new KnowledgeWorkflowError(400, 'Invalid threadId')
@@ -21,15 +23,6 @@ function rejectClientIdentity(c: Context<Env>) {
 
 async function parseJson(c: Context<Env>): Promise<unknown> {
   try { return await c.req.json() } catch { throw new KnowledgeWorkflowError(400, 'Invalid JSON body') }
-}
-
-async function parseEmptyJson(c: Context<Env>): Promise<void> {
-  const raw = await c.req.text()
-  let body: unknown = {}
-  if (raw) {
-    try { body = JSON.parse(raw) } catch { throw new KnowledgeWorkflowError(400, 'Invalid JSON body') }
-  }
-  if (!z.object({}).strict().safeParse(body).success) throw new KnowledgeWorkflowError(400, 'Invalid request')
 }
 
 function errorResponse(error: unknown): Response {
@@ -51,10 +44,11 @@ export function mountWorkflow(app: Hono, requireOwner: (headers: Headers) => Pro
   const handler = (operation: (c: Context<Env>, workflow: BackendWorkflow) => Promise<Response>) => async (c: Context<Env>) => {
     try { return await operation(c, workflowFor(c.get('owner'), deps)) } catch (error) { return errorResponse(error) }
   }
-  routes.post('/:threadId/start', handler(async (c, workflow) => {
+  routes.post('/runs', handler(async (c, workflow) => {
     rejectClientIdentity(c)
-    await parseEmptyJson(c)
-    return c.json(await workflow.start(threadId(c.req.param('threadId'))), 201)
+    const body = createSchema.safeParse(await parseJson(c))
+    if (!body.success) throw new KnowledgeWorkflowError(400, 'Invalid request')
+    return c.json(await workflow.start(body.data.threadId), 201)
   }))
   routes.get('/runs', handler(async (c, workflow) => {
     rejectClientIdentity(c)
@@ -68,9 +62,12 @@ export function mountWorkflow(app: Hono, requireOwner: (headers: Headers) => Pro
     rejectClientIdentity(c)
     return c.json(await workflow.resume(c.req.param('runId')!, await parseJson(c)), 202)
   }))
-  routes.post('/runs/:runId/draft', handler(async (c, workflow) => {
+  routes.patch('/runs/:runId/draft', handler(async (c, workflow) => {
     rejectClientIdentity(c)
-    return c.json(await workflow.saveDraft(c.req.param('runId')!, await parseJson(c)))
+    const body = draftSchema.safeParse(await parseJson(c))
+    if (!body.success) throw new KnowledgeWorkflowError(400, 'Invalid request')
+    await workflow.saveDraft(c.req.param('runId')!, body.data.content)
+    return c.body(null, 204)
   }))
-  app.route('/knowledge-workflow', routes)
+  app.route('/knowledge-docs', routes)
 }

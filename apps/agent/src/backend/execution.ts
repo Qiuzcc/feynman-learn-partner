@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { setRunFenceContext, type RunFence, type RunFenceScope, type WorkflowsStorage, type MemoryStorage } from '@mastra/core/storage'
 import { threadExecutions } from '../db/schema'
 import type { BackendPools } from './storage'
@@ -26,10 +26,47 @@ export function withRunFence<T>(fence: RunFence, work: () => T): T {
   return fenceContext.run({ fenceFor: (_store, runId) => runId === fence.runId ? fence : undefined }, work)
 }
 
+function ownershipTimeoutMs(leaseMs: number) {
+  return Math.max(1, Math.min(5000, Math.floor(leaseMs / 2)))
+}
+
+async function withOwnershipTimeout<T>(operation: Promise<T>, leaseMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new ExecutionError(409, 'Execution ownership operation timed out')), ownershipTimeoutMs(leaseMs))
+      }),
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+export async function renewOwnership(workflows: Workflows, fence: RunFence, leaseMs: number): Promise<void> {
+  const result = await withOwnershipTimeout(workflows.renewRunOwnership({ ...fence, leaseMs }), leaseMs)
+  if (!result.renewed) throw new ExecutionError(409, 'Execution ownership lost')
+}
+
+export async function releaseOwnership(workflows: Workflows, fence: RunFence, leaseMs: number): Promise<void> {
+  let lastError: unknown
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await withOwnershipTimeout(workflows.releaseRunOwnership(fence), leaseMs)
+      return
+    } catch (error) {
+      lastError = error
+      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 10 * (attempt + 1)))
+    }
+  }
+  throw lastError
+}
+
 export function executionFor(pools: BackendPools, workflows: Workflows, memory: Memory, options: ExecutionOptions = {}) {
   const leaseMs = options.leaseMs ?? 300000
   const renewIntervalMs = options.renewIntervalMs ?? 60000
-  const active = new Map<AbortController, Promise<void>>()
+  const active = new Map<AbortController, { done: Promise<void>; error?: unknown }>()
   let closing = false
   return {
     async withExecution<T>(owner: { userId: string }, threadId: string, work: (execution: Execution) => Promise<T>): Promise<T> {
@@ -44,32 +81,41 @@ export function executionFor(pools: BackendPools, workflows: Workflows, memory: 
       const execution: Execution = { threadId, generation: claim.record.generation, signal: controller.signal, fence }
       let settle!: () => void
       const settled = new Promise<void>(resolve => { settle = resolve })
-      active.set(controller, settled)
+      const state: { done: Promise<void>; error?: unknown } = { done: settled }
+      active.set(controller, state)
       if (closing) controller.abort(new ExecutionError(503, 'Backend is shutting down'))
       let renewing = false
       const renewTimer = setInterval(() => {
         if (renewing || controller.signal.aborted) return
         renewing = true
-        void workflows.renewRunOwnership({ ...fence, leaseMs }).then(result => {
-          if (!result.renewed) controller.abort(new ExecutionError(409, 'Execution ownership lost'))
-        }).catch(() => {
+        void renewOwnership(workflows, fence, leaseMs).catch(() => {
           controller.abort(new ExecutionError(409, 'Execution ownership lost'))
         }).finally(() => { renewing = false })
       }, renewIntervalMs)
       renewTimer.unref()
       try {
-        await memory.raiseRunFence(fence)
-        await pools.db.insert(threadExecutions).values({ threadId, userId: owner.userId, generation: BigInt(claim.record.generation) }).onConflictDoUpdate({ target: threadExecutions.threadId, set: { generation: BigInt(claim.record.generation), userId: owner.userId, updatedAt: new Date() } })
+        if (!await memory.raiseRunFence(fence)) throw new ExecutionError(409, 'Execution superseded')
+        const generation = BigInt(claim.record.generation)
+        const stored = await pools.db.insert(threadExecutions).values({ threadId, userId: owner.userId, generation }).onConflictDoUpdate({
+          target: threadExecutions.threadId,
+          set: { generation, userId: owner.userId, updatedAt: new Date() },
+          setWhere: sql`${threadExecutions.generation} <= ${generation}`,
+        }).returning({ generation: threadExecutions.generation })
+        if (stored[0]?.generation !== generation) throw new ExecutionError(409, 'Execution superseded')
         return await fenceContext.run({ fenceFor: (_store, runId) => !runId || runId === threadId ? fence : undefined, onConflict: () => controller.abort() }, () => work(execution))
       } finally {
         clearInterval(renewTimer)
-        try { await memory.retireRunFence(fence) }
-        finally {
-          try { await workflows.releaseRunOwnership(fence) }
-          finally {
-            active.delete(controller)
-            settle()
+        const cleanupErrors: unknown[] = []
+        try { await memory.retireRunFence(fence) } catch (error) { cleanupErrors.push(error) }
+        try { await releaseOwnership(workflows, fence, leaseMs) } catch (error) { cleanupErrors.push(error) }
+        try {
+          if (cleanupErrors.length) {
+            state.error = cleanupErrors.length === 1 ? cleanupErrors[0] : new AggregateError(cleanupErrors, 'Execution cleanup failed')
+            throw state.error
           }
+        } finally {
+          active.delete(controller)
+          settle()
         }
       }
     },
@@ -82,11 +128,14 @@ export function executionFor(pools: BackendPools, workflows: Workflows, memory: 
     },
     async shutdown() {
       closing = true
+      const errors: unknown[] = []
       while (active.size > 0) {
         const pending = [...active.values()]
         for (const controller of active.keys()) controller.abort(new ExecutionError(503, 'Backend is shutting down'))
-        await Promise.allSettled(pending)
+        await Promise.all(pending.map(state => state.done))
+        for (const state of pending) if (state.error) errors.push(state.error)
       }
+      if (errors.length) throw new AggregateError(errors, 'Execution shutdown failed')
     },
   }
 }

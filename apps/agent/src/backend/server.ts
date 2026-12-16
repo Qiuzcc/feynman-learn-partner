@@ -86,9 +86,40 @@ export async function startBackend(options: BackendOptions) {
   const workflowDeps = { db: options.pools.db, memory: backend.memory, execution: backend.execution, runtime: backend.runtime, workflow: backend.workflow, workflows: backend.workflows }
   mountWorkflow(app, requireOwner, workflowDeps)
   const pendingRuns = await options.pools.db.select({ id: knowledgeRuns.id, userId: knowledgeRuns.userId }).from(knowledgeRuns).where(notInArray(knowledgeRuns.status, ['completed', 'failed', 'cancelled']))
+  const reconciliationRetries = new Map<string, string>()
   for (const run of pendingRuns) {
     try { await workflowFor({ userId: run.userId, resourceId: run.userId }, workflowDeps).reconcile(run.id) }
-    catch (error) { if (!(error instanceof Error && 'status' in error && error.status === 409)) throw error }
+    catch (error) {
+      if (!(error instanceof Error && 'status' in error && error.status === 409)) throw error
+      reconciliationRetries.set(run.id, run.userId)
+    }
+  }
+  let closing = false
+  let reconciliationTimer: ReturnType<typeof setInterval> | undefined
+  let reconciliationPending: Promise<void> | undefined
+  const retryReconciliation = async () => {
+    if (closing || reconciliationPending) return
+    reconciliationPending = (async () => {
+      for (const [runId, userId] of reconciliationRetries) {
+        if (closing) return
+        try {
+          await workflowFor({ userId, resourceId: userId }, workflowDeps).reconcile(runId)
+          reconciliationRetries.delete(runId)
+        } catch (error) {
+          if (!(error instanceof Error && 'status' in error && error.status === 409)) {
+            console.error('Knowledge workflow reconciliation failed', { runId, error: error instanceof Error ? error.name : 'UnknownError' })
+          }
+        }
+      }
+      if (!reconciliationRetries.size && reconciliationTimer) {
+        clearInterval(reconciliationTimer)
+        reconciliationTimer = undefined
+      }
+    })().finally(() => { reconciliationPending = undefined })
+  }
+  if (reconciliationRetries.size) {
+    reconciliationTimer = setInterval(() => { void retryReconciliation() }, 1000)
+    reconciliationTimer.unref()
   }
   const routes = new Hono()
   await new MastraServer({ app: routes, mastra: backend.mastra }).init()
@@ -96,8 +127,11 @@ export async function startBackend(options: BackendOptions) {
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: Number(new URL(options.baseURL).port) })
   await once(server, 'listening')
   return { url: options.baseURL, mastra: backend.mastra, memory: backend.memory, execution: backend.execution, store: backend.store, workflows: backend.workflows, workflow: backend.workflow, runtime: backend.runtime, close: async () => {
-    await backend.execution.shutdown()
-    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
-    await backend.close()
+    closing = true
+    if (reconciliationTimer) clearInterval(reconciliationTimer)
+    try { await backend.execution.shutdown() } finally {
+      await reconciliationPending
+      try { await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())) } finally { await backend.close() }
+    }
   } }
 }

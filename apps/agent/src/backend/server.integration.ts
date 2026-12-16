@@ -31,6 +31,10 @@ test('两端真实登录且只能访问白名单', async () => {
     const revoked = await fetch(`${url}/auth/sign-out`, { method: 'POST', headers: { cookie: clients[1]!.cookie, origin: url } })
     const afterRevoke = (await fetch(`${url}/identity`, { headers: { cookie: clients[1]!.cookie } })).status
     assert.deepEqual([...statuses, anonymous, unknown, studio, preflight.status, afterRevoke, revoked.status], [200, 200, 401, 404, 404, 204, 401, 200])
+    assert.deepEqual([
+      (await fetch(`${url}/settings`)).status,
+      (await fetch(`${url}/knowledge-docs`)).status,
+    ], [401, 401])
     assert.equal(preflight.headers.get('access-control-allow-origin'), url)
     const badOrigin = await fetch(`${url}/identity`, { headers: { cookie: clients[0]!.cookie, origin: 'https://untrusted.invalid' } })
     assert.equal(badOrigin.status, 403)
@@ -39,6 +43,30 @@ test('两端真实登录且只能访问白名单', async () => {
   } finally {
     await server.close()
     await pools.db.delete(user).where(inArray(user.email, clients.map(client => client.email)))
+    await pools.close()
+  }
+})
+
+test('独立后端启动观测容量清理', async t => {
+  const pools = await prepareBackendDatabase()
+  const previous = {
+    OBSERVABILITY_MAX_SIZE_GB: process.env.OBSERVABILITY_MAX_SIZE_GB,
+    OBSERVABILITY_CLEANUP_INTERVAL_MS: process.env.OBSERVABILITY_CLEANUP_INTERVAL_MS,
+  }
+  process.env.OBSERVABILITY_MAX_SIZE_GB = '0.000001'
+  process.env.OBSERVABILITY_CLEANUP_INTERVAL_MS = '20'
+  const warn = t.mock.method(console, 'warn', () => {})
+  const url = 'http://127.0.0.1:4198'
+  let server: Awaited<ReturnType<typeof startBackend>> | undefined
+  try {
+    server = await startBackend({ pools, baseURL: url, origins: [url], secret: 'backend-test-secret-at-least-32-characters', encryptionKey: randomBytes(32).toString('base64'), registrationOpen: true })
+    await t.waitFor(() => assert.ok(warn.mock.calls.some(call => call.arguments[0] === '观测容量无法安全降至目标，已停止清理')), { timeout: 3000 })
+  } finally {
+    if (previous.OBSERVABILITY_MAX_SIZE_GB === undefined) delete process.env.OBSERVABILITY_MAX_SIZE_GB
+    else process.env.OBSERVABILITY_MAX_SIZE_GB = previous.OBSERVABILITY_MAX_SIZE_GB
+    if (previous.OBSERVABILITY_CLEANUP_INTERVAL_MS === undefined) delete process.env.OBSERVABILITY_CLEANUP_INTERVAL_MS
+    else process.env.OBSERVABILITY_CLEANUP_INTERVAL_MS = previous.OBSERVABILITY_CLEANUP_INTERVAL_MS
+    await server?.close()
     await pools.close()
   }
 })

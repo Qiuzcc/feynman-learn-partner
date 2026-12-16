@@ -5,7 +5,7 @@ import type { ConversationDTO, ConversationMessagesPage, ForkConversationRespons
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import type { StorageThreadType } from '@mastra/core/memory'
 import { rebuildClonedThreadObservationalMemory, ObservationalMemoryRebuildError } from '../server/observational-memory-maintenance'
-import { ExecutionError } from './execution'
+import { ExecutionError, withExecutionFence } from './execution'
 import { MemoryError, memoryFor, type MemoryDeps } from './memory'
 import { RuntimeError, type BackendRuntime, type Binding } from './runtime'
 import type { BackendPools } from './storage'
@@ -144,21 +144,27 @@ export function mountConversations(app: Hono, requireOwner: (headers: Headers) =
     rejectClientIdentity(c)
     const owner = c.get('owner')
     const id = threadId(c)
-    const source = await scoped.ownedThread(owner, id)
     const body = parseWith(forkSchema, await parseJson(c))
-    const { messages } = await deps.memory.recall({ threadId: id, perPage: false, page: 0, orderBy: { field: 'createdAt', direction: 'ASC' }, includeTotal: false })
-    const ordered = [...messages].sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime() || left.id.localeCompare(right.id))
-    const forkIndex = ordered.findIndex(message => message.id === body.messageId)
-    if (forkIndex < 0 || ordered[forkIndex]?.role !== 'assistant') throw new MemoryError(404, 'Message not found')
     let cloned: Awaited<ReturnType<typeof deps.memory.cloneThread>> | undefined
     try {
-      cloned = await deps.memory.cloneThread({
-        sourceThreadId: source.id,
-        title: `${toDTO(source).title}（分支）`,
-        metadata: { runtimeConfig: source.metadata?.runtimeConfig, titleSource: source.metadata?.titleSource ?? 'auto', forkedFromMessageId: body.messageId },
-        options: { messageFilter: { messageIds: ordered.slice(0, forkIndex + 1).map(message => message.id) } },
+      cloned = await deps.execution.withExecution(owner, id, async () => {
+        const lockedSource = await scoped.ownedThread(owner, id)
+        const { messages } = await deps.memory.recall({ threadId: id, perPage: false, page: 0, orderBy: { field: 'createdAt', direction: 'ASC' }, includeTotal: false })
+        const ordered = [...messages].sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime() || left.id.localeCompare(right.id))
+        const forkIndex = ordered.findIndex(message => message.id === body.messageId)
+        if (forkIndex < 0 || ordered[forkIndex]?.role !== 'assistant') throw new MemoryError(404, 'Message not found')
+        return deps.memory.cloneThread({
+          sourceThreadId: lockedSource.id,
+          title: `${toDTO(lockedSource).title}（分支）`,
+          metadata: { runtimeConfig: lockedSource.metadata?.runtimeConfig, titleSource: lockedSource.metadata?.titleSource ?? 'auto', forkedFromMessageId: body.messageId },
+          options: { messageFilter: { messageIds: ordered.slice(0, forkIndex + 1).map(message => message.id) } },
+        })
       })
-      await rebuildClonedThreadObservationalMemory({ memory: deps.memory, threadId: cloned.thread.id, resourceId: cloned.thread.resourceId, messages: cloned.clonedMessages })
+      await deps.execution.withExecution(owner, cloned.thread.id, async execution => {
+        const binding = await deps.runtime.bindModel(owner, cloned!.thread.id)
+        const requestContext = deps.runtime.requestContext({ owner, binding, threadId: cloned!.thread.id, generation: execution.generation })
+        await withExecutionFence(execution, () => rebuildClonedThreadObservationalMemory({ memory: deps.memory, threadId: cloned!.thread.id, resourceId: cloned!.thread.resourceId, messages: cloned!.clonedMessages, requestContext }))
+      })
       const clonedMessages = [...cloned.clonedMessages].sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime() || left.id.localeCompare(right.id))
       const createdAtById = new Map(clonedMessages.map(message => [message.id, message.createdAt.toISOString()]))
       const response: ForkConversationResponse = {
@@ -168,7 +174,7 @@ export function mountConversations(app: Hono, requireOwner: (headers: Headers) =
       return c.json(response)
     } catch (error) {
       if (cloned) {
-        try { await deps.memory.deleteThread(cloned.thread.id) } catch {}
+        try { await deps.execution.withExecution(owner, cloned.thread.id, async () => deps.memory.deleteThread(cloned!.thread.id)) } catch {}
       }
       throw error
     }

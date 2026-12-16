@@ -154,10 +154,14 @@ test('跨线程工作记忆合并但观察记忆独立', async () => {
     const { documentsFor } = await import('./documents')
     const documents = documentsFor(ownerA, pools.db)
     const savedRunId = randomUUID()
-    await documents.register({ runId: savedRunId, threadId: a1.id, anchorMessageId: null, modelEntryId, connectionId })
-    await documents.save(savedRunId, 'Saved', 'saved content')
+    await first.execution.withExecution(ownerA, a1.id, async execution => {
+      await documents.register({ runId: savedRunId, threadId: a1.id, anchorMessageId: null, modelEntryId, connectionId }, execution.generation)
+      await documents.save(savedRunId, 'Saved', 'saved content', execution.generation)
+    })
     const runningRunId = randomUUID()
-    await documents.register({ runId: runningRunId, threadId: a1.id, anchorMessageId: null, modelEntryId, connectionId })
+    await first.execution.withExecution(ownerA, a1.id, async execution => {
+      await documents.register({ runId: runningRunId, threadId: a1.id, anchorMessageId: null, modelEntryId, connectionId }, execution.generation)
+    })
     assert.equal((await request(clientA, firstUrl, 'DELETE', `/conversations/${a1.id}`)).status, 409)
     await pools.db.update(knowledgeRuns).set({ status: 'failed' }).where(eq(knowledgeRuns.id, runningRunId))
     assert.equal((await request(clientB, secondUrl, 'DELETE', `/conversations/${a1.id}`)).status, 404)

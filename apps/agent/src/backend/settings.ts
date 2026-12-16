@@ -104,7 +104,7 @@ export class SettingsStore {
     const existing = current.connections.find(connection => connection.providerId === input.providerId && normalizeUrl(connection.baseUrl) === normalizeUrl(input.baseUrl))
     const apiKey = input.apiKey?.trim() ? input.apiKey : existing ? (await this.secret(existing.id)).key : ''
     if (!apiKey) throw new SettingsError(400, 'API key is required')
-    const all = existing ? [...current.models.filter(model => model.connectionId === existing.id), ...input.models] : input.models
+    const all = existing && input.apiKey?.trim() ? [...current.models.filter(model => model.connectionId === existing.id), ...input.models] : input.models
     const results = await this.test(apiKey, { apiKey, models: [...new Map(all.map(model => [model.modelId, { modelId: model.modelId, baseUrl: input.baseUrl }])).values()] })
     const failed = results.find(result => !result.success)
     if (failed && !failed.success) throw new SettingsError(502, failed.error)
