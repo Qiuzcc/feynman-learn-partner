@@ -1,3 +1,4 @@
+import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
 import { CircleGauge } from 'lucide-react'
 import { useCallback, useState } from 'react'
@@ -47,6 +48,7 @@ export function ContextUsageIndicator({
   isRunning = false,
 }: ContextUsageIndicatorProps) {
   const { used, messageId } = useContextUsage()
+  const masked = useWorkspaceMasked()
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<CompactStatus>('idle')
   const [compactError, setCompactError] = useState<string | null>(null)
@@ -83,6 +85,7 @@ export function ContextUsageIndicator({
     }
   }, [isRunning, messageId, resourceId, status, threadId, used])
 
+  if (masked) return null
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger

@@ -1,3 +1,4 @@
+import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
 import { Check, ChevronDown, Loader2 } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -150,6 +151,7 @@ export function ModelSelector({
 
   const singleCurrent = models.length === 1 && selected?.id === models[0]?.id
 
+  if (useWorkspaceMasked()) return null
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger

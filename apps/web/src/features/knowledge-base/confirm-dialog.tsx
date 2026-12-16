@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { createPortal } from 'react-dom'
 
 export type ConfirmDialogProps = {
@@ -19,7 +20,7 @@ export type ConfirmDialogProps = {
 
 /** 列表与编辑器共用的轻量确认框；取消是默认安全操作。 */
 export function ConfirmDialog({
-  open,
+  open: requested,
   title,
   description,
   confirmLabel,
@@ -33,6 +34,7 @@ export function ConfirmDialog({
   busy = false,
   error,
 }: ConfirmDialogProps) {
+  const open = !useWorkspaceMasked() && requested
   const titleId = useId()
   const descriptionId = useId()
   const containerRef = useRef<HTMLDivElement | null>(null)

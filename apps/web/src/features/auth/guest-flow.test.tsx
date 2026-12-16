@@ -62,6 +62,23 @@ beforeEach(() => {
           : null,
       )
     if (path === '/identity') return Response.json({ userId: 'a' })
+    if (path.endsWith('/settings')) {
+      privateRequests.push(path)
+      return Response.json({
+        models: [
+          {
+            id: '1',
+            modelId: 'local',
+            providerId: 'custom',
+            contextWindow: 4096,
+            reasoningLevels: [],
+          },
+        ],
+        connections: [],
+        providerPresets: [],
+        conversationDefaults: {},
+      })
+    }
     if (init.method === 'POST' && path.startsWith('/auth/')) {
       posts.push(path)
       signedIn = path === '/auth/sign-in/email'
@@ -71,6 +88,47 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+it('masks the model editor during revalidation and outage without losing same-user edits', async () => {
+  signedIn = true
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const user = userEvent.setup()
+  await renderWithRouter({
+    liveSession: true,
+    initialEntries: ['/settings/models'],
+  })
+  await user.click(await screen.findByRole('button', { name: /编辑 local/ }))
+  const dialog = await screen.findByRole('dialog')
+  const input = within(dialog).getByLabelText('模型名称')
+  fireEvent.change(input, { target: { value: 'unsaved' } })
+  expect(input).toBeVisible()
+  const original = fetch
+  let finish!: (response: Response) => void
+  vi.stubGlobal(
+    'fetch',
+    () =>
+      new Promise<Response>(resolve => {
+        finish = resolve
+      }),
+  )
+  act(() => {
+    window.dispatchEvent(new Event('pageshow'))
+  })
+  expect(input).not.toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await act(async () => {
+    finish(new Response(null, { status: 503 }))
+  })
+  expect(input).not.toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  vi.stubGlobal('fetch', original)
+  await user.click(await screen.findByRole('button', { name: /重试/ }))
+  expect(confirm).not.toHaveBeenCalled()
+  expect(
+    within(await screen.findByRole('dialog')).getByLabelText('模型名称'),
+  ).toHaveValue('unsaved')
+  expect(privateRequests.filter(p => p === 'list')).toHaveLength(1)
 })
 
 it('keeps guest typing local, restores focus on escape and transfers text once without sending', async () => {

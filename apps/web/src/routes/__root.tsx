@@ -6,6 +6,7 @@ import {
   useNavigate,
 } from '@tanstack/react-router'
 
+import { WorkspaceMask } from '@/components/workspace/workspace-mask'
 import { AppShell } from '@/app/app-shell'
 import { Button } from '@/components/ui/button'
 import {
@@ -142,15 +143,17 @@ function RootComponent() {
       )}
       {mounted !== null && !reset && (
         <div hidden={masked} inert={masked} key={mounted}>
-          <ConversationsProvider>
-            <KnowledgeDocBridge>
-              <ChatRuntimeViewProvider>
-                <ChatRuntimeHost />
-                <DraftTransfer />
-                <AppShell />
-              </ChatRuntimeViewProvider>
-            </KnowledgeDocBridge>
-          </ConversationsProvider>
+          <WorkspaceMask.Provider value={masked}>
+            <ConversationsProvider>
+              <KnowledgeDocBridge>
+                <ChatRuntimeViewProvider>
+                  <ChatRuntimeHost />
+                  <DraftTransfer />
+                  <AppShell />
+                </ChatRuntimeViewProvider>
+              </KnowledgeDocBridge>
+            </ConversationsProvider>
+          </WorkspaceMask.Provider>
         </div>
       )}
       {!ready && <AppShell guest protectedPath={deepLink} />}
