@@ -12,13 +12,12 @@ import { DRAFT_THREAD_ID, useConversations } from './conversations-provider'
 const KnowledgeDocPanelRequestContext = createContext(0)
 
 export function KnowledgeDocBridge({ children }: { children: ReactNode }) {
-  const { resourceId, loadedThreadId } = useConversations()
+  const { loadedThreadId } = useConversations()
   const [panelRequest, setPanelRequest] = useState(0)
   const onOpenPanel = useCallback(() => setPanelRequest(value => value + 1), [])
 
   return (
     <KnowledgeDocProvider
-      resourceId={resourceId ?? ''}
       threadId={loadedThreadId === DRAFT_THREAD_ID ? null : loadedThreadId}
       onOpenPanel={onOpenPanel}
     >

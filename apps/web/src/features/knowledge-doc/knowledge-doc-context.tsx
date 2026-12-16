@@ -10,6 +10,7 @@ import {
 } from 'react'
 
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
+import { useConversations } from '@/features/chat/conversations-provider'
 import { stageKey } from '@/features/knowledge-doc/knowledge-doc-steps'
 import { useKnowledgeDocRun } from './use-knowledge-doc-run'
 
@@ -36,14 +37,12 @@ export const KnowledgeDocContext =
 const DRAFT_DEBOUNCE_MS = 800
 
 type KnowledgeDocProviderProps = {
-  resourceId: string
   threadId: string | null
   onOpenPanel: () => void
   children: ReactNode
 }
 
 export function KnowledgeDocProvider({
-  resourceId,
   threadId,
   onOpenPanel,
   children,
@@ -58,7 +57,7 @@ export function KnowledgeDocProvider({
     reload: reloadRuns,
     resume,
     saveDraft,
-  } = useKnowledgeDocRun({ resourceId, threadId: threadId ?? '' })
+  } = useKnowledgeDocRun({ threadId: threadId ?? '' })
 
   const [editorDraft, setEditorDraft] = useState<{
     key: string
@@ -66,6 +65,7 @@ export function KnowledgeDocProvider({
   } | null>(null)
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  const { scope } = useConversations()
   const key = stageKey(run)
 
   const clearDraftTimer = useCallback(() => {
@@ -75,7 +75,13 @@ export function KnowledgeDocProvider({
   }, [])
 
   // 切换到下一阶段/关闭时丢弃上一阶段的待写草稿。
-  useEffect(() => clearDraftTimer, [key, clearDraftTimer])
+  useEffect(() => {
+    scope.signal.addEventListener('abort', clearDraftTimer, { once: true })
+    return () => {
+      clearDraftTimer()
+      scope.signal.removeEventListener('abort', clearDraftTimer)
+    }
+  }, [scope, key, clearDraftTimer])
 
   const setEditorContent = useCallback(
     (content: string) => {
@@ -117,6 +123,7 @@ export function KnowledgeDocProvider({
   const startOrOpen = useCallback(async () => {
     if (!threadId) return
     const latestRuns = await reloadRuns()
+    if (scope.signal.aborted) return
     if (latestRuns === null) {
       // 列表刷新失败：保留错误并打开面板，不能盲目启动新 run。
       onOpenPanel()
@@ -127,8 +134,8 @@ export function KnowledgeDocProvider({
       latest !== undefined &&
       (latest.status === 'running' || latest.status === 'suspended')
     if (!active) await start()
-    onOpenPanel()
-  }, [reloadRuns, start, onOpenPanel, threadId])
+    if (!scope.signal.aborted) onOpenPanel()
+  }, [reloadRuns, start, onOpenPanel, threadId, scope])
 
   const value = useMemo<KnowledgeDocContextValue>(
     () => ({

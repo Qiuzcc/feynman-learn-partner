@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,7 +15,10 @@ const apiMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-doc/api', () => apiMocks)
+vi.mock('@/features/chat/conversations-provider', () => ({
+  useConversations: () => ({ scope: testScope }),
+}))
+vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => apiMocks }))
 
 vi.mock('@/components/markdown/markdown-editor', async () => {
   const { useState } = await import('react')
@@ -41,7 +45,6 @@ vi.mock('@/components/markdown/markdown-editor', async () => {
   }
 })
 
-const RESOURCE_ID = 'resource-a'
 const THREAD_A = 'thread-a'
 
 function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
@@ -73,7 +76,6 @@ async function flush() {
 async function renderPanel(threadId = THREAD_A) {
   return renderWithProbeRouter(
     <KnowledgeDocProvider
-      resourceId={RESOURCE_ID}
       threadId={threadId}
       onOpenPanel={vi.fn()}
     >
@@ -137,7 +139,6 @@ describe('KnowledgeDocPanel', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(200))
     expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
-      RESOURCE_ID,
       'run-1',
       '# 编辑中',
     )
@@ -161,7 +162,6 @@ describe('KnowledgeDocPanel', () => {
     await act(() => vi.advanceTimersByTimeAsync(800))
 
     expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
-      RESOURCE_ID,
       'run-1',
       '# 最终正文',
     )
@@ -247,7 +247,6 @@ describe('KnowledgeDocPanel', () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
     const view = render(
       <KnowledgeDocProvider
-        resourceId={RESOURCE_ID}
         threadId={THREAD_A}
         onOpenPanel={vi.fn()}
       >
@@ -262,7 +261,6 @@ describe('KnowledgeDocPanel', () => {
 
     view.rerender(
       <KnowledgeDocProvider
-        resourceId={RESOURCE_ID}
         threadId={THREAD_A}
         onOpenPanel={vi.fn()}
       >
@@ -295,7 +293,6 @@ describe('KnowledgeDocPanel', () => {
     ])
     rerender(
       <KnowledgeDocProvider
-        resourceId={RESOURCE_ID}
         threadId="thread-b"
         onOpenPanel={vi.fn()}
       >

@@ -41,7 +41,6 @@ function contextValue(
   return {
     ...registry,
     scope: testScope,
-    resourceId: 'resource-a',
     welcomeSuggestions: [],
     conversations: [],
     draftModelConfig: null,

@@ -16,11 +16,7 @@ import type {
   KnowledgeDocumentListOptions,
   KnowledgeDocumentSummary,
 } from '@feynman-learn-partner/contracts'
-import {
-  deleteKnowledgeDocument,
-  listKnowledgeDocuments,
-  setKnowledgeDocumentFavorite,
-} from '@/features/knowledge-base/api'
+import { knowledgeApi } from '@/features/knowledge-base/api'
 import { useConversations } from '@/features/chat/conversations-provider'
 
 export type KnowledgePageProps = {
@@ -37,7 +33,7 @@ export function KnowledgePage({
   onToggleSidebar,
 }: KnowledgePageProps) {
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
-  const { resourceId } = useConversations()
+  const { scope } = useConversations()
   const navigate = useNavigate()
   const [tab, setTab] = useState<KnowledgeDocumentListOptions['tab']>('recent')
   const [sort, setSort] =
@@ -46,7 +42,7 @@ export function KnowledgePage({
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [documents, setDocuments] = useState<KnowledgeDocumentSummary[]>([])
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
-  const requestKey = JSON.stringify([resourceId, tab, debouncedQuery, sort])
+  const requestKey = JSON.stringify([scope.origin, scope.userId, scope.epoch, tab, debouncedQuery, sort])
   const loading = loadedKey !== requestKey
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] =
@@ -68,31 +64,31 @@ export function KnowledgePage({
   }, [query])
 
   useEffect(() => {
-    if (!resourceId) return
+    if (scope.signal.aborted) return
     let active = true
 
-    void listKnowledgeDocuments(resourceId, {
+    void knowledgeApi(scope).listKnowledgeDocuments({
       tab,
       query: debouncedQuery,
       sort,
     })
       .then(result => {
-        if (!active) return
+        if (!active || scope.signal.aborted) return
         setDocuments(result)
         setError(null)
       })
       .catch(cause => {
-        if (!active) return
+        if (!active || scope.signal.aborted) return
         setError(errorMessage(cause))
       })
       .finally(() => {
-        if (active) setLoadedKey(requestKey)
+        if (active && !scope.signal.aborted) setLoadedKey(requestKey)
       })
 
     return () => {
       active = false
     }
-  }, [debouncedQuery, reloadVersion, requestKey, resourceId, sort, tab])
+  }, [debouncedQuery, reloadVersion, requestKey, scope, sort, tab])
 
   const beginMutation = useCallback((id: string) => {
     if (pendingRef.current.has(id)) return false
@@ -108,14 +104,11 @@ export function KnowledgePage({
 
   const handleToggleFavorite = useCallback(
     (document: KnowledgeDocumentSummary) => {
-      if (!resourceId || !beginMutation(document.id)) return
-      void setKnowledgeDocumentFavorite(
-        resourceId,
-        document.id,
-        !document.favorite,
-      )
+      if (scope.signal.aborted || !beginMutation(document.id)) return
+      void knowledgeApi(scope)
+        .setKnowledgeDocumentFavorite(document.id, !document.favorite)
         .then(updated => {
-          if (currentRequestKey.current !== requestKey) return
+          if (scope.signal.aborted || currentRequestKey.current !== requestKey) return
           setDocuments(current =>
             tab === 'favorites' && !updated.favorite
               ? current.filter(item => item.id !== updated.id)
@@ -127,32 +120,32 @@ export function KnowledgePage({
           setReloadVersion(version => version + 1)
         })
         .catch(cause => {
-          if (currentRequestKey.current === requestKey)
+          if (!scope.signal.aborted && currentRequestKey.current === requestKey)
             setError(errorMessage(cause))
         })
         .finally(() => finishMutation(document.id))
     },
-    [beginMutation, finishMutation, requestKey, resourceId, tab],
+    [beginMutation, finishMutation, requestKey, scope, tab],
   )
 
   const handleDelete = useCallback(() => {
-    if (!resourceId || !deleteTarget) return
+    if (scope.signal.aborted || !deleteTarget) return
     const id = deleteTarget.id
     if (!beginMutation(id)) return
     setDeleteTarget(null)
-    void deleteKnowledgeDocument(resourceId, id)
+    void knowledgeApi(scope).deleteKnowledgeDocument(id)
       .then(() => {
-        if (currentRequestKey.current !== requestKey) return
+        if (scope.signal.aborted || currentRequestKey.current !== requestKey) return
         setDocuments(current => current.filter(item => item.id !== id))
         setError(null)
         setReloadVersion(version => version + 1)
       })
       .catch(cause => {
-        if (currentRequestKey.current === requestKey)
+        if (!scope.signal.aborted && currentRequestKey.current === requestKey)
           setError(errorMessage(cause))
       })
       .finally(() => finishMutation(id))
-  }, [beginMutation, deleteTarget, finishMutation, requestKey, resourceId])
+  }, [beginMutation, deleteTarget, finishMutation, requestKey, scope])
 
   return (
     <div className="flex h-full min-w-0 flex-col">

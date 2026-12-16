@@ -5,84 +5,46 @@ import type {
 } from '@feynman-learn-partner/contracts'
 
 import { request } from '@/lib/request'
+import { workspaceFetch, type Scope } from '@/lib/workspace'
 
 function documentPath(documentId: string): string {
   return `/knowledge-docs/${encodeURIComponent(documentId)}`
 }
 
-export async function listKnowledgeDocuments(
-  resourceId: string,
-  options: KnowledgeDocumentListOptions,
-  fetchImpl?: typeof fetch,
-): Promise<KnowledgeDocumentSummary[]> {
-  const params = new URLSearchParams({ resourceId })
-  if (options.tab !== 'recent') params.set('tab', options.tab)
-  params.set('q', options.query)
-  params.set('sort', options.sort)
+export function knowledgeApi(scope: Scope) {
+  async function detail(path: string, init: RequestInit, fetchImpl?: typeof fetch) {
+    const result = await request<{ document: KnowledgeDocumentDetail }>(
+      path, init, workspaceFetch(scope, fetchImpl), scope.origin,
+    )
+    return result.document
+  }
 
-  const result = await request<{ documents: KnowledgeDocumentSummary[] }>(
-    `/knowledge-docs?${params}`,
-    { method: 'GET' },
-    fetchImpl,
-  )
-  return result.documents
-}
-
-export async function visitKnowledgeDocument(
-  resourceId: string,
-  documentId: string,
-  fetchImpl?: typeof fetch,
-): Promise<KnowledgeDocumentDetail> {
-  const result = await request<{ document: KnowledgeDocumentDetail }>(
-    `${documentPath(documentId)}/visit`,
-    { method: 'POST', body: JSON.stringify({ resourceId }) },
-    fetchImpl,
-  )
-  return result.document
-}
-
-export async function updateKnowledgeDocument(
-  resourceId: string,
-  documentId: string,
-  content: string,
-  fetchImpl?: typeof fetch,
-): Promise<KnowledgeDocumentDetail> {
-  const result = await request<{ document: KnowledgeDocumentDetail }>(
-    documentPath(documentId),
-    {
-      method: 'PATCH',
-      body: JSON.stringify({ resourceId, content }),
+  return {
+    async listKnowledgeDocuments(options: KnowledgeDocumentListOptions, fetchImpl?: typeof fetch) {
+      const params = new URLSearchParams()
+      if (options.tab !== 'recent') params.set('tab', options.tab)
+      params.set('q', options.query)
+      params.set('sort', options.sort)
+      const result = await request<{ documents: KnowledgeDocumentSummary[] }>(
+        `/knowledge-docs?${params}`, { method: 'GET' }, workspaceFetch(scope, fetchImpl), scope.origin,
+      )
+      return result.documents
     },
-    fetchImpl,
-  )
-  return result.document
-}
-
-export async function setKnowledgeDocumentFavorite(
-  resourceId: string,
-  documentId: string,
-  favorite: boolean,
-  fetchImpl?: typeof fetch,
-): Promise<KnowledgeDocumentDetail> {
-  const result = await request<{ document: KnowledgeDocumentDetail }>(
-    `${documentPath(documentId)}/favorite`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify({ resourceId, favorite }),
+    visitKnowledgeDocument(documentId: string, fetchImpl?: typeof fetch) {
+      return detail(`${documentPath(documentId)}/visit`, { method: 'POST' }, fetchImpl)
     },
-    fetchImpl,
-  )
-  return result.document
-}
-
-export async function deleteKnowledgeDocument(
-  resourceId: string,
-  documentId: string,
-  fetchImpl?: typeof fetch,
-): Promise<void> {
-  await request<void>(
-    `${documentPath(documentId)}?${new URLSearchParams({ resourceId })}`,
-    { method: 'DELETE' },
-    fetchImpl,
-  )
+    updateKnowledgeDocument(documentId: string, content: string, fetchImpl?: typeof fetch) {
+      return detail(documentPath(documentId), {
+        method: 'PATCH', body: JSON.stringify({ content }),
+      }, fetchImpl)
+    },
+    setKnowledgeDocumentFavorite(documentId: string, favorite: boolean, fetchImpl?: typeof fetch) {
+      return detail(`${documentPath(documentId)}/favorite`, {
+        method: 'PATCH', body: JSON.stringify({ favorite }),
+      }, fetchImpl)
+    },
+    deleteKnowledgeDocument(documentId: string, fetchImpl?: typeof fetch) {
+      return request<void>(documentPath(documentId), { method: 'DELETE' }, workspaceFetch(scope, fetchImpl), scope.origin)
+    },
+  }
 }

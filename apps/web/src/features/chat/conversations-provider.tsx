@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from 'react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
@@ -33,7 +32,6 @@ import {
   useChatRuntimeRegistry,
   type ChatRuntimeRegistry,
 } from './chat-runtime-registry'
-import { getOrCreateResourceId } from '@/lib/identity'
 import type { Scope } from '@/lib/workspace'
 import { readPosition, selectThread, writePosition } from '@/lib/workspace-storage'
 import { ConversationApiError } from '@/lib/request'
@@ -43,8 +41,6 @@ export const DRAFT_THREAD_ID = 'new'
 
 export type ConversationsContextValue = ChatRuntimeRegistry & {
   scope: Scope
-  // Only the legacy knowledge views still consume this until 6.8.
-  resourceId: string | null
   conversations: ConversationDTO[]
   draftModelConfig: ConversationModelConfigInput | null
   setDraftModelConfig: (input: ConversationModelConfigInput | null) => void
@@ -74,10 +70,6 @@ export const ConversationsContext =
   createContext<ConversationsContextValue | null>(null)
 
 const DEFAULT_SETTLE_TIMEOUT_MS = 5_000
-
-const subscribe = () => () => {}
-const getClientResourceId = () => getOrCreateResourceId()
-const getServerResourceId = () => null
 
 const DRAFT_PATH = `/chat/${DRAFT_THREAD_ID}`
 
@@ -143,11 +135,6 @@ export function ConversationsProvider({
   // 与 parseChatThreadId 及“已在目标 URL”比较共用解码后的 pathname，
   // 避免编码过的 id 与原始 id 比较失败导致重复 push。
   const pathname = useMemo(() => decodePathname(rawPathname), [rawPathname])
-  const resourceId = useSyncExternalStore(
-    subscribe,
-    getClientResourceId,
-    getServerResourceId,
-  )
   const [conversations, setConversations] = useState<ConversationDTO[]>([])
   const [draftModelConfig, setDraftModelConfig] =
     useState<ConversationModelConfigInput | null>(null)
@@ -703,7 +690,6 @@ export function ConversationsProvider({
   const value = useMemo<ConversationsContextValue>(
     () => ({
       ...registry,
-      resourceId,
       scope,
       conversations,
       draftModelConfig,
@@ -742,7 +728,6 @@ export function ConversationsProvider({
       registry,
       remove,
       rename,
-      resourceId,
       scope,
       select,
       updateModelConfig,

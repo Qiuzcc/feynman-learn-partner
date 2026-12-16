@@ -95,7 +95,6 @@ function contextValue(
 ): ConversationsContextValue {
   return {
     scope: testScope,
-    resourceId: 'resource-a',
     welcomeSuggestions: ['Dynamic one', 'Dynamic two'],
     conversations: [],
     draftModelConfig: null,

@@ -1,22 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type {
   KnowledgeDocResumePayload,
   KnowledgeDocRun,
 } from '@feynman-learn-partner/contracts'
-import {
-  getKnowledgeDocRun,
-  listKnowledgeDocRuns,
-  resumeKnowledgeDocRun,
-  saveKnowledgeDocDraft,
-  startKnowledgeDocRun,
-} from '@/features/knowledge-doc/api'
+import { useConversations } from '@/features/chat/conversations-provider'
+import { runApi } from '@/features/knowledge-doc/api'
+import { ConversationApiError } from '@/lib/request'
 
 const DEFAULT_POLL_INTERVAL_MS = 1_500
 const DEFAULT_STALE_AFTER_MS = 120_000
 
 export type UseKnowledgeDocRunOptions = {
-  resourceId: string
   threadId: string
   pollIntervalMs?: number
   staleAfterMs?: number
@@ -34,10 +29,6 @@ export type UseKnowledgeDocRunResult = {
   saveDraft: (content: string) => Promise<void>
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 type RunState = {
   key: string
   runs: KnowledgeDocRun[]
@@ -47,261 +38,133 @@ type RunState = {
 }
 
 export function useKnowledgeDocRun({
-  resourceId,
   threadId,
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
   staleAfterMs = DEFAULT_STALE_AFTER_MS,
 }: UseKnowledgeDocRunOptions): UseKnowledgeDocRunResult {
-  const identityKey = `${resourceId}:${threadId}`
-  const [state, setState] = useState<RunState>({
-    key: identityKey,
-    runs: [],
-    loading: true,
-    error: null,
-    stale: false,
-  })
+  const { scope } = useConversations()
+  const api = useMemo(() => runApi(scope), [scope])
+  const key = JSON.stringify([scope.origin, scope.userId, scope.epoch, threadId])
+  const initial: RunState = { key, runs: [], loading: !!threadId, error: null, stale: false }
+  const [state, setState] = useState(initial)
+  if (state.key !== key) setState(initial)
 
-  // 切换会话时在 render 阶段重置，避免 effect 内同步 setState 级联渲染。
-  if (state.key !== identityKey) {
-    setState({
-      key: identityKey,
-      runs: [],
-      loading: true,
-      error: null,
-      stale: false,
-    })
-  }
-
-  const identityRef = useRef({ resourceId, threadId })
-  const runningSinceRef = useRef<number | null>(null)
-  const runningRunIdRef = useRef<string | null>(null)
-
-  useEffect(() => {
-    identityRef.current = { resourceId, threadId }
-    if (!threadId) {
-      setState(current => ({
-        ...current,
-        runs: [],
-        loading: false,
-        error: null,
-      }))
-      return
-    }
-    let active = true
-
-    const apply = (update: (current: RunState) => RunState) => {
-      if (!active) return
-      setState(current =>
-        current.key === identityKey ? update(current) : current,
-      )
-    }
-
-    listKnowledgeDocRuns(resourceId, threadId)
-      .then(runs => {
-        apply(current => ({
-          ...current,
-          runs,
-          loading: false,
-        }))
-      })
-      .catch(cause => {
-        apply(current => ({
-          ...current,
-          loading: false,
-          error: errorMessage(cause),
-        }))
-      })
-
-    return () => {
-      active = false
-    }
-  }, [resourceId, threadId, identityKey])
-
-  const runId = state.runs[0]?.runId
-  const status = state.runs[0]?.status
-
-  useEffect(() => {
-    if (status !== 'running' || !runId) {
-      runningSinceRef.current = null
-      runningRunIdRef.current = null
-      return
-    }
-
-    // 新 run（如 stale 重试）重置计时基线，避免沿用旧 run 的起始时间。
-    if (runningRunIdRef.current !== runId) {
-      runningRunIdRef.current = runId
-      runningSinceRef.current = Date.now()
-    }
-    runningSinceRef.current ??= Date.now()
-    let active = true
-    const timer = setInterval(() => {
-      getKnowledgeDocRun(resourceId, runId)
-        .then(next => {
-          if (!active) return
-          setState(current => {
-            if (current.key !== identityKey) return current
-            const runs = current.runs.some(item => item.runId === next.runId)
-              ? current.runs.map(item =>
-                  item.runId === next.runId ? next : item,
-                )
-              : [next, ...current.runs]
-            return {
-              ...current,
-              runs,
-              stale:
-                next.status === 'running' &&
-                Date.now() - (runningSinceRef.current ?? Date.now()) >
-                  staleAfterMs,
-            }
-          })
-        })
-        .catch(cause => {
-          if (!active) return
-          setState(current =>
-            current.key === identityKey
-              ? { ...current, error: errorMessage(cause) }
-              : current,
-          )
-        })
-    }, pollIntervalMs)
-
-    return () => {
-      active = false
-      clearInterval(timer)
-    }
-  }, [
-    resourceId,
-    threadId,
-    identityKey,
-    runId,
-    status,
-    pollIntervalMs,
-    staleAfterMs,
-  ])
-
-  const isCurrent = useCallback(
-    (resource: string, thread: string) =>
-      identityRef.current.resourceId === resource &&
-      identityRef.current.threadId === thread,
-    [],
-  )
-
-  const start = useCallback(async () => {
-    setState(current => ({ ...current, error: null }))
-    try {
-      const { runId: created } = await startKnowledgeDocRun(
-        resourceId,
-        threadId,
-      )
-      const next = await getKnowledgeDocRun(resourceId, created)
-      if (isCurrent(resourceId, threadId)) {
-        setState(current =>
-          current.key === identityKey
-            ? {
-                ...current,
-                runs: [
-                  next,
-                  ...current.runs.filter(item => item.runId !== next.runId),
-                ],
-                stale: false,
-              }
-            : current,
-        )
-      }
-    } catch (cause) {
-      if (isCurrent(resourceId, threadId)) {
-        setState(current =>
-          current.key === identityKey
-            ? { ...current, error: errorMessage(cause) }
-            : current,
-        )
-      }
-    }
-  }, [resourceId, threadId, identityKey, isCurrent])
-
-  const resume = useCallback(
-    async (payload: KnowledgeDocResumePayload) => {
-      if (!runId) return
-      setState(current => ({ ...current, error: null }))
-      try {
-        await resumeKnowledgeDocRun(resourceId, runId, payload)
-        const next = await getKnowledgeDocRun(resourceId, runId)
-        if (isCurrent(resourceId, threadId)) {
-          setState(current =>
-            current.key === identityKey
-              ? {
-                  ...current,
-                  runs: current.runs.some(item => item.runId === next.runId)
-                    ? current.runs.map(item =>
-                        item.runId === next.runId ? next : item,
-                      )
-                    : [next, ...current.runs],
-                }
-              : current,
-          )
-        }
-      } catch (cause) {
-        if (isCurrent(resourceId, threadId)) {
-          setState(current =>
-            current.key === identityKey
-              ? { ...current, error: errorMessage(cause) }
-              : current,
-          )
-        }
-      }
-    },
-    [resourceId, threadId, identityKey, runId, isCurrent],
-  )
-
-  const saveDraft = useCallback(
-    async (content: string) => {
-      if (!runId) return
-      try {
-        await saveKnowledgeDocDraft(resourceId, runId, content)
-      } catch (cause) {
-        if (isCurrent(resourceId, threadId)) {
-          setState(current =>
-            current.key === identityKey
-              ? { ...current, error: errorMessage(cause) }
-              : current,
-          )
-        }
-      }
-    },
-    [resourceId, threadId, identityKey, runId, isCurrent],
-  )
+  const currentKey = useRef<string | null>(key)
+  const isCurrent = useCallback(() => !scope.signal.aborted && currentKey.current === key, [key, scope])
+  const apply = useCallback((update: (current: RunState) => RunState) => {
+    if (!isCurrent()) return
+    setState(current => current.key === key ? update(current) : current)
+  }, [isCurrent, key])
+  const fail = useCallback((cause: unknown) => {
+    const error = cause instanceof Error ? cause.message : String(cause)
+    apply(current => ({ ...current, error, loading: false }))
+  }, [apply])
 
   const reload = useCallback(async () => {
-    setState(current => ({ ...current, error: null }))
+    if (!threadId || !isCurrent()) return null
     try {
-      const runs = await listKnowledgeDocRuns(resourceId, threadId)
-      if (isCurrent(resourceId, threadId)) {
-        setState(current =>
-          current.key === identityKey
-            ? { ...current, runs, loading: false }
-            : current,
-        )
-      }
+      const runs = await api.listKnowledgeDocRuns(threadId)
+      if (!isCurrent()) return null
+      apply(current => ({ ...current, runs, loading: false, error: null, stale: false }))
       return runs
     } catch (cause) {
-      if (isCurrent(resourceId, threadId)) {
-        setState(current =>
-          current.key === identityKey
-            ? { ...current, error: errorMessage(cause) }
-            : current,
-        )
-      }
+      fail(cause)
       // null 表示刷新失败；调用方不能把它当成“没有 run”。
       return null
     }
-  }, [resourceId, threadId, identityKey, isCurrent])
+  }, [threadId, isCurrent, api, apply, fail])
+
+  useEffect(() => {
+    currentKey.current = key
+    void reload()
+    return () => { currentKey.current = null }
+  }, [key, reload])
+
+  const runId = state.runs[0]?.runId
+  const status = state.runs[0]?.status
+  useEffect(() => {
+    if (status !== 'running' || !runId || !isCurrent()) return
+    const since = Date.now()
+    let active = true
+    let polling = false
+    const timer = setInterval(async () => {
+      if (polling || !active || !isCurrent()) return
+      polling = true
+      try {
+        const next = await api.getKnowledgeDocRun(runId)
+        if (!active) return
+        apply(current => current.runs[0]?.runId !== runId ? current : {
+          ...current,
+          runs: [next, ...current.runs.slice(1)],
+          stale: next.status === 'running' && Date.now() - since > staleAfterMs,
+          error: null,
+        })
+      } catch (cause) {
+        if (!active) return
+        if (cause instanceof ConversationApiError && [403, 404].includes(cause.status)) {
+          apply(current => ({ ...current, runs: current.runs.filter(item => item.runId !== runId) }))
+        } else fail(cause)
+      } finally {
+        polling = false
+      }
+    }, pollIntervalMs)
+    const stop = () => {
+      active = false
+      clearInterval(timer)
+    }
+    scope.signal.addEventListener('abort', stop, { once: true })
+    return () => {
+      stop()
+      scope.signal.removeEventListener('abort', stop)
+    }
+  }, [scope, status, runId, api, apply, fail, isCurrent, pollIntervalMs, staleAfterMs])
+
+  const refreshRun = useCallback(async (id: string) => {
+    if (!isCurrent()) return
+    const next = await api.getKnowledgeDocRun(id)
+    apply(current => ({
+      ...current,
+      runs: [next, ...current.runs.filter(item => item.runId !== next.runId)],
+      stale: false,
+      error: null,
+    }))
+  }, [api, apply, isCurrent])
+
+  const start = useCallback(async () => {
+    if (!threadId || !isCurrent()) return
+    try {
+      const created = await api.startKnowledgeDocRun(threadId)
+      await refreshRun(created.runId)
+    } catch (cause) {
+      fail(cause)
+    }
+  }, [api, threadId, isCurrent, refreshRun, fail])
+
+  const resume = useCallback(async (payload: KnowledgeDocResumePayload) => {
+    if (!runId || !isCurrent()) return
+    try {
+      await api.resumeKnowledgeDocRun(runId, payload)
+      await refreshRun(runId)
+    } catch (cause) {
+      fail(cause)
+    }
+  }, [api, runId, isCurrent, refreshRun, fail])
+
+  const saveDraft = useCallback(async (content: string) => {
+    if (!runId || !isCurrent()) return
+    try {
+      await api.saveKnowledgeDocDraft(runId, content)
+    } catch (cause) {
+      fail(cause)
+    }
+  }, [api, runId, isCurrent, fail])
 
   return {
     run: state.runs[0] ?? null,
     runs: state.runs,
     loading: state.loading,
     error: state.error,
-    stale: state.stale && state.runs[0]?.status === 'running',
+    stale: state.stale && status === 'running',
     start,
     reload,
     resume,

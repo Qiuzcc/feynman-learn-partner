@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
@@ -19,9 +20,9 @@ const apiMocks = vi.hoisted(() => ({
   visitKnowledgeDocument: vi.fn(),
   updateKnowledgeDocument: vi.fn(),
 }))
-const conversationState = vi.hoisted(() => ({ resourceId: 'resource-1' }))
+const conversationState = { scope: testScope }
 
-vi.mock('@/features/knowledge-base/api', () => apiMocks)
+vi.mock('@/features/knowledge-base/api', () => ({ knowledgeApi: () => apiMocks }))
 vi.mock('@/features/chat/conversations-provider', () => ({
   useConversations: () => conversationState,
 }))
@@ -126,7 +127,7 @@ async function renderRoute(entry = '/knowledge/doc-1') {
 }
 
 beforeEach(() => {
-  conversationState.resourceId = 'resource-1'
+  conversationState.scope = testScope
   apiMocks.visitKnowledgeDocument.mockReset().mockResolvedValue(document)
   apiMocks.updateKnowledgeDocument.mockReset()
 })
@@ -145,7 +146,6 @@ describe('KnowledgeDocumentRoute', () => {
       'true',
     )
     expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      'resource-1',
       'doc-1',
     )
     expect(screen.getByRole('button', { name: '编辑' })).toBeInTheDocument()
@@ -157,7 +157,6 @@ describe('KnowledgeDocumentRoute', () => {
       await screen.findByRole('textbox', { name: '文档正文' }),
     ).toHaveValue(document.content)
     expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      'resource-1',
       'doc-2',
     )
     first.unmount()
@@ -167,7 +166,6 @@ describe('KnowledgeDocumentRoute', () => {
       await screen.findByRole('textbox', { name: '文档正文' }),
     ).toHaveValue(document.content)
     expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      'resource-1',
       'doc-2',
     )
   })
@@ -197,7 +195,6 @@ describe('KnowledgeDocumentRoute', () => {
     await user.type(editor, '# 新内容')
     await user.click(screen.getByRole('button', { name: '更新' }))
     expect(apiMocks.updateKnowledgeDocument).toHaveBeenCalledWith(
-      'resource-1',
       'doc-1',
       '# 新内容',
     )

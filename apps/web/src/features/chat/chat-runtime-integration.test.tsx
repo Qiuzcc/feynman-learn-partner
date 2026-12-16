@@ -27,11 +27,7 @@ vi.mock('./api', async importOriginal => ({
 }))
 
 vi.mock('@/features/knowledge-doc/api', () => ({
-  listKnowledgeDocRuns: vi.fn(() => new Promise(() => {})),
-  getKnowledgeDocRun: vi.fn(),
-  startKnowledgeDocRun: vi.fn(),
-  resumeKnowledgeDocRun: vi.fn(),
-  saveKnowledgeDocDraft: vi.fn(),
+  runApi: () => ({ listKnowledgeDocRuns: () => new Promise(() => {}) }),
 }))
 
 vi.mock('@/features/chat/assistant-ui/elements/context-usage.aui', () => ({

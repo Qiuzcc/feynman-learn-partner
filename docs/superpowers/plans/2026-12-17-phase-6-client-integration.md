@@ -132,11 +132,11 @@
 
 **接口：** `knowledgeApi(scope:Scope)`、`runApi(scope:Scope)` 分别绑定两组现有 API，去掉 `resourceId` 参数，保留现有业务参数和服务端响应字段；`useKnowledgeDocRun` 从当前私人工作区取 scope。
 
-- [ ] 1. 覆盖切户时轮询、延迟保存和旧深链：`expect(createRun).not.toHaveBeenCalled()`、`expect(saveAfterExit).not.toHaveBeenCalled()`、`expect(visibleDocuments).not.toContainEqual(documentA)`；确认恢复先读已有 run，删除后不重建。
-- [ ] 2. 运行 `WEB workspace-run`，确认旧请求归属或取消行为不符。
-- [ ] 3. 以 `B/{document,workflow}-routes.ts` 为准，接入 `/knowledge-docs` 列表、访问、编辑、收藏、删除及 `/knowledge-docs/runs` 列表、详情、草稿、resume。断订阅不等于服务端取消，不盲目重发；失效文档回列表。清除全部旧客户端身份读写及业务请求中的归属参数，不动旧后端。
-- [ ] 4. 运行 `WEB src/features/knowledge`、`pnpm test:web` 与 Web 类型检查；逐项检查前端剩余 `resourceId`、`memory.resource`、旧服务地址及直接 fetch 的用途，业务调用不得绕过身份传输。
-- [ ] 5. 提交 `feat(web): 隔离知识文档与任务恢复`。
+- [x] 1. 覆盖切户时轮询、延迟保存和旧深链：`expect(createRun).not.toHaveBeenCalled()`、`expect(saveAfterExit).not.toHaveBeenCalled()`、`expect(visibleDocuments).not.toContainEqual(documentA)`；确认恢复先读已有 run，删除后不重建。
+- [x] 2. 运行 `WEB workspace-run`，确认旧请求归属或取消行为不符。
+- [x] 3. 以 `B/{document,workflow}-routes.ts` 为准，接入 `/knowledge-docs` 列表、访问、编辑、收藏、删除及 `/knowledge-docs/runs` 列表、详情、草稿、resume。断订阅不等于服务端取消，不盲目重发；失效文档回列表。清除全部旧客户端身份读写及业务请求中的归属参数，不动旧后端。
+- [x] 4. 运行 `WEB src/features/knowledge`、`pnpm test:web` 与 Web 类型检查；逐项检查前端剩余 `resourceId`、`memory.resource`、旧服务地址及直接 fetch 的用途，业务调用不得绕过身份传输。
+- [x] 5. 提交 `feat(web): 隔离知识文档与任务恢复`。
 
 ### Task 6.9：Desktop 去内置后端与服务分区（V3、V6）
 

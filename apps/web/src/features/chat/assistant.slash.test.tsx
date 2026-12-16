@@ -36,7 +36,10 @@ const kdMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-doc/api', () => kdMocks)
+vi.mock('@/features/chat/conversations-provider', () => ({
+  useConversations: () => ({ scope: testScope }),
+}))
+vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => kdMocks }))
 
 vi.mock('@/features/chat/api', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/chat/api')>()),
@@ -106,7 +109,6 @@ function renderAssistant(
 ) {
   return render(
     <KnowledgeDocProvider
-      resourceId="resource-a"
       threadId={threadId}
       onOpenPanel={vi.fn()}
     >
@@ -174,7 +176,6 @@ describe('Assistant slash command', () => {
     await user.click(item!)
 
     expect(kdMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
-      'resource-a',
       'thread-a',
     )
     expect(input).toHaveValue('')

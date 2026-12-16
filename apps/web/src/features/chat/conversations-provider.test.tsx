@@ -306,7 +306,7 @@ beforeEach(() => {
   apiMocks.listConversations.mockResolvedValue([])
   apiMocks.createConversation.mockResolvedValue(conversationB)
   apiMocks.getConversationMessages.mockImplementation(
-    async (_resourceId: string, threadId: string) => {
+    async (_scope: unknown, threadId: string) => {
       order.push(`load:${threadId}`)
       return { messages: [], hasMore: false, nextCursor: null }
     },

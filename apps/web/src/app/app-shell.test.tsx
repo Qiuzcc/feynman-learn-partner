@@ -90,7 +90,7 @@ const kdMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-doc/api', () => kdMocks)
+vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => kdMocks }))
 
 const knowledgeMocks = vi.hoisted(() => ({
   visitKnowledgeDocument: vi.fn(),
@@ -100,7 +100,7 @@ const knowledgeMocks = vi.hoisted(() => ({
   deleteKnowledgeDocument: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-base/api', () => knowledgeMocks)
+vi.mock('@/features/knowledge-base/api', () => ({ knowledgeApi: () => knowledgeMocks }))
 
 vi.mock('@/components/markdown/markdown-editor', () => ({
   MarkdownEditor: ({ defaultValue }: { defaultValue: string }) => (
@@ -379,9 +379,8 @@ describe('AppShell', () => {
       screen.getByRole('button', { name: '打开 Conversation B' }),
     ).toBeInTheDocument()
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
-    expect(Object.keys(window.localStorage).sort()).toEqual([
+    expect(Object.keys(window.localStorage)).toEqual([
       JSON.stringify([location.origin, 'test', 'thread']),
-      'mastra-demo.resource-id',
     ])
   })
 
@@ -915,7 +914,6 @@ describe('AppShell routing', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('占位 · 后续实现')).not.toBeInTheDocument()
     expect(knowledgeMocks.listKnowledgeDocuments).toHaveBeenCalledWith(
-      expect.any(String),
       {
         tab: 'recent',
         query: '',
@@ -955,7 +953,6 @@ describe('AppShell routing', () => {
       await screen.findByRole('button', { name: '编辑' }),
     ).toBeInTheDocument()
     expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      expect.any(String),
       'doc-1',
     )
     expect(view.router.state.location.pathname).toBe('/knowledge/doc-1')
@@ -1131,7 +1128,6 @@ describe('AppShell routing', () => {
 
     await screen.findByRole('button', { name: '编辑' })
     expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      expect.any(String),
       '文档 1',
     )
     // URL 保持一次编码，不解码丢失也不双重编码。
