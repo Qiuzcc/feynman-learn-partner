@@ -17,7 +17,9 @@ export async function registerClient(url: string, suffix = crypto.randomUUID()) 
     body: JSON.stringify({ email, password, name: suffix }),
   })
   const cookie = response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
-  return { cookie, email, response }
+  if (!response.ok) throw new Error(`Registration failed: ${response.status}`)
+  const userId: string = (await response.clone().json()).user.id
+  return { cookie, email, response, userId }
 }
 
 export async function startDatabaseProxy(target: string) {

@@ -27,7 +27,7 @@ test('跨线程工作记忆合并但观察记忆独立', async () => {
   const clientB = await registerClient(secondUrl, `${suffix}-b`)
   const request = async (client: typeof clientA, baseURL: string, method: string, path: string, body?: unknown) => fetch(`${baseURL}${path}`, {
     method,
-    headers: { cookie: client.cookie, origin: baseURL, 'content-type': 'application/json' },
+    headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId, origin: baseURL, 'content-type': 'application/json' },
     body: body === undefined ? null : JSON.stringify(body),
   })
   const createConversation = async (client: typeof clientA, baseURL: string, body: unknown = {}) => {

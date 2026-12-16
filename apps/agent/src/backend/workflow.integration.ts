@@ -48,7 +48,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
   const clientB = await registerClient(secondUrl, `${suffix}-b`)
   const request = async (client: typeof clientA, baseURL: string, method: string, path: string, body?: unknown) => fetch(`${baseURL}${path}`, {
     method,
-    headers: { cookie: client.cookie, origin: baseURL, 'content-type': 'application/json' },
+    headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId, origin: baseURL, 'content-type': 'application/json' },
     body: body === undefined ? null : JSON.stringify(body),
   })
   const getSettings = async (client: typeof clientA, baseURL: string) => (await request(client, baseURL, 'GET', '/settings')).json()
@@ -56,7 +56,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     const current = await getSettings(client, baseURL)
     const response = await fetch(`${baseURL}${path}`, {
       method,
-      headers: { cookie: client.cookie, origin: baseURL, 'content-type': 'application/json', 'if-match': `"${current.version}"` },
+      headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId, origin: baseURL, 'content-type': 'application/json', 'if-match': `"${current.version}"` },
       body: body === undefined ? null : JSON.stringify(body),
     })
     await assertStatus(response, 200)

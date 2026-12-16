@@ -30,6 +30,10 @@ export type BackendOptions = Omit<AuthOptions, 'db'> & {
   runtimeFetch?: typeof fetch
 }
 
+function checkExpectedUser(headers: Headers, userId: string): void {
+  if (headers.get('X-Expected-User-Id') !== userId) throw new HttpError(409, 'identity_changed')
+}
+
 export function createBackendApp(options: BackendOptions) {
   createCredentials(options.encryptionKey)
   const app = new Hono()
@@ -51,12 +55,30 @@ export function createBackendApp(options: BackendOptions) {
     if (allowed.has(`${c.req.method} ${c.req.path}`) || c.req.path.startsWith('/settings') || c.req.path.startsWith('/knowledge-docs') || c.req.path.startsWith('/knowledge-workflow') || c.req.path === '/conversations' || c.req.path.startsWith('/conversations/') || c.req.path.startsWith('/chat/') || c.req.path.startsWith('/context/') || c.req.path.startsWith('/suggestions/')) return next()
     return c.body(null, 404)
   })
+  const checkedOwners = new WeakMap<Headers, Owner>()
   const requireOwner = async (headers: Headers): Promise<Owner> => {
+    const checked = checkedOwners.get(headers)
+    if (checked) return checked
     let identity
     try { identity = await resolveIdentity(auth, headers) } catch { throw new HttpError(503, 'identity_unavailable') }
     if (!identity) throw new HttpError(401, 'authentication_required')
     return Object.freeze(identity)
   }
+  const accountWrites = new Set(['/auth/update-user', '/auth/change-password', '/auth/sign-out'])
+  app.use('*', async (c, next) => {
+    const { path, method, raw } = c.req
+    if (method === 'OPTIONS' || path === '/identity' || (path.startsWith('/auth/') && !accountWrites.has(path))) return next()
+    try {
+      const owner = await requireOwner(raw.headers)
+      checkExpectedUser(raw.headers, owner.userId)
+      // 路由沿用本次校验的主体，不再次解析会话。
+      checkedOwners.set(raw.headers, owner)
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 409) return c.json({ error: error.code }, 409)
+      return c.body(null, error instanceof HttpError && error.status === 401 ? 401 : 503)
+    }
+    try { await next() } finally { checkedOwners.delete(raw.headers) }
+  })
   mountSettings(app, requireOwner, { db: options.pools.db, credentials: createCredentials(options.encryptionKey), modelTester: options.modelTester, webSearchTester: options.webSearchTester })
   mountDocuments(app, requireOwner, options.pools.db)
   const apiRoutes = (['GET', 'POST'] as const).map(method =>

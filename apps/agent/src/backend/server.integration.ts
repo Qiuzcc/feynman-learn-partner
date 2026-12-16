@@ -28,7 +28,7 @@ test('两端真实登录且只能访问白名单', async () => {
     const unknown = (await fetch(`${url}/api/agents`, { headers: { cookie: clients[0]!.cookie } })).status
     const studio = (await fetch(`${url}/studio`, { headers: { cookie: clients[0]!.cookie } })).status
     const preflight = await fetch(`${url}/auth/sign-in/email`, { method: 'OPTIONS', headers: { origin: url, 'access-control-request-method': 'POST' } })
-    const revoked = await fetch(`${url}/auth/sign-out`, { method: 'POST', headers: { cookie: clients[1]!.cookie, origin: url } })
+    const revoked = await fetch(`${url}/auth/sign-out`, { method: 'POST', headers: { cookie: clients[1]!.cookie, 'X-Expected-User-Id': clients[1]!.userId, origin: url } })
     const afterRevoke = (await fetch(`${url}/identity`, { headers: { cookie: clients[1]!.cookie } })).status
     assert.deepEqual([...statuses, anonymous, unknown, studio, preflight.status, afterRevoke, revoked.status], [200, 200, 401, 404, 404, 204, 401, 200])
     assert.deepEqual([
@@ -80,6 +80,8 @@ test('业务存储故障时不返回身份', async () => {
   try {
     const response = await fetch(`${url}/identity`, { headers: { cookie: client.cookie } })
     assert.equal(response.status, 503)
+    assert.equal((await fetch(`${url}/settings`, { headers: { cookie: client.cookie } })).status, 503)
+    assert.equal((await fetch(`${url}/auth/sign-out`, { method: 'POST', headers: { cookie: client.cookie, origin: url } })).status, 503)
   } finally {
     await server.close()
     const cleanup = await prepareBackendDatabase()

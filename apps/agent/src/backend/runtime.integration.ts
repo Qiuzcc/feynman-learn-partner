@@ -32,7 +32,7 @@ test('双用户并行解析各自模型及搜索', async () => {
   const clientC = await registerClient(url, `${suffix}-c`)
   const request = async (client: typeof clientA, method: string, path: string, body?: unknown, version?: string) => fetch(`${url}${path}`, {
     method,
-    headers: { cookie: client.cookie, origin: url, 'content-type': 'application/json', ...(version ? { 'if-match': `"${version}"` } : {}) },
+    headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId, origin: url, 'content-type': 'application/json', ...(version ? { 'if-match': `"${version}"` } : {}) },
     body: body === undefined ? null : JSON.stringify(body),
   })
   const getSettings = async (client: typeof clientA) => (await request(client, 'GET', '/settings')).json()

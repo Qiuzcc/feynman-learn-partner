@@ -37,7 +37,7 @@ test('同一运行只保存一次且删除不复活', async () => {
       await first.delete(ids[0]!.documentId)
       await assert.rejects(first.save(run.runId, 'title', 'body', execution.generation), { status: 409 })
     })
-    const list = await fetch(`${url}/knowledge-docs`, { headers: { cookie: clients[0]!.cookie } })
+    const list = await fetch(`${url}/knowledge-docs`, { headers: { cookie: clients[0]!.cookie, 'X-Expected-User-Id': clients[0]!.userId } })
     assert.equal(list.status, 200)
     assert.equal((await list.json()).documents.length, 0)
   } finally {
