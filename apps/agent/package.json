@@ -9,6 +9,7 @@
     "build": "mastra build",
     "test": "vitest run",
     "test:db": "node --import tsx --test src/db/postgres.integration.ts",
+    "test:mastra-pg": "node --import tsx --test --test-concurrency=1 src/pg-validation/*.integration.ts",
     "settings:import-env": "tsx src/scripts/import-settings-from-env.ts",
     "typecheck": "tsc --noEmit"
   },
@@ -27,6 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@mastra/pg": "1.40.1",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
