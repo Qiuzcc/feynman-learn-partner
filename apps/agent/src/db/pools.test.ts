@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest'
+import { Client } from 'pg'
+import { expect, it, vi } from 'vitest'
 import { createDatabasePools } from './pools'
 
 const env = {
@@ -33,11 +34,28 @@ it.each([
   },
 )
 
+it('ignores PGPORT for omitted and explicit ports', ({ onTestFinished }) => {
+  vi.stubEnv('PGPORT', '5433')
+  onTestFinished(() => {
+    vi.unstubAllEnvs()
+  })
+  const { appPool, observabilityPool, close } = createDatabasePools({
+    ...env,
+    OBSERVABILITY_DATABASE_URL: 'postgres://observer@db:5434/app',
+  })
+  onTestFinished(close)
+  expect(new Client(appPool.options)).toMatchObject({ port: 5432 })
+  expect(new Client(observabilityPool.options)).toMatchObject({ port: 5434 })
+})
+
 it('binds Drizzle only to the app pool and closes both lazy bounded pools', async () => {
   const { appPool, observabilityPool, db, close } = createDatabasePools(env)
   expect(db.$client).toBe(appPool)
   expect(appPool).not.toBe(observabilityPool)
-  expect(appPool.options.connectionString).toBe(env.DATABASE_URL)
+  expect(new Client(appPool.options)).toMatchObject({
+    user: 'app',
+    database: 'app',
+  })
   expect(observabilityPool.options.connectionString).toBe(
     env.OBSERVABILITY_DATABASE_URL,
   )

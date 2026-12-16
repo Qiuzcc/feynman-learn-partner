@@ -24,9 +24,10 @@ function databaseUrl(env: DatabaseEnv, key: keyof DatabaseEnv) {
       )
     )
       throw new Error()
+    url.port ||= '5432'
     return {
-      value,
-      target: `${url.hostname.toLowerCase()}:${url.port || '5432'}/${name}`,
+      value: url.href,
+      target: `${url.host.toLowerCase()}/${name}`,
     }
   } catch {
     throw new Error(`Invalid ${key}`)
