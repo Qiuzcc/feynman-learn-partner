@@ -5,11 +5,70 @@ import type { PostgresStoreVNext } from '@mastra/pg'
 import { convertArrayToReadableStream } from 'ai/test'
 import { initStudioStorage } from './storage'
 
+const sensitiveFields = [
+  'password', 'passwd', 'apiKey', 'accessToken', 'refreshToken', 'clientSecret',
+  'privateKey', 'authorization', 'bearerToken', 'secret', 'token',
+]
+const sensitiveKeys = new Set(sensitiveFields.map(field => field.toLowerCase()))
+
 export async function createStudioService(storage: PostgresStoreVNext, timeoutMs?: number) {
   const enabled = await initStudioStorage(storage, timeoutMs)
-  return enabled ? createValidationService(storage) : buildService(storage, undefined)
+  if (!enabled) return buildService(storage, undefined)
+  return buildService(storage, new Observability({
+    sensitiveDataFilter: { sensitiveFields },
+    configs: {
+      default: {
+        serviceName: 'pg-validation', exporters: [new StudioExporter()],
+        serializationOptions: {
+          maxStringLength: Number.MAX_SAFE_INTEGER, maxArrayLength: Number.MAX_SAFE_INTEGER,
+          maxObjectKeys: Number.MAX_SAFE_INTEGER, maxDepth: 64,
+        },
+      },
+    },
+  }))
 }
 
+function maskText(text: string) {
+  return text
+    .replace(/\b(?:sk-[\w-]{16,}|gh[pousr]_[\w]{20,}|github_pat_[\w]{22,}|AKIA[A-Z0-9]{16}|AIza[\w-]{35})/g, '[REDACTED]')
+    .replace(/(\bBearer\s+)[\w.~+/=-]{8,}/gi, '$1[REDACTED]')
+    .replace(/(\b[a-z][\w+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, '$1[REDACTED]@')
+    .replace(/-----BEGIN ([A-Z ]*PRIVATE KEY)-----[\s\S]*?-----END \1-----/g, '[REDACTED]')
+    .replace(
+      /((?:\b|_)(?:password|passwd|api[_-]?key|client[_-]?secret|access[_-]?token)["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[\w.~!@#$%+/=-]{6,}(?=\s|[,;&}]|$))/gi,
+      (match, prefix: string, value: string) => {
+        if (/^(?:string|number|boolean|undefined|[a-z_$][\w$]*(?:\.[a-z_$][\w$]*)+)$/i.test(value)) return match
+        const quote = /^["']/.test(value) ? value[0] : ''
+        return `${prefix}${quote}[REDACTED]${quote}`
+      },
+    )
+}
+
+function maskEvent<T>(value: T): T {
+  if (typeof value === 'string') return maskText(value) as T
+  if (!value || typeof value !== 'object' || value instanceof Date) return value
+  if (Array.isArray(value)) return value.map(maskEvent) as T
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+    key, sensitiveKeys.has(key.replace(/[\s_-]/g, '').toLowerCase())
+      ? '[REDACTED]' : maskEvent(item),
+  ])) as T
+}
+
+class StudioExporter extends MastraStorageExporter {
+  override onTracingEvent(event: Parameters<MastraStorageExporter['onTracingEvent']>[0]) {
+    return super.onTracingEvent(maskEvent(event))
+  }
+
+  override onMetricEvent(event: Parameters<MastraStorageExporter['onMetricEvent']>[0]) {
+    return super.onMetricEvent(maskEvent(event))
+  }
+
+  override onLogEvent(event: Parameters<MastraStorageExporter['onLogEvent']>[0]) {
+    return super.onLogEvent(maskEvent(event))
+  }
+}
+
+// 裸库特征测试使用默认导出器，不代表 Studio 配置。
 export function createValidationService(storage: PostgresStoreVNext) {
   return buildService(storage, new Observability({
     configs: { default: { serviceName: 'pg-validation', exporters: [new MastraStorageExporter()] } },
