@@ -2,6 +2,31 @@ import { randomUUID } from 'node:crypto'
 import { PostgresStoreVNext } from '@mastra/pg'
 import { createDatabasePools } from '../db/pools'
 
+export async function initStudioStorage(store: PostgresStoreVNext, timeoutMs = 2000) {
+  // 保留 VNext 对业务域的单连接初始化，仅独立启动观测域。
+  const { observability } = store.stores
+  delete store.stores.observability
+  await store.init()
+  if (!observability) return false
+
+  let timer: NodeJS.Timeout | undefined
+  try {
+    await Promise.race([
+      observability.init(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('观测初始化超时')), timeoutMs)
+      }),
+    ])
+    store.stores.observability = observability
+    return true
+  } catch {
+    console.warn('Studio 观测初始化失败或超时，已停用观测导出')
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export function createValidationStorage(mode: 'temporary' | 'studio' = 'temporary') {
   const pools = createDatabasePools({
     DATABASE_URL:

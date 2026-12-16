@@ -3,8 +3,20 @@ import { Mastra } from '@mastra/core/mastra'
 import { MastraStorageExporter, Observability } from '@mastra/observability'
 import type { PostgresStoreVNext } from '@mastra/pg'
 import { convertArrayToReadableStream } from 'ai/test'
+import { initStudioStorage } from './storage'
+
+export async function createStudioService(storage: PostgresStoreVNext, timeoutMs?: number) {
+  const enabled = await initStudioStorage(storage, timeoutMs)
+  return enabled ? createValidationService(storage) : buildService(storage, undefined)
+}
 
 export function createValidationService(storage: PostgresStoreVNext) {
+  return buildService(storage, new Observability({
+    configs: { default: { serviceName: 'pg-validation', exporters: [new MastraStorageExporter()] } },
+  }))
+}
+
+function buildService<T extends Observability | undefined>(storage: PostgresStoreVNext, observability: T) {
   const finish = {
     finishReason: { unified: 'stop', raw: 'stop' },
     usage: {
@@ -35,11 +47,9 @@ export function createValidationService(storage: PostgresStoreVNext) {
       },
     }],
   })
-  const observability = new Observability({
-    configs: { default: { serviceName: 'pg-validation', exporters: [new MastraStorageExporter()] } },
-  })
   const mastra = new Mastra({
-    agents: { pgValidation }, storage, observability,
+    agents: { pgValidation }, storage,
+    ...(observability && { observability }),
     server: { host: '127.0.0.1', port: 4199 },
   })
   return { mastra, observability }

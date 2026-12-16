@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createValidationService } from './service'
+import { createStudioService } from './service'
 import { createValidationStorage } from './storage'
 
 test('Agent 的 Trace、Metric 和关联 Log 只写观测库，重建后仍可查询', async () => {
   const { schema, createStore, appPool, observabilityPool, close } = createValidationStorage()
   try {
     const writer = createStore()
-    const { mastra, observability } = createValidationService(writer)
+    const { mastra, observability } = await createStudioService(writer)
+    assert.ok(observability)
     let traceId: string
     try {
       await writer.init()

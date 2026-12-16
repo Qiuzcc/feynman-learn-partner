@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { Pool, type QueryResult } from 'pg'
-import { createValidationService } from './service'
+import { createStudioService, createValidationService } from './service'
 import { createValidationStorage } from './storage'
 
 const signals = [
@@ -142,6 +142,30 @@ test('BLOCKER：观测池不可用阻断 VNext init，捕获失败后可单独�
   await assert.rejects(store.init(), { id: 'MASTRA_STORAGE_PG_VNEXT_INIT_FAILED', message: /pool after calling end/i })
   await business('startup')
   await noFallback()
+})
+
+for (const fault of ['不可用', '超时'] as const) {
+  test(`Studio 观测初始化${fault}仍可生成回复和读写 memory，且不回写业务库`, { timeout: 10000 }, async t => {
+    const { store, observabilityPool, business, noFallback } = fixture(t)
+    if (fault === '不可用') await observabilityPool.end()
+    else {
+      assert.ok(store.stores.observability)
+      t.mock.method(store.stores.observability, 'init', () => new Promise(resolve => setTimeout(resolve, 300)))
+    }
+    const { mastra, observability } = await createStudioService(store, 50)
+    assert.equal(observability, undefined)
+    assert.equal((await mastra.getAgent('pgValidation').generate('offline')).text, 'pong')
+    await business('degraded')
+    assert.equal(await store.getStore('observability'), undefined)
+    await noFallback()
+  })
+}
+
+test('Studio 业务初始化失败必须抛出', async t => {
+  const { store } = fixture(t)
+  assert.ok(store.stores.memory)
+  t.mock.method(store.stores.memory, 'init', async () => { throw new Error('memory unavailable') })
+  await assert.rejects(createStudioService(store), /memory unavailable/)
 })
 
 test('运行中断连不阻断业务，flush 不拒绝但三信号均记录导出错误', async t => {

@@ -1,5 +1,5 @@
-import { createValidationService } from './service'
+import { createStudioService } from './service'
 import { createValidationStorage } from './storage'
 
 const studio = createValidationStorage('studio')
-export const mastra = createValidationService(studio.createStore()).mastra
+export const mastra = (await createStudioService(studio.createStore())).mastra
