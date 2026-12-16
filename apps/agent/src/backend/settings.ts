@@ -6,6 +6,7 @@ import { PROVIDER_PRESETS } from '../server/provider-presets'
 import { testModelConnections, testWebSearchConnection, type ModelTestInput } from '../server/model-connection-tester'
 import type { BackendPools } from './storage'
 import { createCredentials, type Scope } from './credentials'
+import type { ConversationRuntimeConfig } from '../server/settings-types'
 
 export type Ref = { modelEntryId: string; connectionId: string }
 export type View = SettingsResponse & { version: number }
@@ -65,6 +66,33 @@ export class SettingsStore {
     const rows = await this.deps.db.select().from(modelConnections).where(and(eq(modelConnections.id, id), eq(modelConnections.userId, this.owner.userId))).limit(1)
     if (!rows[0]) throw new SettingsError(404, 'Model not found')
     return { row: rows[0], key: this.deps.credentials.open(this.scope(id), rows[0].encryptedApiKey) }
+  }
+  async runtimeModel(ref: Ref): Promise<{ config: ConversationRuntimeConfig; apiKey: string }> {
+    const rows = await this.deps.db.select().from(modelEntries).where(and(
+      eq(modelEntries.id, ref.modelEntryId),
+      eq(modelEntries.connectionId, ref.connectionId),
+      eq(modelEntries.userId, this.owner.userId),
+    )).limit(1)
+    const row = rows[0]
+    if (!row) throw new SettingsError(409, 'Model reference is no longer valid')
+    const { key } = await this.secret(ref.connectionId)
+    return {
+      config: {
+        modelEntryId: row.id,
+        connectionId: row.connectionId,
+        providerId: row.providerId,
+        providerName: row.providerName,
+        baseUrl: row.baseUrl,
+        modelId: row.modelId,
+        contextUsageLimit: null,
+      },
+      apiKey: key,
+    }
+  }
+  async webSearchApiKey(): Promise<string | null> {
+    const rows = await this.deps.db.select().from(userSettings).where(eq(userSettings.userId, this.owner.userId)).limit(1)
+    const sealed = rows[0]?.webSearchEncryptedApiKey
+    return sealed ? this.deps.credentials.open(this.scope(this.owner.userId, 'search'), sealed) : null
   }
   private async test(apiKey: string, input: ModelTestInput) {
     const results = await (this.deps.modelTester ?? testModelConnections)(input)

@@ -1,16 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
-import { and, eq } from 'drizzle-orm'
-import type { ConversationDTO, ConversationMessagesPage, ForkConversationResponse, ReasoningLevel } from '@feynman-learn-partner/contracts'
+import type { ConversationDTO, ConversationMessagesPage, ForkConversationResponse } from '@feynman-learn-partner/contracts'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import type { StorageThreadType } from '@mastra/core/memory'
-import { modelEntries, userSettings } from '../db/schema'
-import { getAvailableContextLimits } from '../server/settings-types'
 import { rebuildClonedThreadObservationalMemory, ObservationalMemoryRebuildError } from '../server/observational-memory-maintenance'
 import { ExecutionError } from './execution'
 import { MemoryError, memoryFor, type MemoryDeps } from './memory'
-import type { Ref } from './settings'
+import { RuntimeError, type BackendRuntime, type Binding } from './runtime'
 import type { BackendPools } from './storage'
 import type { Owner } from './server'
 
@@ -29,9 +26,8 @@ const messagesQuerySchema = z.object({
   before: z.string().refine(value => !Number.isNaN(Date.parse(value)), 'before must be an ISO timestamp').optional(),
 })
 
-type RuntimeConfig = Ref & { reasoningLevel?: ReasoningLevel; contextUsageLimit: number | null }
 type Env = { Variables: { owner: Owner } }
-type ConversationDeps = MemoryDeps & { db: BackendPools['db'] }
+type ConversationDeps = MemoryDeps & { db: BackendPools['db']; runtime: BackendRuntime }
 
 function parseWith<T>(schema: z.ZodType<T>, value: unknown): T {
   const parsed = schema.safeParse(value)
@@ -51,7 +47,7 @@ function toDTO(thread: StorageThreadType): ConversationDTO {
   const fallbackTitle = typeof thread.metadata?.fallbackTitle === 'string' ? thread.metadata.fallbackTitle : ''
   const titleKind = thread.metadata?.titleSource === 'manual' ? 'manual' : thread.title ? 'generated' : fallbackTitle ? 'preview' : 'none'
   const title = titleKind === 'manual' || titleKind === 'generated' ? thread.title ?? NEW_CONVERSATION_TITLE : titleKind === 'preview' ? fallbackTitle : NEW_CONVERSATION_TITLE
-  const runtimeConfig = thread.metadata?.runtimeConfig as RuntimeConfig | undefined
+  const runtimeConfig = thread.metadata?.runtimeConfig as Binding | undefined
   return {
     id: thread.id,
     resourceId: thread.resourceId,
@@ -68,45 +64,9 @@ function toDTO(thread: StorageThreadType): ConversationDTO {
   }
 }
 
-function reasoningLevels(value: string): ReasoningLevel[] {
-  const parsed: unknown = JSON.parse(value)
-  return Array.isArray(parsed) ? parsed.filter((level): level is ReasoningLevel => level === 'off' || level === 'standard' || level === 'deep') : []
-}
-
-async function resolveBinding(db: BackendPools['db'], owner: Owner, input: z.infer<typeof modelConfigSchema>): Promise<RuntimeConfig> {
-  const rows = await db.select().from(modelEntries).where(and(eq(modelEntries.id, input.modelEntryId), eq(modelEntries.userId, owner.userId))).limit(1)
-  const row = rows[0]
-  if (!row) throw new MemoryError(404, 'Model not found')
-  const levels = reasoningLevels(row.reasoningLevels)
-  if (input.reasoningLevel !== undefined && !levels.includes(input.reasoningLevel)) throw new MemoryError(400, 'Invalid reasoning level')
-  if (input.contextUsageLimit !== null && !getAvailableContextLimits(row.contextWindow).includes(input.contextUsageLimit)) throw new MemoryError(400, 'Unsupported context usage limit')
-  return {
-    modelEntryId: row.id,
-    connectionId: row.connectionId,
-    ...(input.reasoningLevel !== undefined ? { reasoningLevel: input.reasoningLevel } : {}),
-    contextUsageLimit: input.contextUsageLimit,
-  }
-}
-
-async function defaultBinding(db: BackendPools['db'], owner: Owner): Promise<RuntimeConfig | undefined> {
-  const settings = await db.select().from(userSettings).where(eq(userSettings.userId, owner.userId)).limit(1)
-  const defaults = settings[0]
-  if (!defaults?.defaultModelEntryId) return undefined
-  const rows = await db.select().from(modelEntries).where(and(eq(modelEntries.id, defaults.defaultModelEntryId), eq(modelEntries.userId, owner.userId))).limit(1)
-  const row = rows[0]
-  if (!row) return undefined
-  const levels = reasoningLevels(row.reasoningLevels)
-  return {
-    modelEntryId: row.id,
-    connectionId: row.connectionId,
-    ...(levels.length > 0 ? { reasoningLevel: defaults.defaultReasoningLevel as ReasoningLevel } : {}),
-    contextUsageLimit: defaults.contextUsageLimit,
-  }
-}
-
 function errorResponse(c: Context, error: unknown): Response {
   if (error instanceof ObservationalMemoryRebuildError) return c.json({ error: error.message, code: error.code }, 500)
-  if (error instanceof MemoryError || error instanceof ExecutionError) return c.json({ error: error.message }, error.status as 400)
+  if (error instanceof MemoryError || error instanceof ExecutionError || error instanceof RuntimeError) return c.json({ error: error.message }, error.status as 400)
   if (error instanceof SyntaxError || error instanceof z.ZodError) return c.json({ error: 'Invalid request' }, 400)
   if (error && typeof error === 'object' && 'status' in error && [401, 503].includes(Number(error.status))) return c.body(null, Number(error.status) as 401 | 503)
   return c.json({ error: 'Internal server error' }, 500)
@@ -137,11 +97,17 @@ export function mountConversations(app: Hono, requireOwner: (headers: Headers) =
     rejectClientIdentity(c)
     const owner = c.get('owner')
     const body = parseWith(createSchema, await parseJson(c))
-    const runtimeConfig = body.modelConfig ? await resolveBinding(deps.db, owner, body.modelConfig) : await defaultBinding(deps.db, owner)
+    const id = randomUUID()
+    const input = body.modelConfig ? {
+      modelEntryId: body.modelConfig.modelEntryId,
+      ...(body.modelConfig.reasoningLevel !== undefined ? { reasoningLevel: body.modelConfig.reasoningLevel } : {}),
+      contextUsageLimit: body.modelConfig.contextUsageLimit,
+    } : undefined
+    const runtimeConfig = await deps.runtime.bindModel(owner, id, input?.modelEntryId, input)
     const conversation = await deps.memory.createThread({
-      threadId: randomUUID(),
+      threadId: id,
       resourceId: owner.resourceId,
-      metadata: { titleSource: 'auto', ...(runtimeConfig ? { runtimeConfig } : {}) },
+      metadata: { titleSource: 'auto', runtimeConfig },
     })
     return c.json({ conversation: toDTO(conversation) }, 201)
   }))
@@ -213,7 +179,10 @@ export function mountConversations(app: Hono, requireOwner: (headers: Headers) =
     const id = threadId(c)
     await scoped.ownedThread(owner, id)
     const body = parseWith(modelConfigSchema, await parseJson(c))
-    const runtimeConfig = await resolveBinding(deps.db, owner, body)
+    const runtimeConfig = await deps.runtime.bindModel(owner, id, body.modelEntryId, {
+      ...(body.reasoningLevel !== undefined ? { reasoningLevel: body.reasoningLevel } : {}),
+      contextUsageLimit: body.contextUsageLimit,
+    })
     const updated = await deps.execution.withExecution(owner, id, async () => {
       const thread = await scoped.ownedThread(owner, id)
       return deps.memory.updateThread({ id: thread.id, metadata: { ...thread.metadata, runtimeConfig }, memoryConfig: deps.memory.getMergedThreadConfig() })

@@ -132,11 +132,11 @@
 
 **接口：** `bindModel(owner: Owner, threadId: string, modelEntryId?: string): Promise<Ref>`、`resolveModel(owner: Owner, ref: Ref): Promise<LanguageModel>`（AI SDK 类型）、`search(owner: Owner, query: string): Promise<unknown>`。服务端闭包使用 4.3 与 4.4，模型对象禁止序列化。
 
-- [ ] 1. 测试 `双用户并行解析各自模型及搜索`：`assert.deepEqual(matches, [true,true])`、`assert.equal(fallbackCalls, 0)`；覆盖默认切换、空配置、同连接换密钥、显式重选、被删引用、工具和记忆模型。
-- [ ] 2. 运行 T，确认现有会话未绑定模型引用，无法分别调用本机端点。
-- [ ] 3. 复用 `S/mastra/model-registry.ts` 无状态能力；通过请求级上下文传主体、引用、推理配置及执行代次，调用时重新解析，不传明文。共享 Agent 定义，不复用旧入口的默认模型闭包。创建与显式更新线程时只写受控引用。
-- [ ] 4. 运行 T、V，核对本机端点匹配布尔结果、元数据无合成密钥，未配置用户不触发外部调用。
-- [ ] 5. 提交 `feat(agent): 按请求解析个人模型和搜索工具（5.3）`。
+- [x] 1. 测试 `双用户并行解析各自模型及搜索`：`assert.deepEqual(matches, [true,true])`、`assert.equal(fallbackCalls, 0)`；覆盖默认切换、空配置、同连接换密钥、显式重选、被删引用、工具和记忆模型。
+- [x] 2. 运行 T，确认现有会话未绑定模型引用，无法分别调用本机端点。
+- [x] 3. 复用 `S/mastra/model-registry.ts` 无状态能力；通过请求级上下文传主体、引用、推理配置及执行代次，调用时重新解析，不传明文。共享 Agent 定义，不复用旧入口的默认模型闭包。创建与显式更新线程时只写受控引用。
+- [x] 4. 运行 T、V，核对本机端点匹配布尔结果、元数据无合成密钥，未配置用户不触发外部调用。
+- [x] 5. 提交 `feat(agent): 按请求解析个人模型和搜索工具（5.3）`。
 
 ### Task 5.4：聊天流、上下文和建议
 

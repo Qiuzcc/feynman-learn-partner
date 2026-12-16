@@ -1,4 +1,5 @@
 import { createTool } from '@mastra/core/tools'
+import type { RequestContext } from '@mastra/core/request-context'
 import { z } from 'zod'
 
 import { WEB_FETCH_MAX_CHARACTERS } from '../../config'
@@ -19,7 +20,7 @@ export function truncateMarkdown(
 }
 
 export type WebFetchToolOptions = {
-  getApiKey: () => Promise<string | null>
+  getApiKey: (requestContext?: RequestContext) => Promise<string | null>
   fetchImpl?: typeof fetch
 }
 
@@ -38,8 +39,8 @@ export function createWebFetchTool({
       truncated: z.boolean(),
       originalLength: z.number().int().nonnegative(),
     }),
-    execute: async input => {
-      const apiKey = await getApiKey()
+    execute: async (input, context) => {
+      const apiKey = await getApiKey(context?.requestContext)
       if (!apiKey) throw new Error('Web search API key is not configured')
       const page = await createDeepSeekClient({
         apiKey,

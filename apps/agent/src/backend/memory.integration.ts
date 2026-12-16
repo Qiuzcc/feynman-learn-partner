@@ -39,6 +39,16 @@ test('跨线程工作记忆合并但观察记忆独立', async () => {
     const users = await pools.db.select().from(user).where(inArray(user.email, [clientA.email, clientB.email]))
     const ownerA = { userId: users.find(row => row.email === clientA.email)!.id, resourceId: users.find(row => row.email === clientA.email)!.id }
     const ownerB = { userId: users.find(row => row.email === clientB.email)!.id, resourceId: users.find(row => row.email === clientB.email)!.id }
+    const insertModel = async (owner: typeof ownerA) => {
+      const connectionId = randomUUID()
+      const modelEntryId = randomUUID()
+      await pools.db.insert(modelConnections).values({ id: connectionId, userId: owner.userId, providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1', encryptedApiKey: 'sealed', nonce: 'nonce' })
+      await pools.db.insert(modelEntries).values({ id: modelEntryId, userId: owner.userId, connectionId, providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'model-a', contextWindow: 200000, reasoningLevels: '["standard"]' })
+      await pools.db.insert(userSettings).values({ userId: owner.userId, defaultModelEntryId: modelEntryId })
+      return { connectionId, modelEntryId }
+    }
+    const { connectionId, modelEntryId } = await insertModel(ownerA)
+    await insertModel(ownerB)
     const a1 = await createConversation(clientA, firstUrl)
     const a2 = await createConversation(clientA, secondUrl)
     const b1 = await createConversation(clientB, secondUrl)
@@ -72,11 +82,6 @@ test('跨线程工作记忆合并但观察记忆独立', async () => {
     assert.equal((await request(clientB, secondUrl, 'PATCH', `/conversations/${a1.id}`, { title: 'Stolen' })).status, 404)
     assert.equal((await (await request(clientA, firstUrl, 'GET', `/conversations/${a1.id}`)).json()).conversation.title, 'Manual title')
 
-    const connectionId = randomUUID()
-    const modelEntryId = randomUUID()
-    await pools.db.insert(modelConnections).values({ id: connectionId, userId: ownerA.userId, providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1', encryptedApiKey: 'sealed', nonce: 'nonce' })
-    await pools.db.insert(modelEntries).values({ id: modelEntryId, userId: ownerA.userId, connectionId, providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'model-a', contextWindow: 200000, reasoningLevels: '["standard"]' })
-    await pools.db.insert(userSettings).values({ userId: ownerA.userId, defaultModelEntryId: modelEntryId })
     const defaultConversation = await createConversation(clientA, firstUrl)
     assert.equal(defaultConversation.modelConfig.modelEntryId, modelEntryId)
     const bound = await request(clientA, firstUrl, 'PUT', `/conversations/${a1.id}/model-config`, { modelEntryId, reasoningLevel: 'standard', contextUsageLimit: 200000 })

@@ -1,6 +1,7 @@
 import { Agent } from '@mastra/core/agent'
 import type { AgentConfig } from '@mastra/core/agent'
 import type { Memory } from '@mastra/memory'
+import type { RequestContext } from '@mastra/core/request-context'
 
 import { createWebFetchTool } from '../tools/web-fetch'
 import { createWebSearchTool } from '../tools/web-search'
@@ -16,13 +17,15 @@ If a web tool fails, explain the failure clearly and continue with the informati
 type PersonalAssistantOptions = {
   memory: Memory
   model: AgentConfig['model']
-  getWebSearchApiKey: () => Promise<string | null>
+  getWebSearchApiKey: (requestContext?: RequestContext) => Promise<string | null>
+  fetchImpl?: typeof fetch
 }
 
 export function createPersonalAssistant({
   memory,
   model,
   getWebSearchApiKey,
+  fetchImpl,
 }: PersonalAssistantOptions): Agent {
   return new Agent({
     id: 'personalAssistant',
@@ -30,8 +33,8 @@ export function createPersonalAssistant({
     instructions: PERSONAL_ASSISTANT_INSTRUCTIONS,
     model,
     tools: {
-      webSearchTool: createWebSearchTool({ getApiKey: getWebSearchApiKey }),
-      webFetchTool: createWebFetchTool({ getApiKey: getWebSearchApiKey }),
+      webSearchTool: createWebSearchTool({ getApiKey: getWebSearchApiKey, ...(fetchImpl ? { fetchImpl } : {}) }),
+      webFetchTool: createWebFetchTool({ getApiKey: getWebSearchApiKey, ...(fetchImpl ? { fetchImpl } : {}) }),
     },
     memory,
     defaultOptions: {
