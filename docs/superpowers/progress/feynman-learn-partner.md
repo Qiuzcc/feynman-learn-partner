@@ -3,9 +3,9 @@
 - 生命周期：**Living**（仅限[本轮架构升级](../specs/2026-12-16-feynman-learn-partner-architecture-design.md)，不记录日常迭代）
 - 最近更新：2026-12-16（上海时间）
 - 最近已合入的升级基线：`main` / `024fe39`（[#5](https://github.com/Qiuzcc/feynman-learn-partner/pull/5)）。没有已确认的正式切换或部署。
-- 当前位置：Phase 3 身份认证 / Task 3.7 已审查、默认并发全量回归通过，`feat/phase-3-identity`，尚无 PR。
+- 当前位置：Phase 3 身份认证 / Task 3.7 已审查、默认并发全量回归通过，`feat/phase-3-identity`，[#6](https://github.com/Qiuzcc/feynman-learn-partner/pull/6) 待合入。
 - 阶段依据：[规格与验收](../specs/2026-12-16-phase-3-identity-design.md) · [实施计划](../plans/2026-12-16-phase-3-identity.md)。
-- 下一步：提交 Phase 3 PR 到 `main`，不自动合并。
+- 下一步：等待 #6 审阅；合入后核实 `main` 与合入提交。
 - 归档日期、最终版本与验收依据：未归档。
 
 ## 路线与放行条件
@@ -18,7 +18,7 @@
 | 1 | 开发与测试双库隔离、重复迁移、持久化 | 已合入 | [#3](https://github.com/Qiuzcc/feynman-learn-partner/pull/3) / `5d7f249` |
 | 2 | Mastra 分库、三类信号、Studio、故障验证 | 已合入，暴露阻塞项 | [#4](https://github.com/Qiuzcc/feynman-learn-partner/pull/4) / `99e27d4` |
 | 2.1 | 独立验证服务补齐降级、脱敏与容量清理 | 已合入，非正式切换 | [#5](https://github.com/Qiuzcc/feynman-learn-partner/pull/5) / `024fe39` |
-| 3 | 认证闭环、受保护路由、Desktop 原型 | 已验证 | — |
+| 3 | 认证闭环、受保护路由、Desktop 原型 | PR 待合入 | [#6](https://github.com/Qiuzcc/feynman-learn-partner/pull/6) |
 | 4 | 业务数据归属、密钥加密、事务、知识文档持久化 | 未开始 | — |
 | 5 | 并发隔离、同会话冲突、Workflow 恢复 | 未开始 | — |
 | 6 | Web / Desktop 登录与缓存隔离，移除内置后端 | 未开始 | — |
@@ -44,7 +44,7 @@
 - 3.7 `b5ff7c4`：Chromium 160.0.8195.19 与 Electron 45.7.0 同户独立登录、刷新、服务重启、撤销与退出通过。PG 5/5、类型检查、Agent 470、Desktop 23 通过。Web 默认并发与基线同为存储异常两例失败，3 workers 516/516。
 
 - 整分支审查 `f9759d7`：改密写入失败时事务回滚，保留旧密码与两端会话。
-- 3.7 复验：将应用冷加载移出 Web 单例计时，消除首例超时及次例重复挂载。默认并发 Web 连续两次 516/516；全套 Agent 470、Desktop 23、PG 6、跨端与类型检查均通过。
+- 3.7 复验 `4643043`：将应用冷加载移出 Web 单例计时，消除首例超时及次例重复挂载。默认并发 Web 连续两次 516/516；全套 Agent 470、Desktop 23、PG 6、跨端与类型检查均通过。
 
 ## 已交付任务与验收
 
