@@ -82,7 +82,7 @@ test('重复迁移保留认证表与会话', async () => {
 - [x] **2. 确认红灯。** `pnpm db:test:up && pnpm --filter agent test:identity`，预期只有 schema、缺少四表。
 - [x] **3. 实现。** 在现有 `auth` schema 按锁定版本的核心模型定义列、类型、唯一邮箱、唯一会话令牌与用户外键；执行 `pnpm db:generate`，审查只新增认证对象，不引入第二套迁移器。
 - [x] **4. 复验。** 串行执行 `pnpm test:db && pnpm db:test:up && pnpm --filter agent test:identity`，确认原有双库测试及新增约束、重复迁移测试通过。
-- [ ] **5. 提交。** `feat(agent): 用 Drizzle 管理认证表迁移（3.2）`。
+- [x] **5. 提交。** `feat(agent): 用 Drizzle 管理认证表迁移（3.2）`。
 
 ### Task 3.3：持久化注册、登录与会话生命周期
 
@@ -90,7 +90,7 @@ test('重复迁移保留认证表与会话', async () => {
 
 **接口：** 使用 3.2 四表和 `type Pools = ReturnType<typeof createDatabasePools>`。导出 `type AuthOptions = { db: Pools['db']; baseURL: string; origins: string[]; secret: string; registrationOpen?: boolean }`、`createAuth(options: AuthOptions)`、`type Auth = ReturnType<typeof createAuth>`、`startServer(options: AuthOptions): Promise<{ url: string; close(): Promise<void> }>`。测试夹具 `startFixture(registrationOpen?: boolean)` 提供 `url`、`restart(): Promise<void>` 和 `close(): Promise<void>`，重启保留配置、地址和数据库。
 
-- [ ] **1. 写测试。** 使用临时测试账户和独立 HTTP 客户端，覆盖缺失密钥、注册、重复邮箱、错误密码、正确登录、恢复、重启、退出、过期与撤销。断言按会话内容而非仅状态码判断。
+- [x] **1. 写测试。** 使用临时测试账户和独立 HTTP 客户端，覆盖缺失密钥、注册、重复邮箱、错误密码、正确登录、恢复、重启、退出、过期与撤销。断言按会话内容而非仅状态码判断。
 
 ```ts
 // 服务重启保留会话；退出、撤销和过期分别回到匿名状态
@@ -100,10 +100,10 @@ assert.equal(afterWrongPassword, null)
 assert.deepEqual([afterLogout, afterRevocation, afterExpiry], [null, null, null])
 ```
 
-- [ ] **2. 确认红灯。** `pnpm --filter agent test:identity`，确认临时存储不能跨服务重启恢复。先接通测试入口，不能以导入错误代替断言失败。
-- [ ] **3. 实现。** 将 3.1 的挂载逻辑提取到隔离服务，使用 `drizzleAdapter` 的 `pg` 提供方和显式四表映射。启用邮箱密码，按选项控制注册，禁用延迟失效的会话缓存。仅发布注册、登录、退出、读取和管理本人会话所需的认证路径。测试固定有效密钥跨重启复用，生产入口不引用夹具。探针改由 `tsx` 加载共享服务。
-- [ ] **4. 复验。** `pnpm --filter agent test:identity && pnpm typecheck:agent`，所有生命周期场景通过，日志只包含非敏感结果。
-- [ ] **5. 提交。** `feat(agent): 持久化账户与登录会话（3.3）`。
+- [x] **2. 确认红灯。** `pnpm --filter agent test:identity`，确认临时存储不能跨服务重启恢复。先接通测试入口，不能以导入错误代替断言失败。
+- [x] **3. 实现。** 将 3.1 的挂载逻辑提取到隔离服务，使用 `drizzleAdapter` 的 `pg` 提供方和显式四表映射。启用邮箱密码，按选项控制注册，禁用延迟失效的会话缓存。仅发布注册、登录、退出、读取和管理本人会话所需的认证路径。测试固定有效密钥跨重启复用，生产入口不引用夹具。探针改由 `tsx` 加载共享服务。
+- [x] **4. 复验。** `pnpm --filter agent test:identity && pnpm typecheck:agent`，所有生命周期场景通过，日志只包含非敏感结果。
+- [x] **5. 提交。** `feat(agent): 持久化账户与登录会话（3.3）`。
 
 ### Task 3.4：账户更新与多设备语义
 
@@ -111,7 +111,7 @@ assert.deepEqual([afterLogout, afterRevocation, afterExpiry], [null, null, null]
 
 **接口：** 使用 `startFixture(true)`。增加 `POST /auth/update-user` 的昵称字段 `name` 和 `POST /auth/change-password` 的 `currentPassword`、`newPassword`，服务端决定撤销其他设备。
 
-- [ ] **1. 写测试。** 同一用户两台设备加独立用户，检查昵称同步、错误改密、成功改密、本人单设备撤销与另一个用户不受影响。
+- [x] **1. 写测试。** 同一用户两台设备加独立用户，检查昵称同步、错误改密、成功改密、本人单设备撤销与另一个用户不受影响。
 
 ```ts
 // 改密前后，按当前设备、其他设备、独立用户排序
@@ -121,10 +121,10 @@ assert.deepEqual(afterChange, [true, false, true])
 assert.deepEqual([oldPasswordAccepted, newPasswordAccepted], [false, true])
 ```
 
-- [ ] **2. 确认红灯。** `pnpm --filter agent test:identity`，预期账户更新尚未发布或其他设备未失效。
-- [ ] **3. 实现。** 用 Better Auth 原生更新能力，限制可更新字段，服务端强制 `revokeOtherSessions: true`，将当前设备的新 Cookie 传回。不得自行处理密码散列。
-- [ ] **4. 复验。** 重跑 `pnpm --filter agent test:identity`，确认当前登录有效、其他设备需重新登录、另一用户状态不变。
-- [ ] **5. 提交。** `feat(agent): 支持昵称改密和多设备会话管理（3.4）`。
+- [x] **2. 确认红灯。** `pnpm --filter agent test:identity`，预期账户更新尚未发布或其他设备未失效。
+- [x] **3. 实现。** 用 Better Auth 原生更新能力，限制可更新字段，服务端强制 `revokeOtherSessions: true`，将当前设备的新 Cookie 传回。不得自行处理密码散列。
+- [x] **4. 复验。** 重跑 `pnpm --filter agent test:identity`，确认当前登录有效、其他设备需重新登录、另一用户状态不变。
+- [x] **5. 提交。** `feat(agent): 支持昵称改密和多设备会话管理（3.4）`。
 
 ### Task 3.5：关闭注册与本机首账户初始化
 
@@ -132,7 +132,7 @@ assert.deepEqual([oldPasswordAccepted, newPasswordAccepted], [false, true])
 
 **接口：** 使用 `AuthOptions`。本机 `bootstrapFirstUser(pool: Pools['appPool'], options: Omit<AuthOptions, 'db'>, input: { email: string; name: string; password: string }): Promise<void>`；`pnpm --filter agent identity:init` 仅在已核验的测试环境交互运行。
 
-- [ ] **1. 写测试。** 默认和显式关闭注册时空库也拒绝公开注册；开放时拒绝初始化。模拟初始化失败后重试，再以两个独立连接并发初始化，检查正常登录、重复调用与日志。
+- [x] **1. 写测试。** 默认和显式关闭注册时空库也拒绝公开注册；开放时拒绝初始化。模拟初始化失败后重试，再以两个独立连接并发初始化，检查正常登录、重复调用与日志。
 
 ```ts
 // 两次并发调用恰好一次成功
@@ -142,10 +142,10 @@ assert.deepEqual([publicSignupAllowed, existingLoginAllowed], [false, true])
 assert.equal(logContainsSensitiveInput, false)
 ```
 
-- [ ] **2. 确认红灯。** `pnpm --filter agent test:identity`，确认缺少受控创建流程，或空库注册行为不符合规格。
-- [ ] **3. 实现。** 默认关闭注册。维护命令无回显读取密码，在同一数据库事务内串行化首户检查与创建；使用事务绑定的 Drizzle 和仅供本机调用的 Better Auth 实例，失败回滚。不得更改运行中服务的开关或新增 HTTP 初始化入口。
-- [ ] **4. 复验。** 重跑 `pnpm --filter agent test:identity`，确认并发不重复创建，失败后可重试，初始化后仍关闭注册。
-- [ ] **5. 提交。** `feat(agent): 控制公开注册与首账户初始化（3.5）`。
+- [x] **2. 确认红灯。** `pnpm --filter agent test:identity`，确认缺少受控创建流程，或空库注册行为不符合规格。
+- [x] **3. 实现。** 默认关闭注册。维护命令无回显读取密码，在同一数据库事务内串行化首户检查与创建；使用事务绑定的 Drizzle 和仅供本机调用的 Better Auth 实例，失败回滚。不得更改运行中服务的开关或新增 HTTP 初始化入口。
+- [x] **4. 复验。** 重跑 `pnpm --filter agent test:identity`，确认并发不重复创建，失败后可重试，初始化后仍关闭注册。
+- [x] **5. 提交。** `feat(agent): 控制公开注册与首账户初始化（3.5）`。
 
 ### Task 3.6：统一 HTTP 和 SSE 的服务端身份
 
@@ -153,7 +153,7 @@ assert.equal(logContainsSensitiveInput, false)
 
 **接口：** 使用 `Auth`、`startFixture(true)`。导出 `resolveIdentity(auth: Auth, headers: Headers): Promise<{ userId: string; resourceId: string } | null>`，供 `GET /identity`、`GET /identity-stream` 共用。
 
-- [ ] **1. 写测试。** 两个用户交错请求，验证身份仅来自会话；覆盖匿名、过期、退出、撤销、数据库不可用和未发布的旧业务入口。
+- [x] **1. 写测试。** 两个用户交错请求，验证身份仅来自会话；覆盖匿名、过期、退出、撤销、数据库不可用和未发布的旧业务入口。
 
 ```ts
 // 在发送任何事件之前确定身份
@@ -164,10 +164,10 @@ assert.equal(unavailable.headers.get('content-type')?.includes('text/event-strea
 assert.deepEqual(events, [user.id, 'done'])
 ```
 
-- [ ] **2. 确认红灯。** `pnpm --filter agent test:identity`，预期普通身份路由缺失或流式路由尚未共用身份解析。
-- [ ] **3. 实现。** 由 `auth.api.getSession({ headers })` 得到稳定用户 ID，写入请求级上下文。在开启流之前处理无会话与数据库错误；每次连接重新解析。隔离实例只发布白名单路由。
-- [ ] **4. 复验。** `pnpm --filter agent test:identity && pnpm typecheck:agent`，确认两类入口均拒绝失效会话且故障不产生事件。
-- [ ] **5. 提交。** `feat(agent): 统一普通与流式请求的身份上下文（3.6）`。
+- [x] **2. 确认红灯。** `pnpm --filter agent test:identity`，预期普通身份路由缺失或流式路由尚未共用身份解析。
+- [x] **3. 实现。** 由 `auth.api.getSession({ headers })` 得到稳定用户 ID，写入请求级上下文。在开启流之前处理无会话与数据库错误；每次连接重新解析。隔离实例只发布白名单路由。
+- [x] **4. 复验。** `pnpm --filter agent test:identity && pnpm typecheck:agent`，确认两类入口均拒绝失效会话且故障不产生事件。
+- [x] **5. 提交。** `feat(agent): 统一普通与流式请求的身份上下文（3.6）`。
 
 ### Task 3.7：跨端数据库会话验收
 
@@ -175,7 +175,7 @@ assert.deepEqual(events, [user.id, 'done'])
 
 **接口：** `pnpm --filter agent smoke:identity` 调用 `tsx src/identity-validation/smoke.mjs`；将 3.1 临时服务替换成 `startFixture(true)`，使用 3.6 两个受保护入口。
 
-- [ ] **1. 写测试。** Web 注册，Electron 单独登录同一测试账户；两端刷新、重启服务、分别访问普通接口和 SSE；撤销 Desktop 后重连，最后 Web 退出。使用临时测试输入，不经命令行传递密码或复制 Cookie。
+- [x] **1. 写测试。** Web 注册，Electron 单独登录同一测试账户；两端刷新、重启服务、分别访问普通接口和 SSE；撤销 Desktop 后重连，最后 Web 退出。使用临时测试输入，不经命令行传递密码或复制 Cookie。
 
 ```js
 // 同一用户、独立会话，撤销仅影响指定设备
@@ -186,7 +186,7 @@ assert.deepEqual(afterDesktopRevoked, [200, 401])
 assert.equal(afterWebLogout, 401)
 ```
 
-- [ ] **2. 确认红灯。** 运行 `pnpm --filter agent exec tsx src/identity-validation/smoke.mjs`，确认旧探针的分端注册不满足同一用户与重启断言。
-- [ ] **3. 实现。** 编排两端测试生命周期，逐端复查 3.1 的来源、Cookie、事件顺序与失效重连。结束时释放窗口、服务、连接和临时用户。只记录版本、来源、状态与通过项。
+- [x] **2. 确认红灯。** 运行 `pnpm --filter agent exec tsx src/identity-validation/smoke.mjs`，确认旧探针的分端注册不满足同一用户与重启断言。
+- [x] **3. 实现。** 编排两端测试生命周期，逐端复查 3.1 的来源、Cookie、事件顺序与失效重连。结束时释放窗口、服务、连接和临时用户。只记录版本、来源、状态与通过项。
 - [ ] **4. 复验。** 串行运行 `pnpm db:test:up && pnpm --filter agent test:identity && pnpm --filter agent smoke:identity && pnpm typecheck && pnpm test`。预期全部退出码为 0；缺少浏览器、Electron 或 PostgreSQL 均标为未覆盖，不得关闭 R03。
-- [ ] **5. 提交。** `test(agent): 验收跨端数据库会话与流式重连（3.7）`。整分支独立审查后再准备 PR，核对账本与证据。合入、部署和正式切换分别核实。
+- [x] **5. 提交。** `test(agent): 验收跨端数据库会话与流式重连（3.7）`。整分支独立审查后再准备 PR，核对账本与证据。合入、部署和正式切换分别核实。

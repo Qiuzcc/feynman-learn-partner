@@ -6,7 +6,10 @@ import type { createDatabasePools } from '../db/pools'
 
 export type Pools = ReturnType<typeof createDatabasePools>
 export type AuthOptions = {
-  db: Pick<Pools['db'], 'select' | 'insert' | 'update' | 'delete'>
+  db: Pick<
+    Pools['db'],
+    'select' | 'insert' | 'update' | 'delete' | 'transaction'
+  >
   baseURL: string
   origins: string[]
   secret: string
@@ -21,6 +24,7 @@ export function createAuth(options: AuthOptions, autoSignIn = true) {
     secret: options.secret,
     database: drizzleAdapter(options.db, {
       provider: 'pg',
+      transaction: true,
       schema: { user, session, account, verification },
     }),
     session: { cookieCache: { enabled: false } },

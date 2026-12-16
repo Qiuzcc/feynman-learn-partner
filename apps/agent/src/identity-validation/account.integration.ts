@@ -1,5 +1,39 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { sql } from 'drizzle-orm'
+
+test('改密最后写入失败时保留两端会话和旧密码', async t => {
+  const f = await startFixture(true)
+  t.after(f.close)
+  const a = await f.client(),
+    b = await f.client()
+  const input = credentials()
+  assert.ok((await a.post('sign-up/email', input)).ok())
+  assert.ok((await b.post('sign-in/email', input)).ok())
+  const id = (await a.current()).user.id
+  assert.match(id, /^[a-zA-Z0-9_-]+$/)
+  const constraint = sql.identifier(`fail_${crypto.randomUUID()}`)
+  await f.pools.db.execute(
+    sql`alter table auth.session add constraint ${constraint} check (user_id <> ${sql.raw(`'${id}'`)}) not valid`,
+  )
+  const errorLog = t.mock.method(console, 'error', () => {})
+  try {
+    const response = await a.post('change-password', {
+      currentPassword: input.password,
+      newPassword: crypto.randomUUID(),
+    })
+    assert.ok(!response.ok())
+  } finally {
+    errorLog.mock.restore()
+    await f.pools.db.execute(
+      sql`alter table auth.session drop constraint ${constraint}`,
+    )
+  }
+  assert.ok(await a.current())
+  assert.ok(await b.current())
+  const third = await f.client()
+  assert.ok((await third.post('sign-in/email', input)).ok())
+})
 import { credentials, startFixture } from './fixture'
 
 test('昵称同步，改密只撤销本人其他设备，错误密码不影响会话', async t => {
