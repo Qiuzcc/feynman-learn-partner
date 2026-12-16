@@ -9,7 +9,7 @@ export const Route = createFileRoute('/settings')({
     const { state } = useSession()
     const { pathname } = useLocation()
     useEffect(() => {
-      if (state.kind === 'ready') rememberSettingsRoute(pathname)
+      if (state.kind === 'ready') rememberSettingsRoute(state.scope, pathname)
     }, [state, pathname])
     return <SettingsRouteLayout />
   },

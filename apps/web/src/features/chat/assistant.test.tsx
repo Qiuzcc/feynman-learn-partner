@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -47,7 +48,7 @@ describe('Assistant', () => {
   it('renders the thread view without creating a new runtime', () => {
     render(
       <Assistant
-        resourceId="resource-a"
+        scope={testScope}
         threadId="thread-a"
         modelConfig={null}
         onModelConfigChange={vi.fn()}
@@ -68,7 +69,7 @@ describe('Assistant', () => {
   it('passes a model-related block reason to the thread', () => {
     render(
       <Assistant
-        resourceId="resource-a"
+        scope={testScope}
         threadId="thread-a"
         modelConfig={null}
         onModelConfigChange={vi.fn()}
@@ -87,7 +88,7 @@ describe('Assistant', () => {
   it('registers the model selector in the composer extra slot', () => {
     render(
       <Assistant
-        resourceId="resource-a"
+        scope={testScope}
         threadId="thread-a"
         modelConfig={null}
         onModelConfigChange={vi.fn()}
@@ -103,7 +104,7 @@ describe('Assistant', () => {
   it('passes the send limit state to the thread', () => {
     render(
       <Assistant
-        resourceId="resource-a"
+        scope={testScope}
         threadId="thread-a"
         modelConfig={null}
         onModelConfigChange={vi.fn()}

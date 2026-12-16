@@ -1,10 +1,10 @@
 import { AssistantChatTransport } from '@assistant-ui/ai-sdk'
 import type { UIMessage } from 'ai'
 
-import { CHAT_ENDPOINT } from '@/lib/config'
+import { workspaceFetch, type Scope } from '@/lib/workspace'
 
 type ChatTransportOptions = {
-  resourceId: string
+  scope: Scope
   threadId: string
   fetchImpl?: typeof fetch
   beforeSend?: () => Promise<string>
@@ -14,7 +14,7 @@ type ChatTransportOptions = {
 }
 
 export function createChatTransport({
-  resourceId,
+  scope,
   threadId,
   fetchImpl,
   beforeSend,
@@ -24,14 +24,16 @@ export function createChatTransport({
 }: ChatTransportOptions) {
   let activeThreadId = threadId
   return new AssistantChatTransport({
-    api: CHAT_ENDPOINT,
-    ...(fetchImpl === undefined ? {} : { fetch: fetchImpl }),
+    api: `${scope.origin}/chat/personalAssistant`,
+    fetch: workspaceFetch(scope, fetchImpl),
     async prepareSendMessagesRequest({ messages }) {
+      scope.signal.throwIfAborted()
       const replaceFromMessageId = getReplaceFromMessageId?.()
       const latestMessage = messages.at(-1)
       if (!latestMessage) throw new Error('Cannot send an empty conversation')
       if (beforeSend && activeThreadId === threadId) {
         activeThreadId = await beforeSend()
+        scope.signal.throwIfAborted()
       }
       const metadata = latestMessage.metadata as
         Record<string, unknown> | undefined
@@ -58,7 +60,7 @@ export function createChatTransport({
       return {
         body: {
           messages: [newestMessage],
-          memory: { resource: resourceId, thread: activeThreadId },
+          memory: { thread: activeThreadId },
           ...(replaceFromMessageId ? { replaceFromMessageId } : {}),
         },
       }

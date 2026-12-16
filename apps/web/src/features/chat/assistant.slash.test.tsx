@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { UIMessage } from 'ai'
@@ -86,7 +87,7 @@ function AssistantHarness({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <Assistant
-        resourceId="resource-a"
+        scope={testScope}
         threadId={threadId}
         modelConfig={null}
         onModelConfigChange={vi.fn()}

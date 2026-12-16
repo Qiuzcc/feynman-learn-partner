@@ -12,6 +12,7 @@ import { ChatPage } from './chat-page'
 import { ChatRuntimeHost } from './chat-runtime-host'
 import { ChatRuntimeViewProvider } from './chat-runtime-view-context'
 import { KnowledgeDocBridge } from './knowledge-doc-bridge'
+import { testScope } from '@/test/scope'
 import {
   ConversationsContext,
   DRAFT_THREAD_ID,
@@ -42,7 +43,7 @@ vi.mock('./chat-runtime-host', async () => {
       return target && active?.runtime
         ? createPortal(
             <FakeAssistant
-              resourceId="resource-a"
+              scope={testScope}
               threadId={active.threadId}
               modelConfig={null}
               onModelConfigChange={vi.fn()}
@@ -155,6 +156,7 @@ function createValue(
   overrides: Partial<ConversationsContextValue> = {},
 ): ConversationsContextValue {
   return {
+    scope: testScope,
     resourceId: 'resource-a',
     welcomeSuggestions: [],
     conversations: [conversationA, conversationB],

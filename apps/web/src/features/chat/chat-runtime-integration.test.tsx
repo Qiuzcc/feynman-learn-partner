@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { useState } from 'react'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -133,7 +134,7 @@ describe('persistent runtime view integration', () => {
     )
 
     const { container } = await renderWithProbeRouter(
-      <ConversationsProvider>
+      <ConversationsProvider scope={testScope}>
         <KnowledgeDocBridge>
           <ChatRuntimeViewProvider>
             <ChatRuntimeHost />
@@ -167,7 +168,7 @@ describe('persistent runtime view integration', () => {
     apiMocks.listConversations.mockResolvedValue([])
 
     await renderWithProbeRouter(
-      <ConversationsProvider>
+      <ConversationsProvider scope={testScope}>
         <KnowledgeDocBridge>
           <ChatRuntimeViewProvider>
             <ChatRuntimeHost />
@@ -188,7 +189,7 @@ describe('persistent runtime view integration', () => {
     apiMocks.listConversations.mockResolvedValue([])
 
     await renderWithProbeRouter(
-      <ConversationsProvider>
+      <ConversationsProvider scope={testScope}>
         <KnowledgeDocBridge>
           <ChatRuntimeViewProvider>
             <ChatRuntimeHost />
@@ -217,7 +218,7 @@ describe('persistent runtime view integration', () => {
   it('keeps rendered messages when the real chat view unmounts and remounts', async () => {
     const user = userEvent.setup()
     await renderWithProbeRouter(
-      <ConversationsProvider>
+      <ConversationsProvider scope={testScope}>
         <KnowledgeDocBridge>
           <ChatRuntimeViewProvider>
             <ChatRuntimeHost />

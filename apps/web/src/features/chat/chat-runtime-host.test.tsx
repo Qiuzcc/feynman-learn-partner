@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { render, screen } from '@testing-library/react'
 import { act, renderHook } from '@testing-library/react'
 import type { AssistantRuntime } from '@assistant-ui/react'
@@ -39,6 +40,7 @@ function contextValue(
 ): ConversationsContextValue {
   return {
     ...registry,
+    scope: testScope,
     resourceId: 'resource-a',
     welcomeSuggestions: [],
     conversations: [],
@@ -71,6 +73,23 @@ function renderHost(value: ConversationsContextValue) {
 }
 
 describe('ChatRuntimeHost', () => {
+  it('cancels active streams and removes reservations on scope invalidation', () => {
+    const controller = new AbortController()
+    const cancelRun = vi.fn()
+    const { result } = renderHook(() => useChatRuntimeRegistry(controller.signal))
+    act(() => {
+      result.current.activateRuntime(record('a'))
+      result.current.attachRuntime('a', {
+        thread: { getState: () => ({ isRunning: true }), cancelRun },
+      } as unknown as AssistantRuntime)
+      result.current.tryReserveRun('b', 'b')
+      controller.abort()
+    })
+    expect(cancelRun).toHaveBeenCalledOnce()
+    expect(result.current.records).toEqual([])
+    expect(result.current.runningCount).toBe(0)
+  })
+
   it('renders the active runtime', () => {
     const { result } = renderHook(() => useChatRuntimeRegistry())
     act(() => result.current.activateRuntime(record('a')))

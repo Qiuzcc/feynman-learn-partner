@@ -1,4 +1,5 @@
-export const SETTINGS_ROUTE_STORAGE_KEY = 'mastra-demo.settings-route'
+import type { Scope } from '@/lib/workspace'
+import { readPosition, writePosition } from '@/lib/workspace-storage'
 
 const VALID_SETTINGS_ROUTES = [
   '/settings/account',
@@ -16,21 +17,11 @@ function isSettingsRoute(value: string | null): value is SettingsRoute {
   )
 }
 
-export function getCachedSettingsRoute(): SettingsRoute | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const value = window.sessionStorage.getItem(SETTINGS_ROUTE_STORAGE_KEY)
-    return isSettingsRoute(value) ? value : null
-  } catch {
-    return null
-  }
+export function getCachedSettingsRoute(scope: Scope): SettingsRoute | null {
+  const value = readPosition(scope, 'settings')
+  return isSettingsRoute(value) ? value : null
 }
 
-export function rememberSettingsRoute(pathname: string): void {
-  if (!isSettingsRoute(pathname) || typeof window === 'undefined') return
-  try {
-    window.sessionStorage.setItem(SETTINGS_ROUTE_STORAGE_KEY, pathname)
-  } catch {
-    // 会话缓存不可用时不影响路由。
-  }
+export function rememberSettingsRoute(scope: Scope, pathname: string): void {
+  if (isSettingsRoute(pathname)) writePosition(scope, 'settings', pathname)
 }

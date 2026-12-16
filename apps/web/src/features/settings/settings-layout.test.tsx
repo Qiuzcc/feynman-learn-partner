@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithRouter } from '@/test/router'
-import { SETTINGS_ROUTE_STORAGE_KEY } from './settings-route-storage'
 
 const apiMocks = vi.hoisted(() => ({
   listConversations: vi.fn(),
@@ -36,7 +35,7 @@ describe('settings routes and layout', () => {
 
   it('restores the cached settings route for /settings', async () => {
     window.sessionStorage.setItem(
-      SETTINGS_ROUTE_STORAGE_KEY,
+      JSON.stringify([location.origin, 'test', 'settings']),
       '/settings/appearance',
     )
     const view = await renderWithRouter({ initialEntries: ['/settings'] })
@@ -47,7 +46,7 @@ describe('settings routes and layout', () => {
   })
 
   it('falls back to models for an invalid cached route', async () => {
-    window.sessionStorage.setItem(SETTINGS_ROUTE_STORAGE_KEY, '/settings')
+    window.sessionStorage.setItem(JSON.stringify([location.origin, 'test', 'settings']), '/settings')
     const view = await renderWithRouter({ initialEntries: ['/settings'] })
 
     await waitFor(() =>
@@ -63,7 +62,7 @@ describe('settings routes and layout', () => {
     await waitFor(() =>
       expect(view.router.state.location.pathname).toBe('/settings/web-search'),
     )
-    expect(window.sessionStorage.getItem(SETTINGS_ROUTE_STORAGE_KEY)).toBe(
+    expect(window.sessionStorage.getItem(JSON.stringify([location.origin, 'test', 'settings']))).toBe(
       '/settings/web-search',
     )
   })
@@ -74,7 +73,7 @@ describe('settings routes and layout', () => {
       this: Storage,
       key,
     ) {
-      if (key === SETTINGS_ROUTE_STORAGE_KEY) {
+      if (key === JSON.stringify([location.origin, 'test', 'settings'])) {
         throw new Error('storage unavailable')
       }
       return originalGetItem.call(this, key)

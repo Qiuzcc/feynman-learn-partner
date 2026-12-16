@@ -18,6 +18,7 @@ export async function request<T>(
   path: string,
   init: RequestInit,
   fetchImpl: typeof fetch = fetch,
+  origin = MASTRA_URL,
 ): Promise<T> {
   const headers = new Headers(init.headers)
   if (init.body !== undefined && !headers.has('content-type')) {
@@ -25,7 +26,7 @@ export async function request<T>(
   }
 
   headers.delete('X-Expected-User-Id')
-  const response = await fetchImpl(`${MASTRA_URL}${path}`, {
+  const response = await fetchImpl(`${origin}${path}`, {
     ...init, headers, credentials: 'include', redirect: 'error',
   })
 

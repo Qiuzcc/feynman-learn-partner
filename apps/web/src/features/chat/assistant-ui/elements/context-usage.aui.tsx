@@ -1,3 +1,4 @@
+import type { Scope } from '@/lib/workspace'
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
 import { CircleGauge } from 'lucide-react'
@@ -5,7 +6,7 @@ import { useCallback, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
-import { compactContext } from '@/features/chat/api'
+import { compactContext, getContextUsage } from '@/features/chat/api'
 import { cn } from '@/lib/utils'
 
 import { ContextBreakdown } from './context-breakdown.aui'
@@ -35,14 +36,14 @@ const usageTone = (percent: number): Tone => {
 }
 
 export type ContextUsageIndicatorProps = {
-  resourceId: string
+  scope: Scope
   threadId: string
   contextUsageLimit?: number
   isRunning?: boolean
 }
 
 export function ContextUsageIndicator({
-  resourceId,
+  scope,
   threadId,
   contextUsageLimit,
   isRunning = false,
@@ -75,15 +76,23 @@ export function ContextUsageIndicator({
     setCompactError(null)
 
     try {
-      const result = await compactContext(resourceId, threadId)
+      const usage = await getContextUsage(scope, threadId)
+      if (scope.signal.aborted) return
+      if (!usage.canCompact || usage.isCompacting) {
+        setStatus(usage.isCompacting ? 'idle' : 'empty')
+        return
+      }
+      const result = await compactContext(scope, threadId)
+      if (scope.signal.aborted) return
       setStatus(result.observed || result.reflected ? 'done' : 'empty')
     } catch (cause) {
+      if (scope.signal.aborted) return
       setStatus('idle')
       setCompactError(
         (cause instanceof Error ? cause.message : String(cause)).slice(0, 200),
       )
     }
-  }, [isRunning, messageId, resourceId, status, threadId, used])
+  }, [isRunning, messageId, scope, status, threadId, used])
 
   if (masked) return null
   return (

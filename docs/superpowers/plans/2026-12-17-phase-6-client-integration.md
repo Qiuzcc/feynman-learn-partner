@@ -108,11 +108,11 @@
 
 **接口：** `scopeKey(scope:Scope,kind:'thread'|'settings'):string` 使用 JSON 编码的 `[origin,userId,kind]`，不含代次；`selectThread(ids:readonly string[],target:string|null,last:string|null):string|null`。`createChatTransport` 与会话 API 的依赖改为发起时绑定的 `workspaceFetch(scope)`，不从全局读取当前用户。
 
-- [ ] 1. `expect(selectThread(['a','b'],null,'b')).toBe('b')`、`expect(selectThread(['a','b'],'a','b')).toBe('a')`、`expect(selectThread([],null,'b')).toBeNull()`。补列表失败不覆盖、存储异常降为内存、旧 URL、同 ID 不同服务、非首项历史内容、退出中流和迟到建议。
-- [ ] 2. 运行 `WEB workspace-recovery chat-runtime-integration`，确认旧全局选择或发送体不符。
-- [ ] 3. 仅在列表成功后解析有效目标 → 本人上次位置 → 首项 → 草稿。明确不可读的私人深链回新草稿；本次待发草稿优先，不自动提交。选中 ID 持久化，Tab 使用会话存储。换户清 URL、旧运行时与回调，登出不删除本人下次恢复所需的选中 ID。
-- [ ] 4. 对照 `B/{conversation,chat}-routes.ts` 切换 `/conversations` 及消息、分叉、模型配置、更新删除，接入 `/chat/personalAssistant`、`/context/usage`、`/context/compact`、`/suggestions/welcome`。去掉客户端资源归属，保留线程、AI SDK 流事件、停止与终态；旧代次不能更新 UI 或触发后续请求。重跑 WEB、`WEB src/features/chat` 及类型检查。
-- [ ] 5. 提交 `feat(chat): 隔离会话恢复与流式运行时`。
+- [x] 1. `expect(selectThread(['a','b'],null,'b')).toBe('b')`、`expect(selectThread(['a','b'],'a','b')).toBe('a')`、`expect(selectThread([],null,'b')).toBeNull()`。补列表失败不覆盖、存储异常降为内存、旧 URL、同 ID 不同服务、非首项历史内容、退出中流和迟到建议。
+- [x] 2. 运行 `WEB workspace-recovery chat-runtime-integration`，确认旧全局选择或发送体不符。
+- [x] 3. 仅在列表成功后解析有效目标 → 本人上次位置 → 首项 → 草稿。明确不可读的私人深链回新草稿；本次待发草稿优先，不自动提交。选中 ID 持久化，Tab 使用会话存储。换户清 URL、旧运行时与回调，登出不删除本人下次恢复所需的选中 ID。
+- [x] 4. 对照 `B/{conversation,chat}-routes.ts` 切换 `/conversations` 及消息、分叉、模型配置、更新删除，接入 `/chat/personalAssistant`、`/context/usage`、`/context/compact`、`/suggestions/welcome`。去掉客户端资源归属，保留线程、AI SDK 流事件、停止与终态；旧代次不能更新 UI 或触发后续请求。重跑 WEB、`WEB src/features/chat` 及类型检查。
+- [x] 5. 提交 `feat(chat): 隔离会话恢复与流式运行时`。
 
 ### Task 6.7：用户配置与版本冲突（V3、V5）
 

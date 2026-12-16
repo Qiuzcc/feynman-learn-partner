@@ -8,7 +8,7 @@ export const Route = createFileRoute('/settings/')({
     if (state.kind === 'checking') return null
     const to =
       state.kind === 'ready'
-        ? (getCachedSettingsRoute() ?? '/settings/models')
+        ? (getCachedSettingsRoute(state.scope) ?? '/settings/models')
         : '/settings/appearance'
     return <Navigate to={to} replace />
   },

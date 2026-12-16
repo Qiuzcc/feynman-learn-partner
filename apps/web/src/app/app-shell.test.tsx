@@ -40,7 +40,7 @@ vi.mock('@/features/chat/chat-runtime-host', async () => {
   return {
     ChatRuntimeHost: () => {
       const {
-        resourceId,
+        scope,
         records,
         activeRuntimeKey,
         canStartRun,
@@ -67,7 +67,7 @@ vi.mock('@/features/chat/chat-runtime-host', async () => {
       return target && active?.runtime
         ? createPortal(
             <FakeAssistant
-              resourceId={resourceId ?? ''}
+              scope={scope}
               threadId={active.threadId}
               modelConfig={null}
               onModelConfigChange={vi.fn()}
@@ -357,7 +357,7 @@ beforeEach(() => {
 
 describe('AppShell', () => {
   it('restores a valid selected conversation and loads its Mastra history', async () => {
-    window.localStorage.setItem('mastra-demo.selected-thread-id', 'thread-a')
+    window.localStorage.setItem(JSON.stringify([location.origin, 'test', 'thread']), 'thread-a')
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
     apiMocks.getConversationMessages.mockResolvedValue({
       messages: [message('history-a', 'History A')],
@@ -380,8 +380,8 @@ describe('AppShell', () => {
     ).toBeInTheDocument()
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
     expect(Object.keys(window.localStorage).sort()).toEqual([
+      JSON.stringify([location.origin, 'test', 'thread']),
       'mastra-demo.resource-id',
-      'mastra-demo.selected-thread-id',
     ])
   })
 
@@ -403,7 +403,7 @@ describe('AppShell', () => {
     await waitForThread('new')
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
     expect(
-      window.localStorage.getItem('mastra-demo.selected-thread-id'),
+      window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread'])),
     ).toBeNull()
   })
 
@@ -525,7 +525,7 @@ describe('AppShell', () => {
     expect(screen.getByTestId('initial-messages')).toHaveTextContent(
       'History B',
     )
-    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
+    expect(window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread']))).toBe(
       'thread-b',
     )
   })
@@ -564,7 +564,7 @@ describe('AppShell', () => {
       'data-thread-id',
       'thread-b',
     )
-    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
+    expect(window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread']))).toBe(
       'thread-b',
     )
     expect(apiMocks.getConversation).not.toHaveBeenCalled()
@@ -599,7 +599,7 @@ describe('AppShell', () => {
       'delete',
     ])
     expect(apiMocks.getConversationMessages).toHaveBeenLastCalledWith(
-      expect.any(String),
+      expect.objectContaining({ userId: 'test' }),
       'thread-b',
       { limit: 50 },
     )
@@ -621,7 +621,7 @@ describe('AppShell', () => {
     await waitForThread('new')
 
     expect(apiMocks.deleteConversation).toHaveBeenCalledWith(
-      expect.any(String),
+      expect.objectContaining({ userId: 'test' }),
       'thread-a',
     )
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
@@ -731,7 +731,7 @@ describe('AppShell', () => {
       'data-thread-id',
       'thread-a',
     )
-    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
+    expect(window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread']))).toBe(
       'thread-a',
     )
   })

@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import type { UIMessage } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -14,14 +15,12 @@ import {
   updateConversationModelConfig,
 } from './api'
 
-const RESOURCE_ID = 'resource/a'
 const THREAD_ID = 'thread/a'
-const ENCODED_RESOURCE_ID = 'resource%2Fa'
 const ENCODED_THREAD_ID = 'thread%2Fa'
 
 const conversation = {
   id: THREAD_ID,
-  resourceId: RESOURCE_ID,
+  resourceId: 'resource/a',
   title: '新会话',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
@@ -46,19 +45,18 @@ describe('conversation API client', () => {
   it('creates a conversation with an initial model config', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ conversation }, 201))
     const modelConfig = { modelEntryId: 'model-b', contextUsageLimit: null }
-    await createConversation(RESOURCE_ID, modelConfig, fetchImpl)
-    expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID, modelConfig })
+    await createConversation(testScope, modelConfig, fetchImpl)
+    expect(requestBody(fetchImpl)).toEqual({ modelConfig })
   })
 
   it('updates a conversation model config', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ conversation }))
-    await updateConversationModelConfig(RESOURCE_ID, THREAD_ID, {
+    await updateConversationModelConfig(testScope, THREAD_ID, {
       modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000,
     }, fetchImpl)
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${location.origin}/conversations/${ENCODED_THREAD_ID}/model-config?resourceId=${ENCODED_RESOURCE_ID}`)
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${location.origin}/conversations/${ENCODED_THREAD_ID}/model-config`)
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
     expect(requestBody(fetchImpl)).toEqual({
-      resourceId: RESOURCE_ID,
       modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000,
     })
   })
@@ -68,11 +66,11 @@ describe('conversation API client', () => {
       jsonResponse({ conversations: [conversation] }),
     )
 
-    await expect(listConversations(RESOURCE_ID, fetchImpl)).resolves.toEqual([
+    await expect(listConversations(testScope, fetchImpl)).resolves.toEqual([
       conversation,
     ])
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `${location.origin}/conversations?resourceId=${ENCODED_RESOURCE_ID}`,
+      `${location.origin}/conversations`,
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
   })
@@ -85,15 +83,14 @@ describe('conversation API client', () => {
     const fetchImpl = fetchReturning(jsonResponse(response))
 
     await expect(
-      forkConversation(RESOURCE_ID, THREAD_ID, 'message-a', fetchImpl),
+      forkConversation(testScope, THREAD_ID, 'message-a', fetchImpl),
     ).resolves.toEqual(response)
 
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      location.origin + '/conversations/thread%2Fa/forks?resourceId=resource%2Fa',
+      location.origin + '/conversations/thread%2Fa/forks',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(requestBody(fetchImpl)).toEqual({
-      resourceId: RESOURCE_ID,
       messageId: 'message-a',
     })
   })
@@ -101,14 +98,14 @@ describe('conversation API client', () => {
   it('creates a conversation without sending messages', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ conversation }, 201))
 
-    await expect(createConversation(RESOURCE_ID, undefined, fetchImpl)).resolves.toEqual(
+    await expect(createConversation(testScope, undefined, fetchImpl)).resolves.toEqual(
       conversation,
     )
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       location.origin + '/conversations',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
-    expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID })
+    expect(requestBody(fetchImpl)).toEqual({})
   })
 
   it('requests dynamic welcome suggestions for a draft', async () => {
@@ -117,30 +114,30 @@ describe('conversation API client', () => {
     )
 
     await expect(
-      getWelcomeSuggestions(RESOURCE_ID, { fetchImpl }),
+      getWelcomeSuggestions(testScope, { fetchImpl }),
     ).resolves.toEqual(['Plan my day', 'Review my goals'])
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       location.origin + '/suggestions/welcome',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
-    expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID })
+    expect(requestBody(fetchImpl)).toEqual({})
   })
 
   it('includes an existing thread and forwards the abort signal', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ suggestions: [] }))
     const controller = new AbortController()
 
-    await getWelcomeSuggestions(RESOURCE_ID, {
+    await getWelcomeSuggestions(testScope, {
       threadId: THREAD_ID,
       signal: controller.signal,
       fetchImpl,
     })
 
     expect(requestBody(fetchImpl)).toEqual({
-      resourceId: RESOURCE_ID,
       threadId: THREAD_ID,
     })
-    expect(fetchImpl.mock.calls[0]?.[1]?.signal).toBe(controller.signal)
+    controller.abort()
+    expect(fetchImpl.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
   })
 
   it('surfaces welcome suggestion request failures', async () => {
@@ -149,7 +146,7 @@ describe('conversation API client', () => {
     )
 
     await expect(
-      getWelcomeSuggestions(RESOURCE_ID, { fetchImpl }),
+      getWelcomeSuggestions(testScope, { fetchImpl }),
     ).rejects.toMatchObject({
       name: 'ConversationApiError',
       status: 500,
@@ -160,10 +157,10 @@ describe('conversation API client', () => {
     const fetchImpl = fetchReturning(jsonResponse({ conversation }))
 
     await expect(
-      getConversation(RESOURCE_ID, THREAD_ID, fetchImpl),
+      getConversation(testScope, THREAD_ID, fetchImpl),
     ).resolves.toEqual(conversation)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `${location.origin}/conversations/${ENCODED_THREAD_ID}?resourceId=${ENCODED_RESOURCE_ID}`,
+      `${location.origin}/conversations/${ENCODED_THREAD_ID}`,
     )
   })
 
@@ -183,10 +180,10 @@ describe('conversation API client', () => {
     const fetchImpl = fetchReturning(jsonResponse(page))
 
     await expect(
-      getConversationMessages(RESOURCE_ID, THREAD_ID, { limit: 50 }, fetchImpl),
+      getConversationMessages(testScope, THREAD_ID, { limit: 50 }, fetchImpl),
     ).resolves.toEqual(page)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `${location.origin}/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}&limit=50`,
+      `${location.origin}/conversations/${ENCODED_THREAD_ID}/messages?limit=50`,
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
     expect(fetchImpl.mock.calls[0]?.[1]?.body).toBeUndefined()
@@ -197,10 +194,10 @@ describe('conversation API client', () => {
       jsonResponse({ messages: [], hasMore: false, nextCursor: null }),
     )
 
-    await getConversationMessages(RESOURCE_ID, THREAD_ID, {}, fetchImpl)
+    await getConversationMessages(testScope, THREAD_ID, {}, fetchImpl)
 
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `${location.origin}/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}`,
+      `${location.origin}/conversations/${ENCODED_THREAD_ID}/messages`,
     )
   })
 
@@ -210,14 +207,14 @@ describe('conversation API client', () => {
     )
 
     await getConversationMessages(
-      RESOURCE_ID,
+      testScope,
       THREAD_ID,
       { limit: 50, before: '2026-01-01T00:00:00.000Z' },
       fetchImpl,
     )
 
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `${location.origin}/conversations/${ENCODED_THREAD_ID}/messages?resourceId=${ENCODED_RESOURCE_ID}&limit=50&before=2026-01-01T00%3A00%3A00.000Z`,
+      `${location.origin}/conversations/${ENCODED_THREAD_ID}/messages?limit=50&before=2026-01-01T00%3A00%3A00.000Z`,
     )
   })
 
@@ -226,11 +223,10 @@ describe('conversation API client', () => {
     const fetchImpl = fetchReturning(jsonResponse({ conversation: renamed }))
 
     await expect(
-      renameConversation(RESOURCE_ID, THREAD_ID, 'Manual title', fetchImpl),
+      renameConversation(testScope, THREAD_ID, 'Manual title', fetchImpl),
     ).resolves.toEqual(renamed)
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PATCH')
     expect(requestBody(fetchImpl)).toEqual({
-      resourceId: RESOURCE_ID,
       title: 'Manual title',
     })
   })
@@ -239,10 +235,10 @@ describe('conversation API client', () => {
     const fetchImpl = fetchReturning(new Response(null, { status: 204 }))
 
     await expect(
-      deleteConversation(RESOURCE_ID, THREAD_ID, fetchImpl),
+      deleteConversation(testScope, THREAD_ID, fetchImpl),
     ).resolves.toBeUndefined()
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      `${location.origin}/conversations/${ENCODED_THREAD_ID}?resourceId=${ENCODED_RESOURCE_ID}`,
+      `${location.origin}/conversations/${ENCODED_THREAD_ID}`,
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('DELETE')
   })
@@ -253,7 +249,7 @@ describe('conversation API client', () => {
     )
 
     await expect(
-      getConversation(RESOURCE_ID, THREAD_ID, fetchImpl),
+      getConversation(testScope, THREAD_ID, fetchImpl),
     ).rejects.toMatchObject({
       message: 'Conversation not found',
       status: 404,
@@ -268,7 +264,7 @@ describe('conversation API client', () => {
       }),
     )
 
-    await expect(listConversations(RESOURCE_ID, fetchImpl)).rejects.toThrow(
+    await expect(listConversations(testScope, fetchImpl)).rejects.toThrow(
       'Mastra returned an invalid response',
     )
   })
@@ -278,7 +274,7 @@ describe('conversation API client', () => {
     process.env.OPENAI_API_KEY = 'openai-secret'
     const fetchImpl = fetchReturning(jsonResponse({ conversations: [] }))
 
-    await listConversations(RESOURCE_ID, fetchImpl)
+    await listConversations(testScope, fetchImpl)
 
     const init = fetchImpl.mock.calls[0]?.[1]
     expect(JSON.stringify(init?.headers)).not.toContain('secret')
@@ -314,14 +310,13 @@ describe('context usage API client', () => {
     const fetchImpl = fetchReturning(jsonResponse(result))
 
     await expect(
-      compactContext(RESOURCE_ID, THREAD_ID, fetchImpl),
+      compactContext(testScope, THREAD_ID, fetchImpl),
     ).resolves.toEqual(result)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       location.origin + '/context/compact',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(requestBody(fetchImpl)).toEqual({
-      resourceId: RESOURCE_ID,
       threadId: THREAD_ID,
     })
   })

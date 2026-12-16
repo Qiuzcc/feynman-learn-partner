@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import type { AssistantRuntime, ThreadSuggestion } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
@@ -93,6 +94,7 @@ function contextValue(
   overrides: Partial<ConversationsContextValue> = {},
 ): ConversationsContextValue {
   return {
+    scope: testScope,
     resourceId: 'resource-a',
     welcomeSuggestions: ['Dynamic one', 'Dynamic two'],
     conversations: [],
@@ -296,6 +298,19 @@ describe('ConversationRuntimeSlot', () => {
     }))
     expect(value.updateModelConfig).not.toHaveBeenCalled()
     target.remove()
+  })
+
+  it('discards title and terminal callbacks from a signed-out stream', () => {
+    const controller = new AbortController()
+    const value = contextValue({ scope: { ...testScope, signal: controller.signal } })
+    renderSlot(value, [], 'thread-a')
+    const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+    controller.abort()
+    options.onData({ type: 'data-thread-title', data: { threadId: 'thread-a', title: 'late' } })
+    options.onFinish({ messages: [] })
+    options.onError()
+    expect(value.applyGeneratedTitle).not.toHaveBeenCalled()
+    expect(value.releaseRun).not.toHaveBeenCalled()
   })
 
   it('attaches its runtime on mount', () => {

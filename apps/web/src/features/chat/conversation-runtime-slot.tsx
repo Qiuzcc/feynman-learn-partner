@@ -54,7 +54,7 @@ export function ConversationRuntimeSlot({
   initialPage,
 }: ConversationRuntimeSlotProps) {
   const {
-    resourceId,
+    scope,
     conversations,
     draftModelConfig,
     setDraftModelConfig,
@@ -144,13 +144,14 @@ export function ConversationRuntimeSlot({
     try {
       if (threadId !== DRAFT_THREAD_ID) return threadId
       const id = await ensureDraftThread(runtimeKey)
+      scope.signal.throwIfAborted()
       setResolvedThreadId(id)
       return id
     } catch (error) {
-      releaseRun(runtimeKey)
+      if (!scope.signal.aborted) releaseRun(runtimeKey)
       throw error
     }
-  }, [ensureDraftThread, releaseRun, runtimeKey, threadId, tryReserveRun])
+  }, [ensureDraftThread, releaseRun, runtimeKey, scope, threadId, tryReserveRun])
 
   const handleChatReady = useCallback((chat: ChatHelpers) => {
     chatRef.current = chat
@@ -181,7 +182,7 @@ export function ConversationRuntimeSlot({
       // The transport only reads the chat ref inside its send callback, never during render.
       // eslint-disable-next-line react-hooks/refs
       createChatTransport({
-        resourceId: resourceId ?? '',
+        scope,
         threadId,
         beforeSend,
         onUserMessage: handleUserMessage,
@@ -194,7 +195,7 @@ export function ConversationRuntimeSlot({
           pendingMutationRef.current = true
         },
       }),
-    [beforeSend, handleUserMessage, resourceId, threadId],
+    [beforeSend, handleUserMessage, scope, threadId],
   )
   const messages = useMemo(
     () => renderableMessages(initialMessages),
@@ -207,7 +208,7 @@ export function ConversationRuntimeSlot({
     transport,
     suggestions: hasMessages ? [] : suggestions,
     onData: part => {
-      if (part.type !== 'data-thread-title') return
+      if (scope.signal.aborted || part.type !== 'data-thread-title') return
       const data = part.data
       if (!data || typeof data !== 'object') return
       const { threadId, title } = data as Record<string, unknown>
@@ -220,10 +221,12 @@ export function ConversationRuntimeSlot({
       }
     },
     onFinish: () => {
+      if (scope.signal.aborted) return
       releaseRun(runtimeKey)
       finishEditMutation()
     },
     onError: () => {
+      if (scope.signal.aborted) return
       releaseRun(runtimeKey)
       finishEditMutation()
     },
@@ -243,6 +246,7 @@ export function ConversationRuntimeSlot({
     let lastRunning = runtime.thread.getState().isRunning
     let lastMessageCount = initialCount
     return runtime.thread.subscribe(() => {
+      if (scope.signal.aborted) return
       const state = runtime.thread.getState()
       const messageCount = state.messages?.length ?? 0
       if (state.isRunning !== lastRunning) {
@@ -264,6 +268,7 @@ export function ConversationRuntimeSlot({
     markThreadDirty,
     runtime,
     runtimeKey,
+    scope,
     threadId,
     updateRuntimeHasMessages,
     updateRuntimeRunning,
@@ -289,7 +294,7 @@ export function ConversationRuntimeSlot({
         ? createPortal(
             <ChatActionsProvider value={chatActions}>
               <Assistant
-                resourceId={resourceId ?? ''}
+                scope={scope}
                 threadId={resolvedThreadId}
                 contextUsageLimit={contextUsageLimit}
                 modelConfig={modelConfig}

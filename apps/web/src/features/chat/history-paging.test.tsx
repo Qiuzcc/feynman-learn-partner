@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { AssistantRuntimeProvider, useAuiState } from '@assistant-ui/react'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import type { UIMessage } from 'ai'
@@ -65,7 +66,7 @@ function Harness({ initialPage }: { initialPage: HistoryPage }) {
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <HistoryPagingProvider
-        resourceId="resource-a"
+        scope={testScope}
         threadId="thread-a"
         initialPage={initialPage}
       >
@@ -101,7 +102,7 @@ describe('HistoryPagingProvider', () => {
     )
     expect(screen.getByTestId('has-earlier')).toHaveTextContent('false')
     expect(apiMocks.getConversationMessages).toHaveBeenCalledWith(
-      'resource-a',
+      testScope,
       'thread-a',
       { limit: 50, before: '2026-01-01T00:00:02.000Z' },
     )
@@ -134,7 +135,7 @@ describe('HistoryPagingProvider', () => {
       expect(screen.getByTestId('ids')).toHaveTextContent('m0,m1'),
     )
     expect(apiMocks.getConversationMessages).toHaveBeenLastCalledWith(
-      'resource-a',
+      testScope,
       'thread-a',
       { limit: 50, before: '2026-01-01T00:00:02.000Z' },
     )

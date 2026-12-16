@@ -15,6 +15,7 @@ import {
   type AuthIntent,
   useAuth,
 } from '@/features/auth/auth-dialog'
+import type { Scope } from '@/lib/workspace'
 import { useSession } from '@/features/auth/session-provider'
 import {
   ConversationsProvider,
@@ -89,13 +90,16 @@ function RootComponent() {
   }
 
   // Keep the existing tree during revalidation, never create one before verification.
-  const [mounted, setMounted] = useState<number | null>(null)
+  const [mounted, setMounted] = useState<{
+    scope: Scope
+    skipSuggestions: boolean
+  } | null>(null)
   const ready = state.kind === 'ready'
   const reset =
     mounted !== null &&
     (state.kind === 'guest' ||
       state.kind === 'signingOut' ||
-      (ready && mounted !== state.scope.epoch))
+      (ready && mounted.scope.epoch !== state.scope.epoch))
   const target = reset
     ? '/'
     : intent === 'account'
@@ -116,7 +120,12 @@ function RootComponent() {
     } else if (ready && (mounted === null || intent || draft)) {
       if (mounted === null)
         transfer.current = pathname === '/chat/new' ? draft : null
-      setMounted(state.scope.epoch)
+      setMounted(
+        mounted ?? {
+          scope: state.scope,
+          skipSuggestions: Boolean(intent || draft.trim()),
+        },
+      )
       setDraft('')
       setIntent(null)
     }
@@ -142,9 +151,12 @@ function RootComponent() {
         </div>
       )}
       {mounted !== null && !reset && (
-        <div hidden={masked} inert={masked} key={mounted}>
+        <div hidden={masked} inert={masked} key={mounted.scope.epoch}>
           <WorkspaceMask.Provider value={masked}>
-            <ConversationsProvider>
+            <ConversationsProvider
+              scope={mounted.scope}
+              skipSuggestions={mounted.skipSuggestions}
+            >
               <KnowledgeDocBridge>
                 <ChatRuntimeViewProvider>
                   <ChatRuntimeHost />

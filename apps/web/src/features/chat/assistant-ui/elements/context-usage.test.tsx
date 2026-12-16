@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +25,7 @@ vi.mock('@/features/chat/api', () => ({
 function renderIndicator(contextUsageLimit?: number, isRunning = false) {
   return render(
     <ContextUsageIndicator
-      resourceId="resource-a"
+      scope={testScope}
       threadId="thread-a"
       contextUsageLimit={contextUsageLimit}
       isRunning={isRunning}
@@ -44,7 +45,7 @@ beforeEach(() => {
     messageId: 'assistant-a',
   })
   mocks.compactContext.mockReset()
-  mocks.getContextUsage.mockReset()
+  mocks.getContextUsage.mockReset().mockResolvedValue({ canCompact: true })
 })
 
 describe('ContextUsageIndicator', () => {
@@ -139,6 +140,14 @@ describe('ContextUsageIndicator', () => {
 
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '57')
     expect(button).toBeEnabled()
+  })
+
+  it('checks server usage before compacting', async () => {
+    mocks.getContextUsage.mockResolvedValue({ canCompact: false })
+    renderIndicator()
+    const user = await openPanel()
+    await user.click(screen.getByRole('button', { name: '整理上下文' }))
+    expect(mocks.compactContext).not.toHaveBeenCalled()
   })
 
   it('keeps the current usage and surfaces compaction failures', async () => {
