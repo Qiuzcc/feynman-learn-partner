@@ -5,9 +5,11 @@ import type { Memory } from '@mastra/memory'
 import { and, eq } from 'drizzle-orm'
 import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
 import { modelEntries, threadExecutions, userSettings } from '../db/schema'
-import { createRuntimeModel, toMemoryOptions } from '../mastra/model-registry'
+import { createRuntimeModel, toMemoryOptions, toReasoningProviderOptions } from '../mastra/model-registry'
 import { createDeepSeekClient, type DeepSeekSearchResult } from '../mastra/tools/deepseek-client'
 import { getAvailableContextLimits } from '../server/settings-types'
+import type { ConversationRuntimeConfig } from '../server/settings-types'
+import { generateWelcomeSuggestions } from '../server/suggestions-service'
 import type { createCredentials } from './credentials'
 import { settingsFor, type Ref } from './settings'
 import type { BackendPools } from './storage'
@@ -120,6 +122,27 @@ export function runtimeFor(deps: RuntimeDeps) {
     return settingsFor(request.owner, { db: deps.db, credentials: deps.credentials }).webSearchApiKey()
   }
 
+  async function reasoningProviderOptions(requestContext: RequestContext): Promise<Record<string, unknown> | undefined> {
+    const request = await assertRequest(requestContext)
+    const rows = await deps.db.select({ providerId: modelEntries.providerId }).from(modelEntries).where(and(
+      eq(modelEntries.id, request.binding.modelEntryId),
+      eq(modelEntries.connectionId, request.binding.connectionId),
+      eq(modelEntries.userId, request.owner.userId),
+    )).limit(1)
+    if (!rows[0]) throw new RuntimeError(409, 'Model reference is no longer valid')
+    return toReasoningProviderOptions({ providerId: rows[0].providerId, reasoningLevel: request.binding.reasoningLevel } as ConversationRuntimeConfig)
+  }
+
+  async function generateSuggestions(requestContext: RequestContext, signal?: AbortSignal): Promise<string[]> {
+    const request = await assertRequest(requestContext)
+    const { config, apiKey } = await settingsFor(request.owner, { db: deps.db, credentials: deps.credentials }).runtimeModel(request.binding)
+    const workingMemory = await deps.memory.getWorkingMemory({
+      threadId: request.threadId.startsWith('welcome-suggestions:') ? 'welcome-suggestions' : request.threadId,
+      resourceId: request.owner.resourceId,
+    })
+    return generateWelcomeSuggestions({ runtimeConfig: config, apiKey, workingMemory, ...(signal ? { signal } : {}) })
+  }
+
   function memoryOptions(requestContext: RequestContext) {
     const request = readRequest(requestContext)
     return toMemoryOptions({ contextUsageLimit: request.binding.contextUsageLimit } as Parameters<typeof toMemoryOptions>[0])
@@ -133,6 +156,8 @@ export function runtimeFor(deps: RuntimeDeps) {
     assertRequest,
     search,
     getRequestWebSearchApiKey,
+    reasoningProviderOptions,
+    generateSuggestions,
     memoryOptions,
   }
 }

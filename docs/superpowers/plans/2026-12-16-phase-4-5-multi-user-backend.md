@@ -144,11 +144,11 @@
 
 **接口：** `streamChat(owner: Owner, request: Request): Promise<Response>`；沿用 `S/mastra/chat-route.ts`、`S/server/context-routes.ts`、`S/server/suggestions-routes.ts` 的事件及业务字段，去掉客户端归属字段。
 
-- [ ] 1. 测试 `同线程先冲突后释放，不同线程真实重叠`：`assert.equal(conflict.status, 409)`、`assert.equal(conflictIsStream, false)`、`assert.equal(maxConcurrent, 2)`；覆盖撤销、错误、取消、标题、建议、上下文与重连。
-- [ ] 2. 运行 T，确认两个独立客户端无法收到各自有效事件流。
-- [ ] 3. 认证、线程检查、模型解析与取锁先于响应头；以独立完成信号让 5.1 的 work 等待流消费、模型取消和记忆落库，不在创建 Response 时释放。独立生成建议也受互斥保护，内部标题生成复用同次执行；只读上下文不持锁。
-- [ ] 4. 运行 T、V，检查每条流只含对应标记；断开后下一次请求能完成，旧写入不可越代。
-- [ ] 5. 提交 `feat(agent): 贯通受保护聊天流与生成生命周期（5.4）`。
+- [x] 1. 测试 `同线程先冲突后释放，不同线程真实重叠`：`assert.equal(conflict.status, 409)`、`assert.equal(conflictIsStream, false)`、`assert.equal(maxConcurrent, 2)`；覆盖撤销、错误、取消、标题、建议、上下文与重连。
+- [x] 2. 运行 T，确认两个独立客户端无法收到各自有效事件流。
+- [x] 3. 认证、线程检查、模型解析与取锁先于响应头；以独立完成信号让 5.1 的 work 等待流消费、模型取消和记忆落库，不在创建 Response 时释放。独立生成建议也受互斥保护，内部标题生成复用同次执行；只读上下文不持锁。
+- [x] 4. 运行 T、V，检查每条流只含对应标记；断开后下一次请求能完成，旧写入不可越代。
+- [x] 5. 提交 `feat(agent): 贯通受保护聊天流与生成生命周期（5.4）`。
 
 ### Task 5.5：知识任务恢复与文档一致性
 

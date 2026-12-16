@@ -66,3 +66,41 @@ test('接管后旧代不能迟写', async () => {
     await pools.close()
   }
 })
+
+test('续约失败会取消执行并释放线程', async () => {
+  const pools = await prepareBackendDatabase()
+  const backend = await createBackendStorage(pools)
+  const workflows = await backend.store.getStore('workflows')
+  const memory = await backend.store.getStore('memory')
+  if (!workflows || !memory) throw new Error('Stores unavailable')
+  let renewals = 0
+  const flakyWorkflows = new Proxy(workflows, {
+    get(target, property) {
+      if (property === 'renewRunOwnership') return async () => {
+        renewals += 1
+        return { renewed: false as const, record: null }
+      }
+      const value = Reflect.get(target, property, target)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+  const execution = Reflect.apply(executionFor, undefined, [pools, flakyWorkflows, memory, { leaseMs: 40, renewIntervalMs: 5 }]) as ReturnType<typeof executionFor>
+  const threadId = randomUUID()
+  const owner = { userId: randomUUID() }
+  await pools.db.insert(user).values({ id: owner.userId, name: 'renewal', email: `${owner.userId}@test.invalid` })
+  try {
+    const now = new Date()
+    await memory.saveThread({ thread: { id: threadId, resourceId: owner.userId, title: 'renewal', createdAt: now, updatedAt: now } })
+    const result = await execution.withExecution(owner, threadId, async current => {
+      await new Promise(resolve => setTimeout(resolve, 100))
+      return { aborted: current.signal.aborted, status: (current.signal.reason as { status?: number } | undefined)?.status }
+    })
+    assert.deepEqual(result, { aborted: true, status: 409 })
+    assert.equal(renewals > 0, true)
+    assert.equal(await execution.withExecution(owner, threadId, async () => 'ok'), 'ok')
+  } finally {
+    await pools.db.delete(user).where(eq(user.id, owner.userId))
+    await backend.close()
+    await pools.close()
+  }
+})

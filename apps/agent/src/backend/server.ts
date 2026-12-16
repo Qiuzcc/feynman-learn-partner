@@ -14,6 +14,7 @@ import { createCredentials } from './credentials'
 import { mountSettings } from './settings-routes'
 import { mountDocuments } from './document-routes'
 import { mountConversations } from './conversation-routes'
+import { mountChat } from './chat-routes'
 import type { ModelTestInput } from '../server/model-connection-tester'
 import type { ModelTestResult } from '@feynman-learn-partner/contracts'
 
@@ -43,7 +44,7 @@ export function createBackendApp(options: BackendOptions) {
   ])
   app.use('*', async (c, next) => {
     if (c.req.method === 'OPTIONS') return next()
-    if (allowed.has(`${c.req.method} ${c.req.path}`) || c.req.path.startsWith('/settings') || c.req.path.startsWith('/knowledge-docs') || c.req.path === '/conversations' || c.req.path.startsWith('/conversations/')) return next()
+    if (allowed.has(`${c.req.method} ${c.req.path}`) || c.req.path.startsWith('/settings') || c.req.path.startsWith('/knowledge-docs') || c.req.path === '/conversations' || c.req.path.startsWith('/conversations/') || c.req.path.startsWith('/chat/') || c.req.path.startsWith('/context/') || c.req.path.startsWith('/suggestions/')) return next()
     return c.body(null, 404)
   })
   const requireOwner = async (headers: Headers): Promise<Owner> => {
@@ -76,6 +77,7 @@ export async function startBackend(options: BackendOptions) {
   const backend = await createBackendStorage(options.pools, apiRoutes, { credentials: createCredentials(options.encryptionKey), ...(options.runtimeFetch ? { fetchImpl: options.runtimeFetch } : {}) })
   if (!backend.runtime) throw new Error('Backend runtime unavailable')
   mountConversations(app, requireOwner, { db: options.pools.db, memory: backend.memory, execution: backend.execution, runtime: backend.runtime })
+  mountChat(app, requireOwner, { db: options.pools.db, mastra: backend.mastra, memory: backend.memory, execution: backend.execution, runtime: backend.runtime })
   const routes = new Hono()
   await new MastraServer({ app: routes, mastra: backend.mastra }).init()
   app.all('*', c => routes.fetch(c.req.raw))
