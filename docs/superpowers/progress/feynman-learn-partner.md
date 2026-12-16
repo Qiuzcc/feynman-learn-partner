@@ -3,9 +3,9 @@
 - 生命周期：**Living**（仅限[本轮架构升级](../specs/2026-12-16-feynman-learn-partner-architecture-design.md)，不记录日常迭代）
 - 最近更新：2026-12-16（上海时间）
 - 最近已合入的升级基线：`main` / `024fe39`（[#5](https://github.com/Qiuzcc/feynman-learn-partner/pull/5)）。没有已确认的正式切换或部署。
-- 当前位置：Phase 3 身份认证 / Task 3.2 已验证，3.3 待开始，`feat/phase-3-identity`，尚无 PR。
+- 当前位置：Phase 3 身份认证 / Task 3.3 已验证，下一项 3.4，`feat/phase-3-identity`，尚无 PR。
 - 阶段依据：[规格与验收](../specs/2026-12-16-phase-3-identity-design.md) · [实施计划](../plans/2026-12-16-phase-3-identity.md)。
-- 下一步：接入 Better Auth Drizzle Adapter，验证数据库会话生命周期。
+- 下一步：验证昵称更新和多设备改密。
 - 归档日期、最终版本与验收依据：未归档。
 
 ## 路线与放行条件
@@ -31,7 +31,9 @@
 - `d5bbfd6`：登记 Phase 3。2026-12-16 按用户要求将规格与计划独立维护，替代内联计划，保留任务编号。
 - 3.1 `f801da0`：规格与计划已审阅。Playwright 本机 Chrome 159（HTTP 回环）与 Electron 45.7.0（`app://mastra-shell`）直连 `/auth/*`、`/identity-stream`，预检、注册、HttpOnly Cookie 恢复、匿名 401、流顺序与非可信来源 403 通过。仅临时存储。
 
-- 3.2：隔离库双库测试、重复迁移与会话保留、唯一邮箱、外键级联、观测库无认证表、Agent 类型检查通过；未验证适配器。
+- 3.2 `2714a7d`：隔离库双库测试、重复迁移与会话保留、唯一邮箱、外键级联、观测库无认证表、Agent 类型检查通过；未验证适配器。
+
+- 3.3：PG 集成 2/2、Agent 类型检查通过，含服务实例重建、退出、撤销与过期。跨端探针切换共享服务移至 3.7，等待 3.6 流路由。
 
 ## 已交付任务与验收
 
