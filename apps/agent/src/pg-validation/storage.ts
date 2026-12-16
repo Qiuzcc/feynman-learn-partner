@@ -1,29 +1,98 @@
 import { randomUUID } from 'node:crypto'
 import { PostgresStoreVNext } from '@mastra/pg'
+import type { Pool, PoolClient } from 'pg'
 import { createDatabasePools } from '../db/pools'
 
-export async function initStudioStorage(store: PostgresStoreVNext, timeoutMs = 2000) {
-  // 保留 VNext 对业务域的单连接初始化，仅独立启动观测域。
-  const { observability } = store.stores
+const validationPool = Symbol('validationPool')
+export type StudioStore = PostgresStoreVNext & { [validationPool]: Pool }
+export type StartCleanup = () => () => Promise<void>
+
+export async function initStudioStorage(store: StudioStore, timeoutMs = 2000, startCleanup?: StartCleanup) {
+  const { observability: domain } = store.stores
+  if (!domain) throw new Error('缺少独立观测域')
   delete store.stores.observability
   await store.init()
-  if (!observability) return false
+  store.stores.observability = domain
 
-  let timer: NodeJS.Timeout | undefined
-  try {
-    await Promise.race([
-      observability.init(),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('观测初始化超时')), timeoutMs)
-      }),
-    ])
-    store.stores.observability = observability
-    return true
-  } catch {
-    console.warn('Studio 观测初始化失败或超时，已停用观测导出')
-    return false
-  } finally {
-    clearTimeout(timer)
+  const initialize = () => domain.init()
+  const pool = store[validationPool]
+  let stopCleanup: ReturnType<StartCleanup> | undefined
+  let draining: Promise<void> | undefined
+  Object.assign(pool.options, {
+    connectionTimeoutMillis: timeoutMs, query_timeout: timeoutMs, statement_timeout: timeoutMs,
+  })
+  let state: 'starting' | 'ready' | 'down' | 'closed' = 'starting'
+  let delay = 250
+  let retry: NodeJS.Timeout | undefined
+  let deadline: NodeJS.Timeout | undefined
+  let pending: Promise<void> | undefined
+  const isReady = () => state === 'ready'
+
+  function schedule() {
+    if (state !== 'down' || retry || pending) return
+    retry = setTimeout(() => {
+      retry = undefined
+      attempt()
+    }, delay)
+    retry.unref()
+    delay = Math.min(10000, delay * 2)
+  }
+  function down() {
+    if (state === 'closed' || state === 'down') return
+    state = 'down'
+    draining = stopCleanup?.()
+    stopCleanup = undefined
+    console.warn('Studio 观测状态', 'down')
+    schedule()
+  }
+  function acquire(client: PoolClient) { client.on('error', down) }
+  function release(_: unknown, client: PoolClient) { client.off('error', down) }
+  pool.on('error', down).on('acquire', acquire).on('release', release)
+
+  // 超时只放行业务，底层初始化真正结束后才能调度下一次尝试。
+  function attempt(started?: () => void) {
+    let expired = false
+    deadline = setTimeout(() => {
+      expired = true
+      down()
+      started?.()
+    }, timeoutMs)
+    pending = Promise.resolve(draining).then(() => {
+      if (!expired && state !== 'closed') return initialize()
+    }).then(() => {
+      if (expired || state === 'closed') return
+      stopCleanup = startCleanup?.()
+      if (state === 'down') console.warn('Studio 观测状态', 'recovered')
+      state = 'ready'
+      delay = 250
+    }, down).finally(() => {
+      clearTimeout(deadline)
+      pending = undefined
+      schedule()
+      started?.()
+    })
+  }
+
+  function guarded<T>(write: (args: T) => Promise<void>) {
+    return async (args: T) => {
+      if (!isReady()) return
+      try { await write(args) } catch { down() }
+    }
+  }
+  domain.batchCreateSpans = guarded(domain.batchCreateSpans.bind(domain))
+  domain.batchCreateLogs = guarded(domain.batchCreateLogs.bind(domain))
+  domain.batchCreateMetrics = guarded(domain.batchCreateMetrics.bind(domain))
+  await new Promise<void>(resolve => attempt(resolve))
+  return {
+    isReady,
+    async stop() {
+      state = 'closed'
+      clearTimeout(retry)
+      clearTimeout(deadline)
+      await Promise.all([pending, draining, stopCleanup?.()])
+      stopCleanup = undefined
+      pool.off('error', down).off('acquire', acquire).off('release', release)
+    },
   }
 }
 
@@ -39,12 +108,13 @@ export function createValidationStorage(mode: 'temporary' | 'studio' = 'temporar
     ...pools,
     schema,
     createStore(observabilityPool = pools.observabilityPool) {
-      return new PostgresStoreVNext({
+      const store = new PostgresStoreVNext({
         id: schema,
         schemaName: schema,
         pool: pools.appPool,
         observability: { pool: observabilityPool },
       })
+      return Object.assign(store, { [validationPool]: observabilityPool })
     },
     async close() {
       try {

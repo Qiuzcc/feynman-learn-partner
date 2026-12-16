@@ -38,7 +38,12 @@ function fixture(t: TestContext) {
       assert.equal(result.rows[0].relation, null, table)
     }
   }
-  return { schema: db.schema, observabilityPool, store, business, noFallback, start }
+  async function studio(timeoutMs?: number, onReady?: () => () => Promise<void>) {
+    const result = await createStudioService(store, timeoutMs, onReady)
+    service = result
+    return result
+  }
+  return { schema: db.schema, observabilityPool, store, business, noFallback, start, studio }
 }
 
 test('BLOCKER：三信号过滤结构化 password，但 Trace 仍保存请求正文中的模拟口令', async t => {
@@ -146,20 +151,75 @@ test('BLOCKER：观测池不可用阻断 VNext init，捕获失败后可单独�
 
 for (const fault of ['不可用', '超时'] as const) {
   test(`Studio 观测初始化${fault}仍可生成回复和读写 memory，且不回写业务库`, { timeout: 10000 }, async t => {
-    const { store, observabilityPool, business, noFallback } = fixture(t)
-    if (fault === '不可用') await observabilityPool.end()
-    else {
-      assert.ok(store.stores.observability)
-      t.mock.method(store.stores.observability, 'init', () => new Promise(resolve => setTimeout(resolve, 300)))
-    }
-    const { mastra, observability } = await createStudioService(store, 50)
-    assert.equal(observability, undefined)
-    assert.equal((await mastra.getAgent('pgValidation').generate('offline')).text, 'pong')
+    const { store, business, noFallback, studio, schema, observabilityPool } = fixture(t)
+    const domain = store.stores.observability
+    assert.ok(domain)
+    const alerts: string[] = []
+    t.mock.method(console, 'warn', (_: unknown, state: string) => alerts.push(state))
+    const init = t.mock.method(domain, 'init', async () => {
+      if (fault === '不可用') throw new Error('offline')
+      await new Promise(resolve => setTimeout(resolve, 900))
+    })
+    const { mastra, observability, isReady } = await studio(200)
+    assert.ok(observability)
+    assert.equal(isReady(), false)
+    const agent = mastra.getAgent('pgValidation')
+    const lost = await agent.generate('offline')
+    assert.equal(lost.text, 'pong')
     await business('degraded')
-    assert.equal(await store.getStore('observability'), undefined)
+    await new Promise(resolve => setTimeout(resolve, 350))
+    if (fault === '超时') assert.equal(init.mock.callCount(), 1)
+    else assert.ok(init.mock.callCount() >= 2)
+    init.mock.restore()
+    await waitReady(isReady)
+    assert.deepEqual(alerts, ['down', 'recovered'])
+    const result = await agent.generate('online')
+    await observability.flush()
+    for (const [table] of signals) {
+      const { rows } = await observabilityPool.query(`SELECT DISTINCT "traceId" FROM "${schema}"."${table}"`)
+      assert.deepEqual(rows, [{ traceId: result.traceId }], table)
+    }
     await noFallback()
   })
 }
+
+async function waitReady(isReady: () => boolean) {
+  for (let i = 0; i < 100 && !isReady(); i++) await new Promise(resolve => setTimeout(resolve, 50))
+  assert.ok(isReady())
+}
+
+test('Studio 运行中写失败只告警一次，恢复后三信号继续写入', async t => {
+  const { store, studio, business, noFallback, schema, observabilityPool } = fixture(t)
+  const alerts: string[] = []
+  t.mock.method(console, 'warn', (_: unknown, state: string) => alerts.push(state))
+  let active = 0
+  const { mastra, observability, isReady } = await studio(undefined, () => {
+    active++
+    return async () => { active-- }
+  })
+  assert.equal(active, 1)
+  const fault = t.mock.method(observabilityPool, 'query', async () => { throw new Error('offline') })
+  const agent = mastra.getAgent('pgValidation')
+  assert.equal((await agent.generate('offline')).text, 'pong')
+  await observability.flush()
+  assert.equal(isReady(), false)
+  assert.equal(active, 0)
+  await business('during')
+  fault.mock.restore()
+  await waitReady(isReady)
+  assert.equal(active, 1)
+  const result = await agent.generate('online')
+  await observability.flush()
+  assert.deepEqual(alerts, ['down', 'recovered'])
+  for (const [table] of signals) {
+    const { rows } = await observabilityPool.query(`SELECT DISTINCT "traceId" FROM "${schema}"."${table}"`)
+    assert.deepEqual(rows, [{ traceId: result.traceId }], table)
+  }
+  await noFallback()
+  await observability.shutdown()
+  assert.equal(active, 0)
+  assert.equal(observabilityPool.listenerCount('error'), 0)
+})
 
 test('Studio 业务初始化失败必须抛出', async t => {
   const { store } = fixture(t)

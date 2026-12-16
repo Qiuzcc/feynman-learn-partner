@@ -3,7 +3,7 @@ import { Mastra } from '@mastra/core/mastra'
 import { MastraStorageExporter, Observability } from '@mastra/observability'
 import type { PostgresStoreVNext } from '@mastra/pg'
 import { convertArrayToReadableStream } from 'ai/test'
-import { initStudioStorage } from './storage'
+import { initStudioStorage, type StartCleanup, type StudioStore } from './storage'
 
 const sensitiveFields = [
   'password', 'passwd', 'apiKey', 'accessToken', 'refreshToken', 'clientSecret',
@@ -11,14 +11,13 @@ const sensitiveFields = [
 ]
 const sensitiveKeys = new Set(sensitiveFields.map(field => field.toLowerCase()))
 
-export async function createStudioService(storage: PostgresStoreVNext, timeoutMs?: number) {
-  const enabled = await initStudioStorage(storage, timeoutMs)
-  if (!enabled) return buildService(storage, undefined)
-  return buildService(storage, new Observability({
+export async function createStudioService(storage: StudioStore, timeoutMs?: number, startCleanup?: StartCleanup) {
+  const lifecycle = await initStudioStorage(storage, timeoutMs, startCleanup)
+  const service = buildService(storage, new Observability({
     sensitiveDataFilter: { sensitiveFields },
     configs: {
       default: {
-        serviceName: 'pg-validation', exporters: [new StudioExporter()],
+        serviceName: 'pg-validation', exporters: [new StudioExporter(lifecycle)],
         serializationOptions: {
           maxStringLength: Number.MAX_SAFE_INTEGER, maxArrayLength: Number.MAX_SAFE_INTEGER,
           maxObjectKeys: Number.MAX_SAFE_INTEGER, maxDepth: 64,
@@ -26,6 +25,7 @@ export async function createStudioService(storage: PostgresStoreVNext, timeoutMs
       },
     },
   }))
+  return { ...service, isReady: lifecycle.isReady }
 }
 
 function maskText(text: string) {
@@ -58,15 +58,26 @@ function maskEvent<T>(value: T): T {
 }
 
 class StudioExporter extends MastraStorageExporter {
+  constructor(private readonly lifecycle: Awaited<ReturnType<typeof initStudioStorage>>) {
+    super({ maxRetries: 0, maxBufferSize: 1000 })
+  }
+
+  override async shutdown() {
+    try { await super.shutdown() } finally { await this.lifecycle.stop() }
+  }
+
   override onTracingEvent(event: Parameters<MastraStorageExporter['onTracingEvent']>[0]) {
+    if (!this.lifecycle.isReady()) return Promise.resolve()
     return super.onTracingEvent(maskEvent(event))
   }
 
   override onMetricEvent(event: Parameters<MastraStorageExporter['onMetricEvent']>[0]) {
+    if (!this.lifecycle.isReady()) return Promise.resolve()
     return super.onMetricEvent(maskEvent(event))
   }
 
   override onLogEvent(event: Parameters<MastraStorageExporter['onLogEvent']>[0]) {
+    if (!this.lifecycle.isReady()) return Promise.resolve()
     return super.onLogEvent(maskEvent(event))
   }
 }
