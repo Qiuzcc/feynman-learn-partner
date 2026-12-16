@@ -6,6 +6,8 @@ import { cors } from 'hono/cors'
 import { registerApiRoute } from '@mastra/core/server'
 import { MastraServer } from '@mastra/hono'
 import type { Mastra } from '@mastra/core/mastra'
+import type { MastraModelConfig } from '@mastra/core/llm'
+import type { DynamicArgument } from '@mastra/core/types'
 import { createAuth, type AuthOptions } from '../identity-validation/auth'
 import { resolveIdentity } from '../identity-validation/identity'
 import type { BackendPools } from './storage'
@@ -13,6 +15,7 @@ import { createBackendStorage } from './storage'
 import { createCredentials } from './credentials'
 import { mountSettings } from './settings-routes'
 import { mountDocuments } from './document-routes'
+import { mountConversations } from './conversation-routes'
 import type { ModelTestInput } from '../server/model-connection-tester'
 import type { ModelTestResult } from '@feynman-learn-partner/contracts'
 
@@ -21,6 +24,7 @@ export type BackendOptions = Omit<AuthOptions, 'db'> & {
   pools: BackendPools; encryptionKey: string
   modelTester?: (input: ModelTestInput) => Promise<ModelTestResult[]>
   webSearchTester?: (key: string) => Promise<void>
+  memoryModel?: DynamicArgument<MastraModelConfig>
 }
 
 export function createBackendApp(options: BackendOptions) {
@@ -41,7 +45,7 @@ export function createBackendApp(options: BackendOptions) {
   ])
   app.use('*', async (c, next) => {
     if (c.req.method === 'OPTIONS') return next()
-    if (allowed.has(`${c.req.method} ${c.req.path}`) || c.req.path.startsWith('/settings') || c.req.path.startsWith('/knowledge-docs')) return next()
+    if (allowed.has(`${c.req.method} ${c.req.path}`) || c.req.path.startsWith('/settings') || c.req.path.startsWith('/knowledge-docs') || c.req.path === '/conversations' || c.req.path.startsWith('/conversations/')) return next()
     return c.body(null, 404)
   })
   const requireOwner = async (headers: Headers): Promise<Owner> => {
@@ -70,14 +74,15 @@ export class HttpError extends Error {
 }
 
 export async function startBackend(options: BackendOptions) {
-  const { app, apiRoutes } = createBackendApp(options)
-  const backend = await createBackendStorage(options.pools, apiRoutes)
+  const { app, apiRoutes, requireOwner } = createBackendApp(options)
+  const backend = await createBackendStorage(options.pools, apiRoutes, options.memoryModel)
+  mountConversations(app, requireOwner, { db: options.pools.db, memory: backend.memory, execution: backend.execution })
   const routes = new Hono()
   await new MastraServer({ app: routes, mastra: backend.mastra }).init()
   app.all('*', c => routes.fetch(c.req.raw))
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: Number(new URL(options.baseURL).port) })
   await once(server, 'listening')
-  return { url: options.baseURL, close: async () => {
+  return { url: options.baseURL, memory: backend.memory, execution: backend.execution, store: backend.store, close: async () => {
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
     await backend.close()
   } }

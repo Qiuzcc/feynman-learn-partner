@@ -120,11 +120,11 @@
 
 **接口：** `ownedThread(owner: Owner, threadId: string): Promise<StorageThreadType>` 使用 Mastra 线程类型；`mergeWorkingMemory(owner: Owner, patch: Record<string, unknown>, execution: Execution): Promise<void>`。只由已验证的线程操作调用。
 
-- [ ] 1. 测试 `跨线程工作记忆合并但观察记忆独立`：`assert.deepEqual(Object.keys(merged).sort(), ['a','b'])`、`assert.equal(foreignMessages.length, 0)`；覆盖列表、消息、标题、删除、同字段提交顺序、非本人 404。
-- [ ] 2. 运行 T，确认缺失受保护的线程读写路径。
-- [ ] 3. 将旧记忆工厂参数放宽至兼容 PG 的公开存储契约；显式设置观察记忆 thread、工作记忆 resource、最近 20 条、关闭语义召回。用户级短事务内重读合并。按 `S/server/conversation-routes.ts` 对齐会话能力，服务器生成线程 ID，校验消息父线程；删除和绑定更新与 5.1 协调，阻止删除未结束任务所在会话。
-- [ ] 4. 运行 T、V 和 `pnpm test:agent`，证明旧工厂仍工作，跨用户请求无写入副作用。
-- [ ] 5. 提交 `feat(agent): 隔离会话与协调跨线程记忆（5.2）`。
+- [x] 1. 测试 `跨线程工作记忆合并但观察记忆独立`：`assert.deepEqual(Object.keys(merged).sort(), ['a','b'])`、`assert.equal(foreignMessages.length, 0)`；覆盖列表、消息、标题、删除、同字段提交顺序、非本人 404。
+- [x] 2. 运行 T，确认缺失受保护的线程读写路径。
+- [x] 3. 将旧记忆工厂参数放宽至兼容 PG 的公开存储契约；显式设置观察记忆 thread、工作记忆 resource、最近 20 条、关闭语义召回。用户级短事务内重读合并。按 `S/server/conversation-routes.ts` 对齐会话能力，服务器生成线程 ID，校验消息父线程；删除和绑定更新与 5.1 协调，阻止删除未结束任务所在会话。
+- [x] 4. 运行 T、V 和 `pnpm test:agent`，证明旧工厂仍工作，跨用户请求无写入副作用。
+- [x] 5. 提交 `feat(agent): 隔离会话与协调跨线程记忆（5.2）`。
 
 ### Task 5.3：请求级模型和工具
 

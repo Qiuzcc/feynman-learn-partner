@@ -1,7 +1,7 @@
 import type { MastraModelConfig } from '@mastra/core/llm'
 import type { MemoryConfigInternal } from '@mastra/core/memory'
+import type { MastraCompositeStore } from '@mastra/core/storage'
 import type { DynamicArgument } from '@mastra/core/types'
-import type { LibSQLStore } from '@mastra/libsql'
 import { Memory } from '@mastra/memory'
 
 import { OBSERVATION_MESSAGE_TOKENS } from './model-registry'
@@ -74,8 +74,9 @@ class AgentMemory extends Memory {
 }
 
 export function createAgentMemory(
-  storage: LibSQLStore,
+  storage: MastraCompositeStore,
   model: DynamicArgument<MastraModelConfig>,
+  workingMemory?: MemoryConfigInternal['workingMemory'],
 ): Memory {
   return new AgentMemory({
     storage,
@@ -92,13 +93,14 @@ export function createAgentMemory(
       },
       observationalMemory: {
         model,
+        scope: 'thread',
         observation: {
           messageTokens: OBSERVATION_MESSAGE_TOKENS,
           bufferTokens: false,
           maxRetries: 2,
         },
       },
-      workingMemory: {
+      workingMemory: workingMemory ?? {
         enabled: true,
         scope: 'resource',
         template: USER_PROFILE_TEMPLATE,
