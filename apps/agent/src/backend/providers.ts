@@ -27,6 +27,7 @@ function lastUserText(body: Record<string, unknown>): string {
 export async function startProviders() {
   const calls: Array<{ path: string | undefined; authorization: string | undefined; body: Record<string, unknown> }> = []
   let fallbackCalls = 0
+  let abortedStreams = 0
   let active = 0
   let maxActive = 0
   let chatGate: Promise<void> | undefined
@@ -62,6 +63,7 @@ export async function startProviders() {
     if (body.stream === true) {
       active += 1
       maxActive = Math.max(maxActive, active)
+      response.once('close', () => { if (!response.writableEnded) abortedStreams += 1 })
       try {
         if (chatGate) await chatGate
         if (failuresRemaining > 0) {
@@ -72,7 +74,9 @@ export async function startProviders() {
         }
         response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
         const base = { id: `chatcmpl-${modelId}`, object: 'chat.completion.chunk', created: 1, model: modelId }
-        const hasToolResult = Array.isArray(body.messages) && body.messages.some(message => message && typeof message === 'object' && (message as { role?: unknown }).role === 'tool')
+        // 来自旧轮次的工具结果不能吞掉本轮搜索。
+        const roles = Array.isArray(body.messages) ? body.messages.map(message => message?.role) : []
+        const hasToolResult = roles.lastIndexOf('tool') > roles.lastIndexOf('user')
         if (lastUserText(body).includes('joint-search') && !hasToolResult) {
           response.write(`data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call-joint-search', type: 'function', function: { name: 'webSearchTool', arguments: JSON.stringify({ query: 'joint-query' }) } }] }, finish_reason: null }] })}\n\n`)
           response.write(`data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] })}\n\n`)
@@ -111,6 +115,10 @@ export async function startProviders() {
   return {
     url: `http://127.0.0.1:${address.port}/v1`, calls,
     get fallbackCalls() { return fallbackCalls },
+    get abortedStreams() { return abortedStreams },
+    get searchCalls() { return calls.filter(call => call.path === '/v1/tools/search').length },
+    get streamCalls() { return calls.filter(call => call.path === '/v1/chat/completions' && call.body.stream === true).length },
+    get fetchCalls() { return calls.filter(call => call.path === '/v1/tools/fetch').length },
     get active() { return active },
     get maxActive() { return maxActive },
     setChatGate(gate?: Promise<void>) { chatGate = gate },

@@ -101,7 +101,7 @@ export function AppSidebar({
           type="button"
           variant="ghost"
           size={collapsed ? 'icon-lg' : 'default'}
-          className="mr-auto min-w-0"
+          className="mr-auto min-w-0 shrink"
           aria-label={guest ? '登录' : name || '账户设置'}
           onClick={() =>
             guest ? openAuth?.('login') : navigate({ to: '/settings/account' })

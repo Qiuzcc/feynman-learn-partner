@@ -144,20 +144,20 @@
 
 **接口：** `partitionFor(origin:string):string` 返回 `persist:flp-` 加规范化服务源的 SHA-256 十六进制摘要。主进程构建与 Web 构建使用同一 `VITE_BACKEND_BASE_URL` 值，`session.fromPartition` 的协议处理器与 BrowserWindow 指向同一分区。
 
-- [ ] 1. 增加 `expect(partitionFor(a)).not.toBe(partitionFor(b))`、`expect(partitionFor(a)).toBe(partitionFor(normalizedA))` 及分区内资源可加载、无地址构建失败测试。核对打包资源列表不含 Agent。
-- [ ] 2. 运行 DESK，确认原分区或资源契约失败。
-- [ ] 3. 移除子进程启动、等待、日志、退出重启、端口及地址 IPC；保留静态协议、导航和窗口行为。调整 `dev:desktop` 不启动或等待 Agent，去掉 `DESKTOP_MASTRA_URL`；打包只生成 Web 和外壳，清除历史 Agent 资源。主进程构建校验同 6.2，分区创建在窗口加载前。
-- [ ] 4. 重跑 DESK、Desktop 类型检查和 `VITE_BACKEND_BASE_URL=http://127.0.0.1:4111 pnpm package:desktop`。检查 macOS 包内无 Agent、无本机数据库依赖；服务离线仍能打开外壳。运行证据留给 6.10 复验。
-- [ ] 5. 提交 `refactor(desktop): 按服务分区并移除内置后端`。
+- [x] 1. 增加 `expect(partitionFor(a)).not.toBe(partitionFor(b))`、`expect(partitionFor(a)).toBe(partitionFor(normalizedA))` 及分区内资源可加载、无地址构建失败测试。核对打包资源列表不含 Agent。
+- [x] 2. 运行 DESK，确认原分区或资源契约失败。
+- [x] 3. 移除子进程启动、等待、日志、退出重启、端口及地址 IPC；保留静态协议、导航和窗口行为。调整 `dev:desktop` 不启动或等待 Agent，去掉 `DESKTOP_MASTRA_URL`；打包只生成 Web 和外壳，清除历史 Agent 资源。主进程构建校验同 6.2，分区创建在窗口加载前。
+- [x] 4. 重跑 DESK、Desktop 类型检查和 `VITE_BACKEND_BASE_URL=http://127.0.0.1:4111 pnpm package:desktop`。检查 macOS 包内无 Agent、无本机数据库依赖；服务离线仍能打开外壳。运行证据留给 6.10 复验。
+- [x] 5. 提交 `refactor(desktop): 按服务分区并移除内置后端`。
 
 ### Task 6.10：双端联合验收与交付证据（V1–V6）
 
-**文件：** 新增 `B/client.smoke.mjs`，修改 `apps/agent/package.json` 增加 `smoke:client` = `node --import tsx src/backend/client.smoke.mjs`。复用 `B/{fixture.ts,joint.integration.ts}` 的测试服务与替身模式、`apps/agent/src/identity-validation/smoke.mjs` 和 `D/scripts/identity.smoke.cjs` 的客户端启动方式；不可把旧身份探针当成产品验收。
+**文件：** 新增 `B/{client.smoke,client-smoke-server}.mjs`，修改 `apps/agent/package.json` 增加 `smoke:client` = `node --import tsx src/backend/client.smoke.mjs`。复用 `B/{fixture.ts,joint.integration.ts}` 的测试服务与替身模式、`apps/agent/src/identity-validation/smoke.mjs` 和 `D/scripts/identity.smoke.cjs` 的客户端启动方式；不可把旧身份探针当成产品验收。
 
 **接口：** `pnpm --filter agent smoke:client` 启动受控独立服务、真实 Web 和 Electron 产品窗口，退出码非零表示断言失败或客户端未运行，结束时关闭进程与测试配置目录。只输出场景编号、非敏感结果和版本。
 
 - [x] 1. 先写验收断言：`assert.equal(firstPrivatePaintOwner,expectedOwner)`、`assert.equal(restoredThread,secondThread)`、`assert.equal(unexpectedProviderCalls,0)`、`assert.equal(localAgentChildren,0)`。用隔离负例（例如预期错误线程）运行一次确认脚本确实报错，随后恢复正确断言，不提交故意失败的配置。
-- [x] 2. 串行准备 S1、S2：先在 S1 完成双账户恢复与换户，关闭全部服务及连接，保留测试客户端配置目录；仅在确认 5433 隔离库后用现有夹具重新初始化测试数据，以不同服务源启动 S2，使用相同邮箱、不同内容。Web 在同一测试浏览器配置下使用独立站点，不能仅靠端口隔离 Cookie。Desktop 复用同一测试 userData 先后启动两个地址的构建；进入 S2 首次登录前不得恢复 S1 的会话或选中位置。使用本机响应替身覆盖模型与搜索；只记录场景和断言，不导出 Cookie、密钥或正文。
+- [x] 2. 串行准备 S1、S2：先在 S1 完成双账户恢复与换户，关闭全部服务及连接，保留测试客户端配置目录；核实 5433 隔离容器后，为两个服务分别创建临时业务库并执行现有迁移。S2 使用不同服务源、同一邮箱和不同内容，验证旧深链时保留 S1 记录，最后仅回收本次创建的临时库。Web 在同一测试浏览器配置下使用独立站点，不能仅靠端口隔离 Cookie。Desktop 复用同一测试 userData 先后启动两个地址的构建；进入 S2 首次登录前不得恢复 S1 的会话或选中位置。使用本机响应替身覆盖模型与搜索；只记录场景和断言，不导出 Cookie、密钥或正文。
 - [x] 3. 在 Chromium 和 Electron 分别完成 V1 公共入口与取消、V2 注册登录改密撤销及断网退出、V3 A/B 换户、双服务、后退、流中退出和重启。Web 加两标签延迟广播的误写验证。人工检查明暗主题、长昵称、窄窗、折叠、键盘与已批准原型；不以 DOM 单测代替。
 - [x] 4. V4 两端各创建至少两条非空会话，选中非首项，核实刷新、根路径重开、Desktop 重启、换户返回、删除和空列表的实际消息归属。V5 完成配置冲突、聊天停止、文档生成恢复。V6 检查真实安装包、进程树和应用占用端口，离线启动再恢复。缺任一证据不得标记对应项通过。
 - [x] 5. 运行 `pnpm typecheck && pnpm test`；按全局约束逐套准备后串行执行 `pnpm test:db`、`pnpm --filter agent test:mastra-pg`、`pnpm --filter agent test:identity`、`pnpm --filter agent smoke:identity`、BTEST、`pnpm --filter agent smoke:client`。全部零失败并记录版本、协议、来源、结果与未覆盖环境，不能用本机结果宣称远端 HTTPS 已验收。
