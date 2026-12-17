@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Pool } from 'pg'
-import { createValidationStorage } from './storage'
+import { createIsolatedStorage } from '../../../dev/studio/storage'
 
 async function tables(pool: Pool, schema: string) {
   const { rows } = await pool.query<{ relname: string }>(
@@ -15,7 +15,7 @@ async function tables(pool: Pool, schema: string) {
 
 test('首次初始化和重新打开均只在对应数据库建表并复用外部池', async () => {
   const { appPool, observabilityPool, schema, createStore, close } =
-    createValidationStorage()
+    createIsolatedStorage()
   try {
     for (let i = 0; i < 2; i++) {
       const store = createStore()
@@ -62,7 +62,7 @@ test('首次初始化和重新打开均只在对应数据库建表并复用外�
 })
 
 test('并发查询受应用池 10 和观测池 5 的上限约束', async () => {
-  const { appPool, observabilityPool, close } = createValidationStorage()
+  const { appPool, observabilityPool, close } = createIsolatedStorage()
   try {
     for (const [pool, max] of [
       [appPool, 10],

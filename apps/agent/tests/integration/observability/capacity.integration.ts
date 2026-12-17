@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import type { QueryResult } from 'pg'
-import { createValidationStorage } from './storage'
-import { createStudioService } from './service'
-import { capacityConfig, cleanCapacity, startCapacityCleanup } from './capacity'
+import { createIsolatedStorage } from '../../../dev/studio/storage'
+import { createStudioService } from '../../../dev/studio/service'
+import { capacityConfig, cleanCapacity, startCapacityCleanup } from '../../../src/observability/capacity'
 
 const tables = ['mastra_span_events', 'mastra_metric_events', 'mastra_log_events']
 
 async function fixture(t: TestContext) {
-  const db = createValidationStorage()
+  const db = createIsolatedStorage()
   const { schema, observabilityPool: pool } = db
   const store = db.createStore()
   t.after(() => store.close())

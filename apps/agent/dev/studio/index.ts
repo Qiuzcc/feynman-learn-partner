@@ -1,9 +1,9 @@
-import { capacityConfig, startCapacityCleanup } from './capacity'
+import { capacityConfig, startCapacityCleanup } from '../../src/observability/capacity'
 import { createStudioService } from './service'
-import { createValidationStorage } from './storage'
+import { createIsolatedStorage } from './storage'
 
 const config = capacityConfig()
-const studio = createValidationStorage('studio')
+const studio = createIsolatedStorage('studio')
 const service = await createStudioService(studio.createStore(), undefined, () =>
   startCapacityCleanup({ schema: studio.schema, pool: studio.observabilityPool }, config),
 )

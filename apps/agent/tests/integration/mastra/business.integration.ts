@@ -3,9 +3,9 @@ import test from 'node:test'
 import { Mastra } from '@mastra/core/mastra'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 import { z } from 'zod'
-import { createValidationStorage } from './storage'
+import { createIsolatedStorage } from '../../../dev/studio/storage'
 
-type Validation = ReturnType<typeof createValidationStorage>
+type Validation = ReturnType<typeof createIsolatedStorage>
 type Store = ReturnType<Validation['createStore']>
 
 const threadId = 'lesson'
@@ -18,7 +18,7 @@ async function verifyReopen(
   write: (store: Store) => Promise<void>,
   read: (store: Store) => Promise<void>,
 ) {
-  const { appPool, observabilityPool, schema, createStore, close } = createValidationStorage()
+  const { appPool, observabilityPool, schema, createStore, close } = createIsolatedStorage()
   try {
     for (const operation of [write, read]) {
       const store = createStore()

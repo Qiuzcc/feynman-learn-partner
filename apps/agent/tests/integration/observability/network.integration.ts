@@ -4,12 +4,12 @@ import { connect, createServer, type Socket } from 'node:net'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Pool, type QueryResult } from 'pg'
-import { cleanCapacity } from './capacity'
-import { createStudioService } from './service'
-import { createValidationStorage } from './storage'
+import { cleanCapacity } from '../../../src/observability/capacity'
+import { createStudioService } from '../../../dev/studio/service'
+import { createIsolatedStorage } from '../../../dev/studio/storage'
 
 test('仅观测 TCP 启动超时、运行断连与静默丢包后自动恢复', { timeout: 30000 }, async t => {
-  const db = createValidationStorage()
+  const db = createIsolatedStorage()
   const sockets = new Set<Socket>()
   let silent = true
   const proxy = createServer(socket => {

@@ -1,13 +1,9 @@
-import { randomUUID } from 'node:crypto'
-import { PostgresStoreVNext } from '@mastra/pg'
-import type { Pool, PoolClient } from 'pg'
-import { createDatabasePools } from '../db/pools'
+import type { PoolClient } from 'pg'
+import { observabilityPoolKey, type PostgresStorage } from '../mastra/storage/postgres'
 
-const validationPool = Symbol('validationPool')
-export type StudioStore = PostgresStoreVNext & { [validationPool]: Pool }
 export type StartCleanup = () => () => Promise<void>
 
-export async function initStudioStorage(store: StudioStore, timeoutMs = 2000, startCleanup?: StartCleanup) {
+export async function initStorageWithObservability(store: PostgresStorage, timeoutMs = 2000, startCleanup?: StartCleanup) {
   const { observability: domain } = store.stores
   if (!domain) throw new Error('缺少独立观测域')
   delete store.stores.observability
@@ -15,7 +11,7 @@ export async function initStudioStorage(store: StudioStore, timeoutMs = 2000, st
   store.stores.observability = domain
 
   const initialize = () => domain.init()
-  const pool = store[validationPool]
+  const pool = store[observabilityPoolKey]
   let stopCleanup: ReturnType<StartCleanup> | undefined
   let draining: Promise<void> | undefined
   Object.assign(pool.options, {
@@ -92,53 +88,6 @@ export async function initStudioStorage(store: StudioStore, timeoutMs = 2000, st
       await Promise.all([pending, draining, stopCleanup?.()])
       stopCleanup = undefined
       pool.off('error', down).off('acquire', acquire).off('release', release)
-    },
-  }
-}
-
-export function createPostgresStorage(pools: Pick<ReturnType<typeof createDatabasePools>, 'appPool' | 'observabilityPool'>, schema = 'mastra', observabilityPool = pools.observabilityPool) {
-  const store = new PostgresStoreVNext({
-    id: schema,
-    schemaName: schema,
-    pool: pools.appPool,
-    observability: { pool: observabilityPool },
-  })
-  return Object.assign(store, { [validationPool]: observabilityPool }) as StudioStore
-}
-
-export function createValidationStorage(mode: 'temporary' | 'studio' = 'temporary') {
-  const pools = createDatabasePools({
-    DATABASE_URL:
-      'postgresql://feynman_app:test_app@127.0.0.1:5433/feynman_app',
-    OBSERVABILITY_DATABASE_URL:
-      'postgresql://feynman_observability:test_observability@127.0.0.1:5433/feynman_observability',
-  })
-  const schema = mode === 'studio' ? 'mastra_validation_studio' : `v_${randomUUID().replaceAll('-', '')}`
-  return {
-    ...pools,
-    schema,
-    createStore(observabilityPool = pools.observabilityPool) {
-      const store = new PostgresStoreVNext({
-        id: schema,
-        schemaName: schema,
-        pool: pools.appPool,
-        observability: { pool: observabilityPool },
-      })
-      return Object.assign(store, { [validationPool]: observabilityPool })
-    },
-    async close() {
-      try {
-        if (mode !== 'temporary') return
-        const results = await Promise.allSettled(
-          [pools.appPool, pools.observabilityPool].map(async pool =>
-            pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`),
-          ),
-        )
-        const errors = results.flatMap(result => result.status === 'rejected' ? [result.reason] : [])
-        if (errors.length) throw new AggregateError(errors, `清理临时 schema ${schema} 失败`)
-      } finally {
-        await pools.close()
-      }
     },
   }
 }

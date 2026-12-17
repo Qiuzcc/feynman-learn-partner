@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
-import { createValidationStorage } from './storage'
+import { createIsolatedStorage } from '../../dev/studio/storage'
 
 const response = await fetch('http://127.0.0.1:4199/api/agents/pgValidation/generate', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -12,7 +12,7 @@ const { text, traceId } = await response.json()
 assert.equal(text, 'pong')
 assert.ok(traceId)
 
-const { observabilityPool, schema, close } = createValidationStorage('studio')
+const { observabilityPool, schema, close } = createIsolatedStorage('studio')
 try {
   const deadline = Date.now() + 15000
   for (;;) {

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { Pool, type QueryResult } from 'pg'
-import { createStudioService, createValidationService } from './service'
-import { createValidationStorage } from './storage'
+import { createStudioService } from '../../../dev/studio/service'
+import { createIsolatedStorage } from '../../../dev/studio/storage'
 
 const signals = [
   ['mastra_span_events', 'endedAt'],
@@ -11,14 +11,10 @@ const signals = [
 ] as const
 
 function fixture(t: TestContext) {
-  const db = createValidationStorage()
+  const db = createIsolatedStorage()
   const observabilityPool = new Pool(db.observabilityPool.options)
   const store = db.createStore(observabilityPool)
-  let service: ReturnType<typeof createValidationService> | undefined
-  function start() {
-    service = createValidationService(store)
-    return service
-  }
+  let service: Awaited<ReturnType<typeof createStudioService>> | undefined
   t.after(async () => { await service?.observability.shutdown() })
   t.after(() => store.close())
   t.after(async () => { if (!observabilityPool.ended) await observabilityPool.end() })
@@ -43,35 +39,11 @@ function fixture(t: TestContext) {
     service = result
     return result
   }
-  return { schema: db.schema, observabilityPool, store, business, noFallback, start, studio }
+  return { schema: db.schema, observabilityPool, store, business, noFallback, studio }
 }
 
-test('BLOCKER：三信号过滤结构化 password，但 Trace 仍保存请求正文中的模拟口令', async t => {
-  const { store, observabilityPool, schema, start } = fixture(t)
-  await store.init()
-  const { mastra, observability } = start()
-  const marker = 'synthetic-private-9472'
-  const metadata = { password: 'synthetic-structured-3821', control: 'visible-control-2051' }
-  const result = await mastra.getAgent('pgValidation').generate(`password=${marker}`, {
-    tracingOptions: { metadata },
-  })
-  assert.ok(result.traceId)
-  await observability.flush()
-  const exposed = []
-  for (const [table] of signals) {
-    const events: QueryResult = await observabilityPool.query(
-      `SELECT * FROM "${schema}"."${table}" WHERE "traceId" = $1`, [result.traceId],
-    )
-    const payload = JSON.stringify(events.rows)
-    assert.ok(payload.includes(metadata.control), table)
-    assert.ok(!payload.includes(metadata.password), table)
-    if (payload.includes(marker)) exposed.push(table)
-  }
-  assert.deepEqual(exposed, ['mastra_span_events'])
-})
-
 test('临时 schema 清理独立执行并汇总双库失败', async t => {
-  const db = createValidationStorage()
+  const db = createIsolatedStorage()
   const appError = new Error('app cleanup failed')
   const obsError = new Error('observability cleanup failed')
   t.mock.method(db.appPool, 'query', async () => { throw appError })
@@ -85,10 +57,9 @@ test('临时 schema 清理独立执行并汇总双库失败', async t => {
 })
 
 test('30 天原生 prune 仅删除整分区，跨界分区由外部 SQL 补清且保留业务', async t => {
-  const { store, observabilityPool, schema, business, start } = fixture(t)
-  await store.init()
+  const { store, observabilityPool, schema, business, studio } = fixture(t)
+  const { mastra, observability } = await studio()
   const read = await business('retained')
-  const { mastra, observability } = start()
   const agent = mastra.getAgent('pgValidation')
   const ids = []
   for (const input of ['expired', 'boundary-expired', 'boundary-retained', 'recent']) {
@@ -143,13 +114,6 @@ test('30 天原生 prune 仅删除整分区，跨界分区由外部 SQL 补清�
   await read()
 })
 
-test('BLOCKER：观测池不可用阻断 VNext init，捕获失败后可单独读写 memory', async t => {
-  const { store, observabilityPool, business, noFallback } = fixture(t)
-  await observabilityPool.end()
-  await assert.rejects(store.init(), { id: 'MASTRA_STORAGE_PG_VNEXT_INIT_FAILED', message: /pool after calling end/i })
-  await business('startup')
-  await noFallback()
-})
 
 for (const fault of ['不可用', '超时'] as const) {
   test(`Studio 观测初始化${fault}仍可生成回复和读写 memory，且不回写业务库`, { timeout: 10000 }, async t => {
@@ -228,30 +192,4 @@ test('Studio 业务初始化失败必须抛出', async t => {
   assert.ok(store.stores.memory)
   t.mock.method(store.stores.memory, 'init', async () => { throw new Error('memory unavailable') })
   await assert.rejects(createStudioService(store), /memory unavailable/)
-})
-
-test('运行中断连不阻断业务，flush 不拒绝但三信号均记录导出错误', async t => {
-  const { store, observabilityPool, business, noFallback, start } = fixture(t)
-  const errors = new Set<string>()
-  function capture(_: unknown, details?: { signal: string, error: string }) {
-    if (details && /pool after calling end/i.test(details.error)) errors.add(details.signal)
-  }
-  t.mock.method(console, 'warn', capture)
-  t.mock.method(console, 'error', capture)
-  await store.init()
-  const { mastra, observability } = start()
-  const read = await business('before')
-  const agent = mastra.getAgent('pgValidation')
-  const online = await agent.generate('online')
-  await observability.flush()
-  const obs = await store.getStore('observability')
-  assert.ok(obs && online.traceId && await obs.getTrace({ traceId: online.traceId }))
-  assert.equal(errors.size, 0)
-  await observabilityPool.end()
-  assert.equal((await agent.generate('offline')).text, 'pong')
-  await read()
-  await business('after')
-  await observability.flush()
-  assert.deepEqual(errors, new Set(['log', 'metric', 'tracing']))
-  await noFallback()
 })

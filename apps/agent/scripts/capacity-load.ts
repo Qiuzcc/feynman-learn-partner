@@ -5,11 +5,9 @@ import { statfsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createDatabasePools } from '../src/db/pools'
-import { capacityConfig, cleanCapacity } from '../src/pg-validation/capacity'
-import {
-  createPostgresStorage,
-  initStudioStorage,
-} from '../src/pg-validation/storage'
+import { capacityConfig, cleanCapacity } from '../src/observability/capacity'
+import { createPostgresStorage } from '../src/mastra/storage/postgres'
+import { initStorageWithObservability } from '../src/observability/lifecycle'
 
 const schema = 'load_' + randomUUID().replaceAll('-', '')
 const config = capacityConfig({})
@@ -93,7 +91,7 @@ async function run() {
           await delay(500)
         }
       }
-      const lifecycle = await initStudioStorage(store)
+      const lifecycle = await initStorageWithObservability(store)
       try {
         assert.ok(lifecycle.isReady())
         await exercise(pools)

@@ -7,9 +7,10 @@ import { createPersonalAssistant } from '../mastra/agents/personal-assistant'
 import { createKnowledgeDocGenerator } from '../mastra/workflows/knowledge-doc-generator'
 import { createKnowledgeDocWorkflow, KNOWLEDGE_DOC_WORKFLOW_ID } from '../mastra/workflows/knowledge-doc'
 import type { RuntimeModelResolver } from '../mastra/model-registry'
-import { createPostgresStorage, initStudioStorage } from '../pg-validation/storage'
-import { createBackendObservability } from '../pg-validation/service'
-import { capacityConfig, startCapacityCleanup } from '../pg-validation/capacity'
+import { createPostgresStorage } from '../mastra/storage/postgres'
+import { initStorageWithObservability } from '../observability/lifecycle'
+import { createBackendObservability } from '../observability/exporter'
+import { capacityConfig, startCapacityCleanup } from '../observability/capacity'
 import { executionFor } from './execution'
 import { runtimeFor, type BackendRuntime } from './runtime'
 import { documentsFor } from './documents'
@@ -35,7 +36,7 @@ export async function createBackendStorage(
     await store.init()
   } else {
     const capacity = capacityConfig()
-    const lifecycle = await initStudioStorage(store, undefined, () => startCapacityCleanup({ schema: 'mastra', pool: pools.observabilityPool }, capacity))
+    const lifecycle = await initStorageWithObservability(store, undefined, () => startCapacityCleanup({ schema: 'mastra', pool: pools.observabilityPool }, capacity))
     observability = createBackendObservability(lifecycle)
   }
   const workflows = await store.getStore('workflows')
