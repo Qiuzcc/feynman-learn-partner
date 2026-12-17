@@ -1,8 +1,8 @@
 # Feynman Learn Partner 架构升级进度
 
-**Living · 2026-12-17** · [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md) · [本地调试](../../operations/local-development.md) · [观测验证](../../operations/observability.md)
+**Archived · 2026-12-17** · [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md) · [本地调试](../../operations/local-development.md) · [观测验证](../../operations/observability.md)
 
-**当前**　Phase 8 [单机自托管](../../operations/self-hosting.md)已合入 `main`，尚未上线。参见[设计](../specs/2026-12-17-phase-8-self-hosting-design.md)与[执行记录](../plans/2026-12-17-phase-8-self-hosting.md)。
+**归档时状态**　Phase 8 [单机自托管](../../operations/self-hosting.md)已合入 `main`，尚未上线。参见[设计](../specs/2026-12-17-phase-8-self-hosting-design.md)与[执行记录](../plans/2026-12-17-phase-8-self-hosting.md)。
 
 **收尾范围**　本轮以 Phase 8 单机自托管结束，云部署移出本次架构升级，不设 Phase 9。后续若启动云部署，单独立项。
 
@@ -10,7 +10,7 @@
 
 [Agent 目录重构](../plans/2026-12-17-agent-structure.md)随本轮收尾交付，代码验收版本为 `e943628`。正式入口、数据库结构和 API 协议保持兼容。源码目录、测试位置及现行命令见[开发手册](../../operations/local-development.md#agent-代码与入口)。
 
-合入收尾 PR 后，核对 `main` 的实际合入版本和下方验收记录。若合入过程改动运行代码，复验受影响的用例。确认无阻塞后，在本页记录归档日期、合入版本和验收依据，将页首状态改为 `Archived` 并核对主分支标记。
+2026-12-17，[收尾 PR #12](https://github.com/Qiuzcc/feynman-learn-partner/pull/12) 合入 `main`，归档版本为 [`7c55019`](https://github.com/Qiuzcc/feynman-learn-partner/commit/7c550190cd123cb9fad40b4203af7fbe137bacc0)。合入后的文件树与 PR 末次提交 `f131ebc` 一致。与验收版本 `e943628` 相比，仅项目规则与文档有变化，沿用[本地回归结果](#本地回归)。本轮单机自托管范围内无剩余阻塞，以下两项按实际使用条件跟进。
 
 ## 按使用条件验收
 
