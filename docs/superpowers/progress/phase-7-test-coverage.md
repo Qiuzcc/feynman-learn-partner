@@ -1,5 +1,7 @@
 # Phase 7 测试去向
 
+**重构后路径**　下表保留 Phase 7 当时的文件名。当前集成测试位于 [tests/integration](../../../apps/agent/tests/integration/)。B 对应 `api/`，P 的存储与恢复用例在 `mastra/`，其余在 `observability/`。压缩单测位于 [api/routes/compaction.test.ts](../../../apps/agent/src/api/routes/compaction.test.ts)。认证测试已改用正式后端，流式会话通过实际聊天接口验证。
+
 对照基线 `93e4725` 的 `apps/agent/src`。下表省略旧文件的 `.test.ts`，目标 B、P 分别为 `backend`、`pg-validation` 下的 `.integration.ts`。按产品行为归并，独立后端使用真实 PG 及回环供应商替身。Vitest 中的 InMemoryStore 只用于不验证持久化的工厂、配置和工作流逻辑。
 
 | 旧测试 | 保留或替代证据 |

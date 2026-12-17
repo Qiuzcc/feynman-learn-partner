@@ -2,19 +2,26 @@
 
 **Living · 2026-12-17** · [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md) · [本地调试](../../operations/local-development.md) · [观测验证](../../operations/observability.md)
 
-**当前**　Phase 7.1 已合入 `main`。Phase 8 [单机自托管](../../operations/self-hosting.md)已在本地实现，分支 `feat/phase-8-self-hosting`，基线 `b2eb199`。
+**当前**　Phase 8 [单机自托管](../../operations/self-hosting.md)已合入 `main`，尚未上线。参见[设计](../specs/2026-12-17-phase-8-self-hosting-design.md)与[执行记录](../plans/2026-12-17-phase-8-self-hosting.md)。
 
-**下一步**　Phase 8 单独提 PR。参见[设计](../specs/2026-12-17-phase-8-self-hosting-design.md)与[执行记录](../plans/2026-12-17-phase-8-self-hosting.md)，尚未合入或部署。
+**收尾范围**　本轮以 Phase 8 单机自托管结束，云部署移出本次架构升级，不设 Phase 9。后续若启动云部署，单独立项。
 
-## 剩余路线与放行条件
+## 收尾与归档
 
-- **S3 / #7 M2 待验**　按用户决定，待有受信证书后验证标准 443、内部 4111、Web 与打包 Desktop 的 HTTPS 登录和 SSE。公网证书签发和续期另验。
-- **R02 生产观测**　启用前须在目标环境[复核脱敏样本和访问权限](../../operations/observability.md#观测访问复核r02)，包括 Studio 和备份。未通过不得启用。
-- **Phase 9 云部署**　应用与数据库分离，完成 HTTPS、备份恢复、监控和资源限制验收。
+[Agent 目录重构](../plans/2026-12-17-agent-structure.md)随本轮收尾交付，代码验收版本为 `e943628`。正式入口、数据库结构和 API 协议保持兼容。源码目录、测试位置及现行命令见[开发手册](../../operations/local-development.md#agent-代码与入口)。
+
+合入收尾 PR 后，核对 `main` 的实际合入版本和下方验收记录。若合入过程改动运行代码，复验受影响的用例。确认无阻塞后，在本页记录归档日期、合入版本和验收依据，将页首状态改为 `Archived` 并核对主分支标记。
+
+## 按使用条件验收
+
+- **S3 / #7 M2 待验**　回环 HTTP 已通过。按[任务 8.6](../plans/2026-12-17-phase-8-self-hosting.md#task-86验证真实反代web-与打包-desktop)保留未验项。具备受信证书后，验证标准 443 到内部 4111 的反代、Web 与打包 Desktop 的 HTTPS 登录、SSE 和重连。通过前保持 M2 开放。公网证书签发和续期另验。
+- **R02 生产观测**　自托管默认关闭。启用前须在目标环境[复核脱敏样本和访问权限](../../operations/observability.md#观测访问复核r02)，包括 Studio 和备份。未通过不得启用。
 
 ## 本地回归
 
-- **Phase 8**　S1、S2、S4 通过。干净副本一键启动、受控首账户、同卷重建、新卷恢复及旧会话失效均已验证。S3 回环 HTTP 双端一次登录超时，后续两轮通过（`run-K2ixGk`、`run-ROixoW`）。
+- **重构后自托管复验 `e943628`**　自托管套件 6/6 通过，覆盖迁移失败与恢复、容器镜像和配置、反代与 SSE 取消、同卷重建、异常备份拒绝、新卷恢复及旧会话失效。回环 HTTP 双端冒烟 `run-ix8Tyb` 通过，Chromium 153 与打包 Electron 45.7.0 验证登录、刷新、聊天与文档、取消后复用线程、账户隔离、重连和退出。报告记录清理成功，7 个临时项目均未遗留具名容器、卷、网络或镜像。
+- **重构分支 `e943628`**　类型检查、构建、单测 807/807、双库 1/1、Mastra PG 16/16、身份 6/6、后端 27/27、构建产物与 Studio 冒烟、双服务 V1–V6（`run-sEK0i6`）通过。移除了 3 项第三方库行为复现，独立认证冒烟改由正式服务和双端测试覆盖。
+- **Phase 8**　合入树与验收版本 `8cccb5f` 一致。合入前 S1、S2、S4 通过。S3 回环 HTTP 双端一次登录超时，后续两轮通过（`run-K2ixGk`、`run-ROixoW`）。
 - **S5 通过**　类型检查、构建、单测 807/807、双库 1/1、Mastra PG 19/19、身份 6/6、后端 27/27、自托管 6/6 与双服务 V1–V6（`run-EfNzva`）通过。开发热更新与双端登录已验证，本轮临时项目已清理。
 - **Phase 7.1**　合入前类型检查、构建、单测 788/788、Mastra PG 19/19、后端 24/24、Chromium 与 Electron 双服务 V1–V6（`run-GCyLu5`）通过。合入树与 `90bb3bc` 一致。
 - **R01 通过**　PostgreSQL 17.12 实载超过 10 GiB，受保护时告警，释放关联后 150 ms 清至 6.67 GiB。活动链完整，无超时或业务读写错误。集中灌数时 p99 从 2.21 升至 86.18 ms，清理期间为 1.32 ms（仅 22 对读写）。临时容器和匿名卷已清除。
@@ -36,6 +43,7 @@
 | 6 双端接入 | [#8](https://github.com/Qiuzcc/feynman-learn-partner/pull/8) / `93e4725` | 换户与换服务隔离、离线重连、非空会话恢复，R05 关闭 |
 | 7 后端切换 | [#9](https://github.com/Qiuzcc/feynman-learn-partner/pull/9) / `51e2bb3` | 统一独立 PostgreSQL 后端，移除 LibSQL 和全局设置 |
 | 7.1 遗留项收尾 | [#10](https://github.com/Qiuzcc/feynman-learn-partner/pull/10) / `b2eb199` | 10 GiB 实载、观测脱敏、客户端存储受限提示与重试恢复通过本地验证 |
+| 8 单机自托管 | [#11](https://github.com/Qiuzcc/feynman-learn-partner/pull/11) / `088d8da` | 一键启动、首账户初始化、同卷重建、新卷恢复和旧会话失效通过，HTTPS 双端待验 |
 
 ## 生效决策
 
@@ -47,5 +55,3 @@
 - **D08**　删除模型时事务内终止未完成任务并标记失败，清空失效引用并保留用户归属。删除文档后保留完成标记。
 - **D09**　双端按需登录，Desktop 通过环境变量指定服务，重启后验证服务隔离。
 - **D05 / D10**　按 [项目规则](../../../AGENTS.md) 原地内联执行完整计划，每任务一次提交，整分支独立审查，单 PR 不自动合并。
-
-全部阶段合入、阻塞清零且遗留项有去向后，在原路径记录归档日期、版本与验收依据，确认 `main` 已含 `Archived` 标记。
