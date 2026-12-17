@@ -1,10 +1,19 @@
 # Feynman Learn Partner 架构升级进度
 
-**Living · 2026-12-17** · [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md) · [Phase 6 设计](../specs/2026-12-17-phase-6-client-integration-design.md) · [执行计划](../plans/2026-12-17-phase-6-client-integration.md)
+**Living · 2026-12-17** · [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md)
 
-**Phase 6 已通过本机验收，等待[草稿 PR #8](https://github.com/Qiuzcc/feynman-learn-partner/pull/8) 评审。** 分支 `feat/phase-6-client-integration`，合入基线为 PR #7（`99af292`）。新后端独立运行，旧 LibSQL 入口尚未切换，部署状态未确认。
+**Phase 7 · 切换与清理（执行中）**　[PR #8](https://github.com/Qiuzcc/feynman-learn-partner/pull/8) 于 2026-12-17 16:33（上海时间）合入 `main`。合入提交 `93e4725` 与分支末次提交 `4a7f7c2` 的文件树一致，已从该基线创建 `codex/phase-7-postgres-cutover`。
 
-**下一步**　PR #8 合入后核实 `main`，更新本页，再进入 Phase 7。不自动合并或部署。
+**下一步**　已确认 [Phase 7 设计](../specs/2026-12-17-phase-7-postgres-cutover-design.md) 和 [执行计划](../plans/2026-12-17-phase-7-postgres-cutover.md)，按 7.1–7.5 内联执行。旧 LibSQL 入口仍在，未执行正式切换或部署。
+
+## Phase 7 准备
+
+- **切换前基线**　2026-12-17 在 `93e4725` 上使用隔离 PostgreSQL（5433）执行 `pnpm --filter agent test:backend`，20/20 通过。切换后需重跑。
+- **入口**　根目录 `dev`、`dev:agent` 仍调用 `mastra dev`。独立后端入口为 `apps/agent/src/backend/main.ts`，示例配置缺少认证、加密和服务来源设置。
+- **依赖**　新后端仍复用 `mastra/` 和 `server/` 下的模型、记忆与文档逻辑。清理时保留共享能力，逐项替换依赖 LibSQL 的测试。
+- **数据**　旧库存在 WAL 和关联文档。正式切换前按[切换与回退](../specs/2026-12-16-feynman-learn-partner-architecture-design.md#切换与回退)停写、备份并验证恢复。新库从空库初始化，不导入旧记录或密钥。
+
+- **7.1**　合成 WAL 缺失、附件篡改均拒绝，恢复副本完整性、标记、附件与原件摘要通过。未操作真实数据。
 
 ## 剩余路线
 
@@ -27,22 +36,12 @@
 
 ## Phase 6 验收
 
-6.1–6.10 已完成。整分支审查未发现严重问题，5 项重要问题已修复（`76461b8`）。文档确认卡和恢复竞态修复见 `c4ef7a9`、`52a4782`。
+[设计](../specs/2026-12-17-phase-6-client-integration-design.md) · [计划](../plans/2026-12-17-phase-6-client-integration.md) · [PR #8](https://github.com/Qiuzcc/feynman-learn-partner/pull/8) / `93e4725`
 
-| 复验 | Web 与 Desktop 验收结果 |
-| --- | --- |
-| V1 游客 | 无私人请求，注册保留草稿且不自动发送。键盘、明暗主题、窄窗、折叠与长昵称通过 |
-| V2 账户 | 注册登录、改昵称、改密撤销其他会话通过。离线退出保持锁定，重试不误退新用户 |
-| V3 隔离 | 旧窗口读写返回 `409 identity_changed`。退出取消文档请求与聊天流，切换服务后数据隔离 |
-| V4 恢复 | 非首条有消息会话在刷新、后退、换户往返及 Desktop 重启后恢复。删除回退和空列表草稿通过，R05 关闭 |
-| V5 业务 | 设置冲突可重载，连续搜索、流式停止、文档确认卡重开、任务恢复与保存通过 |
-| V6 交付 | Desktop 离线启动及重连通过。DMG 与应用的 566 个文件一致，无内置 Agent 或数据库依赖 |
-
-**回归**　类型检查、身份冒烟及全部测试通过。Agent 470、Web 585、Desktop 19、双库 1、Mastra PG 19、身份 6、独立后端 20。
-
-**范围**　macOS ARM64、Chromium 153、Electron 45，两个回环服务使用隔离的 PostgreSQL 测试库，同邮箱、不同用户 ID。模型和搜索使用本地替身，未验证真实供应商、远端 HTTPS、其他系统或跨服务同 ID 冲突。
-
-**复验**　在安装 Docker、Chromium 和 Electron 的 macOS ARM64 环境运行 `pnpm db:test:up && pnpm --filter agent smoke:client`。可用 `CLIENT_SMOKE_CHROMIUM` 指定浏览器。结果保存在本机 `.superpowers/sdd/2026-12-17-phase-6-client-integration/client-smoke/result.json`。
+- 6.1–6.10 完成。文档确认与恢复竞态修复见 `c4ef7a9`、`52a4782`，整分支审查的 5 项重要问题已修复（`76461b8`）。
+- V1–V6 通过，覆盖游客与认证、账户和服务隔离、非空会话恢复（R05 关闭）、设置与文档、Desktop 独立打包和离线重连。仅验证本机 macOS ARM64、隔离 PostgreSQL 和模拟供应商。
+- 末次改动 `4a7f7c2` 调整离线提示和开发配置。Web 586 项、类型检查、Desktop 前端构建和浏览器模拟重连通过。该改动后未重跑完整双端冒烟。
+- 双端复验命令为 `pnpm db:test:up && pnpm --filter agent smoke:client`，需 Docker、Chromium 和 Electron。
 
 ## 已合入与验收依据
 
