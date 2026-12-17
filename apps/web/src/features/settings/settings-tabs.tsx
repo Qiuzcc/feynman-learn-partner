@@ -3,7 +3,7 @@ import { Link, useLocation } from '@tanstack/react-router'
 
 import { cn } from '@/lib/utils'
 
-import { useAuth } from '@/features/auth/auth-dialog'
+import { useAuth } from '@/features/auth/auth-context'
 import { useSession } from '@/features/auth/session-provider'
 
 export const TABS = [

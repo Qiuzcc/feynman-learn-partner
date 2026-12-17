@@ -10,7 +10,7 @@ import {
 } from 'react-resizable-panels'
 import { OfflinePage } from './offline-page'
 import { GuestHome } from '@/features/auth/guest-home'
-import { useAuth } from '@/features/auth/auth-dialog'
+import { useAuth } from '@/features/auth/auth-context'
 import { useSession } from '@/features/auth/session-provider'
 import { Outlet, useMatches, useNavigate } from '@tanstack/react-router'
 

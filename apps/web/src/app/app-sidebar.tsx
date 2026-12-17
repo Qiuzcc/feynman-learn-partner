@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { AuthIntent } from '@/features/auth/auth-dialog'
+import type { AuthIntent } from '@/features/auth/auth-context'
 import { BookOpen, Settings, Sparkles, UserRound } from 'lucide-react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 

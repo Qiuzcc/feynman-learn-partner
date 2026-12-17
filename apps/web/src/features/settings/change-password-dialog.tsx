@@ -5,7 +5,7 @@ import {
   DialogTitle, DialogTrigger,
 } from '@/components/ui/dialog'
 import { changePassword } from '@/features/auth/api'
-import { PasswordField } from '@/features/auth/auth-dialog'
+import { PasswordField } from '@/features/auth/password-field'
 import { useSession } from '@/features/auth/session-provider'
 
 export function ChangePasswordDialog({ disabled }: { disabled: boolean }) {

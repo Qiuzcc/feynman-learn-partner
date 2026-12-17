@@ -2,7 +2,7 @@ import { ArrowUp, ChevronDown, Globe } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
-import { useAuth } from './auth-dialog'
+import { useAuth } from './auth-context'
 import { useSession } from './session-provider'
 
 export function GuestHome() {

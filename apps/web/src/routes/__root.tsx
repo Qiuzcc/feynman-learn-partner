@@ -13,10 +13,10 @@ import { AppShell } from '@/app/app-shell'
 import { Button } from '@/components/ui/button'
 import {
   AuthContext,
-  AuthDialog,
   type AuthIntent,
   useAuth,
-} from '@/features/auth/auth-dialog'
+} from '@/features/auth/auth-context'
+import { AuthDialog } from '@/features/auth/auth-dialog'
 import type { Scope } from '@/lib/workspace'
 import { useSession } from '@/features/auth/session-provider'
 import {
