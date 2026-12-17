@@ -352,6 +352,35 @@ beforeEach(() => {
 })
 
 describe('ConversationsProvider', () => {
+  it('retries the same draft after creation fails', async () => {
+    const capture = vi.fn<(value: ReturnType<typeof useConversations>) => void>()
+    function Capture() {
+      const value = useConversations()
+      return value.activeRuntimeKey ? (
+        <button onClick={() => capture(value)}>Capture draft</button>
+      ) : null
+    }
+    await renderWithProbeRouter(
+      <WorkspaceScopeProvider scope={testScope}>
+        <ConversationsProvider>
+          <Capture />
+          <Probe />
+        </ConversationsProvider>
+      </WorkspaceScopeProvider>,
+      { initialEntries: ['/chat/new'] },
+    )
+    await userEvent.click(await screen.findByText('Capture draft'))
+    const { activeRuntimeKey, ensureDraftThread } = capture.mock.calls[0][0]
+    if (!activeRuntimeKey) throw new Error('Missing draft runtime')
+    apiMocks.createConversation.mockRejectedValueOnce(new Error('offline'))
+    await act(async () => {
+      await expect(ensureDraftThread(activeRuntimeKey)).rejects.toThrow('offline')
+      await expect(ensureDraftThread(activeRuntimeKey)).resolves.toBe(conversationB.id)
+    })
+    await waitForLoaded(conversationB.id)
+    expect(apiMocks.createConversation).toHaveBeenCalledTimes(2)
+  })
+
   it('loads welcome suggestions once when the app starts', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA])
 

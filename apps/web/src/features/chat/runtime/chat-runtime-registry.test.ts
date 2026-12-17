@@ -33,6 +33,18 @@ function record(
 }
 
 describe('useChatRuntimeRegistry', () => {
+  it('admits a fourth run after releasing a reservation', () => {
+    const { result } = renderHook(() => useChatRuntimeRegistry())
+    act(() => {
+      for (const key of ['a', 'b', 'c']) {
+        expect(result.current.tryReserveRun(key, key)).toBe(true)
+      }
+      expect(result.current.tryReserveRun('d', 'd')).toBe(false)
+      result.current.releaseRun('a')
+      expect(result.current.tryReserveRun('d', 'd')).toBe(true)
+    })
+  })
+
   it('activates records and preserves a live runtime when reactivated', () => {
     const { result } = renderHook(() => useChatRuntimeRegistry())
     const live = runtime(true)

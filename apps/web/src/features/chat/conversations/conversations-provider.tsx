@@ -1,3 +1,5 @@
+import type { ConversationControls } from './conversation-controls'
+import { useDraftConversation } from './use-draft-conversation'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 
 import {
@@ -18,7 +20,6 @@ import type {
 
 import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
-  createConversation,
   deleteConversation,
   forkConversation,
   getConversationMessages,
@@ -42,8 +43,6 @@ import {
 } from './conversations-context'
 import { useConversationList } from './use-conversation-list'
 const DEFAULT_SETTLE_TIMEOUT_MS = 5_000
-
-const DRAFT_PATH = `/chat/${DRAFT_THREAD_ID}`
 
 const CHAT_PATH_PATTERN = /^\/chat\/(.+)$/
 
@@ -112,8 +111,6 @@ export function ConversationsProvider({
     previewTitle,
     applyGeneratedTitle,
   } = list
-  const [draftModelConfig, setDraftModelConfig] =
-    useState<ConversationModelConfigInput | null>(null)
   const [loadedThreadId, setLoadedThreadId] = useState<string | null>(null)
   const [page, setPage] = useState<ConversationMessagesPage>({
     messages: [],
@@ -129,10 +126,9 @@ export function ConversationsProvider({
     records,
     activateRuntime,
     setActiveRuntimeKey,
-    updateRuntimeThread,
+
     detachRuntime,
     getRuntimeForThread,
-    isRuntimeActive,
   } = registry
   const dirtyThreadIdsRef = useRef(new Set<string>())
   const pendingRef = useRef(false)
@@ -141,9 +137,6 @@ export function ConversationsProvider({
   const [loadFailed, setLoadFailed] = useState(false)
   const modelConfigRevisionRef = useRef(new Map<string, number>())
   const modelConfigQueueRef = useRef(new Map<string, Promise<unknown>>())
-  const draftCreationRef = useRef(new Map<string, Promise<string>>())
-  const draftSequenceRef = useRef(0)
-
   const stopAndSettle = useCallback(
     async (runtimeKey: string): Promise<boolean> => {
       const runtime = records.find(
@@ -197,6 +190,34 @@ export function ConversationsProvider({
     [scope],
   )
 
+  const clearDirty = useCallback((id: string) => {
+    dirtyThreadIdsRef.current.delete(id)
+  }, [])
+  const isDirty = useCallback(
+    (id: string) => dirtyThreadIdsRef.current.has(id),
+    [],
+  )
+  const controls: ConversationControls = {
+    scope,
+    pathname,
+    pending,
+    loadedThreadId,
+    setLoadedThreadId,
+    setPage,
+    clearDirty,
+    isDirty,
+    registry,
+    list,
+    runTransition,
+    setError,
+  }
+  const {
+    draftModelConfig,
+    setDraftModelConfig,
+    create,
+    ensureDraftThread,
+    openDraft,
+  } = useDraftConversation(controls)
   const applyConversation = useCallback(
     (
       conversation: ConversationDTO,
@@ -222,105 +243,6 @@ export function ConversationsProvider({
       dirtyThreadIdsRef.current.delete(conversation.id)
     },
     [activateRuntime, scope, upsert],
-  )
-
-  /** 草稿态只需要 URL 指向草稿路由；不在该路由时才导航，避免重复 push。 */
-  const openDraftPath = useCallback(
-    (replace: boolean) => {
-      if (pathname === DRAFT_PATH) return
-      navigate({
-        to: '/chat/$threadId',
-        params: { threadId: DRAFT_THREAD_ID },
-        replace,
-      })
-    },
-    [navigate, pathname],
-  )
-
-  const openDraft = useCallback(
-    (replace = false) => {
-      if (scope.signal.aborted) return
-      // 草稿已就绪：不重置内容，只把 URL 补回草稿路由。
-      // 从设置/知识库等其它路由点「新建会话」时，草稿内容可能还在，也必须能回到对话页。
-      if (loadedThreadId === DRAFT_THREAD_ID) {
-        openDraftPath(replace)
-        return
-      }
-      const runtimeKey = `draft:${++draftSequenceRef.current}`
-      setDraftModelConfig(null)
-      setConversations(current =>
-        current.filter(conversation => conversation.id !== DRAFT_THREAD_ID),
-      )
-      activateRuntime({
-        runtimeKey,
-        threadId: DRAFT_THREAD_ID,
-        runtime: null,
-        isRunning: false,
-        initialMessages: [],
-        initialPage: { hasMore: false, nextCursor: null },
-      })
-      setPage({ messages: [], hasMore: false, nextCursor: null })
-      setLoadedThreadId(DRAFT_THREAD_ID)
-      dirtyThreadIdsRef.current.delete(DRAFT_THREAD_ID)
-      openDraftPath(replace)
-    },
-    [activateRuntime, loadedThreadId, openDraftPath, scope],
-  )
-
-  const ensureDraftThread = useCallback(
-    async (runtimeKey: string): Promise<string> => {
-      const activeRecord = getRuntimeForThread(loadedThreadId ?? '')
-      if (
-        activeRecord?.runtimeKey === runtimeKey &&
-        activeRecord.threadId !== DRAFT_THREAD_ID
-      ) {
-        return activeRecord.threadId
-      }
-      const existing = draftCreationRef.current.get(runtimeKey)
-      if (existing) return existing
-      if (scope.signal.aborted) throw new Error('Resource is not ready')
-
-      const creation = (async () => {
-        const created = await createConversation(
-          scope,
-          draftModelConfig ?? undefined,
-        )
-        scope.signal.throwIfAborted()
-        setDraftModelConfig(null)
-        updateRuntimeThread(runtimeKey, created.id)
-        upsert(created)
-        dirtyThreadIdsRef.current.delete(created.id)
-        if (isRuntimeActive(runtimeKey)) {
-          setPage({ messages: [], hasMore: false, nextCursor: null })
-          setLoadedThreadId(created.id)
-          writePosition(scope, 'thread', created.id)
-          navigate({
-            to: '/chat/$threadId',
-            params: { threadId: created.id },
-            replace: true,
-          })
-        }
-        return created.id
-      })()
-      draftCreationRef.current.set(runtimeKey, creation)
-      try {
-        return await creation
-      } finally {
-        if (draftCreationRef.current.get(runtimeKey) === creation) {
-          draftCreationRef.current.delete(runtimeKey)
-        }
-      }
-    },
-    [
-      getRuntimeForThread,
-      isRuntimeActive,
-      loadedThreadId,
-      navigate,
-      scope,
-      draftModelConfig,
-      updateRuntimeThread,
-      upsert,
-    ],
   )
 
   useEffect(() => {
@@ -495,10 +417,6 @@ export function ConversationsProvider({
     scope,
     select,
   ])
-
-  const create = useCallback(() => {
-    openDraft()
-  }, [openDraft])
 
   const remove = useCallback(
     (threadId: string) => {
