@@ -1,6 +1,6 @@
 # 本地调试
 
-在仓库根目录运行，使用 pnpm 11.28.5、Docker Compose 和 Node.js（验证环境为 macOS ARM64、Node 26）。新服务从空库开始。若本机仍有旧版本在用，先阅读[离线恢复规程](legacy-recovery.md)，不要覆盖旧配置或让两个版本共用端口。
+在仓库根目录运行，使用 pnpm 11.28.5、Docker Compose 和 Node.js（验证环境为 macOS ARM64、Node 26）。架构升级后从空 PostgreSQL 库开始，重新注册并配置模型和搜索。无需旧版数据库或导入步骤。已有的 PostgreSQL 卷会保留数据。
 
 ## 首次配置
 

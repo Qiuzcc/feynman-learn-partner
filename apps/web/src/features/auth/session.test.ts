@@ -175,7 +175,7 @@ it('keeps a local lock after storage failure and retries with the original expec
   vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('quota') })
   await session.signOut()
   expect(scope.signal.aborted).toBe(true)
-  expect(session.state).toMatchObject({ kind: 'signingOut', retry: true })
+  expect(session.state).toMatchObject({ kind: 'signingOut', retry: true, reason: 'storage' })
   await session.verify()
   expect(session.state.kind).toBe('signingOut')
   expect(server.logout).not.toHaveBeenCalled()
@@ -202,4 +202,23 @@ it('retires the old A scope when a delayed logout event arrives after A/B/A', as
   } finally {
     stop()
   }
+})
+
+it('distinguishes local storage denial from service failure and recovers only after verification', async () => {
+  const { http } = backend()
+  const session = new Session()
+  await session.verify()
+  const { scope } = ready(session)
+  const count = http.mock.calls.length
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(() => {
+    throw new DOMException('Blocked', 'SecurityError')
+  })
+  await session.verify()
+  expect(session.state).toEqual({ kind: 'unavailable', reason: 'storage' })
+  expect(session.isCurrent(scope)).toBe(false)
+  expect(http).toHaveBeenCalledTimes(count)
+  const retry = session.verify()
+  expect(session.state).toMatchObject({ kind: 'checking', reason: 'storage' })
+  await retry
+  expect(ready(session).account.id).toBe('A')
 })

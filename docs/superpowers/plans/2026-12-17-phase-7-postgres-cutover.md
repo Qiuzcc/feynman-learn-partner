@@ -2,9 +2,9 @@
 
 > **面向代理式工作者：** 按项目 AGENTS.md 使用 superpowers:executing-plans 在当前分支内联执行，逐任务跟踪复选框。不使用 worktree 或子代理驱动开发。
 
-**目标**　让本地 Web、Desktop 和后端构建统一使用独立 PostgreSQL 服务，保留旧版离线恢复能力。
+**目标**　让本地 Web、Desktop 和后端构建统一使用独立 PostgreSQL 服务，从空库初始化。
 
-**架构**　以 `src/backend/main.ts` 作为唯一业务启动入口。先验证恢复，再切换脚本，用新后端的真实请求覆盖旧产品行为，最后移除旧实现。保留隔离的 Studio 验证入口。
+**架构**　以 `src/backend/main.ts` 作为唯一业务启动入口。先切换脚本，用新后端的真实请求覆盖旧产品行为，最后移除旧实现。保留隔离的 Studio 验证入口。
 
 **技术栈**　Node.js、pnpm 11.28.5、TypeScript、tsx、esbuild、Hono、Better Auth、Drizzle、Mastra、PostgreSQL 17、Vitest、node:test、Playwright、Electron。
 
@@ -22,9 +22,8 @@
 
 1. 后端进程缺少端口或密钥时，立即失败并定位配置项，不打印值或退回旧入口（7.2）。
 2. 已有服务环境变量但新账户未配置模型时，返回 409，不发模型或搜索请求（7.3）。
-3. 恢复副本漏掉 WAL 或关联文档时，在使用前发现缺失，不能凭主库可打开判定成功（7.1）。
-4. 旧窗口迟到写入或用户切换时，不修改另一账户的设置、记忆与文档（7.3）。
-5. 本机源码可运行但构建产物仍指向旧入口时，直接启动产物的冒烟必须失败（7.2、7.5）。
+3. 旧窗口迟到写入或用户切换时，不修改另一账户的设置、记忆与文档（7.3）。
+4. 本机源码可运行但构建产物仍指向旧入口时，直接启动产物的冒烟必须失败（7.2、7.5）。
 
 ---
 
@@ -34,35 +33,15 @@
 
 | 任务 | 主要落点及职责 |
 | --- | --- |
-| 7.1 | 新建 `docs/operations/legacy-recovery.md`，提供旧版停写、清单、恢复、回退与演练方法 |
+| 7.1 | 已取消，项目未上线，架构升级后直接初始化空库 |
 | 7.2 | 根与 Agent 脚本、示例环境、`B/main.ts` 和构建脚本统一启动契约，补齐本地说明 |
 | 7.3 | `B/*.integration.ts`、`P/*.integration.ts` 承接持久化测试，编制逐文件覆盖清单 |
 | 7.4 | 按清单清理 `M/`、`S/` 和导入脚本，同步依赖与锁文件 |
-| 7.5 | `B/client.smoke.mjs` 隔离证据目录，进度记录登记代码验收与实际切换状态 |
+| 7.5 | `B/client.smoke.mjs` 隔离证据目录，进度记录登记代码验收与空库初始化状态 |
 
-- 依次执行 7.1–7.5。每项先更新进度，完成后登记证据、缺口和下一步。首次提交带上设计、计划和 Phase 6 合入记录。每项只暂存当项文件与文档，检查 `git diff --check`、`git diff --cached --check` 和 `git diff --cached --stat` 后按指定消息提交一次。
+- 依次执行 7.2–7.5。每项先更新进度，完成后登记证据、缺口和下一步。首次提交带上设计、计划和 Phase 6 合入记录。每项只暂存当项文件与文档，检查 `git diff --check`、`git diff --cached --check` 和 `git diff --cached --stat` 后按指定消息提交一次。
 - 各数据库套件前运行 `pnpm db:test:up` 并用 `A/src/db/test-postgres.ts` 的 `testContainer()` 核实项目、端口、卷。复用测试夹具迁移，不在自动化中调用根 `db:migrate`。发现配置不匹配、外联或开发库写入风险立即停止。
 - 行为改动先跑失败用例，确认失败原因，再实现并重跑。已有行为的迁移先在旧实现和对应新接口上建立对照，确实存在缺口才改产品代码。断言片段沿用所在测试的局部变量。纯文档、删除和重构用演练、编译及前后回归验证。
-
-### Task 7.1：旧库备份与恢复演练
-
-**文件**　创建 `docs/operations/legacy-recovery.md`。依据 `M/storage-url.ts`、`git show 99af292:apps/desktop/electron/settings.ts`、[架构回退约定](../specs/2026-12-16-feynman-learn-partner-architecture-design.md#切换与回退)。
-
-**接口**　规程接收已确认停写的源目录、独立空备份目录、独立空恢复目录。输出仅含相对文件名、大小和 SHA-256 的私有清单，以及可登记的脱敏结论。实际旧库、旧安装和密钥的操作留到正式切换窗口。
-
-- [x] 1. 写明旧 Web 服务和每个 Desktop 安装如何确定版本、实际路径、日志文件、附件与独立配置。核对写入者、源文件稳定性及可用空间。源与目标不得重叠，拒绝覆盖、路径逃逸和跟随外部符号链接。
-- [x] 2. 在规程提供一次性演练命令，使用 `umask 077`、`mktemp -d` 和 Python 3 标准库 sqlite3。在临时目录创建主库和附件，启用 WAL、禁用自动检查点，建表后检查点，再提交标记行。仅让合成写入子进程以 `os._exit(0)` 退出以保留 WAL。确认无活动写入者，且 WAL 非空。此演练不引入项目 SQLite 依赖或长期业务夹具。
-- [x] 3. 先生成源清单。分别在两个临时副本漏掉 WAL、篡改附件，执行清单校验，预期两次均非零。核对缺失、额外、长度或摘要不符均会中止。只在副本执行负例。
-- [x] 4. 将主库、存在的所有伴随文件和附件完整复制到受限备份目录，再恢复到另一空目录。先校验两份清单，再在恢复目录执行以下断言，最后复核源和备份的文件摘要未变。
-
-```python
-assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
-assert db.execute("SELECT marker FROM probe").fetchall() == [("phase7",)]
-assert (restored / "knowledge-docs" / "probe.md").read_bytes() == b"phase7"
-```
-
-- [x] 5. 记录演练命令、结果和真实切换检查表。正式切换时另需匹配旧版加载、抽查记录与文档、离线保管、还原旧路径及开放写入后的回退限制。缺真实证据时 R04 保持开放。
-- [x] 6. 提交 `docs(ops): 补齐旧库一致性备份与恢复演练规程`。
 
 ### Task 7.2：切换开发、配置与构建入口
 
@@ -152,7 +131,7 @@ pnpm --filter agent why @libsql/client
 
 ### Task 7.5：全量回归与放行记录
 
-**文件**　修改 `B/client.smoke.mjs`、`docs/superpowers/progress/{feynman-learn-partner,phase-7-test-coverage}.md`、`docs/operations/{legacy-recovery,local-development}.md`。复用 `P/{capacity,observability}.integration.ts` 以及 `A/src/identity-validation/smoke.mjs`。回归时修正 `A/src/identity-validation/{session,identity}.integration.ts` 的过期时间夹具。
+**文件**　修改 `B/client.smoke.mjs`、`docs/superpowers/progress/{feynman-learn-partner,phase-7-test-coverage}.md`、`docs/operations/{observability,local-development}.md`。复用 `P/{capacity,observability}.integration.ts` 以及 `A/src/identity-validation/smoke.mjs`。回归时修正 `A/src/identity-validation/{session,identity}.integration.ts` 的过期时间夹具。
 
 **接口**　继续使用 `pnpm --filter agent smoke:client`，保留 `CLIENT_SMOKE_CHROMIUM` 与 `CLIENT_SMOKE_NEGATIVE`。证据输出到 `.superpowers/sdd/2026-12-17-phase-7-postgres-cutover/client-smoke/<本轮唯一目录>/result.json`，不得覆盖 Phase 6 结果。进度记录只写脱敏摘要。
 
@@ -175,6 +154,6 @@ pnpm --filter agent smoke:client
 
 - [x] 3. 复核 `test:backend` 包含原 20 项和新增对照，无失败或跳过。核实 `result.json` 中 `status === 'passed'`，实际复查 V1–V6 的游客请求、换户、换服务、非空会话、任务恢复、离线重试和 DMG 内容。未具备真实平台时标记未验，不能用模拟浏览器替代安装包。
 - [x] 4. 依次在隔离环境启动 `pnpm dev` 后访问 Web 和会话接口，退出后释放端口。单独启动 `pnpm dev:agent` 复核兼容性再停止。最后两个终端分别启动 `pnpm dev:backend`、`pnpm dev:desktop`，只用合成账户，确认断开和恢复后可登录、重启后读取同一账户。验证后停止本轮进程并清理临时配置。另启 `pnpm --filter agent studio:pg`，用 `pnpm --filter agent smoke:studio:pg` 确认隔离验证仍可运行，然后关闭本次进程。
-- [x] 5. 对照 7.1 演练和 7.4 依赖结果，分别登记 R04 的代码清理与实际备份状态。记录 R02 的合成脱敏结果、可访问观测正文的角色及未验证范围。核对 #7 M2 的本地端口负例，保留 Phase 8 反代复核。
-- [x] 6. 为 R01 在恢复规程登记正式切换前独立验证方法。仅在容量充足、可隔离的测试环境，复用 `P/capacity.integration.ts` 的临时 schema 和历史分区，以合成三信号分批写至实际占用超过 10 GiB。按 `pg_total_relation_size` 用 bigint 计量，调用 `cleanCapacity`，比较清理前后字节数、活动关联完整性、2 秒超时、并行业务读写延迟与错误。证明安全清理至 80% 或无可清分区时告警，清理本轮临时 schema。未执行、超时或业务受损时保持 R01 开放并阻止正式切换。
-- [x] 7. 在进度中分别记录代码回归、真实备份与正式放行状态、未验项及回退依据。按 `git diff 93e4725...HEAD` 和当项未提交差异做整分支审查，复核无真实密钥或数据入库。按项目约定保留独立审查环节。提交 `docs(architecture): 记录 PostgreSQL 切换回归与放行条件`。交付单个 PR，未经授权不推送、不合并或部署。
+- [x] 5. 核对 7.4 依赖清理结果。记录 R02 的合成脱敏结果、可访问观测正文的角色及未验证范围。核对 #7 M2 的本地端口负例，保留 Phase 8 反代复核。
+- [x] 6. 为 R01 在观测验证文档登记正式切换前独立验证方法。仅在容量充足、可隔离的测试环境，复用 `P/capacity.integration.ts` 的临时 schema 和历史分区，以合成三信号分批写至实际占用超过 10 GiB。按 `pg_total_relation_size` 用 bigint 计量，调用 `cleanCapacity`，比较清理前后字节数、活动关联完整性、2 秒超时、并行业务读写延迟与错误。证明安全清理至 80% 或无可清分区时告警，清理本轮临时 schema。未执行、超时或业务受损时保持 R01 开放并阻止正式切换。
+- [x] 7. 在进度中分别记录代码回归、空库初始化、正式放行状态及未验项。按 `git diff 93e4725...HEAD` 和当项未提交差异做整分支审查，复核无真实密钥或数据入库。按项目约定保留独立审查环节。提交 `docs(architecture): 记录 PostgreSQL 切换回归与放行条件`。交付单个 PR，未经授权不推送、不合并或部署。

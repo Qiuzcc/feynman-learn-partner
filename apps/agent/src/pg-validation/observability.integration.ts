@@ -17,9 +17,11 @@ test('Studio 仅在三信号导出时局部遮盖凭据，保留模型上下文�
     'postgresql://demo:fake-db-123@localhost/db', 'sk-proj-synthetic1234567890',
     'refresh_token=fixture-3344-r', 'secret=fixture-3344-s', 'token=fixture-3344-t',
     'DB_PASSWORD=fake.dot-4823', 'password=fake.dot.synthetic4823', 'OPENAI_API_KEY=fixture-3344',
+    'Authorization: Basic Y29udHJvbDphYmMxMjM=', 'Cookie: sid=private-cookie-marker; misc=ok',
+    'Set-Cookie: sid=private-set-marker; HttpOnly', 'api_key=short!', 'password=密码示例',
     '-----BEGIN PRIVATE KEY-----', 'fake-pem-321', '-----END PRIVATE KEY-----', 'end-control',
   ].join('\n')
-  const metadata = { nested: [{ body, password: 'structured-5432' }] }
+  const metadata = { nested: [{ body, password: 'structured-5432', 'Set-Cookie': 'structured-cookie', cookie: 'structured-cookie' }] }
   const agent = mastra.getAgent('pgValidation')
   const model = await agent.getModel()
   const generate = t.mock.method(model, 'doGenerate')
@@ -42,7 +44,7 @@ test('Studio 仅在三信号导出时局部遮盖凭据，保留模型上下文�
     const { rows } = await db.observabilityPool.query(`SELECT * FROM "${db.schema}"."${table}"`)
     const payload = JSON.stringify(rows)
     assert.ok(payload.includes(code) && payload.includes('end-control'), table)
-    assert.ok(!/synthetic\.auth|fake pass|fake-db|synthetic123|structured-5432|fake\.dot|fixture-3344|fake-pem/.test(payload), table)
+    assert.ok(!/synthetic\.auth|fake pass|fake-db|synthetic123|structured-5432|fake\.dot|fixture-3344|fake-pem|Y29udHJvbD|private-cookie|private-set|structured-cookie|short!|密码示例/.test(payload), table)
   }
   const signals = await store.getStore('observability')
   assert.ok(signals && result.traceId)
@@ -79,6 +81,13 @@ test('Agent 的 Trace、Metric 和关联 Log 只写观测库，重建后仍可�
       assert.equal(app.rows[0].relation, null, table)
       const obs = await observabilityPool.query(`SELECT EXISTS (SELECT 1 FROM "${schema}"."${table}") AS populated`)
       assert.equal(obs.rows[0].populated, true, table)
+      const readers = await observabilityPool.query(`
+        SELECT rolname FROM pg_roles WHERE rolcanlogin
+          AND has_database_privilege(oid, current_database(), 'CONNECT')
+          AND has_schema_privilege(oid, $1::text, 'USAGE')
+          AND has_table_privilege(oid, $2::text, 'SELECT')
+        ORDER BY rolname`, [schema, `${schema}.${table}`])
+      assert.deepEqual(readers.rows.map(row => row.rolname), ['feynman_observability', 'postgres'], table)
     }
     const reader = createStore()
     try {
