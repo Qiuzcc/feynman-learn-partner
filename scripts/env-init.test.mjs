@@ -135,7 +135,7 @@ test('自托管生成独立配置，重复执行保持不变', t => {
   const text = read()
   const env = parseEnv(text)
   assert.equal(env.SELFHOST_MODE, '1')
-  assert.equal(env.BACKEND_REGISTRATION_OPEN, 'false')
+  assert.equal(env.BACKEND_REGISTRATION_OPEN, undefined)
   assert.equal(env.BACKEND_OBSERVABILITY_ENABLED, 'false')
   assert.ok(!env.DATABASE_URL && !env.VITE_BACKEND_BASE_URL)
   for (const key of [

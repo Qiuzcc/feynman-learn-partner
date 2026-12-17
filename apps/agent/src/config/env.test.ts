@@ -7,10 +7,19 @@ const env = {
   BACKEND_ORIGINS: 'http://localhost:3000, ,app://mastra-shell',
   BACKEND_SECRET: randomBytes(32).toString('hex'),
   BACKEND_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
-  BACKEND_REGISTRATION_OPEN: 'false',
 }
+it('默认允许注册，拒绝空值或未知开关值', () => {
+  expect(readBackendConfig(env).registrationOpen).toBe(true)
+  for (const value of ['', 'yes', '0']) {
+    expect(() =>
+      readBackendConfig({ ...env, BACKEND_REGISTRATION_OPEN: value }),
+    ).toThrow('BACKEND_REGISTRATION_OPEN')
+  }
+})
 it('解析来源并允许关闭注册', () => {
-  expect(readBackendConfig(env)).toMatchObject({
+  expect(
+    readBackendConfig({ ...env, BACKEND_REGISTRATION_OPEN: 'false' }),
+  ).toMatchObject({
     origins: ['http://localhost:3000', 'app://mastra-shell'],
     registrationOpen: false,
     baseURL: env.BACKEND_BASE_URL,

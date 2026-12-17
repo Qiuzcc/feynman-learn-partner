@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { writeFileSync, appendFileSync } from 'node:fs'
@@ -28,32 +27,32 @@ test('失败迁移阻止启动，修正后保卷启动，观测故障不阻断�
       assert.equal(await res.json(), null)
     }
     await session()
-    assert.throws(
-      () => compose('exec', '-T', 'agent', 'node', 'dist/first-user.mjs'),
-      /TTY/,
-    )
-    const id = compose('ps', '-q', 'agent')
-    for (const expected of ['0', '1'])
-      execFileSync(
-        'python3',
-        ['docker/selfhost/tests/first-user.py', id, expected],
-        { timeout: 60000 },
-      )
-    const login = await fetch(
-      'http://' + compose('port', 'web', '8080') + '/auth/sign-in/email',
-      {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          origin: 'http://127.0.0.1:8080',
+    const auth = (action, email) =>
+      fetch(
+        'http://' +
+          compose('port', 'web', '8080') +
+          '/auth/' +
+          action +
+          '/email',
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: 'http://127.0.0.1:8080',
+          },
+          body: JSON.stringify({
+            email,
+            name: 'Test',
+            password: 'Only-Synthetic-Password',
+          }),
         },
-        body: JSON.stringify({
-          email: 'first@example.com',
-          password: 'Only-Synthetic-Password',
-        }),
-      },
-    )
-    assert.equal(login.status, 200)
+      )
+    assert.equal((await auth('sign-up', 'first@example.com')).status, 200)
+    appendFileSync(config, 'BACKEND_REGISTRATION_OPEN=false\n')
+    compose('up', '-d', '--wait')
+    const denied = await auth('sign-up', 'second@example.com')
+    assert.equal((await denied.json()).code, 'EMAIL_PASSWORD_SIGN_UP_DISABLED')
+    assert.equal((await auth('sign-in', 'first@example.com')).status, 200)
     for (const address of [
       'https://foo/bar',
       'https://a b.test',

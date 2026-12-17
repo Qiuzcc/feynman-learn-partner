@@ -82,7 +82,7 @@ function build(dir) {
   )
 }
 function prepare({ files, config, dir }) {
-  const values = settings({ BACKEND_REGISTRATION_OPEN: 'true' })
+  const values = settings()
   files.push(
     join(root, 'compose.yaml'),
     join(root, 'docker/selfhost/tests/compose.smoke.yaml'),

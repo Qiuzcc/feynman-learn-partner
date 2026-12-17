@@ -65,7 +65,7 @@ export function readBackendConfig(env: NodeJS.ProcessEnv) {
   const secret = required('BACKEND_SECRET')
   if (explicit && !/^[a-f0-9]{64}$/i.test(secret))
     throw new ConfigError('BACKEND_SECRET')
-  const registration = required('BACKEND_REGISTRATION_OPEN')
+  const registration = env.BACKEND_REGISTRATION_OPEN ?? 'true'
   if (!['true', 'false'].includes(registration))
     throw new ConfigError('BACKEND_REGISTRATION_OPEN')
   const encryptionKey = required('BACKEND_ENCRYPTION_KEY')

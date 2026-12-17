@@ -17,14 +17,11 @@ export async function probeEntry(mode: 'source' | 'built') {
   const url = 'http://127.0.0.1:' + address.port
   await new Promise<void>(resolve => listener.close(() => resolve()))
   const args =
-    mode === 'built'
-      ? ['dist/backend.mjs']
-      : ['--import', 'tsx', 'src/main.ts']
+    mode === 'built' ? ['dist/backend.mjs'] : ['--import', 'tsx', 'src/main.ts']
   const env = {
     ...databaseEnv,
     BACKEND_BASE_URL: url,
     BACKEND_ORIGINS: url,
-    BACKEND_REGISTRATION_OPEN: 'true',
     BACKEND_SECRET: randomBytes(32).toString('hex'),
     BACKEND_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   }
@@ -55,6 +52,11 @@ export async function probeEntry(mode: 'source' | 'built') {
           if (response) {
             assert.equal(response.status, 200)
             assert.equal(await response.json(), null)
+            const status = await fetch(url + '/auth/registration-status')
+            assert.equal(status.status, 200)
+            assert.deepEqual(await status.json(), {
+              open: overrides.BACKEND_REGISTRATION_OPEN !== 'false',
+            })
             await check()
             return
           }
@@ -119,6 +121,10 @@ export async function probeEntry(mode: 'source' | 'built') {
         }),
       })
       assert.ok(denied.status >= 400 && denied.status < 500)
+      assert.equal(
+        (await denied.json()).code,
+        'EMAIL_PASSWORD_SIGN_UP_DISABLED',
+      )
       const res = await fetch(url + '/auth/sign-in/email', {
         method: 'POST',
         headers,

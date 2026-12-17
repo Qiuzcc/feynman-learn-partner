@@ -26,6 +26,15 @@ export async function signIn(email: string, password: string, signal: AbortSigna
   await request('/auth/sign-in/email', { method: 'POST', signal, body: JSON.stringify({ email, password }) })
 }
 
+export async function registrationOpen(signal: AbortSignal): Promise<boolean> {
+  const status = await request<{ open: boolean }>('/auth/registration-status', {
+    signal,
+    cache: 'no-store',
+  })
+  if (typeof status?.open !== 'boolean') throw new Error('Invalid registration status')
+  return status.open
+}
+
 export async function signUp(name: string, email: string, password: string, signal: AbortSignal): Promise<void> {
   await request('/auth/sign-up/email', { method: 'POST', signal, body: JSON.stringify({ name, email, password }) })
 }

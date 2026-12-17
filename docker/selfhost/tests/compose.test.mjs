@@ -56,7 +56,7 @@ test('仅发布 web、隔离配置和卷', () => {
       agent.environment.BACKEND_ORIGINS,
       origin + ',app://mastra-shell',
     )
-    assert.equal(agent.environment.BACKEND_REGISTRATION_OPEN, 'false')
+    assert.equal(agent.environment.BACKEND_REGISTRATION_OPEN, 'true')
     assert.equal(agent.environment.BACKEND_OBSERVABILITY_ENABLED, 'false')
     assert.equal(migrate.build.target, 'migrate')
     assert.equal(agent.build.target, 'runtime')
