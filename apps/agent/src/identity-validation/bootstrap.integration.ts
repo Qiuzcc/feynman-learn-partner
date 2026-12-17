@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { startFixture, credentials } from './fixture'
-import { bootstrapFirstUser } from './bootstrap'
+import { bootstrapFirstUser } from './first-user'
 
 test('关闭注册时仅本机可创建第一个账户，并发初始化只有一次成功', async t => {
   const f = await startFixture()

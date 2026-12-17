@@ -32,7 +32,7 @@ Web / Desktop → HTTP、SSE → Mastra 服务（认证 → 请求上下文 → 
 | 自托管 | Compose 编排 Web 反向代理和 Agent | 同一 Compose 内的 PostgreSQL，默认不公开数据库端口；配置后 `docker compose up -d --build` |
 | 云端 | 独立云服务器复用应用镜像，HTTPS 反向代理 | 另一个托管 PostgreSQL 实例，私网和 TLS；不启动本机数据库容器 |
 
-三种环境使用相同代码和版本化迁移。Compose 项目名 `feynman-learn-partner`。代理需支持流式响应。Desktop 可配置服务地址，切换服务时隔离登录状态。生产不公开 Studio、管理路由和数据库。开发、集成测试和生产各自使用独立数据库，不共享数据卷。
+三种环境使用相同代码和版本化迁移。开发项目名 `feynman-learn-partner`，测试项目名 `feynman-learn-partner-test`，[自托管](../../operations/self-hosting.md)项目名 `feynman-learn-partner-selfhost`。代理需支持流式响应。Desktop 可配置服务地址，切换服务时隔离登录状态。生产不公开 Studio、管理路由和数据库。开发、集成测试和生产各自使用独立数据库，不共享数据卷。
 
 ## 存储边界与生命周期
 

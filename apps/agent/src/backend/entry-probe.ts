@@ -87,6 +87,7 @@ export async function probeEntry(mode: 'source' | 'built') {
         ['BACKEND_BASE_URL', 'http://127.0.0.1'],
         ['BACKEND_BASE_URL', 'http://127.0.0.1:0'],
         ['BACKEND_REGISTRATION_OPEN', 'yes'],
+        ['BACKEND_LISTEN_HOST', 'invalid-secret-marker'],
         ['BACKEND_ORIGINS', ','],
         ['DATABASE_URL', ''],
         ['OBSERVABILITY_DATABASE_URL', ''],

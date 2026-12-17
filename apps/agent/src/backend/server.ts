@@ -24,6 +24,8 @@ import type { ModelTestResult } from '@feynman-learn-partner/contracts'
 
 export type Owner = Readonly<{ userId: string; resourceId: string }>
 export type BackendOptions = Omit<AuthOptions, 'db'> & {
+  observabilityEnabled?: boolean
+  listen?: {host: '127.0.0.1' | '0.0.0.0'; port: number}
   pools: BackendPools; encryptionKey: string
   modelTester?: (input: ModelTestInput) => Promise<ModelTestResult[]>
   webSearchTester?: (key: string) => Promise<void>
@@ -43,6 +45,21 @@ export function createBackendApp(options: BackendOptions) {
     const origin = c.req.header('origin')
     if (origin && !options.origins.includes(origin)) return c.body(null, 403)
     return next()
+  })
+  app.get('/readyz', async c => {
+    let timer: NodeJS.Timeout | undefined
+    try {
+      const probe = { text: 'SELECT 1', query_timeout: 2000 }
+      const healthy = await Promise.race([
+        options.pools.appPool.query(probe).then(() => true),
+        new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), 2000) }),
+      ])
+      return c.body(null, healthy ? 200 : 503)
+    } catch {
+      return c.body(null, 503)
+    } finally {
+      clearTimeout(timer)
+    }
   })
   const allowed = new Set([
     'GET /auth/get-session', 'GET /auth/list-sessions',
@@ -100,7 +117,7 @@ export class HttpError extends Error {
 
 export async function startBackend(options: BackendOptions) {
   const { app, apiRoutes, requireOwner } = createBackendApp(options)
-  const backend = await createBackendStorage(options.pools, apiRoutes, { credentials: createCredentials(options.encryptionKey), ...(options.runtimeFetch ? { fetchImpl: options.runtimeFetch } : {}) })
+  const backend = await createBackendStorage(options.pools, apiRoutes, { observabilityEnabled: options.observabilityEnabled ?? true, credentials: createCredentials(options.encryptionKey), ...(options.runtimeFetch ? { fetchImpl: options.runtimeFetch } : {}) })
   if (!backend.runtime) throw new Error('Backend runtime unavailable')
   mountConversations(app, requireOwner, { db: options.pools.db, memory: backend.memory, execution: backend.execution, runtime: backend.runtime })
   mountChat(app, requireOwner, { db: options.pools.db, mastra: backend.mastra, memory: backend.memory, execution: backend.execution, runtime: backend.runtime })
@@ -146,7 +163,7 @@ export async function startBackend(options: BackendOptions) {
   const routes = new Hono()
   await new MastraServer({ app: routes, mastra: backend.mastra }).init()
   app.all('*', c => routes.fetch(c.req.raw))
-  const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: Number(new URL(options.baseURL).port) })
+  const server = serve({ fetch: app.fetch, hostname: options.listen?.host ?? '127.0.0.1', port: options.listen?.port ?? Number(new URL(options.baseURL).port) })
   await once(server, 'listening')
   return { url: options.baseURL, mastra: backend.mastra, memory: backend.memory, execution: backend.execution, store: backend.store, workflows: backend.workflows, workflow: backend.workflow, runtime: backend.runtime, close: async () => {
     closing = true

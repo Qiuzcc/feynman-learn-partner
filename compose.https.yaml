@@ -1,0 +1,11 @@
+services:
+  web:
+    environment:
+      SITE_ADDRESS: https://${SELFHOST_DOMAIN:?Set SELFHOST_DOMAIN}
+    ports: !override
+      - '80:80'
+      - '443:443'
+  agent:
+    environment:
+      BACKEND_BASE_URL: https://${SELFHOST_DOMAIN:?Set SELFHOST_DOMAIN}
+      BACKEND_ORIGINS: https://${SELFHOST_DOMAIN:?Set SELFHOST_DOMAIN},app://mastra-shell

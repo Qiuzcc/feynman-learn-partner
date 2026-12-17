@@ -24,7 +24,7 @@ function lastUserText(body: Record<string, unknown>): string {
   return ''
 }
 
-export async function startProviders() {
+export async function startProviders(host = '127.0.0.1', port = 0) {
   const calls: Array<{ path: string | undefined; authorization: string | undefined; body: Record<string, unknown> }> = []
   let fallbackCalls = 0
   let abortedStreams = 0
@@ -108,7 +108,7 @@ export async function startProviders() {
     response.writeHead(200, { 'content-type': 'application/json' })
     response.end(JSON.stringify({ choices: [{ message: { content } }] }))
   })
-  server.listen(0, '127.0.0.1')
+  server.listen(port, host)
   await once(server, 'listening')
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Provider address unavailable')

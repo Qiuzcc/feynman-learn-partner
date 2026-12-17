@@ -3,7 +3,11 @@ import { fileURLToPath } from 'node:url'
 
 await build({
   absWorkingDir: fileURLToPath(new URL('..', import.meta.url)),
-  entryPoints: ['src/backend/main.ts'],
+  entryPoints: {
+    'verify-restore': 'src/backend/verify-restore.ts',
+    backend: 'src/backend/main.ts',
+    'first-user': 'src/backend/first-user.ts',
+  },
   platform: 'node',
   target: 'node22',
   format: 'esm',
@@ -14,5 +18,6 @@ await build({
       new URL('../../../packages/contracts/src/index.ts', import.meta.url),
     ),
   },
-  outfile: 'dist/backend.mjs',
+  outdir: 'dist',
+  outExtension: { '.js': '.mjs' },
 })

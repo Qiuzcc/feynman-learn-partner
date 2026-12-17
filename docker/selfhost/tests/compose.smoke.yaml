@@ -1,0 +1,14 @@
+services:
+  provider:
+    image: node:24-bookworm-slim
+    networks: [front]
+    volumes:
+      - ./docker/selfhost/tests/provider.mjs:/test/provider.mjs:ro
+      - ./apps/agent/src/backend/providers.ts:/test/providers.ts:ro
+    command: ['node', '/test/provider.mjs']
+  agent:
+    depends_on:
+      provider:
+        condition: service_started
+    environment:
+      BACKEND_DEEPSEEK_BASE_URL: http://provider:4112
