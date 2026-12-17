@@ -127,13 +127,13 @@
 
 **接口**　从部署根目录执行 `sh docker/selfhost/backup.sh SOURCE_PROJECT NEW_DIR` 和 `sh docker/selfhost/restore.sh NEW_PROJECT BACKUP_DIR`。目录为仓库外绝对路径。前者要求已停写的源，后者只接受全新项目，成功后仅 postgres 运行。两者失败非零。运行层新增 `node dist/verify-restore.mjs`，提供 `fingerprint` 与 `check` 两种只读模式，前者输出构建标识与密钥指纹，后者通过标准输入接收清单，仅报告校验状态与计数。
 
-- [ ] 1. 夹具先写两账户、消息、知识文档、两个用途的加密凭据及合成观测标记。记录容器 ID、卷名和有效会话。执行 `docker compose up -d --force-recreate`，检查 ID 变化、卷名不变、迁移成功、会话有效、能读取并新增数据。再备份，备份后撤销该会话。
-- [ ] 2. 增加独立目标测试和负例。断言 `assert.notEqual(sourceVolume, restoredVolume)`，目标旧 Cookie 无效，重新登录后业务数据一致。对缺文件、校验和错误、对调两库、错误密钥、活跃写入者、同名项目及已有卷断言拒绝，失败后源数据与服务可用。运行 `node --test docker/selfhost/tests/recovery.test.mjs`，确认缺失备份命令。
-- [ ] 3. 备份脚本校验目标目录不存在、项目标签与服务状态，拒绝残留项目覆盖变量造成的目标偏移。停写操作由操作者先执行 `docker compose stop web agent`，核实迁移已退出且双库无其他写入连接。设置 umask 077，使用 `docker compose -p "$source" exec -T postgres pg_dump -Fc -U "$role" -d "$db"` 分别写临时文件。两份成功并校验归档目录后才原子发布清单与文件。清单含源项目、PG 主版本、固定库名、UTC 时间、两份文件 SHA-256 和 fingerprint 输出。构建时将 backend.mjs、锁文件与按路径排序的迁移文件摘要合成为构建标识。用源端停机前相同镜像和配置分别计算两把高熵密钥的 SHA-256，禁止输出密钥。交付物存于受限加密介质，密钥另存。
-- [ ] 4. 恢复脚本拒绝非 17 或应用版本不匹配、非预定文件、错误摘要、已有项目或同名卷。只启动新项目 postgres，核对卷标签与两库均空。分别执行 `pg_restore --exit-on-error --single-transaction --no-owner --no-acl -U "$role" -d "$db"`，验证角色、跨库拒绝及清单。部分成功仍阻止发布，保留目标供诊断，禁止在原卷上清库。
-- [ ] 5. 在目标用相同源码构建或载入同版本镜像。先用 fingerprint 比对构建标识和密钥，再允许导入。导入后执行 `docker compose -p "$target" run --rm -T --no-deps agent node dist/verify-restore.mjs check < "$backup/manifest.json"` 核验清单和全部密文。模型用 userId、model、connectionId，搜索用 userId、search、userId 调用 createCredentials().open。无凭据也要校验密钥指纹。核验后由恢复脚本仅在新目标事务内清空 auth.session 和 auth.verification。入口须等核验成功后由操作员按原版本显式指定 `-p "$target"` 启动。
-- [ ] 6. 重跑步骤 2，启动隔离目标并重新登录，验证两库标记、原凭据可调用替身、新写入及权限隔离。关闭目标再启动源，检查原卷及数据。核对本轮资源清单并清理，禁止全局清理或删除已有卷。
-- [ ] 7. 提交 `feat(deploy): 支持双库离线备份与隔离恢复验证`。
+- [x] 1. 夹具先写两账户、消息、知识文档、两个用途的加密凭据及合成观测标记。记录容器 ID、卷名和有效会话。执行 `docker compose up -d --force-recreate`，检查 ID 变化、卷名不变、迁移成功、会话有效、能读取并新增数据。再备份，备份后撤销该会话。
+- [x] 2. 增加独立目标测试和负例。断言 `assert.notEqual(sourceVolume, restoredVolume)`，目标旧 Cookie 无效，重新登录后业务数据一致。对缺文件、校验和错误、对调两库、错误密钥、活跃写入者、同名项目及已有卷断言拒绝，失败后源数据与服务可用。运行 `node --test docker/selfhost/tests/recovery.test.mjs`，确认缺失备份命令。
+- [x] 3. 备份脚本校验目标目录不存在、项目标签与服务状态，拒绝残留项目覆盖变量造成的目标偏移。停写操作由操作者先执行 `docker compose stop web agent`，核实迁移已退出且双库无其他写入连接。设置 umask 077，使用 `docker compose -p "$source" exec -T postgres pg_dump -Fc -U "$role" -d "$db"` 分别写临时文件。两份成功并校验归档目录后才原子发布清单与文件。清单含源项目、PG 主版本、固定库名、UTC 时间、两份文件 SHA-256 和 fingerprint 输出。构建时将 backend.mjs、锁文件与按路径排序的迁移文件摘要合成为构建标识。用源端停机前相同镜像和配置分别计算两把高熵密钥的 SHA-256，禁止输出密钥。交付物存于受限加密介质，密钥另存。
+- [x] 4. 恢复脚本拒绝非 17 或应用版本不匹配、非预定文件、错误摘要、已有项目或同名卷。只启动新项目 postgres，核对卷标签与两库均空。分别执行 `pg_restore --exit-on-error --single-transaction --no-owner --no-acl -U "$role" -d "$db"`，验证角色、跨库拒绝及清单。部分成功仍阻止发布，保留目标供诊断，禁止在原卷上清库。
+- [x] 5. 在目标用相同源码构建或载入同版本镜像。先用 fingerprint 比对构建标识和密钥，再允许导入。导入后执行 `docker compose -p "$target" run --rm -T --no-deps agent node dist/verify-restore.mjs check < "$backup/manifest.json"` 核验清单和全部密文。模型用 userId、model、connectionId，搜索用 userId、search、userId 调用 createCredentials().open。无凭据也要校验密钥指纹。核验后由恢复脚本仅在新目标事务内清空 auth.session 和 auth.verification。入口须等核验成功后由操作员按原版本显式指定 `-p "$target"` 启动。
+- [x] 6. 重跑步骤 2，启动隔离目标并重新登录，验证两库标记、原凭据可调用替身、新写入及权限隔离。关闭目标再启动源，检查原卷及数据。核对本轮资源清单并清理，禁止全局清理或删除已有卷。
+- [x] 7. 提交 `feat(deploy): 支持双库离线备份与隔离恢复验证`。
 
 ### Task 8.8：运行手册、全量验收和分支审查
 

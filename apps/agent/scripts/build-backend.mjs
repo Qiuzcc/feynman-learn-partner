@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 await build({
   absWorkingDir: fileURLToPath(new URL('..', import.meta.url)),
   entryPoints: {
+    'verify-restore': 'src/backend/verify-restore.ts',
     backend: 'src/backend/main.ts',
     'first-user': 'src/backend/first-user.ts',
   },
