@@ -8,7 +8,7 @@
   "main": "dist/main.cjs",
   "scripts": {
     "build:main": "node scripts/build-main.mjs",
-    "dev": "node scripts/build-main.mjs && DESKTOP_RENDERER_URL=http://localhost:3000 DESKTOP_MASTRA_URL=http://localhost:4111 electron .",
+    "dev": "node scripts/build-main.mjs && DESKTOP_RENDERER_URL=http://localhost:3000 electron .",
     "package": "node scripts/package-resources.mjs && node scripts/build-main.mjs && electron-builder --mac",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

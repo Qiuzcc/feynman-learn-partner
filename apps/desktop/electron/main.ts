@@ -1,117 +1,23 @@
-import {
-  app,
-  BrowserWindow,
-  dialog,
-  Menu,
-  protocol,
-  session,
-  shell,
-} from 'electron'
+import { app, BrowserWindow, dialog, Menu, session } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import {
-  shouldReportExit,
-  startAgent,
-  waitForPort,
-  type AgentChild,
-} from './agent-process'
-import {
-  APP_ENTRY_URL,
-  APP_ORIGIN,
-  APP_SCHEME,
-  createAppProtocolHandler,
-  registerAppScheme,
-} from './app-protocol'
+import { APP_ENTRY_URL, APP_ORIGIN, registerAppScheme } from './app-protocol'
 import { installNavigationGuards } from './navigation'
-import { pickPort } from './port'
-import { buildAgentEnv, ensureDataDirs } from './settings'
-
-const PREFERRED_PORT = 14111
-const PORT_SPAN = 100
-const AGENT_START_TIMEOUT_MS = 10_000
+import { createAppSession, partitionFor, resolveBackendOrigin } from './service'
 
 const DEV_RENDERER_URL = process.env.DESKTOP_RENDERER_URL
-const DEV_MASTRA_URL = process.env.DESKTOP_MASTRA_URL ?? 'http://localhost:4111'
-
+const BACKEND_ORIGIN = resolveBackendOrigin(process.env.VITE_BACKEND_BASE_URL)
 const isDev = DEV_RENDERER_URL !== undefined && DEV_RENDERER_URL !== ''
 
 let mainWindow: BrowserWindow | null = null
-let agent: AgentChild | null = null
-let mastraUrl = DEV_MASTRA_URL
-let quitting = false
 
-function logPath(): string {
-  return join(app.getPath('userData'), 'logs', 'agent.log')
-}
-
-function resolveResourceRoots(): { web: string; agent: string } {
+function resolveWebRoot(): string {
   const base = app.isPackaged
     ? process.resourcesPath
     : join(app.getAppPath(), 'resources')
-  return { web: join(base, 'web'), agent: join(base, 'agent') }
-}
-
-async function startAgentProcess(): Promise<boolean> {
-  const userDataDir = app.getPath('userData')
-
-  ensureDataDirs(userDataDir)
-
-  const port = await pickPort(PREFERRED_PORT, PORT_SPAN)
-  mastraUrl = `http://127.0.0.1:${port}`
-  const roots = resolveResourceRoots()
-
-  agent = startAgent({
-    execPath: process.execPath,
-    entry: join(roots.agent, 'server', 'index.mjs'),
-    cwd: roots.agent,
-    env: buildAgentEnv({
-      port,
-      userDataDir,
-      corsOrigins: APP_ORIGIN,
-    }),
-    logPath: logPath(),
-  })
-
-  const handle = agent
-  handle.child.once('exit', code => {
-    if (!shouldReportExit({ quitting, current: agent, handle })) return
-    void dialog.showMessageBox({
-      type: 'error',
-      message: 'Agent 服务已退出',
-      detail: `退出码：${code ?? 'unknown'}\n日志：${logPath()}\n可用菜单「重启 Agent 服务」重试。`,
-      buttons: ['确定'],
-    })
-  })
-
-  await waitForPort(port, AGENT_START_TIMEOUT_MS)
-  return true
-}
-
-async function restartAgent(): Promise<void> {
-  if (isDev) {
-    mainWindow?.webContents.reload()
-    return
-  }
-
-  const current = agent
-  agent = null
-  await current?.stop()
-
-  try {
-    const started = await startAgentProcess()
-    if (!started) {
-      app.quit()
-      return
-    }
-    mainWindow?.webContents.reload()
-  } catch (error) {
-    dialog.showErrorBox(
-      'Agent 重启失败',
-      error instanceof Error ? error.message : String(error),
-    )
-  }
+  return join(base, 'web')
 }
 
 function buildMenu(): void {
@@ -121,19 +27,6 @@ function buildMenu(): void {
     {
       label: '视图',
       submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }],
-    },
-    {
-      label: 'Agent',
-      submenu: [
-        {
-          label: '打开数据目录',
-          click: () => void shell.openPath(app.getPath('userData')),
-        },
-        {
-          label: '重启 Agent 服务',
-          click: () => void restartAgent(),
-        },
-      ],
     },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
@@ -151,9 +44,9 @@ function createWindow(allowedOrigins: string[]): void {
     trafficLightPosition: { x: 16, y: 17 },
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
+      partition: partitionFor(BACKEND_ORIGIN),
       contextIsolation: true,
       nodeIntegration: false,
-      additionalArguments: [`--mastra-url=${mastraUrl}`],
     },
   })
 
@@ -168,6 +61,8 @@ async function start(): Promise<void> {
   await registerAppScheme()
   await app.whenReady()
 
+  createAppSession(BACKEND_ORIGIN, resolveWebRoot())
+
   if (isDev) {
     const extensionPath = join(app.getAppPath(), '.devtools', 'react-devtools')
     if (existsSync(extensionPath)) {
@@ -177,20 +72,9 @@ async function start(): Promise<void> {
     }
   }
 
-  let allowedOrigins: string[]
-
-  if (isDev) {
-    allowedOrigins = [new URL(DEV_RENDERER_URL).origin]
-  } else {
-    const started = await startAgentProcess()
-    if (!started) {
-      app.quit()
-      return
-    }
-    const roots = resolveResourceRoots()
-    protocol.handle(APP_SCHEME, createAppProtocolHandler(roots.web))
-    allowedOrigins = [APP_ORIGIN]
-  }
+  const allowedOrigins = isDev
+    ? [new URL(DEV_RENDERER_URL).origin]
+    : [APP_ORIGIN]
 
   buildMenu()
   createWindow(allowedOrigins)
@@ -207,15 +91,6 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => {
     app.quit()
-  })
-
-  app.on('before-quit', event => {
-    if (quitting || agent === null) return
-    event.preventDefault()
-    quitting = true
-    const stopping = agent.stop()
-    agent = null
-    void stopping.finally(() => app.quit())
   })
 
   start().catch(error => {
