@@ -14,7 +14,7 @@ import {
 
 const apiMocks = vi.hoisted(() => ({ getConversationMessages: vi.fn() }))
 
-vi.mock('@/features/chat/api', () => ({
+vi.mock('@/features/chat/conversations/api', () => ({
   ...apiMocks,
   CONVERSATION_MESSAGES_PAGE_SIZE: 50,
 }))

@@ -17,7 +17,7 @@ vi.mock('./use-context-usage', () => ({
   useContextUsage: mocks.useContextUsage,
 }))
 
-vi.mock('@/features/chat/api', () => ({
+vi.mock('@/features/chat/conversations/api', () => ({
   compactContext: mocks.compactContext,
   getContextUsage: mocks.getContextUsage,
 }))

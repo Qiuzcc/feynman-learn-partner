@@ -6,7 +6,7 @@ import {
   ConversationsProvider,
   useConversations,
 } from './conversations-provider'
-import { createChatTransport } from './chat-transport'
+import { createChatTransport } from '../runtime/chat-transport'
 
 import {
   readPosition,

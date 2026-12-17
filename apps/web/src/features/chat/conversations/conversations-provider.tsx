@@ -28,11 +28,11 @@ import {
   listConversations,
   renameConversation,
   updateConversationModelConfig,
-} from '@/features/chat/api'
+} from '@/features/chat/conversations/api'
 import {
   useChatRuntimeRegistry,
   type ChatRuntimeRegistry,
-} from './chat-runtime-registry'
+} from '../runtime/chat-runtime-registry'
 import type { Scope } from '@/lib/workspace'
 import { readPosition, selectThread, writePosition } from '@/lib/workspace-storage'
 import { ConversationApiError } from '@/lib/request'

@@ -8,8 +8,8 @@ const { send, setText, privateRequests } = vi.hoisted(() => ({
   setText: vi.fn(),
   privateRequests: [] as string[],
 }))
-vi.mock('@/features/chat/api', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/chat/api')>()),
+vi.mock('@/features/chat/conversations/api', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/chat/conversations/api')>()),
   listConversations: async () => {
     privateRequests.push('list')
     return []
@@ -20,10 +20,10 @@ vi.mock('@/features/chat/api', async importOriginal => ({
   },
   createConversation: send,
 }))
-vi.mock('@/features/chat/chat-runtime-host', async () => {
+vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
   const { useEffect } = await import('react')
   const { useConversations } =
-    await import('@/features/chat/conversations-provider')
+    await import('@/features/chat/conversations/conversations-provider')
   return {
     ChatRuntimeHost() {
       const { records, attachRuntime } = useConversations()

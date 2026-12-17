@@ -1,12 +1,12 @@
 import type { Scope } from '@/lib/workspace'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { WorkspaceMask } from '@/components/workspace/workspace-mask'
-import { ConversationsProvider } from '@/features/chat/conversations-provider'
+import { ConversationsProvider } from '@/features/chat/conversations/conversations-provider'
 import { AppShell } from '../app-shell'
 import { DraftTransfer } from '../workspace/draft-transfer'
-import { ChatRuntimeHost } from '@/features/chat/chat-runtime-host'
-import { KnowledgeDocBridge } from '@/features/chat/knowledge-doc-bridge'
-import { ChatRuntimeViewProvider } from '@/features/chat/chat-runtime-view-context'
+import { ChatRuntimeHost } from '@/features/chat/runtime/chat-runtime-host'
+import { KnowledgeDocBridge } from '@/features/chat/integrations/knowledge-doc-bridge'
+import { ChatRuntimeViewProvider } from '@/features/chat/runtime/chat-runtime-view-context'
 
 export function WorkspaceProviders({
   scope,

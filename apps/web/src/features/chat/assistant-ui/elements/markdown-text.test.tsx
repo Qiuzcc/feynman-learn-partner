@@ -3,10 +3,10 @@ import type { UIMessage } from 'ai'
 import { render, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { Assistant } from '@/features/chat/assistant'
+import { Assistant } from '@/features/chat/components/assistant'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import { AssistantRuntimeProvider } from '@assistant-ui/react'
-import { renderableMessages } from '@/features/chat/renderable-messages'
+import { renderableMessages } from '@/features/chat/messages/renderable-messages'
 import { ChatActionsProvider } from '@/features/chat/chat-actions-context'
 
 vi.mock('@tanstack/react-virtual', () => ({

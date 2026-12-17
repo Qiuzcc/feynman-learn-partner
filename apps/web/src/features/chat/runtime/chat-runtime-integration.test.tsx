@@ -6,11 +6,11 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
-import { ChatPage } from './chat-page'
+import { ChatPage } from '../pages/chat-page'
 import { ChatRuntimeHost } from './chat-runtime-host'
 import { ChatRuntimeViewProvider } from './chat-runtime-view-context'
-import { ConversationsProvider } from './conversations-provider'
-import { KnowledgeDocBridge } from './knowledge-doc-bridge'
+import { ConversationsProvider } from '../conversations/conversations-provider'
+import { KnowledgeDocBridge } from '../integrations/knowledge-doc-bridge'
 
 const apiMocks = vi.hoisted(() => ({
   listConversations: vi.fn(),
@@ -21,8 +21,8 @@ const apiMocks = vi.hoisted(() => ({
   getWelcomeSuggestions: vi.fn(),
 }))
 
-vi.mock('./api', async importOriginal => ({
-  ...(await importOriginal<typeof import('./api')>()),
+vi.mock('../conversations/api', async importOriginal => ({
+  ...(await importOriginal<typeof import('../conversations/api')>()),
   ...apiMocks,
   CONVERSATION_MESSAGES_PAGE_SIZE: 50,
 }))

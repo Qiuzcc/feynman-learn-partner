@@ -18,8 +18,8 @@ import { KnowledgeDocExchangeSlot } from '@/features/knowledge-doc/knowledge-doc
 import {
   HistoryPagingProvider,
   type HistoryPage,
-} from '@/features/chat/history-paging'
-import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
+} from '@/features/chat/components/history-paging'
+import { RUN_LIMIT_MESSAGE } from '../runtime/chat-runtime-registry'
 
 export type AssistantProps = {
   scope: Scope

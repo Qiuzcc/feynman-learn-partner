@@ -14,16 +14,16 @@ import type {
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
 import { useModelOptions } from '@/features/settings/use-model-options'
 
-import { Assistant } from './assistant'
+import { Assistant } from '../components/assistant'
 import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 
 import { createChatTransport } from './chat-transport'
-import { ChatActionsProvider } from './chat-actions-context'
-import { collapseVisibleThreadPath } from './linear-thread'
-import { DRAFT_THREAD_ID, useConversations } from './conversations-provider'
+import { ChatActionsProvider } from '../chat-actions-context'
+import { collapseVisibleThreadPath } from '../messages/linear-thread'
+import { DRAFT_THREAD_ID, useConversations } from '../conversations/conversations-provider'
 import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
-import { renderableMessages } from './renderable-messages'
-import type { HistoryPage } from './history-paging'
+import { renderableMessages } from '../messages/renderable-messages'
+import type { HistoryPage } from '../components/history-paging'
 import type { UIMessage } from 'ai'
 
 export type ConversationRuntimeSlotProps = {

@@ -6,22 +6,22 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
-import type { AssistantProps } from '@/features/chat/assistant'
+import type { AssistantProps } from '@/features/chat/components/assistant'
 import { useKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 import type {
   ConversationDTO,
   KnowledgeDocRun,
 } from '@feynman-learn-partner/contracts'
 import { ChatPage } from './chat-page'
-import { ChatRuntimeHost } from './chat-runtime-host'
-import { ChatRuntimeViewProvider } from './chat-runtime-view-context'
-import { KnowledgeDocBridge } from './knowledge-doc-bridge'
+import { ChatRuntimeHost } from '../runtime/chat-runtime-host'
+import { ChatRuntimeViewProvider } from '../runtime/chat-runtime-view-context'
+import { KnowledgeDocBridge } from '../integrations/knowledge-doc-bridge'
 import { testScope } from '@/test/scope'
 import {
   ConversationsContext,
   DRAFT_THREAD_ID,
   type ConversationsContextValue,
-} from './conversations-provider'
+} from '../conversations/conversations-provider'
 
 const inset = vi.hoisted(() => ({ value: false }))
 
@@ -30,12 +30,12 @@ vi.mock('@/components/workspace/use-desktop-traffic-light-inset', () => ({
   useDesktopWindowed: () => inset.value,
 }))
 
-vi.mock('./chat-runtime-host', async () => {
+vi.mock('../runtime/chat-runtime-host', async () => {
   const { createPortal } = await import('react-dom')
   const { useChatRuntimeViewTarget } =
-    await import('./chat-runtime-view-context')
+    await import('../runtime/chat-runtime-view-context')
   const { useConversations: useConversationsContext } =
-    await import('./conversations-provider')
+    await import('../conversations/conversations-provider')
   return {
     ChatRuntimeHost: () => {
       const { records, activeRuntimeKey, canStartRun } =

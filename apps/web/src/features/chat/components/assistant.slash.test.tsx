@@ -9,7 +9,7 @@ import { KnowledgeDocProvider } from '@/features/knowledge-doc/knowledge-doc-con
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import { AssistantRuntimeProvider } from '@assistant-ui/react'
 import { Assistant } from './assistant'
-import { renderableMessages } from './renderable-messages'
+import { renderableMessages } from '../messages/renderable-messages'
 
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: (options: { count: number }) => ({
@@ -39,8 +39,8 @@ const kdMocks = vi.hoisted(() => ({
 
 vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => kdMocks }))
 
-vi.mock('@/features/chat/api', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/chat/api')>()),
+vi.mock('@/features/chat/conversations/api', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/chat/conversations/api')>()),
   ...apiMocks,
 }))
 

@@ -2,8 +2,8 @@ import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
-import { useConversations } from '@/features/chat/conversations-provider'
-import { ChatPage } from '@/features/chat/chat-page'
+import { useConversations } from '@/features/chat/conversations/conversations-provider'
+import { ChatPage } from '@/features/chat/pages/chat-page'
 
 export const Route = createFileRoute('/chat/$threadId')({
   component: ChatRouteComponent,

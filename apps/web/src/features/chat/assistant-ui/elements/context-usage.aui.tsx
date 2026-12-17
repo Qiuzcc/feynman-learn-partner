@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
-import { compactContext, getContextUsage } from '@/features/chat/api'
+import { compactContext, getContextUsage } from '@/features/chat/conversations/api'
 import { cn } from '@/lib/utils'
 
 import { ContextBreakdown } from './context-breakdown.aui'

@@ -1,5 +1,5 @@
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
-import { useConversations } from './conversations-provider'
+import { useConversations } from '../conversations/conversations-provider'
 import { ConversationRuntimeSlot } from './conversation-runtime-slot'
 
 export type ChatRuntimeHostProps = Record<string, never>

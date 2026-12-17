@@ -14,8 +14,8 @@ import {
 import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
   getConversationMessages,
-} from '@/features/chat/api'
-import { renderableMessages } from '@/features/chat/renderable-messages'
+} from '@/features/chat/conversations/api'
+import { renderableMessages } from '@/features/chat/messages/renderable-messages'
 
 export type HistoryPage = { hasMore: boolean; nextCursor: string | null }
 

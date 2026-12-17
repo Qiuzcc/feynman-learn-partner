@@ -3,7 +3,7 @@ import { useAuth } from '@/features/auth/auth-context'
 import {
   DRAFT_THREAD_ID,
   useConversations,
-} from '@/features/chat/conversations-provider'
+} from '@/features/chat/conversations/conversations-provider'
 
 export function DraftTransfer() {
   const { takeGuestDraft } = useAuth()

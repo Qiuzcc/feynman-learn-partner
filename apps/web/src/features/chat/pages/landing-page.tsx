@@ -1,4 +1,4 @@
-import { useConversations } from '@/features/chat/conversations-provider'
+import { useConversations } from '@/features/chat/conversations/conversations-provider'
 
 /** 首屏解析中的 `/` 路由；首屏加载失败时错误必须可见，不能停在永久空白。 */
 export function LandingPage() {

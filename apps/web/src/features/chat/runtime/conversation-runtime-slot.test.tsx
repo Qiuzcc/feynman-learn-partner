@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ConversationsContext,
   type ConversationsContextValue,
-} from './conversations-provider'
+} from '../conversations/conversations-provider'
 import { ConversationRuntimeSlot } from './conversation-runtime-slot'
 
 const mocks = vi.hoisted(() => ({
@@ -28,7 +28,7 @@ vi.mock('./chat-transport', () => ({
   createChatTransport: mocks.createChatTransport,
 }))
 
-vi.mock('./linear-thread', () => ({
+vi.mock('../messages/linear-thread', () => ({
   collapseVisibleThreadPath: mocks.collapseVisibleThreadPath,
 }))
 
@@ -65,7 +65,7 @@ vi.mock('@/features/settings/use-model-options', () => ({
   useModelOptions: mocks.useModelOptions,
 }))
 
-vi.mock('./assistant', () => ({
+vi.mock('../components/assistant', () => ({
   Assistant: (props: { contextUsageLimit?: number }) => {
     mocks.assistant(props)
     return <div data-testid="assistant-view" />

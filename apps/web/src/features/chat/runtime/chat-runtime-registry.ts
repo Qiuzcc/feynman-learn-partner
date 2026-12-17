@@ -2,7 +2,7 @@ import type { AssistantRuntime } from '@assistant-ui/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { UIMessage } from 'ai'
 
-import type { HistoryPage } from './history-paging'
+import type { HistoryPage } from '../components/history-paging'
 
 export const MAX_CONCURRENT_RUNS = 3
 export const RUN_LIMIT_MESSAGE =

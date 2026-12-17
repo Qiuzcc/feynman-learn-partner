@@ -19,7 +19,7 @@ import {
   type MessageMinimapController,
   type MessageRailBar,
   type MessageRailTurn,
-} from '../../message-rail'
+} from '../../messages/message-rail'
 
 export type MessageMinimapProps = {
   viewport: HTMLDivElement | null

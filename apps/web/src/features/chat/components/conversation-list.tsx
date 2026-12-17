@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 import type { ConversationDTO } from '@feynman-learn-partner/contracts'
-import { groupConversations } from './conversation-groups'
+import { groupConversations } from '../conversations/conversation-groups'
 import { RunningIndicator } from './running-indicator'
 
 type ConversationListProps = {
