@@ -2,13 +2,13 @@
 
 - 生命周期：**Living** · 更新：2026-12-17（上海时间）· [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md) · [维护与归档规则](../../../.trae/rules/architecture-upgrade-rule.md)
 - 合入基线：`main` / `99af292`（[PR #7](https://github.com/Qiuzcc/feynman-learn-partner/pull/7)）。新后端独立运行；旧 LibSQL 入口未切换，未确认部署。
-- 当前：Phase 6 分支 `feat/phase-6-client-integration`，6.1–6.10 已完成，整分支审查的 5 项重要问题均已修复，V1–V6 复验通过。
-- 下一步：按用户授权推送并创建一个草稿 PR，不自动合并。
+- 当前：Phase 6 [草稿 PR #8](https://github.com/Qiuzcc/feynman-learn-partner/pull/8)（`feat/phase-6-client-integration`），6.1–6.10 已完成，整分支审查的 5 项重要问题均已修复，V1–V6 复验通过。
+- 下一步：等待 PR #8 评审。合入后核实 main 并更新账本，再进入 Phase 7，不自动合并或部署。
 
 ## Phase 6 任务记录（2026-12-17）
 
 - **6.10 恢复执行**：按项目 `AGENTS.md` 在原分支内联修复，保留整分支独立审查。第一次验收 `24fd45f` 的证据不足，撤回 R05 关闭结论。文档确认卡片的锚点和 resume 后的旧 suspended 快照竞态已由 `c4ef7a9`、`52a4782` 修复，聚焦回归 71/71。独立的项目技能目录调整 `47246c2` 随分支交付。
-- **整分支审查**（`99af292..5f56703`）：未发现 Critical。5 项 Important 已用 8 个先失败后通过的用例覆盖。延迟送达的退出事件会释放旧工作区；深链登录不自动请求建议；认证提交期间防止关闭重开，提交超时为 15 秒；重复打开和重试文档任务保留确认卡；被动失效回到首页后提示重新登录，主动退出不提示。R05 的双端恢复证据经复核充分。
+- **整分支审查**（验收补强 `5f56703`，审查范围 `99af292..5f56703`，修复 `76461b8`）：未发现 Critical。5 项 Important 已用 8 个先失败后通过的用例覆盖。延迟送达的退出事件会释放旧工作区；深链登录不自动请求建议；认证提交期间防止关闭重开，提交超时为 15 秒；重复打开和重试文档任务保留确认卡；被动失效回到首页后提示重新登录，主动退出不提示。R05 的双端恢复证据经复核充分。
 - **6.10 回归**：类型检查通过。Agent 470/470、Web 585/585、Desktop 19/19、双库 1/1、Mastra PG 19/19、身份 6/6、身份冒烟、独立后端 20/20 通过。仅清理已核实的 22 个旧客户端冒烟合成账号，未操作开发库。未复现旧 RouterProvider 警告，jsdom 仍提示未实现 scrollTo。
 - **6.10 环境**：macOS 15.7.4 ARM64，Node 26.8.1，Chromium 153.0.8010.12，Electron 45.7.0。Web 分别使用 `http://127.0.0.1:3101` 和 `http://localhost:3102` 同源反代。Desktop 通过 `app://mastra-shell` 直连不同的回环后端并复用测试 userData。两个服务各用 5433 测试容器中的独立临时业务库。模型和搜索均使用本机替身，未验证真实供应商、远端 HTTPS 或其他操作系统。双服务使用相同邮箱和不同用户 ID，未人为构造 ID 碰撞。
 - **复验命令**：在装有 Docker、Chromium 和 Electron 的 macOS ARM64 环境执行 `pnpm db:test:up` 后运行 `pnpm --filter agent smoke:client`。如需指定 Chromium，设置 `CLIENT_SMOKE_CHROMIUM` 为可执行文件路径。场景和版本写入本机忽略目录 `.superpowers/sdd/2026-12-17-phase-6-client-integration/client-smoke/result.json`。
@@ -42,7 +42,7 @@
 
 | Phase | 放行条件 | 状态 |
 | --- | --- | --- |
-| 6 客户端 | 双端按需登录、退出、换户与换服务隔离、非空会话恢复；Desktop 不再内置后端 | 验收通过，待合入 |
+| 6 客户端 | 双端按需登录、退出、换户与换服务隔离、非空会话恢复；Desktop 不再内置后端 | 验收通过，草稿 PR #8 待合入 |
 | 7 切换与清理 | 真实 PostgreSQL 回归通过，清除 LibSQL 依赖、旧导入入口和测试夹具 | 未开始 |
 | 8 自托管 | 干净克隆配置后一键启动，容器重建与恢复演练通过 | 未开始 |
 | 9 云部署 | 应用与数据库分离，HTTPS、备份恢复、监控和资源限制通过验收 | 未开始 |
