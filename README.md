@@ -32,9 +32,20 @@ flowchart TD
 | [apps/agent](apps/agent)                 | 读取配置、启动 HTTP 服务、校验身份，组织业务逻辑和 AI 调用                            | [启动入口](apps/agent/src/main.ts)、[API 路由注册](apps/agent/src/api/server.ts)、[业务服务](apps/agent/src/services) |
 | [packages/contracts](packages/contracts) | 定义前后端共用的对话、上下文、知识文档和设置数据结构                                  | [公共导出](packages/contracts/src/index.ts)                                                                           |
 
+### Web 源码导航
+
+从打开页面到发送消息，可以按以下顺序阅读 [Web 源码](apps/web/src)。
+
+1. [应用入口](apps/web/src/app/app.tsx) 通过 [AppProviders](apps/web/src/app/providers/app-providers.tsx) 挂载主题、字号和登录会话。[SessionProvider](apps/web/src/features/auth/session-provider.tsx) 负责核验身份，向已登录用户提供当前工作区范围。
+2. [根路由](apps/web/src/routes/__root.tsx) 交给 [WorkspaceGate](apps/web/src/app/workspace/workspace-gate.tsx) 处理游客访问、登录跳转和工作区切换。复核身份时暂时隐藏私有界面，同一工作区恢复后保留未提交的编辑。
+3. [WorkspaceProviders](apps/web/src/app/providers/workspace-providers.tsx) 组装私有页面。[WorkspaceScope](apps/web/src/components/workspace/workspace-scope.tsx) 提供服务地址、用户 ID、工作区实例标识和取消信号。[工作区请求](apps/web/src/lib/http/workspace-fetch.ts) 使用这些信息校验身份，[位置存储](apps/web/src/lib/storage/workspace-storage.ts) 按服务和用户隔离。
+4. [ConversationsProvider](apps/web/src/features/chat/conversations/conversations-provider.tsx) 协调列表、草稿、导航和会话操作，通过 [ConversationsContext](apps/web/src/features/chat/conversations/conversations-context.ts) 向侧栏和聊天页面提供状态。[ChatRuntimeHost](apps/web/src/features/chat/runtime/chat-runtime-host.tsx) 独立于页面挂载，切换页面时可以继续生成回复。
+
+新增页面时，在 [routes](apps/web/src/routes) 注册路由，业务组件和测试放在对应的 [features](apps/web/src/features) 目录。知识库、知识文档和设置等私有页面通过 `useWorkspaceScope()` 获取工作区，游客也能访问的页面可用 `useOptionalWorkspaceScope()`。需要读写聊天会话时再调用 `useConversations()`。
+
 ### 一条消息如何得到回复
 
-1. [聊天界面](apps/web/src/features/chat) 将消息和会话标识发送到 `/chat/personalAssistant`。自托管时，[Caddy](docker/selfhost/Caddyfile) 提供 Web 静态文件并把 API 请求转发给后端。
+1. 在[聊天页面](apps/web/src/features/chat/pages/chat-page.tsx) 首次发送草稿时，[草稿逻辑](apps/web/src/features/chat/conversations/use-draft-conversation.ts) 创建会话。[聊天传输层](apps/web/src/features/chat/runtime/chat-transport.ts) 将消息和会话标识发送到 `/chat/personalAssistant`。自托管时，[Caddy](docker/selfhost/Caddyfile) 提供 Web 静态文件并把 API 请求转发给后端。
 2. [访问控制中间件](apps/agent/src/api/middleware/access.ts) 校验登录身份。[聊天路由](apps/agent/src/api/routes/chat.ts) 确认会话属于当前用户，再由[运行时](apps/agent/src/runtime/runtime.ts) 读取该会话绑定的模型配置。
 3. [个人助手](apps/agent/src/mastra/agents/personal-assistant.ts) 结合对话记忆调用模型，按需使用联网搜索或网页抓取工具。后端将回复分段发回界面，用户可以边生成边阅读。
 
