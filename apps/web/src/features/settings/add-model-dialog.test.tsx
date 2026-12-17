@@ -11,9 +11,14 @@ const apiMocks = vi.hoisted(() => ({
   createModels: vi.fn(),
 }))
 
-vi.mock('./api', () => apiMocks)
+vi.mock('./api', () => ({ settingsApi: () => apiMocks }))
+vi.mock('@/features/chat/conversations-provider', () => {
+  const scope = { signal: new AbortController().signal }
+  return { useConversations: () => ({ scope }) }
+})
 
-const snapshot: SettingsResponse = {
+const snapshot: SettingsResponse & { version: number } = {
+  version: 7,
   models: [],
   connections: [],
   webSearch: {
@@ -63,8 +68,7 @@ function renderDialog(settings: Partial<SettingsResponse> = {}) {
     open: true,
     onClose: vi.fn(),
     onSaved: vi.fn(),
-    providerPresets: snapshot.providerPresets,
-    ...settings,
+    initial: { ...snapshot, ...settings },
   }
   const view = render(<AddModelDialog {...props} />)
   return { ...view, props }
@@ -143,7 +147,7 @@ describe('AddModelDialog', () => {
 
     await user.click(screen.getByRole('button', { name: '保存模型' }))
     await waitFor(() =>
-      expect(apiMocks.createModels).toHaveBeenCalledWith({
+      expect(apiMocks.createModels).toHaveBeenCalledWith(7, {
         providerId: 'deepseek',
         providerName: 'DeepSeek',
         baseUrl: 'https://api.deepseek.com/v1',
@@ -208,6 +212,7 @@ describe('AddModelDialog', () => {
 
     await waitFor(() =>
       expect(apiMocks.createModels).toHaveBeenCalledWith(
+        7,
         expect.objectContaining({
           models: [
             {
@@ -310,7 +315,7 @@ describe('AddModelDialog', () => {
     await user.click(screen.getByRole('button', { name: '保存模型' }))
 
     await waitFor(() =>
-      expect(apiMocks.createModels).toHaveBeenCalledWith({
+      expect(apiMocks.createModels).toHaveBeenCalledWith(7, {
         providerId: 'custom',
         providerName: '自定义',
         baseUrl: 'https://models.example.com/v1',

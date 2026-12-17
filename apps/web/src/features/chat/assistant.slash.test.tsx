@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { UIMessage } from 'ai'
@@ -35,7 +36,10 @@ const kdMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-doc/api', () => kdMocks)
+vi.mock('@/features/chat/conversations-provider', () => ({
+  useConversations: () => ({ scope: testScope }),
+}))
+vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => kdMocks }))
 
 vi.mock('@/features/chat/api', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/chat/api')>()),
@@ -86,7 +90,7 @@ function AssistantHarness({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <Assistant
-        resourceId="resource-a"
+        scope={testScope}
         threadId={threadId}
         modelConfig={null}
         onModelConfigChange={vi.fn()}
@@ -105,7 +109,6 @@ function renderAssistant(
 ) {
   return render(
     <KnowledgeDocProvider
-      resourceId="resource-a"
       threadId={threadId}
       onOpenPanel={vi.fn()}
     >
@@ -173,7 +176,6 @@ describe('Assistant slash command', () => {
     await user.click(item!)
 
     expect(kdMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
-      'resource-a',
       'thread-a',
     )
     expect(input).toHaveValue('')

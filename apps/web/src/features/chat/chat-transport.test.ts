@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import type { UIMessage } from 'ai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -28,14 +29,13 @@ function emptyStreamResponse(): Response {
 }
 
 async function send(
-  resourceId: string,
   threadId: string,
   fetchImpl: typeof fetch,
   beforeSend?: () => Promise<string>,
   onUserMessage?: (threadId: string, message: UIMessage) => void,
 ) {
   const transport = createChatTransport({
-    resourceId,
+    scope: testScope,
     threadId,
     fetchImpl,
     beforeSend,
@@ -63,7 +63,7 @@ describe('chat transport', () => {
     const beforeSend = vi.fn(async () => 'thread-created')
     const onUserMessage = vi.fn()
 
-    await send('resource-a', 'new', fetchImpl, beforeSend, onUserMessage)
+    await send('new', fetchImpl, beforeSend, onUserMessage)
 
     expect(beforeSend).toHaveBeenCalledTimes(1)
     expect(onUserMessage).toHaveBeenCalledWith(
@@ -77,7 +77,6 @@ describe('chat transport', () => {
     expect(
       JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)).memory,
     ).toEqual({
-      resource: 'resource-a',
       thread: 'thread-created',
     })
   })
@@ -88,7 +87,7 @@ describe('chat transport', () => {
       .mockResolvedValue(emptyStreamResponse())
     const beforeSend = vi.fn(async () => 'thread-created')
     const transport = createChatTransport({
-      resourceId: 'resource-a',
+      scope: testScope,
       threadId: 'new',
       fetchImpl,
       beforeSend,
@@ -118,10 +117,10 @@ describe('chat transport', () => {
       .fn<typeof fetch>()
       .mockResolvedValue(emptyStreamResponse())
 
-    await send('resource-a', 'thread-a', fetchImpl)
+    await send('thread-a', fetchImpl)
 
     const [url, init] = fetchImpl.mock.calls[0] ?? []
-    expect(url).toBe('http://localhost:4111/chat/personalAssistant')
+    expect(url).toBe(location.origin + '/chat/personalAssistant')
     expect(init?.method).toBe('POST')
     expect(JSON.parse(String(init?.body))).toEqual({
       messages: [
@@ -130,7 +129,7 @@ describe('chat transport', () => {
           metadata: { createdAt: expect.any(String) },
         }),
       ],
-      memory: { resource: 'resource-a', thread: 'thread-a' },
+      memory: { thread: 'thread-a' },
     })
   })
 
@@ -140,7 +139,7 @@ describe('chat transport', () => {
       .mockResolvedValue(emptyStreamResponse())
     const onEditStart = vi.fn()
     const transport = createChatTransport({
-      resourceId: 'resource-a',
+      scope: testScope,
       threadId: 'thread-a',
       fetchImpl,
       getReplaceFromMessageId: () => 'old-message',
@@ -157,7 +156,7 @@ describe('chat transport', () => {
 
     expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual({
       messages: [expect.objectContaining({ id: 'new-message' })],
-      memory: { resource: 'resource-a', thread: 'thread-a' },
+      memory: { thread: 'thread-a' },
       replaceFromMessageId: 'old-message',
     })
     expect(onEditStart).toHaveBeenCalledTimes(1)
@@ -167,7 +166,7 @@ describe('chat transport', () => {
     const fetchImpl = vi.fn<typeof fetch>()
     const getReplaceFromMessageId = vi.fn(() => 'old-message')
     const transport = createChatTransport({
-      resourceId: 'resource-a',
+      scope: testScope,
       threadId: 'thread-a',
       fetchImpl,
       beforeSend: async () => {
@@ -196,7 +195,7 @@ describe('chat transport', () => {
       .mockResolvedValue(emptyStreamResponse())
     const onUserMessage = vi.fn()
 
-    await send('resource-a', 'thread-a', fetchImpl, undefined, onUserMessage)
+    await send('thread-a', fetchImpl, undefined, onUserMessage)
 
     expect(onUserMessage).toHaveBeenCalledWith(
       'thread-a',
@@ -219,7 +218,7 @@ describe('chat transport', () => {
     }
     const onUserMessage = vi.fn()
     const transport = createChatTransport({
-      resourceId: 'resource-a',
+      scope: testScope,
       threadId: 'thread-a',
       fetchImpl,
       onUserMessage,
@@ -259,7 +258,7 @@ describe('chat transport', () => {
     }
     const onUserMessage = vi.fn()
     const transport = createChatTransport({
-      resourceId: 'resource-a',
+      scope: testScope,
       threadId: 'thread-a',
       fetchImpl,
       onUserMessage,
@@ -286,19 +285,17 @@ describe('chat transport', () => {
       .fn<typeof fetch>()
       .mockResolvedValue(emptyStreamResponse())
 
-    await send('resource-a', 'thread-a', firstFetch)
-    await send('resource-a', 'thread-b', secondFetch)
+    await send('thread-a', firstFetch)
+    await send('thread-b', secondFetch)
 
     expect(
       JSON.parse(String(firstFetch.mock.calls[0]?.[1]?.body)).memory,
     ).toEqual({
-      resource: 'resource-a',
       thread: 'thread-a',
     })
     expect(
       JSON.parse(String(secondFetch.mock.calls[0]?.[1]?.body)).memory,
     ).toEqual({
-      resource: 'resource-a',
       thread: 'thread-b',
     })
   })
@@ -310,7 +307,7 @@ describe('chat transport', () => {
       .fn<typeof fetch>()
       .mockResolvedValue(emptyStreamResponse())
 
-    await send('resource-a', 'thread-a', fetchImpl)
+    await send('thread-a', fetchImpl)
 
     const init = fetchImpl.mock.calls[0]?.[1]
     const request = JSON.stringify({ headers: init?.headers, body: init?.body })

@@ -54,7 +54,6 @@ export type ChatPageProps = {
 /** 对话路由页：列头 + 「对话 / 知识文档」双列；状态与切换流程都在 ConversationsProvider。 */
 export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
   const {
-    resourceId,
     conversations,
     loadedThreadId,
     page,
@@ -81,13 +80,11 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
   const canShowDocPanel =
     !isDraft &&
     loadedThreadId !== null &&
-    resourceId !== null &&
     (page.messages.length > 0 || runtimeHasMessages)
   const docPanelMounted =
     knowledgeDocOpen &&
     !isDraft &&
-    loadedThreadId !== null &&
-    resourceId !== null
+    loadedThreadId !== null
   const panelIds = useMemo(
     () => (docPanelMounted ? [CHAT_PANEL_ID, DOC_PANEL_ID] : [CHAT_PANEL_ID]),
     [docPanelMounted],

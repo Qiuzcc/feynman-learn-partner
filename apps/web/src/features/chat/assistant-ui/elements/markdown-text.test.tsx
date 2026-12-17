@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import type { UIMessage } from 'ai'
 import { render, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
@@ -73,7 +74,7 @@ function MarkdownAssistant({
         }}
       >
         <Assistant
-          resourceId="resource-markdown"
+          scope={testScope}
           threadId="thread-markdown"
           modelConfig={null}
           onModelConfigChange={vi.fn()}

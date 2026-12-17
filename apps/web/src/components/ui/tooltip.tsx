@@ -1,4 +1,5 @@
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
+import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { cn } from '@/lib/utils'
 
 function TooltipProvider({
@@ -35,6 +36,7 @@ function TooltipContent({
     TooltipPrimitive.Positioner.Props,
     'align' | 'alignOffset' | 'side' | 'sideOffset'
   >) {
+  if (useWorkspaceMasked()) return null
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Positioner

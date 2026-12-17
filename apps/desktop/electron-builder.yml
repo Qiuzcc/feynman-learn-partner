@@ -8,8 +8,6 @@ files:
 extraResources:
   - from: resources/web
     to: web
-  - from: resources/agent
-    to: agent
 asar: true
 mac:
   category: public.app-category.productivity

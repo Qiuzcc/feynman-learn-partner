@@ -16,9 +16,9 @@ test('迟到的连接结果不覆盖新设置', async () => {
   const server = await startBackend({ pools, baseURL: url, origins: [url], secret: 'backend-test-secret-at-least-32-characters', encryptionKey, registrationOpen: true, webSearchTester: async () => {} })
   const suffix = randomUUID()
   const clients = [await registerClient(url, `${suffix}-a`), await registerClient(url, `${suffix}-b`)]
-  const request = async (client: typeof clients[number], method: string, path: string, version: string, body?: unknown) => fetch(`${url}${path}`, { method, headers: { cookie: client.cookie, origin: url, 'content-type': 'application/json', 'if-match': `"${version}"` }, body: body === undefined ? null : JSON.stringify(body) })
+  const request = async (client: typeof clients[number], method: string, path: string, version: string, body?: unknown) => fetch(`${url}${path}`, { method, headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId, origin: url, 'content-type': 'application/json', 'if-match': `"${version}"` }, body: body === undefined ? null : JSON.stringify(body) })
   try {
-    const get = async (client: typeof clients[number]) => (await fetch(`${url}/settings`, { headers: { cookie: client.cookie } })).json()
+    const get = async (client: typeof clients[number]) => (await fetch(`${url}/settings`, { headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId } })).json()
     const before = await get(clients[0]!)
     const created = await request(clients[0]!, 'POST', '/settings/models', '0', { providerId: 'local', providerName: 'Local', baseUrl: providers.url, apiKey: 'synthetic-credential-marker', models: [{ modelId: 'model-a' }] })
     assert.equal(created.status, 200, await created.text())
@@ -33,7 +33,7 @@ test('迟到的连接结果不覆盖新设置', async () => {
     assert.equal((await get(clients[1]!)).models.length, 0)
     const otherVersion = (await get(clients[1]!)).version
     assert.equal((await request(clients[0]!, 'DELETE', `/settings/models/${after.models[0].id}`, String(otherVersion))).status, 409)
-    const noVersion = await fetch(`${url}/settings/conversation-defaults`, { method: 'PUT', headers: { cookie: clients[0]!.cookie, origin: url, 'content-type': 'application/json' }, body: JSON.stringify({ modelEntryId: after.models[0].id }) })
+    const noVersion = await fetch(`${url}/settings/conversation-defaults`, { method: 'PUT', headers: { cookie: clients[0]!.cookie, 'X-Expected-User-Id': clients[0]!.userId, origin: url, 'content-type': 'application/json' }, body: JSON.stringify({ modelEntryId: after.models[0].id }) })
     assert.equal(noVersion.status, 400)
     assert.equal((await request(clients[0]!, 'PUT', '/settings/conversation-defaults', String(after.version), { modelEntryId: after.models[0].id })).status, 200)
     assert.equal((await request(clients[0]!, 'DELETE', `/settings/models/${after.models[0].id}`, String(after.version + 1))).status, 409)
@@ -65,10 +65,10 @@ test('空密钥沿用只测试本次模型，轮换密钥才测试同连接旧�
     webSearchTester: async () => {},
   })
   const client = await registerClient(url, randomUUID())
-  const get = async () => (await fetch(`${url}/settings`, { headers: { cookie: client.cookie } })).json()
+  const get = async () => (await fetch(`${url}/settings`, { headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId } })).json()
   const mutate = async (method: string, path: string, body: unknown) => {
     const current = await get()
-    return fetch(`${url}${path}`, { method, headers: { cookie: client.cookie, origin: url, 'content-type': 'application/json', 'if-match': `"${current.version}"` }, body: JSON.stringify(body) })
+    return fetch(`${url}${path}`, { method, headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId, origin: url, 'content-type': 'application/json', 'if-match': `"${current.version}"` }, body: JSON.stringify(body) })
   }
   try {
     await assertStatus(await mutate('POST', '/settings/models', { providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1', apiKey: 'key', models: [{ modelId: 'old-model' }] }), 200)

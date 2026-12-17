@@ -1,5 +1,6 @@
 import type {
   ContextCompactResult,
+  ContextUsage,
   ConversationDTO,
   ConversationModelConfigInput,
   ConversationMessagesOptions,
@@ -8,10 +9,27 @@ import type {
 } from '@feynman-learn-partner/contracts'
 
 import { request } from '@/lib/request'
+import { workspaceFetch, type Scope } from '@/lib/workspace'
 
 export { ConversationApiError, request } from '@/lib/request'
 
 export const CONVERSATION_MESSAGES_PAGE_SIZE = 50
+
+async function chatRequest<T>(
+  scope: Scope,
+  path: string,
+  init: RequestInit,
+  fetchImpl?: typeof fetch,
+): Promise<T> {
+  const result = await request<T>(
+    path,
+    init,
+    workspaceFetch(scope, fetchImpl),
+    scope.origin,
+  )
+  scope.signal.throwIfAborted()
+  return result
+}
 
 export type WelcomeSuggestionsOptions = {
   threadId?: string
@@ -20,17 +38,17 @@ export type WelcomeSuggestionsOptions = {
 }
 
 export async function getWelcomeSuggestions(
-  resourceId: string,
+  scope: Scope,
   options: WelcomeSuggestionsOptions = {},
 ): Promise<string[]> {
-  const result = await request<{ suggestions: unknown }>(
+  const result = await chatRequest<{ suggestions: unknown }>(
+    scope,
     '/suggestions/welcome',
     {
       method: 'POST',
-      body: JSON.stringify({
-        resourceId,
-        ...(options.threadId ? { threadId: options.threadId } : {}),
-      }),
+      body: JSON.stringify(
+        options.threadId ? { threadId: options.threadId } : {},
+      ),
       ...(options.signal ? { signal: options.signal } : {}),
     },
     options.fetchImpl,
@@ -44,19 +62,17 @@ export async function getWelcomeSuggestions(
   return result.suggestions
 }
 
-function conversationPath(resourceId: string, threadId?: string): string {
-  const resource = `resourceId=${encodeURIComponent(resourceId)}`
-  return threadId === undefined
-    ? `/conversations?${resource}`
-    : `/conversations/${encodeURIComponent(threadId)}?${resource}`
+function conversationPath(threadId: string): string {
+  return `/conversations/${encodeURIComponent(threadId)}`
 }
 
 export async function listConversations(
-  resourceId: string,
+  scope: Scope,
   fetchImpl?: typeof fetch,
 ): Promise<ConversationDTO[]> {
-  const result = await request<{ conversations: ConversationDTO[] }>(
-    conversationPath(resourceId),
+  const result = await chatRequest<{ conversations: ConversationDTO[] }>(
+    scope,
+    '/conversations',
     { method: 'GET' },
     fetchImpl,
   )
@@ -64,39 +80,42 @@ export async function listConversations(
 }
 
 export async function createConversation(
-  resourceId: string,
+  scope: Scope,
   modelConfig?: ConversationModelConfigInput,
   fetchImpl?: typeof fetch,
 ): Promise<ConversationDTO> {
-  const result = await request<{ conversation: ConversationDTO }>(
+  const result = await chatRequest<{ conversation: ConversationDTO }>(
+    scope,
     '/conversations',
-    { method: 'POST', body: JSON.stringify({ resourceId, ...(modelConfig ? { modelConfig } : {}) }) },
+    { method: 'POST', body: JSON.stringify({ modelConfig }) },
     fetchImpl,
   )
   return result.conversation
 }
 
 export async function updateConversationModelConfig(
-  resourceId: string,
+  scope: Scope,
   threadId: string,
   input: ConversationModelConfigInput,
   fetchImpl?: typeof fetch,
 ): Promise<ConversationDTO> {
-  const result = await request<{ conversation: ConversationDTO }>(
-    `/conversations/${encodeURIComponent(threadId)}/model-config?resourceId=${encodeURIComponent(resourceId)}`,
-    { method: 'PUT', body: JSON.stringify({ resourceId, ...input }) },
+  const result = await chatRequest<{ conversation: ConversationDTO }>(
+    scope,
+    `${conversationPath(threadId)}/model-config`,
+    { method: 'PUT', body: JSON.stringify(input) },
     fetchImpl,
   )
   return result.conversation
 }
 
 export async function getConversation(
-  resourceId: string,
+  scope: Scope,
   threadId: string,
   fetchImpl?: typeof fetch,
 ): Promise<ConversationDTO> {
-  const result = await request<{ conversation: ConversationDTO }>(
-    conversationPath(resourceId, threadId),
+  const result = await chatRequest<{ conversation: ConversationDTO }>(
+    scope,
+    conversationPath(threadId),
     { method: 'GET' },
     fetchImpl,
   )
@@ -104,75 +123,86 @@ export async function getConversation(
 }
 
 export async function getConversationMessages(
-  resourceId: string,
+  scope: Scope,
   threadId: string,
   options: ConversationMessagesOptions = {},
   fetchImpl?: typeof fetch,
 ): Promise<ConversationMessagesPage> {
-  const params = new URLSearchParams({ resourceId })
+  const params = new URLSearchParams()
   if (options.limit !== undefined) params.set('limit', String(options.limit))
   if (options.before !== undefined) params.set('before', options.before)
-
-  return request<ConversationMessagesPage>(
-    `/conversations/${encodeURIComponent(threadId)}/messages?${params}`,
+  return chatRequest<ConversationMessagesPage>(
+    scope,
+    `${conversationPath(threadId)}/messages${params.size ? `?${params}` : ''}`,
     { method: 'GET' },
     fetchImpl,
   )
 }
 
 export async function forkConversation(
-  resourceId: string,
+  scope: Scope,
   threadId: string,
   messageId: string,
   fetchImpl?: typeof fetch,
 ): Promise<ForkConversationResponse> {
-  return request<ForkConversationResponse>(
-    `/conversations/${encodeURIComponent(threadId)}/forks?resourceId=${encodeURIComponent(resourceId)}`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ resourceId, messageId }),
-    },
+  return chatRequest<ForkConversationResponse>(
+    scope,
+    `${conversationPath(threadId)}/forks`,
+    { method: 'POST', body: JSON.stringify({ messageId }) },
     fetchImpl,
   )
 }
 
 export async function renameConversation(
-  resourceId: string,
+  scope: Scope,
   threadId: string,
   title: string,
   fetchImpl?: typeof fetch,
 ): Promise<ConversationDTO> {
-  const result = await request<{ conversation: ConversationDTO }>(
-    `/conversations/${encodeURIComponent(threadId)}`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify({ resourceId, title }),
-    },
+  const result = await chatRequest<{ conversation: ConversationDTO }>(
+    scope,
+    conversationPath(threadId),
+    { method: 'PATCH', body: JSON.stringify({ title }) },
     fetchImpl,
   )
   return result.conversation
 }
 
 export async function deleteConversation(
-  resourceId: string,
+  scope: Scope,
   threadId: string,
   fetchImpl?: typeof fetch,
 ): Promise<void> {
-  await request<void>(
-    conversationPath(resourceId, threadId),
+  await chatRequest<void>(
+    scope,
+    conversationPath(threadId),
     { method: 'DELETE' },
     fetchImpl,
   )
 }
 
+export async function getContextUsage(
+  scope: Scope,
+  threadId: string,
+  fetchImpl?: typeof fetch,
+): Promise<ContextUsage> {
+  return chatRequest<ContextUsage>(
+    scope,
+    `/context/usage?${new URLSearchParams({ threadId })}`,
+    { method: 'GET' },
+    fetchImpl,
+  )
+}
+
 export async function compactContext(
-  resourceId: string,
+  scope: Scope,
   threadId: string,
   fetchImpl?: typeof fetch,
 ): Promise<ContextCompactResult> {
-  return request<ContextCompactResult>(
+  return chatRequest<ContextCompactResult>(
+    scope,
     '/context/compact',
-    { method: 'POST', body: JSON.stringify({ resourceId, threadId }) },
+    { method: 'POST', body: JSON.stringify({ threadId }) },
     fetchImpl,
   )
 }

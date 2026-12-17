@@ -16,6 +16,7 @@ import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
 import { Route as KnowledgeIndexRouteImport } from './routes/knowledge/index'
 import { Route as KnowledgeDocumentIdRouteImport } from './routes/knowledge/$documentId'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as SettingsAccountRouteImport } from './routes/settings/account'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings/appearance'
 import { Route as SettingsConversationRouteImport } from './routes/settings/conversation'
 import { Route as SettingsModelsRouteImport } from './routes/settings/models'
@@ -56,6 +57,11 @@ const SettingsIndexRoute = SettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
+const SettingsAccountRoute = SettingsAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
 const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
   id: '/appearance',
   path: '/appearance',
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/settings/account': typeof SettingsAccountRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
@@ -95,6 +102,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/settings/account': typeof SettingsAccountRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
@@ -109,6 +117,7 @@ export interface FileRoutesById {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/settings/account': typeof SettingsAccountRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
@@ -124,6 +133,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/settings/account'
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
@@ -136,6 +146,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/settings/account'
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
@@ -149,6 +160,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/settings/account'
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
@@ -217,6 +229,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof SettingsRouteRoute
     }
+    '/settings/account': {
+      id: '/settings/account'
+      path: '/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof SettingsAccountRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
     '/settings/appearance': {
       id: '/settings/appearance'
       path: '/appearance'
@@ -249,6 +268,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface SettingsRouteRouteChildren {
+  SettingsAccountRoute: typeof SettingsAccountRoute
   SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsConversationRoute: typeof SettingsConversationRoute
   SettingsModelsRoute: typeof SettingsModelsRoute
@@ -257,6 +277,7 @@ interface SettingsRouteRouteChildren {
 }
 
 const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
+  SettingsAccountRoute: SettingsAccountRoute,
   SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsConversationRoute: SettingsConversationRoute,
   SettingsModelsRoute: SettingsModelsRoute,

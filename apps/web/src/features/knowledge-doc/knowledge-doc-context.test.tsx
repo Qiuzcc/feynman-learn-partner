@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,9 +17,11 @@ const apiMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-doc/api', () => apiMocks)
+vi.mock('@/features/chat/conversations-provider', () => ({
+  useConversations: () => ({ scope: testScope }),
+}))
+vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => apiMocks }))
 
-const RESOURCE_ID = 'resource-a'
 const THREAD_A = 'thread-a'
 
 function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
@@ -64,7 +67,6 @@ function renderProvider(onOpenPanel = vi.fn()) {
 
   render(
     <KnowledgeDocProvider
-      resourceId={RESOURCE_ID}
       threadId={THREAD_A}
       onOpenPanel={onOpenPanel}
     >
@@ -107,12 +109,10 @@ describe('KnowledgeDocProvider', () => {
     await act(() => harness.value.confirm())
 
     expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
-      RESOURCE_ID,
       'run-1',
       '# 编辑后大纲',
     )
     expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
-      RESOURCE_ID,
       'run-1',
       { outline: '# 编辑后大纲' },
     )
@@ -131,7 +131,6 @@ describe('KnowledgeDocProvider', () => {
     await act(() => harness.value.confirm())
 
     expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
-      RESOURCE_ID,
       'run-1',
       { outline: '# 生成大纲' },
     )
@@ -152,12 +151,10 @@ describe('KnowledgeDocProvider', () => {
     await act(() => harness.value.confirm())
 
     expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
-      RESOURCE_ID,
       'run-1',
       '# 草稿大纲',
     )
     expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
-      RESOURCE_ID,
       'run-1',
       { outline: '# 草稿大纲' },
     )
@@ -179,7 +176,6 @@ describe('KnowledgeDocProvider', () => {
 
     expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledTimes(1)
     expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
-      RESOURCE_ID,
       'run-1',
       '# 编辑中',
     )
@@ -199,7 +195,6 @@ describe('KnowledgeDocProvider', () => {
     await act(() => harness.value.startOrOpen())
 
     expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
-      RESOURCE_ID,
       THREAD_A,
     )
     expect(harness.onOpenPanel).toHaveBeenCalled()
@@ -246,4 +241,19 @@ describe('KnowledgeDocProvider', () => {
     render(<Probe />)
     expect(screen.getByText('no-provider')).toBeInTheDocument()
   })
+})
+
+it.each([true, false])('keeps the live anchor on reopen (refresh fails: %s)', async fails => {
+  apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
+  apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+  apiMocks.getKnowledgeDocRun.mockResolvedValue(makeRun())
+  const harness = renderProvider()
+  await flush()
+  await act(() => harness.value.startOrOpen('live'))
+  if (fails) apiMocks.listKnowledgeDocRuns.mockRejectedValueOnce(new Error('offline'))
+  else apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+  await act(() => harness.value.startOrOpen('another'))
+  expect(harness.value.clientAnchorMessageId).toBe('live')
+  expect(harness.value.clientAnchorRunId).toBe('run-1')
+  expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledTimes(1)
 })

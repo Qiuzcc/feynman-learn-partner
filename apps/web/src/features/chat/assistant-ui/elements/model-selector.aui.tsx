@@ -1,3 +1,4 @@
+import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
 import { Check, ChevronDown, Loader2 } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -10,6 +11,7 @@ import type {
   ReasoningLevel,
 } from '@feynman-learn-partner/contracts'
 
+import type { Scope } from '@/lib/workspace'
 import { invalidateModelOptions } from '@/features/settings/use-model-options'
 import {
   defaultContextLimit,
@@ -21,6 +23,7 @@ import {
 import { cn } from '@/lib/utils'
 
 export type ModelSelectorProps = {
+  scope: Scope
   modelConfig: ConversationModelConfig | null
   models: ModelEntry[]
   status: 'loading' | 'ready' | 'error'
@@ -54,6 +57,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export function ModelSelector({
+  scope,
   modelConfig,
   models,
   status,
@@ -150,6 +154,7 @@ export function ModelSelector({
 
   const singleCurrent = models.length === 1 && selected?.id === models[0]?.id
 
+  if (useWorkspaceMasked()) return null
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
@@ -198,7 +203,7 @@ export function ModelSelector({
                 <button
                   type="button"
                   className="border-border hover:bg-muted mt-3 h-8 rounded-lg border px-3 text-meta"
-                  onClick={() => invalidateModelOptions()}
+                  onClick={() => invalidateModelOptions(scope)}
                 >
                   重试
                 </button>

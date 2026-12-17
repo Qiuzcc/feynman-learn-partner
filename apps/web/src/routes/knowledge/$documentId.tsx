@@ -12,6 +12,7 @@ function KnowledgeDocumentRouteComponent() {
   const layout = useWorkspaceLayout()
   return (
     <DocumentPage
+      key={documentId}
       documentId={documentId}
       sidebarCollapsed={layout.sidebarCollapsed}
       onToggleSidebar={layout.onToggleSidebar}

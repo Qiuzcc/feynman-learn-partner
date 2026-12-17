@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { BookOpen, Settings, Sparkles } from 'lucide-react'
+import type { AuthIntent } from '@/features/auth/auth-dialog'
+import { BookOpen, Settings, Sparkles, UserRound } from 'lucide-react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 
 import { ThemeSwitch } from '@/components/theme/theme-switch'
@@ -10,9 +11,22 @@ import { cn } from '@/lib/utils'
 type AppSidebarProps = {
   primaryAction: ReactNode
   children: ReactNode
+  guest?: boolean
+  offline?: boolean
+  collapsed?: boolean
+  name?: string
+  openAuth?: (intent: AuthIntent) => void
 }
 
-export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
+export function AppSidebar({
+  primaryAction,
+  children,
+  guest,
+  offline,
+  name,
+  openAuth,
+  collapsed,
+}: AppSidebarProps) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const isDesktopWindowed = useDesktopWindowed()
@@ -20,7 +34,11 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
   return (
     <aside className="bg-sidebar flex h-full min-w-0 flex-col">
       {/* 上区：标题栏占位 + 应用标题 + 主操作 + 知识库入口 */}
-      <div data-testid="sidebar-top" className="flex-none border-b">
+      <div
+        hidden={collapsed}
+        data-testid="sidebar-top"
+        className="flex-none border-b"
+      >
         <div
           className={cn(
             'flex items-center [-webkit-app-region:drag]',
@@ -41,13 +59,18 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
           {primaryAction}
           <button
             type="button"
+            disabled={offline}
             aria-current={pathname === '/knowledge' ? 'page' : undefined}
             className={cn(
-              'hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-body text-foreground hover:text-foreground',
+              'disabled:pointer-events-none disabled:opacity-50 hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-body text-foreground hover:text-foreground',
               pathname === '/knowledge' &&
                 'bg-primary-soft font-medium text-primary',
             )}
-            onClick={() => navigate({ to: '/knowledge' })}
+            onClick={() =>
+              guest
+                ? openAuth?.({ path: '/knowledge' })
+                : navigate({ to: '/knowledge' })
+            }
           >
             <BookOpen
               aria-hidden="true"
@@ -66,24 +89,55 @@ export function AppSidebar({ primaryAction, children }: AppSidebarProps) {
         data-testid="sidebar-middle"
         className="flex min-h-0 flex-1 flex-col"
       >
-        {children}
+        {!collapsed && children}
       </div>
 
       {/* 下区：主题切换 + 设置入口 */}
       <div
         data-testid="sidebar-bottom"
-        className="flex flex-none items-center justify-between border-t p-2"
+        className={cn(
+          'flex flex-none items-center justify-between border-t p-2',
+          collapsed && 'flex-col',
+        )}
       >
+        <Button
+          type="button"
+          variant="ghost"
+          size={collapsed ? 'icon-lg' : 'default'}
+          className="mr-auto min-w-0 shrink disabled:opacity-50"
+          disabled={offline}
+          aria-label={guest ? '登录' : name || '账户设置'}
+          onClick={() =>
+            guest ? openAuth?.('login') : navigate({ to: '/settings/account' })
+          }
+        >
+          {guest ? (
+            <UserRound />
+          ) : (
+            <span
+              aria-hidden
+              className="grid size-6 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"
+            >
+              {Array.from(name || '?')[0]?.toUpperCase()}
+            </span>
+          )}
+          {!collapsed && (
+            <span className="truncate">{guest ? '登录' : name}</span>
+          )}
+        </Button>
         <ThemeSwitch />
         <Button
           type="button"
           variant="ghost"
           size="icon-lg"
-          className="text-muted-foreground hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+          disabled={offline}
           aria-label="设置"
           title="设置"
           aria-current={pathname === '/settings' ? 'page' : undefined}
-          onClick={() => navigate({ to: '/settings' })}
+          onClick={() =>
+            navigate({ to: guest ? '/settings/appearance' : '/settings' })
+          }
         >
           <Settings aria-hidden="true" />
         </Button>

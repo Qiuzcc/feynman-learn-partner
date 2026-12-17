@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,9 +13,11 @@ const apiMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-doc/api', () => apiMocks)
+vi.mock('@/features/chat/conversations-provider', () => ({
+  useConversations: () => ({ scope: testScope }),
+}))
+vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => apiMocks }))
 
-const RESOURCE_ID = 'resource-a'
 const THREAD_A = 'thread-a'
 const THREAD_B = 'thread-b'
 
@@ -56,7 +59,7 @@ async function flush() {
 function renderUseRun(threadId = THREAD_A) {
   return renderHook(
     (props: { threadId: string }) =>
-      useKnowledgeDocRun({ resourceId: RESOURCE_ID, threadId: props.threadId }),
+      useKnowledgeDocRun({ threadId: props.threadId }),
     { initialProps: { threadId } },
   )
 }
@@ -73,7 +76,6 @@ describe('useKnowledgeDocRun', () => {
     expect(result.current.run).toEqual(run)
     expect(result.current.error).toBeNull()
     expect(apiMocks.listKnowledgeDocRuns).toHaveBeenCalledWith(
-      RESOURCE_ID,
       THREAD_A,
     )
   })
@@ -122,7 +124,6 @@ describe('useKnowledgeDocRun', () => {
 
     await act(() => result.current.start())
     expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
-      RESOURCE_ID,
       THREAD_A,
     )
     expect(result.current.run?.runId).toBe('run-new')
@@ -178,12 +179,12 @@ describe('useKnowledgeDocRun', () => {
     expect(result.current.error).toBe('网络错误')
   })
 
-  it('resume sends the payload and refreshes state', async () => {
+  it('resume keeps polling when the first read still returns the suspended snapshot', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
     apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
-    apiMocks.getKnowledgeDocRun.mockResolvedValue(
-      makeRun({ status: 'running', stage: 'document' }),
-    )
+    apiMocks.getKnowledgeDocRun
+      .mockResolvedValueOnce(makeRun())
+      .mockResolvedValueOnce(makeRun({ status: 'suspended', stage: 'document', document: '# 文档' }))
 
     const { result } = renderUseRun()
     await flush()
@@ -191,11 +192,19 @@ describe('useKnowledgeDocRun', () => {
 
     await act(() => result.current.resume({ outline: '# 新标题' }))
     expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
-      RESOURCE_ID,
       'run-1',
       { outline: '# 新标题' },
     )
     expect(result.current.run?.status).toBe('running')
+    expect(apiMocks.getKnowledgeDocRun).not.toHaveBeenCalled()
+
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(result.current.run?.status).toBe('running')
+    expect(result.current.run?.stage).toBe('outline')
+
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(result.current.run?.status).toBe('suspended')
+    expect(result.current.run?.stage).toBe('document')
   })
 
   it('saveDraft forwards content', async () => {
@@ -208,7 +217,6 @@ describe('useKnowledgeDocRun', () => {
 
     await act(() => result.current.saveDraft('草稿'))
     expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
-      RESOURCE_ID,
       'run-1',
       '草稿',
     )
@@ -221,7 +229,7 @@ describe('useKnowledgeDocRun', () => {
     })
     const runB = makeRun({ runId: 'run-b', threadId: THREAD_B })
     apiMocks.listKnowledgeDocRuns.mockImplementation(
-      (_resourceId: string, threadId: string) =>
+      (threadId: string) =>
         threadId === THREAD_A ? pendingA : Promise.resolve([runB]),
     )
 

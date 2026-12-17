@@ -40,7 +40,7 @@ vi.mock('@/features/chat/chat-runtime-host', async () => {
   return {
     ChatRuntimeHost: () => {
       const {
-        resourceId,
+        scope,
         records,
         activeRuntimeKey,
         canStartRun,
@@ -67,7 +67,7 @@ vi.mock('@/features/chat/chat-runtime-host', async () => {
       return target && active?.runtime
         ? createPortal(
             <FakeAssistant
-              resourceId={resourceId ?? ''}
+              scope={scope}
               threadId={active.threadId}
               modelConfig={null}
               onModelConfigChange={vi.fn()}
@@ -90,7 +90,7 @@ const kdMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-doc/api', () => kdMocks)
+vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => kdMocks }))
 
 const knowledgeMocks = vi.hoisted(() => ({
   visitKnowledgeDocument: vi.fn(),
@@ -100,7 +100,7 @@ const knowledgeMocks = vi.hoisted(() => ({
   deleteKnowledgeDocument: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-base/api', () => knowledgeMocks)
+vi.mock('@/features/knowledge-base/api', () => ({ knowledgeApi: () => knowledgeMocks }))
 
 vi.mock('@/components/markdown/markdown-editor', () => ({
   MarkdownEditor: ({ defaultValue }: { defaultValue: string }) => (
@@ -357,7 +357,7 @@ beforeEach(() => {
 
 describe('AppShell', () => {
   it('restores a valid selected conversation and loads its Mastra history', async () => {
-    window.localStorage.setItem('mastra-demo.selected-thread-id', 'thread-a')
+    window.localStorage.setItem(JSON.stringify([location.origin, 'test', 'thread']), 'thread-a')
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
     apiMocks.getConversationMessages.mockResolvedValue({
       messages: [message('history-a', 'History A')],
@@ -379,9 +379,8 @@ describe('AppShell', () => {
       screen.getByRole('button', { name: '打开 Conversation B' }),
     ).toBeInTheDocument()
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
-    expect(Object.keys(window.localStorage).sort()).toEqual([
-      'mastra-demo.resource-id',
-      'mastra-demo.selected-thread-id',
+    expect(Object.keys(window.localStorage)).toEqual([
+      JSON.stringify([location.origin, 'test', 'thread']),
     ])
   })
 
@@ -403,7 +402,7 @@ describe('AppShell', () => {
     await waitForThread('new')
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
     expect(
-      window.localStorage.getItem('mastra-demo.selected-thread-id'),
+      window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread'])),
     ).toBeNull()
   })
 
@@ -525,7 +524,7 @@ describe('AppShell', () => {
     expect(screen.getByTestId('initial-messages')).toHaveTextContent(
       'History B',
     )
-    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
+    expect(window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread']))).toBe(
       'thread-b',
     )
   })
@@ -564,7 +563,7 @@ describe('AppShell', () => {
       'data-thread-id',
       'thread-b',
     )
-    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
+    expect(window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread']))).toBe(
       'thread-b',
     )
     expect(apiMocks.getConversation).not.toHaveBeenCalled()
@@ -599,7 +598,7 @@ describe('AppShell', () => {
       'delete',
     ])
     expect(apiMocks.getConversationMessages).toHaveBeenLastCalledWith(
-      expect.any(String),
+      expect.objectContaining({ userId: 'test' }),
       'thread-b',
       { limit: 50 },
     )
@@ -621,7 +620,7 @@ describe('AppShell', () => {
     await waitForThread('new')
 
     expect(apiMocks.deleteConversation).toHaveBeenCalledWith(
-      expect.any(String),
+      expect.objectContaining({ userId: 'test' }),
       'thread-a',
     )
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
@@ -731,7 +730,7 @@ describe('AppShell', () => {
       'data-thread-id',
       'thread-a',
     )
-    expect(window.localStorage.getItem('mastra-demo.selected-thread-id')).toBe(
+    expect(window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread']))).toBe(
       'thread-a',
     )
   })
@@ -915,7 +914,6 @@ describe('AppShell routing', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('占位 · 后续实现')).not.toBeInTheDocument()
     expect(knowledgeMocks.listKnowledgeDocuments).toHaveBeenCalledWith(
-      expect.any(String),
       {
         tab: 'recent',
         query: '',
@@ -955,7 +953,6 @@ describe('AppShell routing', () => {
       await screen.findByRole('button', { name: '编辑' }),
     ).toBeInTheDocument()
     expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      expect.any(String),
       'doc-1',
     )
     expect(view.router.state.location.pathname).toBe('/knowledge/doc-1')
@@ -1131,7 +1128,6 @@ describe('AppShell routing', () => {
 
     await screen.findByRole('button', { name: '编辑' })
     expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      expect.any(String),
       '文档 1',
     )
     // URL 保持一次编码，不解码丢失也不双重编码。

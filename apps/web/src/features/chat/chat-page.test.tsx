@@ -12,6 +12,7 @@ import { ChatPage } from './chat-page'
 import { ChatRuntimeHost } from './chat-runtime-host'
 import { ChatRuntimeViewProvider } from './chat-runtime-view-context'
 import { KnowledgeDocBridge } from './knowledge-doc-bridge'
+import { testScope } from '@/test/scope'
 import {
   ConversationsContext,
   DRAFT_THREAD_ID,
@@ -42,7 +43,7 @@ vi.mock('./chat-runtime-host', async () => {
       return target && active?.runtime
         ? createPortal(
             <FakeAssistant
-              resourceId="resource-a"
+              scope={testScope}
               threadId={active.threadId}
               modelConfig={null}
               onModelConfigChange={vi.fn()}
@@ -76,7 +77,7 @@ const knowledgeDocApiMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-doc/api', () => knowledgeDocApiMocks)
+vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => knowledgeDocApiMocks }))
 
 function makeRun(
   threadId: string,
@@ -155,7 +156,7 @@ function createValue(
   overrides: Partial<ConversationsContextValue> = {},
 ): ConversationsContextValue {
   return {
-    resourceId: 'resource-a',
+    scope: testScope,
     welcomeSuggestions: [],
     conversations: [conversationA, conversationB],
     draftModelConfig: null,
@@ -296,7 +297,7 @@ describe('ChatRoute', () => {
   it('keeps the panel open and follows the selected conversation', async () => {
     const user = userEvent.setup()
     knowledgeDocApiMocks.listKnowledgeDocRuns.mockImplementation(
-      async (_resourceId: string, threadId: string) => [makeRun(threadId)],
+      async (threadId: string) => [makeRun(threadId)],
     )
     const value = nonEmptyValue()
     const view = await renderRoute(value)
@@ -324,7 +325,7 @@ describe('ChatRoute', () => {
   it('closes the panel when the previous thread was deleted', async () => {
     const user = userEvent.setup()
     knowledgeDocApiMocks.listKnowledgeDocRuns.mockImplementation(
-      async (_resourceId: string, threadId: string) => [makeRun(threadId)],
+      async (threadId: string) => [makeRun(threadId)],
     )
     const value = nonEmptyValue()
     const view = await renderRoute(value)

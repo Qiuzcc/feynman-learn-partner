@@ -1,7 +1,7 @@
+import { testScope } from '@/test/scope'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  SETTINGS_ROUTE_STORAGE_KEY,
   getCachedSettingsRoute,
   rememberSettingsRoute,
 } from './settings-route-storage'
@@ -13,7 +13,7 @@ afterEach(() => {
 
 describe('settings route storage', () => {
   it('returns null when no route is cached', () => {
-    expect(getCachedSettingsRoute()).toBeNull()
+    expect(getCachedSettingsRoute(testScope)).toBeNull()
   })
 
   it.each([
@@ -22,22 +22,22 @@ describe('settings route storage', () => {
     '/settings/conversation',
     '/settings/appearance',
   ])('returns the valid cached route %s', pathname => {
-    window.sessionStorage.setItem(SETTINGS_ROUTE_STORAGE_KEY, pathname)
+    window.sessionStorage.setItem(JSON.stringify([location.origin, 'test', 'settings']), pathname)
 
-    expect(getCachedSettingsRoute()).toBe(pathname)
+    expect(getCachedSettingsRoute(testScope)).toBe(pathname)
   })
 
   it('ignores an invalid cached route', () => {
-    window.sessionStorage.setItem(SETTINGS_ROUTE_STORAGE_KEY, '/settings')
+    window.sessionStorage.setItem(JSON.stringify([location.origin, 'test', 'settings']), '/settings')
 
-    expect(getCachedSettingsRoute()).toBeNull()
+    expect(getCachedSettingsRoute(testScope)).toBeNull()
   })
 
   it('only writes valid routes', () => {
-    rememberSettingsRoute('/settings/appearance')
-    rememberSettingsRoute('/settings')
+    rememberSettingsRoute(testScope, '/settings/appearance')
+    rememberSettingsRoute(testScope, '/settings')
 
-    expect(window.sessionStorage.getItem(SETTINGS_ROUTE_STORAGE_KEY)).toBe(
+    expect(window.sessionStorage.getItem(JSON.stringify([location.origin, 'test', 'settings']))).toBe(
       '/settings/appearance',
     )
   })
@@ -47,7 +47,7 @@ describe('settings route storage', () => {
       throw new Error('storage unavailable')
     })
 
-    expect(getCachedSettingsRoute()).toBeNull()
+    expect(getCachedSettingsRoute(testScope)).toBeNull()
   })
 
   it('ignores write failures', () => {
@@ -55,6 +55,6 @@ describe('settings route storage', () => {
       throw new Error('storage unavailable')
     })
 
-    expect(() => rememberSettingsRoute('/settings/models')).not.toThrow()
+    expect(() => rememberSettingsRoute(testScope, '/settings/models')).not.toThrow()
   })
 })

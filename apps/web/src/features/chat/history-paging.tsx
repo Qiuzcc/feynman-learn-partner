@@ -1,3 +1,4 @@
+import type { Scope } from '@/lib/workspace'
 import { useAISDKChat } from '@assistant-ui/ai-sdk'
 import type { UIMessage } from 'ai'
 import {
@@ -27,7 +28,7 @@ export type HistoryPagingContextValue = {
 }
 
 type HistoryPagingProviderProps = {
-  resourceId: string
+  scope: Scope
   threadId: string
   initialPage: HistoryPage
   children: ReactNode
@@ -42,7 +43,7 @@ function errorMessage(error: unknown): string {
 }
 
 export function HistoryPagingProvider({
-  resourceId,
+  scope,
   threadId,
   initialPage,
   children,
@@ -66,10 +67,11 @@ export function HistoryPagingProvider({
 
     void (async () => {
       try {
-        const page = await getConversationMessages(resourceId, threadId, {
+        const page = await getConversationMessages(scope, threadId, {
           limit: CONVERSATION_MESSAGES_PAGE_SIZE,
           before: cursor,
         })
+        if (scope.signal.aborted) return
         chat.setMessages(current => {
           const existing = new Set(current.map(item => item.id))
           return [
@@ -82,13 +84,13 @@ export function HistoryPagingProvider({
         setHasEarlier(page.hasMore)
         setCursor(page.nextCursor)
       } catch (cause) {
-        setError(errorMessage(cause))
+        if (!scope.signal.aborted) setError(errorMessage(cause))
       } finally {
         loadingRef.current = false
-        setIsLoadingEarlier(false)
+        if (!scope.signal.aborted) setIsLoadingEarlier(false)
       }
     })()
-  }, [chat, cursor, hasEarlier, resourceId, threadId])
+  }, [chat, cursor, hasEarlier, scope, threadId])
 
   const retryEarlier = useCallback(() => {
     if (loadingRef.current) return

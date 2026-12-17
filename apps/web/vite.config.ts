@@ -5,13 +5,17 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+import { resolveServiceOrigin } from './src/lib/workspace'
+
 const desktop = process.env.DESKTOP_BUILD === '1'
+const address = process.env.VITE_BACKEND_BASE_URL?.trim()
+const origin = desktop || address ? resolveServiceOrigin(address, desktop, '') : ''
 
 export default defineConfig({
   // 桌面用 app://mastra-shell/index.html 加载，只有相对路径能解析到 assets。
   base: './',
-  // .env 在仓库根，与 agent 共用；只有 VITE_ 前缀的变量会暴露给客户端。
-  envDir: fileURLToPath(new URL('../../', import.meta.url)),
+  envDir: false,
+  envPrefix: [],
   plugins: [tanstackRouter({ target: 'react' }), react(), tailwindcss()],
   resolve: {
     alias: {
@@ -28,6 +32,7 @@ export default defineConfig({
     emptyOutDir: true,
   },
   define: {
+    'import.meta.env.VITE_BACKEND_BASE_URL': JSON.stringify(origin),
     'import.meta.env.VITE_DESKTOP_BUILD': JSON.stringify(desktop ? '1' : ''),
   },
 })

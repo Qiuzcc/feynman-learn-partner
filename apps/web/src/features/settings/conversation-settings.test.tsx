@@ -10,7 +10,11 @@ const apiMocks = vi.hoisted(() => ({
   saveConversationDefaults: vi.fn(),
 }))
 
-vi.mock('./api', () => apiMocks)
+vi.mock('./api', () => ({ settingsApi: () => apiMocks }))
+vi.mock('@/features/chat/conversations-provider', () => {
+  const scope = { signal: new AbortController().signal }
+  return { useConversations: () => ({ scope }) }
+})
 
 const models: ModelEntry[] = [
   {
@@ -59,7 +63,8 @@ const models: ModelEntry[] = [
   },
 ]
 
-const snapshot: SettingsResponse = {
+const snapshot: SettingsResponse & { version: number } = {
+  version: 7,
   models,
   connections: [],
   webSearch: {
@@ -133,7 +138,7 @@ describe('ConversationSettings', () => {
     ).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '保存设置' }))
     await waitFor(() =>
-      expect(apiMocks.saveConversationDefaults).toHaveBeenCalledWith({
+      expect(apiMocks.saveConversationDefaults).toHaveBeenCalledWith(7, {
         modelEntryId: 'small',
         contextUsageLimit: null,
       }),
@@ -212,7 +217,7 @@ describe('ConversationSettings', () => {
     await user.click(screen.getByRole('button', { name: '保存设置' }))
 
     await waitFor(() =>
-      expect(apiMocks.saveConversationDefaults).toHaveBeenCalledWith({
+      expect(apiMocks.saveConversationDefaults).toHaveBeenCalledWith(7, {
         modelEntryId: 'reasoning',
         reasoningLevel: 'deep',
         contextUsageLimit: 400000,

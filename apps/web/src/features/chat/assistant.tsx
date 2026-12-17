@@ -1,3 +1,4 @@
+import type { Scope } from '@/lib/workspace'
 import { useMemo, type FC } from 'react'
 import { useAuiState } from '@assistant-ui/react'
 
@@ -21,7 +22,7 @@ import {
 import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
 
 export type AssistantProps = {
-  resourceId: string
+  scope: Scope
   threadId: string
   contextUsageLimit?: number
   modelConfig: ConversationModelConfig | null
@@ -38,14 +39,14 @@ export type AssistantProps = {
 }
 
 const ContextUsageSlot: FC<{
-  resourceId: string
+  scope: Scope
   threadId: string
   contextUsageLimit?: number
-}> = ({ resourceId, threadId, contextUsageLimit }) => {
+}> = ({ scope, threadId, contextUsageLimit }) => {
   const isRunning = useAuiState(state => state.thread.isRunning)
   return (
     <ContextUsageIndicator
-      resourceId={resourceId}
+      scope={scope}
       threadId={threadId}
       contextUsageLimit={contextUsageLimit}
       isRunning={isRunning}
@@ -59,7 +60,7 @@ const ThreadWithContextUsage: FC<
     sendDisabledReason?: string
   }
 > = ({
-  resourceId,
+  scope,
   threadId,
   contextUsageLimit,
   modelConfig,
@@ -71,6 +72,9 @@ const ThreadWithContextUsage: FC<
   // Keep this component type stable across runs so the indicator does not remount
   // when the runtime starts or stops.
   const knowledgeDoc = useOptionalKnowledgeDocContext()
+  const latestUserMessageId = useAuiState(state =>
+    state.thread.messages.filter(message => message.role === 'user').at(-1)?.id ?? null,
+  )
   const hasKnowledgeDoc = knowledgeDoc !== null && knowledgeDoc.threadId !== ''
   const startOrOpen = knowledgeDoc?.startOrOpen
 
@@ -78,6 +82,7 @@ const ThreadWithContextUsage: FC<
     () => ({
       ComposerExtra: () => (
         <ModelSelector
+          scope={scope}
           modelConfig={modelConfig}
           models={modelOptions.models}
           status={modelOptions.status}
@@ -86,7 +91,7 @@ const ThreadWithContextUsage: FC<
       ),
       ComposerContextUsage: () => (
         <ContextUsageSlot
-          resourceId={resourceId}
+          scope={scope}
           threadId={threadId}
           contextUsageLimit={contextUsageLimit}
         />
@@ -94,7 +99,7 @@ const ThreadWithContextUsage: FC<
       ...(hasKnowledgeDoc ? { ExchangeTail: KnowledgeDocExchangeSlot } : {}),
     }),
     [
-      resourceId,
+      scope,
       threadId,
       contextUsageLimit,
       modelConfig,
@@ -108,10 +113,10 @@ const ThreadWithContextUsage: FC<
     () =>
       startOrOpen
         ? () => {
-            void startOrOpen()
+            void startOrOpen(latestUserMessageId ?? undefined)
           }
         : undefined,
-    [startOrOpen],
+    [startOrOpen, latestUserMessageId],
   )
 
   return (
@@ -127,7 +132,7 @@ const ThreadWithContextUsage: FC<
 }
 
 export const Assistant = ({
-  resourceId,
+  scope,
   threadId,
   contextUsageLimit,
   modelConfig,
@@ -139,13 +144,13 @@ export const Assistant = ({
 }: AssistantProps) => {
   return (
     <HistoryPagingProvider
-      resourceId={resourceId}
+      scope={scope}
       threadId={threadId}
       initialPage={initialPage}
     >
       <div className="h-full min-h-0 min-w-0 flex-1">
         <ThreadWithContextUsage
-          resourceId={resourceId}
+          scope={scope}
           threadId={threadId}
           contextUsageLimit={contextUsageLimit}
           modelConfig={modelConfig}

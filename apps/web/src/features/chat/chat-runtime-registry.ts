@@ -1,5 +1,5 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { UIMessage } from 'ai'
 
 import type { HistoryPage } from './history-paging'
@@ -39,7 +39,7 @@ export type ChatRuntimeRegistry = {
   releaseRun: (runtimeKey: string) => void
 }
 
-export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
+export function useChatRuntimeRegistry(signal?: AbortSignal): ChatRuntimeRegistry {
   const [records, setRecords] = useState<ChatRuntimeRecord[]>([])
   const [activeRuntimeKey, setActiveRuntimeKeyState] = useState<string | null>(
     null,
@@ -208,6 +208,15 @@ export function useChatRuntimeRegistry(): ChatRuntimeRegistry {
     setReservations([])
     setRecords([])
   }, [])
+
+  useEffect(() => {
+    if (!signal) return
+    signal.addEventListener('abort', detachAll, { once: true })
+    return () => {
+      signal.removeEventListener('abort', detachAll)
+      detachAll()
+    }
+  }, [signal, detachAll])
 
   const tryReserveRun = useCallback((runtimeKey: string, threadId: string) => {
     const alreadyReserved = reservationsRef.current.has(runtimeKey)

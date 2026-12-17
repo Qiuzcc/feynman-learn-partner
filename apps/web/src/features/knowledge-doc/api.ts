@@ -4,74 +4,40 @@ import type {
 } from '@feynman-learn-partner/contracts'
 
 import { request } from '@/lib/request'
+import { workspaceFetch, type Scope } from '@/lib/workspace'
 
-export async function startKnowledgeDocRun(
-  resourceId: string,
-  threadId: string,
-  fetchImpl?: typeof fetch,
-): Promise<{ runId: string }> {
-  return request<{ runId: string }>(
-    '/knowledge-docs/runs',
-    { method: 'POST', body: JSON.stringify({ resourceId, threadId }) },
-    fetchImpl,
-  )
-}
+export function runApi(scope: Scope) {
+  function send<T>(path: string, init: RequestInit, fetchImpl?: typeof fetch) {
+    return request<T>(`/knowledge-docs/runs${path}`, init, workspaceFetch(scope, fetchImpl), scope.origin)
+  }
 
-export async function listKnowledgeDocRuns(
-  resourceId: string,
-  threadId: string,
-  fetchImpl?: typeof fetch,
-): Promise<KnowledgeDocRun[]> {
-  const params = new URLSearchParams({ resourceId, threadId })
-  const result = await request<{ runs: KnowledgeDocRun[] }>(
-    `/knowledge-docs/runs?${params}`,
-    { method: 'GET' },
-    fetchImpl,
-  )
-  return result.runs
-}
-
-export async function getKnowledgeDocRun(
-  resourceId: string,
-  runId: string,
-  fetchImpl?: typeof fetch,
-): Promise<KnowledgeDocRun> {
-  const result = await request<{ run: KnowledgeDocRun }>(
-    `/knowledge-docs/runs/${encodeURIComponent(runId)}?resourceId=${encodeURIComponent(resourceId)}`,
-    { method: 'GET' },
-    fetchImpl,
-  )
-  return result.run
-}
-
-export async function resumeKnowledgeDocRun(
-  resourceId: string,
-  runId: string,
-  payload: KnowledgeDocResumePayload,
-  fetchImpl?: typeof fetch,
-): Promise<{ runId: string }> {
-  return request<{ runId: string }>(
-    `/knowledge-docs/runs/${encodeURIComponent(runId)}/resume`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ resourceId, ...payload }),
+  return {
+    startKnowledgeDocRun(threadId: string, fetchImpl?: typeof fetch) {
+      return send<{ runId: string }>('', {
+        method: 'POST', body: JSON.stringify({ threadId }),
+      }, fetchImpl)
     },
-    fetchImpl,
-  )
-}
-
-export async function saveKnowledgeDocDraft(
-  resourceId: string,
-  runId: string,
-  content: string,
-  fetchImpl?: typeof fetch,
-): Promise<void> {
-  await request<void>(
-    `/knowledge-docs/runs/${encodeURIComponent(runId)}/draft`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify({ resourceId, content }),
+    async listKnowledgeDocRuns(threadId: string, fetchImpl?: typeof fetch) {
+      const result = await send<{ runs: KnowledgeDocRun[] }>(
+        `?${new URLSearchParams({ threadId })}`, { method: 'GET' }, fetchImpl,
+      )
+      return result.runs
     },
-    fetchImpl,
-  )
+    async getKnowledgeDocRun(runId: string, fetchImpl?: typeof fetch) {
+      const result = await send<{ run: KnowledgeDocRun }>(
+        `/${encodeURIComponent(runId)}`, { method: 'GET' }, fetchImpl,
+      )
+      return result.run
+    },
+    resumeKnowledgeDocRun(runId: string, payload: KnowledgeDocResumePayload, fetchImpl?: typeof fetch) {
+      return send<{ runId: string }>(`/${encodeURIComponent(runId)}/resume`, {
+        method: 'POST', body: JSON.stringify(payload),
+      }, fetchImpl)
+    },
+    saveKnowledgeDocDraft(runId: string, content: string, fetchImpl?: typeof fetch) {
+      return send<void>(`/${encodeURIComponent(runId)}/draft`, {
+        method: 'PATCH', body: JSON.stringify({ content }),
+      }, fetchImpl)
+    },
+  }
 }

@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
-import { SettingsTabs } from './settings-tabs'
+import { SettingsTabs, TABS } from './settings-tabs'
 
 export type SettingsLayoutProps = {
   sidebarCollapsed: boolean
@@ -19,12 +19,7 @@ export function SettingsLayout({
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const activeIndex = Math.max(
     0,
-    [
-      '/settings/models',
-      '/settings/web-search',
-      '/settings/conversation',
-      '/settings/appearance',
-    ].indexOf(pathname),
+    TABS.findIndex(tab => tab.to === pathname),
   )
   return (
     <section className="flex h-full min-h-0 flex-col">

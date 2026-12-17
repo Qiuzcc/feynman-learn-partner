@@ -1,16 +1,18 @@
+import { testScope } from '@/test/scope'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ConversationApiError } from '@/lib/request'
 import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
-import {
+import { knowledgeApi } from './api'
+
+const {
   deleteKnowledgeDocument,
   listKnowledgeDocuments,
   setKnowledgeDocumentFavorite,
   updateKnowledgeDocument,
   visitKnowledgeDocument,
-} from './api'
+} = knowledgeApi(testScope)
 
-const RESOURCE_ID = 'resource/a'
 const DOCUMENT_ID = 'document/a'
 const document: KnowledgeDocumentDetail = {
   id: DOCUMENT_ID,
@@ -43,13 +45,12 @@ describe('knowledge document API client', () => {
 
     await expect(
       listKnowledgeDocuments(
-        RESOURCE_ID,
         { tab: 'recent', query: '', sort: 'recent' },
         fetchImpl,
       ),
     ).resolves.toEqual([document])
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs?resourceId=resource%2Fa&q=&sort=recent',
+      location.origin + '/knowledge-docs?q=&sort=recent',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
   })
@@ -58,48 +59,46 @@ describe('knowledge document API client', () => {
     const fetchImpl = fetchReturning(jsonResponse({ documents: [] }))
 
     await listKnowledgeDocuments(
-      RESOURCE_ID,
       { tab: 'favorites', query: 'A&B / 中文', sort: 'created' },
       fetchImpl,
     )
 
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs?resourceId=resource%2Fa&tab=favorites&q=A%26B+%2F+%E4%B8%AD%E6%96%87&sort=created',
+      location.origin + '/knowledge-docs?tab=favorites&q=A%26B+%2F+%E4%B8%AD%E6%96%87&sort=created',
     )
   })
 
-  it('visits a document with POST and resourceId in the body', async () => {
+  it('visits a document with POST', async () => {
     const visited = { ...document, lastAccessedAt: '2026-01-02T00:00:00.000Z' }
     const fetchImpl = fetchReturning(jsonResponse({ document: visited }))
 
     await expect(
-      visitKnowledgeDocument(RESOURCE_ID, DOCUMENT_ID, fetchImpl),
+      visitKnowledgeDocument(DOCUMENT_ID, fetchImpl),
     ).resolves.toEqual(visited)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs/document%2Fa/visit',
+      location.origin + '/knowledge-docs/document%2Fa/visit',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
-    expect(requestBody(fetchImpl)).toEqual({ resourceId: RESOURCE_ID })
+    expect(fetchImpl.mock.calls[0]?.[1]?.body).toBeUndefined()
+    expect(new Headers(fetchImpl.mock.calls[0]?.[1]?.headers).get('X-Expected-User-Id')).toBe('test')
   })
 
-  it('updates content with PATCH and resourceId in the body', async () => {
+  it('updates content with PATCH', async () => {
     const updated = { ...document, content: '# 更新\n正文' }
     const fetchImpl = fetchReturning(jsonResponse({ document: updated }))
 
     await expect(
       updateKnowledgeDocument(
-        RESOURCE_ID,
         DOCUMENT_ID,
         updated.content,
         fetchImpl,
       ),
     ).resolves.toEqual(updated)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs/document%2Fa',
+      location.origin + '/knowledge-docs/document%2Fa',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PATCH')
     expect(requestBody(fetchImpl)).toEqual({
-      resourceId: RESOURCE_ID,
       content: updated.content,
     })
   })
@@ -110,30 +109,28 @@ describe('knowledge document API client', () => {
 
     await expect(
       setKnowledgeDocumentFavorite(
-        RESOURCE_ID,
         DOCUMENT_ID,
         favorite,
         fetchImpl,
       ),
     ).resolves.toEqual(updated)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs/document%2Fa/favorite',
+      location.origin + '/knowledge-docs/document%2Fa/favorite',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PATCH')
     expect(requestBody(fetchImpl)).toEqual({
-      resourceId: RESOURCE_ID,
       favorite,
     })
   })
 
-  it('deletes a document using the resource query and accepts 204', async () => {
+  it('deletes a document and accepts 204', async () => {
     const fetchImpl = fetchReturning(new Response(null, { status: 204 }))
 
     await expect(
-      deleteKnowledgeDocument(RESOURCE_ID, DOCUMENT_ID, fetchImpl),
+      deleteKnowledgeDocument(DOCUMENT_ID, fetchImpl),
     ).resolves.toBeUndefined()
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/knowledge-docs/document%2Fa?resourceId=resource%2Fa',
+      location.origin + '/knowledge-docs/document%2Fa',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('DELETE')
   })
@@ -144,7 +141,6 @@ describe('knowledge document API client', () => {
     )
 
     const result = listKnowledgeDocuments(
-      RESOURCE_ID,
       { tab: 'recent', query: '', sort: 'recent' },
       fetchImpl,
     )

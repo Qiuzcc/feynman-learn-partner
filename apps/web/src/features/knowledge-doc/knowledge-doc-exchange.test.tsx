@@ -252,10 +252,21 @@ function makeContext(runs: KnowledgeDocRun[]) {
     saveDraft: vi.fn().mockResolvedValue(undefined),
     startOrOpen: vi.fn().mockResolvedValue(undefined),
     openPanel: vi.fn(),
+    clientAnchorMessageId: null,
+    clientAnchorRunId: null,
   }
 }
 
 describe('selectAnchoredRuns', () => {
+  it('binds the client fallback to the run created by this command', () => {
+    const older = makeRun({ runId: 'r1', anchorMessageId: 'old-server-id' })
+    const created = makeRun({ runId: 'r2', anchorMessageId: 'new-server-id' })
+
+    expect(selectAnchoredRuns([created, older], 'command-message', 'command-message', 'r2').map(run => run.runId)).toEqual(['r2'])
+    expect(selectAnchoredRuns([created, older], 'command-message', 'command-message', 'r1').map(run => run.runId)).toEqual(['r1'])
+    expect(selectAnchoredRuns([older, created], 'command-message', 'command-message', 'r2').map(run => run.runId)).toEqual(['r2'])
+  })
+
   it('selects runs by anchor in chronological order', async () => {
     const runs = [
       makeRun({ runId: 'r2', anchorMessageId: 'm1' }),
@@ -271,6 +282,29 @@ describe('selectAnchoredRuns', () => {
 })
 
 describe('KnowledgeDocExchangeSlot', () => {
+  it('renders the latest active run at the live client message id before history refresh', async () => {
+    const runs = [makeRun({ anchorMessageId: 'server-message-id' })]
+    const context = {
+      ...makeContext(runs),
+      clientAnchorMessageId: 'client-message-id',
+      clientAnchorRunId: 'run-1',
+    }
+
+    const { rerender } = render(
+      <KnowledgeDocContext.Provider value={context}>
+        <KnowledgeDocExchangeSlot messageId="client-message-id" />
+      </KnowledgeDocContext.Provider>,
+    )
+    expect(screen.getByRole('button', { name: '确认并继续' })).toBeInTheDocument()
+
+    rerender(
+      <KnowledgeDocContext.Provider value={context}>
+        <KnowledgeDocExchangeSlot messageId="another-message-id" />
+      </KnowledgeDocContext.Provider>,
+    )
+    expect(screen.queryByRole('button', { name: '确认并继续' })).not.toBeInTheDocument()
+  })
+
   it('renders only the runs anchored to the message', async () => {
     const runs = [makeRun({ anchorMessageId: 'm1' })]
 
@@ -335,4 +369,19 @@ describe('KnowledgeDocExchangeSlot', () => {
       screen.queryByRole('button', { name: '确认并继续' }),
     ).not.toBeInTheDocument()
   })
+})
+
+it('passes the live message anchor when retrying a failed run', () => {
+  const context = {
+    ...makeContext([makeRun({ status: 'failed', stage: null, error: 'timeout' })]),
+    clientAnchorMessageId: 'live',
+    clientAnchorRunId: 'run-1',
+  }
+  render(
+    <KnowledgeDocContext.Provider value={context}>
+      <KnowledgeDocExchangeSlot messageId="live" />
+    </KnowledgeDocContext.Provider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(context.start).toHaveBeenCalledWith('live')
 })

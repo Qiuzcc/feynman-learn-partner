@@ -1,17 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ConversationApiError } from '@/lib/request'
-import {
-  createModels,
-  deleteModel,
-  getSettings,
-  saveConversationDefaults,
-  saveWebSearch,
-  updateModel,
-} from './api'
+import { settingsApi } from './api'
 import type { ReasoningLevel, SettingsResponse } from '@feynman-learn-partner/contracts'
 
-const snapshot: SettingsResponse = {
+const scope = { origin: location.origin, userId: 'a', epoch: 1, signal: new AbortController().signal }
+afterEach(() => { vi.unstubAllGlobals() })
+
+const snapshot: SettingsResponse & { version: number } = {
+  version: 1,
   models: [],
   connections: [],
   webSearch: {
@@ -35,7 +32,9 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 function fetchReturning(response: Response) {
-  return vi.fn<typeof fetch>().mockResolvedValue(response)
+  const transport = vi.fn<typeof fetch>().mockImplementation(async () => response.clone())
+  vi.stubGlobal('fetch', transport)
+  return transport
 }
 
 function requestBody(fetchImpl: ReturnType<typeof fetchReturning>): unknown {
@@ -46,8 +45,8 @@ describe('settings API client', () => {
   it('gets the settings snapshot and provider presets', async () => {
     const fetchImpl = fetchReturning(jsonResponse(snapshot))
 
-    await expect(getSettings(fetchImpl)).resolves.toEqual(snapshot)
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe('http://localhost:4111/settings')
+    await expect(settingsApi(scope).getSettings()).resolves.toEqual(snapshot)
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(location.origin + '/settings')
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('GET')
   })
 
@@ -63,9 +62,9 @@ describe('settings API client', () => {
       ],
     }
 
-    await expect(createModels(input, fetchImpl)).resolves.toEqual(snapshot)
+    await expect(settingsApi(scope).createModels(0, input)).resolves.toEqual(snapshot)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/settings/models',
+      location.origin + '/settings/models',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(requestBody(fetchImpl)).toEqual(input)
@@ -75,11 +74,11 @@ describe('settings API client', () => {
     const fetchImpl = fetchReturning(jsonResponse(snapshot))
     const input = { displayName: 'Primary', contextWindow: 200000 }
 
-    await expect(updateModel('model/a b', input, fetchImpl)).resolves.toEqual(
+    await expect(settingsApi(scope).updateModel(0, 'model/a b', input)).resolves.toEqual(
       snapshot,
     )
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/settings/models/model%2Fa%20b',
+      location.origin + '/settings/models/model%2Fa%20b',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
     expect(requestBody(fetchImpl)).toEqual(input)
@@ -88,9 +87,9 @@ describe('settings API client', () => {
   it('deletes a model with DELETE', async () => {
     const fetchImpl = fetchReturning(jsonResponse(snapshot))
 
-    await expect(deleteModel('model-1', fetchImpl)).resolves.toEqual(snapshot)
+    await expect(settingsApi(scope).deleteModel(0, 'model-1')).resolves.toEqual(snapshot)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/settings/models/model-1',
+      location.origin + '/settings/models/model-1',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('DELETE')
     expect(fetchImpl.mock.calls[0]?.[1]?.body).toBeUndefined()
@@ -100,10 +99,10 @@ describe('settings API client', () => {
     const fetchImpl = fetchReturning(jsonResponse(snapshot))
 
     await expect(
-      saveWebSearch({ apiKey: 'search-key' }, fetchImpl),
+      settingsApi(scope).saveWebSearch(0, { apiKey: 'search-key' }),
     ).resolves.toEqual(snapshot)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/settings/web-search',
+      location.origin + '/settings/web-search',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
     expect(requestBody(fetchImpl)).toEqual({ apiKey: 'search-key' })
@@ -117,30 +116,30 @@ describe('settings API client', () => {
       contextUsageLimit: 200000,
     }
 
-    await expect(saveConversationDefaults(input, fetchImpl)).resolves.toEqual(
+    await expect(settingsApi(scope).saveConversationDefaults(0, input)).resolves.toEqual(
       snapshot,
     )
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://localhost:4111/settings/conversation-defaults',
+      location.origin + '/settings/conversation-defaults',
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
     expect(requestBody(fetchImpl)).toEqual(input)
   })
 
   it('propagates server errors without exposing the key', async () => {
-    const fetchImpl = fetchReturning(
+    fetchReturning(
       jsonResponse({ error: 'Invalid model configuration' }, 400),
     )
 
     await expect(
-      saveWebSearch({ apiKey: 'secret-key' }, fetchImpl),
+      settingsApi(scope).saveWebSearch(0, { apiKey: 'secret-key' }),
     ).rejects.toMatchObject({
       name: 'ConversationApiError',
       message: 'Invalid model configuration',
       status: 400,
     })
     await expect(
-      saveWebSearch({ apiKey: 'secret-key' }, fetchImpl),
+      settingsApi(scope).saveWebSearch(0, { apiKey: 'secret-key' }),
     ).rejects.toBeInstanceOf(ConversationApiError)
   })
 })

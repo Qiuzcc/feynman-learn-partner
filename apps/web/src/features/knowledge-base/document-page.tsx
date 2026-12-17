@@ -6,11 +6,13 @@ import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { DocumentEditor } from '@/features/knowledge-base/document-editor'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
-import {
-  updateKnowledgeDocument,
-  visitKnowledgeDocument,
-} from '@/features/knowledge-base/api'
+import { knowledgeApi } from '@/features/knowledge-base/api'
 import { useConversations } from '@/features/chat/conversations-provider'
+import { ConversationApiError } from '@/lib/request'
+
+function unavailable(cause: unknown) {
+  return cause instanceof ConversationApiError && [403, 404].includes(cause.status)
+}
 
 export type DocumentPageProps = {
   documentId: string
@@ -29,7 +31,7 @@ export function DocumentPage({
 }: DocumentPageProps) {
   const navigate = useNavigate()
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
-  const { resourceId } = useConversations()
+  const { scope } = useConversations()
   const [document, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
   const [draft, setDraft] = useState('')
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
@@ -37,20 +39,23 @@ export function DocumentPage({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const requestKey = JSON.stringify([resourceId, documentId])
-  const currentRequestKey = useRef(requestKey)
+  const requestKey = JSON.stringify([scope.origin, scope.userId, scope.epoch, documentId])
+  const currentRequestKey = useRef<string | null>(null)
 
   useLayoutEffect(() => {
     currentRequestKey.current = requestKey
+    return () => {
+      currentRequestKey.current = null
+    }
   }, [requestKey])
 
   useEffect(() => {
-    if (!resourceId || !documentId) return
+    if (scope.signal.aborted || !documentId) return
     let active = true
 
-    void visitKnowledgeDocument(resourceId, documentId)
+    void knowledgeApi(scope).visitKnowledgeDocument(documentId)
       .then(loaded => {
-        if (!active) return
+        if (!active || scope.signal.aborted) return
         // A new document/resource always starts in the safe readonly state.
         setIsEditing(false)
         setSaving(false)
@@ -60,32 +65,35 @@ export function DocumentPage({
         setError(null)
       })
       .catch(cause => {
-        if (!active) return
+        if (!active || scope.signal.aborted) return
         setIsEditing(false)
         setSaving(false)
         setConfirmOpen(false)
-        setError(errorMessage(cause))
+        setDocument(null)
+        setDraft('')
+        if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
+        else setError(errorMessage(cause))
       })
       .finally(() => {
-        if (active) setLoadedKey(requestKey)
+        if (active && !scope.signal.aborted) setLoadedKey(requestKey)
       })
 
     return () => {
       active = false
     }
-  }, [documentId, requestKey, resourceId])
+  }, [documentId, requestKey, scope, navigate])
 
-  const isCurrent = () => currentRequestKey.current === requestKey
+  const isCurrent = () => !scope.signal.aborted && currentRequestKey.current === requestKey
   const dirty = document !== null && draft !== document.content
 
   const save = async (returnAfter: boolean) => {
-    if (!resourceId || !document || !dirty || saving) return
+    if (scope.signal.aborted || !document || !dirty || saving) return
     const id = document.id
     const content = draft
     setSaving(true)
     setError(null)
     try {
-      const updated = await updateKnowledgeDocument(resourceId, id, content)
+      const updated = await knowledgeApi(scope).updateKnowledgeDocument(id, content)
       if (!isCurrent()) return
       setDocument(updated)
       setDraft(updated.content)
@@ -94,7 +102,8 @@ export function DocumentPage({
       if (returnAfter) navigate({ to: '/knowledge' })
     } catch (cause) {
       if (!isCurrent()) return
-      setError(errorMessage(cause))
+      if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
+      else setError(errorMessage(cause))
     } finally {
       if (isCurrent()) setSaving(false)
     }

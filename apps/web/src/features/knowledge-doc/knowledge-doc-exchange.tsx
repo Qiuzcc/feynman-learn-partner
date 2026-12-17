@@ -488,10 +488,17 @@ export function KnowledgeDocCommandBubble() {
 export function selectAnchoredRuns(
   runs: KnowledgeDocRun[],
   messageId: string | null,
+  clientAnchorMessageId: string | null = null,
+  clientAnchorRunId: string | null = null,
 ): KnowledgeDocRun[] {
   return runs
     .filter(run => run.hasAnchor === true)
-    .filter(run => run.anchorMessageId === messageId)
+    .filter(run =>
+      run.anchorMessageId === messageId ||
+      (run.runId === clientAnchorRunId &&
+        clientAnchorMessageId !== null &&
+        clientAnchorMessageId === messageId),
+    )
     .slice()
     .reverse()
 }
@@ -504,7 +511,12 @@ export function KnowledgeDocExchangeSlot({
   const knowledgeDoc = useOptionalKnowledgeDocContext()
   if (!knowledgeDoc) return null
 
-  const anchored = selectAnchoredRuns(knowledgeDoc.runs, messageId)
+  const anchored = selectAnchoredRuns(
+    knowledgeDoc.runs,
+    messageId,
+    knowledgeDoc.clientAnchorMessageId,
+    knowledgeDoc.clientAnchorRunId,
+  )
   if (anchored.length === 0) return null
 
   const latestId = knowledgeDoc.runs[0]?.runId
@@ -523,7 +535,7 @@ export function KnowledgeDocExchangeSlot({
               editorDraft={knowledgeDoc.editorDraft}
               onOpenPanel={knowledgeDoc.openPanel}
               onConfirm={knowledgeDoc.confirm}
-              onRetry={knowledgeDoc.start}
+              onRetry={async () => { await knowledgeDoc.start(messageId ?? undefined) }}
             />
           </div>
         )

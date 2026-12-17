@@ -1,49 +1,34 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
-async function loadConfig() {
-  vi.resetModules()
-  return import('./config')
-}
+import { MASTRA_URL, resolveServiceOrigin } from './config'
 
 afterEach(() => {
-  vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+  vi.resetModules()
 })
 
-describe('config', () => {
-  it('prefers the runtime injected desktop URL', async () => {
-    vi.stubGlobal('__DESKTOP_CONFIG__', { mastraUrl: 'http://127.0.0.1:14111' })
-    const { MASTRA_URL, CHAT_ENDPOINT } = await loadConfig()
-    expect(MASTRA_URL).toBe('http://127.0.0.1:14111')
-    expect(CHAT_ENDPOINT).toBe('http://127.0.0.1:14111/chat/personalAssistant')
-  })
+it('defaults to the web origin', () => {
+  expect(MASTRA_URL).toBe(location.origin)
+  expect(resolveServiceOrigin(undefined, false, 'https://learn.test')).toBe('https://learn.test')
+})
 
-  it('falls back to VITE_MASTRA_URL when nothing is injected', async () => {
-    vi.stubEnv('VITE_MASTRA_URL', 'https://agent.example.com')
-    const { MASTRA_URL } = await loadConfig()
-    expect(MASTRA_URL).toBe('https://agent.example.com')
-  })
+it('uses only the normalized build address on desktop', async () => {
+  vi.stubEnv('VITE_DESKTOP_BUILD', '1')
+  vi.stubEnv('VITE_BACKEND_BASE_URL', 'https://API.test:443/')
+  vi.resetModules()
+  const config = await import('./config')
+  expect(config.IS_DESKTOP).toBe(true)
+  expect(config.MASTRA_URL).toBe('https://api.test')
+})
 
-  it('falls back to localhost when nothing is configured', async () => {
-    const { MASTRA_URL } = await loadConfig()
-    expect(MASTRA_URL).toBe('http://localhost:4111')
-  })
+it.each([undefined, '', '  ', 'ftp://localhost', 'http://learn.test', 'http://127.example.org',
+  'https://u:p@api.test', 'https://api.test/path', 'https://api.test/..',
+  'https://api.test?', 'https://api.test#', 'https://api.test?q=1', 'https://api.test/#fragment',
+])('rejects missing or invalid desktop origin %s', value => {
+  expect(() => resolveServiceOrigin(value, true, 'app://mastra-shell')).toThrow()
+})
 
-  it('ignores a blank injected URL', async () => {
-    vi.stubGlobal('__DESKTOP_CONFIG__', { mastraUrl: '   ' })
-    vi.stubEnv('VITE_MASTRA_URL', 'https://agent.example.com')
-    const { MASTRA_URL } = await loadConfig()
-    expect(MASTRA_URL).toBe('https://agent.example.com')
-  })
-
-  it('reads the desktop flag from the build-time env', async () => {
-    vi.stubEnv('VITE_DESKTOP_BUILD', '1')
-    const { IS_DESKTOP } = await loadConfig()
-    expect(IS_DESKTOP).toBe(true)
-  })
-
-  it('treats the web build as non-desktop', async () => {
-    const { IS_DESKTOP } = await loadConfig()
-    expect(IS_DESKTOP).toBe(false)
-  })
+it.each(['localhost', '127.0.0.1', '[::1]'])('allows loopback HTTP on %s', host => {
+  const origin = `http://${host}:3001`
+  expect(resolveServiceOrigin(`${origin}/`, false, 'https://learn.test')).toBe(origin)
 })

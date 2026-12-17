@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,9 +13,9 @@ const apiMocks = vi.hoisted(() => ({
   deleteKnowledgeDocument: vi.fn(),
 }))
 
-const conversationState = vi.hoisted(() => ({ resourceId: 'resource-1' }))
+const conversationState = { scope: testScope }
 
-vi.mock('@/features/knowledge-base/api', () => apiMocks)
+vi.mock('@/features/knowledge-base/api', () => ({ knowledgeApi: () => apiMocks }))
 vi.mock('@/features/chat/conversations-provider', () => ({
   useConversations: () => conversationState,
 }))
@@ -50,7 +51,7 @@ async function renderRoute(collapsed = false, onToggleSidebar = vi.fn()) {
 
 beforeEach(() => {
   vi.useRealTimers()
-  conversationState.resourceId = 'resource-1'
+  conversationState.scope = testScope
   for (const mock of Object.values(apiMocks)) mock.mockReset()
   apiMocks.listKnowledgeDocuments.mockResolvedValue([document])
   apiMocks.setKnowledgeDocumentFavorite.mockResolvedValue({
@@ -65,10 +66,10 @@ afterEach(() => {
 })
 
 describe('KnowledgeRoute', () => {
-  it('loads all documents for the provider resourceId', async () => {
+  it('loads all documents for the current workspace', async () => {
     await renderRoute()
 
-    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledWith('resource-1', {
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledWith({
       tab: 'recent',
       query: '',
       sort: 'recent',
@@ -91,7 +92,6 @@ describe('KnowledgeRoute', () => {
 
     await user.click(screen.getByRole('tab', { name: '收藏' }))
     expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith(
-      'resource-1',
       {
         tab: 'favorites',
         query: '',
@@ -103,7 +103,6 @@ describe('KnowledgeRoute', () => {
       'created',
     )
     expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith(
-      'resource-1',
       {
         tab: 'favorites',
         query: '',
@@ -128,7 +127,7 @@ describe('KnowledgeRoute', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1)
     })
-    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledWith('resource-1', {
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledWith({
       tab: 'recent',
       query: '合同',
       sort: 'recent',
@@ -148,7 +147,6 @@ describe('KnowledgeRoute', () => {
       await screen.findByRole('button', { name: '取消收藏 项目说明' }),
     ).toBeInTheDocument()
     expect(apiMocks.setKnowledgeDocumentFavorite).toHaveBeenCalledWith(
-      'resource-1',
       'doc-1',
       true,
     )
@@ -172,7 +170,6 @@ describe('KnowledgeRoute', () => {
       expect(screen.queryByText('项目说明')).not.toBeInTheDocument(),
     )
     expect(apiMocks.deleteKnowledgeDocument).toHaveBeenCalledWith(
-      'resource-1',
       'doc-1',
     )
   })
@@ -320,7 +317,7 @@ describe('KnowledgeRoute', () => {
     await screen.findByText('项目说明')
 
     await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
-    conversationState.resourceId = 'resource-2'
+    conversationState.scope = { ...testScope, userId: 'other', epoch: 2 }
     apiMocks.listKnowledgeDocuments.mockResolvedValueOnce([otherDocument])
     // Rerender with the provider's next resource, as navigation would.
     view.rerenderUi(

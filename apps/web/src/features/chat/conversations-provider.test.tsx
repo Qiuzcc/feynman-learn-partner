@@ -1,3 +1,4 @@
+import { testScope } from '@/test/scope'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
 import { act, screen, waitFor } from '@testing-library/react'
@@ -281,7 +282,7 @@ function Probe() {
 async function renderProvider(initialEntry = '/', settleTimeoutMs?: number) {
   return renderWithProbeRouter(
     <>
-      <ConversationsProvider settleTimeoutMs={settleTimeoutMs}>
+      <ConversationsProvider scope={testScope} settleTimeoutMs={settleTimeoutMs}>
         <Probe />
       </ConversationsProvider>
       <LocationProbe />
@@ -305,7 +306,7 @@ beforeEach(() => {
   apiMocks.listConversations.mockResolvedValue([])
   apiMocks.createConversation.mockResolvedValue(conversationB)
   apiMocks.getConversationMessages.mockImplementation(
-    async (_resourceId: string, threadId: string) => {
+    async (_scope: unknown, threadId: string) => {
       order.push(`load:${threadId}`)
       return { messages: [], hasMore: false, nextCursor: null }
     },
@@ -332,7 +333,7 @@ describe('ConversationsProvider', () => {
     )
     expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledTimes(1)
     expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledWith(
-      expect.any(String),
+      testScope,
       { signal: expect.any(AbortSignal) },
     )
   })
@@ -362,7 +363,7 @@ describe('ConversationsProvider', () => {
   })
 
   it('resolves the stored thread, loads its history and navigates', async () => {
-    window.localStorage.setItem('mastra-demo.selected-thread-id', 'thread-a')
+    window.localStorage.setItem(JSON.stringify([location.origin, 'test', 'thread']), 'thread-a')
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
     await renderProvider()
@@ -371,7 +372,7 @@ describe('ConversationsProvider', () => {
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
     expect(apiMocks.getConversationMessages).toHaveBeenCalledWith(
-      expect.any(String),
+      testScope,
       'thread-a',
       { limit: 50 },
     )
@@ -400,12 +401,12 @@ describe('ConversationsProvider', () => {
     )
     expect(screen.getByTestId('titles')).toHaveTextContent('Conversation A（分支）')
     expect(apiMocks.forkConversation).toHaveBeenCalledWith(
-      expect.any(String),
+      testScope,
       'thread-a',
       'message-a',
     )
     expect(apiMocks.getConversationMessages).not.toHaveBeenCalledWith(
-      expect.any(String),
+      testScope,
       'thread-c',
       expect.anything(),
     )
@@ -427,7 +428,7 @@ describe('ConversationsProvider', () => {
   })
 
   it('falls back to the first conversation when the stored id is gone', async () => {
-    window.localStorage.setItem('mastra-demo.selected-thread-id', 'thread-zzz')
+    window.localStorage.setItem(JSON.stringify([location.origin, 'test', 'thread']), 'thread-zzz')
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
     await renderProvider()
@@ -467,7 +468,7 @@ describe('ConversationsProvider', () => {
     await user.click(screen.getByRole('button', { name: 'choose-draft-model' }))
     await user.click(screen.getByRole('button', { name: 'ensure-draft' }))
     await waitForLoaded('thread-b')
-    expect(apiMocks.createConversation).toHaveBeenCalledWith(expect.any(String), { modelEntryId: 'model-b', contextUsageLimit: null })
+    expect(apiMocks.createConversation).toHaveBeenCalledWith(testScope, { modelEntryId: 'model-b', contextUsageLimit: null })
   })
 
   it('replaces the conversation after a model config update', async () => {
@@ -478,7 +479,7 @@ describe('ConversationsProvider', () => {
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'update-model' }))
     await waitFor(() => expect(screen.getByTestId('model-config')).toHaveTextContent('model-b'))
-    expect(apiMocks.updateConversationModelConfig).toHaveBeenCalledWith(expect.any(String), 'thread-a', { modelEntryId: 'model-b', contextUsageLimit: 400_000 })
+    expect(apiMocks.updateConversationModelConfig).toHaveBeenCalledWith(testScope, 'thread-a', { modelEntryId: 'model-b', contextUsageLimit: 400_000 })
   })
 
   it('keeps the newest model config when responses complete out of order', async () => {
@@ -495,7 +496,7 @@ describe('ConversationsProvider', () => {
     expect(apiMocks.updateConversationModelConfig).toHaveBeenCalledTimes(1)
     await act(async () => resolveFirst({ ...conversationA, modelConfig: { modelEntryId: 'model-b', reasoningLevel: null, contextUsageLimit: 400_000 } }))
     await waitFor(() => expect(screen.getByTestId('model-config').textContent).toContain('model-c'))
-    expect(apiMocks.updateConversationModelConfig).toHaveBeenNthCalledWith(2, expect.any(String), 'thread-a', { modelEntryId: 'model-c', contextUsageLimit: 1_024_000 })
+    expect(apiMocks.updateConversationModelConfig).toHaveBeenNthCalledWith(2, testScope, 'thread-a', { modelEntryId: 'model-c', contextUsageLimit: 1_024_000 })
     expect(screen.getByTestId('model-config').textContent).toContain('model-c')
   })
 
@@ -688,7 +689,7 @@ describe('ConversationsProvider', () => {
     await waitForLoaded(DRAFT_THREAD_ID)
 
     expect(apiMocks.deleteConversation).toHaveBeenCalledWith(
-      expect.any(String),
+      testScope,
       'thread-a',
     )
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
@@ -856,13 +857,13 @@ describe('ConversationsProvider', () => {
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
   })
 
-  it('replaces an unknown thread id with the loaded one', async () => {
+  it('replaces an unknown thread id with a draft', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
     await renderProvider('/chat/thread-zzz')
 
-    await waitForLoaded('thread-a')
-    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
+    await waitForLoaded('new')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/new')
     expect(screen.getByTestId('error')).toBeEmptyDOMElement()
   })
 
@@ -887,7 +888,7 @@ describe('ConversationsProvider', () => {
 
     view.rerenderUi(
       <>
-        <ConversationsProvider>
+        <ConversationsProvider scope={testScope}>
           <Probe />
         </ConversationsProvider>
         <LocationProbe />

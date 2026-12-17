@@ -1,0 +1,278 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { renderWithRouter } from '@/test/router'
+
+const { send, setText, privateRequests } = vi.hoisted(() => ({
+  send: vi.fn(),
+  setText: vi.fn(),
+  privateRequests: [] as string[],
+}))
+vi.mock('@/features/chat/api', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/chat/api')>()),
+  listConversations: async () => {
+    privateRequests.push('list')
+    return []
+  },
+  getWelcomeSuggestions: async () => {
+    privateRequests.push('suggestions')
+    return []
+  },
+  createConversation: send,
+}))
+vi.mock('@/features/chat/chat-runtime-host', async () => {
+  const { useEffect } = await import('react')
+  const { useConversations } =
+    await import('@/features/chat/conversations-provider')
+  return {
+    ChatRuntimeHost() {
+      const { records, attachRuntime } = useConversations()
+      useEffect(() => {
+        for (const record of records)
+          if (!record.runtime) {
+            attachRuntime(record.runtimeKey, {
+              thread: {
+                getState: () => ({ isRunning: false }),
+                subscribe: () => () => {},
+                composer: { setText, send },
+              },
+            } as unknown as import('@assistant-ui/react').AssistantRuntime)
+          }
+      }, [records, attachRuntime])
+      return null
+    },
+  }
+})
+
+let signedIn = false
+let offline = false
+const posts: string[] = []
+beforeEach(() => {
+  localStorage.clear()
+  vi.clearAllMocks()
+  signedIn = offline = false
+  privateRequests.length = posts.length = 0
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const path = new URL(url, location.origin).pathname
+    if (offline) return new Response(null, { status: 503 })
+    if (path === '/auth/get-session')
+      return Response.json(
+        signedIn
+          ? { user: { id: 'a', name: 'Alice', email: 'a@example.org' } }
+          : null,
+      )
+    if (path === '/identity') return Response.json({ userId: 'a' })
+    if (path.endsWith('/settings')) {
+      privateRequests.push(path)
+      return Response.json({
+        models: [
+          {
+            id: '1',
+            modelId: 'local',
+            providerId: 'custom',
+            contextWindow: 4096,
+            reasoningLevels: [],
+          },
+        ],
+        connections: [],
+        providerPresets: [],
+        conversationDefaults: {},
+      })
+    }
+    if (init.method === 'POST' && path.startsWith('/auth/')) {
+      posts.push(path)
+      signedIn = path === '/auth/sign-in/email'
+    } else privateRequests.push(path)
+    return Response.json([])
+  })
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+it('masks the model editor during revalidation and outage without losing same-user edits', async () => {
+  signedIn = true
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const user = userEvent.setup()
+  await renderWithRouter({
+    liveSession: true,
+    initialEntries: ['/settings/models'],
+  })
+  await user.click(await screen.findByRole('button', { name: /编辑 local/ }))
+  const dialog = await screen.findByRole('dialog')
+  const input = within(dialog).getByLabelText('模型名称')
+  fireEvent.change(input, { target: { value: 'unsaved' } })
+  expect(input).toBeVisible()
+  const original = fetch
+  let finish!: (response: Response) => void
+  vi.stubGlobal(
+    'fetch',
+    () =>
+      new Promise<Response>(resolve => {
+        finish = resolve
+      }),
+  )
+  act(() => {
+    window.dispatchEvent(new Event('pageshow'))
+  })
+  expect(input).not.toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await act(async () => {
+    finish(new Response(null, { status: 503 }))
+  })
+  expect(input).not.toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  vi.stubGlobal('fetch', original)
+  await user.click(await screen.findByRole('button', { name: /重试/ }))
+  expect(confirm).not.toHaveBeenCalled()
+  expect(
+    within(await screen.findByRole('dialog')).getByLabelText('模型名称'),
+  ).toHaveValue('unsaved')
+  expect(privateRequests.filter(p => p === 'list')).toHaveLength(1)
+})
+
+it('keeps guest typing local, restores focus on escape and transfers text once without sending', async () => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  expect(privateRequests).toHaveLength(0)
+  const input = screen.getByRole('textbox')
+  input.focus()
+  await user.keyboard('draft')
+  expect(input).toHaveValue('draft')
+  fireEvent.keyDown(input, { key: 'Enter' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(input).toHaveFocus())
+  expect(input).toHaveValue('draft')
+  await user.click(screen.getByRole('button', { name: '发送' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.type(dialog.getByLabelText('邮箱'), 'a@example.org')
+  await user.type(dialog.getByLabelText('密码'), 'password1{Enter}')
+  await waitFor(() => expect(setText).toHaveBeenCalledWith('draft'))
+  expect(posts).toEqual(['/auth/sign-in/email'])
+  offline = true
+  act(() => {
+    window.dispatchEvent(new Event('pageshow'))
+  })
+  await screen.findByRole('button', { name: /重试/ })
+  expect(screen.queryByRole('button', { name: 'Alice' })).toBeNull()
+  offline = false
+  await user.click(screen.getByRole('button', { name: /重试/ }))
+  await screen.findByRole('button', { name: 'Alice' })
+  expect(privateRequests.filter(p => p === 'list')).toHaveLength(1)
+  expect(setText).toHaveBeenCalledTimes(1)
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('waits for session verification before prompting for model and search access', async () => {
+  let finish!: (response: Response) => void
+  vi.stubGlobal(
+    'fetch',
+    () =>
+      new Promise<Response>(resolve => {
+        finish = resolve
+      }),
+  )
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  await user.click(screen.getByRole('button', { name: /选择模型/ }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await act(async () => {
+    finish(Response.json(null))
+  })
+  await screen.findByRole('dialog')
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: /联网搜索/ }))
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  expect(privateRequests).toHaveLength(0)
+})
+
+it('checks confirmation and returns to login with email only when signup creates no session', async () => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByRole('button', { name: /注册/ }))
+  await user.type(dialog.getByLabelText('昵称'), 'Alice')
+  await user.type(dialog.getByLabelText('邮箱'), 'a@example.org')
+  await user.type(dialog.getByLabelText('密码'), 'password1')
+  await user.type(dialog.getByLabelText('确认密码'), 'password{Enter}')
+  expect(posts).toEqual([])
+  await user.type(dialog.getByLabelText('确认密码'), '1{Enter}')
+  await waitFor(() => expect(screen.queryByLabelText('确认密码')).toBeNull())
+  expect(posts).toEqual(['/auth/sign-up/email'])
+  expect(screen.getByLabelText('邮箱')).toHaveValue('a@example.org')
+  expect(screen.getByLabelText('密码')).toHaveValue('')
+  expect(privateRequests).toHaveLength(0)
+})
+
+it('replaces cancelled deep links, keeps appearance public and intercepts private tabs', async () => {
+  const user = userEvent.setup()
+  const { router } = await renderWithRouter({
+    initialEntries: ['/knowledge/private'],
+    liveSession: true,
+  })
+  await screen.findByRole('dialog')
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  expect(router.history.length).toBe(1)
+  await user.click(screen.getByRole('button', { name: '设置' }))
+  await user.click(await screen.findByRole('radio', { name: '大' }))
+  expect(document.documentElement.dataset.fontSize).toBe('large')
+  await user.click(screen.getByRole('tab', { name: /模型/ }))
+  await screen.findByRole('dialog')
+  await user.keyboard('{Escape}')
+  expect(router.state.location.pathname).toBe('/settings/appearance')
+  expect(privateRequests).toHaveLength(0)
+})
+
+it.each(['/settings/account', '/chat/missing'])(
+  'does not request generated suggestions after signing in from %s',
+  async path => {
+    const user = userEvent.setup()
+    await renderWithRouter({ initialEntries: [path], liveSession: true })
+    const dialog = within(await screen.findByRole('dialog'))
+    await user.type(dialog.getByLabelText('邮箱'), 'a@example.org')
+    await user.type(dialog.getByLabelText('密码'), 'password1{Enter}')
+    await waitFor(() => expect(privateRequests).toContain('list'))
+    expect(privateRequests).not.toContain('suggestions')
+    expect(send).not.toHaveBeenCalled()
+  },
+)
+
+it('keeps one sign-in in flight across Escape and only allows closing after failure', async () => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  const dialog = await screen.findByRole('dialog')
+  const reply = Promise.withResolvers<Response>()
+  const original = fetch
+  const submit = vi.fn(() => reply.promise)
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+    url.endsWith('/auth/sign-in/email') ? submit() : original(url, init),
+  )
+  await user.type(within(dialog).getByLabelText('邮箱'), 'a@example.org')
+  await user.type(within(dialog).getByLabelText('密码'), 'password1{Enter}')
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBe(dialog)
+  fireEvent.submit(dialog.querySelector('form')!)
+  expect(submit).toHaveBeenCalledTimes(1)
+  await act(async () => reply.resolve(new Response(null, { status: 401 })))
+  await within(dialog).findByRole('alert')
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('prompts once to sign in again when a verified workspace loses its session', async () => {
+  signedIn = true
+  await renderWithRouter({ liveSession: true })
+  await screen.findByRole('button', { name: 'Alice' })
+  signedIn = false
+  act(() => { window.dispatchEvent(new Event('pageshow')) })
+  await screen.findByRole('button', { name: '登录' })
+  expect(screen.queryByText(/登录已失效，请重新登录/)).toBeVisible()
+  act(() => { window.dispatchEvent(new Event('pageshow')) })
+  await screen.findByRole('button', { name: '登录' })
+  expect(screen.queryByText(/登录已失效，请重新登录/)).toBeNull()
+})

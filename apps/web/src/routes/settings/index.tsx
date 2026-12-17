@@ -1,12 +1,15 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
-
+import { createFileRoute, Navigate } from '@tanstack/react-router'
+import { useSession } from '@/features/auth/session-provider'
 import { getCachedSettingsRoute } from '@/features/settings/settings-route-storage'
 
 export const Route = createFileRoute('/settings/')({
-  beforeLoad: () => {
-    throw redirect({
-      to: getCachedSettingsRoute() ?? '/settings/models',
-      replace: true,
-    })
+  component: function SettingsIndex() {
+    const { state } = useSession()
+    if (state.kind === 'checking') return null
+    const to =
+      state.kind === 'ready'
+        ? (getCachedSettingsRoute(state.scope) ?? '/settings/models')
+        : '/settings/appearance'
+    return <Navigate to={to} replace />
   },
 })

@@ -60,7 +60,7 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
   const clientB = await registerClient(secondUrl, `${suffix}-b`)
   const request = async (client: typeof clientA, baseURL: string, method: string, path: string, body?: unknown, signal?: AbortSignal) => fetch(`${baseURL}${path}`, {
     method,
-    headers: { cookie: client.cookie, origin: baseURL, 'content-type': 'application/json' },
+    headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId, origin: baseURL, 'content-type': 'application/json' },
     body: body === undefined ? null : JSON.stringify(body),
     ...(signal ? { signal } : {}),
   })
@@ -69,7 +69,7 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
     const current = await getSettings(client, baseURL)
     const response = await fetch(`${baseURL}${path}`, {
       method,
-      headers: { cookie: client.cookie, origin: baseURL, 'content-type': 'application/json', 'if-match': `"${current.version}"` },
+      headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId, origin: baseURL, 'content-type': 'application/json', 'if-match': `"${current.version}"` },
       body: JSON.stringify(body),
     })
     await assertStatus(response, 200)

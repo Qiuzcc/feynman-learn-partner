@@ -6,6 +6,8 @@ import type { ModelEntry } from '@feynman-learn-partner/contracts'
 import { invalidateModelOptions } from '@/features/settings/use-model-options'
 import { ModelSelector } from './model-selector.aui'
 
+import { testScope } from '@/test/scope'
+
 const navigate = vi.hoisted(() => vi.fn())
 const invalidate = vi.hoisted(() => vi.fn())
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
@@ -28,6 +30,7 @@ const config = { modelEntryId: 'gpt', reasoningLevel: 'standard' as const, conte
 
 function props(overrides: Partial<Parameters<typeof ModelSelector>[0]> = {}) {
   return {
+    scope: testScope,
     modelConfig: config,
     models: [gpt, claude, custom],
     status: 'ready' as const,
@@ -145,7 +148,7 @@ describe('ModelSelector', () => {
     await user.click(screen.getByRole('button'))
     expect(screen.queryByRole('button', { name: '前往模型管理' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '重试' }))
-    expect(invalidateModelOptions).toHaveBeenCalled()
+    expect(invalidateModelOptions).toHaveBeenCalledWith(testScope)
   })
 
   it('shows a loading state without model rows', async () => {
