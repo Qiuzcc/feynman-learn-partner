@@ -2,9 +2,9 @@
 
 **Living · 2026-12-17** · [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md) · [本地调试](../../operations/local-development.md) · [观测验证](../../operations/observability.md)
 
-**当前**　Phase 7 已合入 `main`。Phase 7.1 在 `feat/phase-7-1-follow-up` 完成本地验收，尚未合入或部署。
+**当前**　Phase 7.1 已合入 `main`。Phase 8 选定内置 Caddy，分支 `feat/phase-8-self-hosting`，基线 `b2eb199`。
 
-**下一步**　规划 Phase 8 自托管。项目尚未上线，升级后从空 PostgreSQL 库初始化，重新注册并配置模型和搜索。
+**下一步**　按[自托管设计](../specs/2026-12-17-phase-8-self-hosting-design.md)和[执行计划](../plans/2026-12-17-phase-8-self-hosting.md)逐项实施，当前尚未部署。
 
 ## 剩余路线与放行条件
 
@@ -14,7 +14,7 @@
 
 ## 本地回归
 
-- **Phase 7.1**　类型检查、构建、单测 788/788、Mastra PG 19/19、后端 24/24 通过。Chromium 与 Electron 双服务 V1–V6 通过（`run-GCyLu5`），已验证存储受限提示、内容锁定与重试恢复。
+- **Phase 7.1**　合入前类型检查、构建、单测 788/788、Mastra PG 19/19、后端 24/24、Chromium 与 Electron 双服务 V1–V6（`run-GCyLu5`）通过。合入树与 `90bb3bc` 一致。
 - **R01 通过**　PostgreSQL 17.12 实载超过 10 GiB，受保护时告警，释放关联后 150 ms 清至 6.67 GiB。活动链完整，无超时或业务读写错误。集中灌数时 p99 从 2.21 升至 86.18 ms，清理期间为 1.32 ms（仅 22 对读写）。临时容器和匿名卷已清除。
 - **R02 本地通过**　三类信号已验证凭据遮盖。测试库仅观测角色和管理员可读，Studio 仅监听 `127.0.0.1:4199`。
 - **Phase 7**　合入前单测 786/786、双库重建保卷、身份 6/6、后端 24/24 和 V1–V6（`run-B1EynB`）通过。合入树与 `2ea32c2` 一致。[测试对照](phase-7-test-coverage.md)
@@ -33,6 +33,7 @@
 | 4–5 多用户后端 | [#7](https://github.com/Qiuzcc/feynman-learn-partner/pull/7) / `99af292` | 用户隔离、凭据加密、文档幂等、并发互斥和 Workflow 恢复 |
 | 6 双端接入 | [#8](https://github.com/Qiuzcc/feynman-learn-partner/pull/8) / `93e4725` | 换户与换服务隔离、离线重连、非空会话恢复，R05 关闭 |
 | 7 后端切换 | [#9](https://github.com/Qiuzcc/feynman-learn-partner/pull/9) / `51e2bb3` | 统一独立 PostgreSQL 后端，移除 LibSQL 和全局设置 |
+| 7.1 遗留项收尾 | [#10](https://github.com/Qiuzcc/feynman-learn-partner/pull/10) / `b2eb199` | 10 GiB 实载、观测脱敏、客户端存储受限提示与重试恢复通过本地验证 |
 
 ## 生效决策
 

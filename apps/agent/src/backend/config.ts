@@ -9,12 +9,20 @@ export function readBackendConfig(env: NodeJS.ProcessEnv) {
     return value
   }
 
-  const base = URL.parse(required('BACKEND_BASE_URL'))
-  // The listener takes URL.port. URL normalizes default ports to an empty string.
+  const explicit =
+    env.BACKEND_LISTEN_HOST !== undefined ||
+    env.BACKEND_LISTEN_PORT !== undefined
+  const raw = required('BACKEND_BASE_URL')
+  const base = URL.parse(raw)
   if (
     !base ||
     !['http:', 'https:'].includes(base.protocol) ||
-    !Number(base.port) ||
+    !/^https?:\/\/[^/?#@\\\s]+\/?$/i.test(raw) ||
+    base.port === '0' ||
+    (!explicit && !Number(base.port)) ||
+    (explicit &&
+      base.protocol === 'http:' &&
+      !['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname)) ||
     base.username ||
     base.password ||
     base.pathname !== '/' ||
@@ -22,6 +30,16 @@ export function readBackendConfig(env: NodeJS.ProcessEnv) {
     base.hash
   ) {
     throw new ConfigError('BACKEND_BASE_URL')
+  }
+  const host = explicit ? required('BACKEND_LISTEN_HOST') : '127.0.0.1'
+  if (host !== '127.0.0.1' && host !== '0.0.0.0')
+    throw new ConfigError('BACKEND_LISTEN_HOST')
+  const port = explicit ? required('BACKEND_LISTEN_PORT') : base.port
+  if (!/^[1-9][0-9]{0,4}$/.test(port) || Number(port) > 65535)
+    throw new ConfigError('BACKEND_LISTEN_PORT')
+  const listen: { host: '127.0.0.1' | '0.0.0.0'; port: number } = {
+    host,
+    port: Number(port),
   }
   const origins = required('BACKEND_ORIGINS')
     .split(',')
@@ -51,6 +69,7 @@ export function readBackendConfig(env: NodeJS.ProcessEnv) {
     throw new ConfigError('BACKEND_ENCRYPTION_KEY')
   }
   return {
+    listen,
     baseURL: base.origin,
     origins,
     secret: required('BACKEND_SECRET'),

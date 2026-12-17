@@ -32,6 +32,7 @@ function externalFetch(baseUrl: string): typeof fetch {
 export async function main(env: NodeJS.ProcessEnv): Promise<void> {
   const config = readBackendConfig(env)
   const pools = createDatabasePools(env)
+  pools.appPool.on('error', () => console.error('Business database connection lost'))
   let backend: Awaited<ReturnType<typeof startBackend>> | undefined
   try {
     const runtimeFetch = env.BACKEND_DEEPSEEK_BASE_URL?.trim() ? externalFetch(env.BACKEND_DEEPSEEK_BASE_URL.trim()) : undefined
@@ -70,7 +71,7 @@ if (invoked) {
     if (error instanceof ConfigError) reason = 'invalid configuration: ' + error.message
     else if (error instanceof Error && /^(Missing|Invalid) (OBSERVABILITY_)?DATABASE_URL$/.test(error.message)) reason = error.message
     else if (error instanceof Error && error.message === 'DATABASE_URL and OBSERVABILITY_DATABASE_URL must use different databases') reason = error.message
-    else if (error instanceof Error && 'code' in error && ['EADDRINUSE', 'EACCES', 'EADDRNOTAVAIL'].includes(String(error.code))) reason = 'listener: BACKEND_BASE_URL'
+    else if (error instanceof Error && 'code' in error && ['EADDRINUSE', 'EACCES', 'EADDRNOTAVAIL'].includes(String(error.code))) reason = process.env.BACKEND_LISTEN_HOST ? 'listener: BACKEND_LISTEN_HOST/BACKEND_LISTEN_PORT' : 'listener: BACKEND_BASE_URL'
     console.error('Backend startup failed:', reason)
     process.exitCode = 1
   })
