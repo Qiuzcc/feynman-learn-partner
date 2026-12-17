@@ -3,7 +3,8 @@ import type { Scope } from '@/lib/workspace'
 import { postSignOut, readAccount, readSession, type Account } from './api'
 
 export type SessionState =
-  | { kind: 'checking' | 'guest' | 'unavailable' }
+  | { kind: 'checking' | 'unavailable' }
+  | { kind: 'guest'; expired?: boolean }
   | { kind: 'signingOut'; retry: boolean }
   | { kind: 'ready'; account: Account; scope: Scope }
 
@@ -47,6 +48,8 @@ export class Session {
     }
     const visible = () => { if (!document.hidden) void this.verify() }
     const storage = (event: StorageEvent) => {
+      // A suspended tab may receive the logout after A has already signed back in.
+      if (event.key === pendingKey && event.newValue === this.workspace?.scope.userId) this.release()
       if (event.key === pendingKey || event.key === null) void this.verify()
     }
     window.addEventListener('storage', storage)
@@ -74,8 +77,12 @@ export class Session {
     && scope.origin === MASTRA_URL && scope.userId === this.state.account.id
 
   private accept(account: Account | null) {
-    if (this.workspace?.scope.userId !== account?.id) this.release()
-    if (!account) return this.publish({ kind: 'guest' })
+    if (!account) {
+      const expired = Boolean(this.workspace)
+      this.release()
+      return this.publish({ kind: 'guest', expired })
+    }
+    if (this.workspace?.scope.userId !== account.id) this.release()
     if (!this.workspace) {
       const controller = new AbortController()
       const scope: Scope = {

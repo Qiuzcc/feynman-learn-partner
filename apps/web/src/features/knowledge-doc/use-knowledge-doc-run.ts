@@ -142,7 +142,7 @@ export function useKnowledgeDocRun({
     try {
       const created = await api.startKnowledgeDocRun(threadId)
       await refreshRun(created.runId)
-      return created.runId
+      return isCurrent() ? created.runId : null
     } catch (cause) {
       fail(cause)
       return null

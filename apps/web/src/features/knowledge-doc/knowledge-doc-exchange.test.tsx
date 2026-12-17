@@ -370,3 +370,18 @@ describe('KnowledgeDocExchangeSlot', () => {
     ).not.toBeInTheDocument()
   })
 })
+
+it('passes the live message anchor when retrying a failed run', () => {
+  const context = {
+    ...makeContext([makeRun({ status: 'failed', stage: null, error: 'timeout' })]),
+    clientAnchorMessageId: 'live',
+    clientAnchorRunId: 'run-1',
+  }
+  render(
+    <KnowledgeDocContext.Provider value={context}>
+      <KnowledgeDocExchangeSlot messageId="live" />
+    </KnowledgeDocContext.Provider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(context.start).toHaveBeenCalledWith('live')
+})

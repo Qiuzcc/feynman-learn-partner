@@ -226,3 +226,53 @@ it('replaces cancelled deep links, keeps appearance public and intercepts privat
   expect(router.state.location.pathname).toBe('/settings/appearance')
   expect(privateRequests).toHaveLength(0)
 })
+
+it.each(['/settings/account', '/chat/missing'])(
+  'does not request generated suggestions after signing in from %s',
+  async path => {
+    const user = userEvent.setup()
+    await renderWithRouter({ initialEntries: [path], liveSession: true })
+    const dialog = within(await screen.findByRole('dialog'))
+    await user.type(dialog.getByLabelText('邮箱'), 'a@example.org')
+    await user.type(dialog.getByLabelText('密码'), 'password1{Enter}')
+    await waitFor(() => expect(privateRequests).toContain('list'))
+    expect(privateRequests).not.toContain('suggestions')
+    expect(send).not.toHaveBeenCalled()
+  },
+)
+
+it('keeps one sign-in in flight across Escape and only allows closing after failure', async () => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  const dialog = await screen.findByRole('dialog')
+  const reply = Promise.withResolvers<Response>()
+  const original = fetch
+  const submit = vi.fn(() => reply.promise)
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+    url.endsWith('/auth/sign-in/email') ? submit() : original(url, init),
+  )
+  await user.type(within(dialog).getByLabelText('邮箱'), 'a@example.org')
+  await user.type(within(dialog).getByLabelText('密码'), 'password1{Enter}')
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBe(dialog)
+  fireEvent.submit(dialog.querySelector('form')!)
+  expect(submit).toHaveBeenCalledTimes(1)
+  await act(async () => reply.resolve(new Response(null, { status: 401 })))
+  await within(dialog).findByRole('alert')
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('prompts once to sign in again when a verified workspace loses its session', async () => {
+  signedIn = true
+  await renderWithRouter({ liveSession: true })
+  await screen.findByRole('button', { name: 'Alice' })
+  signedIn = false
+  act(() => { window.dispatchEvent(new Event('pageshow')) })
+  await screen.findByRole('button', { name: '登录' })
+  expect(screen.queryByText(/登录已失效，请重新登录/)).toBeVisible()
+  act(() => { window.dispatchEvent(new Event('pageshow')) })
+  await screen.findByRole('button', { name: '登录' })
+  expect(screen.queryByText(/登录已失效，请重新登录/)).toBeNull()
+})

@@ -569,6 +569,13 @@ async function documentFlow(client, user, id) {
   const [run] = await runs()
   const history = await api(page, base, '/conversations/' + id + '/messages?limit=50', { expectedUser: user })
   assert.ok(run.hasAnchor && history.body.messages.some(m => m.id === run.anchorMessageId))
+  // 在刷新历史、客户端消息 ID 被持久化 ID 替换前重开同一任务。
+  await page.getByLabel('消息输入框').fill('/')
+  const refresh = page.waitForResponse(r => r.url().includes('/knowledge-docs/runs?threadId=' + id))
+  await page.getByRole('option', { name: /^生成知识文档/ }).click()
+  await (await refresh).finished()
+  await confirm.click({ trial: true })
+  assert.deepEqual((await runs()).map(item => item.runId), [run.runId])
   await page.reload()
   await confirm.waitFor()
   assert.equal((await runs())[0].runId, run.runId)

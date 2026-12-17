@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -68,14 +69,15 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
   const { verify, state } = useSession()
   const [register, setRegister] = useState(false)
   const [pending, setPending] = useState(false)
-  const busy = useRef(false)
+  const submission = useRef<AbortController | null>(null)
+  useLayoutEffect(() => () => submission.current?.abort(), [])
   const [error, setError] = useState('')
   const [email, setEmail] = useState('')
   const title = register ? '注册' : '登录'
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy.current || state.kind !== 'guest') return
+    if (submission.current || state.kind !== 'guest') return
     const form = event.currentTarget
     const data = new FormData(form)
     const password = String(data.get('password'))
@@ -83,13 +85,15 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
       return setError('两次输入的密码不一致')
     if (register && (password.length < 8 || password.length > 128))
       return setError('密码需为 8 至 128 个字符')
-    busy.current = true
+    submission.current = new AbortController()
+    const signal = AbortSignal.any([submission.current.signal, AbortSignal.timeout(15_000)])
     setPending(true)
     setError('')
     try {
       if (register)
-        await signUp(String(data.get('name')).trim(), email.trim(), password)
-      else await signIn(email.trim(), password)
+        await signUp(String(data.get('name')).trim(), email.trim(), password, signal)
+      else await signIn(email.trim(), password, signal)
+      signal.throwIfAborted()
       form.reset()
       setRegister(false)
       await verify()
@@ -102,7 +106,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
       )
     } finally {
       setPending(false)
-      busy.current = false
+      submission.current = null
     }
   }
 
@@ -112,10 +116,10 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
     <Dialog
       open
       onOpenChange={open => {
-        if (!open) cancel()
+        if (!open && !submission.current) cancel()
       }}
     >
-      <DialogContent className="p-6 pt-9">
+      <DialogContent className="p-6 pt-9" showCloseButton={!pending}>
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <form onSubmit={submit}>
           <fieldset

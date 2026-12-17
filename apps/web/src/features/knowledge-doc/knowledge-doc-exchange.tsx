@@ -535,7 +535,7 @@ export function KnowledgeDocExchangeSlot({
               editorDraft={knowledgeDoc.editorDraft}
               onOpenPanel={knowledgeDoc.openPanel}
               onConfirm={knowledgeDoc.confirm}
-              onRetry={async () => { await knowledgeDoc.start() }}
+              onRetry={async () => { await knowledgeDoc.start(messageId ?? undefined) }}
             />
           </div>
         )

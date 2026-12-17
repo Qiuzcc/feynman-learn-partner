@@ -69,6 +69,7 @@ function RootComponent() {
     return text
   }, [])
   const [intent, setIntent] = useState<AuthIntent | null>(null)
+  const wasGuest = useRef(false)
   const trigger = useRef<HTMLElement | null>(null)
   const openAuth = (next: AuthIntent) => {
     if (intent || state.kind === 'signingOut') return
@@ -111,6 +112,8 @@ function RootComponent() {
           : pathname
   const redirect = (ready || reset) && target !== pathname
   useLayoutEffect(() => {
+    // Direct links can prompt for sign-in without an explicit navigation intent.
+    if (state.kind === 'guest') wasGuest.current = true
     if (redirect) return
     if (reset) {
       transfer.current = null
@@ -123,18 +126,18 @@ function RootComponent() {
       setMounted(
         mounted ?? {
           scope: state.scope,
-          skipSuggestions: Boolean(intent || draft.trim()),
+          skipSuggestions: wasGuest.current || Boolean(intent || draft.trim()),
         },
       )
+      wasGuest.current = false
       setDraft('')
       setIntent(null)
     }
-  }, [ready, state, reset, redirect, mounted, draft, pathname])
+  }, [ready, state, reset, redirect, mounted, draft, pathname, intent])
 
   const masked = mounted !== null && (!ready || redirect) && !reset
   const showDialog =
-    (state.kind === 'guest' && (intent || deepLink)) ||
-    (state.kind === 'checking' && intent)
+    (state.kind === 'guest' || state.kind === 'checking') && (intent || deepLink)
   return (
     <AuthContext.Provider value={{ openAuth, draft, setDraft, takeGuestDraft }}>
       {state.kind === 'unavailable' && (

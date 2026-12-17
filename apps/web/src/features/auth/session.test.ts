@@ -163,6 +163,7 @@ it.each([401, 409])('coalesces workspace invalidations (%i) but ignores version 
   const send = workspaceFetch(scope, async () => Response.json({ error: 'identity_changed' }, { status }))
   await Promise.all([send('/a'), send('/b')])
   await vi.waitFor(() => expect(session.state.kind).toBe('guest'))
+  expect(session.state).toMatchObject({ expired: true })
   expect(http).toHaveBeenCalledTimes(3)
 })
 
@@ -180,5 +181,25 @@ it('keeps a local lock after storage failure and retries with the original expec
   expect(server.logout).not.toHaveBeenCalled()
   await session.signOut()
   expect(server.logout).toHaveBeenCalledWith('POST', 'A')
-  expect(session.state.kind).toBe('guest')
+  expect(session.state).toEqual({ kind: 'guest', expired: false })
+})
+
+it('retires the old A scope when a delayed logout event arrives after A/B/A', async () => {
+  const { server } = backend()
+  const session = new Session()
+  const stop = session.mount()
+  try {
+    await vi.waitFor(() => expect(session.state.kind).toBe('ready'))
+    const first = ready(session).scope
+    // Another tab has already cleared its lock and signed back in as A.
+    expect(localStorage.getItem(pendingKey)).toBeNull()
+    window.dispatchEvent(new StorageEvent('storage', { key: pendingKey, newValue: 'A' }))
+    expect(first.signal.aborted).toBe(true)
+    await vi.waitFor(() => expect(session.state.kind).toBe('ready'))
+    expect(ready(session).scope.epoch).toBeGreaterThan(first.epoch)
+    expect(ready(session).account.id).toBe('A')
+    expect(server.logout).not.toHaveBeenCalled()
+  } finally {
+    stop()
+  }
 })

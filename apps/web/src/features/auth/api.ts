@@ -22,12 +22,12 @@ export async function readAccount(signal: AbortSignal): Promise<Account | null> 
   return account
 }
 
-export async function signIn(email: string, password: string): Promise<void> {
-  await request('/auth/sign-in/email', { method: 'POST', body: JSON.stringify({ email, password }) })
+export async function signIn(email: string, password: string, signal: AbortSignal): Promise<void> {
+  await request('/auth/sign-in/email', { method: 'POST', signal, body: JSON.stringify({ email, password }) })
 }
 
-export async function signUp(name: string, email: string, password: string): Promise<void> {
-  await request('/auth/sign-up/email', { method: 'POST', body: JSON.stringify({ name, email, password }) })
+export async function signUp(name: string, email: string, password: string, signal: AbortSignal): Promise<void> {
+  await request('/auth/sign-up/email', { method: 'POST', signal, body: JSON.stringify({ name, email, password }) })
 }
 
 export async function updateName(scope: Scope, name: string): Promise<void> {

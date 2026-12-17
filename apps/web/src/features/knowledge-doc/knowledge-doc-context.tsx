@@ -23,7 +23,7 @@ export type KnowledgeDocContextValue = {
   stale: boolean
   editorDraft: { key: string; content: string } | null
   setEditorContent: (content: string) => void
-  start: () => Promise<string | null>
+  start: (messageId?: string) => Promise<string | null>
   reload: () => Promise<void>
   confirm: () => Promise<void>
   saveDraft: (content: string) => Promise<void>
@@ -55,7 +55,7 @@ export function KnowledgeDocProvider({
     loading,
     error,
     stale,
-    start,
+    start: createRun,
     reload: reloadRuns,
     resume,
     saveDraft,
@@ -127,9 +127,16 @@ export function KnowledgeDocProvider({
     onOpenPanel()
   }, [onOpenPanel])
 
+  const start = useCallback(async (messageId?: string) => {
+    const runId = await createRun()
+    if (runId && !scope.signal.aborted) {
+      setClientAnchor(messageId ? { messageId, runId } : null)
+    }
+    return runId
+  }, [createRun, scope])
+
   const startOrOpen = useCallback(async (clientAnchorMessageId?: string) => {
     if (!threadId) return
-    setClientAnchor(null)
     const latestRuns = await reloadRuns()
     if (scope.signal.aborted) return
     if (latestRuns === null) {
@@ -141,10 +148,7 @@ export function KnowledgeDocProvider({
     const active =
       latest !== undefined &&
       (latest.status === 'running' || latest.status === 'suspended')
-    if (!active) {
-      const runId = await start()
-      if (runId && clientAnchorMessageId) setClientAnchor({ messageId: clientAnchorMessageId, runId })
-    }
+    if (!active) await start(clientAnchorMessageId)
     if (!scope.signal.aborted) onOpenPanel()
   }, [reloadRuns, start, onOpenPanel, threadId, scope])
 

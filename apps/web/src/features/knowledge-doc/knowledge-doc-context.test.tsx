@@ -242,3 +242,18 @@ describe('KnowledgeDocProvider', () => {
     expect(screen.getByText('no-provider')).toBeInTheDocument()
   })
 })
+
+it.each([true, false])('keeps the live anchor on reopen (refresh fails: %s)', async fails => {
+  apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
+  apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+  apiMocks.getKnowledgeDocRun.mockResolvedValue(makeRun())
+  const harness = renderProvider()
+  await flush()
+  await act(() => harness.value.startOrOpen('live'))
+  if (fails) apiMocks.listKnowledgeDocRuns.mockRejectedValueOnce(new Error('offline'))
+  else apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+  await act(() => harness.value.startOrOpen('another'))
+  expect(harness.value.clientAnchorMessageId).toBe('live')
+  expect(harness.value.clientAnchorRunId).toBe('run-1')
+  expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledTimes(1)
+})
