@@ -6,6 +6,7 @@ import {
   useNavigate,
 } from '@tanstack/react-router'
 
+import { IS_DESKTOP } from '@/lib/config'
 import { WorkspaceMask } from '@/components/workspace/workspace-mask'
 import { AppShell } from '@/app/app-shell'
 import { Button } from '@/components/ui/button'
@@ -136,11 +137,16 @@ function RootComponent() {
   }, [ready, state, reset, redirect, mounted, draft, pathname, intent])
 
   const masked = mounted !== null && (!ready || redirect) && !reset
+  const offline = IS_DESKTOP && (
+    state.kind === 'unavailable' ||
+    (state.kind === 'checking' && state.reconnecting === true)
+  )
   const showDialog =
+    !offline &&
     (state.kind === 'guest' || state.kind === 'checking') && (intent || deepLink)
   return (
     <AuthContext.Provider value={{ openAuth, draft, setDraft, takeGuestDraft }}>
-      {state.kind === 'unavailable' && (
+      {!IS_DESKTOP && state.kind === 'unavailable' && (
         <div role="alert">
           服务不可用<Button onClick={() => void verify()}>重试</Button>
         </div>
@@ -171,7 +177,7 @@ function RootComponent() {
           </WorkspaceMask.Provider>
         </div>
       )}
-      {!ready && <AppShell guest protectedPath={deepLink} />}
+      {!ready && <AppShell guest protectedPath={deepLink} offline={offline} />}
       {redirect && <Navigate to={target} replace />}
       {!redirect && showDialog && <AuthDialog cancel={cancel} />}
     </AuthContext.Provider>

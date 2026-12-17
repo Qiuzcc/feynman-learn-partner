@@ -12,6 +12,7 @@ type AppSidebarProps = {
   primaryAction: ReactNode
   children: ReactNode
   guest?: boolean
+  offline?: boolean
   collapsed?: boolean
   name?: string
   openAuth?: (intent: AuthIntent) => void
@@ -21,6 +22,7 @@ export function AppSidebar({
   primaryAction,
   children,
   guest,
+  offline,
   name,
   openAuth,
   collapsed,
@@ -57,9 +59,10 @@ export function AppSidebar({
           {primaryAction}
           <button
             type="button"
+            disabled={offline}
             aria-current={pathname === '/knowledge' ? 'page' : undefined}
             className={cn(
-              'hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-body text-foreground hover:text-foreground',
+              'disabled:pointer-events-none disabled:opacity-50 hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-body text-foreground hover:text-foreground',
               pathname === '/knowledge' &&
                 'bg-primary-soft font-medium text-primary',
             )}
@@ -101,7 +104,8 @@ export function AppSidebar({
           type="button"
           variant="ghost"
           size={collapsed ? 'icon-lg' : 'default'}
-          className="mr-auto min-w-0 shrink"
+          className="mr-auto min-w-0 shrink disabled:opacity-50"
+          disabled={offline}
           aria-label={guest ? '登录' : name || '账户设置'}
           onClick={() =>
             guest ? openAuth?.('login') : navigate({ to: '/settings/account' })
@@ -126,7 +130,8 @@ export function AppSidebar({
           type="button"
           variant="ghost"
           size="icon-lg"
-          className="text-muted-foreground hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+          disabled={offline}
           aria-label="设置"
           title="设置"
           aria-current={pathname === '/settings' ? 'page' : undefined}

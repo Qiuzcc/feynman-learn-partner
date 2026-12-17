@@ -3,7 +3,8 @@ import type { Scope } from '@/lib/workspace'
 import { postSignOut, readAccount, readSession, type Account } from './api'
 
 export type SessionState =
-  | { kind: 'checking' | 'unavailable' }
+  | { kind: 'checking'; reconnecting?: boolean }
+  | { kind: 'unavailable' }
   | { kind: 'guest'; expired?: boolean }
   | { kind: 'signingOut'; retry: boolean }
   | { kind: 'ready'; account: Account; scope: Scope }
@@ -138,7 +139,9 @@ export class Session {
         if (this.unsaved === id) this.unsaved = null
         this.pending = null
       }
-      this.publish({ kind: 'checking' })
+      const reconnecting = this.state.kind === 'unavailable' ||
+        (this.state.kind === 'checking' && this.state.reconnecting)
+      this.publish(reconnecting ? { kind: 'checking', reconnecting } : { kind: 'checking' })
       const account = await readAccount(signal)
       signal.throwIfAborted()
       if (localStorage.getItem(pendingKey) || this.unsaved) return this.verify()

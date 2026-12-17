@@ -8,6 +8,7 @@ import {
   type LayoutChangedMeta,
   type PanelSize,
 } from 'react-resizable-panels'
+import { OfflinePage } from './offline-page'
 import { GuestHome } from '@/features/auth/guest-home'
 import { useAuth } from '@/features/auth/auth-dialog'
 import { useSession } from '@/features/auth/session-provider'
@@ -29,9 +30,11 @@ const PANEL_IDS = [SIDEBAR_PANEL_ID, CONTENT_PANEL_ID]
 /** 应用外壳：左侧固定边栏 + 右侧整块路由区域（文件路由经 Outlet 渲染）。 */
 export function AppShell({
   guest = false,
+  offline = false,
   protectedPath = false,
 }: {
   guest?: boolean
+  offline?: boolean
   protectedPath?: boolean
 }) {
   const chat = useContext(ConversationsContext)
@@ -81,11 +84,12 @@ export function AppShell({
     <AppSidebar
       collapsed={sidebarCollapsed}
       guest={guest}
+      offline={offline}
       name={state.kind === 'ready' ? state.account.name : ''}
       openAuth={openAuth}
       primaryAction={
         <NewConversationButton
-          pending={chat?.pending ?? false}
+          pending={offline || !!chat?.pending}
           onNew={chat?.create ?? newDraft}
         />
       }
@@ -135,7 +139,9 @@ export function AppShell({
             sidebarCollapsed={sidebarCollapsed}
             onToggleSidebar={handleToggleSidebar}
           >
-            {guest &&
+            {offline ? (
+              <OfflinePage />
+            ) : guest &&
             (protectedPath ||
               (route !== '/' &&
                 route !== '/settings/' &&
