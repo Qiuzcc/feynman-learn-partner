@@ -46,7 +46,7 @@ test('重启后恢复原用户，重复邮箱不新增用户，退出与过期�
   assert.equal(await a.current(), null)
   assert.ok((await a.post('sign-in/email', input)).ok())
   await f.pools.appPool.query(
-    'update auth.session set expires_at=now() where user_id=$1',
+    "update auth.session set expires_at=now() - interval '1 minute' where user_id=$1",
     [id],
   )
   assert.equal(await a.current(), null)

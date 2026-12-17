@@ -78,3 +78,12 @@ assert manifest(source) == manifest(backup) == expected
 print("recovery OK")
 PY
 ```
+
+## 正式切换前的观测容量验证（R01）
+
+此项独立于旧库恢复演练。仅在专用测试环境有足够数据、索引、WAL 和临时空间时运行。禁止向开发库、日常测试卷或线上库灌入样本。
+
+1. 复用 [容量集成测试](../../apps/agent/src/pg-validation/capacity.integration.ts) 的临时 schema 和历史分区。保留跨分区的活动 span、trace 和 run 关联，另建可清理的历史数据。先测量并行业务读写的基线延迟（p95、p99）与错误率。
+2. 分批写入合成 span、metric、log，直至三类表合计实际占用超过 10 GiB。对各叶分区去重后汇总 `pg_total_relation_size(oid)`，使用 bigint 记录字节数，包含索引和 TOAST，不沿用小样本的 int 转换。记录各分区边界和活动关联的标识、数量。
+3. 保持相同业务负载，使用正式阈值（10 GiB、目标 80%）和 2 秒查询超时调用 `cleanCapacity`。记录耗时、超时、清理前后字节数与分区、业务延迟和错误率。确认清至 8 GiB 以内且活动关联完整。另测仅剩受保护分区仍超限的情形，须返回 `stalled` 并告警，无误删。
+4. 停止造数，核对并仅清除本轮创建的临时 schema，记录环境版本与脱敏结果。未执行、超时、误删、无告警或业务受损时，保持 R01 开放并阻止正式切换。

@@ -152,12 +152,12 @@ pnpm --filter agent why @libsql/client
 
 ### Task 7.5：全量回归与放行记录
 
-**文件**　修改 `B/client.smoke.mjs`、`docs/superpowers/progress/{feynman-learn-partner,phase-7-test-coverage}.md`、`docs/operations/{legacy-recovery,local-development}.md`。复用 `P/{capacity,observability}.integration.ts` 以及 `A/src/identity-validation/smoke.mjs`。
+**文件**　修改 `B/client.smoke.mjs`、`docs/superpowers/progress/{feynman-learn-partner,phase-7-test-coverage}.md`、`docs/operations/{legacy-recovery,local-development}.md`。复用 `P/{capacity,observability}.integration.ts` 以及 `A/src/identity-validation/smoke.mjs`。回归时修正 `A/src/identity-validation/{session,identity}.integration.ts` 的过期时间夹具。
 
 **接口**　继续使用 `pnpm --filter agent smoke:client`，保留 `CLIENT_SMOKE_CHROMIUM` 与 `CLIENT_SMOKE_NEGATIVE`。证据输出到 `.superpowers/sdd/2026-12-17-phase-7-postgres-cutover/client-smoke/<本轮唯一目录>/result.json`，不得覆盖 Phase 6 结果。进度记录只写脱敏摘要。
 
-- [ ] 1. 核对 Node、pnpm、Docker、Chromium、Electron 与 macOS 版本，确认测试项目身份。检查冒烟输出目录，改为在 Phase 7 父目录用 `mkdtemp` 创建独立目录，打印位置。按 7.2 指定临时合成环境文件，数据库地址取自 `A/src/db/test-postgres.ts` 的 `databaseEnv`，两端指向空闲的回环端口，生成本轮独立密钥。使用临时 Chromium 配置和隔离的 Electron 用户目录（macOS 可用临时系统用户）。禁止复用日常登录态。
-- [ ] 2. 串行执行下列命令，逐条记录状态。双库测试会重建测试容器，等其健康且确认卷不变后再执行后续套件。任一失败停止，修复后重跑受影响项。构建所用公开服务地址只用于编译。
+- [x] 1. 核对 Node、pnpm、Docker、Chromium、Electron 与 macOS 版本，确认测试项目身份。检查冒烟输出目录，改为在 Phase 7 父目录用 `mkdtemp` 创建独立目录，打印位置。按 7.2 指定临时合成环境文件，数据库地址取自 `A/src/db/test-postgres.ts` 的 `databaseEnv`，两端指向空闲的回环端口，生成本轮独立密钥。使用临时 Chromium 配置和隔离的 Electron 用户目录（macOS 可用临时系统用户）。禁止复用日常登录态。
+- [x] 2. 串行执行下列命令，逐条记录状态。双库测试会重建测试容器，等其健康且确认卷不变后再执行后续套件。任一失败停止，修复后重跑受影响项。构建所用公开服务地址只用于编译。
 
 ```bash
 pnpm typecheck
@@ -173,8 +173,8 @@ pnpm --filter agent smoke:identity
 pnpm --filter agent smoke:client
 ```
 
-- [ ] 3. 复核 `test:backend` 包含原 20 项和新增对照，无失败或跳过。核实 `result.json` 中 `status === 'passed'`，实际复查 V1–V6 的游客请求、换户、换服务、非空会话、任务恢复、离线重试和 DMG 内容。未具备真实平台时标记未验，不能用模拟浏览器替代安装包。
-- [ ] 4. 依次在隔离环境启动 `pnpm dev` 后访问 Web 和会话接口，退出后释放端口。单独启动 `pnpm dev:agent` 复核兼容性再停止。最后两个终端分别启动 `pnpm dev:backend`、`pnpm dev:desktop`，只用合成账户，确认断开和恢复后可登录、重启后读取同一账户。验证后停止本轮进程并清理临时配置。另启 `pnpm --filter agent studio:pg`，用 `pnpm --filter agent smoke:studio:pg` 确认隔离验证仍可运行，然后关闭本次进程。
-- [ ] 5. 对照 7.1 演练和 7.4 依赖结果，分别登记 R04 的代码清理与实际备份状态。记录 R02 的合成脱敏结果、可访问观测正文的角色及未验证范围。核对 #7 M2 的本地端口负例，保留 Phase 8 反代复核。
-- [ ] 6. 为 R01 在恢复规程登记正式切换前独立验证方法。仅在容量充足、可隔离的测试环境，复用 `P/capacity.integration.ts` 的临时 schema 和历史分区，以合成三信号分批写至实际占用超过 10 GiB。按 `pg_total_relation_size` 用 bigint 计量，调用 `cleanCapacity`，比较清理前后字节数、活动关联完整性、2 秒超时、并行业务读写延迟与错误。证明安全清理至 80% 或无可清分区时告警，清理本轮临时 schema。未执行、超时或业务受损时保持 R01 开放并阻止正式切换。
-- [ ] 7. 在进度中分别记录代码回归、真实备份与正式放行状态、未验项及回退依据。按 `git diff 93e4725...HEAD` 和当项未提交差异做整分支审查，复核无真实密钥或数据入库。按项目约定保留独立审查环节。提交 `docs(architecture): 记录 PostgreSQL 切换回归与放行条件`。交付单个 PR，未经授权不推送、不合并或部署。
+- [x] 3. 复核 `test:backend` 包含原 20 项和新增对照，无失败或跳过。核实 `result.json` 中 `status === 'passed'`，实际复查 V1–V6 的游客请求、换户、换服务、非空会话、任务恢复、离线重试和 DMG 内容。未具备真实平台时标记未验，不能用模拟浏览器替代安装包。
+- [x] 4. 依次在隔离环境启动 `pnpm dev` 后访问 Web 和会话接口，退出后释放端口。单独启动 `pnpm dev:agent` 复核兼容性再停止。最后两个终端分别启动 `pnpm dev:backend`、`pnpm dev:desktop`，只用合成账户，确认断开和恢复后可登录、重启后读取同一账户。验证后停止本轮进程并清理临时配置。另启 `pnpm --filter agent studio:pg`，用 `pnpm --filter agent smoke:studio:pg` 确认隔离验证仍可运行，然后关闭本次进程。
+- [x] 5. 对照 7.1 演练和 7.4 依赖结果，分别登记 R04 的代码清理与实际备份状态。记录 R02 的合成脱敏结果、可访问观测正文的角色及未验证范围。核对 #7 M2 的本地端口负例，保留 Phase 8 反代复核。
+- [x] 6. 为 R01 在恢复规程登记正式切换前独立验证方法。仅在容量充足、可隔离的测试环境，复用 `P/capacity.integration.ts` 的临时 schema 和历史分区，以合成三信号分批写至实际占用超过 10 GiB。按 `pg_total_relation_size` 用 bigint 计量，调用 `cleanCapacity`，比较清理前后字节数、活动关联完整性、2 秒超时、并行业务读写延迟与错误。证明安全清理至 80% 或无可清分区时告警，清理本轮临时 schema。未执行、超时或业务受损时保持 R01 开放并阻止正式切换。
+- [x] 7. 在进度中分别记录代码回归、真实备份与正式放行状态、未验项及回退依据。按 `git diff 93e4725...HEAD` 和当项未提交差异做整分支审查，复核无真实密钥或数据入库。按项目约定保留独立审查环节。提交 `docs(architecture): 记录 PostgreSQL 切换回归与放行条件`。交付单个 PR，未经授权不推送、不合并或部署。

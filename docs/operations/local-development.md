@@ -41,3 +41,9 @@ pnpm dev:desktop
 首次在本机设置 `BACKEND_REGISTRATION_OPEN=true`，通过客户端注册，在设置中添加模型、选择默认模型并按需配置搜索。不会导入旧环境变量里的供应商密钥。关闭注册后重启后端，已有用户仍可登录。匿名探测只能证明会话接口可达，还需验证登录、设置读写和重启后恢复。
 
 按 Ctrl+C 停止开发进程。用 `pnpm db:down` 停止数据库并保留卷。生产式本地构建可运行 `pnpm --filter agent build` 和 `pnpm exec dotenv -e .env -- pnpm --filter agent start`。产物依赖已安装的 npm 包。直接运行 `start:backend` 或 `start` 时需由调用者注入环境变量。
+
+## 隔离验证
+
+`pnpm db:test:up` 启动 5433 测试库。数据库套件和冒烟按[验收顺序](../superpowers/plans/2026-12-17-phase-7-postgres-cutover.md#task-75全量回归与放行记录)串行运行，`pnpm test:db` 会重建测试容器，期间不要运行 Studio。
+
+需要单独检查观测时，在两个终端依次运行 `pnpm --filter agent studio:pg` 和 `pnpm --filter agent smoke:studio:pg`。Studio 使用 4199 端口和测试库，仅用于验证，结束后按 Ctrl+C 停止。请勿输入真实凭据或私人正文。
