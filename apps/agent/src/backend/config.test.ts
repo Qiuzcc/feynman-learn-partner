@@ -65,3 +65,14 @@ it.each([
 ])('拒绝错误公开地址 %s', BACKEND_BASE_URL => {
   expect(() => readBackendConfig({ ...proxy, BACKEND_BASE_URL })).toThrow()
 })
+
+it('本地默认打开观测，部署可明确关闭', () => {
+  expect(readBackendConfig(env).observabilityEnabled).toBe(true)
+  expect(
+    readBackendConfig({ ...env, BACKEND_OBSERVABILITY_ENABLED: 'false' })
+      .observabilityEnabled,
+  ).toBe(false)
+  expect(() =>
+    readBackendConfig({ ...env, BACKEND_OBSERVABILITY_ENABLED: 'no' }),
+  ).toThrow()
+})

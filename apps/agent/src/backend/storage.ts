@@ -18,6 +18,7 @@ import type { createCredentials } from './credentials'
 export type BackendPools = ReturnType<typeof createDatabasePools>
 
 export type BackendStorageOptions = {
+  observabilityEnabled?: boolean
   credentials: ReturnType<typeof createCredentials>
   fetchImpl?: typeof fetch
 }
@@ -28,9 +29,15 @@ export async function createBackendStorage(
   options?: BackendStorageOptions,
 ) {
   const store = createPostgresStorage(pools)
-  const capacity = capacityConfig()
-  const lifecycle = await initStudioStorage(store, undefined, () => startCapacityCleanup({ schema: 'mastra', pool: pools.observabilityPool }, capacity))
-  const observability = createBackendObservability(lifecycle)
+  let observability: ReturnType<typeof createBackendObservability> | undefined
+  if (options?.observabilityEnabled === false) {
+    delete store.stores.observability
+    await store.init()
+  } else {
+    const capacity = capacityConfig()
+    const lifecycle = await initStudioStorage(store, undefined, () => startCapacityCleanup({ schema: 'mastra', pool: pools.observabilityPool }, capacity))
+    observability = createBackendObservability(lifecycle)
+  }
   const workflows = await store.getStore('workflows')
   const memoryStore = await store.getStore('memory')
   if (!workflows || !memoryStore) throw new Error('Backend stores unavailable')
@@ -66,7 +73,7 @@ export async function createBackendStorage(
       return documentsFor(request.owner, pools.db).save(input.runId, input.title, input.content, request.generation)
     },
   }) : undefined
-  const mastra = new Mastra({ storage: store, observability, logger: false, server: { apiRoutes }, ...(personalAssistant ? { agents: { personalAssistant } } : {}), ...(knowledgeDocWorkflow ? { workflows: { [KNOWLEDGE_DOC_WORKFLOW_ID]: knowledgeDocWorkflow } } : {}) })
+  const mastra = new Mastra({ storage: store, ...(observability && { observability }), logger: false, server: { apiRoutes }, ...(personalAssistant ? { agents: { personalAssistant } } : {}), ...(knowledgeDocWorkflow ? { workflows: { [KNOWLEDGE_DOC_WORKFLOW_ID]: knowledgeDocWorkflow } } : {}) })
   return {
     mastra,
     store,
@@ -77,7 +84,7 @@ export async function createBackendStorage(
     runtime,
     async close() {
       await memory.settled()
-      await observability.shutdown()
+      await observability?.shutdown()
     },
   }
 }

@@ -62,13 +62,13 @@
 
 **接口**　沿用 `bootstrapFirstUser(pool, options, input): Promise<void>` 的原类型和事务锁。新增 `observabilityEnabled?: boolean` 贯穿 BackendOptions 与 BackendStorageOptions。CLI 为 `node dist/first-user.mjs`，成功退出 0，拒绝退出非零。
 
-- [ ] 1. 覆盖 `BACKEND_OBSERVABILITY_ENABLED` 缺省为 true、显式 false 和非法值。测试关闭时完成业务写入，断言 `assert.equal(pools.observabilityPool.totalCount, 0)` 且业务库无观测表。启用时模拟观测连接中断，业务仍就绪，恢复后信号仅进入观测库。
-- [ ] 2. 首用户测试保留并发仅一人成功、已有账户拒绝的断言。新 CLI 用子进程验证非 TTY、额外参数、开放注册均拒绝且没有口令输出。成功交互在 8.5 用真实终端验证。
-- [ ] 3. 运行 `pnpm --filter agent test:backend` 和 `pnpm --filter agent exec vitest run src/backend/config.test.ts`，确认缺少入口、关闭开关无效。
-- [ ] 4. 将事务逻辑与测试库准备分离，原测试入口继续可用。生产 CLI 调用 readBackendConfig 和 createDatabasePools，校验真实注册开关，TTY 隐藏密码，失败关闭连接。构建两个独立入口，产物不得引用 test-postgres 或固定 5433。
-- [ ] 5. 关闭观测时仅初始化业务域，确保 Mastra 再次初始化也不触碰观测域或创建默认导出器，跳过清理和相应 shutdown。开启时复用 initStudioStorage、createBackendObservability 与原有退避。保留双库配置校验。
-- [ ] 6. 重跑步骤 3，串行运行 `pnpm --filter agent test:identity`、`pnpm --filter agent test:mastra-pg`、`pnpm --filter agent smoke:built`，检查两个 dist 产物和无挂起进程。
-- [ ] 7. 提交 `feat(agent): 支持自托管首账户初始化与观测开关`。
+- [x] 1. 覆盖 `BACKEND_OBSERVABILITY_ENABLED` 缺省为 true、显式 false 和非法值。测试关闭时完成业务写入，断言 `assert.equal(pools.observabilityPool.totalCount, 0)` 且业务库无观测表。启用时模拟观测连接中断，业务仍就绪，恢复后信号仅进入观测库。
+- [x] 2. 首用户测试保留并发仅一人成功、已有账户拒绝的断言。新 CLI 用子进程验证非 TTY、额外参数、开放注册均拒绝且没有口令输出。成功交互在 8.5 用真实终端验证。
+- [x] 3. 运行 `pnpm --filter agent test:backend` 和 `pnpm --filter agent exec vitest run src/backend/config.test.ts`，确认缺少入口、关闭开关无效。
+- [x] 4. 将事务逻辑与测试库准备分离，原测试入口继续可用。生产 CLI 调用 readBackendConfig 和 createDatabasePools，校验真实注册开关，TTY 隐藏密码，失败关闭连接。构建两个独立入口，产物不得引用 test-postgres 或固定 5433。
+- [x] 5. 关闭观测时仅初始化业务域，确保 Mastra 再次初始化也不触碰观测域或创建默认导出器，跳过清理和相应 shutdown。开启时复用 initStudioStorage、createBackendObservability 与原有退避。保留双库配置校验。
+- [x] 6. 重跑步骤 3，串行运行 `pnpm --filter agent test:identity`、`pnpm --filter agent test:mastra-pg`、`pnpm --filter agent smoke:built`，检查两个 dist 产物和无挂起进程。
+- [x] 7. 提交 `feat(agent): 支持自托管首账户初始化与观测开关`。
 
 ### Task 8.3：构建可独立运行的 Agent 和迁移镜像
 

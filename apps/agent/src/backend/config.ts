@@ -59,6 +59,9 @@ export function readBackendConfig(env: NodeJS.ProcessEnv) {
   )
     throw new ConfigError('BACKEND_ORIGINS')
 
+  const observability = env.BACKEND_OBSERVABILITY_ENABLED ?? 'true'
+  if (!['true', 'false'].includes(observability))
+    throw new ConfigError('BACKEND_OBSERVABILITY_ENABLED')
   const registration = required('BACKEND_REGISTRATION_OPEN')
   if (!['true', 'false'].includes(registration))
     throw new ConfigError('BACKEND_REGISTRATION_OPEN')
@@ -74,6 +77,7 @@ export function readBackendConfig(env: NodeJS.ProcessEnv) {
     origins,
     secret: required('BACKEND_SECRET'),
     encryptionKey,
+    observabilityEnabled: observability === 'true',
     registrationOpen: registration === 'true',
   }
 }

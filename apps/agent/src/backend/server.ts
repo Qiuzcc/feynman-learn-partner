@@ -24,6 +24,7 @@ import type { ModelTestResult } from '@feynman-learn-partner/contracts'
 
 export type Owner = Readonly<{ userId: string; resourceId: string }>
 export type BackendOptions = Omit<AuthOptions, 'db'> & {
+  observabilityEnabled?: boolean
   listen?: {host: '127.0.0.1' | '0.0.0.0'; port: number}
   pools: BackendPools; encryptionKey: string
   modelTester?: (input: ModelTestInput) => Promise<ModelTestResult[]>
@@ -116,7 +117,7 @@ export class HttpError extends Error {
 
 export async function startBackend(options: BackendOptions) {
   const { app, apiRoutes, requireOwner } = createBackendApp(options)
-  const backend = await createBackendStorage(options.pools, apiRoutes, { credentials: createCredentials(options.encryptionKey), ...(options.runtimeFetch ? { fetchImpl: options.runtimeFetch } : {}) })
+  const backend = await createBackendStorage(options.pools, apiRoutes, { observabilityEnabled: options.observabilityEnabled ?? true, credentials: createCredentials(options.encryptionKey), ...(options.runtimeFetch ? { fetchImpl: options.runtimeFetch } : {}) })
   if (!backend.runtime) throw new Error('Backend runtime unavailable')
   mountConversations(app, requireOwner, { db: options.pools.db, memory: backend.memory, execution: backend.execution, runtime: backend.runtime })
   mountChat(app, requireOwner, { db: options.pools.db, mastra: backend.mastra, memory: backend.memory, execution: backend.execution, runtime: backend.runtime })
