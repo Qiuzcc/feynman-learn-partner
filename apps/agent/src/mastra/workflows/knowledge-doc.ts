@@ -6,8 +6,8 @@ import {
   ConversationConfigurationError,
   ConversationNotFoundError,
   type ConversationMemory,
-} from '../../server/conversation-service'
-import type { ConversationRuntimeConfig } from '../../server/settings-types'
+} from '../../services/conversation/conversation-service'
+import type { ConversationRuntimeConfig } from '../../services/settings/settings-types'
 import type { KnowledgeDocGenerator, KnowledgeDocGeneratorContext } from './knowledge-doc-generator'
 import {
   buildTranscript,

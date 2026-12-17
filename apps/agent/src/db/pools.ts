@@ -65,3 +65,5 @@ export function createDatabasePools(env: DatabaseEnv) {
     },
   }
 }
+
+export type BackendPools = ReturnType<typeof createDatabasePools>

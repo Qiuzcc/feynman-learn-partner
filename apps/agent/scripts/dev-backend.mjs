@@ -32,7 +32,7 @@ try {
     restarting = false
     child = spawn(
       process.execPath,
-      ['--import', 'tsx', 'src/backend/main.ts'],
+      ['--import', 'tsx', 'src/main.ts'],
       {
         stdio: 'inherit',
       },

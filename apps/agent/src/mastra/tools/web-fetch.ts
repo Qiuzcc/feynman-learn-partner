@@ -2,7 +2,7 @@ import { createTool } from '@mastra/core/tools'
 import type { RequestContext } from '@mastra/core/request-context'
 import { z } from 'zod'
 
-import { WEB_FETCH_MAX_CHARACTERS } from '../../config'
+import { WEB_FETCH_MAX_CHARACTERS } from '../../config/constants'
 import { createDeepSeekClient, webFetchInputSchema } from './deepseek-client'
 
 export function truncateMarkdown(

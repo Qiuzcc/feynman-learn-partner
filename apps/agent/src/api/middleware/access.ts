@@ -1,0 +1,50 @@
+import type { Hono } from 'hono'
+import type { Auth } from '../../identity-validation/auth'
+import { resolveIdentity, type Owner } from '../../identity-validation/identity'
+
+export class HttpError extends Error {
+  constructor(readonly status: number, readonly code: string) { super(code) }
+}
+
+function checkExpectedUser(headers: Headers, userId: string): void {
+  if (headers.get('X-Expected-User-Id') !== userId) throw new HttpError(409, 'identity_changed')
+}
+
+export function mountAccessControl(app: Hono, auth: Auth) {
+  const allowed = new Set([
+    'GET /auth/get-session', 'GET /auth/list-sessions',
+    'POST /auth/sign-up/email', 'POST /auth/sign-in/email', 'POST /auth/sign-out',
+    'POST /auth/revoke-session', 'POST /auth/revoke-other-sessions',
+    'POST /auth/update-user', 'POST /auth/change-password', 'GET /identity',
+  ])
+  app.use('*', async (c, next) => {
+    if (c.req.method === 'OPTIONS') return next()
+    if (allowed.has(`${c.req.method} ${c.req.path}`) || c.req.path.startsWith('/settings') || c.req.path.startsWith('/knowledge-docs') || c.req.path.startsWith('/knowledge-workflow') || c.req.path === '/conversations' || c.req.path.startsWith('/conversations/') || c.req.path.startsWith('/chat/') || c.req.path.startsWith('/context/') || c.req.path.startsWith('/suggestions/')) return next()
+    return c.body(null, 404)
+  })
+  const checkedOwners = new WeakMap<Headers, Owner>()
+  const requireOwner = async (headers: Headers): Promise<Owner> => {
+    const checked = checkedOwners.get(headers)
+    if (checked) return checked
+    let identity
+    try { identity = await resolveIdentity(auth, headers) } catch { throw new HttpError(503, 'identity_unavailable') }
+    if (!identity) throw new HttpError(401, 'authentication_required')
+    return Object.freeze(identity)
+  }
+  const accountWrites = new Set(['/auth/update-user', '/auth/change-password', '/auth/sign-out'])
+  app.use('*', async (c, next) => {
+    const { path, method, raw } = c.req
+    if (method === 'OPTIONS' || path === '/identity' || (path.startsWith('/auth/') && !accountWrites.has(path))) return next()
+    try {
+      const owner = await requireOwner(raw.headers)
+      checkExpectedUser(raw.headers, owner.userId)
+      // 路由沿用本次校验的主体，不再次解析会话。
+      checkedOwners.set(raw.headers, owner)
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 409) return c.json({ error: error.code }, 409)
+      return c.body(null, error instanceof HttpError && error.status === 401 ? 401 : 503)
+    }
+    try { await next() } finally { checkedOwners.delete(raw.headers) }
+  })
+  return requireOwner
+}

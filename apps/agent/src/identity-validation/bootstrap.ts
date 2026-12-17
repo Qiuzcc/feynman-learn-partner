@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
-import { prepareIdentityDatabase } from '../db/test-postgres'
+import { prepareIdentityDatabase } from '../../tests/helpers/postgres'
 import { promptFirstUser } from './first-user'
 
 async function main() {

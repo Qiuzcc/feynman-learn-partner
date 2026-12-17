@@ -6,3 +6,5 @@ export async function resolveIdentity(auth: Auth, headers: Headers) {
   const userId = session.user.id
   return { userId, resourceId: userId }
 }
+
+export type Owner = Readonly<{ userId: string; resourceId: string }>

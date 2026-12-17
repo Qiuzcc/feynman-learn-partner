@@ -2,13 +2,13 @@ import { InMemoryStore } from '@mastra/core/storage'
 import { RequestContext } from '@mastra/core/request-context'
 import { describe, expect, it } from 'vitest'
 
-import type { ConversationRuntimeConfig } from '../../server/settings-types'
-import { createAgentMemory } from '../memory'
+import type { ConversationRuntimeConfig } from '../../services/settings/settings-types'
+import { createAgentMemory } from '../memory/memory'
 import {
   RUNTIME_API_KEY_CONTEXT_KEY,
   RUNTIME_CONFIG_CONTEXT_KEY,
   resolveRuntimeModel,
-} from '../model-registry'
+} from '../models/model-registry'
 import {
   PERSONAL_ASSISTANT_INSTRUCTIONS,
   createPersonalAssistant,

@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { request, type APIRequestContext } from 'playwright'
-import { prepareIdentityDatabase } from '../db/test-postgres'
+import { prepareIdentityDatabase } from '../../tests/helpers/postgres'
 import { startServer } from './server'
 
 export function credentials() {
