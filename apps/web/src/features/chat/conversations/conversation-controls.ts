@@ -1,5 +1,5 @@
 import type { ConversationMessagesPage } from '@feynman-learn-partner/contracts'
-import { type ChatRuntimeRegistry } from '../runtime/chat-runtime-registry'
+import type { ChatRuntimeRegistry } from '../runtime/chat-runtime-registry'
 import type { Scope } from '@/lib/workspace'
 import type { ConversationsContextValue as CV } from './conversations-context'
 import type { useConversationList } from './use-conversation-list'

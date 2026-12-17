@@ -211,7 +211,6 @@ export function useConversationNavigation(
     if (urlId === null || urlId === loadedThreadId) return
     if (urlId === DRAFT_THREAD_ID) {
       // URL 是草稿路由的外部状态，需要同步清空当前会话内容。
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       openDraft()
       return
     }

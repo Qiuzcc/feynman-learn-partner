@@ -7,7 +7,7 @@ import type {
   ConversationModelConfigInput,
 } from '@feynman-learn-partner/contracts'
 
-import { type ChatRuntimeRegistry } from '../runtime/chat-runtime-registry'
+import type { ChatRuntimeRegistry } from '../runtime/chat-runtime-registry'
 
 export const DRAFT_THREAD_ID = 'new'
 
