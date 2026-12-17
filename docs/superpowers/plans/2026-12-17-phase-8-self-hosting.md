@@ -98,7 +98,7 @@
 
 ### Task 8.5：隔离三套 Compose 并验证冷启动
 
-**文件**　将原 `compose.yaml` 中本地数据库编排移到 `compose.db.yaml`，重写根 `compose.yaml`，新增 `compose.https.yaml`、`D/env.example`、`T/compose.test.mjs`、`T/boot.test.mjs`。修改根 `package.json`、`apps/agent/src/db/postgres.integration.ts` 和 `docs/operations/local-development.md`。共用 `docker/postgres/init.sql`。
+**文件**　将原 `compose.yaml` 中本地数据库编排移到 `compose.db.yaml`，重写根 `compose.yaml`，新增 `compose.https.yaml`、`D/.env.example`、`T/compose.test.mjs`、`T/boot.test.mjs`。修改根 `package.json`、`apps/agent/src/db/postgres.integration.ts` 和 `docs/operations/local-development.md`。共用 `docker/postgres/init.sql`。
 
 **接口**　服务 `postgres`、`migrate`、`agent`、`web`，项目 `feynman-learn-partner-selfhost`。从模板生成独立根 .env。基础文件固定回环 URL，HTTPS 文件由同一 SELFHOST_DOMAIN 生成 SITE_ADDRESS、BACKEND_BASE_URL 及公开 origin，附加 Desktop 来源。禁止用开发 VITE 变量决定服务地址。
 

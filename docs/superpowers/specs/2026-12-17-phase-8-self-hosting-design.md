@@ -29,7 +29,7 @@ Desktop ┘       └──────── agent:4111 ──┬── feynman
 
 ## 启动与配置
 
-1. 独立部署目录中复制 `docker/selfhost/env.example` 为根 `.env`，权限 0600。生成三个独立随机数据库密码、认证密钥与加密密钥。默认关闭注册和观测。无须安装宿主 Node、pnpm 或先手工建库。已有开发目录不要覆盖 `.env`，也不要复用开发卷。
+1. 独立部署目录中复制 `docker/selfhost/.env.example` 为根 `.env`，权限 0600。生成三个独立随机数据库密码、认证密钥与加密密钥。默认关闭注册和观测。无须安装宿主 Node、pnpm 或先手工建库。已有开发目录不要覆盖 `.env`，也不要复用开发卷。
 2. 默认仅发布 `127.0.0.1:8080:8080`，入口固定为 `http://127.0.0.1:8080`。域名模式在同一份配置中指定 `COMPOSE_FILE=compose.yaml:compose.https.yaml`（Linux/macOS）和 `SELFHOST_DOMAIN`，值为单个 DNS 主机名。覆盖文件用 `!override` 替换端口，仅发布 TCP 80/443，HTTP 跳转 HTTPS。要求 Docker Compose ≥ 2.24.4、可解析域名和可达端口。Caddy 持久化 /data、/config，证书签发失败须排查，绝不退回公开 HTTP。测试域名使用独立受信测试证书。
 3. 根 `compose.yaml` 固定默认项目名 `feynman-learn-partner-selfhost`。这是对总体设计项目名的细化，现有 `feynman-learn-partner` 已占用开发卷。开发和测试脚本显式选择 `compose.db.yaml`，保留原项目、pgdata 卷及回环 5432/5433。三者不共享网络或卷。自托管仅 web 发布端口，postgres 仅接数据网络，agent 接代理与数据网络且可访问供应商，web 不接数据网络。
 4. `postgres` 空卷沿用 `docker/postgres/init.sql` 创建两库和独立角色。通过 TCP 验证业务库可用后，`migrate` 以业务角色执行已有 Drizzle 迁移，退出 0 才启动 `agent`。Mastra 按现有逻辑初始化自身存储。内部 `GET /readyz` 用有时限的业务查询返回 200/503，不返回诊断详情。通过后启动 `web`。依赖条件用于首次启动，运行中需独立检查健康。观测不可用不阻断业务。迁移失败时保留卷和脱敏错误，修正后重试。升级先备份并停旧 web/agent，禁止新旧版本并行写入。

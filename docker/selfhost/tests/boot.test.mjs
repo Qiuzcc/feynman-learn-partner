@@ -97,6 +97,6 @@ test('失败迁移阻止启动，修正后保卷启动，观测故障不阻断�
     compose('up', '-d', '--wait')
     await session()
     const logs = compose('logs', '--no-color')
-    for (const secret of Object.values(values))
-      assert.ok(!logs.includes(secret))
+    for (const [key, value] of Object.entries(values))
+      if (key !== 'SELFHOST_MODE') assert.ok(!logs.includes(value))
   }))
