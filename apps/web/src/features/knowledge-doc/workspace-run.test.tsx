@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { act, render, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DocumentPage } from '../knowledge-base/document-page'
@@ -8,9 +9,6 @@ let scope: { origin: string; userId: string; epoch: number; signal: AbortSignal 
 const navigate = vi.fn()
 const visibleDocuments: unknown[] = []
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
-vi.mock('../chat/conversations-provider', () => ({
-  useConversations: () => ({ scope }),
-}))
 vi.mock('../knowledge-base/document-editor', () => ({
   DocumentEditor: ({ document }: { document: unknown }) => {
     visibleDocuments.push(document)
@@ -32,7 +30,7 @@ const run = { runId: 'r', threadId: 't', stage: 'outline', status: 'running' }
 function mount(onOpenPanel = vi.fn()) {
   return renderHook(useKnowledgeDocContext, {
     wrapper: ({ children }) => (
-      <KnowledgeDocProvider threadId="t" onOpenPanel={onOpenPanel}>{children}</KnowledgeDocProvider>
+      <TestWorkspace><KnowledgeDocProvider threadId="t" onOpenPanel={onOpenPanel}>{children}</KnowledgeDocProvider></TestWorkspace>
     ),
   })
 }
@@ -109,7 +107,7 @@ it('replaces an inaccessible deep link without revealing the previously visited 
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ document: documentA }))
     .mockResolvedValueOnce(new Response(null, { status: 404 })))
   const page = <DocumentPage documentId="a" sidebarCollapsed onToggleSidebar={vi.fn()} />
-  const view = render(page)
+  const view = render(page, {wrapper: TestWorkspace})
   await advance()
   expect(visibleDocuments).toContainEqual(documentA)
   visibleDocuments.length = 0
@@ -120,3 +118,5 @@ it('replaces an inaccessible deep link without revealing the previously visited 
   expect(visibleDocuments).not.toContainEqual(documentA)
   expect(navigate).toHaveBeenCalledWith({ to: '/knowledge', replace: true })
 })
+
+const TestWorkspace = withWorkspaceScope(() => scope)

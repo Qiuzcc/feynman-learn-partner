@@ -4,7 +4,7 @@ import type {
   KnowledgeDocResumePayload,
   KnowledgeDocRun,
 } from '@feynman-learn-partner/contracts'
-import { useConversations } from '@/features/chat/conversations-provider'
+import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { runApi } from '@/features/knowledge-doc/api'
 import { ConversationApiError } from '@/lib/request'
 
@@ -42,7 +42,7 @@ export function useKnowledgeDocRun({
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
   staleAfterMs = DEFAULT_STALE_AFTER_MS,
 }: UseKnowledgeDocRunOptions): UseKnowledgeDocRunResult {
-  const { scope } = useConversations()
+  const scope = useWorkspaceScope()
   const api = useMemo(() => runApi(scope), [scope])
   const key = JSON.stringify([scope.origin, scope.userId, scope.epoch, threadId])
   const initial: RunState = { key, runs: [], loading: !!threadId, error: null, stale: false }

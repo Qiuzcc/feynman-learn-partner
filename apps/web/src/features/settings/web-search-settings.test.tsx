@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,10 +12,6 @@ const apiMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('./api', () => ({ settingsApi: () => apiMocks }))
-vi.mock('@/features/chat/conversations-provider', () => {
-  const scope = { signal: new AbortController().signal }
-  return { useConversations: () => ({ scope }) }
-})
 
 const snapshot: SettingsResponse & { version: number } = {
   version: 7,
@@ -50,7 +47,7 @@ beforeEach(() => {
 describe('WebSearchSettings', () => {
   it('saves the entered key and updates the latest status', async () => {
     const user = userEvent.setup()
-    render(<WebSearchSettings />)
+    render(<WebSearchSettings />, { wrapper: withWorkspaceScope() })
     const key = await screen.findByLabelText('API Key')
 
     await user.type(key, 'search-key')
@@ -70,7 +67,7 @@ describe('WebSearchSettings', () => {
   it('keeps the entered key when saving fails', async () => {
     const user = userEvent.setup()
     apiMocks.saveWebSearch.mockRejectedValueOnce(new Error('连接失败'))
-    render(<WebSearchSettings />)
+    render(<WebSearchSettings />, { wrapper: withWorkspaceScope() })
     const key = await screen.findByLabelText('API Key')
 
     await user.type(key, 'search-key')
@@ -102,7 +99,7 @@ describe('WebSearchSettings', () => {
         lastTestedAt: '2026-12-11T10:00:00.000Z',
       },
     })
-    render(<WebSearchSettings />)
+    render(<WebSearchSettings />, { wrapper: withWorkspaceScope() })
 
     expect(await screen.findByText('搜索权限不足')).toBeInTheDocument()
     const save = screen.getByRole('button', { name: '保存' })
@@ -118,7 +115,7 @@ describe('WebSearchSettings', () => {
   })
 
   it('shows an unconfigured state and disables empty saves', async () => {
-    render(<WebSearchSettings />)
+    render(<WebSearchSettings />, { wrapper: withWorkspaceScope() })
 
     expect(await screen.findByText('未配置')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()

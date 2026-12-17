@@ -10,7 +10,7 @@ import {
 } from 'react'
 
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
-import { useConversations } from '@/features/chat/conversations-provider'
+import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { stageKey } from '@/features/knowledge-doc/knowledge-doc-steps'
 import { useKnowledgeDocRun } from './use-knowledge-doc-run'
 
@@ -68,7 +68,7 @@ export function KnowledgeDocProvider({
   const [clientAnchor, setClientAnchor] = useState<{ messageId: string; runId: string } | null>(null)
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const { scope } = useConversations()
+  const scope = useWorkspaceScope()
   const key = stageKey(run)
 
   const clearDraftTimer = useCallback(() => {

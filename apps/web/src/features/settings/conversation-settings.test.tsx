@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,10 +12,6 @@ const apiMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('./api', () => ({ settingsApi: () => apiMocks }))
-vi.mock('@/features/chat/conversations-provider', () => {
-  const scope = { signal: new AbortController().signal }
-  return { useConversations: () => ({ scope }) }
-})
 
 const models: ModelEntry[] = [
   {
@@ -95,7 +92,7 @@ async function selectModel(
 
 describe('ConversationSettings', () => {
   it('shows provider reasoning levels and all supported context tiers', async () => {
-    render(<ConversationSettings />)
+    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     expect(screen.getByLabelText('思考强度')).toHaveValue('standard')
@@ -112,7 +109,7 @@ describe('ConversationSettings', () => {
 
   it('filters context tiers to those within a 500K model window', async () => {
     const user = userEvent.setup()
-    render(<ConversationSettings />)
+    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     await selectModel(user, 'large')
@@ -128,7 +125,7 @@ describe('ConversationSettings', () => {
 
   it('hides context tiers for a 128K model and saves a null limit', async () => {
     const user = userEvent.setup()
-    render(<ConversationSettings />)
+    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     await selectModel(user, 'small')
@@ -147,7 +144,7 @@ describe('ConversationSettings', () => {
 
   it('hides thinking strength for custom models', async () => {
     const user = userEvent.setup()
-    render(<ConversationSettings />)
+    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     await selectModel(user, 'custom')
@@ -168,7 +165,7 @@ describe('ConversationSettings', () => {
         contextUsageLimit: null,
       },
     })
-    render(<ConversationSettings />)
+    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     expect(
@@ -195,7 +192,7 @@ describe('ConversationSettings', () => {
         contextUsageLimit: null,
       },
     })
-    render(<ConversationSettings />)
+    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     expect(
@@ -206,7 +203,7 @@ describe('ConversationSettings', () => {
 
   it('saves the selected reasoning and context values', async () => {
     const user = userEvent.setup()
-    render(<ConversationSettings />)
+    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     await user.selectOptions(screen.getByLabelText('思考强度'), 'deep')
@@ -227,7 +224,7 @@ describe('ConversationSettings', () => {
 
   it('shows success feedback after saving defaults', async () => {
     const user = userEvent.setup()
-    render(<ConversationSettings />)
+    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     await user.click(screen.getByRole('button', { name: '保存设置' }))
@@ -239,7 +236,7 @@ describe('ConversationSettings', () => {
 
   it('restores the persisted defaults without saving immediately', async () => {
     const user = userEvent.setup()
-    render(<ConversationSettings />)
+    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     await user.selectOptions(screen.getByLabelText('思考强度'), 'deep')
@@ -256,7 +253,7 @@ describe('ConversationSettings', () => {
     apiMocks.saveConversationDefaults.mockRejectedValueOnce(
       new Error('保存失败'),
     )
-    render(<ConversationSettings />)
+    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     await user.selectOptions(screen.getByLabelText('思考强度'), 'deep')

@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,10 +14,6 @@ const apiMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('./api', () => ({ settingsApi: () => apiMocks }))
-vi.mock('@/features/chat/conversations-provider', () => {
-  const scope = { signal: new AbortController().signal }
-  return { useConversations: () => ({ scope }) }
-})
 
 const snapshot: SettingsResponse & { version: number } = {
   version: 7,
@@ -90,7 +87,7 @@ describe('ModelSettings', () => {
     'has exactly one add-model entry, including when empty',
     async settings => {
       apiMocks.getSettings.mockResolvedValue(settings)
-      render(<ModelSettings />)
+      render(<ModelSettings />, { wrapper: withWorkspaceScope() })
 
       await screen.findByRole('button', { name: '添加模型' })
       expect(screen.getAllByRole('button', { name: '添加模型' })).toHaveLength(
@@ -102,7 +99,7 @@ describe('ModelSettings', () => {
   it('shows a retryable error when loading fails', async () => {
     const user = userEvent.setup()
     apiMocks.getSettings.mockRejectedValueOnce(new Error('offline'))
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('offline')
     apiMocks.getSettings.mockResolvedValueOnce(snapshot)
@@ -112,7 +109,7 @@ describe('ModelSettings', () => {
 
   it('closes the add dialog and refreshes the list after saving', async () => {
     const user = userEvent.setup()
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
 
     await user.click(screen.getByRole('button', { name: '添加模型' }))
@@ -147,7 +144,7 @@ describe('ModelSettings', () => {
   it('keeps the dialog and entered key visible when saving fails', async () => {
     const user = userEvent.setup()
     apiMocks.createModels.mockRejectedValueOnce(new Error('连接失败'))
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
 
     await user.click(screen.getByRole('button', { name: '添加模型' }))
@@ -177,7 +174,7 @@ describe('ModelSettings', () => {
       ...snapshot,
       models: [{ ...snapshot.models[0]!, status: 'connected' }],
     })
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
 
     const testButton = screen.getByRole('button', { name: '测试连接 gpt-5' })
@@ -200,7 +197,7 @@ describe('ModelSettings', () => {
       ...snapshot,
       models: [{ ...snapshot.models[0]!, status: 'connected' }],
     })
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
 
     await user.click(screen.getByRole('button', { name: '测试连接 gpt-5' }))
@@ -213,7 +210,7 @@ describe('ModelSettings', () => {
   it('shows failure feedback after a row connection test fails', async () => {
     const user = userEvent.setup()
     apiMocks.updateModel.mockRejectedValue(new Error('连接超时'))
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
 
     await user.click(screen.getByRole('button', { name: '测试连接 gpt-5' }))
@@ -224,7 +221,7 @@ describe('ModelSettings', () => {
   it('closes an unchanged edit dialog without confirmation', async () => {
     const user = userEvent.setup()
     const confirm = vi.spyOn(window, 'confirm')
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
     await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
 
@@ -240,7 +237,7 @@ describe('ModelSettings', () => {
   it('asks before discarding a changed edit dialog', async () => {
     const user = userEvent.setup()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
     await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
     await user.clear(screen.getByLabelText('模型名称'))
@@ -255,7 +252,7 @@ describe('ModelSettings', () => {
 
   it('edits capabilities and rotates a masked shared key', async () => {
     const user = userEvent.setup()
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
     await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
     const key = screen.getByLabelText('API Key')
@@ -282,7 +279,7 @@ describe('ModelSettings', () => {
 
   it('omits the API key when editing with a blank key', async () => {
     const user = userEvent.setup()
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
     await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
     await user.click(screen.getByRole('button', { name: '保存' }))
@@ -301,7 +298,7 @@ describe('ModelSettings', () => {
     { label: 'fractional', value: '1.5' },
   ])('disables edit save for a $label context window', async ({ value }) => {
     const user = userEvent.setup()
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
     await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
     const context = screen.getByLabelText('上下文窗口')
@@ -313,7 +310,7 @@ describe('ModelSettings', () => {
 
   it('removes a model after confirmation', async () => {
     const user = userEvent.setup()
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
 
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -334,7 +331,7 @@ describe('ModelSettings', () => {
         modelEntryId: 'model-1',
       },
     })
-    render(<ModelSettings />)
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
 
     expect(screen.getByRole('button', { name: '删除 gpt-5' })).toBeDisabled()

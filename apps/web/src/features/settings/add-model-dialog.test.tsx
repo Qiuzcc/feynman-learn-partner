@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { ConversationApiError } from '@/lib/request'
 import userEvent from '@testing-library/user-event'
@@ -12,10 +13,6 @@ const apiMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('./api', () => ({ settingsApi: () => apiMocks }))
-vi.mock('@/features/chat/conversations-provider', () => {
-  const scope = { signal: new AbortController().signal }
-  return { useConversations: () => ({ scope }) }
-})
 
 const snapshot: SettingsResponse & { version: number } = {
   version: 7,
@@ -70,7 +67,7 @@ function renderDialog(settings: Partial<SettingsResponse> = {}) {
     onSaved: vi.fn(),
     initial: { ...snapshot, ...settings },
   }
-  const view = render(<AddModelDialog {...props} />)
+  const view = render(<AddModelDialog {...props} />, { wrapper: withWorkspaceScope() })
   return { ...view, props }
 }
 
@@ -232,7 +229,7 @@ describe('AddModelDialog', () => {
       ...snapshot,
       models: [existingModel('deepseek-chat')],
     })
-    render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />)
+    render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />, { wrapper: withWorkspaceScope() })
 
     await user.selectOptions(
       await screen.findByRole('combobox', { name: '供应商' }),
@@ -251,7 +248,7 @@ describe('AddModelDialog', () => {
     apiMocks.getSettings
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(snapshot)
-    render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />)
+    render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />, { wrapper: withWorkspaceScope() })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('offline')
     await user.click(screen.getByRole('button', { name: '重试' }))

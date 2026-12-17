@@ -17,7 +17,7 @@ import type {
   KnowledgeDocumentSummary,
 } from '@feynman-learn-partner/contracts'
 import { knowledgeApi } from '@/features/knowledge-base/api'
-import { useConversations } from '@/features/chat/conversations-provider'
+import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 
 export type KnowledgePageProps = {
   sidebarCollapsed: boolean
@@ -33,7 +33,7 @@ export function KnowledgePage({
   onToggleSidebar,
 }: KnowledgePageProps) {
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
-  const { scope } = useConversations()
+  const scope = useWorkspaceScope()
   const navigate = useNavigate()
   const [tab, setTab] = useState<KnowledgeDocumentListOptions['tab']>('recent')
   const [sort, setSort] =

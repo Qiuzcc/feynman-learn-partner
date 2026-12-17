@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,9 +14,6 @@ const apiMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/chat/conversations-provider', () => ({
-  useConversations: () => ({ scope: testScope }),
-}))
 vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => apiMocks }))
 
 const THREAD_A = 'thread-a'
@@ -60,7 +58,7 @@ function renderUseRun(threadId = THREAD_A) {
   return renderHook(
     (props: { threadId: string }) =>
       useKnowledgeDocRun({ threadId: props.threadId }),
-    { initialProps: { threadId } },
+    { initialProps: { threadId }, wrapper: withWorkspaceScope(testScope) },
   )
 }
 

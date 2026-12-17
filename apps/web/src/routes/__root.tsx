@@ -1,3 +1,4 @@
+import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import {
   createRootRoute,
@@ -153,18 +154,20 @@ function RootComponent() {
       {mounted !== null && !reset && (
         <div hidden={masked} inert={masked} key={mounted.scope.epoch}>
           <WorkspaceMask.Provider value={masked}>
-            <ConversationsProvider
-              scope={mounted.scope}
-              skipSuggestions={mounted.skipSuggestions}
-            >
-              <KnowledgeDocBridge>
-                <ChatRuntimeViewProvider>
-                  <ChatRuntimeHost />
-                  <DraftTransfer />
-                  <AppShell />
-                </ChatRuntimeViewProvider>
-              </KnowledgeDocBridge>
-            </ConversationsProvider>
+            <WorkspaceScopeProvider scope={mounted.scope}>
+              <ConversationsProvider
+                scope={mounted.scope}
+                skipSuggestions={mounted.skipSuggestions}
+              >
+                <KnowledgeDocBridge>
+                  <ChatRuntimeViewProvider>
+                    <ChatRuntimeHost />
+                    <DraftTransfer />
+                    <AppShell />
+                  </ChatRuntimeViewProvider>
+                </KnowledgeDocBridge>
+              </ConversationsProvider>
+            </WorkspaceScopeProvider>
           </WorkspaceMask.Provider>
         </div>
       )}

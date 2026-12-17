@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,7 +9,6 @@ import { invalidateModelOptions, useModelOptions } from './use-model-options'
 let scope: Scope
 const getSettings = vi.fn()
 vi.mock('./api', () => ({ settingsApi: () => ({ getSettings }) }))
-vi.mock('@/features/chat/conversations-provider', () => ({ useConversations: () => ({ scope }) }))
 
 const snapshot: SettingsResponse = {
   models: [
@@ -34,8 +34,8 @@ beforeEach(() => {
 
 describe('useModelOptions', () => {
   it('loads connected models once for concurrent consumers', async () => {
-    const first = renderHook(() => useModelOptions())
-    const second = renderHook(() => useModelOptions())
+    const first = renderHook(() => useModelOptions(), { wrapper: withWorkspaceScope(() => scope) })
+    const second = renderHook(() => useModelOptions(), { wrapper: withWorkspaceScope(() => scope) })
     await waitFor(() => expect(first.result.current.status).toBe('ready'))
     await waitFor(() => expect(second.result.current.status).toBe('ready'))
     expect(getSettings).toHaveBeenCalledTimes(1)
@@ -43,7 +43,7 @@ describe('useModelOptions', () => {
   })
 
   it('refetches after invalidation', async () => {
-    const view = renderHook(() => useModelOptions())
+    const view = renderHook(() => useModelOptions(), { wrapper: withWorkspaceScope(() => scope) })
     await waitFor(() => expect(view.result.current.status).toBe('ready'))
     invalidateModelOptions(scope)
     await waitFor(() => expect(getSettings).toHaveBeenCalledTimes(2))
@@ -52,7 +52,7 @@ describe('useModelOptions', () => {
 
   it('can retry after a failure without caching the error', async () => {
     vi.mocked(getSettings).mockRejectedValueOnce(new Error('offline'))
-    const view = renderHook(() => useModelOptions())
+    const view = renderHook(() => useModelOptions(), { wrapper: withWorkspaceScope(() => scope) })
     await waitFor(() => expect(view.result.current.status).toBe('error'))
     invalidateModelOptions(scope)
     await waitFor(() => expect(view.result.current.status).toBe('ready'))

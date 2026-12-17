@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -24,9 +25,6 @@ const apiMocks = vi.hoisted(() => ({
 const conversationState = { scope: testScope }
 
 vi.mock('@/features/knowledge-base/api', () => ({ knowledgeApi: () => apiMocks }))
-vi.mock('@/features/chat/conversations-provider', () => ({
-  useConversations: () => conversationState,
-}))
 vi.mock('@/components/markdown/markdown-editor', () => ({
   MarkdownEditor: ({
     defaultValue,
@@ -120,7 +118,7 @@ async function renderRoute(entry = '/knowledge/doc-1') {
         entry === '/knowledge' ? ['/', '/knowledge', entry] : [entry],
     }),
   })
-  const result = render(<RouterProvider router={router} />)
+  const result = render(<RouterProvider router={router} />, {wrapper: TestWorkspace})
   // TanStack 首轮匹配是异步 load 管线，等它提交后才能断言。
   await act(async () => {
     await router.load()
@@ -359,3 +357,5 @@ describe('KnowledgeDocumentRoute', () => {
     )
   })
 })
+
+const TestWorkspace = withWorkspaceScope(() => conversationState.scope)

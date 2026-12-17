@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,9 +16,6 @@ const apiMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/chat/conversations-provider', () => ({
-  useConversations: () => ({ scope: testScope }),
-}))
 vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => apiMocks }))
 
 vi.mock('@/components/markdown/markdown-editor', async () => {
@@ -75,12 +73,12 @@ async function flush() {
 
 async function renderPanel(threadId = THREAD_A) {
   return renderWithProbeRouter(
-    <KnowledgeDocProvider
+    <TestWorkspace><KnowledgeDocProvider
       threadId={threadId}
       onOpenPanel={vi.fn()}
     >
       <KnowledgeDocPanel />
-    </KnowledgeDocProvider>,
+    </KnowledgeDocProvider></TestWorkspace>,
   )
 }
 
@@ -246,12 +244,12 @@ describe('KnowledgeDocPanel', () => {
   it('restores the shared edited content when remounted', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
     const view = render(
-      <KnowledgeDocProvider
+      <TestWorkspace><KnowledgeDocProvider
         threadId={THREAD_A}
         onOpenPanel={vi.fn()}
       >
         <KnowledgeDocPanel />
-      </KnowledgeDocProvider>,
+      </KnowledgeDocProvider></TestWorkspace>,
     )
     await flush()
 
@@ -260,12 +258,12 @@ describe('KnowledgeDocPanel', () => {
     })
 
     view.rerender(
-      <KnowledgeDocProvider
+      <TestWorkspace><KnowledgeDocProvider
         threadId={THREAD_A}
         onOpenPanel={vi.fn()}
       >
         <KnowledgeDocPanel key="remount" />
-      </KnowledgeDocProvider>,
+      </KnowledgeDocProvider></TestWorkspace>,
     )
     await flush()
 
@@ -292,15 +290,17 @@ describe('KnowledgeDocPanel', () => {
       makeRun({ runId: 'run-2', threadId: 'thread-b', outline: '# 另一篇' }),
     ])
     rerender(
-      <KnowledgeDocProvider
+      <TestWorkspace><KnowledgeDocProvider
         threadId="thread-b"
         onOpenPanel={vi.fn()}
       >
         <KnowledgeDocPanel />
-      </KnowledgeDocProvider>,
+      </KnowledgeDocProvider></TestWorkspace>,
     )
     await flush()
 
     expect(screen.getByTestId('md-editor')).toHaveValue('# 另一篇')
   })
 })
+
+const TestWorkspace = withWorkspaceScope(testScope)

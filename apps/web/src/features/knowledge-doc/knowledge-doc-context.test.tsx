@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,9 +18,6 @@ const apiMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/chat/conversations-provider', () => ({
-  useConversations: () => ({ scope: testScope }),
-}))
 vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => apiMocks }))
 
 const THREAD_A = 'thread-a'
@@ -66,12 +64,12 @@ function renderProvider(onOpenPanel = vi.fn()) {
   }
 
   render(
-    <KnowledgeDocProvider
+    <TestWorkspace><KnowledgeDocProvider
       threadId={THREAD_A}
       onOpenPanel={onOpenPanel}
     >
       <Probe />
-    </KnowledgeDocProvider>,
+    </KnowledgeDocProvider></TestWorkspace>,
   )
 
   return {
@@ -257,3 +255,5 @@ it.each([true, false])('keeps the live anchor on reopen (refresh fails: %s)', as
   expect(harness.value.clientAnchorRunId).toBe('run-1')
   expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledTimes(1)
 })
+
+const TestWorkspace = withWorkspaceScope(testScope)

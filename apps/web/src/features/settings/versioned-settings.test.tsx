@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Scope } from '@/lib/workspace'
@@ -6,7 +7,6 @@ import { invalidateModelOptions, useModelOptions } from './use-model-options'
 import { settingsApi, type SettingsView } from './api'
 
 let scope: Scope
-vi.mock('@/features/chat/conversations-provider', () => ({ useConversations: () => ({ scope }) }))
 const snapshot: SettingsView = {
   version: 0, connections: [], providerPresets: [],
   models: [{ id: 'm', connectionId: 'c', providerId: 'custom', providerName: 'Custom',
@@ -22,7 +22,7 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 async function edit() {
-  render(<ModelSettings />)
+  render(<ModelSettings />, { wrapper: withWorkspaceScope(() => scope) })
   fireEvent.click(await screen.findByRole('button', { name: /编辑 first/ }))
   fireEvent.change(screen.getByLabelText(/模型名称/), { target: { value: 'changed' } })
   fireEvent.click(screen.getByRole('button', { name: '保存' }))
@@ -65,10 +65,10 @@ it('reloads only on explicit conflict recovery, without replaying the edit', asy
     .mockResolvedValueOnce(Response.json({ ...snapshot, version: 3, models: [] }))
     .mockResolvedValueOnce(Response.json({ error: 'Settings version conflict' }, { status: 409 }))
     .mockResolvedValueOnce(Response.json({ ...snapshot, version: 3, models: [] }))
-  render(<ModelSettings />)
+  render(<ModelSettings />, { wrapper: withWorkspaceScope(() => scope) })
   fireEvent.click(await screen.findByRole('button', { name: /编辑 first/ }))
   fireEvent.change(screen.getByLabelText(/模型名称/), { target: { value: 'old draft' } })
-  const options = renderHook(() => useModelOptions())
+  const options = renderHook(() => useModelOptions(), { wrapper: withWorkspaceScope(() => scope) })
   invalidateModelOptions(scope)
   await waitFor(() => expect(options.result.current.models).toEqual([]))
   fireEvent.click(screen.getByRole('button', { name: '保存' }))
@@ -94,7 +94,7 @@ it('does not share a pending model request with another scope', async () => {
   let release!: (response: Response) => void
   transport.mockReturnValueOnce(new Promise(resolve => { release = resolve }))
     .mockResolvedValueOnce(Response.json({ ...snapshot, models: [] }))
-  const view = renderHook(() => useModelOptions())
+  const view = renderHook(() => useModelOptions(), { wrapper: withWorkspaceScope(() => scope) })
   scope = { ...scope, userId: 'b', epoch: 2, signal: new AbortController().signal }
   view.rerender()
   expect(transport).toHaveBeenCalledTimes(2)

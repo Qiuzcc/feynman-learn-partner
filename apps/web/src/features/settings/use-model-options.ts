@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { ModelEntry, SettingsResponse } from '@feynman-learn-partner/contracts'
-import { useConversations } from '@/features/chat/conversations-provider'
+import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { ConversationApiError } from '@/lib/request'
 import type { Scope } from '@/lib/workspace'
 import { settingsApi, type SettingsView } from './api'
@@ -66,7 +66,7 @@ function storeFor(scope: Scope) {
 }
 
 export function useModelOptions(): ModelOptions {
-  const { scope } = useConversations()
+  const scope = useWorkspaceScope()
   const store = storeFor(scope)
   return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
 }
@@ -77,7 +77,7 @@ export function invalidateModelOptions(scope: Scope) {
 
 // Form snapshots stay local: refreshing chat options must never rebase an open draft.
 export function useSettingsForm(initial?: SettingsView, open = true) {
-  const { scope } = useConversations()
+  const scope = useWorkspaceScope()
   const api = useMemo(() => settingsApi(scope), [scope])
   const [settings, setSettings] = useState(initial)
   const [loadError, setLoadError] = useState<string | null>(null)
