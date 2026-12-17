@@ -33,14 +33,15 @@ vi.mock('@/features/chat/assistant', () => ({ Assistant: FakeAssistant }))
 vi.mock('@/features/chat/chat-runtime-host', async () => {
   const { useEffect } = await import('react')
   const { createPortal } = await import('react-dom')
+  const { useWorkspaceScope } = await import('@/components/workspace/workspace-scope')
   const { useChatRuntimeViewTarget } =
     await import('@/features/chat/chat-runtime-view-context')
   const { useConversations: useConversationsContext } =
     await import('@/features/chat/conversations-provider')
   return {
     ChatRuntimeHost: () => {
+      const scope = useWorkspaceScope()
       const {
-        scope,
         records,
         activeRuntimeKey,
         canStartRun,

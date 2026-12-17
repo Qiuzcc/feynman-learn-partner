@@ -155,10 +155,7 @@ function RootComponent() {
         <div hidden={masked} inert={masked} key={mounted.scope.epoch}>
           <WorkspaceMask.Provider value={masked}>
             <WorkspaceScopeProvider scope={mounted.scope}>
-              <ConversationsProvider
-                scope={mounted.scope}
-                skipSuggestions={mounted.skipSuggestions}
-              >
+              <ConversationsProvider skipSuggestions={mounted.skipSuggestions}>
                 <KnowledgeDocBridge>
                   <ChatRuntimeViewProvider>
                     <ChatRuntimeHost />

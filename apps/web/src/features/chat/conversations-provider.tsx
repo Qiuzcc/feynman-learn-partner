@@ -1,3 +1,4 @@
+import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import type { UIMessage } from 'ai'
 import {
   createContext,
@@ -40,7 +41,6 @@ import { Button } from '@/components/ui/button'
 export const DRAFT_THREAD_ID = 'new'
 
 export type ConversationsContextValue = ChatRuntimeRegistry & {
-  scope: Scope
   conversations: ConversationDTO[]
   draftModelConfig: ConversationModelConfigInput | null
   setDraftModelConfig: (input: ConversationModelConfigInput | null) => void
@@ -121,15 +121,14 @@ function firstUserText(message: UIMessage): string | null {
 
 export function ConversationsProvider({
   children,
-  scope,
   skipSuggestions = false,
   settleTimeoutMs = DEFAULT_SETTLE_TIMEOUT_MS,
 }: {
   children: ReactNode
-  scope: Scope
   skipSuggestions?: boolean
   settleTimeoutMs?: number
 }) {
+  const scope = useWorkspaceScope()
   const navigate = useNavigate()
   const { pathname: rawPathname } = useLocation()
   // 与 parseChatThreadId 及“已在目标 URL”比较共用解码后的 pathname，
@@ -690,7 +689,6 @@ export function ConversationsProvider({
   const value = useMemo<ConversationsContextValue>(
     () => ({
       ...registry,
-      scope,
       conversations,
       draftModelConfig,
       setDraftModelConfig,
@@ -728,7 +726,6 @@ export function ConversationsProvider({
       registry,
       remove,
       rename,
-      scope,
       select,
       updateModelConfig,
       welcomeSuggestions,

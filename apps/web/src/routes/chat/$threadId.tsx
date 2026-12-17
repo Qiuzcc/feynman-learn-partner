@@ -1,3 +1,4 @@
+import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
@@ -11,7 +12,8 @@ export const Route = createFileRoute('/chat/$threadId')({
 function ChatRouteComponent() {
   const layout = useWorkspaceLayout()
   const { threadId } = Route.useParams()
-  const { loadedThreadId, scope } = useConversations()
+  const scope = useWorkspaceScope()
+  const { loadedThreadId } = useConversations()
   if (scope.signal.aborted) return null
   // URL 提交可能晚于草稿转正；遮蔽不匹配的内容，但保留运行时挂载点。
   const switching = loadedThreadId !== null && loadedThreadId !== threadId

@@ -1,3 +1,4 @@
+import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -36,9 +37,6 @@ const kdMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/chat/conversations-provider', () => ({
-  useConversations: () => ({ scope: testScope }),
-}))
 vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => kdMocks }))
 
 vi.mock('@/features/chat/api', async importOriginal => ({
@@ -108,16 +106,15 @@ function renderAssistant(
   canStartRun = true,
 ) {
   return render(
-    <KnowledgeDocProvider
-      threadId={threadId}
-      onOpenPanel={vi.fn()}
-    >
-      <AssistantHarness
-        initialMessages={initialMessages}
-        threadId={threadId ?? 'new'}
-        canStartRun={canStartRun}
-      />
-    </KnowledgeDocProvider>,
+    <WorkspaceScopeProvider scope={testScope}>
+      <KnowledgeDocProvider threadId={threadId} onOpenPanel={vi.fn()}>
+        <AssistantHarness
+          initialMessages={initialMessages}
+          threadId={threadId ?? 'new'}
+          canStartRun={canStartRun}
+        />
+      </KnowledgeDocProvider>
+    </WorkspaceScopeProvider>,
   )
 }
 
@@ -175,9 +172,7 @@ describe('Assistant slash command', () => {
     expect(item).toBeEnabled()
     await user.click(item!)
 
-    expect(kdMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
-      'thread-a',
-    )
+    expect(kdMocks.startKnowledgeDocRun).toHaveBeenCalledWith('thread-a')
     expect(input).toHaveValue('')
   })
 

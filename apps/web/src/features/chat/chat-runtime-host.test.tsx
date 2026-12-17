@@ -1,3 +1,4 @@
+import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
 import { render, screen } from '@testing-library/react'
 import { act, renderHook } from '@testing-library/react'
@@ -40,7 +41,6 @@ function contextValue(
 ): ConversationsContextValue {
   return {
     ...registry,
-    scope: testScope,
     welcomeSuggestions: [],
     conversations: [],
     draftModelConfig: null,
@@ -65,9 +65,11 @@ function contextValue(
 
 function renderHost(value: ConversationsContextValue) {
   return render(
-    <ConversationsContext.Provider value={value}>
-      <ChatRuntimeHost />
-    </ConversationsContext.Provider>,
+    <WorkspaceScopeProvider scope={testScope}>
+      <ConversationsContext.Provider value={value}>
+        <ChatRuntimeHost />
+      </ConversationsContext.Provider>
+    </WorkspaceScopeProvider>,
   )
 }
 
@@ -75,7 +77,9 @@ describe('ChatRuntimeHost', () => {
   it('cancels active streams and removes reservations on scope invalidation', () => {
     const controller = new AbortController()
     const cancelRun = vi.fn()
-    const { result } = renderHook(() => useChatRuntimeRegistry(controller.signal))
+    const { result } = renderHook(() =>
+      useChatRuntimeRegistry(controller.signal),
+    )
     act(() => {
       result.current.activateRuntime(record('a'))
       result.current.attachRuntime('a', {

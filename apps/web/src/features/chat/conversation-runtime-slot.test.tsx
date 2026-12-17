@@ -1,3 +1,4 @@
+import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import type { AssistantRuntime, ThreadSuggestion } from '@assistant-ui/react'
@@ -94,7 +95,6 @@ function contextValue(
   overrides: Partial<ConversationsContextValue> = {},
 ): ConversationsContextValue {
   return {
-    scope: testScope,
     welcomeSuggestions: ['Dynamic one', 'Dynamic two'],
     conversations: [],
     draftModelConfig: null,
@@ -135,16 +135,23 @@ function contextValue(
   }
 }
 
-function renderSlot(value = contextValue(), initialMessages: UIMessage[] = [], threadId = 'new') {
+function renderSlot(
+  value = contextValue(),
+  initialMessages: UIMessage[] = [],
+  threadId = 'new',
+  scope = testScope,
+) {
   return render(
-    <ConversationsContext.Provider value={value}>
-      <ConversationRuntimeSlot
-        runtimeKey="draft:1"
-        threadId={threadId}
-        initialMessages={initialMessages}
-        initialPage={{ hasMore: false, nextCursor: null }}
-      />
-    </ConversationsContext.Provider>,
+    <WorkspaceScopeProvider scope={scope}>
+      <ConversationsContext.Provider value={value}>
+        <ConversationRuntimeSlot
+          runtimeKey="draft:1"
+          threadId={threadId}
+          initialMessages={initialMessages}
+          initialPage={{ hasMore: false, nextCursor: null }}
+        />
+      </ConversationsContext.Provider>
+    </WorkspaceScopeProvider>,
   )
 }
 
@@ -166,7 +173,13 @@ beforeEach(() => {
   mocks.assistant.mockReset()
   mocks.collapseVisibleThreadPath.mockReset()
   mocks.useModelOptions.mockReset().mockReturnValue({
-    models: [], defaults: { modelEntryId: 'default-model', reasoningLevel: 'standard', contextUsageLimit: 200_000 }, status: 'ready',
+    models: [],
+    defaults: {
+      modelEntryId: 'default-model',
+      reasoningLevel: 'standard',
+      contextUsageLimit: 200_000,
+    },
+    status: 'ready',
   })
 })
 
@@ -196,8 +209,12 @@ describe('ConversationRuntimeSlot', () => {
     target.id = 'chat-runtime-view'
     document.body.append(target)
     renderSlot()
-    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
-    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({ contextUsageLimit: 200_000 }))
+    expect(
+      await within(target).findByTestId('assistant-view'),
+    ).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(
+      expect.objectContaining({ contextUsageLimit: 200_000 }),
+    )
     target.remove()
   })
 
@@ -210,9 +227,23 @@ describe('ConversationRuntimeSlot', () => {
       defaults: null,
       status: 'ready',
     })
-    renderSlot(contextValue({ draftModelConfig: { modelEntryId: 'picked', contextUsageLimit: 400_000 } }))
-    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
-    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({ contextUsageLimit: 400_000, modelBlockReason: undefined }))
+    renderSlot(
+      contextValue({
+        draftModelConfig: {
+          modelEntryId: 'picked',
+          contextUsageLimit: 400_000,
+        },
+      }),
+    )
+    expect(
+      await within(target).findByTestId('assistant-view'),
+    ).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        contextUsageLimit: 400_000,
+        modelBlockReason: undefined,
+      }),
+    )
     target.remove()
   })
 
@@ -226,8 +257,12 @@ describe('ConversationRuntimeSlot', () => {
       status: 'ready',
     })
     renderSlot()
-    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
-    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({ modelBlockReason: '请先选择模型' }))
+    expect(
+      await within(target).findByTestId('assistant-view'),
+    ).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(
+      expect.objectContaining({ modelBlockReason: '请先选择模型' }),
+    )
     target.remove()
   })
 
@@ -236,13 +271,23 @@ describe('ConversationRuntimeSlot', () => {
     target.id = 'chat-runtime-view'
     document.body.append(target)
     renderSlot()
-    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
-    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({ modelBlockReason: '未配置模型，无法发送' }))
+    expect(
+      await within(target).findByTestId('assistant-view'),
+    ).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(
+      expect.objectContaining({ modelBlockReason: '未配置模型，无法发送' }),
+    )
     mocks.assistant.mockClear()
-    mocks.useModelOptions.mockReturnValue({ models: [], defaults: null, status: 'loading' })
+    mocks.useModelOptions.mockReturnValue({
+      models: [],
+      defaults: null,
+      status: 'loading',
+    })
     renderSlot(contextValue({ loadedThreadId: 'thread-a' }), [], 'thread-a')
     await waitFor(() => expect(mocks.assistant).toHaveBeenCalled())
-    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({ modelBlockReason: undefined }))
+    expect(mocks.assistant).toHaveBeenLastCalledWith(
+      expect.objectContaining({ modelBlockReason: undefined }),
+    )
     target.remove()
   })
 
@@ -284,28 +329,51 @@ describe('ConversationRuntimeSlot', () => {
     document.body.append(target)
     const value = contextValue({
       loadedThreadId: 'thread-a',
-      conversations: [{
-        id: 'thread-a', resourceId: 'resource-a', title: 'Legacy', titleKind: 'generated',
-        contextUsageLimit: 128_000, modelConfig: null,
-        createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
-      }],
+      conversations: [
+        {
+          id: 'thread-a',
+          resourceId: 'resource-a',
+          title: 'Legacy',
+          titleKind: 'generated',
+          contextUsageLimit: 128_000,
+          modelConfig: null,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
     })
     renderSlot(value, [], 'thread-a')
-    expect(await within(target).findByTestId('assistant-view')).toBeInTheDocument()
-    expect(mocks.assistant).toHaveBeenLastCalledWith(expect.objectContaining({
-      modelConfig: { modelEntryId: 'default-model', reasoningLevel: 'standard', contextUsageLimit: 200_000 },
-    }))
+    expect(
+      await within(target).findByTestId('assistant-view'),
+    ).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        modelConfig: {
+          modelEntryId: 'default-model',
+          reasoningLevel: 'standard',
+          contextUsageLimit: 200_000,
+        },
+      }),
+    )
     expect(value.updateModelConfig).not.toHaveBeenCalled()
     target.remove()
   })
 
   it('discards title and terminal callbacks from a signed-out stream', () => {
     const controller = new AbortController()
-    const value = contextValue({ scope: { ...testScope, signal: controller.signal } })
-    renderSlot(value, [], 'thread-a')
-    const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+    const value = contextValue()
+    renderSlot(value, [], 'thread-a', {
+      ...testScope,
+      signal: controller.signal,
+    })
+    const options = mocks.useChatRuntime.mock.calls.at(
+      -1,
+    )?.[0] as RuntimeOptions
     controller.abort()
-    options.onData({ type: 'data-thread-title', data: { threadId: 'thread-a', title: 'late' } })
+    options.onData({
+      type: 'data-thread-title',
+      data: { threadId: 'thread-a', title: 'late' },
+    })
     options.onFinish({ messages: [] })
     options.onError()
     expect(value.applyGeneratedTitle).not.toHaveBeenCalled()
@@ -321,8 +389,11 @@ describe('ConversationRuntimeSlot', () => {
 
   it('collapses the visible path after an edit stream finishes', () => {
     renderSlot()
-    const transport = mocks.createChatTransport.mock.calls[0]?.[0] as TransportOptions
-    const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+    const transport = mocks.createChatTransport.mock
+      .calls[0]?.[0] as TransportOptions
+    const options = mocks.useChatRuntime.mock.calls.at(
+      -1,
+    )?.[0] as RuntimeOptions
 
     act(() => {
       transport.onEditStart?.()
@@ -334,8 +405,11 @@ describe('ConversationRuntimeSlot', () => {
 
   it('collapses the visible path after an edit stream fails', () => {
     renderSlot()
-    const transport = mocks.createChatTransport.mock.calls[0]?.[0] as TransportOptions
-    const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+    const transport = mocks.createChatTransport.mock
+      .calls[0]?.[0] as TransportOptions
+    const options = mocks.useChatRuntime.mock.calls.at(
+      -1,
+    )?.[0] as RuntimeOptions
 
     act(() => {
       transport.onEditStart?.()
@@ -347,7 +421,8 @@ describe('ConversationRuntimeSlot', () => {
 
   it('collapses the visible path when an edit run stops', () => {
     renderSlot()
-    const transport = mocks.createChatTransport.mock.calls[0]?.[0] as TransportOptions
+    const transport = mocks.createChatTransport.mock
+      .calls[0]?.[0] as TransportOptions
 
     act(() => {
       transport.onEditStart?.()
@@ -364,7 +439,9 @@ describe('ConversationRuntimeSlot', () => {
 
   it('does not collapse a normal stream', () => {
     renderSlot()
-    const options = mocks.useChatRuntime.mock.calls.at(-1)?.[0] as RuntimeOptions
+    const options = mocks.useChatRuntime.mock.calls.at(
+      -1,
+    )?.[0] as RuntimeOptions
 
     act(() => options.onFinish({ messages: [] }))
 

@@ -1,3 +1,4 @@
+import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
 import { useState } from 'react'
 import { screen, waitFor } from '@testing-library/react'
@@ -130,14 +131,16 @@ describe('persistent runtime view integration', () => {
     )
 
     const { container } = await renderWithProbeRouter(
-      <ConversationsProvider scope={testScope}>
-        <KnowledgeDocBridge>
-          <ChatRuntimeViewProvider>
-            <ChatRuntimeHost />
-            <Harness />
-          </ChatRuntimeViewProvider>
-        </KnowledgeDocBridge>
-      </ConversationsProvider>,
+      <WorkspaceScopeProvider scope={testScope}>
+        <ConversationsProvider>
+          <KnowledgeDocBridge>
+            <ChatRuntimeViewProvider>
+              <ChatRuntimeHost />
+              <Harness />
+            </ChatRuntimeViewProvider>
+          </KnowledgeDocBridge>
+        </ConversationsProvider>
+      </WorkspaceScopeProvider>,
       { initialEntries: ['/chat/new'] },
     )
 
@@ -164,14 +167,16 @@ describe('persistent runtime view integration', () => {
     apiMocks.listConversations.mockResolvedValue([])
 
     await renderWithProbeRouter(
-      <ConversationsProvider scope={testScope}>
-        <KnowledgeDocBridge>
-          <ChatRuntimeViewProvider>
-            <ChatRuntimeHost />
-            <Harness />
-          </ChatRuntimeViewProvider>
-        </KnowledgeDocBridge>
-      </ConversationsProvider>,
+      <WorkspaceScopeProvider scope={testScope}>
+        <ConversationsProvider>
+          <KnowledgeDocBridge>
+            <ChatRuntimeViewProvider>
+              <ChatRuntimeHost />
+              <Harness />
+            </ChatRuntimeViewProvider>
+          </KnowledgeDocBridge>
+        </ConversationsProvider>
+      </WorkspaceScopeProvider>,
       { initialEntries: ['/chat/new'] },
     )
 
@@ -185,14 +190,16 @@ describe('persistent runtime view integration', () => {
     apiMocks.listConversations.mockResolvedValue([])
 
     await renderWithProbeRouter(
-      <ConversationsProvider scope={testScope}>
-        <KnowledgeDocBridge>
-          <ChatRuntimeViewProvider>
-            <ChatRuntimeHost />
-            <Harness />
-          </ChatRuntimeViewProvider>
-        </KnowledgeDocBridge>
-      </ConversationsProvider>,
+      <WorkspaceScopeProvider scope={testScope}>
+        <ConversationsProvider>
+          <KnowledgeDocBridge>
+            <ChatRuntimeViewProvider>
+              <ChatRuntimeHost />
+              <Harness />
+            </ChatRuntimeViewProvider>
+          </KnowledgeDocBridge>
+        </ConversationsProvider>
+      </WorkspaceScopeProvider>,
       { initialEntries: ['/chat/new'] },
     )
 
@@ -214,14 +221,16 @@ describe('persistent runtime view integration', () => {
   it('keeps rendered messages when the real chat view unmounts and remounts', async () => {
     const user = userEvent.setup()
     await renderWithProbeRouter(
-      <ConversationsProvider scope={testScope}>
-        <KnowledgeDocBridge>
-          <ChatRuntimeViewProvider>
-            <ChatRuntimeHost />
-            <Harness />
-          </ChatRuntimeViewProvider>
-        </KnowledgeDocBridge>
-      </ConversationsProvider>,
+      <WorkspaceScopeProvider scope={testScope}>
+        <ConversationsProvider>
+          <KnowledgeDocBridge>
+            <ChatRuntimeViewProvider>
+              <ChatRuntimeHost />
+              <Harness />
+            </ChatRuntimeViewProvider>
+          </KnowledgeDocBridge>
+        </ConversationsProvider>
+      </WorkspaceScopeProvider>,
       { initialEntries: ['/chat/thread-a'] },
     )
 

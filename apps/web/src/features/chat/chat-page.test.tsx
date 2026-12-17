@@ -1,3 +1,4 @@
+import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
 import { screen } from '@testing-library/react'
@@ -7,7 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProbeRouter } from '@/test/router'
 import type { AssistantProps } from '@/features/chat/assistant'
 import { useKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
-import type { ConversationDTO, KnowledgeDocRun } from '@feynman-learn-partner/contracts'
+import type {
+  ConversationDTO,
+  KnowledgeDocRun,
+} from '@feynman-learn-partner/contracts'
 import { ChatPage } from './chat-page'
 import { ChatRuntimeHost } from './chat-runtime-host'
 import { ChatRuntimeViewProvider } from './chat-runtime-view-context'
@@ -77,7 +81,9 @@ const knowledgeDocApiMocks = vi.hoisted(() => ({
   saveKnowledgeDocDraft: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => knowledgeDocApiMocks }))
+vi.mock('@/features/knowledge-doc/api', () => ({
+  runApi: () => knowledgeDocApiMocks,
+}))
 
 function makeRun(
   threadId: string,
@@ -156,7 +162,6 @@ function createValue(
   overrides: Partial<ConversationsContextValue> = {},
 ): ConversationsContextValue {
   return {
-    scope: testScope,
     welcomeSuggestions: [],
     conversations: [conversationA, conversationB],
     draftModelConfig: null,
@@ -257,17 +262,19 @@ async function renderRoute(
     onToggleSidebar = () => {},
   } = options
   return renderWithProbeRouter(
-    <ConversationsContext.Provider value={value}>
-      <KnowledgeDocBridge>
-        <ChatRuntimeViewProvider>
-          <ChatRuntimeHost />
-          <ChatPage
-            sidebarCollapsed={sidebarCollapsed}
-            onToggleSidebar={onToggleSidebar}
-          />
-        </ChatRuntimeViewProvider>
-      </KnowledgeDocBridge>
-    </ConversationsContext.Provider>,
+    <WorkspaceScopeProvider scope={testScope}>
+      <ConversationsContext.Provider value={value}>
+        <KnowledgeDocBridge>
+          <ChatRuntimeViewProvider>
+            <ChatRuntimeHost />
+            <ChatPage
+              sidebarCollapsed={sidebarCollapsed}
+              onToggleSidebar={onToggleSidebar}
+            />
+          </ChatRuntimeViewProvider>
+        </KnowledgeDocBridge>
+      </ConversationsContext.Provider>
+    </WorkspaceScopeProvider>,
     { initialEntries },
   )
 }
@@ -304,16 +311,18 @@ describe('ChatRoute', () => {
 
     await user.click(screen.getByRole('button', { name: 'Open knowledge doc' }))
     view.rerenderUi(
-      <ConversationsContext.Provider
-        value={{ ...value, loadedThreadId: 'thread-b' }}
-      >
-        <KnowledgeDocBridge>
-          <ChatRuntimeViewProvider>
-            <ChatRuntimeHost />
-            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
-          </ChatRuntimeViewProvider>
-        </KnowledgeDocBridge>
-      </ConversationsContext.Provider>,
+      <WorkspaceScopeProvider scope={testScope}>
+        <ConversationsContext.Provider
+          value={{ ...value, loadedThreadId: 'thread-b' }}
+        >
+          <KnowledgeDocBridge>
+            <ChatRuntimeViewProvider>
+              <ChatRuntimeHost />
+              <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+            </ChatRuntimeViewProvider>
+          </KnowledgeDocBridge>
+        </ConversationsContext.Provider>
+      </WorkspaceScopeProvider>,
     )
 
     expect(await screen.findByTestId('knowledge-doc-panel')).toHaveAttribute(
@@ -332,20 +341,22 @@ describe('ChatRoute', () => {
 
     await user.click(screen.getByRole('button', { name: 'Open knowledge doc' }))
     view.rerenderUi(
-      <ConversationsContext.Provider
-        value={{
-          ...value,
-          loadedThreadId: 'thread-b',
-          conversations: [conversationB],
-        }}
-      >
-        <KnowledgeDocBridge>
-          <ChatRuntimeViewProvider>
-            <ChatRuntimeHost />
-            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
-          </ChatRuntimeViewProvider>
-        </KnowledgeDocBridge>
-      </ConversationsContext.Provider>,
+      <WorkspaceScopeProvider scope={testScope}>
+        <ConversationsContext.Provider
+          value={{
+            ...value,
+            loadedThreadId: 'thread-b',
+            conversations: [conversationB],
+          }}
+        >
+          <KnowledgeDocBridge>
+            <ChatRuntimeViewProvider>
+              <ChatRuntimeHost />
+              <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+            </ChatRuntimeViewProvider>
+          </KnowledgeDocBridge>
+        </ConversationsContext.Provider>
+      </WorkspaceScopeProvider>,
     )
 
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
@@ -384,16 +395,18 @@ describe('ChatRoute', () => {
     ).toBeInTheDocument()
 
     view.rerenderUi(
-      <ConversationsContext.Provider
-        value={createValue({ loadedThreadId: 'thread-b' })}
-      >
-        <KnowledgeDocBridge>
-          <ChatRuntimeViewProvider>
-            <ChatRuntimeHost />
-            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
-          </ChatRuntimeViewProvider>
-        </KnowledgeDocBridge>
-      </ConversationsContext.Provider>,
+      <WorkspaceScopeProvider scope={testScope}>
+        <ConversationsContext.Provider
+          value={createValue({ loadedThreadId: 'thread-b' })}
+        >
+          <KnowledgeDocBridge>
+            <ChatRuntimeViewProvider>
+              <ChatRuntimeHost />
+              <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+            </ChatRuntimeViewProvider>
+          </KnowledgeDocBridge>
+        </ConversationsContext.Provider>
+      </WorkspaceScopeProvider>,
     )
 
     expect(
@@ -404,14 +417,16 @@ describe('ChatRoute', () => {
     ).not.toBeInTheDocument()
 
     view.rerenderUi(
-      <ConversationsContext.Provider value={value}>
-        <KnowledgeDocBridge>
-          <ChatRuntimeViewProvider>
-            <ChatRuntimeHost />
-            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
-          </ChatRuntimeViewProvider>
-        </KnowledgeDocBridge>
-      </ConversationsContext.Provider>,
+      <WorkspaceScopeProvider scope={testScope}>
+        <ConversationsContext.Provider value={value}>
+          <KnowledgeDocBridge>
+            <ChatRuntimeViewProvider>
+              <ChatRuntimeHost />
+              <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+            </ChatRuntimeViewProvider>
+          </KnowledgeDocBridge>
+        </ConversationsContext.Provider>
+      </WorkspaceScopeProvider>,
     )
 
     expect(
@@ -489,14 +504,16 @@ describe('ChatRoute', () => {
     expect(screen.queryByTestId('page-header')).not.toBeInTheDocument()
 
     view.rerenderUi(
-      <ConversationsContext.Provider value={createValue()}>
-        <KnowledgeDocBridge>
-          <ChatRuntimeViewProvider>
-            <ChatRuntimeHost />
-            <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
-          </ChatRuntimeViewProvider>
-        </KnowledgeDocBridge>
-      </ConversationsContext.Provider>,
+      <WorkspaceScopeProvider scope={testScope}>
+        <ConversationsContext.Provider value={createValue()}>
+          <KnowledgeDocBridge>
+            <ChatRuntimeViewProvider>
+              <ChatRuntimeHost />
+              <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+            </ChatRuntimeViewProvider>
+          </KnowledgeDocBridge>
+        </ConversationsContext.Provider>
+      </WorkspaceScopeProvider>,
     )
 
     expect(screen.getByTestId('page-header')).toBeInTheDocument()

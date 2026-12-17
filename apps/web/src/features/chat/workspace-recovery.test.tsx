@@ -1,3 +1,4 @@
+import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { renderWithProbeRouter } from '@/test/router'
@@ -71,9 +72,11 @@ function Probe() {
 function start(path = '/') {
   const scope = { origin, userId: 'alice', signal: controller.signal, epoch: 1 }
   return renderWithProbeRouter(
-    <ConversationsProvider scope={scope}>
-      <Probe />
-    </ConversationsProvider>,
+    <WorkspaceScopeProvider scope={scope}>
+      <ConversationsProvider>
+        <Probe />
+      </ConversationsProvider>
+    </WorkspaceScopeProvider>,
     { initialEntries: [path] },
   )
 }
@@ -110,26 +113,39 @@ it('replaces an unreadable link with a draft without fetching its history', asyn
     network.mock.calls.some(([url]) => String(url).includes('/messages')),
   ).toBe(false)
 })
-it.each([403, 404])('opens a draft on initial history %i despite a stale list', async status => {
-  deniedHistory = status
-  const { router } = await start('/chat/b')
-  await waitFor(() => expect(router.state.location.pathname).toBe('/chat/new'))
-  expect(screen.getByTestId('state').textContent).toBe('new:')
-})
-it.each([403, 404])('replaces a back target when its history returns %i', async status => {
-  const { router } = await start('/chat/b')
-  await screen.findByText('b:history-b')
-  await act(async () => {
-    await router.navigate({ to: '/chat/$threadId', params: { threadId: 'a' } })
-  })
-  await screen.findByText('a:history-a')
-  deniedHistory = status
-  await act(async () => router.history.back())
-  await waitFor(() => expect(router.state.location.pathname).toBe('/chat/new'))
-  expect(screen.getByTestId('state').textContent).toBe('new:')
-  expect(localStorage.getItem(key)).toBe('a')
-  expect(router.history.canGoBack()).toBe(false)
-})
+it.each([403, 404])(
+  'opens a draft on initial history %i despite a stale list',
+  async status => {
+    deniedHistory = status
+    const { router } = await start('/chat/b')
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/chat/new'),
+    )
+    expect(screen.getByTestId('state').textContent).toBe('new:')
+  },
+)
+it.each([403, 404])(
+  'replaces a back target when its history returns %i',
+  async status => {
+    const { router } = await start('/chat/b')
+    await screen.findByText('b:history-b')
+    await act(async () => {
+      await router.navigate({
+        to: '/chat/$threadId',
+        params: { threadId: 'a' },
+      })
+    })
+    await screen.findByText('a:history-a')
+    deniedHistory = status
+    await act(async () => router.history.back())
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/chat/new'),
+    )
+    expect(screen.getByTestId('state').textContent).toBe('new:')
+    expect(localStorage.getItem(key)).toBe('a')
+    expect(router.history.canGoBack()).toBe(false)
+  },
+)
 it('keeps the selection through a failed list and retry', async () => {
   localStorage.setItem(key, 'b')
   failList = true

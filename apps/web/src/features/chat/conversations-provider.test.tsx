@@ -1,3 +1,4 @@
+import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
@@ -112,18 +113,47 @@ function Probe() {
         {conversations.conversations.map(item => item.title).join('|')}
       </output>
       <output data-testid="model-config">
-        {JSON.stringify(conversations.conversations.find(item => item.id === 'thread-a')?.modelConfig ?? null)}
+        {JSON.stringify(
+          conversations.conversations.find(item => item.id === 'thread-a')
+            ?.modelConfig ?? null,
+        )}
       </output>
-      <button type="button" onClick={() => conversations.setDraftModelConfig({ modelEntryId: 'model-b', contextUsageLimit: null })}>
+      <button
+        type="button"
+        onClick={() =>
+          conversations.setDraftModelConfig({
+            modelEntryId: 'model-b',
+            contextUsageLimit: null,
+          })
+        }
+      >
         choose-draft-model
       </button>
-      <button type="button" onClick={() => void conversations.updateModelConfig('thread-a', { modelEntryId: 'model-b', contextUsageLimit: 400_000 }).then(result => {
-        const output = screen.getByTestId('draft-thread')
-        output.textContent = JSON.stringify(result)
-      })}>
+      <button
+        type="button"
+        onClick={() =>
+          void conversations
+            .updateModelConfig('thread-a', {
+              modelEntryId: 'model-b',
+              contextUsageLimit: 400_000,
+            })
+            .then(result => {
+              const output = screen.getByTestId('draft-thread')
+              output.textContent = JSON.stringify(result)
+            })
+        }
+      >
         update-model
       </button>
-      <button type="button" onClick={() => void conversations.updateModelConfig('thread-a', { modelEntryId: 'model-c', contextUsageLimit: 1_024_000 })}>
+      <button
+        type="button"
+        onClick={() =>
+          void conversations.updateModelConfig('thread-a', {
+            modelEntryId: 'model-c',
+            contextUsageLimit: 1_024_000,
+          })
+        }
+      >
         update-model-c
       </button>
       <output data-testid="active-key">
@@ -282,9 +312,11 @@ function Probe() {
 async function renderProvider(initialEntry = '/', settleTimeoutMs?: number) {
   return renderWithProbeRouter(
     <>
-      <ConversationsProvider scope={testScope} settleTimeoutMs={settleTimeoutMs}>
-        <Probe />
-      </ConversationsProvider>
+      <WorkspaceScopeProvider scope={testScope}>
+        <ConversationsProvider settleTimeoutMs={settleTimeoutMs}>
+          <Probe />
+        </ConversationsProvider>
+      </WorkspaceScopeProvider>
       <LocationProbe />
     </>,
     { initialEntries: [initialEntry] },
@@ -332,10 +364,9 @@ describe('ConversationsProvider', () => {
       ),
     )
     expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledTimes(1)
-    expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledWith(
-      testScope,
-      { signal: expect.any(AbortSignal) },
-    )
+    expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledWith(testScope, {
+      signal: expect.any(AbortSignal),
+    })
   })
 
   it('reuses startup suggestions when drafts are recreated', async () => {
@@ -363,7 +394,10 @@ describe('ConversationsProvider', () => {
   })
 
   it('resolves the stored thread, loads its history and navigates', async () => {
-    window.localStorage.setItem(JSON.stringify([location.origin, 'test', 'thread']), 'thread-a')
+    window.localStorage.setItem(
+      JSON.stringify([location.origin, 'test', 'thread']),
+      'thread-a',
+    )
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
     await renderProvider()
@@ -397,9 +431,13 @@ describe('ConversationsProvider', () => {
     await user.click(screen.getByRole('button', { name: 'fork-a' }))
 
     await waitFor(() =>
-      expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-c'),
+      expect(screen.getByTestId('pathname')).toHaveTextContent(
+        '/chat/thread-c',
+      ),
     )
-    expect(screen.getByTestId('titles')).toHaveTextContent('Conversation A（分支）')
+    expect(screen.getByTestId('titles')).toHaveTextContent(
+      'Conversation A（分支）',
+    )
     expect(apiMocks.forkConversation).toHaveBeenCalledWith(
       testScope,
       'thread-a',
@@ -428,7 +466,10 @@ describe('ConversationsProvider', () => {
   })
 
   it('falls back to the first conversation when the stored id is gone', async () => {
-    window.localStorage.setItem(JSON.stringify([location.origin, 'test', 'thread']), 'thread-zzz')
+    window.localStorage.setItem(
+      JSON.stringify([location.origin, 'test', 'thread']),
+      'thread-zzz',
+    )
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
     await renderProvider()
@@ -468,18 +509,34 @@ describe('ConversationsProvider', () => {
     await user.click(screen.getByRole('button', { name: 'choose-draft-model' }))
     await user.click(screen.getByRole('button', { name: 'ensure-draft' }))
     await waitForLoaded('thread-b')
-    expect(apiMocks.createConversation).toHaveBeenCalledWith(testScope, { modelEntryId: 'model-b', contextUsageLimit: null })
+    expect(apiMocks.createConversation).toHaveBeenCalledWith(testScope, {
+      modelEntryId: 'model-b',
+      contextUsageLimit: null,
+    })
   })
 
   it('replaces the conversation after a model config update', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])
-    apiMocks.updateConversationModelConfig.mockResolvedValue({ ...conversationA, modelConfig: { modelEntryId: 'model-b', reasoningLevel: null, contextUsageLimit: 400_000 } })
+    apiMocks.updateConversationModelConfig.mockResolvedValue({
+      ...conversationA,
+      modelConfig: {
+        modelEntryId: 'model-b',
+        reasoningLevel: null,
+        contextUsageLimit: 400_000,
+      },
+    })
     await renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'update-model' }))
-    await waitFor(() => expect(screen.getByTestId('model-config')).toHaveTextContent('model-b'))
-    expect(apiMocks.updateConversationModelConfig).toHaveBeenCalledWith(testScope, 'thread-a', { modelEntryId: 'model-b', contextUsageLimit: 400_000 })
+    await waitFor(() =>
+      expect(screen.getByTestId('model-config')).toHaveTextContent('model-b'),
+    )
+    expect(apiMocks.updateConversationModelConfig).toHaveBeenCalledWith(
+      testScope,
+      'thread-a',
+      { modelEntryId: 'model-b', contextUsageLimit: 400_000 },
+    )
   })
 
   it('keeps the newest model config when responses complete out of order', async () => {
@@ -487,27 +544,63 @@ describe('ConversationsProvider', () => {
     let resolveFirst!: (value: ConversationDTO) => void
     apiMocks.listConversations.mockResolvedValue([conversationA])
     apiMocks.updateConversationModelConfig
-      .mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
-      .mockResolvedValueOnce({ ...conversationA, modelConfig: { modelEntryId: 'model-c', reasoningLevel: null, contextUsageLimit: 1_024_000 } })
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveFirst = resolve
+          }),
+      )
+      .mockResolvedValueOnce({
+        ...conversationA,
+        modelConfig: {
+          modelEntryId: 'model-c',
+          reasoningLevel: null,
+          contextUsageLimit: 1_024_000,
+        },
+      })
     await renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'update-model' }))
     await user.click(screen.getByRole('button', { name: 'update-model-c' }))
     expect(apiMocks.updateConversationModelConfig).toHaveBeenCalledTimes(1)
-    await act(async () => resolveFirst({ ...conversationA, modelConfig: { modelEntryId: 'model-b', reasoningLevel: null, contextUsageLimit: 400_000 } }))
-    await waitFor(() => expect(screen.getByTestId('model-config').textContent).toContain('model-c'))
-    expect(apiMocks.updateConversationModelConfig).toHaveBeenNthCalledWith(2, testScope, 'thread-a', { modelEntryId: 'model-c', contextUsageLimit: 1_024_000 })
+    await act(async () =>
+      resolveFirst({
+        ...conversationA,
+        modelConfig: {
+          modelEntryId: 'model-b',
+          reasoningLevel: null,
+          contextUsageLimit: 400_000,
+        },
+      }),
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('model-config').textContent).toContain(
+        'model-c',
+      ),
+    )
+    expect(apiMocks.updateConversationModelConfig).toHaveBeenNthCalledWith(
+      2,
+      testScope,
+      'thread-a',
+      { modelEntryId: 'model-c', contextUsageLimit: 1_024_000 },
+    )
     expect(screen.getByTestId('model-config').textContent).toContain('model-c')
   })
 
   it('keeps state and global error untouched when model config update fails', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])
-    apiMocks.updateConversationModelConfig.mockRejectedValue(new Error('offline'))
+    apiMocks.updateConversationModelConfig.mockRejectedValue(
+      new Error('offline'),
+    )
     await renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'update-model' }))
-    await waitFor(() => expect(screen.getByTestId('draft-thread').textContent).toContain('offline'))
+    await waitFor(() =>
+      expect(screen.getByTestId('draft-thread').textContent).toContain(
+        'offline',
+      ),
+    )
     expect(screen.getByTestId('model-config').textContent).toBe('null')
     expect(screen.getByTestId('error').textContent).toBe('')
   })
@@ -888,9 +981,11 @@ describe('ConversationsProvider', () => {
 
     view.rerenderUi(
       <>
-        <ConversationsProvider scope={testScope}>
-          <Probe />
-        </ConversationsProvider>
+        <WorkspaceScopeProvider scope={testScope}>
+          <ConversationsProvider>
+            <Probe />
+          </ConversationsProvider>
+        </WorkspaceScopeProvider>
         <LocationProbe />
       </>,
     )

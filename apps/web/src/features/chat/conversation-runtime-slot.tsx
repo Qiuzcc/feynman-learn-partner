@@ -1,3 +1,4 @@
+import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import {
   AssistantRuntimeProvider,
   type AssistantRuntime,
@@ -54,7 +55,6 @@ export function ConversationRuntimeSlot({
   initialPage,
 }: ConversationRuntimeSlotProps) {
   const {
-    scope,
     conversations,
     draftModelConfig,
     setDraftModelConfig,
@@ -73,6 +73,7 @@ export function ConversationRuntimeSlot({
     releaseRun,
     fork,
   } = useConversations()
+  const scope = useWorkspaceScope()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
   const chatRef = useRef<ChatHelpers>(undefined)
   const isDraft = threadId === DRAFT_THREAD_ID
