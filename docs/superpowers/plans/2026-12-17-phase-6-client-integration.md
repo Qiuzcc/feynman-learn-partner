@@ -156,12 +156,12 @@
 
 **接口：** `pnpm --filter agent smoke:client` 启动受控独立服务、真实 Web 和 Electron 产品窗口，退出码非零表示断言失败或客户端未运行，结束时关闭进程与测试配置目录。只输出场景编号、非敏感结果和版本。
 
-- [ ] 1. 先写验收断言：`assert.equal(firstPrivatePaintOwner,expectedOwner)`、`assert.equal(restoredThread,secondThread)`、`assert.equal(unexpectedProviderCalls,0)`、`assert.equal(localAgentChildren,0)`。用隔离负例（例如预期错误线程）运行一次确认脚本确实报错，随后恢复正确断言，不提交故意失败的配置。
-- [ ] 2. 串行准备 S1、S2：先在 S1 完成双账户恢复与换户，关闭全部服务及连接，保留测试客户端配置目录；仅在确认 5433 隔离库后用现有夹具重新初始化测试数据，以不同服务源启动 S2，使用相同邮箱、不同内容。Web 在同一测试浏览器配置下使用独立站点，不能仅靠端口隔离 Cookie。Desktop 复用同一测试 userData 先后启动两个地址的构建；进入 S2 首次登录前不得恢复 S1 的会话或选中位置。使用本机响应替身覆盖模型与搜索；只记录场景和断言，不导出 Cookie、密钥或正文。
-- [ ] 3. 在 Chromium 和 Electron 分别完成 V1 公共入口与取消、V2 注册登录改密撤销及断网退出、V3 A/B 换户、双服务、后退、流中退出和重启。Web 加两标签延迟广播的误写验证。人工检查明暗主题、长昵称、窄窗、折叠、键盘与已批准原型；不以 DOM 单测代替。
-- [ ] 4. V4 两端各创建至少两条非空会话，选中非首项，核实刷新、根路径重开、Desktop 重启、换户返回、删除和空列表的实际消息归属。V5 完成配置冲突、聊天停止、文档生成恢复。V6 检查真实安装包、进程树和应用占用端口，离线启动再恢复。缺任一证据不得标记对应项通过。
-- [ ] 5. 运行 `pnpm typecheck && pnpm test`；按全局约束逐套准备后串行执行 `pnpm test:db`、`pnpm --filter agent test:mastra-pg`、`pnpm --filter agent test:identity`、`pnpm --filter agent smoke:identity`、BTEST、`pnpm --filter agent smoke:client`。全部零失败并记录版本、协议、来源、结果与未覆盖环境，不能用本机结果宣称远端 HTTPS 已验收。
-- [ ] 6. 将 V1–V6 证据写到账本，V4 实证齐全才关闭 R05，R04 继续交 Phase 7。提交 `test(client): 验证双端登录隔离与非空恢复`。
+- [x] 1. 先写验收断言：`assert.equal(firstPrivatePaintOwner,expectedOwner)`、`assert.equal(restoredThread,secondThread)`、`assert.equal(unexpectedProviderCalls,0)`、`assert.equal(localAgentChildren,0)`。用隔离负例（例如预期错误线程）运行一次确认脚本确实报错，随后恢复正确断言，不提交故意失败的配置。
+- [x] 2. 串行准备 S1、S2：先在 S1 完成双账户恢复与换户，关闭全部服务及连接，保留测试客户端配置目录；仅在确认 5433 隔离库后用现有夹具重新初始化测试数据，以不同服务源启动 S2，使用相同邮箱、不同内容。Web 在同一测试浏览器配置下使用独立站点，不能仅靠端口隔离 Cookie。Desktop 复用同一测试 userData 先后启动两个地址的构建；进入 S2 首次登录前不得恢复 S1 的会话或选中位置。使用本机响应替身覆盖模型与搜索；只记录场景和断言，不导出 Cookie、密钥或正文。
+- [x] 3. 在 Chromium 和 Electron 分别完成 V1 公共入口与取消、V2 注册登录改密撤销及断网退出、V3 A/B 换户、双服务、后退、流中退出和重启。Web 加两标签延迟广播的误写验证。人工检查明暗主题、长昵称、窄窗、折叠、键盘与已批准原型；不以 DOM 单测代替。
+- [x] 4. V4 两端各创建至少两条非空会话，选中非首项，核实刷新、根路径重开、Desktop 重启、换户返回、删除和空列表的实际消息归属。V5 完成配置冲突、聊天停止、文档生成恢复。V6 检查真实安装包、进程树和应用占用端口，离线启动再恢复。缺任一证据不得标记对应项通过。
+- [x] 5. 运行 `pnpm typecheck && pnpm test`；按全局约束逐套准备后串行执行 `pnpm test:db`、`pnpm --filter agent test:mastra-pg`、`pnpm --filter agent test:identity`、`pnpm --filter agent smoke:identity`、BTEST、`pnpm --filter agent smoke:client`。全部零失败并记录版本、协议、来源、结果与未覆盖环境，不能用本机结果宣称远端 HTTPS 已验收。
+- [x] 6. 将 V1–V6 证据写到账本，V4 实证齐全才关闭 R05，R04 继续交 Phase 7。提交 `test(client): 验证双端登录隔离与非空恢复`。
 
 ## 分支交付门槛
 

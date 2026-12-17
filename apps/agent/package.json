@@ -13,6 +13,7 @@
     "test": "vitest run",
     "identity:init": "node --import tsx src/identity-validation/bootstrap.ts",
     "smoke:identity": "node --import tsx src/identity-validation/smoke.mjs",
+    "smoke:client": "node --import tsx src/backend/client.smoke.mjs",
     "test:identity": "node --import tsx --test --test-concurrency=1 src/identity-validation/*.integration.ts",
     "test:backend": "node --import tsx --test --test-concurrency=1 src/backend/*.integration.ts",
     "test:db": "node --import tsx --test src/db/postgres.integration.ts",

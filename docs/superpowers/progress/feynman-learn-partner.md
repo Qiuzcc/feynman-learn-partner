@@ -2,8 +2,9 @@
 
 - 生命周期：**Living** · 更新：2026-12-17（上海时间）· [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md) · [维护与归档规则](../../../.trae/rules/architecture-upgrade-rule.md)
 - 合入基线：`main` / `99af292`（[PR #7](https://github.com/Qiuzcc/feynman-learn-partner/pull/7)）。新后端独立运行；旧 LibSQL 入口未切换，未确认部署。
-- 当前：Phase 6 分支 `feat/phase-6-client-integration`；6.1–6.9 已通过任务审查，当前执行 6.10 双端联合验收，暂无 PR。各 Task 结果见下节及 SDD 记录。
-- 下一步：继续 6.10 的 S2、V3 双服务、V4 空列表与 V6 离线恢复证据；V5 聚焦验收已通过，R05 仍待完整矩阵后关闭。
+- 当前：Phase 6 分支 `feat/phase-6-client-integration`；6.1–6.10 已完成任务验收，当前提交 6.10 客户端测试并生成 `c4ef7a9..HEAD` 审查包，暂无 PR。各 Task 结果见下节及 SDD 记录。
+- 下一步：对 `c4ef7a9..HEAD` 审查包做独立审查；复核 #7 M1 原文，找不到继续待核实。R05 已关闭，R04 继续归 Phase 7。
+- 2026-12-17 · Task 6.10 完成：`smoke:client` 退出 0，S1/S2 与 V1–V6 全矩阵通过。V3 覆盖 A/B/A、双服务同邮箱、延迟广播、迟到响应、后退、流中退出和重启；V4 双端非空恢复、删除与空列表实证齐全，**R05 关闭**；V6 真实打包应用离线外壳、恢复重试、进程树和端口证据通过。类型检查、Agent 470、Web 576、Desktop 19、双库 1、Mastra PG 19、身份 6、身份冒烟、后端 20 全部通过。提交 `test(client): 验证双端登录隔离与非空恢复`；报告与审查包见 SDD 目录。
 - 2026-12-17 · Task 6.10 V5 修复：确认 `/knowledge-docs/runs` 的 `anchorMessageId`/`hasAnchor` 与 `/conversations/:id/messages` 的 `message.id` 一致；缺失原因是实时运行时消息 ID 与服务端持久化 ID 不同，刷新后卡片恢复。新增客户端锚点回退，并修复 resume 后立即读到旧 suspended 快照导致停止轮询；两处聚焦回归均先红后绿。知识文档及命令相关 Web 70/70、类型检查通过；`CLIENT_SMOKE_FOCUS=v5 pnpm --filter agent smoke:client` 退出 0，真实 Chromium 完成模型配置、聊天、停止、设置冲突、文档生成与保存。S2/V3/V4 空列表/V6 未继续。
 - 2026-12-17 · Task 6.10 验证：类型检查通过；Agent 470/470、Web 575/575、Desktop 19/19、双库 1/1、Mastra PG 19/19、身份 6/6、身份冒烟、后端 20/20 通过。身份套件首次因本轮中断残留 48 个测试账户要求空库而失败，清理隔离库后复跑通过。客户端冒烟仍阻塞于 V5，未提交、未生成审查包；详见 SDD `task-6.10-report.md`。
 - 2026-12-17 · Task 6.10 阻塞：真实 Chromium 153.0.8010.12 与 Electron 45.7.0 安装产物已跑通 V1、V2 和 V4 主要恢复路径；主体隔离负例按预期失败。V5 输入 `/生成知识文档` 后面板进入“等待确认大纲”，但对话区未出现“确认并继续”卡片，脚本 60 秒超时退出；不得勾选或提交本任务。S2、V3 完整矩阵、V4 删除/空列表及 V6 恢复重试未完成。6.7 Minor RouterProvider 警告继续交最终审查；#7 M1 原文仍未找到，保持待核实。
