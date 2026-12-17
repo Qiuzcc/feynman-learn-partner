@@ -1,0 +1,27 @@
+{
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	root * /srv
+	@page {
+		method GET HEAD
+		header Accept *text/html*
+		path_regexp ^/((settings(/(account|appearance|conversation|models|web-search))?|chat/[^/]+|knowledge(/[^/]+)?)/?)?$
+	}
+	@api path /auth/* /identity /settings /settings/* /knowledge-docs /knowledge-docs/* /conversations /conversations/* /chat/* /context/* /suggestions/*
+	route {
+		handle @page {
+			rewrite * /index.html
+			file_server
+		}
+		handle @api {
+			reverse_proxy agent:4111
+		}
+		file_server
+	}
+}
+
+:8080 {
+	respond 404
+}

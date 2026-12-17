@@ -88,11 +88,11 @@
 
 **接口**　Caddy 运行时变量 `SITE_ADDRESS` 为本机公开 URL 或 `https://域名`。固定上游 `agent:4111`。测试替身运行在独立网络，响应状态、分块放行和上游关闭事件由测试控制。
 
-- [ ] 1. 在代理测试覆盖 `GET /settings` 同路径两种 Accept，text/html 返回入口，application/json 转发并保留 401。检查 `GET /chat/t1`、`GET /settings/models` 导航和 `POST /chat/personalAssistant`、`POST /settings/models` 请求体，含 OPTIONS、查询、Cookie、Set-Cookie、X-Expected-User-Id。列举设计中的全部 API 路径段，并断言 /readyz、/api、/studio、/admin、/settingsX、缺失资源、陌生 Host 均不能访问上游。
-- [ ] 2. 上游先发一块再等待测试信号，断言 `assert.equal(firstChunkSeenBeforeRelease, true)`，另一次取消读取后上游收到 close。运行 `node --test docker/selfhost/tests/proxy.test.mjs`，预期缺少 web 构建目标。
-- [ ] 3. 过滤构建 web，复制 out 到 Caddy 镜像。显式按设计顺序分流，避免指令重排，精确匹配路径段。静态资源只读，代理不改写路径，覆盖不可信转发头，SSE 保持逐块和断开传播。不得启用会吞掉取消的代理设置。
-- [ ] 4. 重跑步骤 2，容器内分别对两种站点执行 `caddy validate --config /etc/caddy/Caddyfile`。确认真实前端资源加载，停止替身后 API 为 5xx 且首页可用。
-- [ ] 5. 提交 `feat(web): 用 Caddy 提供同源页面与流式代理`。
+- [x] 1. 在代理测试覆盖 `GET /settings` 同路径两种 Accept，text/html 返回入口，application/json 转发并保留 401。检查 `GET /chat/t1`、`GET /settings/models` 导航和 `POST /chat/personalAssistant`、`POST /settings/models` 请求体，含 OPTIONS、查询、Cookie、Set-Cookie、X-Expected-User-Id。列举设计中的全部 API 路径段，并断言 /readyz、/api、/studio、/admin、/settingsX、缺失资源、陌生 Host 均不能访问上游。
+- [x] 2. 上游先发一块再等待测试信号，断言 `assert.equal(firstChunkSeenBeforeRelease, true)`，另一次取消读取后上游收到 close。运行 `node --test docker/selfhost/tests/proxy.test.mjs`，预期缺少 web 构建目标。
+- [x] 3. 过滤构建 web，复制 out 到 Caddy 镜像。显式按设计顺序分流，避免指令重排，精确匹配路径段。静态资源只读，代理不改写路径，覆盖不可信转发头，SSE 保持逐块和断开传播。不得启用会吞掉取消的代理设置。
+- [x] 4. 重跑步骤 2，容器内分别对两种站点执行 `caddy validate --config /etc/caddy/Caddyfile`。确认真实前端资源加载，停止替身后 API 为 5xx 且首页可用。
+- [x] 5. 提交 `feat(web): 用 Caddy 提供同源页面与流式代理`。
 
 ### Task 8.5：隔离三套 Compose 并验证冷启动
 

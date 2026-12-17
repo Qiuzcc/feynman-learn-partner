@@ -13,7 +13,7 @@ const origin = desktop || address ? resolveServiceOrigin(address, desktop, '') :
 
 export default defineConfig({
   // 桌面用 app://mastra-shell/index.html 加载，只有相对路径能解析到 assets。
-  base: './',
+  base: desktop ? './' : '/',
   envDir: false,
   envPrefix: [],
   plugins: [tanstackRouter({ target: 'react' }), react(), tailwindcss()],
