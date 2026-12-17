@@ -20,7 +20,7 @@ import { NewConversationButton } from '@/features/chat/components/new-conversati
 import { WorkspaceLayoutProvider } from '@/components/workspace/workspace-context'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
-import { ConversationsContext } from '@/features/chat/conversations/conversations-provider'
+import { ConversationsContext } from '@/features/chat/conversations/conversations-context'
 
 const SIDEBAR_PANEL_ID = 'sidebar'
 const CONTENT_PANEL_ID = 'content'

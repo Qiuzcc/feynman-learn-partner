@@ -7,7 +7,7 @@ import {
 } from 'react'
 
 import { KnowledgeDocProvider } from '@/features/knowledge-doc/knowledge-doc-context'
-import { DRAFT_THREAD_ID, useConversations } from '../conversations/conversations-provider'
+import { DRAFT_THREAD_ID, useConversations } from '../conversations/conversations-context'
 
 const KnowledgeDocPanelRequestContext = createContext(0)
 

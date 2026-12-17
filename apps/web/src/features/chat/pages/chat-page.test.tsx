@@ -21,7 +21,7 @@ import {
   ConversationsContext,
   DRAFT_THREAD_ID,
   type ConversationsContextValue,
-} from '../conversations/conversations-provider'
+} from '../conversations/conversations-context'
 
 const inset = vi.hoisted(() => ({ value: false }))
 
@@ -35,7 +35,7 @@ vi.mock('../runtime/chat-runtime-host', async () => {
   const { useChatRuntimeViewTarget } =
     await import('../runtime/chat-runtime-view-context')
   const { useConversations: useConversationsContext } =
-    await import('../conversations/conversations-provider')
+    await import('../conversations/conversations-context')
   return {
     ChatRuntimeHost: () => {
       const { records, activeRuntimeKey, canStartRun } =

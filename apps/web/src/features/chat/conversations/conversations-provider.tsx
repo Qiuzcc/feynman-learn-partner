@@ -1,9 +1,7 @@
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
-import type { UIMessage } from 'ai'
+
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -17,58 +15,32 @@ import type {
   ConversationMessagesPage,
   ConversationModelConfigInput,
 } from '@feynman-learn-partner/contracts'
-import { getConversationTitlePreview } from '@feynman-learn-partner/contracts'
+
 import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
   createConversation,
   deleteConversation,
   forkConversation,
   getConversationMessages,
-  getWelcomeSuggestions,
-  listConversations,
   renameConversation,
   updateConversationModelConfig,
 } from '@/features/chat/conversations/api'
-import {
-  useChatRuntimeRegistry,
-  type ChatRuntimeRegistry,
-} from '../runtime/chat-runtime-registry'
+import { useChatRuntimeRegistry } from '../runtime/chat-runtime-registry'
 import type { Scope } from '@/lib/workspace'
-import { readPosition, selectThread, writePosition } from '@/lib/workspace-storage'
+import {
+  readPosition,
+  selectThread,
+  writePosition,
+} from '@/lib/workspace-storage'
 import { ConversationApiError } from '@/lib/request'
 import { Button } from '@/components/ui/button'
 
-export const DRAFT_THREAD_ID = 'new'
-
-export type ConversationsContextValue = ChatRuntimeRegistry & {
-  conversations: ConversationDTO[]
-  draftModelConfig: ConversationModelConfigInput | null
-  setDraftModelConfig: (input: ConversationModelConfigInput | null) => void
-  updateModelConfig: (
-    threadId: string,
-    input: ConversationModelConfigInput,
-  ) => Promise<{ ok: true } | { ok: false; message: string }>
-  welcomeSuggestions: readonly string[]
-  /** 消息已经就绪的会话；URL 表达"想看哪个"，这里表达"内容是哪个"。 */
-  loadedThreadId: string | null
-  page: ConversationMessagesPage
-  loading: boolean
-  pending: boolean
-  error: string | null
-  create: () => void
-  ensureDraftThread: (runtimeKey: string) => Promise<string>
-  fork: (threadId: string, messageId: string) => Promise<boolean>
-  select: (threadId: string) => Promise<boolean>
-  rename: (threadId: string, title: string) => Promise<boolean>
-  remove: (threadId: string) => void
-  markThreadDirty: (threadId: string) => void
-  previewTitle: (threadId: string, message: UIMessage) => void
-  applyGeneratedTitle: (threadId: string, title: string) => void
-}
-
-export const ConversationsContext =
-  createContext<ConversationsContextValue | null>(null)
-
+import {
+  ConversationsContext,
+  DRAFT_THREAD_ID,
+  type ConversationsContextValue,
+} from './conversations-context'
+import { useConversationList } from './use-conversation-list'
 const DEFAULT_SETTLE_TIMEOUT_MS = 5_000
 
 const DRAFT_PATH = `/chat/${DRAFT_THREAD_ID}`
@@ -102,21 +74,14 @@ async function loadReadableHistory(scope: Scope, threadId: string) {
       limit: CONVERSATION_MESSAGES_PAGE_SIZE,
     })
   } catch (cause) {
-    if (cause instanceof ConversationApiError && [403, 404].includes(cause.status)) {
+    if (
+      cause instanceof ConversationApiError &&
+      [403, 404].includes(cause.status)
+    ) {
       return null
     }
     throw cause
   }
-}
-
-function firstUserText(message: UIMessage): string | null {
-  if (message.role !== 'user') return null
-  const text = message.parts
-    .filter(part => part.type === 'text')
-    .map(part => part.text)
-    .join('')
-    .trim()
-  return text || null
 }
 
 export function ConversationsProvider({
@@ -134,12 +99,21 @@ export function ConversationsProvider({
   // 与 parseChatThreadId 及“已在目标 URL”比较共用解码后的 pathname，
   // 避免编码过的 id 与原始 id 比较失败导致重复 push。
   const pathname = useMemo(() => decodePathname(rawPathname), [rawPathname])
-  const [conversations, setConversations] = useState<ConversationDTO[]>([])
+
+  const list = useConversationList(scope, skipSuggestions)
+  const {
+    conversations,
+    setConversations,
+    welcomeSuggestions,
+    refresh,
+    upsert,
+    nextTitleRevision,
+    isCurrentTitleRevision,
+    previewTitle,
+    applyGeneratedTitle,
+  } = list
   const [draftModelConfig, setDraftModelConfig] =
     useState<ConversationModelConfigInput | null>(null)
-  const [welcomeSuggestions, setWelcomeSuggestions] = useState<
-    readonly string[]
-  >([])
   const [loadedThreadId, setLoadedThreadId] = useState<string | null>(null)
   const [page, setPage] = useState<ConversationMessagesPage>({
     messages: [],
@@ -149,17 +123,6 @@ export function ConversationsProvider({
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (scope.signal.aborted || skipSuggestions) return
-    const controller = new AbortController()
-    void getWelcomeSuggestions(scope, { signal: controller.signal })
-      .then(result => {
-        if (!scope.signal.aborted && !controller.signal.aborted) setWelcomeSuggestions(result)
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [scope, skipSuggestions])
 
   const registry = useChatRuntimeRegistry(scope.signal)
   const {
@@ -176,7 +139,6 @@ export function ConversationsProvider({
   const initialLoadRef = useRef<Promise<void> | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [loadFailed, setLoadFailed] = useState(false)
-  const titleRevisionRef = useRef(new Map<string, number>())
   const modelConfigRevisionRef = useRef(new Map<string, number>())
   const modelConfigQueueRef = useRef(new Map<string, Promise<unknown>>())
   const draftCreationRef = useRef(new Map<string, Promise<string>>())
@@ -242,14 +204,7 @@ export function ConversationsProvider({
       runtimeKey = conversation.id,
     ) => {
       scope.signal.throwIfAborted()
-      setConversations(current => {
-        const exists = current.some(item => item.id === conversation.id)
-        return exists
-          ? current.map(item =>
-              item.id === conversation.id ? conversation : item,
-            )
-          : [conversation, ...current]
-      })
+      upsert(conversation)
       activateRuntime({
         runtimeKey,
         threadId: conversation.id,
@@ -266,41 +221,51 @@ export function ConversationsProvider({
       writePosition(scope, 'thread', conversation.id)
       dirtyThreadIdsRef.current.delete(conversation.id)
     },
-    [activateRuntime, scope],
+    [activateRuntime, scope, upsert],
   )
 
   /** 草稿态只需要 URL 指向草稿路由；不在该路由时才导航，避免重复 push。 */
-  const openDraftPath = useCallback((replace: boolean) => {
-    if (pathname === DRAFT_PATH) return
-    navigate({ to: '/chat/$threadId', params: { threadId: DRAFT_THREAD_ID }, replace })
-  }, [navigate, pathname])
+  const openDraftPath = useCallback(
+    (replace: boolean) => {
+      if (pathname === DRAFT_PATH) return
+      navigate({
+        to: '/chat/$threadId',
+        params: { threadId: DRAFT_THREAD_ID },
+        replace,
+      })
+    },
+    [navigate, pathname],
+  )
 
-  const openDraft = useCallback((replace = false) => {
-    if (scope.signal.aborted) return
-    // 草稿已就绪：不重置内容，只把 URL 补回草稿路由。
-    // 从设置/知识库等其它路由点「新建会话」时，草稿内容可能还在，也必须能回到对话页。
-    if (loadedThreadId === DRAFT_THREAD_ID) {
+  const openDraft = useCallback(
+    (replace = false) => {
+      if (scope.signal.aborted) return
+      // 草稿已就绪：不重置内容，只把 URL 补回草稿路由。
+      // 从设置/知识库等其它路由点「新建会话」时，草稿内容可能还在，也必须能回到对话页。
+      if (loadedThreadId === DRAFT_THREAD_ID) {
+        openDraftPath(replace)
+        return
+      }
+      const runtimeKey = `draft:${++draftSequenceRef.current}`
+      setDraftModelConfig(null)
+      setConversations(current =>
+        current.filter(conversation => conversation.id !== DRAFT_THREAD_ID),
+      )
+      activateRuntime({
+        runtimeKey,
+        threadId: DRAFT_THREAD_ID,
+        runtime: null,
+        isRunning: false,
+        initialMessages: [],
+        initialPage: { hasMore: false, nextCursor: null },
+      })
+      setPage({ messages: [], hasMore: false, nextCursor: null })
+      setLoadedThreadId(DRAFT_THREAD_ID)
+      dirtyThreadIdsRef.current.delete(DRAFT_THREAD_ID)
       openDraftPath(replace)
-      return
-    }
-    const runtimeKey = `draft:${++draftSequenceRef.current}`
-    setDraftModelConfig(null)
-    setConversations(current =>
-      current.filter(conversation => conversation.id !== DRAFT_THREAD_ID),
-    )
-    activateRuntime({
-      runtimeKey,
-      threadId: DRAFT_THREAD_ID,
-      runtime: null,
-      isRunning: false,
-      initialMessages: [],
-      initialPage: { hasMore: false, nextCursor: null },
-    })
-    setPage({ messages: [], hasMore: false, nextCursor: null })
-    setLoadedThreadId(DRAFT_THREAD_ID)
-    dirtyThreadIdsRef.current.delete(DRAFT_THREAD_ID)
-    openDraftPath(replace)
-  }, [activateRuntime, loadedThreadId, openDraftPath, scope])
+    },
+    [activateRuntime, loadedThreadId, openDraftPath, scope],
+  )
 
   const ensureDraftThread = useCallback(
     async (runtimeKey: string): Promise<string> => {
@@ -323,12 +288,7 @@ export function ConversationsProvider({
         scope.signal.throwIfAborted()
         setDraftModelConfig(null)
         updateRuntimeThread(runtimeKey, created.id)
-        setConversations(current => {
-          const exists = current.some(item => item.id === created.id)
-          return exists
-            ? current.map(item => (item.id === created.id ? created : item))
-            : [created, ...current]
-        })
+        upsert(created)
         dirtyThreadIdsRef.current.delete(created.id)
         if (isRuntimeActive(runtimeKey)) {
           setPage({ messages: [], hasMore: false, nextCursor: null })
@@ -359,6 +319,7 @@ export function ConversationsProvider({
       scope,
       draftModelConfig,
       updateRuntimeThread,
+      upsert,
     ],
   )
 
@@ -369,14 +330,17 @@ export function ConversationsProvider({
     const load =
       initialLoadRef.current ??
       (async () => {
-        const available = await listConversations(scope)
+        const available = await refresh()
         if (scope.signal.aborted) return
-        setConversations(available)
 
         // 知识库 / 设置路由只需要侧边栏列表，不解析会话、不加载消息。
         const urlId = parseChatThreadId(pathname)
         if (urlId === null && pathname !== '/') return
-        const id = selectThread(available.map(item => item.id), urlId, readPosition(scope, 'thread'))
+        const id = selectThread(
+          available.map(item => item.id),
+          urlId,
+          readPosition(scope, 'thread'),
+        )
         const target = available.find(item => item.id === id)
         if (!target || urlId === DRAFT_THREAD_ID) return openDraft(true)
 
@@ -405,7 +369,15 @@ export function ConversationsProvider({
     return () => {
       active = false
     }
-  }, [applyConversation, attempt, navigate, openDraft, pathname, scope])
+  }, [
+    applyConversation,
+    attempt,
+    refresh,
+    navigate,
+    openDraft,
+    pathname,
+    scope,
+  ])
 
   const select = useCallback(
     async (threadId: string): Promise<boolean> => {
@@ -420,7 +392,10 @@ export function ConversationsProvider({
         return true
       }
 
-      if (threadId === loadedThreadId && !dirtyThreadIdsRef.current.has(threadId)) {
+      if (
+        threadId === loadedThreadId &&
+        !dirtyThreadIdsRef.current.has(threadId)
+      ) {
         if (pathname !== `/chat/${threadId}`)
           navigate({ to: '/chat/$threadId', params: { threadId } })
         return true
@@ -544,9 +519,8 @@ export function ConversationsProvider({
         if (scope.signal.aborted) return
         if (target) detachRuntime(target.runtimeKey)
         dirtyThreadIdsRef.current.delete(threadId)
-        const remaining = await listConversations(scope)
+        const remaining = await refresh()
         if (scope.signal.aborted) return
-        setConversations(remaining)
 
         const onChatRoute = parseChatThreadId(pathname) !== null
         // 知识库 / 设置页删除非当前会话：只更新列表，不重拉消息、不把用户拽回对话路由。
@@ -591,6 +565,7 @@ export function ConversationsProvider({
       runTransition,
       setActiveRuntimeKey,
       stopAndSettle,
+      refresh,
     ],
   )
 
@@ -598,12 +573,11 @@ export function ConversationsProvider({
     async (threadId: string, title: string): Promise<boolean> => {
       if (scope.signal.aborted) return false
       setError(null)
-      const revision = (titleRevisionRef.current.get(threadId) ?? 0) + 1
-      titleRevisionRef.current.set(threadId, revision)
+      const revision = nextTitleRevision(threadId)
       try {
         const renamed = await renameConversation(scope, threadId, title)
         if (scope.signal.aborted) return false
-        if (titleRevisionRef.current.get(threadId) !== revision) return true
+        if (!isCurrentTitleRevision(threadId, revision)) return true
         setConversations(current =>
           current.map(item => (item.id === threadId ? renamed : item)),
         )
@@ -613,33 +587,41 @@ export function ConversationsProvider({
         return false
       }
     },
-    [scope],
+    [scope, setConversations, nextTitleRevision, isCurrentTitleRevision],
   )
-
   const updateModelConfig = useCallback(
     async (
       threadId: string,
       input: ConversationModelConfigInput,
     ): Promise<{ ok: true } | { ok: false; message: string }> => {
-      if (scope.signal.aborted) return { ok: false, message: 'Resource is not ready' }
+      if (scope.signal.aborted)
+        return { ok: false, message: 'Resource is not ready' }
       const revision = (modelConfigRevisionRef.current.get(threadId) ?? 0) + 1
       modelConfigRevisionRef.current.set(threadId, revision)
-      const previous = modelConfigQueueRef.current.get(threadId) ?? Promise.resolve()
-      const operation: Promise<{ ok: true } | { ok: false; message: string }> = previous.catch(() => undefined).then(async () => {
-        try {
-          scope.signal.throwIfAborted()
-          const updated = await updateConversationModelConfig(scope, threadId, input)
-          scope.signal.throwIfAborted()
-          if (modelConfigRevisionRef.current.get(threadId) === revision) {
-            setConversations(current =>
-              current.map(item => item.id === threadId ? updated : item),
-            )
-          }
-          return { ok: true }
-        } catch (cause) {
-          return { ok: false, message: errorMessage(cause) }
-        }
-      })
+      const previous =
+        modelConfigQueueRef.current.get(threadId) ?? Promise.resolve()
+      const operation: Promise<{ ok: true } | { ok: false; message: string }> =
+        previous
+          .catch(() => undefined)
+          .then(async () => {
+            try {
+              scope.signal.throwIfAborted()
+              const updated = await updateConversationModelConfig(
+                scope,
+                threadId,
+                input,
+              )
+              scope.signal.throwIfAborted()
+              if (modelConfigRevisionRef.current.get(threadId) === revision) {
+                setConversations(current =>
+                  current.map(item => (item.id === threadId ? updated : item)),
+                )
+              }
+              return { ok: true }
+            } catch (cause) {
+              return { ok: false, message: errorMessage(cause) }
+            }
+          })
       modelConfigQueueRef.current.set(threadId, operation)
       try {
         return await operation
@@ -651,36 +633,6 @@ export function ConversationsProvider({
     },
     [scope],
   )
-
-  const previewTitle = useCallback((threadId: string, message: UIMessage) => {
-    const text = firstUserText(message)
-    if (!text) return
-    const title = getConversationTitlePreview(text)
-    if (!title) return
-
-    setConversations(current =>
-      current.map(item =>
-        item.id === threadId && item.titleKind === 'none'
-          ? { ...item, title, titleKind: 'preview' }
-          : item,
-      ),
-    )
-  }, [])
-
-  const applyGeneratedTitle = useCallback((threadId: string, title: string) => {
-    if (!title) return
-    titleRevisionRef.current.set(
-      threadId,
-      (titleRevisionRef.current.get(threadId) ?? 0) + 1,
-    )
-    setConversations(current =>
-      current.map(item =>
-        item.id === threadId
-          ? { ...item, title, titleKind: 'generated' }
-          : item,
-      ),
-    )
-  }, [])
 
   const markThreadDirty = useCallback((threadId: string) => {
     dirtyThreadIdsRef.current.add(threadId)
@@ -735,21 +687,19 @@ export function ConversationsProvider({
   return (
     <ConversationsContext.Provider value={value}>
       {loadFailed && (
-        <Button onClick={() => {
-          initialLoadRef.current = null
-          setError(null)
-          setLoading(true)
-          setLoadFailed(false)
-          setAttempt(value => value + 1)
-        }}>重试加载会话</Button>
+        <Button
+          onClick={() => {
+            initialLoadRef.current = null
+            setError(null)
+            setLoading(true)
+            setLoadFailed(false)
+            setAttempt(value => value + 1)
+          }}
+        >
+          重试加载会话
+        </Button>
       )}
       {children}
     </ConversationsContext.Provider>
   )
-}
-
-export function useConversations(): ConversationsContextValue {
-  const value = useContext(ConversationsContext)
-  if (!value) throw new Error('ConversationsProvider is missing')
-  return value
 }

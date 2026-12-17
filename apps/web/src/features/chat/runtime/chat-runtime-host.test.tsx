@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   ConversationsContext,
   type ConversationsContextValue,
-} from '../conversations/conversations-provider'
+} from '../conversations/conversations-context'
 import {
   useChatRuntimeRegistry,
   type ChatRuntimeRecord,

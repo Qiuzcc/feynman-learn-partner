@@ -15,7 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
-import { DRAFT_THREAD_ID, useConversations } from '../conversations/conversations-provider'
+import { DRAFT_THREAD_ID, useConversations } from '../conversations/conversations-context'
 import { useKnowledgeDocPanelRequest } from '../integrations/knowledge-doc-bridge'
 import { useChatRuntimeViewRef } from '../runtime/chat-runtime-view-context'
 

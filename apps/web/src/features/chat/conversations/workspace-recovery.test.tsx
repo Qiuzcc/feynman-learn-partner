@@ -1,11 +1,11 @@
+import { ConversationsProvider } from './conversations-provider'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { renderWithProbeRouter } from '@/test/router'
 import {
-  ConversationsProvider,
   useConversations,
-} from './conversations-provider'
+} from './conversations-context'
 import { createChatTransport } from '../runtime/chat-transport'
 
 import {

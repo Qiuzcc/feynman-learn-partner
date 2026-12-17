@@ -23,7 +23,7 @@ vi.mock('@/features/chat/conversations/api', async importOriginal => ({
 vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
   const { useEffect } = await import('react')
   const { useConversations } =
-    await import('@/features/chat/conversations/conversations-provider')
+    await import('@/features/chat/conversations/conversations-context')
   return {
     ChatRuntimeHost() {
       const { records, attachRuntime } = useConversations()

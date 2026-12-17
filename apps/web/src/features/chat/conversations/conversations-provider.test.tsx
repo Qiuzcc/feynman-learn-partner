@@ -1,3 +1,4 @@
+import { ConversationsProvider } from './conversations-provider'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
 import type { AssistantRuntime } from '@assistant-ui/react'
@@ -10,10 +11,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProbeRouter } from '@/test/router'
 import type { ConversationDTO } from '@feynman-learn-partner/contracts'
 import {
-  ConversationsProvider,
   DRAFT_THREAD_ID,
   useConversations,
-} from './conversations-provider'
+} from './conversations-context'
 
 const apiMocks = vi.hoisted(() => ({
   listConversations: vi.fn(),

@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ConversationsContext,
   type ConversationsContextValue,
-} from '../conversations/conversations-provider'
+} from '../conversations/conversations-context'
 import { ConversationRuntimeSlot } from './conversation-runtime-slot'
 
 const mocks = vi.hoisted(() => ({

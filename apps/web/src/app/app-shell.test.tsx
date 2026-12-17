@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithRouter } from '@/test/router'
 import type { AssistantProps } from '@/features/chat/components/assistant'
 import type { ConversationDTO } from '@feynman-learn-partner/contracts'
-import { useConversations } from '@/features/chat/conversations/conversations-provider'
+import { useConversations } from '@/features/chat/conversations/conversations-context'
 import { useOptionalKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 
 const apiMocks = vi.hoisted(() => ({
@@ -37,7 +37,7 @@ vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
   const { useChatRuntimeViewTarget } =
     await import('@/features/chat/runtime/chat-runtime-view-context')
   const { useConversations: useConversationsContext } =
-    await import('@/features/chat/conversations/conversations-provider')
+    await import('@/features/chat/conversations/conversations-context')
   return {
     ChatRuntimeHost: () => {
       const scope = useWorkspaceScope()
