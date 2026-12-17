@@ -76,11 +76,11 @@
 
 **接口**　构建目标 `migrate` 与 `runtime`。运行层工作目录 `/app`，入口 `node dist/backend.mjs`。测试公共函数 `withProject(t, callback)` 提供随机 `phase8-<hex>` 项目名、临时目录、仅合成环境及 `compose(...args)`，由 t.after 在失败时也清理。
 
-- [ ] 1. 编写镜像测试，断言运行层可直接加载生产外部包、两个入口都存在、默认非 root，缺配置时只报字段名。迁移镜像缺 DATABASE_URL 或指向观测库均非零退出。测试副本写入随机 .env 标记，检查构建上下文、最终镜像各层和 history 中均无标记、宿主依赖或 Electron。
-- [ ] 2. 执行 `node --test docker/selfhost/tests/images.test.mjs`，确认缺少构建目标。夹具不得复用用户的 COMPOSE_FILE、COMPOSE_PROJECT_NAME 或 .env，操作前验证随机名称与资源标签。只清理本轮创建的资源，不做全局 prune。
-- [ ] 3. 根上下文按需复制 workspace 清单、锁文件、tsconfig、contracts 和 Agent 源码。固定兼容 Node 版本，用 pnpm 11.28.5 过滤工作区并冻结安装，单独准备可搬运的生产依赖树，验证 pnpm 符号链接完整。迁移层保留工具链、配置、schema 和 SQL，执行 `pnpm --filter agent db:migrate`，不在启动时生成迁移。运行层以 exec 形式启动 Node。
-- [ ] 4. 重跑步骤 2。另用 `docker build -f docker/selfhost/agent.Dockerfile --target runtime .` 验证根上下文，检查镜像中无开发脚本及真实凭据，登记并清理本次新增镜像。双库迁移正例由 8.5 覆盖。
-- [ ] 5. 提交 `build(agent): 增加独立运行和迁移镜像`。
+- [x] 1. 编写镜像测试，断言运行层可直接加载生产外部包、两个入口都存在、默认非 root，缺配置时只报字段名。迁移镜像缺 DATABASE_URL 或指向观测库均非零退出。测试副本写入随机 .env 标记，检查构建上下文、最终镜像各层和 history 中均无标记、宿主依赖或 Electron。
+- [x] 2. 执行 `node --test docker/selfhost/tests/images.test.mjs`，确认缺少构建目标。夹具不得复用用户的 COMPOSE_FILE、COMPOSE_PROJECT_NAME 或 .env，操作前验证随机名称与资源标签。只清理本轮创建的资源，不做全局 prune。
+- [x] 3. 根上下文按需复制 workspace 清单、锁文件、tsconfig、contracts 和 Agent 源码。固定兼容 Node 版本，用 pnpm 11.28.5 过滤工作区并冻结安装，单独准备可搬运的生产依赖树，验证 pnpm 符号链接完整。迁移层保留工具链、配置、schema 和 SQL，执行 `pnpm --filter agent db:migrate`，不在启动时生成迁移。运行层以 exec 形式启动 Node。
+- [x] 4. 重跑步骤 2。另用 `docker build -f docker/selfhost/agent.Dockerfile --target runtime .` 验证根上下文，检查镜像中无开发脚本及真实凭据，登记并清理本次新增镜像。双库迁移正例由 8.5 覆盖。
+- [x] 5. 提交 `build(agent): 增加独立运行和迁移镜像`。
 
 ### Task 8.4：用 Caddy 分发 Web 并转发同源请求
 

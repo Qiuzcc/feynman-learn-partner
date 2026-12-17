@@ -1,0 +1,52 @@
+import { execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const root = fileURLToPath(new URL('../../../', import.meta.url))
+export const docker = (...args) =>
+  execFileSync('docker', args, {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  }).trim()
+export function withProject(t, callback) {
+  const name = 'phase8-' + randomBytes(8).toString('hex')
+  const dir = mkdtempSync(join(tmpdir(), name))
+  const env = { ...process.env }
+  for (const key of Object.keys(env))
+    if (
+      /^(COMPOSE_|SELFHOST_|BACKEND_|VITE_|POSTGRES_|DATABASE_|OBSERVABILITY_|APP_DB_)/.test(
+        key,
+      )
+    )
+      delete env[key]
+  const config = join(dir, 'env')
+  writeFileSync(config, '', { mode: 0o600 })
+  const files = []
+  const compose = (...args) =>
+    execFileSync(
+      'docker',
+      [
+        'compose',
+        '-p',
+        name,
+        '--env-file',
+        config,
+        ...files.flatMap(f => ['-f', f]),
+        ...args,
+      ],
+      { cwd: root, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+    ).trim()
+  t.after(() => {
+    try {
+      if (files.length)
+        compose('down', '--volumes', '--remove-orphans', '--rmi', 'local')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+  return callback({ name, dir, config, files, compose })
+}
