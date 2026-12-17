@@ -4,15 +4,15 @@
 
 | 旧测试 | 保留或替代证据 |
 | --- | --- |
-| mastra/index、cors | B/entry 的源码启动与注册开关、B/server 的登录白名单、B/expected-user 的预检。旧单例和默认 CORS 退役 |
+| mastra/index、cors | B/dev 的开发命令失败退出、B/entry 的源码启动与注册开关、B/server 的登录白名单、B/expected-user 的预检。旧单例和默认 CORS 退役 |
 | mastra/chat-route、chat-route-settings、server/context-routes、suggestions-routes、thread-mutation-guard | B/chat 的同线程冲突、模型隔离、上下文、建议、失败和取消，B/execution 的旧代拒写与释放。进程内互斥由租约替代 |
 | mastra/context-usage-fallback | backend/compaction.test.ts 对新流处理器检验阈值、错误与结束时机。新流等待压缩后释放租约 |
 | mastra/memory、agents/personal-assistant | 原文件保留配置、标题变更和工具单测。P/business 的重建 Store、B/conversations 的重启及标题持久化、B/memory 的记忆隔离、双服务 V3/V4 |
 | mastra/model、model-registry | 保留兼容模型、请求上下文与推理选项。环境工厂和全局默认模型退役，B/runtime 检验双用户请求级解析 |
-| mastra/tools/deepseek-tools、server/settings-repository、settings-routes | 保留纯工具单测。B/runtime 的双用户搜索、无配置拒绝、密钥轮换，B/settings 的迟到写入与版本冲突，B/credentials 的密文绑定和 B/expected-user 的换户保护 |
+| mastra/tools/deepseek-tools、server/settings-repository、settings-routes | 保留纯工具单测。B/runtime 的双用户搜索、无配置拒绝、密钥轮换，B/settings 的迟到写入、版本冲突、自定义模型推理级别校验与批量错误脱敏，B/credentials 的密文绑定和 B/expected-user 的换户保护 |
 | server/conversation-routes、conversation-service、conversation-service.integration | B/conversations 的重启、排他分页、分支前缀与失败清理，B/memory 的归属、改名、配置与删除保护 |
 | server/latest-user-edit.integration、observational-memory-maintenance.integration | B/conversations 真实消息和观察记录的编辑、重建、空前缀与分支补偿。仅替换观察模型。原同名非集成单测保留 |
-| server/knowledge-document-repository、knowledge-document-service、knowledge-document-routes | B/documents 的排序、搜索、收藏、访问、编辑、拒绝跨用户访问、无效保存、重试与删除。B/schema 验证重复迁移 |
+| server/knowledge-document-repository、knowledge-document-service、knowledge-document-routes | B/documents 的排序、字面搜索（含通配符和反斜杠）、编辑后重试保留首次保存时间、收藏、访问、编辑、拒绝跨用户访问、无效保存、重试与删除。B/schema 验证重复迁移 |
 | server/knowledge-doc-routes、knowledge-doc-service、mastra/workflows/knowledge-doc | B/workflow 的锚点、暂停重启、恢复权限、终态，B/joint 的双进程恢复。后两个原文件保留业务单测 |
 | mastra/observability、observability-maintenance、observability-maintenance.integration | P/observability 的三信号脱敏，P/capacity 的分区保护与低水位，P/lifecycle、network 的断连恢复。D03 取消条数策略 |
 | mastra/storage-url、server/settings-migration、conversation-title-migration、conversation-title-migration.integration | D06 空库初始化，退休文件 URL、导入 CLI、旧线程回填。旧 CLI 用例会读取根 .env，切换前整文件排除，切换后不保留排除规则 |

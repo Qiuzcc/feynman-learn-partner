@@ -28,7 +28,7 @@ test('同一运行只保存一次且删除不复活', async () => {
       assert.equal(new Set(ids.map(result => result.documentId)).size, 1)
       await assert.rejects(first.save(randomUUID(), 'title', 'body', execution.generation), { status: 404 })
       for (const content of ['', 'a'.repeat(200001)]) await assert.rejects(first.update(ids[0]!.documentId, content), { status: 400 })
-      const updated = await first.update(ids[0]!.documentId, '# Edited\nbody')
+      const updated = await first.update(ids[0]!.documentId, '# Edited 100%\nbody under_score drive\\file')
       const retried = await first.save(run.runId, 'changed', 'changed', execution.generation)
       assert.equal((await first.visit(retried.documentId)).content, updated.content)
       await assert.rejects(second.visit(ids[0]!.documentId), { status: 404 })
@@ -38,7 +38,7 @@ test('同一运行只保存一次且删除不复活', async () => {
       await first.register(later, execution.generation)
       await assert.rejects(first.save(later.runId, 'invalid', '', execution.generation), {status:400})
       assert.equal(await first.savedDocument(later.runId), null)
-      const newer = await first.save(later.runId, 'second', 'content', execution.generation)
+      const newer = await first.save(later.runId, 'second 1000', 'underXscore drivefile', execution.generation)
       const older = ids[0]!.documentId
       const api = (path: string, method = 'GET', client = clients[0]!) =>
         fetch(url + '/knowledge-docs' + path, { method, headers: {
@@ -52,6 +52,13 @@ test('同一运行只保存一次且删除不复活', async () => {
       assert.deepEqual(await order('?sort=created'), [newer.documentId, older])
       assert.deepEqual(await order('?tab=favorites'), [older])
       assert.deepEqual(await order('?q=edited'), [older])
+      const literal = (q: string) => order('?q=' + encodeURIComponent(q))
+      assert.deepEqual({
+        retry: retried,
+        percent: await literal('100%'),
+        underscore: await literal('under_score'),
+        slash: await literal('drive\\file'),
+      }, { retry: ids[0], percent: [older], underscore: [older], slash: [older] })
       assert.equal((await api('/' + newer.documentId,'DELETE')).status,204)
       await first.delete(older)
       await assert.rejects(first.save(run.runId, 'title', 'body', execution.generation), { status: 409 })

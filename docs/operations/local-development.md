@@ -36,7 +36,7 @@ curl -i http://127.0.0.1:4111/auth/get-session
 pnpm dev:desktop
 ```
 
-仅调试 Web 和后端可改用 `pnpm dev`。已有后端时使用 `pnpm dev:web`。Web 与 Desktop 开发服务共用 3000，二选一。修改环境文件后重启对应进程。
+仅调试 Web 和后端可改用 `pnpm dev`。已有后端时使用 `pnpm dev:web`。Web 与 Desktop 开发服务共用 3000，二选一。后端监听 Agent 与 contracts 源码变化。启动失败时开发命令会退出，按提示修正配置后重新运行。修改环境文件后重启对应进程。
 
 首次在本机设置 `BACKEND_REGISTRATION_OPEN=true`，通过客户端注册，在设置中添加模型、选择默认模型并按需配置搜索。不会导入旧环境变量里的供应商密钥。关闭注册后重启后端，已有用户仍可登录。匿名探测只能证明会话接口可达，还需验证登录、设置读写和重启后恢复。
 
