@@ -76,3 +76,12 @@ it('本地默认打开观测，部署可明确关闭', () => {
     readBackendConfig({ ...env, BACKEND_OBSERVABILITY_ENABLED: 'no' }),
   ).toThrow()
 })
+
+it.each(['short', 'g'.repeat(64)])(
+  '部署时拒绝不符合模板的认证密钥',
+  BACKEND_SECRET => {
+    expect(() => readBackendConfig({ ...proxy, BACKEND_SECRET })).toThrow(
+      'BACKEND_SECRET',
+    )
+  },
+)

@@ -8,7 +8,6 @@ import {
   writeFileSync,
   realpathSync,
   readFileSync,
-  symlinkSync,
 } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, _electron } from 'playwright'
@@ -51,16 +50,15 @@ function build(dir) {
   const archive = join(dir, 'client.tar')
   execFileSync('git', ['archive', '-o', archive, 'HEAD'], { cwd: root })
   execFileSync('tar', ['xf', archive, '-C', cwd])
-  for (const path of ['apps/desktop', 'apps/web', 'packages/contracts']) {
-    symlinkSync(
-      join(root, path, 'node_modules'),
-      join(cwd, path, 'node_modules'),
-      'dir',
-    )
-  }
   const env = { ...process.env, VITE_BACKEND_BASE_URL: origin }
   const exec = (cmd, args) =>
     execFileSync(cmd, args, { cwd, env, stdio: 'inherit' })
+  exec('pnpm', [
+    'install',
+    '--offline',
+    '--frozen-lockfile',
+    '--ignore-scripts',
+  ])
   exec(process.execPath, ['apps/desktop/scripts/package-resources.mjs'])
   exec('pnpm', ['--filter', 'desktop', 'build:main'])
   const out = join(dir, 'package')
@@ -133,13 +131,13 @@ async function document(page, user, threadId) {
   }
   const { runId } = await send('', { threadId }, 201)
   for (const stage of ['outline', 'document', 'saved']) {
-    await waitFor(
-      async () => {
-        const {run} = await send('/' + runId, null, 200)
-        return run.stage === stage && run.status === (stage === 'saved' ? 'success' : 'suspended')
-      },
-      stage,
-    )
+    await waitFor(async () => {
+      const { run } = await send('/' + runId, null, 200)
+      return (
+        run.stage === stage &&
+        run.status === (stage === 'saved' ? 'success' : 'suspended')
+      )
+    }, stage)
     if (stage !== 'saved')
       await send(
         '/' + runId + '/resume',
@@ -270,6 +268,15 @@ async function smoke(p) {
     assert.equal(await identity(web, origin), user)
     check('Web login and cookie')
     let desk = await launch()
+    desk.on('response', response => {
+      const { pathname } = new URL(response.url())
+      if (pathname.startsWith('/auth/'))
+        console.log('Desktop', pathname, response.status())
+    })
+    desk.on('requestfailed', request => {
+      if (request.url().startsWith(origin + '/auth/'))
+        console.log('Desktop auth request failed', request.failure()?.errorText)
+    })
     await login(desk, origin, account.email, account.password)
     assert.equal(await identity(desk, origin), user)
     await desk.reload()

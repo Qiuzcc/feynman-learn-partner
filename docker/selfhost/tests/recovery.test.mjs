@@ -8,7 +8,7 @@ import { withProject, settings, setup, root, docker } from './fixture.mjs'
 
 const url = 'http://127.0.0.1:8080'
 function command(project, action, folder) {
-  const env = { ...process.env, SELFHOST_ENV_FILE: project.config }
+  const env = { ...project.env, SELFHOST_ENV_FILE: project.config }
   return execFileSync(
     'sh',
     ['docker/selfhost/' + action + '.sh', project.name, folder],
@@ -195,6 +195,13 @@ test('同卷重建、拒绝错误目标和损坏备份、新卷恢复后旧会�
       assert.equal(await session(source, cookie), 200)
       assert.throws(backup, /stop/)
       source.compose('stop', 'web', 'agent')
+      const originalConfig = readFileSync(source.config, 'utf8')
+      writeFileSync(
+        source.config,
+        originalConfig.replace(data.BACKEND_SECRET, settings().BACKEND_SECRET),
+      )
+      assert.throws(backup, /mismatch/)
+      writeFileSync(source.config, originalConfig)
       backup()
       assert.throws(() => command(source, 'restore', dir), /existing/)
       const dump = join(dir, 'feynman_app.dump')
@@ -236,6 +243,21 @@ test('同卷重建、拒绝错误目标和损坏备份、新卷恢复后旧会�
           '2',
         )
         const { call } = await client(p)
+        const version = (await call('/settings')).version
+        await call('/settings/web-search', { apiKey: '' }, 200, 'PUT', version)
+        assert.equal(
+          JSON.parse(
+            p.compose(
+              'exec',
+              '-T',
+              'provider',
+              'node',
+              '-e',
+              "fetch('http://127.0.0.1:4113').then(r=>r.text()).then(console.log)",
+            ),
+          ).restoredSearch,
+          true,
+        )
         assert.match(
           JSON.stringify(
             await call('/knowledge-docs/' + documentId + '/visit', {}),

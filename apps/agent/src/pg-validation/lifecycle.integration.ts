@@ -111,8 +111,10 @@ test('30 天原生 prune 仅删除整分区，跨界分区由外部 SQL 补清�
     }
     for (const [index, offset] of [-48, -6, 6].entries()) {
       const update: QueryResult = await observabilityPool.query(
-        `UPDATE ${parent} SET "${time}" = $1 WHERE "traceId" = $2`,
-        [at(offset), ids[index]],
+        // 同一 span 可能有多条不同时间的记录。整体平移，保留复合主键中的时间差。
+        `UPDATE ${parent} SET "${time}" = "${time}" + ($1::timestamptz - $3::timestamptz)
+         WHERE "traceId" = $2`,
+        [at(offset), ids[index], new Date(now).toISOString()],
       )
       assert.ok(update.rowCount, table)
     }

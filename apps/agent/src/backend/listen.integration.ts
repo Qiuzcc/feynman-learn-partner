@@ -36,6 +36,16 @@ test('独立监听与业务就绪', async () => {
       assert.equal(server.url, origin)
       assert.equal((await fetch(url + '/auth/get-session')).status, 200)
       assert.equal((await fetch(url + '/readyz')).status, 200)
+      const busy = await Promise.all(
+        Array.from({ length: 10 }, () => pools.appPool.connect()),
+      )
+      try {
+        assert.equal((await fetch(url + '/readyz')).status, 503)
+        await new Promise(resolve => setTimeout(resolve, 100))
+        assert.equal(pools.appPool.waitingCount, 0)
+      } finally {
+        busy.forEach(client => client.release())
+      }
       proxy.setEnabled(false)
       const down = await fetch(url + '/readyz')
       assert.equal(down.status, 503)

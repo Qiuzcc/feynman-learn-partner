@@ -14,6 +14,26 @@ export const docker = (...args) =>
   }).trim()
 export function withProject(t, callback) {
   const name = 'phase8-' + randomBytes(8).toString('hex')
+  const resources = () =>
+    ['container', 'network', 'volume'].flatMap(kind => {
+      const args = kind === 'container' ? ['ps', '-a'] : [kind, 'ls']
+      return docker(
+        ...args,
+        '-q',
+        '--filter',
+        'label=com.docker.compose.project=' + name,
+      )
+        .split('\n')
+        .filter(Boolean)
+        .map(id => [kind, id])
+    })
+  if (
+    resources().length ||
+    docker('volume', 'ls', '-q')
+      .split('\n')
+      .some(v => v.startsWith(name + '_'))
+  )
+    throw Error('Occupied test project')
   const dir = mkdtempSync(join(tmpdir(), name))
   const env = { ...process.env }
   for (const key of Object.keys(env))
@@ -42,13 +62,26 @@ export function withProject(t, callback) {
     ).trim()
   t.after(() => {
     try {
+      for (const [kind, id] of resources()) {
+        const attr = kind === 'container' ? '.Config.Labels' : '.Labels'
+        if (
+          docker(
+            kind,
+            'inspect',
+            '--format',
+            '{{index ' + attr + ' "com.docker.compose.project"}}',
+            id,
+          ) !== name
+        )
+          throw Error('Unexpected test resource owner')
+      }
       if (files.length)
         compose('down', '--volumes', '--remove-orphans', '--rmi', 'local')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
-  return callback({ name, dir, config, files, compose })
+  return callback({ name, dir, config, files, compose, env })
 }
 
 export function settings(extra = {}) {

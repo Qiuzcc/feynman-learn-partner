@@ -47,7 +47,11 @@ export function createDatabasePools(env: DatabaseEnv) {
     )
   }
 
-  const appPool = new Pool({ connectionString: app.value, max: 10 })
+  const appPool = new Pool({
+    connectionString: app.value,
+    max: 10,
+    connectionTimeoutMillis: 2000,
+  })
   const observabilityPool = new Pool({
     connectionString: observability.value,
     max: 5,

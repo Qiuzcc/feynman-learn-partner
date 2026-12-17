@@ -24,7 +24,17 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 
 async function run() {
   const [mode, source, app, obs] = process.argv.slice(2)
-  const config = readBackendConfig(process.env)
+  const env: NodeJS.ProcessEnv = {}
+  if (mode === 'fingerprint') {
+    for (const entry of z
+      .array(z.string())
+      .parse(JSON.parse(readFileSync(0, 'utf8')))) {
+      const split = entry.indexOf('=')
+      if (split > 0 && entry.startsWith('BACKEND_'))
+        env[entry.slice(0, split)] = entry.slice(split + 1)
+    }
+  }
+  const config = readBackendConfig(mode === 'fingerprint' ? env : process.env)
   const build = readFileSync(
     new URL('./build-id', import.meta.url),
     'utf8',

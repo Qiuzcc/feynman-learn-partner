@@ -7,6 +7,11 @@ createServer((req, res) =>
     JSON.stringify({
       aborted: providers.abortedStreams,
       active: providers.active,
+      restoredSearch: providers.calls.some(
+        call =>
+          call.path === '/v1/tools/search' &&
+          call.authorization === 'Bearer synthetic-search',
+      ),
     }),
   ),
 ).listen(4113)

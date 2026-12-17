@@ -117,7 +117,8 @@
 - [x] 1. 先写断言，验证浏览器与 Desktop 的实际请求 origin，`assert.equal(new URL(origin).port, '')` 仅用于 HTTPS。断言登录后读取本人身份、刷新和重启保持会话、撤销或退出后不可再读、跨用户读取失败。停 Agent 时显示离线提示，重启后重试恢复。
 - [x] 2. 通过仅限测试的 Compose 覆盖将合成供应商放进容器网络，另设测试用 BACKEND_DEEPSEEK_BASE_URL。供应商可延迟末块、检测断连并记录不含密钥的计数。不能把宿主 127.0.0.1 当作容器内供应商。先禁用上游或使用错误服务地址运行，确认测试能定位不可达并以非零退出。
 - [x] 3. 使用临时 Chromium 配置与真实 Electron 包。分别在隔离副本用 `VITE_BACKEND_BASE_URL="$origin" pnpm package:desktop` 构建，核对 app://mastra-shell，加载真实静态 Web。测试账户添加模型与搜索配置，写入非空会话和知识文档。验证 SSE 首块早于末块、取消后上游关闭且同线程可再次执行。检查 API 的非法 Origin 被拒绝、Host 不匹配不可访问、Cookie 属性符合设计、Studio 和探针不可达。
-- [ ] 4. 执行 `SELFHOST_SMOKE_MODE=http pnpm --filter agent smoke:selfhost`。隔离环境中再运行 `SELFHOST_SMOKE_MODE=https pnpm --filter agent smoke:selfhost`，保留正式域名覆盖的 443 与内部 4111，测试覆盖只换用受信证书和合成供应商。检查 HTTP 跳转、HTTPS 不带显式端口、Caddy 卷重建后仍在、两端实际登录与 SSE 行为一致。
+- [x] 4. 执行 `SELFHOST_SMOKE_MODE=http pnpm --filter agent smoke:selfhost`，验证两端实际登录与 SSE 行为一致。
+- [ ] 4a. 用户确认保留 HTTPS 双端待验（#7 M2）。在具备受信证书的隔离环境中运行 `SELFHOST_SMOKE_MODE=https pnpm --filter agent smoke:selfhost`，保留正式域名覆盖的 443 与内部 4111，测试覆盖只换用受信证书和合成供应商。检查 HTTP 跳转、HTTPS 不带显式端口、Caddy 卷重建后仍在、两端实际登录与 SSE 行为一致。
 - [x] 5. 信任链或打包环境缺失时将 S3 标为未验并保留 #7 M2。禁止忽略证书错误、修改日常系统信任或以开发 Electron 替代安装包。将测试证书结果与真实 ACME 签发和续期记录分开。
 - [x] 6. 提交 `test(deploy): 验证反代下双端登录与流式会话`。
 
@@ -139,12 +140,16 @@
 
 **文件**　新增 `docs/operations/self-hosting.md`，更新 `docs/operations/local-development.md`、`docs/operations/observability.md`、`docs/superpowers/specs/2026-12-16-feynman-learn-partner-architecture-design.md`、`docs/superpowers/progress/feynman-learn-partner.md` 及本计划。
 
+**本地验收**　2026-12-17，macOS ARM64，Docker Compose 5.4.0，PostgreSQL 17。按原命令启动干净副本并通过交互首账户验证。开发环境与回环 HTTP 双端已验，HTTPS 双端按用户决定保留待验。见[回归结果](../progress/feynman-learn-partner.md#本地回归)。
+
+**审查补充**　同一任务修复整分支审查发现。增加停机源密钥变更、连接池耗尽、短认证密钥、观测关闭后的实际记忆写入、宿主环境变量隔离和恢复后搜索调用测试。回归中遇到同一 span 多条记录被统一赋时造成的主键冲突，调整测试夹具，仅平移时间。
+
 **接口**　手册给部署者提供从配置到恢复的可复制命令。进度只保留版本、S1–S5 结论、证据位置和未验项。
 
-- [ ] 1. 在隔离临时目录用 `git archive HEAD` 导出已提交源码。以首次部署者身份从现有文档查找启动步骤，记录缺少的配置、命令、预期结果与失败恢复步骤。手册必须能在没有宿主 Node、pnpm、node_modules、.env 和旧卷时完成部署。
-- [ ] 2. 写明 Compose 版本、独立目录与项目名、配置生成、密钥分存、可信成员范围、关闭注册建号、双模式切换、Desktop 重新构建、探活与错误定位。补充停写备份、恢复前校验、错密钥与版本回退、丢失卷后全端重登、证书和空间管理。标注不可公开 Studio、数据库、管理路由，生产观测仍需 R02。
-- [ ] 3. 从空环境逐条照手册执行 S1、S2、S4，核对 8.6 的 S3。使用原命令 `docker compose up -d --build`，不能依靠隐藏脚本补配置。仅在隔离主机空闲且项目名未占用时验证默认名称。检查模板与构建上下文、镜像历史、日志和清单无合成敏感标记。
-- [ ] 4. 串行运行以下回归。8.6 的两种 smoke 结果必须对应本次候选版本，若相关代码有调整需重跑。确认测试没有误动开发卷，隔离环境中复查 `pnpm dev` 以及分终端 `pnpm dev:backend`、`pnpm dev:desktop` 热更新和登录。
+- [x] 1. 在隔离临时目录用 `git archive HEAD` 导出已提交源码。以首次部署者身份从现有文档查找启动步骤，记录缺少的配置、命令、预期结果与失败恢复步骤。手册必须能在没有宿主 Node、pnpm、node_modules、.env 和旧卷时完成部署。
+- [x] 2. 写明 Compose 版本、独立目录与项目名、配置生成、密钥分存、可信成员范围、关闭注册建号、双模式切换、Desktop 重新构建、探活与错误定位。补充停写备份、恢复前校验、错密钥与版本回退、丢失卷后全端重登、证书和空间管理。标注不可公开 Studio、数据库、管理路由，生产观测仍需 R02。
+- [x] 3. 从空环境逐条照手册执行 S1、S2、S4，核对 8.6 的 S3。使用原命令 `docker compose up -d --build`，不能依靠隐藏脚本补配置。仅在隔离主机空闲且项目名未占用时验证默认名称。检查模板与构建上下文、镜像历史、日志和清单无合成敏感标记。
+- [x] 4. 串行运行以下回归。8.6 的两种 smoke 结果必须对应本次候选版本，若相关代码有调整需重跑。确认测试没有误动开发卷，隔离环境中复查 `pnpm dev` 以及分终端 `pnpm dev:backend`、`pnpm dev:desktop` 热更新和登录。
 
 ```sh
 pnpm typecheck
@@ -161,6 +166,6 @@ pnpm --filter agent smoke:client
 node --test --test-concurrency=1 docker/selfhost/tests/*.test.mjs
 ```
 
-- [ ] 5. 按本轮清单核对临时项目、容器、网络、卷、镜像、临时安装包、合成备份、证书和浏览器目录已清理，保留脱敏报告。原测试项目若已存在则恢复原运行状态。以实际计数记录 S1–S5，单列未执行项，HTTPS 双端未通过时保持 #7 M2 开放。
-- [ ] 6. 核对 `git diff b2eb199...HEAD` 及末项工作区和暂存区，独立审查配置隔离、凭据、迁移、断流、恢复与测试清理。修复后重跑受影响用例，检查文档链接和 `git diff --check`。进度不提前标为合入或部署。
-- [ ] 7. 提交 `docs(deploy): 记录自托管操作手册与阶段验收结果`，核对 `git status -sb` 及 `git log --oneline b2eb199..HEAD`。
+- [x] 5. 按本轮清单核对临时项目、容器、网络、卷、镜像、临时安装包、合成备份、证书和浏览器目录已清理，保留脱敏报告。原测试项目若已存在则恢复原运行状态。以实际计数记录 S1–S5，单列未执行项，HTTPS 双端未通过时保持 #7 M2 开放。
+- [x] 6. 核对 `git diff b2eb199...HEAD` 及末项工作区和暂存区，独立审查配置隔离、凭据、迁移、断流、恢复与测试清理。修复后重跑受影响用例，检查文档链接和 `git diff --check`。进度不提前标为合入或部署。
+- [x] 7. 提交 `fix(deploy): 加固自托管备份与就绪检查并补齐验收手册`，核对 `git status -sb` 及 `git log --oneline b2eb199..HEAD`。
