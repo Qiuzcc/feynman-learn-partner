@@ -5,11 +5,11 @@
   "scripts": {
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate --config=drizzle.migrate.config.ts",
-    "dev": "mastra dev",
+    "dev": "node --watch --import tsx src/backend/main.ts",
     "start:backend": "node --import tsx src/backend/main.ts",
     "studio:pg": "HOST=127.0.0.1 PORT=4199 mastra dev -d src/pg-validation",
     "smoke:studio:pg": "tsx src/pg-validation/studio.smoke.ts",
-    "build": "mastra build",
+    "build": "node scripts/build-backend.mjs",
     "test": "vitest run",
     "identity:init": "node --import tsx src/identity-validation/bootstrap.ts",
     "smoke:identity": "node --import tsx src/identity-validation/smoke.mjs",
@@ -19,7 +19,9 @@
     "test:db": "node --import tsx --test src/db/postgres.integration.ts",
     "test:mastra-pg": "node --import tsx --test --test-concurrency=1 src/pg-validation/*.integration.ts",
     "settings:import-env": "tsx src/scripts/import-settings-from-env.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/backend.mjs",
+    "smoke:built": "pnpm build && tsx scripts/backend-built.smoke.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.100",
@@ -48,6 +50,7 @@
     "mastra": "^1.41.0",
     "playwright": "^1.66.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "esbuild": "^0.28.2"
   }
 }

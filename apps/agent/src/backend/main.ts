@@ -3,15 +3,11 @@ import { createDatabasePools } from '../db/pools'
 import { testWebSearchConnection } from '../server/model-connection-tester'
 import { startBackend } from './server'
 
-function required(env: NodeJS.ProcessEnv, name: string): string {
-  const value = env[name]?.trim()
-  if (!value) throw new Error(`Missing ${name}`)
-  return value
-}
+import { ConfigError, readBackendConfig } from './config'
 
 function externalFetch(baseUrl: string): typeof fetch {
-  const target = new URL(baseUrl)
-  if (!['http:', 'https:'].includes(target.protocol)) throw new Error('Invalid BACKEND_DEEPSEEK_BASE_URL')
+  const target = URL.parse(baseUrl)
+  if (!target || !['http:', 'https:'].includes(target.protocol)) throw new ConfigError('BACKEND_DEEPSEEK_BASE_URL')
   const prefix = 'https://api.deepseek.com'
   return (input, init) => {
     if (typeof input === 'string' && input.startsWith(prefix)) return fetch(`${target.origin}${target.pathname.replace(/\/$/, '')}${input.slice(prefix.length)}`, init)
@@ -34,22 +30,14 @@ function externalFetch(baseUrl: string): typeof fetch {
 }
 
 export async function main(env: NodeJS.ProcessEnv): Promise<void> {
-  const baseURL = required(env, 'BACKEND_BASE_URL')
-  const origins = required(env, 'BACKEND_ORIGINS').split(',').map(origin => origin.trim()).filter(Boolean)
-  if (!origins.length) throw new Error('Missing BACKEND_ORIGINS')
-  const registration = required(env, 'BACKEND_REGISTRATION_OPEN')
-  if (!['true', 'false'].includes(registration)) throw new Error('Invalid BACKEND_REGISTRATION_OPEN')
+  const config = readBackendConfig(env)
   const pools = createDatabasePools(env)
   let backend: Awaited<ReturnType<typeof startBackend>> | undefined
   try {
     const runtimeFetch = env.BACKEND_DEEPSEEK_BASE_URL?.trim() ? externalFetch(env.BACKEND_DEEPSEEK_BASE_URL.trim()) : undefined
     backend = await startBackend({
       pools,
-      baseURL,
-      origins,
-      secret: required(env, 'BACKEND_SECRET'),
-      encryptionKey: required(env, 'BACKEND_ENCRYPTION_KEY'),
-      registrationOpen: registration === 'true',
+      ...config,
       ...(runtimeFetch ? { runtimeFetch, webSearchTester: key => testWebSearchConnection(key, runtimeFetch) } : {}),
     })
   } catch (error) {
@@ -77,8 +65,13 @@ export async function main(env: NodeJS.ProcessEnv): Promise<void> {
 
 const invoked = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
 if (invoked) {
-  main(process.env).catch(() => {
-    console.error('Backend startup failed')
+  main(process.env).catch((error: unknown) => {
+    let reason = 'database or runtime initialization'
+    if (error instanceof ConfigError) reason = 'invalid configuration: ' + error.message
+    else if (error instanceof Error && /^(Missing|Invalid) (OBSERVABILITY_)?DATABASE_URL$/.test(error.message)) reason = error.message
+    else if (error instanceof Error && error.message === 'DATABASE_URL and OBSERVABILITY_DATABASE_URL must use different databases') reason = error.message
+    else if (error instanceof Error && 'code' in error && ['EADDRINUSE', 'EACCES', 'EADDRNOTAVAIL'].includes(String(error.code))) reason = 'listener: BACKEND_BASE_URL'
+    console.error('Backend startup failed:', reason)
     process.exitCode = 1
   })
 }

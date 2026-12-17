@@ -70,7 +70,7 @@ assert (restored / "knowledge-docs" / "probe.md").read_bytes() == b"phase7"
 
 **接口**　`readBackendConfig(env: NodeJS.ProcessEnv)` 返回 `{baseURL: string; origins: string[]; registrationOpen: boolean; secret: string; encryptionKey: string}`。保持 `main(env: NodeJS.ProcessEnv): Promise<void>` 及独立的 `BACKEND_DEEPSEEK_BASE_URL` 测试替身注入。在 `B/entry-probe.ts` 共享 `probeEntry(mode: 'source' | 'built'): Promise<void>`，由源码集成和构建冒烟分别调用。配置错误只暴露变量名。数据库连接在 `createDatabasePools(env)` 校验，凭据格式复用 `createCredentials`。
 
-- [ ] 1. 用现有入口的子进程先验证缺端口、端口 0、无效密钥、错误布尔值、空来源和缺失库地址。对子进程设置超时并在 finally 终止。用合成值检查非零退出、可定位变量和无泄漏。对匿名、登录及禁用注册增加正常流程对照。
+- [x] 1. 用现有入口的子进程先验证缺端口、端口 0、无效密钥、错误布尔值、空来源和缺失库地址。对子进程设置超时并在 finally 终止。用合成值检查非零退出、可定位变量和无泄漏。对匿名、登录及禁用注册增加正常流程对照。
 
 ```ts
 assert.notEqual(exitCode, 0)
@@ -80,14 +80,14 @@ assert.equal(session.status, 200)
 assert.equal(await session.json(), null)
 ```
 
-- [ ] 2. 运行 `pnpm --filter agent exec node --import tsx --test src/backend/entry.integration.ts`，确认现有入口无法定位错误项或接受空端口。先用未触及构建的源码入口复现，不能把缺少产物当作红灯。
-- [ ] 3. 提取解析函数，解析 URL 后要求有效显式端口且非 0，不把默认端口归一化为空后交给监听器。保留回环绑定、来源白名单、凭据校验、进程信号清理和观测降级。启动失败按配置、数据库、监听阶段输出安全摘要。给解析函数补 `pnpm --filter agent exec vitest run src/backend/config.test.ts`，覆盖有效随机回环端口、逗号空项、关闭注册及无效输入。
-- [ ] 4. Agent 的 `dev` 改为 `node --watch --import tsx src/backend/main.ts`。根 `dev:backend` 用 `dotenv -e .env -- pnpm --filter agent dev`，`dev:agent` 转调它。根 `dev` 用已有 `concurrently -k` 运行 `pnpm dev:backend` 与 `pnpm dev:web`，保留 `dev:desktop`、`start:backend`、`studio:pg` 的职责。根 `dev:backend`、`dev:web`、`dev:desktop` 用 `dotenv -e "${DEV_ENV_FILE:-.env}" -- …` 选择文件，自动化通过 `DEV_ENV_FILE` 指向仓库外的临时合成配置，不读取默认文件。保持 Vite 的变量显式注入策略，验证前端产物不含合成密钥。
-- [ ] 5. 按设计配置表更新示例，去除旧全局模型、搜索、存储与按条数清理变量。说明首次建库、已有卷、两终端调试、配置密钥、注册与模型设置、匿名探测和停止方法。禁止覆盖本机 `.env`。
-- [ ] 6. 在 Agent 声明与 Desktop 同范围的 esbuild 开发依赖。构建脚本以 Agent 目录为工作目录，入口 `src/backend/main.ts`，`bundle: true`、`platform: 'node'`、`format: 'esm'`、`packages: 'external'`，将 `@feynman-learn-partner/contracts` 映射到工作区 `packages/contracts/src/index.ts` 的绝对路径并内联。输出 `dist/backend.mjs`，保留 `import.meta.url` 入口判断。脚本 `build` 调用构建器，`start` 运行 `node dist/backend.mjs`，更新锁文件。
-- [ ] 7. 测试源码和产物共用探针。执行 `pnpm --filter agent build` 后用独立的 `node dist/backend.mjs` 进程探测，不注入 tsx。真实注册、登录、读取设置、拒绝未授权来源、禁用注册后已有用户仍可登录；关闭进程后端口释放。将产物测试独立为 `A/scripts/backend-built.smoke.ts`，由 `pnpm --filter agent smoke:built` 先构建再用 `tsx scripts/backend-built.smoke.ts` 启动探针。探针显式启动纯 Node 子进程，普通 `test:backend` 不依赖预先生成的 dist。
-- [ ] 8. 重跑源码测试、`pnpm --filter agent smoke:built`、`pnpm --filter agent typecheck`。确认源入口、产物均不访问旧库。
-- [ ] 9. 提交 `feat(agent): 统一 PostgreSQL 后端开发和构建入口`。
+- [x] 2. 运行 `pnpm --filter agent exec node --import tsx --test src/backend/entry.integration.ts`，确认现有入口无法定位错误项或接受空端口。先用未触及构建的源码入口复现，不能把缺少产物当作红灯。
+- [x] 3. 提取解析函数，解析 URL 后要求有效显式端口且非 0，不把默认端口归一化为空后交给监听器。保留回环绑定、来源白名单、凭据校验、进程信号清理和观测降级。启动失败按配置、数据库、监听阶段输出安全摘要。给解析函数补 `pnpm --filter agent exec vitest run src/backend/config.test.ts`，覆盖有效随机回环端口、逗号空项、关闭注册及无效输入。
+- [x] 4. Agent 的 `dev` 改为 `node --watch --import tsx src/backend/main.ts`。根 `dev:backend` 用 `dotenv -e .env -- pnpm --filter agent dev`，`dev:agent` 转调它。根 `dev` 用已有 `concurrently -k` 运行 `pnpm dev:backend` 与 `pnpm dev:web`，保留 `dev:desktop`、`start:backend`、`studio:pg` 的职责。根 `dev:backend`、`dev:web`、`dev:desktop` 用 `dotenv -e "${DEV_ENV_FILE:-.env}" -- …` 选择文件，自动化通过 `DEV_ENV_FILE` 指向仓库外的临时合成配置，不读取默认文件。保持 Vite 的变量显式注入策略，验证前端产物不含合成密钥。
+- [x] 5. 按设计配置表更新示例，去除旧全局模型、搜索、存储与按条数清理变量。说明首次建库、已有卷、两终端调试、配置密钥、注册与模型设置、匿名探测和停止方法。禁止覆盖本机 `.env`。
+- [x] 6. 在 Agent 声明与 Desktop 同范围的 esbuild 开发依赖。构建脚本以 Agent 目录为工作目录，入口 `src/backend/main.ts`，`bundle: true`、`platform: 'node'`、`format: 'esm'`、`packages: 'external'`，将 `@feynman-learn-partner/contracts` 映射到工作区 `packages/contracts/src/index.ts` 的绝对路径并内联。输出 `dist/backend.mjs`，保留 `import.meta.url` 入口判断。脚本 `build` 调用构建器，`start` 运行 `node dist/backend.mjs`，更新锁文件。
+- [x] 7. 测试源码和产物共用探针。执行 `pnpm --filter agent build` 后用独立的 `node dist/backend.mjs` 进程探测，不注入 tsx。真实注册、登录、读取设置、拒绝未授权来源、禁用注册后已有用户仍可登录；关闭进程后端口释放。将产物测试独立为 `A/scripts/backend-built.smoke.ts`，由 `pnpm --filter agent smoke:built` 先构建再用 `tsx scripts/backend-built.smoke.ts` 启动探针。探针显式启动纯 Node 子进程，普通 `test:backend` 不依赖预先生成的 dist。
+- [x] 8. 重跑源码测试、`pnpm --filter agent smoke:built`、`pnpm --filter agent typecheck`。确认源入口、产物均不访问旧库。
+- [x] 9. 提交 `feat(agent): 统一 PostgreSQL 后端开发和构建入口`。
 
 ### Task 7.3：将有效的旧测试迁到真实 PostgreSQL
 

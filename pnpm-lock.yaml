@@ -87,6 +87,9 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       mastra:
         specifier: ^1.41.0
         version: 1.41.0(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(bare-buffer@3.7.4)(rxjs@7.8.2)(supports-color@7.2.0)(zod@4.6.7)

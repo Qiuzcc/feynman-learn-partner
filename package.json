@@ -11,10 +11,10 @@
     "db:test:compose": "POSTGRES_PORT=5433 POSTGRES_PASSWORD=test_admin APP_DB_PASSWORD=test_app OBSERVABILITY_DB_PASSWORD=test_observability docker compose --env-file /dev/null -f compose.yaml -p feynman-learn-partner-test",
     "db:test:up": "pnpm db:test:compose up -d --wait",
     "db:test:down": "pnpm db:test:compose down",
-    "dev": "dotenv -e .env -- pnpm --parallel --filter agent --filter web dev",
-    "dev:agent": "dotenv -e .env -- pnpm --filter agent dev",
-    "dev:web": "dotenv -e .env -- pnpm --filter web dev",
-    "dev:desktop": "dotenv -e .env -- concurrently -k -n web,shell -c blue,magenta \"pnpm --filter web dev:desktop\" \"wait-on tcp:127.0.0.1:3000 && pnpm --filter desktop dev\"",
+    "dev": "concurrently -k -n backend,web \"pnpm dev:backend\" \"pnpm dev:web\"",
+    "dev:agent": "pnpm dev:backend",
+    "dev:web": "dotenv -e \"${DEV_ENV_FILE:-.env}\" -- pnpm --filter web dev",
+    "dev:desktop": "dotenv -e \"${DEV_ENV_FILE:-.env}\" -- concurrently -k -n web,shell -c blue,magenta \"pnpm --filter web dev:desktop\" \"wait-on tcp:127.0.0.1:3000 && pnpm --filter desktop dev\"",
     "package:desktop": "pnpm --filter desktop package",
     "test": "pnpm --filter agent test && pnpm --filter web test && pnpm --filter desktop test",
     "test:db": "pnpm --filter agent test:db",
@@ -25,7 +25,8 @@
     "typecheck:web": "pnpm --filter web typecheck",
     "build": "pnpm --filter agent build && pnpm --filter web build",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "dev:backend": "dotenv -e \"${DEV_ENV_FILE:-.env}\" -- pnpm --filter agent dev"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
