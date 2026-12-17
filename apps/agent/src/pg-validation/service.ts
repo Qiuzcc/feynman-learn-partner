@@ -7,9 +7,9 @@ import { initStudioStorage, type StartCleanup, type StudioStore } from './storag
 
 const sensitiveFields = [
   'password', 'passwd', 'apiKey', 'accessToken', 'refreshToken', 'clientSecret',
-  'privateKey', 'authorization', 'bearerToken', 'secret', 'token',
+  'privateKey', 'authorization', 'bearerToken', 'secret', 'token', 'cookie', 'set-cookie', 'proxy-authorization',
 ]
-const sensitiveKeys = new Set(sensitiveFields.map(field => field.toLowerCase()))
+const sensitiveKeys = new Set(sensitiveFields.map(field => field.replace(/[\s_-]/g, '').toLowerCase()))
 
 export function createBackendObservability(lifecycle: Awaited<ReturnType<typeof initStudioStorage>>) {
   return new Observability({
@@ -46,11 +46,13 @@ export async function createStudioService(storage: StudioStore, timeoutMs?: numb
 function maskText(text: string) {
   return text
     .replace(/\b(?:sk-[\w-]{16,}|gh[pousr]_[\w]{20,}|github_pat_[\w]{22,}|AKIA[A-Z0-9]{16}|AIza[\w-]{35})/g, '[REDACTED]')
+    .replace(/(\b(?:set-)?cookie[ \t]*:[ \t]*)[^\r\n]+/gi, '$1[REDACTED]')
+    .replace(/(\b(?:proxy-)?authorization[ \t]*:[ \t]*Basic[ \t]+)[\w+/=-]+/gi, '$1[REDACTED]')
     .replace(/(\bBearer\s+)[\w.~+/=-]{8,}/gi, '$1[REDACTED]')
     .replace(/(\b[a-z][\w+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, '$1[REDACTED]@')
     .replace(/-----BEGIN ([A-Z ]*PRIVATE KEY)-----[\s\S]*?-----END \1-----/g, '[REDACTED]')
     .replace(
-      /((?:\b|_)(?:password|passwd|api[_-]?key|(?:client[_-]?)?secret|(?:(?:access|refresh|bearer)[_-]?)?token)["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[\w.~!@#$%+/=-]{6,}(?=\s|[,;&}]|$))/gi,
+      /((?:\b|_)(?:password|passwd|api[_-]?key|(?:client[_-]?)?secret|(?:(?:access|refresh|bearer)[_-]?)?token)["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;&}()"'\x60]+(?=\s|[,;&}]|$))/gi,
       (match, prefix: string, value: string, offset: number, source: string) => {
         if (/^(?:string|number|boolean|undefined)$/i.test(value)) return match
         if (/^(?:process|import\.meta)\.env\.[A-Z_][A-Z0-9_]*$/.test(value)) return match
