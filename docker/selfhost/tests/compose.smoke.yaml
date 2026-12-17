@@ -4,7 +4,7 @@ services:
     networks: [front]
     volumes:
       - ./docker/selfhost/tests/provider.mjs:/test/provider.mjs:ro
-      - ./apps/agent/src/backend/providers.ts:/test/providers.ts:ro
+      - ./apps/agent/tests/helpers/providers.ts:/test/providers.ts:ro
     command: ['node', '/test/provider.mjs']
   agent:
     depends_on:

@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 
-import type { ConversationMemory } from '../../server/conversation-service'
-import type { ConversationRuntimeConfig } from '../../server/settings-types'
+import type { ConversationMemory } from '../../services/conversation/conversation-service'
+import type { ConversationRuntimeConfig } from '../../services/settings/settings-types'
 import {
   createKnowledgeDocWorkflow,
   type SaveKnowledgeDocument,

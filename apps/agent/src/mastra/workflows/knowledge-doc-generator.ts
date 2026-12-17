@@ -2,7 +2,7 @@ import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import type { RequestContext } from '@mastra/core/request-context'
 
-import type { ConversationRuntimeConfig } from '../../server/settings-types'
+import type { ConversationRuntimeConfig } from '../../services/settings/settings-types'
 import type { DocSource } from './knowledge-doc-transcript'
 
 const KNOWLEDGE_DOC_GENERATOR_INSTRUCTIONS = `# 角色和任务

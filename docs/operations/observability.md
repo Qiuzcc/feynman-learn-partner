@@ -14,7 +14,7 @@ pnpm --filter agent exec tsx scripts/capacity-load.ts --isolated-10gib
 
 输出按基线、灌数、受保护、清理四段记录并发业务探针的写后读次数、错误数、p95 和 p99（毫秒）。核对 `before`、`after` 字节数、`stalled` 对应告警和退出码。脚本使用约 128 KiB 的单条合成载荷，模拟跨分区关联和大字段存储。小事件高基数场景需按实际部署的分布另测。
 
-1. 复用 [容量集成测试](../../apps/agent/src/pg-validation/capacity.integration.ts) 的临时 schema 和历史分区。保留跨分区的活动 span、trace 和 run 关联，另建可清理的历史数据。先测量并行业务读写的基线延迟（p95、p99）与错误率。
+1. 复用 [容量集成测试](../../apps/agent/tests/integration/observability/capacity.integration.ts) 的临时 schema 和历史分区。保留跨分区的活动 span、trace 和 run 关联，另建可清理的历史数据。先测量并行业务读写的基线延迟（p95、p99）与错误率。
 2. 分批写入合成 span、metric、log，直至三类表合计实际占用超过 10 GiB。对各叶分区去重后汇总 `pg_total_relation_size(oid)`，使用 bigint 记录字节数，包含索引和 TOAST，不沿用小样本的 int 转换。记录各分区边界和活动关联的标识、数量。
 3. 保持相同业务负载，使用正式阈值（10 GiB、目标 80%）和 2 秒查询超时调用 `cleanCapacity`。记录耗时、超时、清理前后字节数与分区、业务延迟和错误率。确认清至 8 GiB 以内且活动关联完整。另测仅剩受保护分区仍超限的情形，须返回 `stalled` 并告警，无误删。
 4. 停止造数，确认本轮的临时容器和匿名卷已删除，记录环境版本与脱敏结果。日常回归命名卷不参与实载测试，无需清理。未执行、超时、误删、无告警或业务受损时，保持 R01 开放并阻止正式切换。

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ConversationRuntimeConfig } from '../../server/settings-types'
-import { createOpenAICompatibleModel } from '../model'
+import type { ConversationRuntimeConfig } from '../../services/settings/settings-types'
+import { createOpenAICompatibleModel } from '../models/model'
 import { createKnowledgeDocGenerator } from './knowledge-doc-generator'
 
 const RUNTIME_CONFIG: ConversationRuntimeConfig = {

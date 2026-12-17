@@ -10,6 +10,8 @@
 
 **规格**　[Phase 8 设计](../specs/2026-12-17-phase-8-self-hosting-design.md) · [生效决策](../progress/feynman-learn-partner.md#生效决策)
 
+**重构后复验**　下文文件路径和逐步验证命令对应 Phase 8 开发时的版本。当前目录和可重复运行的命令见[本地调试](../../operations/local-development.md#隔离验证)与[自托管手册](../../operations/self-hosting.md)。重构后的结果见[本地回归](../progress/feynman-learn-partner.md#本地回归)。
+
 ## 全局约束
 
 - 基线 `b2eb199`，分支 `feat/phase-8-self-hosting`。先核对 `git status -sb`。每个 Task 一次提交，首项纳入本设计、计划与已有进度差异，后续只暂存当项文件和计划。整分支独立审查，单 PR，不自动推送、合并或部署。
@@ -161,7 +163,7 @@ pnpm --filter agent test:mastra-pg
 pnpm --filter agent test:identity
 pnpm --filter agent test:backend
 pnpm --filter agent smoke:built
-pnpm --filter agent smoke:identity
+# Agent 重构后，原独立身份冒烟由 test:identity 和 smoke:client 覆盖。
 pnpm --filter agent smoke:client
 node --test --test-concurrency=1 docker/selfhost/tests/*.test.mjs
 ```

@@ -4,7 +4,7 @@ import {
   DEEPSEEK_BASE_URL,
   DEEPSEEK_MAX_RETRIES,
   DEEPSEEK_REQUEST_TIMEOUT_MS,
-} from '../../config'
+} from '../../config/constants'
 
 const unicodeLength = (value: string) => Array.from(value).length
 
