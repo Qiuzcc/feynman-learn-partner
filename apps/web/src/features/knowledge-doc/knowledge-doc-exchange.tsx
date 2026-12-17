@@ -4,14 +4,10 @@ import {
   RotateCwIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+
 import { Link } from '@tanstack/react-router'
 
-import type {
-  KnowledgeDocRun,
-  KnowledgeDocStep,
-  KnowledgeDocStepStatus,
-} from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import {
   countCharacters,
   documentPreview,
@@ -19,12 +15,20 @@ import {
   outlineSections,
 } from '@/features/knowledge-doc/knowledge-doc-preview'
 import {
-  STEP_LABELS,
+  resolvedSteps,
+  currentStepId,
+  activeStatus,
   activeStepIndex,
   stageKey,
 } from '@/features/knowledge-doc/knowledge-doc-steps'
 import { cn } from '@/lib/utils'
 import { useOptionalKnowledgeDocContext } from './knowledge-doc-context'
+
+import { Stepper } from './knowledge-doc-stepper'
+import {
+  OutlinePreview,
+  DocumentPreviewBlock,
+} from './knowledge-doc-preview-block'
 
 export type KnowledgeDocExchangeProps = {
   run: KnowledgeDocRun
@@ -34,61 +38,6 @@ export type KnowledgeDocExchangeProps = {
   onOpenPanel: () => void
   onConfirm: () => Promise<void>
   onRetry: () => Promise<void>
-}
-
-const STEP_IDS: KnowledgeDocStep['id'][] = [
-  'extract-history',
-  'generate-outline',
-  'review-outline',
-  'generate-document',
-  'review-document',
-  'save-document',
-]
-
-function fallbackSteps(run: KnowledgeDocRun): KnowledgeDocStep[] {
-  const done = (count: number): KnowledgeDocStep[] =>
-    STEP_IDS.map((id, index) => ({
-      id,
-      status: index < count ? 'done' : 'pending',
-    }))
-
-  if (run.status === 'success') {
-    return STEP_IDS.map(id => ({ id, status: 'done' }))
-  }
-  if (run.status === 'failed') {
-    return STEP_IDS.map((id, index) => ({
-      id,
-      status: index === 0 ? 'failed' : 'pending',
-    }))
-  }
-  if (run.status === 'suspended') {
-    const steps = done(run.stage === 'document' ? 4 : 2)
-    steps[run.stage === 'document' ? 4 : 2] = {
-      id: STEP_IDS[run.stage === 'document' ? 4 : 2],
-      status: 'waiting_user',
-    }
-    return steps
-  }
-  const running = done(run.stage === 'document' ? 3 : 1)
-  running[run.stage === 'document' ? 3 : 1] = {
-    id: STEP_IDS[run.stage === 'document' ? 3 : 1],
-    status: 'running',
-  }
-  return running
-}
-
-function resolvedSteps(run: KnowledgeDocRun): KnowledgeDocStep[] {
-  return run.steps.length > 0 ? run.steps : fallbackSteps(run)
-}
-
-function activeStatus(run: KnowledgeDocRun): KnowledgeDocStepStatus {
-  const steps = resolvedSteps(run)
-  return steps[activeStepIndex({ ...run, steps })]?.status ?? 'pending'
-}
-
-function currentStepId(run: KnowledgeDocRun): KnowledgeDocStep['id'] {
-  const steps = resolvedSteps(run)
-  return steps[activeStepIndex({ ...run, steps })]?.id ?? 'extract-history'
 }
 
 function statsClause(run: KnowledgeDocRun): string {
@@ -139,171 +88,6 @@ const PILL_CLASS: Record<'primary' | 'danger' | 'muted', string> = {
   primary: 'border-foreground bg-foreground text-background',
   danger: 'border-destructive/40 bg-destructive/10 text-destructive',
   muted: 'border-border bg-muted text-muted-foreground',
-}
-
-function StepDot({ status }: { status: KnowledgeDocStepStatus }) {
-  if (status === 'done') {
-    return <CheckIcon className="size-2.5" aria-hidden />
-  }
-  if (status === 'running') {
-    return (
-      <span
-        className="border-foreground size-2.5 animate-spin rounded-full border border-t-transparent"
-        aria-hidden
-      />
-    )
-  }
-  if (status === 'waiting_user') {
-    return (
-      <span
-        className="bg-foreground size-1.5 animate-pulse rounded-full"
-        aria-hidden
-      />
-    )
-  }
-  if (status === 'failed') {
-    return (
-      <TriangleAlertIcon className="text-destructive size-2.5" aria-hidden />
-    )
-  }
-  return null
-}
-
-function Stepper({ run }: { run: KnowledgeDocRun }) {
-  const steps = resolvedSteps(run)
-  const active = activeStepIndex({ ...run, steps })
-
-  return (
-    <div className="mt-3 grid grid-cols-6" aria-hidden={false}>
-      {steps.map((step, index) => (
-        <div
-          key={step.id}
-          data-testid="kd-step"
-          data-status={step.status}
-          className="relative flex flex-col items-center gap-1.5"
-        >
-          {index < steps.length - 1 ? (
-            <span
-              aria-hidden
-              className={cn(
-                'bg-border absolute top-[8.5px] left-1/2 h-px w-full',
-                step.status === 'done' && 'bg-foreground/40',
-              )}
-            />
-          ) : null}
-          <span
-            className={cn(
-              // eslint-disable-next-line better-tailwindcss/no-restricted-classes -- 高密度步骤序号保留 10px
-              'bg-background relative z-1 grid size-[18px] place-items-center rounded-full border text-2xs',
-              step.status === 'done' &&
-                'border-foreground bg-foreground text-background',
-              step.status === 'failed' && 'border-destructive text-destructive',
-              (step.status === 'running' || step.status === 'waiting_user') &&
-                'border-foreground',
-              step.status === 'pending' && 'border-border',
-            )}
-          >
-            <StepDot status={step.status} />
-          </span>
-          <span
-            className={cn(
-              'text-muted-foreground text-caption leading-tight whitespace-nowrap',
-              index === active && 'text-foreground font-semibold',
-            )}
-          >
-            {STEP_LABELS[step.id]}
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function OutlinePreview({ content }: { content: string }) {
-  const sections = outlineSections(content)
-  const [expanded, setExpanded] = useState(false)
-  const canExpand = sections.length > 3
-  const shown = expanded ? sections : sections.slice(0, 3)
-
-  return (
-    <div className="mt-2.5">
-      <div
-        className={cn(
-          'bg-muted/40 relative rounded-lg border px-3 py-2',
-          canExpand && !expanded && 'max-h-24 overflow-hidden',
-        )}
-      >
-        <div className="text-muted-foreground mb-1.5 text-caption tracking-wide">
-          交付预览 · 大纲
-        </div>
-        <ol className="list-decimal pl-4 text-meta leading-relaxed">
-          {shown.map(section => (
-            <li key={section}>{section}</li>
-          ))}
-        </ol>
-        {canExpand && !expanded ? (
-          <div
-            aria-hidden
-            className="from-background/90 pointer-events-none absolute inset-x-px bottom-px h-7 rounded-b-lg bg-gradient-to-b to-transparent"
-          />
-        ) : null}
-      </div>
-      {canExpand ? (
-        <button
-          type="button"
-          className="text-muted-foreground hover:text-foreground mt-1.5 text-meta underline underline-offset-2"
-          onClick={() => setExpanded(value => !value)}
-        >
-          {expanded ? '收起预览' : '展开预览'}
-        </button>
-      ) : null}
-    </div>
-  )
-}
-
-function DocumentPreviewBlock({ content }: { content: string }) {
-  const preview = documentPreview(content)
-  const [expanded, setExpanded] = useState(false)
-  const canExpand = preview.excerpt.length > 80
-
-  return (
-    <div className="mt-2.5">
-      <div
-        className={cn(
-          'bg-muted/40 relative rounded-lg border px-3 py-2',
-          canExpand && !expanded && 'max-h-24 overflow-hidden',
-        )}
-      >
-        <div className="text-muted-foreground mb-1.5 text-caption tracking-wide">
-          交付预览 · 正文
-        </div>
-        <p className="text-body font-medium">{preview.title}</p>
-        <p
-          className={cn(
-            'text-muted-foreground mt-0.5 text-meta leading-relaxed',
-            !expanded && 'line-clamp-2',
-          )}
-        >
-          {preview.excerpt}
-        </p>
-        {canExpand && !expanded ? (
-          <div
-            aria-hidden
-            className="from-background/90 pointer-events-none absolute inset-x-px bottom-px h-7 rounded-b-lg bg-gradient-to-b to-transparent"
-          />
-        ) : null}
-      </div>
-      {canExpand ? (
-        <button
-          type="button"
-          className="text-muted-foreground hover:text-foreground mt-1.5 text-meta underline underline-offset-2"
-          onClick={() => setExpanded(value => !value)}
-        >
-          {expanded ? '收起预览' : '展开预览'}
-        </button>
-      ) : null}
-    </div>
-  )
 }
 
 const GHOST_BUTTON =
@@ -493,11 +277,12 @@ export function selectAnchoredRuns(
 ): KnowledgeDocRun[] {
   return runs
     .filter(run => run.hasAnchor === true)
-    .filter(run =>
-      run.anchorMessageId === messageId ||
-      (run.runId === clientAnchorRunId &&
-        clientAnchorMessageId !== null &&
-        clientAnchorMessageId === messageId),
+    .filter(
+      run =>
+        run.anchorMessageId === messageId ||
+        (run.runId === clientAnchorRunId &&
+          clientAnchorMessageId !== null &&
+          clientAnchorMessageId === messageId),
     )
     .slice()
     .reverse()
@@ -535,7 +320,9 @@ export function KnowledgeDocExchangeSlot({
               editorDraft={knowledgeDoc.editorDraft}
               onOpenPanel={knowledgeDoc.openPanel}
               onConfirm={knowledgeDoc.confirm}
-              onRetry={async () => { await knowledgeDoc.start(messageId ?? undefined) }}
+              onRetry={async () => {
+                await knowledgeDoc.start(messageId ?? undefined)
+              }}
             />
           </div>
         )
