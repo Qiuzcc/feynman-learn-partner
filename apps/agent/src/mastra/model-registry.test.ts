@@ -2,14 +2,11 @@ import { generateText, type LanguageModel } from 'ai'
 import { RequestContext } from '@mastra/core/request-context'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ConversationConfigurationError } from '../server/conversation-service'
 import type { ConversationRuntimeConfig } from '../server/settings-types'
 import {
   RUNTIME_API_KEY_CONTEXT_KEY,
   RUNTIME_CONFIG_CONTEXT_KEY,
-  createDefaultRuntimeModelFallback,
   createRuntimeModel,
-  createRuntimeModelResolver,
   resolveRuntimeModel,
   toMemoryOptions,
   toReasoningProviderOptions,
@@ -99,130 +96,6 @@ describe('runtime model registry', () => {
     await expect(resolveRuntimeModel({ requestContext })).rejects.toThrow(
       /api key/i,
     )
-  })
-})
-
-describe('runtime model fallback', () => {
-  function fallbackTo(config: ConversationRuntimeConfig, apiKey: string) {
-    return vi.fn(async () => ({ config, apiKey }))
-  }
-
-  it('uses the default conversation model when the request carries no runtime config', async () => {
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(completionResponse())
-    vi.stubGlobal('fetch', fetchImpl)
-
-    const model = await resolveRuntimeModel(
-      { requestContext: new RequestContext() },
-      fallbackTo(RUNTIME_CONFIG, 'default-secret'),
-    )
-
-    await generateText({ model: model as LanguageModel, prompt: 'hello' })
-    const [url, init] = fetchImpl.mock.calls[0] ?? []
-    expect(url).toBe('https://api.deepseek.com/v1/chat/completions')
-    expect(new Headers(init?.headers).get('authorization')).toBe(
-      'Bearer default-secret',
-    )
-  })
-
-  it('prefers the request runtime config over the default model', async () => {
-    const fallback = fallbackTo(RUNTIME_CONFIG, 'default-secret')
-    const requestContext = new RequestContext()
-    requestContext.set(RUNTIME_CONFIG_CONTEXT_KEY, RUNTIME_CONFIG)
-    requestContext.set(RUNTIME_API_KEY_CONTEXT_KEY, 'current-secret')
-
-    await resolveRuntimeModel({ requestContext }, fallback)
-
-    expect(fallback).not.toHaveBeenCalled()
-  })
-
-  it('does not mask a request runtime config without its API key', async () => {
-    const fallback = fallbackTo(RUNTIME_CONFIG, 'default-secret')
-    const requestContext = new RequestContext()
-    requestContext.set(RUNTIME_CONFIG_CONTEXT_KEY, RUNTIME_CONFIG)
-
-    await expect(
-      resolveRuntimeModel({ requestContext }, fallback),
-    ).rejects.toThrow(/api key/i)
-    expect(fallback).not.toHaveBeenCalled()
-  })
-
-  it('rejects resolution when no default model is configured', async () => {
-    await expect(
-      resolveRuntimeModel(
-        { requestContext: new RequestContext() },
-        async () => null,
-      ),
-    ).rejects.toThrow(/runtime config/i)
-  })
-
-  it('binds the default model into an agent model argument', async () => {
-    const resolver = createRuntimeModelResolver(
-      fallbackTo(RUNTIME_CONFIG, 'default-secret'),
-    )
-
-    const model = await resolver({ requestContext: new RequestContext() })
-
-    expect(model).toMatchObject({
-      provider: 'DeepSeek.chat',
-      modelId: 'deepseek-chat',
-    })
-  })
-})
-
-describe('default runtime model fallback', () => {
-  function settingsWith(overrides: {
-    getConversationRuntimeConfig?: () => Promise<ConversationRuntimeConfig>
-    getConnectionApiKey?: (connectionId: string) => Promise<string | null>
-  }) {
-    return {
-      getConversationRuntimeConfig: async () => RUNTIME_CONFIG,
-      getConnectionApiKey: async () => 'default-secret',
-      ...overrides,
-    }
-  }
-
-  it('resolves the configured default model with its connection key', async () => {
-    const fallback = createDefaultRuntimeModelFallback(settingsWith({}))
-
-    await expect(fallback()).resolves.toEqual({
-      config: RUNTIME_CONFIG,
-      apiKey: 'default-secret',
-    })
-  })
-
-  it('reports no fallback when conversation defaults are unconfigured', async () => {
-    const fallback = createDefaultRuntimeModelFallback(
-      settingsWith({
-        getConversationRuntimeConfig: async () => {
-          throw new ConversationConfigurationError()
-        },
-      }),
-    )
-
-    await expect(fallback()).resolves.toBeNull()
-  })
-
-  it('reports no fallback when the connection key is missing', async () => {
-    const fallback = createDefaultRuntimeModelFallback(
-      settingsWith({ getConnectionApiKey: async () => null }),
-    )
-
-    await expect(fallback()).resolves.toBeNull()
-  })
-
-  it('propagates settings failures instead of hiding them as unconfigured', async () => {
-    const failure = new Error('settings storage unavailable')
-    const fallback = createDefaultRuntimeModelFallback(
-      settingsWith({
-        getConversationRuntimeConfig: async () => {
-          throw failure
-        },
-      }),
-    )
-
-    await expect(fallback()).rejects.toBe(failure)
   })
 })
 

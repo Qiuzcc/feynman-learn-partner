@@ -23,8 +23,10 @@ const desktopRoot = resolve(root, 'apps/desktop')
 const work = await mkdtemp(join(tmpdir(), 'client-smoke-'))
 const profile = join(work, 'userData')
 let bundle
-const artifacts = resolve(root, '.superpowers/sdd/2026-12-17-phase-6-client-integration/client-smoke')
-await mkdir(artifacts, { recursive: true })
+const runs = resolve(root, '.superpowers/sdd/2026-12-17-phase-7-postgres-cutover/client-smoke')
+await mkdir(runs, { recursive: true })
+const artifacts = await mkdtemp(join(runs, 'run-'))
+console.log('Client smoke evidence', artifacts)
 const evidence = { startedAt: new Date().toISOString(), versions: {}, scenarios: {} }
 const shell = 'app://mastra-shell'
 const databases = []

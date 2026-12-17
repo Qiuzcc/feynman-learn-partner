@@ -30,7 +30,7 @@ export function mountSettings(app: Hono, requireOwner: (headers: Headers) => Pro
     try { return await operation(c, settingsFor(c.get('owner'), deps)) }
     catch (error) {
       if (error instanceof SyntaxError || error instanceof z.ZodError) return c.json({ error: 'Invalid request' }, 400)
-      if (error instanceof SettingsError) return c.json({ error: error.message }, error.status as 400)
+      if (error instanceof SettingsError) return c.json({ error: error.message, results: error.results }, error.status as 400)
       return c.json({ error: 'Internal server error' }, 500)
     }
   }

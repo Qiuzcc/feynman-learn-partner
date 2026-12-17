@@ -16,7 +16,11 @@ export type SettingsDeps = {
   modelTester?: ((input: ModelTestInput) => Promise<ModelTestResult[]>) | undefined
   webSearchTester?: ((key: string) => Promise<void>) | undefined
 }
-export class SettingsError extends Error { constructor(readonly status: number, message: string) { super(message) } }
+export class SettingsError extends Error {
+  constructor(readonly status: number, message: string, readonly results?: ModelTestResult[]) {
+    super(message)
+  }
+}
 
 function normalizeUrl(url: string) { return new URL(url).href.replace(/\/$/, '') }
 function model(row: typeof modelEntries.$inferSelect): ModelEntry {
@@ -96,9 +100,16 @@ export class SettingsStore {
   }
   private async test(apiKey: string, input: ModelTestInput) {
     const results = await (this.deps.modelTester ?? testModelConnections)(input)
-    return results.map(result => result.success ? result : { ...result, error: result.error.split(apiKey).join('[redacted]').slice(0, 500) })
+    const sanitized: ModelTestResult[] = results.map(result => result.success
+      ? { modelId: result.modelId, success: true }
+      : { modelId: result.modelId, success: false, error: result.error.split(apiKey).join('[redacted]').slice(0, 500) })
+    const failed = sanitized.find(result => !result.success)
+    if (failed) throw new SettingsError(502, failed.error, sanitized)
+    return sanitized
   }
   async createModels(version: number, input: CreateModelsInput): Promise<View> {
+    if (input.providerId === 'custom' && input.models.some(model => model.reasoningLevels?.length))
+      throw new SettingsError(400, 'Custom models do not support reasoning levels')
     if (!input.models.length) throw new SettingsError(400, 'At least one model is required')
     const current = await this.getSettings()
     const existing = current.connections.find(connection => connection.providerId === input.providerId && normalizeUrl(connection.baseUrl) === normalizeUrl(input.baseUrl))
@@ -106,8 +117,6 @@ export class SettingsStore {
     if (!apiKey) throw new SettingsError(400, 'API key is required')
     const all = existing && input.apiKey?.trim() ? [...current.models.filter(model => model.connectionId === existing.id), ...input.models] : input.models
     const results = await this.test(apiKey, { apiKey, models: [...new Map(all.map(model => [model.modelId, { modelId: model.modelId, baseUrl: input.baseUrl }])).values()] })
-    const failed = results.find(result => !result.success)
-    if (failed && !failed.success) throw new SettingsError(502, failed.error)
     const connectionId = existing?.id ?? randomUUID()
     const sealed = this.deps.credentials.seal(this.scope(connectionId), apiKey)
     const nonce = JSON.parse(sealed).nonce as string
@@ -125,11 +134,11 @@ export class SettingsStore {
     const current = await this.getSettings()
     const target = current.models.find(model => model.id === id)
     if (!target) throw new SettingsError(404, 'Model not found')
+    if (target.providerId === 'custom' && input.reasoningLevels?.length)
+      throw new SettingsError(400, 'Custom models do not support reasoning levels')
     const { key } = await this.secret(target.connectionId)
     const apiKey = input.apiKey?.trim() ? input.apiKey : key
-    const results = await this.test(apiKey, { apiKey, models: current.models.filter(model => model.connectionId === target.connectionId).map(model => ({ modelId: model.modelId, baseUrl: target.baseUrl })) })
-    const failed = results.find(result => !result.success)
-    if (failed && !failed.success) throw new SettingsError(502, failed.error)
+    await this.test(apiKey, { apiKey, models: current.models.filter(model => model.connectionId === target.connectionId).map(model => ({ modelId: model.modelId, baseUrl: target.baseUrl })) })
     return this.transaction(version, async tx => {
       const sealed = this.deps.credentials.seal(this.scope(target.connectionId), apiKey)
       await tx.update(modelConnections).set({ encryptedApiKey: sealed, nonce: JSON.parse(sealed).nonce }).where(and(eq(modelConnections.id, target.connectionId), eq(modelConnections.userId, this.owner.userId)))

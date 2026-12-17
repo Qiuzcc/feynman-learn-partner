@@ -1,16 +1,34 @@
 # Feynman Learn Partner 架构升级进度
 
-**Living · 2026-12-17** · [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md) · [Phase 6 设计](../specs/2026-12-17-phase-6-client-integration-design.md) · [执行计划](../plans/2026-12-17-phase-6-client-integration.md)
+**Living · 2026-12-17** · [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md)
 
-**Phase 6 已通过本机验收，等待[草稿 PR #8](https://github.com/Qiuzcc/feynman-learn-partner/pull/8) 评审。** 分支 `feat/phase-6-client-integration`，合入基线为 PR #7（`99af292`）。新后端独立运行，旧 LibSQL 入口尚未切换，部署状态未确认。
+**Phase 7 · 切换与清理**　[PR #8](https://github.com/Qiuzcc/feynman-learn-partner/pull/8) 已于 2026-12-17 合入。基于 `93e4725` 在 `codex/phase-7-postgres-cutover` 执行[设计](../specs/2026-12-17-phase-7-postgres-cutover-design.md)和[计划](../plans/2026-12-17-phase-7-postgres-cutover.md)。代码已切至独立 PostgreSQL 后端，未正式切换数据或部署。
 
-**下一步**　PR #8 合入后核实 `main`，更新本页，再进入 Phase 7。不自动合并或部署。
+**下一步**　独立审查发现的五项问题已修复，待按单个 PR 交付。R04、R01 仍阻止正式切换，R02 阻止生产观测启用。
+
+## Phase 7 验收
+
+- **基线**　`93e4725` 上独立后端 20/20。测试仅使用 `feynman-learn-partner-test`（127.0.0.1:5433）、合成账户与回环供应商替身。
+- **本地入口**　[调试指南](../../operations/local-development.md)列出配置、迁移与双端命令。新库从空库初始化，重新注册并配置模型与搜索，不导入旧数据或密钥。
+- **回退**　按[离线规程](../../operations/legacy-recovery.md)保留各来源匹配版本与独立备份。放行前失败可停新服务再恢复旧版。开放新写入后无反向同步。
+- **7.1** `d3e9ce5`　合成 WAL 缺失、附件篡改均拒绝，恢复副本完整性、标记、附件与原件摘要通过。未操作真实数据。
+- **7.2** `a23d6c3`　配置 7 项、源码与独立 ESM 产物的注册开关、重启登录及设置读取通过。#7 M2 缺省端口在本地拒绝。
+- **7.3** `31d9230`　[测试去向](phase-7-test-coverage.md)已核对。Vitest 对照 467 → 472（排除旧导入），后端 22/22、Mastra PG 19/19，标题持久化在 PG 复验通过。
+- **7.4** `be9af0b`　旧入口和仓储已清理，冻结安装及依赖图核验通过。全仓类型、Agent 181/181、后端 22/22 和构建冒烟通过。
+- **7.5** `53eb6fa`　临时配置验证 `dev`、`dev:agent` 和 `dev:backend`。独立用户目录运行 `dev:desktop`，离线重连、登录、重启恢复同一账户通过。首轮关闭测试外壳时并行命令报退出码 1，复验未重现，端口均已释放。Studio 及三信号冒烟通过。
+- **整分支审查**　修复开发命令启动失败后驻留、文档搜索误用通配符、保存重试时间漂移、批量模型错误明细缺失和自定义模型无效推理级别仍发请求。实测缺密钥时根命令退出并释放 Web 端口，修改源码可重启后端。
+
+### 本地回归
+
+- macOS 15.7.4 arm64，Node 26.8.1、pnpm 11.28.5、Docker 29.7.2。类型、构建和合成密钥扫描通过。单元测试 Agent 181、Web 586、Desktop 19，均通过。
+- 双库权限、重复迁移、重建保卷 1/1，Mastra PG 19/19。身份测试首次因当前毫秒的过期边界失败，显式设置到过去后连续两次 6/6。审查后后端 24/24 无跳过，独立产物与身份冒烟（Chromium 160、Electron 45.7.0）通过。
+- `smoke:client` 修复前 `run-f5sBTO/result.json`、修复后 `run-B1EynB/result.json` 均为 `passed`。Chromium 153、Electron 45.7.0 在两套服务通过 V1–V6，游客零业务请求、换户与同邮箱换服务隔离、非空会话恢复、任务续办、离线重连均通过。DMG 核对 566 个文件，未内置后端。
 
 ## 剩余路线
 
 | 阶段 | 放行条件 |
 | --- | --- |
-| 7 切换与清理 | 真实 PostgreSQL 回归通过，移除 LibSQL 依赖、旧导入入口和测试夹具 |
+| 7 切换与清理 | 代码审查与 PR 合入。正式切换另需 R04、R01，观测启用前需 R02 |
 | 8 自托管 | 干净克隆配置后一键启动，容器重建与恢复演练通过 |
 | 9 云部署 | 应用与数据库分离，完成 HTTPS、备份恢复、监控和资源限制验收 |
 
@@ -18,31 +36,21 @@
 
 | 编号 | 未结事项及关闭条件 |
 | --- | --- |
-| R04 | Phase 7 完成备份恢复验证和旧路径清理。旧入口仍使用全局设置和 LibSQL，清理前不开放多用户访问 |
-| R01 | 正式切换前补做 10 GiB 实载清理，记录 2 秒查询超时和业务影响。目前仅验证缩小阈值 |
-| R02 | 正式启用观测前复核正文脱敏样本与访问权限 |
+| R04 | 旧路径已清理，合成恢复通过。正式切换前仍需逐来源停写、备份并验证恢复，含 WAL 与文档，未核验不放行 |
+| R01 | 仅验证缩小阈值。正式切换前按[实载规程](../../operations/legacy-recovery.md#正式切换前的观测容量验证r01)验证 10 GiB 清理、2 秒查询超时和业务影响 |
+| R02 | Studio 导出三信号的合成凭据已遮盖，保留上下文与工具正文。原生导出对照仍保留模拟口令。测试库业务角色无权连接观测库，观测角色和管理员可读。正式启用前复核实际样本、授权、Studio 与备份访问范围 |
 | #7 M1 | 已延期。12 月 17 日复查 PR 仍未找到原审查内容，待核实 |
-| #7 M2 | Phase 8 验证 `BACKEND_BASE_URL` 缺省端口时可能绑定端口 0 的问题 |
+| #7 M2 | 本地已验证拒绝缺省端口与端口 0。Phase 8 复核反代及外部地址 |
 | 存储提示 | 非阻塞。本机存储受限时继续锁定私人内容，后续区分存储限制与网络故障 |
 
 ## Phase 6 验收
 
-6.1–6.10 已完成。整分支审查未发现严重问题，5 项重要问题已修复（`76461b8`）。文档确认卡和恢复竞态修复见 `c4ef7a9`、`52a4782`。
+[设计](../specs/2026-12-17-phase-6-client-integration-design.md) · [计划](../plans/2026-12-17-phase-6-client-integration.md) · [PR #8](https://github.com/Qiuzcc/feynman-learn-partner/pull/8) / `93e4725`
 
-| 复验 | Web 与 Desktop 验收结果 |
-| --- | --- |
-| V1 游客 | 无私人请求，注册保留草稿且不自动发送。键盘、明暗主题、窄窗、折叠与长昵称通过 |
-| V2 账户 | 注册登录、改昵称、改密撤销其他会话通过。离线退出保持锁定，重试不误退新用户 |
-| V3 隔离 | 旧窗口读写返回 `409 identity_changed`。退出取消文档请求与聊天流，切换服务后数据隔离 |
-| V4 恢复 | 非首条有消息会话在刷新、后退、换户往返及 Desktop 重启后恢复。删除回退和空列表草稿通过，R05 关闭 |
-| V5 业务 | 设置冲突可重载，连续搜索、流式停止、文档确认卡重开、任务恢复与保存通过 |
-| V6 交付 | Desktop 离线启动及重连通过。DMG 与应用的 566 个文件一致，无内置 Agent 或数据库依赖 |
-
-**回归**　类型检查、身份冒烟及全部测试通过。Agent 470、Web 585、Desktop 19、双库 1、Mastra PG 19、身份 6、独立后端 20。
-
-**范围**　macOS ARM64、Chromium 153、Electron 45，两个回环服务使用隔离的 PostgreSQL 测试库，同邮箱、不同用户 ID。模型和搜索使用本地替身，未验证真实供应商、远端 HTTPS、其他系统或跨服务同 ID 冲突。
-
-**复验**　在安装 Docker、Chromium 和 Electron 的 macOS ARM64 环境运行 `pnpm db:test:up && pnpm --filter agent smoke:client`。可用 `CLIENT_SMOKE_CHROMIUM` 指定浏览器。结果保存在本机 `.superpowers/sdd/2026-12-17-phase-6-client-integration/client-smoke/result.json`。
+- 6.1–6.10 完成。文档确认与恢复竞态修复见 `c4ef7a9`、`52a4782`，整分支审查的 5 项重要问题已修复（`76461b8`）。
+- V1–V6 通过，覆盖游客与认证、账户和服务隔离、非空会话恢复（R05 关闭）、设置与文档、Desktop 独立打包和离线重连。仅验证本机 macOS ARM64、隔离 PostgreSQL 和模拟供应商。
+- 末次改动 `4a7f7c2` 调整离线提示和开发配置。Web 586 项、类型检查、Desktop 前端构建和浏览器模拟重连通过。该改动后未重跑完整双端冒烟。
+- 双端复验命令为 `pnpm db:test:up && pnpm --filter agent smoke:client`，需 Docker、Chromium 和 Electron。
 
 ## 已合入与验收依据
 

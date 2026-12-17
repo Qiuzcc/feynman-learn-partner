@@ -1,7 +1,7 @@
 import type { UIMessageChunk } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 
-import { withProactiveCompaction } from './context-usage-fallback'
+import { withAwaitedProactiveCompaction } from './chat-routes'
 
 function streamOf(chunks: UIMessageChunk[]): ReadableStream<UIMessageChunk> {
   return new ReadableStream({
@@ -36,14 +36,14 @@ function finishChunk(): UIMessageChunk {
   }
 }
 
-describe('withProactiveCompaction', () => {
+describe('withAwaitedProactiveCompaction', () => {
   it('compacts once when the latest step exceeds the threshold', async () => {
     const compact = vi.fn(async () => undefined)
     const shouldCompact = vi.fn(async () => true)
     const finish = finishChunk()
 
     const chunks = await collect(
-      withProactiveCompaction(streamOf([finish]), {
+      withAwaitedProactiveCompaction(streamOf([finish]), {
         threshold: 100,
         shouldCompact,
         compact,
@@ -68,7 +68,7 @@ describe('withProactiveCompaction', () => {
       const shouldCompact = vi.fn(async () => allowed)
 
       await collect(
-        withProactiveCompaction(streamOf([finishChunk()]), {
+        withAwaitedProactiveCompaction(streamOf([finishChunk()]), {
           threshold,
           shouldCompact,
           compact,
@@ -88,7 +88,7 @@ describe('withProactiveCompaction', () => {
     }
 
     const chunks = await collect(
-      withProactiveCompaction(streamOf([finish]), {
+      withAwaitedProactiveCompaction(streamOf([finish]), {
         threshold: 1,
         shouldCompact,
         compact,
@@ -100,7 +100,7 @@ describe('withProactiveCompaction', () => {
     expect(chunks).toEqual([finish])
   })
 
-  it('closes the stream before compaction finishes', async () => {
+  it('waits for compaction before closing the stream', async () => {
     let resolveCompact: (() => void) | undefined
     const compact = vi.fn(
       () =>
@@ -109,20 +109,22 @@ describe('withProactiveCompaction', () => {
         }),
     )
     const collected = collect(
-      withProactiveCompaction(streamOf([finishChunk()]), {
+      withAwaitedProactiveCompaction(streamOf([finishChunk()]), {
         threshold: 100,
         shouldCompact: async () => true,
         compact,
       }),
     )
 
-    const result = await Promise.race([
-      collected.then(() => 'closed'),
-      new Promise(resolve => setTimeout(() => resolve('blocked'), 50)),
-    ])
+    let closed = false
+    const done = collected.then(() => {
+      closed = true
+    })
+    await vi.waitFor(() => expect(compact).toHaveBeenCalledOnce())
+    expect(closed).toBe(false)
     resolveCompact?.()
-
-    expect(result).toBe('closed')
+    await done
+    expect(closed).toBe(true)
   })
 
   it('keeps the stream successful when compaction fails', async () => {
@@ -132,7 +134,7 @@ describe('withProactiveCompaction', () => {
     const finish = finishChunk()
 
     const chunks = await collect(
-      withProactiveCompaction(streamOf([finish]), {
+      withAwaitedProactiveCompaction(streamOf([finish]), {
         threshold: 100,
         shouldCompact: async () => true,
         compact,

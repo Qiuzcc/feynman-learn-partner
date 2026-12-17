@@ -33,7 +33,7 @@ test('普通请求和有限事件流只使用当前会话，故障时不发事�
   await denied(a)
   await a.post('sign-in/email', first)
   await f.pools.appPool.query(
-    'update auth.session set expires_at=now() where user_id=$1',
+    "update auth.session set expires_at=now() - interval '1 minute' where user_id=$1",
     [ia],
   )
   await denied(a)

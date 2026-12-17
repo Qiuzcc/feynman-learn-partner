@@ -11,7 +11,13 @@ import { startBackend } from './server'
 
 const encryptionKey = randomBytes(32).toString('base64')
 
-test('双用户并行解析各自模型及搜索', async () => {
+test('双用户并行解析各自模型及搜索', async t => {
+  const previous = process.env.DEEPSEEK_API_KEY
+  process.env.DEEPSEEK_API_KEY = 'synthetic-global'
+  t.after(() => {
+    if (previous === undefined) delete process.env.DEEPSEEK_API_KEY
+    else process.env.DEEPSEEK_API_KEY = previous
+  })
   const pools = await prepareBackendDatabase()
   const providers = await startProviders()
   const url = 'http://127.0.0.1:4194'
@@ -82,6 +88,9 @@ test('双用户并行解析各自模型及搜索', async () => {
     const ownerC = { userId: users.find(row => row.email === clientC.email)!.id, resourceId: users.find(row => row.email === clientC.email)!.id }
     assert.ok(server.runtime)
     const runtime = server.runtime
+    const beforeMissing = providers.calls.length
+    await assert.rejects(runtime.search(ownerC, 'missing'), { status: 409 })
+    assert.equal(providers.calls.length, beforeMissing)
     const boundA = await runtime.bindModel(ownerA, a1.id)
     const boundB = await runtime.bindModel(ownerB, b1.id)
     assert.deepEqual(boundA, { modelEntryId: modelA.id, connectionId: modelA.connectionId, reasoningLevel: 'standard', contextUsageLimit: 200000 })
@@ -135,6 +144,7 @@ test('双用户并行解析各自模型及搜索', async () => {
       await generateText({ model: await titleModel({ requestContext: staleContext }) as LanguageModel, prompt: 'title' })
       await generateText({ model: await observationModel({ requestContext: staleContext }) as LanguageModel, prompt: 'observation' })
       const tools = await server.mastra.getAgent('personalAssistant').listTools()
+      assert.ok(tools.webFetchTool)
       const searchTool = tools.webSearchTool as { execute?: (input: unknown, context: unknown) => Promise<unknown> }
       if (!searchTool?.execute) throw new Error('Web search tool unavailable')
       const toolResult = await searchTool.execute({ query: 'tool-search', count: 1 }, { requestContext: staleContext } as never)

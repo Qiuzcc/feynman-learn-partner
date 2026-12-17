@@ -59,9 +59,15 @@ test('空密钥沿用只测试本次模型，轮换密钥才测试同连接旧�
   const pools = await prepareBackendDatabase()
   const url = 'http://127.0.0.1:4198'
   let failOld = false
+  let calls = 0
   const server = await startBackend({
     pools, baseURL: url, origins: [url], secret: 'backend-test-secret-at-least-32-characters', encryptionKey, registrationOpen: true,
-    modelTester: async input => input.models.map(model => ({ modelId: model.modelId, success: !(failOld && model.modelId === 'old-model'), error: 'Synthetic model failure' })),
+    modelTester: async input => {
+      calls++
+      return input.models.map(({ modelId }) => failOld && modelId === 'old-model'
+        ? { modelId, success: false, error: 'Rejected ' + input.apiKey }
+        : { modelId, success: true })
+    },
     webSearchTester: async () => {},
   })
   const client = await registerClient(url, randomUUID())
@@ -71,10 +77,33 @@ test('空密钥沿用只测试本次模型，轮换密钥才测试同连接旧�
     return fetch(`${url}${path}`, { method, headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId, origin: url, 'content-type': 'application/json', 'if-match': `"${current.version}"` }, body: JSON.stringify(body) })
   }
   try {
-    await assertStatus(await mutate('POST', '/settings/models', { providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1', apiKey: 'key', models: [{ modelId: 'old-model' }] }), 200)
+    const path = '/settings/models'
+    const base = { providerId: 'custom', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1' }
+    await assertStatus(await mutate('POST', path, { ...base, apiKey: 'key', models: [{ modelId: 'old-model' }] }), 200)
+    const modelPath = path + '/' + (await get()).models[0].id
+    const before = calls
+    const invalid = { reasoningLevels: ['deep'] }
+    const create = await mutate('POST', path, { ...base, models: [{ modelId: 'invalid', ...invalid }] })
+    const update = await mutate('PUT', modelPath, invalid)
+    assert.deepEqual([create.status, update.status, calls - before], [400, 400, 0])
     failOld = true
-    await assertStatus(await mutate('POST', '/settings/models', { providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1', models: [{ modelId: 'new-model' }] }), 200)
-    await assertStatus(await mutate('POST', '/settings/models', { providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1', apiKey: 'rotated', models: [{ modelId: 'another-model' }] }), 502)
+    await assertStatus(await mutate('POST', path, { ...base, models: [{ modelId: 'new-model' }] }), 200)
+    const saved = await get()
+    for (const method of ['POST', 'PUT']) {
+      const extra = method === 'POST' ? { ...base, models: [{ modelId: 'another-model' }] } : {}
+      const response = await mutate(method, method === 'POST' ? path : modelPath, { ...extra, apiKey: 'rotated' })
+      await assertStatus(response, 502)
+      const payload = await response.json()
+      assert.ok(!JSON.stringify(payload).includes('rotated'))
+      const error = 'Rejected [redacted]'
+      assert.equal(payload.error, error)
+      assert.deepEqual(new Set(payload.results), new Set([
+        { modelId: 'old-model', success: false, error },
+        { modelId: 'new-model', success: true },
+        ...(method === 'POST' ? [{ modelId: 'another-model', success: true }] : []),
+      ]))
+      assert.deepEqual(await get(), saved)
+    }
   } finally {
     await server.close()
     await pools.db.delete(user).where(inArray(user.email, [client.email]))

@@ -65,7 +65,7 @@ export class DocumentStore {
       if (!run) throw new DocumentError(404, 'Run not found')
       if (['failed', 'cancelled'].includes(run.status)) throw new ExecutionError(409, 'Run is not writable')
       const existing = await tx.select().from(knowledgeDocuments).where(and(eq(knowledgeDocuments.runId, runId), eq(knowledgeDocuments.userId, this.owner.userId))).limit(1)
-      if (existing[0]) return { documentId: existing[0].id, savedAt: existing[0].updatedAt.toISOString() }
+      if (existing[0]) return { documentId: existing[0].id, savedAt: existing[0].createdAt.toISOString() }
       if (run.savedAt) throw new DocumentError(409, 'Run already saved')
       const id = randomUUID()
       const now = new Date()
@@ -78,7 +78,13 @@ export class DocumentStore {
     if (!['recent', 'favorites'].includes(options.tab) || !['recent', 'created'].includes(options.sort)) throw new DocumentError(400, 'Invalid list options')
     const query = options.query.trim()
     if (Array.from(query).length > 100) throw new DocumentError(400, 'Query too long')
-    const where = and(eq(knowledgeDocuments.userId, this.owner.userId), options.tab === 'favorites' ? eq(knowledgeDocuments.favorite, true) : undefined, query ? or(ilike(knowledgeDocuments.title, `%${query}%`), ilike(knowledgeDocuments.content, `%${query}%`)) : undefined)
+    // ILIKE 默认用反斜杠转义。用户输入的通配符也应按字面搜索。
+    const pattern = '%' + query.replace(/[\\%_]/g, '\\$&') + '%'
+    const where = and(
+      eq(knowledgeDocuments.userId, this.owner.userId),
+      options.tab === 'favorites' ? eq(knowledgeDocuments.favorite, true) : undefined,
+      query ? or(ilike(knowledgeDocuments.title, pattern), ilike(knowledgeDocuments.content, pattern)) : undefined,
+    )
     const order = options.sort === 'created' ? desc(knowledgeDocuments.createdAt) : desc(knowledgeDocuments.lastAccessedAt)
     const rows = await this.db.select().from(knowledgeDocuments).where(where).orderBy(order, desc(knowledgeDocuments.id))
     return rows.map(summary)
