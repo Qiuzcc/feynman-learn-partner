@@ -114,12 +114,12 @@
 
 **接口**　`pnpm --filter agent smoke:selfhost` 启动临时项目，`SELFHOST_SMOKE_MODE=http|https` 选择入口。HTTPS 模式另读 `SELFHOST_SMOKE_DOMAIN` 与指向测试证书、私钥的 `SELFHOST_SMOKE_CERT`、`SELFHOST_SMOKE_KEY` 路径。输出到 `.superpowers/phase8/<run>/result.json`，字段为 mode、origin、版本、检查结果、未验原因和清理状态，省略密钥、原始请求体和 Cookie。
 
-- [ ] 1. 先写断言，验证浏览器与 Desktop 的实际请求 origin，`assert.equal(new URL(origin).port, '')` 仅用于 HTTPS。断言登录后读取本人身份、刷新和重启保持会话、撤销或退出后不可再读、跨用户读取失败。停 Agent 时显示离线提示，重启后重试恢复。
-- [ ] 2. 通过仅限测试的 Compose 覆盖将合成供应商放进容器网络，另设测试用 BACKEND_DEEPSEEK_BASE_URL。供应商可延迟末块、检测断连并记录不含密钥的计数。不能把宿主 127.0.0.1 当作容器内供应商。先禁用上游或使用错误服务地址运行，确认测试能定位不可达并以非零退出。
-- [ ] 3. 使用临时 Chromium 配置与真实 Electron 包。分别在隔离副本用 `VITE_BACKEND_BASE_URL="$origin" pnpm package:desktop` 构建，核对 app://mastra-shell，加载真实静态 Web。测试账户添加模型与搜索配置，写入非空会话和知识文档。验证 SSE 首块早于末块、取消后上游关闭且同线程可再次执行。检查 API 的非法 Origin 被拒绝、Host 不匹配不可访问、Cookie 属性符合设计、Studio 和探针不可达。
+- [x] 1. 先写断言，验证浏览器与 Desktop 的实际请求 origin，`assert.equal(new URL(origin).port, '')` 仅用于 HTTPS。断言登录后读取本人身份、刷新和重启保持会话、撤销或退出后不可再读、跨用户读取失败。停 Agent 时显示离线提示，重启后重试恢复。
+- [x] 2. 通过仅限测试的 Compose 覆盖将合成供应商放进容器网络，另设测试用 BACKEND_DEEPSEEK_BASE_URL。供应商可延迟末块、检测断连并记录不含密钥的计数。不能把宿主 127.0.0.1 当作容器内供应商。先禁用上游或使用错误服务地址运行，确认测试能定位不可达并以非零退出。
+- [x] 3. 使用临时 Chromium 配置与真实 Electron 包。分别在隔离副本用 `VITE_BACKEND_BASE_URL="$origin" pnpm package:desktop` 构建，核对 app://mastra-shell，加载真实静态 Web。测试账户添加模型与搜索配置，写入非空会话和知识文档。验证 SSE 首块早于末块、取消后上游关闭且同线程可再次执行。检查 API 的非法 Origin 被拒绝、Host 不匹配不可访问、Cookie 属性符合设计、Studio 和探针不可达。
 - [ ] 4. 执行 `SELFHOST_SMOKE_MODE=http pnpm --filter agent smoke:selfhost`。隔离环境中再运行 `SELFHOST_SMOKE_MODE=https pnpm --filter agent smoke:selfhost`，保留正式域名覆盖的 443 与内部 4111，测试覆盖只换用受信证书和合成供应商。检查 HTTP 跳转、HTTPS 不带显式端口、Caddy 卷重建后仍在、两端实际登录与 SSE 行为一致。
-- [ ] 5. 信任链或打包环境缺失时将 S3 标为未验并保留 #7 M2。禁止忽略证书错误、修改日常系统信任或以开发 Electron 替代安装包。将测试证书结果与真实 ACME 签发和续期记录分开。
-- [ ] 6. 提交 `test(deploy): 验证反代下双端登录与流式会话`。
+- [x] 5. 信任链或打包环境缺失时将 S3 标为未验并保留 #7 M2。禁止忽略证书错误、修改日常系统信任或以开发 Electron 替代安装包。将测试证书结果与真实 ACME 签发和续期记录分开。
+- [x] 6. 提交 `test(deploy): 验证反代下双端登录与流式会话`。
 
 ### Task 8.7：同卷重建和新卷恢复演练
 
