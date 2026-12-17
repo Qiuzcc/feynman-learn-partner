@@ -100,13 +100,13 @@
 
 **接口**　服务 `postgres`、`migrate`、`agent`、`web`，项目 `feynman-learn-partner-selfhost`。从模板生成独立根 .env。基础文件固定回环 URL，HTTPS 文件由同一 SELFHOST_DOMAIN 生成 SITE_ADDRESS、BACKEND_BASE_URL 及公开 origin，附加 Desktop 来源。禁止用开发 VITE 变量决定服务地址。
 
-- [ ] 1. 表驱动解析 `docker compose config --format json`，只在内存断言名称、实际卷名、网络、发布端口、构建目标、依赖条件和环境键集合。覆盖未设密钥报错、缺域名、残留开发变量、两个模式、`pnpm db:compose` 和 `pnpm db:test:compose`。断言 `assert.deepEqual(publishedServices, ['web'])`，域名模式无 8080。
-- [ ] 2. 用隔离副本写入合成 .env，为 boot 测试加入正常启动、强制迁移失败、重复启动、关注册、观测不可用与恢复。运行 `node --test --test-concurrency=1 docker/selfhost/tests/{compose,boot}.test.mjs`，确认现状只有数据库且项目名冲突。
-- [ ] 3. 开发、测试命令显式加 `-f compose.db.yaml`，保留原项目名、5432/5433、测试 --env-file 和双库健康检查。验证旧卷名不变。手册明确部署应使用独立克隆，旧根目录不要直接执行自托管命令。
-- [ ] 4. 按设计配置三组独立密码、两条容器内连接串、密钥、注册及观测开关。使用必填插值，模板无可用默认密码。区分 postgres、业务迁移、Agent、Web 可见变量。增加 pgdata 与 Caddy data/config 命名卷。web 与 agent 共用前端网络，agent、migrate 和 postgres 共用内部数据网络。域名覆盖用 !override 替换端口并切换站点。只允许合法 DNS 主机名进入 Caddy 配置，测试带路径、空格和换行的非法输入。模板记录 Compose 文件分隔符和证书先决条件。
-- [ ] 5. 用业务角色 TCP 查询作数据库健康条件；迁移服务单次运行，Agent 依赖 service_completed_successfully，内部 Node 探测 /readyz，web 等待 service_healthy。配置合理的启动宽限、重试和关停时间。迁移失败时断言未启动 web 和 agent，修正后原卷可启动。模拟只有观测域不可用，业务能完成就绪。
-- [ ] 6. 重跑步骤 2、`pnpm db:test:up`、`pnpm test:db`。在隔离项目执行 `docker compose up -d --build` 和 `docker compose ps -a`。确认迁移退出 0，匿名会话 200/null。关闭注册时通过 `docker compose exec agent node dist/first-user.mjs` 交互建号，密码不回显，复跑拒绝，登录通过。另用合成项目验证临时开放注册与重新关闭。
-- [ ] 7. 提交 `feat(deploy): 编排自托管服务并隔离开发测试数据库`。
+- [x] 1. 表驱动解析 `docker compose config --format json`，只在内存断言名称、实际卷名、网络、发布端口、构建目标、依赖条件和环境键集合。覆盖未设密钥报错、缺域名、残留开发变量、两个模式、`pnpm db:compose` 和 `pnpm db:test:compose`。断言 `assert.deepEqual(publishedServices, ['web'])`，域名模式无 8080。
+- [x] 2. 用隔离副本写入合成 .env，为 boot 测试加入正常启动、强制迁移失败、重复启动、关注册、观测不可用与恢复。运行 `node --test --test-concurrency=1 docker/selfhost/tests/{compose,boot}.test.mjs`，确认现状只有数据库且项目名冲突。
+- [x] 3. 开发、测试命令显式加 `-f compose.db.yaml`，保留原项目名、5432/5433、测试 --env-file 和双库健康检查。验证旧卷名不变。手册明确部署应使用独立克隆，旧根目录不要直接执行自托管命令。
+- [x] 4. 按设计配置三组独立密码、两条容器内连接串、密钥、注册及观测开关。使用必填插值，模板无可用默认密码。区分 postgres、业务迁移、Agent、Web 可见变量。增加 pgdata 与 Caddy data/config 命名卷。web 与 agent 共用前端网络，agent、migrate 和 postgres 共用内部数据网络。域名覆盖用 !override 替换端口并切换站点。只允许合法 DNS 主机名进入 Caddy 配置，测试带路径、空格和换行的非法输入。模板记录 Compose 文件分隔符和证书先决条件。
+- [x] 5. 用业务角色 TCP 查询作数据库健康条件；迁移服务单次运行，Agent 依赖 service_completed_successfully，内部 Node 探测 /readyz，web 等待 service_healthy。配置合理的启动宽限、重试和关停时间。迁移失败时断言未启动 web 和 agent，修正后原卷可启动。模拟只有观测域不可用，业务能完成就绪。
+- [x] 6. 重跑步骤 2、`pnpm db:test:up`、`pnpm test:db`。在隔离项目执行 `docker compose up -d --build` 和 `docker compose ps -a`。确认迁移退出 0，匿名会话 200/null。关闭注册时通过 `docker compose exec agent node dist/first-user.mjs` 交互建号，密码不回显，复跑拒绝，登录通过。另用合成项目验证临时开放注册与重新关闭。
+- [x] 7. 提交 `feat(deploy): 编排自托管服务并隔离开发测试数据库`。
 
 ### Task 8.6：验证真实反代、Web 与打包 Desktop
 

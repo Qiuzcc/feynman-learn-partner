@@ -2,6 +2,8 @@
 
 在仓库根目录运行，使用 pnpm 11.28.5、Docker Compose 和 Node.js（验证环境为 macOS ARM64、Node 26）。架构升级后从空 PostgreSQL 库开始，重新注册并配置模型和搜索。无需旧版数据库或导入步骤。已有的 PostgreSQL 卷会保留数据。
 
+开发和测试脚本固定使用 `compose.db.yaml`，沿用原有卷和端口。根 `compose.yaml` 用于自托管，请在独立克隆配置，避免覆盖开发环境变量。
+
 ## 首次配置
 
 ```sh

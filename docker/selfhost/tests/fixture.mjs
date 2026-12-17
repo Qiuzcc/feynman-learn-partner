@@ -50,3 +50,30 @@ export function withProject(t, callback) {
   })
   return callback({ name, dir, config, files, compose })
 }
+
+export function settings(extra = {}) {
+  const password = () => randomBytes(24).toString('hex')
+  return {
+    SELFHOST_POSTGRES_PASSWORD: password(),
+    SELFHOST_APP_PASSWORD: password(),
+    SELFHOST_OBS_PASSWORD: password(),
+    BACKEND_SECRET: randomBytes(32).toString('hex'),
+    BACKEND_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    ...extra,
+  }
+}
+export function setup(project, values, port = '') {
+  const { files, config, dir } = project
+  writeFileSync(
+    config,
+    Object.entries(values)
+      .map(([k, v]) => k + '=' + v)
+      .join('\n') + '\n',
+  )
+  const override = join(dir, 'ports.yaml')
+  writeFileSync(
+    override,
+    'services:\n  web:\n    ports: !override ["127.0.0.1:' + port + ':8080"]\n',
+  )
+  files.push(join(root, 'compose.yaml'), override)
+}
