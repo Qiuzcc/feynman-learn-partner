@@ -132,7 +132,7 @@ function latestStepTokens(metadata: unknown): number | undefined {
   return input === undefined || output === undefined ? undefined : input + output
 }
 
-function withAwaitedProactiveCompaction(stream: ReadableStream<UIMessageChunk>, options: {
+export function withAwaitedProactiveCompaction(stream: ReadableStream<UIMessageChunk>, options: {
   threshold: number
   shouldCompact: () => Promise<boolean>
   compact: () => Promise<unknown>

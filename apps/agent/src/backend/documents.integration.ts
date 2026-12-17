@@ -34,7 +34,26 @@ test('同一运行只保存一次且删除不复活', async () => {
       await assert.rejects(second.visit(ids[0]!.documentId), { status: 404 })
       await first.setFavorite(ids[0]!.documentId, true)
       assert.equal((await first.list({ tab: 'favorites', sort: 'created', query: '' })).length, 1)
-      await first.delete(ids[0]!.documentId)
+      const later = { ...run, runId: randomUUID() }
+      await first.register(later, execution.generation)
+      await assert.rejects(first.save(later.runId, 'invalid', '', execution.generation), {status:400})
+      assert.equal(await first.savedDocument(later.runId), null)
+      const newer = await first.save(later.runId, 'second', 'content', execution.generation)
+      const older = ids[0]!.documentId
+      const api = (path: string, method = 'GET', client = clients[0]!) =>
+        fetch(url + '/knowledge-docs' + path, { method, headers: {
+          cookie: client.cookie, 'X-Expected-User-Id': client.userId, origin: url,
+        } })
+      const order = async (query: string) =>
+        (await (await api(query)).json()).documents.map((doc: {id:string}) => doc.id)
+      assert.equal((await api('/' + older + '/visit','POST',clients[1]!)).status,404)
+      assert.equal((await api('/' + older + '/visit','POST')).status,200)
+      assert.deepEqual(await order('?tab=recent'), [older, newer.documentId])
+      assert.deepEqual(await order('?sort=created'), [newer.documentId, older])
+      assert.deepEqual(await order('?tab=favorites'), [older])
+      assert.deepEqual(await order('?q=edited'), [older])
+      assert.equal((await api('/' + newer.documentId,'DELETE')).status,204)
+      await first.delete(older)
       await assert.rejects(first.save(run.runId, 'title', 'body', execution.generation), { status: 409 })
     })
     const list = await fetch(`${url}/knowledge-docs`, { headers: { cookie: clients[0]!.cookie, 'X-Expected-User-Id': clients[0]!.userId } })

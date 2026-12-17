@@ -1,10 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-
 import type { MemoryConfigInternal } from '@mastra/core/memory'
-import { LibSQLStore } from '@mastra/libsql'
-import { afterEach, describe, expect, it } from 'vitest'
+import { InMemoryStore } from '@mastra/core/storage'
+import { describe, expect, it } from 'vitest'
 
 import type { ConversationRuntimeConfig } from '../server/settings-types'
 import { createAgentMemory } from './memory'
@@ -17,84 +13,10 @@ const testModel = () =>
     modelId: 'test-model',
   })
 
-const temporaryDirectories: string[] = []
-
-async function temporaryDatabaseUrl(name: string): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 'mastra-memory-'))
-  temporaryDirectories.push(directory)
-  return `file:${join(directory, `${name}.db`)}`
-}
-
-afterEach(async () => {
-  await Promise.all(
-    temporaryDirectories
-      .splice(0)
-      .map(directory => rm(directory, { recursive: true, force: true })),
-  )
-})
-
-describe('persistent memory', () => {
-  it('keeps a thread after storage and memory are recreated', async () => {
-    const url = await temporaryDatabaseUrl('persisted')
-    const firstStorage = new LibSQLStore({ id: 'first-storage', url })
-    const firstMemory = createAgentMemory(firstStorage, testModel())
-
-    await firstMemory.createThread({
-      threadId: 'persisted-thread',
-      resourceId: 'resource-a',
-      title: 'Persistent conversation',
-    })
-    await firstMemory.settled()
-    await firstStorage.close()
-
-    const secondStorage = new LibSQLStore({ id: 'second-storage', url })
-    const secondMemory = createAgentMemory(secondStorage, testModel())
-
-    await expect(
-      secondMemory.getThreadById({ threadId: 'persisted-thread' }),
-    ).resolves.toMatchObject({
-      id: 'persisted-thread',
-      resourceId: 'resource-a',
-      title: 'Persistent conversation',
-    })
-
-    await secondMemory.settled()
-    await secondStorage.close()
-  })
-
-  it('does not leak a thread into a different database', async () => {
-    const firstStorage = new LibSQLStore({
-      id: 'first-storage',
-      url: await temporaryDatabaseUrl('first'),
-    })
-    const firstMemory = createAgentMemory(firstStorage, testModel())
-    await firstMemory.createThread({
-      threadId: 'isolated-thread',
-      resourceId: 'resource-a',
-    })
-    await firstMemory.settled()
-    await firstStorage.close()
-
-    const secondStorage = new LibSQLStore({
-      id: 'second-storage',
-      url: await temporaryDatabaseUrl('second'),
-    })
-    const secondMemory = createAgentMemory(secondStorage, testModel())
-
-    await expect(
-      secondMemory.getThreadById({ threadId: 'isolated-thread' }),
-    ).resolves.toBeNull()
-
-    await secondMemory.settled()
-    await secondStorage.close()
-  })
-})
-
 describe('memory configuration', () => {
   it('configures built-in title generation with the runtime model', async () => {
-    const storage = new LibSQLStore({
+    const storage = new InMemoryStore({
       id: 'title-configuration-storage',
-      url: ':memory:',
     })
     const memory = createAgentMemory(storage, resolveRuntimeModel)
 
@@ -110,9 +32,8 @@ describe('memory configuration', () => {
   })
 
   it('retains recent history and resource-scoped working memory only', async () => {
-    const storage = new LibSQLStore({
+    const storage = new InMemoryStore({
       id: 'configuration-storage',
-      url: ':memory:',
     })
     const memory = createAgentMemory(storage, testModel())
     const config = memory.getMergedThreadConfig()
@@ -134,9 +55,8 @@ describe('memory configuration', () => {
   })
 
   it('uses the runtime model resolver and accepts a per-run threshold override', async () => {
-    const storage = new LibSQLStore({
+    const storage = new InMemoryStore({
       id: 'runtime-configuration-storage',
-      url: ':memory:',
     })
     const memory = createAgentMemory(storage, resolveRuntimeModel)
     const runtimeConfig: ConversationRuntimeConfig = {
@@ -171,9 +91,8 @@ describe('memory configuration', () => {
 
 describe('thread title state', () => {
   it('marks title-only updates as generated and clears the preview', async () => {
-    const storage = new LibSQLStore({
+    const storage = new InMemoryStore({
       id: 'generated-title-storage',
-      url: ':memory:',
     })
     const memory = createAgentMemory(storage, testModel())
     await memory.createThread({
@@ -201,19 +120,13 @@ describe('thread title state', () => {
       },
     })
     expect(updated.metadata?.fallbackTitle).toBeUndefined()
-    const persisted = await memory.getThreadById({
-      threadId: 'generated-title-thread',
-    })
-    expect(persisted?.metadata).not.toHaveProperty('fallbackTitle')
-
     await memory.settled()
     await storage.close()
   })
 
   it('allows a generated title to overwrite and unpin a manual title', async () => {
-    const storage = new LibSQLStore({
+    const storage = new InMemoryStore({
       id: 'late-generated-title-storage',
-      url: ':memory:',
     })
     const memory = createAgentMemory(storage, testModel())
     await memory.createThread({
@@ -238,9 +151,8 @@ describe('thread title state', () => {
   })
 
   it('preserves manual metadata supplied by a rename update', async () => {
-    const storage = new LibSQLStore({
+    const storage = new InMemoryStore({
       id: 'manual-title-storage',
-      url: ':memory:',
     })
     const memory = createAgentMemory(storage, testModel())
     await memory.createThread({

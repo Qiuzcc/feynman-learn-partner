@@ -1,4 +1,4 @@
-import { LibSQLStore } from '@mastra/libsql'
+import { InMemoryStore } from '@mastra/core/storage'
 import { RequestContext } from '@mastra/core/request-context'
 import { describe, expect, it } from 'vitest'
 
@@ -16,7 +16,7 @@ import {
 
 describe('personal assistant', () => {
   it('registers both DeepSeek tools with resource-scoped memory', async () => {
-    const storage = new LibSQLStore({ id: 'agent-storage', url: ':memory:' })
+    const storage = new InMemoryStore({ id: 'agent-storage' })
     const memory = createAgentMemory(storage, resolveRuntimeModel)
     const agent = createPersonalAssistant({
       memory,
@@ -38,7 +38,7 @@ describe('personal assistant', () => {
   })
 
   it('resolves the Agent model from the current request context', async () => {
-    const storage = new LibSQLStore({ id: 'agent-storage', url: ':memory:' })
+    const storage = new InMemoryStore({ id: 'agent-storage' })
     const memory = createAgentMemory(storage, resolveRuntimeModel)
     const agent = createPersonalAssistant({
       memory,
@@ -71,7 +71,7 @@ describe('personal assistant', () => {
   })
 
   it('uses the inline instructions constant', async () => {
-    const storage = new LibSQLStore({ id: 'agent-storage', url: ':memory:' })
+    const storage = new InMemoryStore({ id: 'agent-storage' })
     const memory = createAgentMemory(storage, resolveRuntimeModel)
     const agent = createPersonalAssistant({
       memory,

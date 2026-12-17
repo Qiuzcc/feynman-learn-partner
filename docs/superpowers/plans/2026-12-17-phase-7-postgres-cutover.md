@@ -105,16 +105,16 @@ assert.equal(await session.json(), null)
 | `M/index`、`M/observability`、`M/observability-maintenance.integration` | 新入口探针和 PG 观测套件。按 D03 退役按条数删除的实现专属断言 |
 | `M/storage-url`、`S/settings-migration`、`S/conversation-title-migration{,.integration}` | 仅证明已废弃的 URL、导入和回填协议，列明退役依据。新会话标题及配置仍验收 |
 
-- [ ] 1. 对 `93e4725` 执行下列盘点并沿导入链补齐旧路由、服务和测试。把现有产品行为映射到目标文件与测试名，给每个退役项写明原因。旧 `S/settings-migration.test.ts` 从 Agent 目录执行时会加载开发 `.env`，整文件归入旧导入协议退役项。7.3 的 Vitest 对照命令为 `pnpm --filter agent exec vitest run --exclude src/server/settings-migration.test.ts`，记录该排除和前后结果。7.4 删除旧导入后恢复无过滤全套。
+- [x] 1. 对 `93e4725` 执行下列盘点并沿导入链补齐旧路由、服务和测试。把现有产品行为映射到目标文件与测试名，给每个退役项写明原因。旧 `S/settings-migration.test.ts` 从 Agent 目录执行时会加载开发 `.env`，整文件归入旧导入协议退役项。7.3 的 Vitest 对照命令为 `pnpm --filter agent exec vitest run --exclude src/server/settings-migration.test.ts`，记录该排除和前后结果。7.4 删除旧导入后恢复无过滤全套。
 
 ```bash
 git grep -nE 'LibSQLStore|@libsql/client|SettingsRepository|KnowledgeDocumentRepository|MASTRA_STORAGE_URL|settings-migration|conversation-title-migration' 93e4725 -- apps/agent/src
 ```
 
-- [ ] 2. 在新套件先建立对照。通过 `POST /conversations` 创建会话、修改标题并重启复查。为四条消息设置不同时间，`GET /conversations/:id/messages?limit=2` 后用 `before=nextCursor` 取第二页。以第一条助手答复的 ID 调用 `POST /conversations/:id/forks`，检查前缀内容、独立线程及失败补偿。验证编辑最新提问后旧尾部消失、保留前缀的观察记忆重建、空前缀无残留。
-- [ ] 3. 测试账户 A 配置模型和搜索、B 未配置，即使环境内有合成旧密钥，B 也无默认模型或搜索能力。轮换 A 密钥后重新读取，旧版本保存及错配身份写入均失败，原数据不变。使用回环替身记录调用次数，断言返回内容无密钥。
-- [ ] 4. 构造两个用户和多条文档，验证 `/knowledge-docs` 的 recent、favorites、created 排序、访问、编辑、收藏、删除和跨用户 404。覆盖暂停时锚点、重启后恢复、保存失败、重复保存、删除后重试不复活。PG 观测验证三类信号位置、合成敏感字段遮盖、清理保护和故障恢复。
-- [ ] 5. 用以下关键断言复核对应场景。先执行 `pnpm --filter agent test:backend` 和 `pnpm --filter agent test:mastra-pg`。失败时在对应 `B/{conversation-routes,chat-routes,memory,runtime,documents,workflow}.ts` 或共享模块最小修复，禁止恢复全局回退。已通过的等价测试直接引用。
+- [x] 2. 在新套件先建立对照。通过 `POST /conversations` 创建会话、修改标题并重启复查。为四条消息设置不同时间，`GET /conversations/:id/messages?limit=2` 后用 `before=nextCursor` 取第二页。以第一条助手答复的 ID 调用 `POST /conversations/:id/forks`，检查前缀内容、独立线程及失败补偿。验证编辑最新提问后旧尾部消失、保留前缀的观察记忆重建、空前缀无残留。
+- [x] 3. 测试账户 A 配置模型和搜索、B 未配置，即使环境内有合成旧密钥，B 也无默认模型或搜索能力。轮换 A 密钥后重新读取，旧版本保存及错配身份写入均失败，原数据不变。使用回环替身记录调用次数，断言返回内容无密钥。
+- [x] 4. 构造两个用户和多条文档，验证 `/knowledge-docs` 的 recent、favorites、created 排序、访问、编辑、收藏、删除和跨用户 404。覆盖暂停时锚点、重启后恢复、保存失败、重复保存、删除后重试不复活。PG 观测验证三类信号位置、合成敏感字段遮盖、清理保护和故障恢复。
+- [x] 5. 用以下关键断言复核对应场景。先执行 `pnpm --filter agent test:backend` 和 `pnpm --filter agent test:mastra-pg`。失败时在对应 `B/{conversation-routes,chat-routes,memory,runtime,documents,workflow}.ts` 或共享模块最小修复，禁止恢复全局回退。已通过的等价测试直接引用。
 
 ```ts
 assert.deepEqual([...older.messages, ...newer.messages].map(m => m.id), orderedIds)
@@ -126,8 +126,8 @@ assert.equal(foreignVisit.status, 404)
 assert.deepEqual(await readOwnerState(), beforeLateWrite)
 ```
 
-- [ ] 6. 每例用 finally 或 `t.after` 关闭运行时、连接和替身，按本轮 ID 清理合成数据。重跑两个套件、步骤 1 的 Vitest 对照和 `pnpm typecheck:agent`，清单无遗漏，无额外跳过或意外外联。
-- [ ] 7. 提交 `test(agent): 用 PostgreSQL 覆盖旧会话设置与文档行为`。
+- [x] 6. 每例用 finally 或 `t.after` 关闭运行时、连接和替身，按本轮 ID 清理合成数据。重跑两个套件、步骤 1 的 Vitest 对照和 `pnpm typecheck:agent`，清单无遗漏，无额外跳过或意外外联。
+- [x] 7. 提交 `test(agent): 用 PostgreSQL 覆盖旧会话设置与文档行为`。
 
 ### Task 7.4：清除旧入口、依赖与测试夹具
 

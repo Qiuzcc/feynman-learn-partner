@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Mastra } from '@mastra/core'
-import { LibSQLStore } from '@mastra/libsql'
+import { InMemoryStore } from '@mastra/core/storage'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MastraDBMessage } from '@mastra/core/agent'
@@ -105,7 +105,7 @@ function createFakeGenerator() {
   return { generator, releaseOutline: () => releaseOutline?.() }
 }
 
-const stores: LibSQLStore[] = []
+const stores: InMemoryStore[] = []
 
 afterEach(async () => {
   for (const store of stores.splice(0)) {
@@ -124,9 +124,8 @@ function setup() {
       savedAt: '2026-01-02T03:04:05.000Z',
     }),
   })
-  const storage = new LibSQLStore({
+  const storage = new InMemoryStore({
     id: `kd-svc-${randomUUID()}`,
-    url: ':memory:',
   })
   stores.push(storage)
   const mastra = new Mastra({ storage, workflows: { knowledgeDoc: workflow } })
