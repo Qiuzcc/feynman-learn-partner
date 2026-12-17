@@ -1,7 +1,7 @@
 import { build } from 'esbuild'
 import { fileURLToPath } from 'node:url'
 
-import { resolveServiceOrigin } from '../../web/src/lib/workspace.ts'
+import { resolveServiceOrigin } from '../../web/src/lib/service-origin.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const backendOrigin = resolveServiceOrigin(

@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { resolveServiceOrigin } from '../../web/src/lib/workspace.ts'
+import { resolveServiceOrigin } from '../../web/src/lib/service-origin.mjs'
 
 const desktopRoot = fileURLToPath(new URL('..', import.meta.url))
 const repoRoot = join(desktopRoot, '..', '..')

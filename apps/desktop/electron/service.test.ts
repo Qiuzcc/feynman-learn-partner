@@ -19,6 +19,20 @@ import { createAppProtocolHandler } from './app-protocol'
 import { createAppSession, partitionFor, resolveBackendOrigin } from './service'
 
 const dirs: string[] = []
+const desktopRoot = join(import.meta.dirname, '..')
+const nodeWithoutTypeStripping = process.allowedNodeEnvironmentFlags.has(
+  '--no-strip-types',
+)
+  ? ['--no-strip-types']
+  : []
+
+function runDesktopScript(script: string, env: NodeJS.ProcessEnv): void {
+  execFileSync(process.execPath, [...nodeWithoutTypeStripping, script], {
+    cwd: desktopRoot,
+    env,
+    stdio: 'pipe',
+  })
+}
 
 function tempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'desktop-service-'))
@@ -73,15 +87,28 @@ describe('createAppSession', () => {
     )
   })
 
-  it('fails the main build without a service address', () => {
+  it('builds the main process without native TypeScript loading', () => {
+    expect(() =>
+      runDesktopScript('scripts/build-main.mjs', {
+        ...process.env,
+        VITE_BACKEND_BASE_URL: 'http://127.0.0.1:4111',
+      }),
+    ).not.toThrow()
+  })
+
+  it('fails the main build without a service address before native TypeScript loading', () => {
+    const env = { ...process.env }
+    delete env.VITE_BACKEND_BASE_URL
+    expect(() => runDesktopScript('scripts/build-main.mjs', env)).toThrow(
+      'VITE_BACKEND_BASE_URL is required',
+    )
+  })
+
+  it('loads resource packaging without native TypeScript loading', () => {
     const env = { ...process.env }
     delete env.VITE_BACKEND_BASE_URL
     expect(() =>
-      execFileSync(process.execPath, ['scripts/build-main.mjs'], {
-        cwd: join(import.meta.dirname, '..'),
-        env,
-        stdio: 'pipe',
-      }),
+      runDesktopScript('scripts/package-resources.mjs', env),
     ).toThrow('VITE_BACKEND_BASE_URL is required')
   })
 })
