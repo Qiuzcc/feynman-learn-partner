@@ -179,11 +179,11 @@ describe('useKnowledgeDocRun', () => {
     expect(result.current.error).toBe('网络错误')
   })
 
-  it('resume sends the payload and refreshes state', async () => {
+  it('resume keeps polling when the first read still returns the suspended snapshot', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
     apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
     apiMocks.getKnowledgeDocRun.mockResolvedValue(
-      makeRun({ status: 'running', stage: 'document' }),
+      makeRun({ status: 'suspended', stage: 'document', document: '# 文档' }),
     )
 
     const { result } = renderUseRun()
@@ -196,6 +196,11 @@ describe('useKnowledgeDocRun', () => {
       { outline: '# 新标题' },
     )
     expect(result.current.run?.status).toBe('running')
+    expect(apiMocks.getKnowledgeDocRun).not.toHaveBeenCalled()
+
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(result.current.run?.status).toBe('suspended')
+    expect(result.current.run?.stage).toBe('document')
   })
 
   it('saveDraft forwards content', async () => {

@@ -27,8 +27,9 @@ export type KnowledgeDocContextValue = {
   reload: () => Promise<void>
   confirm: () => Promise<void>
   saveDraft: (content: string) => Promise<void>
-  startOrOpen: () => Promise<void>
+  startOrOpen: (clientAnchorMessageId?: string) => Promise<void>
   openPanel: () => void
+  clientAnchorMessageId: string | null
 }
 
 export const KnowledgeDocContext =
@@ -63,6 +64,7 @@ export function KnowledgeDocProvider({
     key: string
     content: string
   } | null>(null)
+  const [clientAnchorMessageId, setClientAnchorMessageId] = useState<string | null>(null)
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const { scope } = useConversations()
@@ -82,6 +84,10 @@ export function KnowledgeDocProvider({
       scope.signal.removeEventListener('abort', clearDraftTimer)
     }
   }, [scope, key, clearDraftTimer])
+
+  useEffect(() => {
+    setClientAnchorMessageId(null)
+  }, [threadId])
 
   const setEditorContent = useCallback(
     (content: string) => {
@@ -120,8 +126,9 @@ export function KnowledgeDocProvider({
     onOpenPanel()
   }, [onOpenPanel])
 
-  const startOrOpen = useCallback(async () => {
+  const startOrOpen = useCallback(async (clientAnchorMessageId?: string) => {
     if (!threadId) return
+    setClientAnchorMessageId(clientAnchorMessageId ?? null)
     const latestRuns = await reloadRuns()
     if (scope.signal.aborted) return
     if (latestRuns === null) {
@@ -153,6 +160,7 @@ export function KnowledgeDocProvider({
       saveDraft,
       startOrOpen,
       openPanel,
+      clientAnchorMessageId,
     }),
     [
       threadId,
@@ -169,6 +177,7 @@ export function KnowledgeDocProvider({
       saveDraft,
       startOrOpen,
       openPanel,
+      clientAnchorMessageId,
     ],
   )
 

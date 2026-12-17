@@ -2,8 +2,12 @@
 
 - 生命周期：**Living** · 更新：2026-12-17（上海时间）· [架构设计](../specs/2026-12-16-feynman-learn-partner-architecture-design.md) · [维护与归档规则](../../../.trae/rules/architecture-upgrade-rule.md)
 - 合入基线：`main` / `99af292`（[PR #7](https://github.com/Qiuzcc/feynman-learn-partner/pull/7)）。新后端独立运行；旧 LibSQL 入口未切换，未确认部署。
-- 当前：Phase 6 分支 `feat/phase-6-client-integration`；6.1–6.8 已通过任务审查，6.9 Desktop 去内置后端已实现并验证，Important 修复已完成，待复审，暂无 PR。各 Task 结果见下节及 SDD 记录。
-- 下一步：复审 6.9 修复，再执行 6.10 双端联合验收与整分支审查；R05 须真实双端证据才能关闭。
+- 当前：Phase 6 分支 `feat/phase-6-client-integration`；6.1–6.9 已通过任务审查，当前执行 6.10 双端联合验收，暂无 PR。各 Task 结果见下节及 SDD 记录。
+- 下一步：继续 6.10 的 S2、V3 双服务、V4 空列表与 V6 离线恢复证据；V5 聚焦验收已通过，R05 仍待完整矩阵后关闭。
+- 2026-12-17 · Task 6.10 V5 修复：确认 `/knowledge-docs/runs` 的 `anchorMessageId`/`hasAnchor` 与 `/conversations/:id/messages` 的 `message.id` 一致；缺失原因是实时运行时消息 ID 与服务端持久化 ID 不同，刷新后卡片恢复。新增客户端锚点回退，并修复 resume 后立即读到旧 suspended 快照导致停止轮询；两处聚焦回归均先红后绿。知识文档及命令相关 Web 70/70、类型检查通过；`CLIENT_SMOKE_FOCUS=v5 pnpm --filter agent smoke:client` 退出 0，真实 Chromium 完成模型配置、聊天、停止、设置冲突、文档生成与保存。S2/V3/V4 空列表/V6 未继续。
+- 2026-12-17 · Task 6.10 验证：类型检查通过；Agent 470/470、Web 575/575、Desktop 19/19、双库 1/1、Mastra PG 19/19、身份 6/6、身份冒烟、后端 20/20 通过。身份套件首次因本轮中断残留 48 个测试账户要求空库而失败，清理隔离库后复跑通过。客户端冒烟仍阻塞于 V5，未提交、未生成审查包；详见 SDD `task-6.10-report.md`。
+- 2026-12-17 · Task 6.10 阻塞：真实 Chromium 153.0.8010.12 与 Electron 45.7.0 安装产物已跑通 V1、V2 和 V4 主要恢复路径；主体隔离负例按预期失败。V5 输入 `/生成知识文档` 后面板进入“等待确认大纲”，但对话区未出现“确认并继续”卡片，脚本 60 秒超时退出；不得勾选或提交本任务。S2、V3 完整矩阵、V4 删除/空列表及 V6 恢复重试未完成。6.7 Minor RouterProvider 警告继续交最终审查；#7 M1 原文仍未找到，保持待核实。
+- 2026-12-17 · Task 6.10：按 BASE `a621b22` 开始双端联合验收；已核对 6.1–6.9 提交与 Living 账本，暂无 PR。先补装匹配 Chromium 并建立真实 Web/Electron 验收脚本；V1–V6、R05 与 #7 M1 均待本轮证据。
 - 2026-12-17 · Task 6.9 修复：服务源校验抽取为共享 `service-origin.mjs`，Desktop 脚本不再由普通 Node 导入 `.ts`。真实 Node 子进程禁用原生类型剥离开后，脚本加载与缺失地址校验先红后绿；Desktop 19 项、Web 575 项、双端类型检查及无类型剥离开脚本构建通过。
 - 2026-12-17 · Task 6.9：Desktop 按规范化服务源 SHA-256 分区并在加载前注册静态协议，移除 Agent 子进程、端口、本机数据目录及地址注入，开发与打包只保留 Web 和外壳。分区隔离、规范化、资源加载及无地址构建先红后绿；Desktop 17 项、类型检查、主进程构建与镜像打包通过。DMG 应用归档仅含外壳，资源仅 Web，无 Agent/数据库依赖；默认 Electron 下载两次 600 秒超时，改用镜像后成功。真实 Electron 离线启动、监听端口及换服务重启留 6.10 复验。
 - 2026-12-17 · Task 6.8 修复 `dd6f518`：文档卸载时清空请求键，旧保存迟到 404 不再误导航；文档 10 项、Web 575 项与类型检查通过，独立复审无新增破坏。

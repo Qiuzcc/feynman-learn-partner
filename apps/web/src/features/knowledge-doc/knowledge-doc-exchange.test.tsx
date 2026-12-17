@@ -252,6 +252,7 @@ function makeContext(runs: KnowledgeDocRun[]) {
     saveDraft: vi.fn().mockResolvedValue(undefined),
     startOrOpen: vi.fn().mockResolvedValue(undefined),
     openPanel: vi.fn(),
+    clientAnchorMessageId: null,
   }
 }
 
@@ -271,6 +272,28 @@ describe('selectAnchoredRuns', () => {
 })
 
 describe('KnowledgeDocExchangeSlot', () => {
+  it('renders the latest active run at the live client message id before history refresh', async () => {
+    const runs = [makeRun({ anchorMessageId: 'server-message-id' })]
+    const context = {
+      ...makeContext(runs),
+      clientAnchorMessageId: 'client-message-id',
+    }
+
+    const { rerender } = render(
+      <KnowledgeDocContext.Provider value={context}>
+        <KnowledgeDocExchangeSlot messageId="client-message-id" />
+      </KnowledgeDocContext.Provider>,
+    )
+    expect(screen.getByRole('button', { name: '确认并继续' })).toBeInTheDocument()
+
+    rerender(
+      <KnowledgeDocContext.Provider value={context}>
+        <KnowledgeDocExchangeSlot messageId="another-message-id" />
+      </KnowledgeDocContext.Provider>,
+    )
+    expect(screen.queryByRole('button', { name: '确认并继续' })).not.toBeInTheDocument()
+  })
+
   it('renders only the runs anchored to the message', async () => {
     const runs = [makeRun({ anchorMessageId: 'm1' })]
 

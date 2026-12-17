@@ -488,10 +488,17 @@ export function KnowledgeDocCommandBubble() {
 export function selectAnchoredRuns(
   runs: KnowledgeDocRun[],
   messageId: string | null,
+  clientAnchorMessageId: string | null = null,
 ): KnowledgeDocRun[] {
+  const latestRunId = runs[0]?.runId
   return runs
     .filter(run => run.hasAnchor === true)
-    .filter(run => run.anchorMessageId === messageId)
+    .filter(run =>
+      run.anchorMessageId === messageId ||
+      (run.runId === latestRunId &&
+        clientAnchorMessageId !== null &&
+        clientAnchorMessageId === messageId),
+    )
     .slice()
     .reverse()
 }
@@ -504,7 +511,11 @@ export function KnowledgeDocExchangeSlot({
   const knowledgeDoc = useOptionalKnowledgeDocContext()
   if (!knowledgeDoc) return null
 
-  const anchored = selectAnchoredRuns(knowledgeDoc.runs, messageId)
+  const anchored = selectAnchoredRuns(
+    knowledgeDoc.runs,
+    messageId,
+    knowledgeDoc.clientAnchorMessageId,
+  )
   if (anchored.length === 0) return null
 
   const latestId = knowledgeDoc.runs[0]?.runId

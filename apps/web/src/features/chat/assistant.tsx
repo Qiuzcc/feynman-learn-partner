@@ -72,6 +72,9 @@ const ThreadWithContextUsage: FC<
   // Keep this component type stable across runs so the indicator does not remount
   // when the runtime starts or stops.
   const knowledgeDoc = useOptionalKnowledgeDocContext()
+  const latestUserMessageId = useAuiState(state =>
+    state.thread.messages.filter(message => message.role === 'user').at(-1)?.id ?? null,
+  )
   const hasKnowledgeDoc = knowledgeDoc !== null && knowledgeDoc.threadId !== ''
   const startOrOpen = knowledgeDoc?.startOrOpen
 
@@ -110,10 +113,10 @@ const ThreadWithContextUsage: FC<
     () =>
       startOrOpen
         ? () => {
-            void startOrOpen()
+            void startOrOpen(latestUserMessageId ?? undefined)
           }
         : undefined,
-    [startOrOpen],
+    [startOrOpen, latestUserMessageId],
   )
 
   return (

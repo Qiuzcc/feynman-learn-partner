@@ -144,11 +144,18 @@ export function useKnowledgeDocRun({
     if (!runId || !isCurrent()) return
     try {
       await api.resumeKnowledgeDocRun(runId, payload)
-      await refreshRun(runId)
+      apply(current => ({
+        ...current,
+        runs: current.runs.map(run =>
+          run.runId === runId ? { ...run, status: 'running', error: null } : run,
+        ),
+        stale: false,
+        error: null,
+      }))
     } catch (cause) {
       fail(cause)
     }
-  }, [api, runId, isCurrent, refreshRun, fail])
+  }, [api, runId, isCurrent, apply, fail])
 
   const saveDraft = useCallback(async (content: string) => {
     if (!runId || !isCurrent()) return
