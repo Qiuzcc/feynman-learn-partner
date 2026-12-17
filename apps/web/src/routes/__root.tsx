@@ -137,28 +137,19 @@ function RootComponent() {
   }, [ready, state, reset, redirect, mounted, draft, pathname, intent])
 
   const masked = mounted !== null && (!ready || redirect) && !reset
-  const offline = IS_DESKTOP && (
-    state.kind === 'unavailable' ||
-    (state.kind === 'checking' && state.reconnecting === true)
-  )
+  const storageBlocked = 'reason' in state && state.reason === 'storage'
+  const offline =
+    IS_DESKTOP &&
+    (storageBlocked ||
+      state.kind === 'unavailable' ||
+      (state.kind === 'checking' && state.reconnecting === true))
   const showDialog =
     !offline &&
-    (state.kind === 'guest' || state.kind === 'checking') && (intent || deepLink)
+    !storageBlocked &&
+    (state.kind === 'guest' || state.kind === 'checking') &&
+    (intent || deepLink)
   return (
     <AuthContext.Provider value={{ openAuth, draft, setDraft, takeGuestDraft }}>
-      {!IS_DESKTOP && state.kind === 'unavailable' && (
-        <div role="alert">
-          服务不可用<Button onClick={() => void verify()}>重试</Button>
-        </div>
-      )}
-      {state.kind === 'signingOut' && (
-        <div role="status">
-          正在退出
-          {state.retry && (
-            <Button onClick={() => void signOut()}>重试退出</Button>
-          )}
-        </div>
-      )}
       {mounted !== null && !reset && (
         <div hidden={masked} inert={masked} key={mounted.scope.epoch}>
           <WorkspaceMask.Provider value={masked}>
@@ -177,7 +168,35 @@ function RootComponent() {
           </WorkspaceMask.Provider>
         </div>
       )}
-      {!ready && <AppShell guest protectedPath={deepLink} offline={offline} />}
+      {!ready && (
+        <div className="flex h-dvh flex-col">
+          {!offline && state.kind === 'unavailable' && (
+            <div
+              role="alert"
+              className="flex shrink-0 items-center justify-center gap-3 border-b bg-primary-soft px-4 py-2 text-sm"
+            >
+              {storageBlocked
+                ? '无法访问本地存储，请允许存储并检查可用空间。'
+                : '服务不可用'}
+              <Button onClick={() => void verify()}>重试</Button>
+            </div>
+          )}
+          {!offline && state.kind === 'signingOut' && (
+            <div
+              role="status"
+              className="flex shrink-0 items-center justify-center gap-3 border-b bg-primary-soft px-4 py-2 text-sm"
+            >
+              {storageBlocked
+                ? '无法访问本地存储，请恢复存储后重试退出。'
+                : '正在退出'}
+              {state.retry && (
+                <Button onClick={() => void signOut()}>重试退出</Button>
+              )}
+            </div>
+          )}
+          <AppShell guest protectedPath={deepLink} offline={offline} />
+        </div>
+      )}
       {redirect && <Navigate to={target} replace />}
       {!redirect && showDialog && <AuthDialog cancel={cancel} />}
     </AuthContext.Provider>

@@ -109,7 +109,7 @@ export function AppShell({
   )
 
   return (
-    <div className="relative flex h-dvh min-w-0">
+    <div className="relative flex h-dvh min-h-0 min-w-0">
       {sidebarCollapsed && <div className="w-13 shrink-0">{sidebar}</div>}
       <Group
         orientation="horizontal"
