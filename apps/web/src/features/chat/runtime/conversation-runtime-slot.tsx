@@ -12,7 +12,7 @@ import type {
   ConversationModelConfigInput,
 } from '@feynman-learn-partner/contracts'
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
-import { useModelOptions } from '@/features/settings/use-model-options'
+import { useModelOptions } from '@/features/settings/models/use-model-options'
 
 import { Assistant } from '../components/assistant'
 import { useChatRuntimeViewTarget } from './chat-runtime-view-context'

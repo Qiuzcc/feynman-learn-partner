@@ -2,9 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { SessionProvider, useSession } from '@/features/auth/session-provider'
-import { Route } from '@/routes/settings/account'
+import { AccountSettings as Account } from './account-settings'
 
-const Account = Route.options.component!
 const nextName = 'New name'
 const currentPassword = 'old-password'
 const newPassword = 'changed-password'

@@ -2,8 +2,8 @@ import { withWorkspaceScope } from '@/test/workspace-scope'
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Scope } from '@/lib/workspace'
-import { ModelSettings } from './model-settings'
-import { invalidateModelOptions, useModelOptions } from './use-model-options'
+import { ModelSettings } from './models/model-settings'
+import { invalidateModelOptions, useModelOptions } from './models/use-model-options'
 import { settingsApi, type SettingsView } from './api'
 
 let scope: Scope

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ModelEntry } from '@feynman-learn-partner/contracts'
-import { invalidateModelOptions } from '@/features/settings/use-model-options'
+import { invalidateModelOptions } from '@/features/settings/models/use-model-options'
 import { ModelSelector } from './model-selector.aui'
 
 import { testScope } from '@/test/scope'
@@ -11,7 +11,7 @@ import { testScope } from '@/test/scope'
 const navigate = vi.hoisted(() => vi.fn())
 const invalidate = vi.hoisted(() => vi.fn())
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
-vi.mock('@/features/settings/use-model-options', () => ({ invalidateModelOptions: invalidate }))
+vi.mock('@/features/settings/models/use-model-options', () => ({ invalidateModelOptions: invalidate }))
 
 const gpt: ModelEntry = {
   id: 'gpt', connectionId: 'c', providerId: 'openai', providerName: 'OpenAI',

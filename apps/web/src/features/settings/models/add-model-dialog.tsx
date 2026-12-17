@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { ConversationApiError } from '@/lib/request'
-import type { SettingsView } from './api'
+import type { SettingsView } from '../api'
 import { useSettingsForm } from './use-model-options'
 import type { ModelTestResult } from '@feynman-learn-partner/contracts'
 

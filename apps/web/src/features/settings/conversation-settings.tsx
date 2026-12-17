@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { useSettingsForm } from './use-model-options'
+import { useSettingsForm } from './models/use-model-options'
 import {
   DEFAULT_CONTEXT_LIMIT,
   defaultContextLimit,
   defaultReasoningLevel,
   getAvailableContextLimits,
   supportsReasoning,
-} from './model-options'
+} from './models/model-options'
 import type { ReasoningLevel, SettingsResponse } from '@feynman-learn-partner/contracts'
 
 const reasoningLabels: Record<ReasoningLevel, string> = {

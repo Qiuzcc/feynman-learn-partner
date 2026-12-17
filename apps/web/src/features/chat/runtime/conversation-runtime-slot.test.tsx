@@ -61,7 +61,7 @@ vi.mock('./chat-runtime-view-context', () => ({
   },
 }))
 
-vi.mock('@/features/settings/use-model-options', () => ({
+vi.mock('@/features/settings/models/use-model-options', () => ({
   useModelOptions: mocks.useModelOptions,
 }))
 

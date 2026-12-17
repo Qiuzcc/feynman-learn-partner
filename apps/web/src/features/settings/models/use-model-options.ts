@@ -3,7 +3,7 @@ import type { ModelEntry, SettingsResponse } from '@feynman-learn-partner/contra
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { ConversationApiError } from '@/lib/request'
 import type { Scope } from '@/lib/workspace'
-import { settingsApi, type SettingsView } from './api'
+import { settingsApi, type SettingsView } from '../api'
 
 export type ModelOptions = {
   models: ModelEntry[]

@@ -8,7 +8,7 @@ import { invalidateModelOptions, useModelOptions } from './use-model-options'
 
 let scope: Scope
 const getSettings = vi.fn()
-vi.mock('./api', () => ({ settingsApi: () => ({ getSettings }) }))
+vi.mock('../api', () => ({ settingsApi: () => ({ getSettings }) }))
 
 const snapshot: SettingsResponse = {
   models: [

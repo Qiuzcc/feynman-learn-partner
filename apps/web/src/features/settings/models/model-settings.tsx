@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { AddModelDialog } from './add-model-dialog'
-import type { SettingsView } from './api'
+import type { SettingsView } from '../api'
 import { useSettingsForm } from './use-model-options'
 import type { ModelEntry } from '@feynman-learn-partner/contracts'
 

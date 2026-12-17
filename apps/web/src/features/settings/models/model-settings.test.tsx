@@ -13,7 +13,7 @@ const apiMocks = vi.hoisted(() => ({
   deleteModel: vi.fn(),
 }))
 
-vi.mock('./api', () => ({ settingsApi: () => apiMocks }))
+vi.mock('../api', () => ({ settingsApi: () => apiMocks }))
 
 const snapshot: SettingsResponse & { version: number } = {
   version: 7,

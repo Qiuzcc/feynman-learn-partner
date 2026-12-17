@@ -12,14 +12,14 @@ import type {
 } from '@feynman-learn-partner/contracts'
 
 import type { Scope } from '@/lib/workspace'
-import { invalidateModelOptions } from '@/features/settings/use-model-options'
+import { invalidateModelOptions } from '@/features/settings/models/use-model-options'
 import {
   defaultContextLimit,
   defaultReasoningLevel,
   getAvailableContextLimits,
   normalizeModelConfig,
   supportsReasoning,
-} from '@/features/settings/model-options'
+} from '@/features/settings/models/model-options'
 import { cn } from '@/lib/utils'
 
 export type ModelSelectorProps = {

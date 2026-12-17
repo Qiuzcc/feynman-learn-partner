@@ -1,24 +1,27 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithRouter } from '@/test/router'
-
-const apiMocks = vi.hoisted(() => ({
-  listConversations: vi.fn(),
-  getContextUsage: vi.fn(),
-  getWelcomeSuggestions: vi.fn(async () => []),
-}))
-
-vi.mock('@/features/chat/conversations/api', () => ({
-  ...apiMocks,
-  CONVERSATION_MESSAGES_PAGE_SIZE: 50,
-}))
 
 beforeEach(() => {
   window.localStorage.clear()
   window.sessionStorage.clear()
-  apiMocks.listConversations.mockReset().mockResolvedValue([])
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const url = input instanceof Request ? input.url : String(input)
+    switch (new URL(url, location.origin).pathname) {
+      case '/conversations':
+        return Response.json({ conversations: [] })
+      case '/suggestions/welcome':
+        return Response.json({ suggestions: [] })
+      default:
+        return new Response(null, { status: 404 })
+    }
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('settings routes and layout', () => {
