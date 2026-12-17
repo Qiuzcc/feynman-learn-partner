@@ -18,3 +18,5 @@
 | mastra/storage-url、server/settings-migration、conversation-title-migration、conversation-title-migration.integration | D06 空库初始化，退休文件 URL、导入 CLI、旧线程回填。旧 CLI 用例会读取根 .env，切换前整文件排除，切换后不保留排除规则 |
 
 其他文件原位保留，包括模型连接、设置类型、标题预览、上下文、欢迎建议、文档生成器和对话摘录。验证命令和结果见[执行记录](feynman-learn-partner.md)。
+
+7.4 清理后未设置 Vitest 排除项。旧 CLI、全局单例和重复服务测试已删除，原文件夹中的请求级模型、工具和业务模块保留。冻结安装后 `pnpm --filter agent why` 分别查询两个旧依赖均无路径。锁文件中只剩 Drizzle 声明的可选 peer 元数据。

@@ -1,10 +1,7 @@
 import { generateText } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  createModelFromEnvironment,
-  createOpenAICompatibleModel,
-} from './model'
+import { createOpenAICompatibleModel } from './model'
 
 function completionResponse(model: string): Response {
   return new Response(
@@ -68,26 +65,5 @@ describe('createOpenAICompatibleModel', () => {
 
     const init = fetchImpl.mock.calls[0]?.[1]
     expect(new Headers(init?.headers).has('authorization')).toBe(false)
-  })
-})
-
-describe('createModelFromEnvironment', () => {
-  it('uses the configured compatible vendor, model, and optional key', () => {
-    const model = createModelFromEnvironment({
-      OPENAI_BASE_URL: 'https://vendor.example/v1',
-      OPENAI_API_KEY: 'vendor-secret',
-      OPENAI_PROVIDER_NAME: 'vendor',
-      MODEL_ID: 'vendor-model',
-    })
-
-    expect(model.provider).toBe('vendor.chat')
-    expect(model.modelId).toBe('vendor-model')
-  })
-
-  it('defaults to the OpenAI-compatible endpoint and model id', () => {
-    const model = createModelFromEnvironment({})
-
-    expect(model.provider).toBe('openai-compatible.chat')
-    expect(model.modelId).toBe('gpt-4o-mini')
   })
 })

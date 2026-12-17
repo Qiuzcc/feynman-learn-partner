@@ -135,11 +135,11 @@ assert.deepEqual(await readOwnerState(), beforeLateWrite)
 
 **接口**　保持 `createAgentMemory`、`createPersonalAssistant`、`createRuntimeModel`、`RuntimeModelResolver`、`createKnowledgeDocWorkflow` 和 `B/storage.ts` 的使用契约。纯类型与错误类保留原导入路径。业务后端不得再从环境导入全局用户设置。
 
-- [ ] 1. 保存 7.3 通过结果，运行 `pnpm --filter agent why @mastra/libsql` 与 `pnpm --filter agent why @libsql/client` 记录清理前依赖。确认所有待删测试都有对应验收或明确退役原因。
-- [ ] 2. 删除 `A/src/scripts/import-settings-from-env.ts` 和 `settings:import-env`。移除 `M/{index,storage-url,observability,observability-maintenance,cors,chat-route,context-usage-fallback}.ts` 及被替代的测试，包括 `M/chat-route-settings.test.ts`。保留 `B/chat-routes.ts` 的流式压缩与 `P/` 下的 PG 观测实现。
-- [ ] 3. 清理 `S/{settings-migration,settings-repository,settings-service,conversation-title-migration,knowledge-document-repository,knowledge-document-service,thread-mutation-guard}.ts` 和 `S/{settings,conversation,context,knowledge-doc,knowledge-document,suggestions}-routes.ts` 的旧路由及专属测试。保留 `S/knowledge-doc-service.ts`，它仍被新 Workflow 使用。整理 `S/conversation-service.ts` 中失去调用者的旧服务实现，保留共享类型和错误类。同步更新 7.3 清单。
-- [ ] 4. 移除 `createModelFromEnvironment`、`createDefaultRuntimeModelFallback` 及仅为旧入口服务的解析分支。保留请求级解析、设置类型、模型连接测试、上下文、最新消息编辑、记忆维护和建议生成。检查 `M/tools/deepseek-tools.test.ts` 无间接仓储导入。运行 `pnpm typecheck:agent` 找出未断开的引用，逐个处理。
-- [ ] 5. 执行 `pnpm --filter agent remove @libsql/client @mastra/libsql`，只保留相关锁文件变化。重新安装并复核依赖图。下面第一条检索应无匹配（退出 1），后两条不应显示应用实际使用的 LibSQL 依赖。逐项核实剩余可选 peer 元数据，禁止手删锁文件条目。
+- [x] 1. 保存 7.3 通过结果，运行 `pnpm --filter agent why @mastra/libsql` 与 `pnpm --filter agent why @libsql/client` 记录清理前依赖。确认所有待删测试都有对应验收或明确退役原因。
+- [x] 2. 删除 `A/src/scripts/import-settings-from-env.ts` 和 `settings:import-env`。移除 `M/{index,storage-url,observability,observability-maintenance,cors,chat-route,context-usage-fallback}.ts` 及被替代的测试，包括 `M/chat-route-settings.test.ts`。保留 `B/chat-routes.ts` 的流式压缩与 `P/` 下的 PG 观测实现。
+- [x] 3. 清理 `S/{settings-migration,settings-repository,settings-service,conversation-title-migration,knowledge-document-repository,knowledge-document-service,thread-mutation-guard}.ts` 和 `S/{settings,conversation,context,knowledge-doc,knowledge-document,suggestions}-routes.ts` 的旧路由及专属测试。保留 `S/knowledge-doc-service.ts`，它仍被新 Workflow 使用。整理 `S/conversation-service.ts` 中失去调用者的旧服务实现，保留共享类型和错误类。同步更新 7.3 清单。
+- [x] 4. 移除 `createModelFromEnvironment`、`createDefaultRuntimeModelFallback` 及仅为旧入口服务的解析分支。保留请求级解析、设置类型、模型连接测试、上下文、最新消息编辑、记忆维护和建议生成。检查 `M/tools/deepseek-tools.test.ts` 无间接仓储导入。运行 `pnpm typecheck:agent` 找出未断开的引用，逐个处理。
+- [x] 5. 执行 `pnpm --filter agent remove @libsql/client @mastra/libsql`，只保留相关锁文件变化。重新安装并复核依赖图。下面第一条检索应无匹配（退出 1），后两条不应显示应用实际使用的 LibSQL 依赖。逐项核实剩余可选 peer 元数据，禁止手删锁文件条目。
 
 ```bash
 git grep -nE '@mastra/libsql|@libsql/client|LibSQLStore|MASTRA_STORAGE_URL|MASTRA_OBSERVABILITY_MAX_TRACES|settings:import-env|import-settings-from-env|mastra build' -- package.json .env.example apps packages
@@ -147,8 +147,8 @@ pnpm --filter agent why @mastra/libsql
 pnpm --filter agent why @libsql/client
 ```
 
-- [ ] 6. 执行 `pnpm install --frozen-lockfile`、`pnpm typecheck`、`pnpm test:agent`、`pnpm --filter agent test:backend`、`pnpm --filter agent smoke:built`。清点 `git diff --name-status`，确保没有删除数据、文档附件、现有 PG 迁移或验证专用 Studio。
-- [ ] 7. 提交 `refactor(agent): 移除 LibSQL 和旧版全局设置入口`。
+- [x] 6. 执行 `pnpm install --frozen-lockfile`、`pnpm typecheck`、`pnpm test:agent`、`pnpm --filter agent test:backend`、`pnpm --filter agent smoke:built`。清点 `git diff --name-status`，确保没有删除数据、文档附件、现有 PG 迁移或验证专用 Studio。
+- [x] 7. 提交 `refactor(agent): 移除 LibSQL 和旧版全局设置入口`。
 
 ### Task 7.5：全量回归与放行记录
 
