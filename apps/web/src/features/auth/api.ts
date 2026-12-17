@@ -1,6 +1,7 @@
 import { MASTRA_URL } from '@/lib/config'
-import { request } from '@/lib/request'
-import { workspaceFetch, type Scope } from '@/lib/workspace'
+import { request } from '@/lib/http/request'
+import type { Scope } from '@/lib/workspace'
+import { workspaceFetch } from '@/lib/http/workspace-fetch'
 
 export type Account = { id: string; name: string; email: string }
 

@@ -8,10 +8,11 @@ import type {
   ForkConversationResponse,
 } from '@feynman-learn-partner/contracts'
 
-import { request } from '@/lib/request'
-import { workspaceFetch, type Scope } from '@/lib/workspace'
+import { request } from '@/lib/http/request'
+import type { Scope } from '@/lib/workspace'
+import { workspaceFetch } from '@/lib/http/workspace-fetch'
 
-export { ConversationApiError, request } from '@/lib/request'
+export { ConversationApiError, request } from '@/lib/http/request'
 
 export const CONVERSATION_MESSAGES_PAGE_SIZE = 50
 

@@ -8,7 +8,7 @@ import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-
 import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
 import { knowledgeApi } from '@/features/knowledge-base/api'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
-import { ConversationApiError } from '@/lib/request'
+import { ConversationApiError } from '@/lib/http/request'
 
 function unavailable(cause: unknown) {
   return cause instanceof ConversationApiError && [403, 404].includes(cause.status)

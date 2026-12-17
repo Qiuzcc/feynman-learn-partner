@@ -16,8 +16,8 @@ import {
   readPosition,
   selectThread,
   writePosition,
-} from '@/lib/workspace-storage'
-import { ConversationApiError } from '@/lib/request'
+} from '@/lib/storage/workspace-storage'
+import { ConversationApiError } from '@/lib/http/request'
 
 import { errorMessage } from './conversation-error'
 import { parseChatThreadId } from './conversation-path'

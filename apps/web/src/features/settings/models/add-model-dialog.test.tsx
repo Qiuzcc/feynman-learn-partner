@@ -1,6 +1,6 @@
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { render, screen, waitFor, within } from '@testing-library/react'
-import { ConversationApiError } from '@/lib/request'
+import { ConversationApiError } from '@/lib/http/request'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

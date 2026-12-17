@@ -6,7 +6,7 @@ import type {
 } from '@feynman-learn-partner/contracts'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { runApi } from '@/features/knowledge-doc/api'
-import { ConversationApiError } from '@/lib/request'
+import { ConversationApiError } from '@/lib/http/request'
 
 const DEFAULT_POLL_INTERVAL_MS = 1_500
 const DEFAULT_STALE_AFTER_MS = 120_000

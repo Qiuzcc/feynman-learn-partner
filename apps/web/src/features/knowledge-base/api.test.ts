@@ -1,7 +1,7 @@
 import { testScope } from '@/test/scope'
 import { describe, expect, it, vi } from 'vitest'
 
-import { ConversationApiError } from '@/lib/request'
+import { ConversationApiError } from '@/lib/http/request'
 import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
 import { knowledgeApi } from './api'
 

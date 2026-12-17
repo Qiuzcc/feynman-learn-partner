@@ -12,7 +12,7 @@ import {
   updateConversationModelConfig,
 } from '@/features/chat/conversations/api'
 
-import { writePosition } from '@/lib/workspace-storage'
+import { writePosition } from '@/lib/storage/workspace-storage'
 
 import type {
   ConversationControls,

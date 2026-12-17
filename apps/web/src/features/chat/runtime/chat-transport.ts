@@ -1,7 +1,8 @@
 import { AssistantChatTransport } from '@assistant-ui/ai-sdk'
 import type { UIMessage } from 'ai'
 
-import { workspaceFetch, type Scope } from '@/lib/workspace'
+import type { Scope } from '@/lib/workspace'
+import { workspaceFetch } from '@/lib/http/workspace-fetch'
 
 type ChatTransportOptions = {
   scope: Scope

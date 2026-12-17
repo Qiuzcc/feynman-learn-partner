@@ -15,7 +15,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
-import { ConversationApiError } from '@/lib/request'
+import { ConversationApiError } from '@/lib/http/request'
 import { DocumentPage } from './document-page'
 
 const apiMocks = vi.hoisted(() => ({

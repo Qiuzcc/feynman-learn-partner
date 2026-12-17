@@ -1,4 +1,4 @@
-import type { Scope } from './workspace'
+import type { Scope } from '../workspace'
 
 type Kind = 'thread' | 'settings'
 const fallback = new Map<string, string>()

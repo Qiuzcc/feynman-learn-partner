@@ -5,7 +5,7 @@ import type { ConversationModelConfigInput } from '@feynman-learn-partner/contra
 
 import { createConversation } from '@/features/chat/conversations/api'
 
-import { writePosition } from '@/lib/workspace-storage'
+import { writePosition } from '@/lib/storage/workspace-storage'
 
 import { DRAFT_THREAD_ID } from './conversations-context'
 import type {

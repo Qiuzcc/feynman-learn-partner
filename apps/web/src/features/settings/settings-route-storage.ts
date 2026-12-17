@@ -1,5 +1,5 @@
 import type { Scope } from '@/lib/workspace'
-import { readPosition, writePosition } from '@/lib/workspace-storage'
+import { readPosition, writePosition } from '@/lib/storage/workspace-storage'
 
 const VALID_SETTINGS_ROUTES = [
   '/settings/account',

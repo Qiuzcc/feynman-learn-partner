@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 
 import { request } from './request'
-import { isIdentityChanged, workspaceFetch } from './workspace'
+import { isIdentityChanged, workspaceFetch } from './workspace-fetch'
 
 function fixture(response = new Response(null, { status: 204 })) {
   const controller = new AbortController()

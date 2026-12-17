@@ -13,7 +13,7 @@ import {
   scopeKey,
   selectThread,
   writePosition,
-} from '@/lib/workspace-storage'
+} from '@/lib/storage/workspace-storage'
 import { testScope } from '@/test/scope'
 
 it('chooses the explicit target, then last, then first', () => {
