@@ -489,13 +489,13 @@ export function selectAnchoredRuns(
   runs: KnowledgeDocRun[],
   messageId: string | null,
   clientAnchorMessageId: string | null = null,
+  clientAnchorRunId: string | null = null,
 ): KnowledgeDocRun[] {
-  const latestRunId = runs[0]?.runId
   return runs
     .filter(run => run.hasAnchor === true)
     .filter(run =>
       run.anchorMessageId === messageId ||
-      (run.runId === latestRunId &&
+      (run.runId === clientAnchorRunId &&
         clientAnchorMessageId !== null &&
         clientAnchorMessageId === messageId),
     )
@@ -515,6 +515,7 @@ export function KnowledgeDocExchangeSlot({
     knowledgeDoc.runs,
     messageId,
     knowledgeDoc.clientAnchorMessageId,
+    knowledgeDoc.clientAnchorRunId,
   )
   if (anchored.length === 0) return null
 
@@ -534,7 +535,7 @@ export function KnowledgeDocExchangeSlot({
               editorDraft={knowledgeDoc.editorDraft}
               onOpenPanel={knowledgeDoc.openPanel}
               onConfirm={knowledgeDoc.confirm}
-              onRetry={knowledgeDoc.start}
+              onRetry={async () => { await knowledgeDoc.start() }}
             />
           </div>
         )

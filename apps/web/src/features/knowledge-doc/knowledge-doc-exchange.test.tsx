@@ -253,10 +253,20 @@ function makeContext(runs: KnowledgeDocRun[]) {
     startOrOpen: vi.fn().mockResolvedValue(undefined),
     openPanel: vi.fn(),
     clientAnchorMessageId: null,
+    clientAnchorRunId: null,
   }
 }
 
 describe('selectAnchoredRuns', () => {
+  it('binds the client fallback to the run created by this command', () => {
+    const older = makeRun({ runId: 'r1', anchorMessageId: 'old-server-id' })
+    const created = makeRun({ runId: 'r2', anchorMessageId: 'new-server-id' })
+
+    expect(selectAnchoredRuns([created, older], 'command-message', 'command-message', 'r2').map(run => run.runId)).toEqual(['r2'])
+    expect(selectAnchoredRuns([created, older], 'command-message', 'command-message', 'r1').map(run => run.runId)).toEqual(['r1'])
+    expect(selectAnchoredRuns([older, created], 'command-message', 'command-message', 'r2').map(run => run.runId)).toEqual(['r2'])
+  })
+
   it('selects runs by anchor in chronological order', async () => {
     const runs = [
       makeRun({ runId: 'r2', anchorMessageId: 'm1' }),
@@ -277,6 +287,7 @@ describe('KnowledgeDocExchangeSlot', () => {
     const context = {
       ...makeContext(runs),
       clientAnchorMessageId: 'client-message-id',
+      clientAnchorRunId: 'run-1',
     }
 
     const { rerender } = render(

@@ -182,9 +182,9 @@ describe('useKnowledgeDocRun', () => {
   it('resume keeps polling when the first read still returns the suspended snapshot', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
     apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
-    apiMocks.getKnowledgeDocRun.mockResolvedValue(
-      makeRun({ status: 'suspended', stage: 'document', document: '# 文档' }),
-    )
+    apiMocks.getKnowledgeDocRun
+      .mockResolvedValueOnce(makeRun())
+      .mockResolvedValueOnce(makeRun({ status: 'suspended', stage: 'document', document: '# 文档' }))
 
     const { result } = renderUseRun()
     await flush()
@@ -197,6 +197,10 @@ describe('useKnowledgeDocRun', () => {
     )
     expect(result.current.run?.status).toBe('running')
     expect(apiMocks.getKnowledgeDocRun).not.toHaveBeenCalled()
+
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(result.current.run?.status).toBe('running')
+    expect(result.current.run?.stage).toBe('outline')
 
     await act(() => vi.advanceTimersByTimeAsync(1500))
     expect(result.current.run?.status).toBe('suspended')

@@ -23,7 +23,7 @@ export type UseKnowledgeDocRunResult = {
   loading: boolean
   error: string | null
   stale: boolean
-  start: () => Promise<void>
+  start: () => Promise<string | null>
   reload: () => Promise<KnowledgeDocRun[] | null>
   resume: (payload: KnowledgeDocResumePayload) => Promise<void>
   saveDraft: (content: string) => Promise<void>
@@ -50,6 +50,7 @@ export function useKnowledgeDocRun({
   if (state.key !== key) setState(initial)
 
   const currentKey = useRef<string | null>(key)
+  const acceptedResume = useRef<{ runId: string; stage: string } | null>(null)
   const isCurrent = useCallback(() => !scope.signal.aborted && currentKey.current === key, [key, scope])
   const apply = useCallback((update: (current: RunState) => RunState) => {
     if (!isCurrent()) return
@@ -77,7 +78,7 @@ export function useKnowledgeDocRun({
   useEffect(() => {
     currentKey.current = key
     void reload()
-    return () => { currentKey.current = null }
+    return () => { currentKey.current = null; acceptedResume.current = null }
   }, [key, reload])
 
   const runId = state.runs[0]?.runId
@@ -95,7 +96,13 @@ export function useKnowledgeDocRun({
         if (!active) return
         apply(current => current.runs[0]?.runId !== runId ? current : {
           ...current,
-          runs: [next, ...current.runs.slice(1)],
+          runs: [next, ...current.runs.slice(1)].map(run =>
+            run.runId === runId && acceptedResume.current?.runId === runId &&
+            acceptedResume.current.stage === current.runs[0]?.stage &&
+            next.status === 'suspended' && run.stage === current.runs[0]?.stage
+              ? { ...run, status: 'running' as const }
+              : run,
+          ),
           stale: next.status === 'running' && Date.now() - since > staleAfterMs,
           error: null,
         })
@@ -131,12 +138,14 @@ export function useKnowledgeDocRun({
   }, [api, apply, isCurrent])
 
   const start = useCallback(async () => {
-    if (!threadId || !isCurrent()) return
+    if (!threadId || !isCurrent()) return null
     try {
       const created = await api.startKnowledgeDocRun(threadId)
       await refreshRun(created.runId)
+      return created.runId
     } catch (cause) {
       fail(cause)
+      return null
     }
   }, [api, threadId, isCurrent, refreshRun, fail])
 
@@ -144,6 +153,7 @@ export function useKnowledgeDocRun({
     if (!runId || !isCurrent()) return
     try {
       await api.resumeKnowledgeDocRun(runId, payload)
+      acceptedResume.current = { runId, stage: state.runs[0]?.stage ?? '' }
       apply(current => ({
         ...current,
         runs: current.runs.map(run =>
@@ -155,7 +165,7 @@ export function useKnowledgeDocRun({
     } catch (cause) {
       fail(cause)
     }
-  }, [api, runId, isCurrent, apply, fail])
+  }, [api, runId, state.runs, isCurrent, apply, fail])
 
   const saveDraft = useCallback(async (content: string) => {
     if (!runId || !isCurrent()) return

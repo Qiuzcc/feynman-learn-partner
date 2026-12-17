@@ -23,13 +23,14 @@ export type KnowledgeDocContextValue = {
   stale: boolean
   editorDraft: { key: string; content: string } | null
   setEditorContent: (content: string) => void
-  start: () => Promise<void>
+  start: () => Promise<string | null>
   reload: () => Promise<void>
   confirm: () => Promise<void>
   saveDraft: (content: string) => Promise<void>
   startOrOpen: (clientAnchorMessageId?: string) => Promise<void>
   openPanel: () => void
   clientAnchorMessageId: string | null
+  clientAnchorRunId: string | null
 }
 
 export const KnowledgeDocContext =
@@ -64,7 +65,7 @@ export function KnowledgeDocProvider({
     key: string
     content: string
   } | null>(null)
-  const [clientAnchorMessageId, setClientAnchorMessageId] = useState<string | null>(null)
+  const [clientAnchor, setClientAnchor] = useState<{ messageId: string; runId: string } | null>(null)
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const { scope } = useConversations()
@@ -86,7 +87,7 @@ export function KnowledgeDocProvider({
   }, [scope, key, clearDraftTimer])
 
   useEffect(() => {
-    setClientAnchorMessageId(null)
+    setClientAnchor(null)
   }, [threadId])
 
   const setEditorContent = useCallback(
@@ -128,7 +129,7 @@ export function KnowledgeDocProvider({
 
   const startOrOpen = useCallback(async (clientAnchorMessageId?: string) => {
     if (!threadId) return
-    setClientAnchorMessageId(clientAnchorMessageId ?? null)
+    setClientAnchor(null)
     const latestRuns = await reloadRuns()
     if (scope.signal.aborted) return
     if (latestRuns === null) {
@@ -140,7 +141,10 @@ export function KnowledgeDocProvider({
     const active =
       latest !== undefined &&
       (latest.status === 'running' || latest.status === 'suspended')
-    if (!active) await start()
+    if (!active) {
+      const runId = await start()
+      if (runId && clientAnchorMessageId) setClientAnchor({ messageId: clientAnchorMessageId, runId })
+    }
     if (!scope.signal.aborted) onOpenPanel()
   }, [reloadRuns, start, onOpenPanel, threadId, scope])
 
@@ -160,7 +164,8 @@ export function KnowledgeDocProvider({
       saveDraft,
       startOrOpen,
       openPanel,
-      clientAnchorMessageId,
+      clientAnchorMessageId: clientAnchor?.messageId ?? null,
+      clientAnchorRunId: clientAnchor?.runId ?? null,
     }),
     [
       threadId,
@@ -177,7 +182,7 @@ export function KnowledgeDocProvider({
       saveDraft,
       startOrOpen,
       openPanel,
-      clientAnchorMessageId,
+      clientAnchor,
     ],
   )
 
