@@ -4,7 +4,7 @@ import { ExecutionError } from '../../services/execution/execution'
 import { MemoryError } from '../../services/conversation/memory'
 import { RuntimeError } from '../../runtime/runtime'
 import { SettingsError } from '../../services/settings/settings'
-import type { Owner } from '../../identity-validation/identity'
+import type { Owner } from '../../auth/identity'
 import { KnowledgeWorkflowError, workflowFor, type BackendWorkflow } from '../../services/document/workflow'
 
 type Env = { Variables: { owner: Owner } }

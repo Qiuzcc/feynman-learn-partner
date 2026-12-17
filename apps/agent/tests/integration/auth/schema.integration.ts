@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import test from 'node:test'
-import { prepareIdentityDatabase, run } from '../../tests/helpers/postgres'
+import { prepareIdentityDatabase, run } from '../../helpers/postgres'
 
 test('重复迁移保留认证关系，观测库不包含认证表', async t => {
   const pools = await prepareIdentityDatabase()

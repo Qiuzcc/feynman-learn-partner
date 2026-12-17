@@ -1,4 +1,4 @@
-import type { Owner } from '../../identity-validation/identity'
+import type { Owner } from '../../auth/identity'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import type { CreateModelsInput, SaveConversationDefaultsInput, UpdateModelInput } from '@feynman-learn-partner/contracts'

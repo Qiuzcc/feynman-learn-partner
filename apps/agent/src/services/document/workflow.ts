@@ -11,7 +11,7 @@ import { documentsFor, type RunRecord } from './documents'
 import { releaseOwnership, renewOwnership, withExecutionFence, withRunFence, type Execution, type executionFor } from '../execution/execution'
 import { memoryFor } from '../conversation/memory'
 import type { BackendRuntime } from '../../runtime/runtime'
-import type { Owner } from '../../identity-validation/identity'
+import type { Owner } from '../../auth/identity'
 import type { BackendPools } from '../../db/pools'
 
 const contentSchema = z.string().refine(value => Array.from(value).length >= 1 && Array.from(value).length <= 200000, 'Invalid content length')

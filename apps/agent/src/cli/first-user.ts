@@ -1,5 +1,5 @@
 import { createDatabasePools } from '../db/pools'
-import { promptFirstUser } from '../identity-validation/first-user'
+import { promptFirstUser } from '../auth/first-user'
 import { readBackendConfig } from '../config/env'
 
 async function main() {

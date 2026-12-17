@@ -44,8 +44,24 @@ pnpm dev:desktop
 
 按 Ctrl+C 停止开发进程。用 `pnpm db:down` 停止数据库并保留卷。生产式本地构建可运行 `pnpm --filter agent build` 和 `pnpm exec dotenv -e .env -- pnpm --filter agent start`。产物依赖已安装的 npm 包。直接运行 `start:backend` 或 `start` 时需由调用者注入环境变量。
 
+## Agent 代码与入口
+
+后端从 [src/main.ts](../../apps/agent/src/main.ts) 启动。HTTP 中间件与路由放在 `api/`，认证与首账户规则放在 `auth/`，业务操作按领域放在 `services/`。模型、记忆、工作流和存储适配器放在 `mastra/`，由 `runtime/` 组装。数据库连接和表定义归 `db/`，观测故障恢复、脱敏和容量管理归 `observability/`，环境解析和常量归 `config/`。
+
+[构建脚本](../../apps/agent/scripts/build-backend.mjs) 将主入口和 `src/cli/` 下的两个命令分别打包为 `backend.mjs`、`first-user.mjs` 和 `verify-restore.mjs`。首账户初始化见[自托管说明](self-hosting.md)。生产模块只依赖正式源码，单元测试就近放置，集成测试、测试辅助和冒烟脚本统一放在 `apps/agent/tests/`。开发专用 Studio 在 `apps/agent/dev/studio/`。
+
 ## 隔离验证
 
-`pnpm db:test:up` 启动 5433 测试库。数据库套件和冒烟按[验收顺序](../superpowers/plans/2026-12-17-phase-7-postgres-cutover.md#task-75全量回归与放行记录)串行运行，`pnpm test:db` 会重建测试容器，期间不要运行 Studio。
+`pnpm db:test:up` 启动 5433 测试库。以下命令从仓库根目录串行运行。第一步会重建测试容器并保留数据卷，期间不要运行 Studio。首账户测试需要空的隔离账户表。
+
+```sh
+pnpm test:db
+pnpm --filter agent test:mastra-pg
+pnpm --filter agent test:identity
+pnpm --filter agent test:backend
+pnpm --filter agent smoke:built
+```
+
+认证集成测试直接启动正式后端。需要验证 Web 与 Electron 的登录、会话和聊天流时，在 macOS 运行 `pnpm --filter agent smoke:client`。
 
 需要单独检查观测时，在两个终端依次运行 `pnpm --filter agent studio:pg` 和 `pnpm --filter agent smoke:studio:pg`。Studio 使用 4199 端口和测试库，仅用于验证，结束后按 Ctrl+C 停止。请勿输入真实凭据或私人正文。

@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import { documentsFor, DocumentError } from '../../services/document/documents'
 import type { BackendPools } from '../../db/pools'
-import type { Owner } from '../../identity-validation/identity'
+import type { Owner } from '../../auth/identity'
 
 type Env = { Variables: { owner: Owner } }
 export function mountDocuments(app: Hono, requireOwner: (headers: Headers) => Promise<Owner>, db: BackendPools['db']) {

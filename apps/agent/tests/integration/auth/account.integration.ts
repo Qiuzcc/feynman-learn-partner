@@ -34,7 +34,7 @@ test('改密最后写入失败时保留两端会话和旧密码', async t => {
   const third = await f.client()
   assert.ok((await third.post('sign-in/email', input)).ok())
 })
-import { credentials, startFixture } from './fixture'
+import { credentials, startFixture } from '../../helpers/auth'
 
 test('昵称同步，改密只撤销本人其他设备，错误密码不影响会话', async t => {
   const f = await startFixture(true)

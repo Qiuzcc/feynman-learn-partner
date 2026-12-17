@@ -1,6 +1,6 @@
 import type { Hono } from 'hono'
-import type { Auth } from '../../identity-validation/auth'
-import { resolveIdentity, type Owner } from '../../identity-validation/identity'
+import type { Auth } from '../../auth/auth'
+import { resolveIdentity, type Owner } from '../../auth/identity'
 
 export class HttpError extends Error {
   constructor(readonly status: number, readonly code: string) { super(code) }

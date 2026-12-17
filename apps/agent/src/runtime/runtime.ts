@@ -13,7 +13,7 @@ import { generateWelcomeSuggestions } from '../services/conversation/suggestions
 import type { createCredentials } from '../services/settings/credentials'
 import { settingsFor, type Ref } from '../services/settings/settings'
 import type { BackendPools } from '../db/pools'
-import type { Owner } from '../identity-validation/identity'
+import type { Owner } from '../auth/identity'
 
 export const BACKEND_RUNTIME_CONTEXT_KEY = 'backend-runtime-context'
 export type Binding = Ref & { reasoningLevel?: ReasoningLevel; contextUsageLimit: number | null }

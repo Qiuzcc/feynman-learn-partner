@@ -4,7 +4,7 @@ import { and, eq, notInArray } from 'drizzle-orm'
 import { knowledgeRuns } from '../../db/schema'
 import { withExecutionFence, type Execution, type executionFor } from '../execution/execution'
 import type { BackendPools } from '../../db/pools'
-import type { Owner } from '../../identity-validation/identity'
+import type { Owner } from '../../auth/identity'
 
 export class MemoryError extends Error {
   constructor(readonly status: number, message: string) { super(message) }

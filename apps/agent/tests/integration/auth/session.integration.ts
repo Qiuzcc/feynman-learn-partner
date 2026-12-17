@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { startFixture, credentials } from './fixture'
-import { startServer } from './server'
+import { startFixture, credentials } from '../../helpers/auth'
+import { startBackend } from '../../../src/api/server'
 
 test('重启后恢复原用户，重复邮箱不新增用户，退出与过期立即生效', async t => {
   const f = await startFixture(true)
@@ -11,6 +11,13 @@ test('重启后恢复原用户，重复邮箱不新增用户，退出与过期�
   const b = await f.client()
   const signup = await a.post('sign-up/email', input)
   assert.equal(signup.status(), 200)
+  const cookie = signup.headersArray().find(header =>
+    header.name.toLowerCase() === 'set-cookie' && header.value.split('=')[0]?.endsWith('session_token'),
+  )
+  assert.ok(cookie)
+  const attributes = cookie.value.toLowerCase().split(';').slice(1).map(value => value.trim())
+  for (const attribute of ['httponly', 'secure', 'samesite=none'])
+    assert.ok(attributes.includes(attribute), attribute)
   const id = (await signup.json()).user.id
   assert.ok(id)
   assert.equal(
@@ -50,5 +57,5 @@ test('重启后恢复原用户，重复邮箱不新增用户，退出与过期�
     [id],
   )
   assert.equal(await a.current(), null)
-  await assert.rejects(startServer({ ...f.options, secret: '' }), /secret/i)
+  await assert.rejects(startBackend({ ...f.options, secret: '' }), /secret/i)
 })

@@ -9,7 +9,7 @@ import { ExecutionError, withExecutionFence } from '../../services/execution/exe
 import { MemoryError, memoryFor, type MemoryDeps } from '../../services/conversation/memory'
 import { RuntimeError, type BackendRuntime, type Binding } from '../../runtime/runtime'
 import type { BackendPools } from '../../db/pools'
-import type { Owner } from '../../identity-validation/identity'
+import type { Owner } from '../../auth/identity'
 
 const DEFAULT_CONTEXT_USAGE_LIMIT = 200000
 const NEW_CONVERSATION_TITLE = '新会话'

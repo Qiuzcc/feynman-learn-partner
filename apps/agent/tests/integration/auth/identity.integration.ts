@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { credentials, startFixture } from './fixture'
+import { credentials, startFixture } from '../../helpers/auth'
 
-test('普通请求和有限事件流只使用当前会话，故障时不发事件', async t => {
+test('身份接口隔离当前会话，数据库故障时拒绝返回身份', async t => {
   const f = await startFixture(true)
   t.after(f.close)
   const a = await f.client(),
     b = await f.client()
-  const paths = ['/identity', '/identity-stream']
   const denied = async (client: typeof a) => {
-    for (const path of paths)
-      assert.equal((await client.http.get(path)).status(), 401)
+    assert.equal((await client.http.get('/identity')).status(), 401)
   }
   await denied(a)
   const first = credentials()
@@ -23,9 +21,6 @@ test('普通请求和有限事件流只使用当前会话，故障时不发事�
       userId: id,
       resourceId: id,
     })
-    const stream = await client.http.get('/identity-stream')
-    assert.match(stream.headers()['content-type'] ?? '', /^text\/event-stream/)
-    assert.equal(await stream.text(), `data: ${id}\n\ndata: done\n\n`)
   }
   await Promise.all([check(a, ia), check(b, ib)])
   assert.equal((await a.http.get('/api/agents')).status(), 404)
@@ -46,11 +41,9 @@ test('普通请求和有限事件流只使用当前会话，故障时不发事�
     throw new Error('测试连接不可用')
   })
   try {
-    for (const path of paths) {
-      const response = await b.http.get(path)
-      assert.equal(response.status(), 503)
-      assert.equal(await response.text(), '')
-    }
+    const response = await b.http.get('/identity')
+    assert.equal(response.status(), 503)
+    assert.equal(await response.text(), '')
   } finally {
     failure.mock.restore()
   }

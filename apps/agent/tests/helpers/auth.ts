@@ -2,8 +2,8 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { request, type APIRequestContext } from 'playwright'
-import { prepareIdentityDatabase } from '../../tests/helpers/postgres'
-import { startServer } from './server'
+import { prepareIdentityDatabase } from './postgres'
+import { startBackend } from '../../src/api/server'
 
 export function credentials() {
   return {
@@ -20,18 +20,20 @@ export async function startFixture(
   const listener = createServer().listen(0, '127.0.0.1')
   await once(listener, 'listening')
   const address = listener.address()
-  listener.close()
+  await new Promise<void>(resolve => listener.close(() => resolve()))
   if (!address || typeof address === 'string') throw new Error('缺少测试端口')
   const url = `http://127.0.0.1:${address.port}`
   const pools = await prepareIdentityDatabase()
   const options = {
     baseURL: url,
     secret: randomBytes(32).toString('hex'),
-    db: pools.db,
+    pools,
+    encryptionKey: randomBytes(32).toString('base64'),
+    observabilityEnabled: false,
     registrationOpen,
     origins: [url, ...origins],
   }
-  let server = await startServer(options).catch(async e => {
+  let server = await startBackend(options).catch(async e => {
     await pools.close()
     throw e
   })
@@ -53,15 +55,18 @@ export async function startFixture(
       }
       const http = {
         get: (path: string) => context.get(path).catch(failed),
-        post: (path: string, options: { data: Record<string, unknown> }) =>
-          context.post(path, options).catch(failed),
       }
       return {
         http,
-        post(path: string, data: Record<string, unknown>) {
+        async post(path: string, data: Record<string, unknown>) {
           if (path === 'sign-up/email' && typeof data.email === 'string')
             emails.add(data.email)
-          return http.post('/auth/' + path, { data })
+          const headers: Record<string, string> = {}
+          if (['update-user', 'change-password', 'sign-out'].includes(path)) {
+            const session = await (await http.get('/auth/get-session')).json()
+            headers['X-Expected-User-Id'] = session.user.id
+          }
+          return context.post('/auth/' + path, { data, headers }).catch(failed)
         },
         async current() {
           return (await http.get('/auth/get-session')).json()
@@ -70,7 +75,7 @@ export async function startFixture(
     },
     async restart() {
       await server.close()
-      server = await startServer(options)
+      server = await startBackend(options)
     },
     async close() {
       try {

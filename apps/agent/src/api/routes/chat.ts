@@ -8,7 +8,7 @@ import { createUIMessageStreamResponse, type UIMessage, type UIMessageChunk } fr
 import { DEFAULT_CONTEXT_USAGE_LIMIT, getConversationTitlePreview } from '@feynman-learn-partner/contracts'
 import { ContextService, ContextUnavailableError } from '../../services/context/context-service'
 import { LatestUserEditError, replaceLatestUserMessage } from '../../services/conversation/latest-user-edit'
-import type { Owner } from '../../identity-validation/identity'
+import type { Owner } from '../../auth/identity'
 import { ExecutionError, withExecutionFence, type executionFor } from '../../services/execution/execution'
 import { MemoryError, memoryFor } from '../../services/conversation/memory'
 import { RuntimeError, type BackendRuntime } from '../../runtime/runtime'
