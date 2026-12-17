@@ -1,15 +1,8 @@
 ## 子代理派发需要多代理支持
 
-将以下内容添加到 Codex 配置（`~/.codex/config.toml`）：
+模型预设决定可用的多代理工具版本。当前预设使用 V2，较旧的预设使用 V1。若说明与当前会话的工具列表有出入，以实际工具列表为准。
 
-```toml
-[features]
-multi_agent = true
-```
-
-这会启用 `dispatching-parallel-agents` 和 `subagent-driven-development` 等技能所使用的多代理工具。你实际获得的工具取决于模型预设所选择的多代理版本（当前预设运行 V2；较旧的预设运行 V1）。当实际工具列表与任何表格（包括本表）不一致时，以实际工具列表为准。
-
-- **派生子代理：** 使用 `spawn_agent {fork_turns: "none"}` 为子代理提供干净上下文；默认值 `"all"` 会把你的完整对话记录复制到子代理中。在 Codex 0.145+ 中，`~/.codex/agents/` 下的角色文件可通过 `agent_type` 附加到隔离分支。接受完整历史记录的分支支持覆盖 `model` 和 `reasoning_effort`（只有 `agent_type` 在这种分支中会被拒绝）——隔离分支是 SDD 的默认选择，目的是保持上下文整洁，而不是因为覆盖参数需要隔离分支。
+- **派生子代理**。使用 `spawn_agent {fork_turns: "none"}` 创建独立上下文。默认的 `fork_turns: "all"` 会复制完整对话，且不接受对 `model`、`reasoning_effort` 或 `agent_type` 的覆盖。需要指定这些参数时使用 `fork_turns: "none"`。Codex 0.145 及以上版本支持通过 `agent_type` 为独立上下文选择 `~/.codex/agents/` 下的角色文件。
 - **修复轮次：** 使用 `followup_task` 恢复实现者，它会传递你的消息、触发一个回合，并在运行框架驱逐子代理后透明地重新加载它。不要因为认为已派发的代理无法再次接收消息就派发新的实现者；在 V2 中始终可以再次发送消息。
 - **生命周期：** V2 没有 `close_agent`。已完成的子代理会在需要槽位时被自动驱逐；不关闭它们没有代价。只有 V1 会话具有 `close_agent`——在 V1 中，审查返回后关闭审查者，并在每个实现者完成审查通过后关闭它。
 - **模型名称：** 不要在未核对当前派发允许列表的情况下，把技能、表格或旧会话中的模型名称复制到 `spawn_agent` 中。V2 只接受支持 V2 的预设，其余预设会直接报错。
@@ -47,7 +40,11 @@ BRANCH=$(git branch --show-current)
 - `GIT_DIR != GIT_COMMON` → 已经处于关联 worktree 中（跳过创建）
 - `BRANCH` 为空 → 处于 detached HEAD（无法从沙箱创建分支、推送或发起 PR）
 
-关于每个技能如何使用这些信号，请参阅 `using-git-worktrees` 第 0 步和 `finishing-a-development-branch` 第 1 步。
+具体判断见 `using-git-worktrees` 第 0 步和 `finishing-a-development-branch` 第 2 步。
+
+在 Codex App 中，手动执行 `git worktree add` 后，任务的差异视图、分支和 PR 控件仍指向原检出目录。先在工具目录中查找可能延迟加载的原生任务和工作树工具，再判断是否适用第 1a 步。如果回退到 Git 命令，在首次写入前告知用户。
+
+Codex CLI 的 `create_worktree` 也不会自动切换任务。后续操作应在它返回的 `workspaceRoot` 中执行。若基线不是远端默认分支，创建时传入 `ref`。
 
 ## Codex App 收尾
 

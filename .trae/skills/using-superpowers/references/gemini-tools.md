@@ -17,7 +17,7 @@
 | 调用技能 | `activate_skill` |
 | 派发子代理（`Subagent (general-purpose):` 模板） | `invoke_agent`，设置 `agent_name: "generalist"`（也可通过 `@generalist` 聊天语法调用，参见[子代理支持](#子代理支持)） |
 | 多次并行派发 | 在同一回应中多次调用 `invoke_agent` |
-| 任务跟踪（“创建待办”“标记完成”） | `write_todos`（状态：pending、in_progress、completed、cancelled、blocked） |
+| 任务跟踪（“创建待办”“标记完成”） | 若当前会话提供 `write_todos`，使用它跟踪 pending、in_progress、completed、cancelled、blocked 等状态 |
 
 ## 指令文件
 
@@ -53,7 +53,6 @@ Gemini CLI 支持并行派发子代理。在同一回应中多次调用 `invoke_
 
 | 工具 | 用途 |
 |------|---------|
-| `save_memory`（旧版） | 当 `experimental.memoryV2 = false` 时跨会话保存事实 |
 | `get_internal_docs` | 查找 Gemini CLI 自带的文档 |
 | `ask_user` | 向用户提出结构化问题（文本、单选、多选） |
 | `enter_plan_mode` / `exit_plan_mode` | 进入和退出只读计划模式 |

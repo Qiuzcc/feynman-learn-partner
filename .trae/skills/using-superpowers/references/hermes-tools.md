@@ -14,9 +14,9 @@
 | 按名称查找文件 | 使用 `terminal` 运行 `find` |
 | 获取 URL 内容或读取网页 | `web_extract(urls=[...])` |
 | 搜索网页 | `web_search(query=...)` |
-| 派发子代理 | `delegate_task(goal=..., context=..., toolsets=[...], role="leaf")` |
+| 派发子代理 | `delegate_task(goal=..., context=..., role="leaf")` |
 | 任务跟踪 | `todo` 工具 |
-| 调用技能 | `skill_view("skill-name")` |
+| 调用技能 | `skill_view("superpowers:skill-name")` |
 
 ## 指令文件
 
@@ -27,8 +27,8 @@
 Hermes Agent 提供 `skills` 工具集，包含 `skill_view` 和 `skills_list` 工具。要调用 superpowers 技能，请使用：
 
 ```
-skill_view("brainstorming")
-skill_view("test-driven-development")
+skill_view("superpowers:brainstorming")
+skill_view("superpowers:test-driven-development")
 ```
 
 如果 `skill_view` 找不到 superpowers 技能（在插件完全注册之前，它可能不会出现在目录中），请回退为直接读取 SKILL.md：
@@ -44,7 +44,7 @@ read_file(path="~/.hermes/plugins/superpowers/skills/<skill-name>/SKILL.md")
 使用 `delegate_task` 为并行或顺序工作流派发隔离子代理：
 
 ```
-delegate_task(goal="...", context="...", toolsets=[...], role="leaf")
+delegate_task(goal="...", context="...", role="leaf")
 ```
 
 如果 `delegate_task` 不可用，请在当前会话中内联完成工作，而不是编造工具调用。

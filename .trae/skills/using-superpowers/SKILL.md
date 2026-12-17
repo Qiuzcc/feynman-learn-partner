@@ -55,6 +55,7 @@ description: 在任何对话开始时使用，用于建立查找和调用技能�
 
 - Claude Code：`references/claude-code-tools.md`
 - Codex：`references/codex-tools.md`
+- Gemini CLI：`references/gemini-tools.md`
 - Pi：`references/pi-tools.md`
 - Antigravity：`references/antigravity-tools.md`
 - Hermes Agent：`references/hermes-tools.md`
