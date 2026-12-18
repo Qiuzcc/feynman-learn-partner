@@ -20,16 +20,16 @@
 
 ### Task 2：共享架构规范
 
-- [ ] 在 `.agents/skills/using-superpowers/references/architecture.md` 集中定义七个主题和权限分级，供后续技能引用。
-- [ ] 用局部修复、结构调整、未授权及已授权的跨模块依赖场景复核决策。检查 Markdown 格式，提交规范与计划。
+- [x] 在 `.agents/skills/using-superpowers/references/architecture.md` 集中定义七个主题和权限分级，供后续技能引用。
+- [x] 用局部修复、结构调整、未授权及已授权的跨模块依赖场景复核决策。检查 Markdown 格式，提交规范与计划。
 
 ### Task 3：开发阶段与任务简报
 
-- [ ] 先为 `.agents/skills/subagent-driven-development/scripts/task-brief` 增加端到端用例，确认遗漏全局约束的现象。保留原有参数、状态码、任务隔离和无约束计划行为。
-- [ ] 连接入口、设计、计划、内联与委派执行、调试、TDD、验证和审查技能，校正冲突裁决和审查模板。
-- [ ] 运行 `bash .agents/skills/subagent-driven-development/tests/task-brief.sh`，检查简报与共享引用，提交技能变更。
+- [x] 先为 `.agents/skills/subagent-driven-development/scripts/task-brief` 增加端到端用例，确认遗漏全局约束的现象。保留原有参数、状态码、任务隔离和无约束计划行为。
+- [x] 连接入口、设计、计划、内联与委派执行、调试、TDD、验证和审查技能，校正冲突裁决和审查模板。
+- [x] 运行 `bash .agents/skills/subagent-driven-development/tests/task-brief.sh`，检查简报与共享引用，提交技能变更。
 
 ### Task 4：Web 架构说明
 
-- [ ] 核对源码、实际依赖边和现有检查，编写 `apps/web/ARCHITECTURE.md`，精简 `apps/web/AGENTS.md`。
-- [ ] 检查文档路径与数据流，运行 `pnpm --filter web check:deps`，提交 Web 文档。
+- [x] 核对源码、实际依赖边和现有检查，编写 `apps/web/ARCHITECTURE.md`，精简 `apps/web/AGENTS.md`。
+- [x] 检查文档路径与数据流，运行 `pnpm --filter web check:deps`，提交 Web 文档。
