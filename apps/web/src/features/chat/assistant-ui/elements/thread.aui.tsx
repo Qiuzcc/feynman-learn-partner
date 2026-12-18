@@ -1,4 +1,3 @@
-import { ChatContent } from '@/components/chat/chat-layout'
 import { chatStyles } from '@/components/chat/chat-styles'
 import { ThreadFollowupSuggestions } from '@/features/chat/assistant-ui/elements/follow-up-suggestions.aui'
 import { MessageMinimap } from '@/features/chat/assistant-ui/elements/message-minimap.aui'
@@ -149,7 +148,10 @@ const ThreadRoot: FC<{
         data-scrolling={isScrolling ? 'true' : 'false'}
         className={chatStyles.viewport}
       >
-        <ChatContent centered={isEmpty}>
+        <div
+          data-slot="aui_thread-content"
+          className={cn(chatStyles.content, isEmpty && 'justify-center')}
+        >
           <AuiIf condition={isNewChatView}>
             <Welcome />
           </AuiIf>
@@ -175,7 +177,7 @@ const ThreadRoot: FC<{
           <ThreadPrimitive.ViewportFooter
             data-slot="aui_thread-viewport-footer"
             className={cn(
-              'aui-thread-viewport-footer bg-background flex shrink-0 flex-col gap-4 overflow-visible pb-4 md:pb-6',
+              chatStyles.footer,
               !isEmpty &&
                 'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
             )}
@@ -192,7 +194,7 @@ const ThreadRoot: FC<{
               <ThreadSuggestions canSend={canSend} />
             </AuiIf>
           </ThreadPrimitive.ViewportFooter>
-        </ChatContent>
+        </div>
       </Viewport>
       <MessageMinimap viewport={viewport} navigationRef={navigationRef} />
     </ThreadPrimitive.Root>

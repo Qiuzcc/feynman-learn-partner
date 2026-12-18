@@ -1,6 +1,5 @@
 import { ArrowUp, ChevronDown, Globe, Plus } from 'lucide-react'
 import { useRef } from 'react'
-import { ChatContent, ChatFooter } from '@/components/chat/chat-layout'
 import { chatStyles } from '@/components/chat/chat-styles'
 import { DraftToolbar } from '@/components/chat/draft-toolbar'
 import {
@@ -35,7 +34,10 @@ export function GuestHome() {
         {...{ sidebarCollapsed, onToggleSidebar, reserveTrafficLights }}
       />
       <div data-slot="aui_thread-viewport" className={chatStyles.viewport}>
-        <ChatContent centered>
+        <div
+          data-slot="aui_thread-content"
+          className={cn(chatStyles.content, 'justify-center')}
+        >
           <WelcomeHero />
           {state.kind === 'guest' && state.expired && (
             <p
@@ -45,93 +47,96 @@ export function GuestHome() {
               登录已失效，请重新登录
             </p>
           )}
-        </ChatContent>
-      </div>
-      <ChatFooter>
-        <form
-          data-slot="aui_composer-shell"
-          className={chatStyles.shell}
-          onSubmit={event => {
-            event.preventDefault()
-            openAuth('draft')
-          }}
-        >
-          <textarea
-            ref={input}
-            aria-label="消息输入框"
-            rows={1}
-            placeholder="问点什么…"
-            enterKeyHint="send"
-            className={cn(chatStyles.input, 'field-sizing-content')}
-            value={draft}
-            onChange={event => setDraft(event.target.value)}
-            onKeyDown={event => {
-              if (
-                event.key === 'Enter' &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing
-              ) {
+          <div
+            data-slot="aui_thread-viewport-footer"
+            className={chatStyles.footer}
+          >
+            <form
+              data-slot="aui_composer-shell"
+              className={chatStyles.shell}
+              onSubmit={event => {
                 event.preventDefault()
                 openAuth('draft')
-              }
-            }}
-          />
-          <div className={chatStyles.actions}>
-            <div className={chatStyles.start}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="添加附件"
-                className={chatStyles.attachment}
-                onClick={login}
-              >
-                <Plus className="size-4" />
-              </Button>
-              <button
-                type="button"
-                className={chatStyles.model}
-                onClick={login}
-              >
-                <span className="truncate">选择模型</span>
-                <ChevronDown className="size-3 opacity-70" aria-hidden />
-              </button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground hover:text-foreground size-7 rounded-full"
-                aria-label="联网搜索"
-                onClick={login}
-              >
-                <Globe className="size-4" />
-              </Button>
-            </div>
-            <Button
-              type="submit"
-              aria-label="发送"
-              size="icon"
-              className={chatStyles.send}
-            >
-              <ArrowUp className="size-4" />
-            </Button>
-          </div>
-        </form>
-        <WelcomeSuggestions hidden={draft.length > 0}>
-          {guestSuggestions.map(prompt => (
-            <SuggestionButton
-              key={prompt}
-              value={prompt}
-              onClick={() => {
-                setDraft(prompt)
-                input.current?.focus()
               }}
             >
-              {prompt}
-            </SuggestionButton>
-          ))}
-        </WelcomeSuggestions>
-      </ChatFooter>
+              <textarea
+                ref={input}
+                aria-label="消息输入框"
+                rows={1}
+                placeholder="问点什么…"
+                enterKeyHint="send"
+                className={cn(chatStyles.input, 'field-sizing-content')}
+                value={draft}
+                onChange={event => setDraft(event.target.value)}
+                onKeyDown={event => {
+                  if (
+                    event.key === 'Enter' &&
+                    !event.shiftKey &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    event.preventDefault()
+                    openAuth('draft')
+                  }
+                }}
+              />
+              <div className={chatStyles.actions}>
+                <div className={chatStyles.start}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="添加附件"
+                    className={chatStyles.attachment}
+                    onClick={login}
+                  >
+                    <Plus className="size-4" />
+                  </Button>
+                  <button
+                    type="button"
+                    className={chatStyles.model}
+                    onClick={login}
+                  >
+                    <span className="truncate">选择模型</span>
+                    <ChevronDown className="size-3 opacity-70" aria-hidden />
+                  </button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:text-foreground size-7 rounded-full"
+                    aria-label="联网搜索"
+                    onClick={login}
+                  >
+                    <Globe className="size-4" />
+                  </Button>
+                </div>
+                <Button
+                  type="submit"
+                  aria-label="发送"
+                  size="icon"
+                  className={chatStyles.send}
+                >
+                  <ArrowUp className="size-4" />
+                </Button>
+              </div>
+            </form>
+            <WelcomeSuggestions hidden={draft.length > 0}>
+              {guestSuggestions.map(prompt => (
+                <SuggestionButton
+                  key={prompt}
+                  value={prompt}
+                  onClick={() => {
+                    setDraft(prompt)
+                    input.current?.focus()
+                  }}
+                >
+                  {prompt}
+                </SuggestionButton>
+              ))}
+            </WelcomeSuggestions>
+          </div>
+        </div>
+      </div>
     </main>
   )
 }

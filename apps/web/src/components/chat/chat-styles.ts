@@ -2,6 +2,9 @@ export const chatStyles = {
   root: 'aui-root aui-thread-root bg-background @container relative flex h-full flex-col',
   viewport:
     'relative flex flex-1 flex-col overflow-x-auto overflow-y-auto scroll-smooth',
+  content: 'mx-auto flex w-full flex-1 flex-col px-4 pt-4',
+  footer:
+    'aui-thread-viewport-footer bg-background flex shrink-0 flex-col gap-4 overflow-visible pb-4 md:pb-6',
   shell:
     'border-foreground/10 hover:border-foreground/20 hover:shadow-sm focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color,box-shadow] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]',
   input:

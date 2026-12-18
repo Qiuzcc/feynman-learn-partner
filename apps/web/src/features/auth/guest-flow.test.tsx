@@ -9,7 +9,9 @@ const { send, setText, privateRequests } = vi.hoisted(() => ({
   privateRequests: [] as string[],
 }))
 vi.mock('@/features/chat/conversations/api', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/chat/conversations/api')>()),
+  ...(await importOriginal<
+    typeof import('@/features/chat/conversations/api')
+  >()),
   listConversations: async () => {
     privateRequests.push('list')
     return []
@@ -327,6 +329,11 @@ it('fills the guest draft locally and restores suggestions when cleared', async 
   await renderWithRouter({ liveSession: true })
   const input = screen.getByRole('textbox')
   const prompts = screen.getByRole('group', { name: '推荐问题' })
+  const viewport = screen
+    .getByRole('list', { name: '使用流程' })
+    .closest('[data-slot="aui_thread-viewport"]')
+  expect(viewport).toContainElement(input)
+  expect(viewport).toContainElement(prompts)
   const choices = within(prompts).getAllByRole<HTMLButtonElement>('button')
   expect(choices).toHaveLength(3)
   const prompt = choices[0]!.value
