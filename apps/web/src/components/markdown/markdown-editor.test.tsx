@@ -126,6 +126,13 @@ describe('MarkdownEditor', () => {
     expect(instance.setReadonly).not.toHaveBeenCalled()
   })
 
+  it('can disable the selection toolbar while keeping the slash menu', () => {
+    render(<MarkdownEditor defaultValue="" onChange={() => {}} hideToolbar />)
+
+    expect(latest().config.features?.Toolbar).toBe(false)
+    expect(latest().config.features?.BlockEdit).not.toBe(false)
+  })
+
   it('disables Toolbar in minimal mode', () => {
     render(<MarkdownEditor defaultValue="" onChange={() => {}} minimal />)
 

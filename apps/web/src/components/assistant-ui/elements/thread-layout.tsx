@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react'
+import { ScrollViewport } from '@/components/ui/scroll-viewport'
 
 type FrameProps = ComponentProps<'div'>
 
@@ -13,10 +14,10 @@ export function ThreadFrame(props: FrameProps) {
 
 export function ThreadViewport(props: FrameProps) {
   return (
-    <div
+    <ScrollViewport
       {...props}
       data-slot="aui_thread-viewport"
-      className="relative flex flex-1 flex-col overflow-x-auto overflow-y-auto scroll-smooth"
+      className="relative flex flex-1 flex-col overflow-x-auto scroll-smooth"
     />
   )
 }

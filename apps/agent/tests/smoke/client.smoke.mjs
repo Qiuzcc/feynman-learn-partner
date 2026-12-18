@@ -460,6 +460,7 @@ async function cancelDocumentFlow(client, user, id) {
   const box = page.getByLabel('消息输入框')
   const send = page.getByRole('button', { name: '发送消息' })
   const card = page.locator('[data-slot="knowledge-doc-exchange"]').last()
+  const discard = card.getByRole('button', { name: '放弃生成' })
   for (const edited of [false, true]) {
     await box.fill('/')
     await page.getByRole('option', { name: /^生成知识文档/ }).click()
@@ -467,9 +468,10 @@ async function cancelDocumentFlow(client, user, id) {
     if (edited) {
       const editor = page.locator('aside .ProseMirror[contenteditable="true"]')
       await editor.click()
+      assert.equal(await page.locator('aside').getByRole('button', { name: '放弃生成' }).count(), 0)
       await page.keyboard.insertText('补充大纲')
-      // 不等自动保存，立即从面板放弃也需要确认。
-      await page.locator('aside').getByRole('button', { name: '放弃生成' }).click()
+      // 不等自动保存，立即在卡片上放弃也需要确认。
+      await discard.click()
       await page.getByRole('button', { name: '继续编辑' }).click()
       await waitFor(async () => {
         const result = await api(page, base, '/knowledge-docs/runs?threadId=' + id, { expectedUser: user })
@@ -478,7 +480,6 @@ async function cancelDocumentFlow(client, user, id) {
     }
     await box.fill('待发送的草稿')
     assert.ok(await send.isDisabled())
-    const discard = card.getByRole('button', { name: '放弃生成' })
     await discard.click()
     if (edited) {
       await page.getByRole('button', { name: '继续编辑' }).click()

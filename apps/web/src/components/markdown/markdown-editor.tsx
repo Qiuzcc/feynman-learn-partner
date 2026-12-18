@@ -9,6 +9,8 @@ export type MarkdownEditorProps = {
   onChange: (markdown: string) => void
   flushOnBlur?: boolean
   readOnly?: boolean
+  hideToolbar?: boolean
+  scrollable?: boolean
   minimal?: boolean
 }
 
@@ -17,6 +19,8 @@ export function MarkdownEditor({
   onChange,
   flushOnBlur = false,
   readOnly = false,
+  hideToolbar = false,
+  scrollable = true,
   minimal = false,
 }: MarkdownEditorProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -25,8 +29,15 @@ export function MarkdownEditor({
   const readyRef = useRef(false)
   const onChangeRef = useRef(onChange)
   const initialValueRef = useRef(defaultValue)
-  // 创建 effect 仅在挂载时执行：minimal 取初始值，后续变化不重建编辑器。
-  const initialMinimalRef = useRef(minimal)
+  // 功能开关只在挂载时读取，避免重建编辑器丢失选区和编辑历史。
+  const initialFeaturesRef = useRef(
+    minimal || hideToolbar
+      ? {
+          [Crepe.Feature.Toolbar]: false,
+          ...(minimal && { [Crepe.Feature.BlockEdit]: false }),
+        }
+      : undefined,
+  )
   const initialFlushOnBlurRef = useRef(flushOnBlur)
 
   useEffect(() => {
@@ -40,14 +51,7 @@ export function MarkdownEditor({
     const crepe = new Crepe({
       root,
       defaultValue: initialValueRef.current,
-      ...(initialMinimalRef.current
-        ? {
-            features: {
-              [Crepe.Feature.Toolbar]: false,
-              [Crepe.Feature.BlockEdit]: false,
-            },
-          }
-        : {}),
+      features: initialFeaturesRef.current,
     })
     let disposed = false
     readyRef.current = false
@@ -91,5 +95,7 @@ export function MarkdownEditor({
     }
   }, [readOnly])
 
-  return <div ref={rootRef} className="h-full overflow-y-auto" />
+  return (
+    <div ref={rootRef} className={scrollable ? 'h-full overflow-y-auto' : undefined} />
+  )
 }

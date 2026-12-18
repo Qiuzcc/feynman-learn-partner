@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router'
 
 import { Button } from '@/components/ui/button'
+import { ScrollViewport } from '@/components/ui/scroll-viewport'
 import { MarkdownEditor } from '@/components/markdown/markdown-editor'
+import { cn } from '@/lib/utils'
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import {
   STEP_LABELS,
@@ -35,7 +37,6 @@ export function KnowledgeDocPanel() {
     editorDraft,
     setEditorContent,
     cancelling,
-    requestCancel,
     reload,
   } = useKnowledgeDocContext()
 
@@ -52,15 +53,13 @@ export function KnowledgeDocPanel() {
 
   return (
     <aside className="bg-background flex h-full min-w-0 flex-col">
-      <header className="flex h-[60px] shrink-0 items-center border-b px-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-title font-semibold">知识文档</h2>
-          {run ? (
-            <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-caption">
-              {badgeLabel(run)}
-            </span>
-          ) : null}
-        </div>
+      <header className="flex h-[60px] shrink-0 items-center gap-2 border-b px-4">
+        <h2 className="text-title font-semibold">知识文档</h2>
+        {run ? (
+          <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-caption">
+            {badgeLabel(run)}
+          </span>
+        ) : null}
       </header>
 
       {error ? (
@@ -75,7 +74,21 @@ export function KnowledgeDocPanel() {
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <ScrollViewport
+        key={key}
+        className={cn(
+          'min-h-0 flex-1',
+          status === 'suspended'
+            ? [
+                '[&_.milkdown>.ProseMirror]:px-[32px]! [&_.milkdown>.ProseMirror]:py-[16px]!',
+                // 只隐藏块操作按钮，保留 BlockEdit 提供的斜杠菜单。
+                '[&_.milkdown-block-handle]:hidden!',
+                // 光标占位元素可能排在第一段内容之前。
+                '[&_.ProseMirror>:nth-child(1_of_:not(.ProseMirror-widget))]:mt-0!',
+              ]
+            : 'p-4',
+        )}
+      >
         {loading ? (
           <div aria-busy="true" className="text-muted-foreground text-meta">
             加载中…
@@ -113,18 +126,14 @@ export function KnowledgeDocPanel() {
             ) : null}
           </div>
         ) : run.status === 'suspended' ? (
-          <>
-            <MarkdownEditor
-              key={key ?? run.runId}
-              defaultValue={initialContent}
-              onChange={setEditorContent}
-              flushOnBlur
-              readOnly={cancelling}
-            />
-            <p className="text-muted-foreground mt-3 text-caption">
-              编辑会自动保存为草稿；在对话区的卡片中确认后继续。
-            </p>
-          </>
+          <MarkdownEditor
+            defaultValue={initialContent}
+            onChange={setEditorContent}
+            scrollable={false}
+            flushOnBlur
+            hideToolbar
+            readOnly={cancelling}
+          />
         ) : run.status === 'success' ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <p className="text-body font-medium">文档已保存</p>
@@ -148,23 +157,7 @@ export function KnowledgeDocPanel() {
             </p>
           </div>
         )}
-      </div>
-
-      {status === 'suspended' || status === 'running' ? (
-        <footer className="text-muted-foreground flex flex-wrap items-center justify-end gap-2 border-t px-4 py-2 text-meta">
-          {status === 'suspended' && (
-            <span className="mr-auto">在对话卡片中确认或保存。</span>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={cancelling}
-            onClick={requestCancel}
-          >
-            {cancelling ? '正在放弃…' : '放弃生成'}
-          </Button>
-        </footer>
-      ) : null}
+      </ScrollViewport>
     </aside>
   )
 }

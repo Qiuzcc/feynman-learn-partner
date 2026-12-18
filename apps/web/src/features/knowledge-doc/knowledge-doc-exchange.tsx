@@ -218,8 +218,8 @@ export function KnowledgeDocExchange({
         {latest && (run.status === 'running' || run.status === 'suspended') ? (
           <Button
             type="button"
-            variant="ghost"
-            className="text-muted-foreground mr-auto"
+            variant="destructive"
+            className="mr-auto border-destructive/30"
             onClick={onCancel}
           >
             放弃生成

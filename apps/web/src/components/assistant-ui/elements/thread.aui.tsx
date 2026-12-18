@@ -34,9 +34,7 @@ import {
   PhoneIcon,
 } from 'lucide-react'
 import {
-  useCallback,
   useContext,
-  useEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -148,27 +146,8 @@ const ThreadRoot: FC<{
     ThreadComponentsContext,
   )
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
-  const [isScrolling, setIsScrolling] = useState(false)
-  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const navigationRef = useRef<MessageMinimapController | null>(null)
   const hasMessages = useAuiState(s => s.thread.messages.length > 0)
-  const handleScroll = useCallback(() => {
-    setIsScrolling(true)
-    if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current)
-    scrollTimeoutRef.current = setTimeout(() => setIsScrolling(false), 500)
-  }, [])
-
-  useEffect(
-    () => () => {
-      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current)
-    },
-    [],
-  )
-  useEffect(() => {
-    if (!viewport) return
-    viewport.addEventListener('scroll', handleScroll, { passive: true })
-    return () => viewport.removeEventListener('scroll', handleScroll)
-  }, [handleScroll, viewport])
 
   return (
     <ThreadPrimitive.Root render={<ThreadFrame />}>
@@ -178,7 +157,6 @@ const ThreadRoot: FC<{
         scrollToBottomOnInitialize={false}
         scrollToBottomOnThreadSwitch={false}
         render={<ThreadViewport />}
-        data-scrolling={isScrolling ? 'true' : 'false'}
       >
         <ThreadContent centered={isEmpty}>
           <AuiIf condition={isNewChatView}>
