@@ -51,6 +51,8 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 其他功能不得导入 chat 内部实现。需要连接两个功能时，先查应用层或现有集成层能否传递数据和操作。例如 [KnowledgeDocBridge](src/features/chat/integrations/knowledge-doc-bridge.tsx) 将当前会话映射为文档上下文，新对话草稿传入 `null`。文档模块通过回调请求打开面板，[ChatPage](src/features/chat/pages/chat-page.tsx) 管理面板的展开状态。
 
+知识文档上下文按工作区身份和会话管理生成、确认、放弃及草稿，提供 `blocksSend`。聊天层仅对匹配的会话限制发送与对应 slash 命令。通用对话组件分别接收 `canEditInput` 和 `canSend`，工作流期间仍可编辑聊天草稿。按钮、键盘、建议和编辑提交共用发送限制，工作流结束后由用户主动发送。
+
 ## 对话 UI 与欢迎页复用
 
 `components/assistant-ui/` 是独立的对话 UI 模块，边界覆盖 `elements/`、`hooks/` 和 `utils/`。生产代码仅直接依赖模块内部、第三方库、`components/ui/` 和 `lib/utils` 的 `cn`。不能从业务功能、工作区、其他产品组件或契约包获取策略、类型、常量或样式。

@@ -29,9 +29,10 @@ const shouldShowComposerResume = (s: AssistantState) =>
 
 export const Composer: FC<{
   autoFocus: boolean
+  canEditInput?: boolean
   canSend: boolean
   sendDisabledReason?: string | { placeholder: string; disableTools?: boolean }
-}> = ({ autoFocus, canSend, sendDisabledReason }) => {
+}> = ({ autoFocus, canSend, canEditInput = canSend, sendDisabledReason }) => {
   const { slashCommand } = useContext(ThreadActionsContext)
   const reason = canSend ? undefined : sendDisabledReason
   const hint = typeof reason === 'string' ? reason : reason?.placeholder
@@ -40,7 +41,10 @@ export const Composer: FC<{
     ThreadComponentsContext,
   )
   return (
-    <ComposerPrimitive.Root render={<ComposerForm />}>
+    <ComposerPrimitive.Root
+      render={<ComposerForm />}
+      onSubmit={event => { if (!canSend) event.preventDefault() }}
+    >
       <ComposerPrimitive.TriggerPopoverRoot>
         {slashCommand ? <SlashCommand {...slashCommand} /> : null}
         <ComposerPrimitive.AttachmentDropzone
@@ -54,7 +58,9 @@ export const Composer: FC<{
                   aria-description={hint}
                   title={hint}
                   autoFocus={autoFocus}
-                  disabled={!canSend}
+                  disabled={!canEditInput}
+                  enterKeyHint={canSend ? 'send' : 'enter'}
+                  submitMode={canSend ? 'enter' : 'none'}
                 />
               }
               startActions={
@@ -68,7 +74,7 @@ export const Composer: FC<{
                   {ComposerContextUsage ? (
                     <ComposerContextUsage disabled={toolsDisabled} />
                   ) : null}
-                  <ComposerControls canSend={canSend} />
+                  <ComposerControls canSend={canSend} hint={hint} />
                 </>
               }
             />
@@ -79,7 +85,7 @@ export const Composer: FC<{
   )
 }
 
-const ComposerControls: FC<{ canSend: boolean }> = ({ canSend }) => {
+const ComposerControls: FC<{ canSend: boolean; hint?: string }> = ({ canSend, hint }) => {
   // The stop control only cancels the send while no run it could stop is going.
   const isSending = useAuiState(
     s =>
@@ -133,10 +139,13 @@ const ComposerControls: FC<{ canSend: boolean }> = ({ canSend }) => {
           !shouldShowComposerResume(s)
         }
       >
-        <ComposerPrimitive.Send disabled={!canSend} render={<SendButton />} />
+        <span className="inline-flex" title={hint}>
+          <ComposerPrimitive.Send disabled={!canSend} render={<SendButton aria-description={hint} />} />
+        </span>
       </AuiIf>
       <AuiIf condition={shouldShowComposerResume}>
         <ComposerPrimitive.Resume
+          disabled={!canSend}
           render={
             <TooltipIconButton
               tooltip="继续生成"

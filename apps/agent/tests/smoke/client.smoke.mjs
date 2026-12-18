@@ -430,11 +430,16 @@ async function documentFlow(client, user, id) {
   const [run] = await runs()
   const history = await api(page, base, '/conversations/' + id + '/messages?limit=50', { expectedUser: user })
   assert.ok(run.hasAnchor && history.body.messages.some(m => m.id === run.anchorMessageId))
-  // 在刷新历史、客户端消息 ID 被持久化 ID 替换前重开同一任务。
-  await page.getByLabel('消息输入框').fill('/')
-  const refresh = page.waitForResponse(r => r.url().includes('/knowledge-docs/runs?threadId=' + id))
-  await page.getByRole('option', { name: /^生成知识文档/ }).click()
-  await (await refresh).finished()
+  const box = page.getByLabel('消息输入框')
+  assert.ok(await box.isEditable())
+  await box.fill('/')
+  const command = page.getByRole('option', { name: /^生成知识文档/ })
+  await command.waitFor()
+  assert.ok(await command.isDisabled())
+  assert.ok(await page.getByRole('button', { name: '发送消息' }).isDisabled())
+  await box.press('Escape')
+  await box.clear()
+  await page.getByRole('button', { name: '打开大纲' }).click()
   await confirm.click({ trial: true })
   assert.deepEqual((await runs()).map(item => item.runId), [run.runId])
   await page.reload()
@@ -448,6 +453,44 @@ async function documentFlow(client, user, id) {
   assert.equal(saved[0].runId, run.runId)
   assert.equal(saved[0].status, 'success')
   return run.runId
+}
+
+async function cancelDocumentFlow(client, user, id) {
+  const { page, base } = client
+  const box = page.getByLabel('消息输入框')
+  const send = page.getByRole('button', { name: '发送消息' })
+  const card = page.locator('[data-slot="knowledge-doc-exchange"]').last()
+  for (const edited of [false, true]) {
+    await box.fill('/')
+    await page.getByRole('option', { name: /^生成知识文档/ }).click()
+    await card.getByRole('button', { name: '确认并继续' }).waitFor({ timeout: 30000 })
+    if (edited) {
+      const editor = page.locator('aside .ProseMirror[contenteditable="true"]')
+      await editor.click()
+      await page.keyboard.insertText('补充大纲')
+      await waitFor(async () => {
+        const result = await api(page, base, '/knowledge-docs/runs?threadId=' + id, { expectedUser: user })
+        return result.body.runs[0].draft?.includes('补充大纲')
+      }, '文档编辑已保存')
+    }
+    await box.fill('待发送的草稿')
+    assert.ok(await send.isDisabled())
+    const discard = card.getByRole('button', { name: '放弃生成' })
+    await discard.click()
+    if (edited) {
+      await page.getByRole('button', { name: '继续编辑' }).click()
+      await discard.click()
+      await page.getByRole('dialog').getByRole('button', { name: '放弃生成' }).click()
+    }
+    await waitFor(() => send.isEnabled(), '放弃后恢复发送')
+    assert.equal(await box.inputValue(), '待发送的草稿')
+    const response = page.waitForResponse(r => r.url().endsWith('/chat/personalAssistant') && r.request().method() === 'POST')
+    await send.click()
+    assert.equal((await response).status(), 200)
+    await (await response).finished()
+    await page.reload()
+    await page.getByText(/知识文档 · 已放弃/).first().waitFor()
+  }
 }
 
 async function delayedTab(web, a) {
@@ -746,6 +789,7 @@ async function runStage(stage) {
     await client.page.goto(home + '/#/chat/' + ids[0])
     await client.page.reload()
     await assertSelected(client, a.user, ids[0], title)
+    await cancelDocumentFlow(client, a.user, ids[0])
     await switchUsers(client, a, b, ids[0], title, runId)
     console.log(marker, 'A-B-A OK')
     await interruptStream(client, true)

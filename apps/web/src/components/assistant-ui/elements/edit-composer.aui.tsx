@@ -12,8 +12,8 @@ import { useContext, type FC } from 'react'
 
 export const EditComposer: FC = () => {
   const messageId = useAuiState(s => s.message.id)
-  const canSend = useAuiState(s => s.composer.canSend)
-  const { onEditSubmit, onEditCancel } = useContext(ThreadActionsContext)
+  const { onEditSubmit, onEditCancel, canSend: allowed = true } = useContext(ThreadActionsContext)
+  const canSend = useAuiState(s => s.composer.canSend) && allowed
 
   return (
     <MessagePrimitive.Root
@@ -22,11 +22,13 @@ export const EditComposer: FC = () => {
     >
       <ComposerPrimitive.Root
         className="aui-edit-composer-root border-foreground/10 focus-within:border-foreground/25 ms-auto flex w-full max-w-[85%] cursor-text flex-col rounded-(--composer-radius) border bg-(--composer-bg) transition-[border-color]"
-        onSubmit={() => {
-          if (canSend) onEditSubmit?.(messageId)
+        onSubmit={event => {
+          if (!canSend) event.preventDefault()
+          else onEditSubmit?.(messageId)
         }}
       >
         <ComposerPrimitive.Input
+          submitMode={allowed ? 'enter' : 'none'}
           className="aui-edit-composer-input text-foreground min-h-14 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-body outline-none"
           autoFocus
         />

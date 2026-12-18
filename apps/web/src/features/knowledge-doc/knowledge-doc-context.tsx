@@ -186,8 +186,12 @@ export function KnowledgeDocProvider({
         if (!result && editorDraft?.key === key)
           scheduleDraft(editorDraft.content)
       } catch {
-        // cancel 仅在另一窗口写入了尚未确认的草稿时抛出。
-        if (isCurrent()) setDialogKey(key)
+        // 另一窗口可能已进入下一阶段并保存草稿，按最新阶段确认。
+        if (!isCurrent()) return
+        const latest = await reloadRuns()
+        if (!isCurrent()) return
+        const target = latest?.find((item) => item.runId === run.runId)
+        setDialogKey(target ? stageKey(target) : key)
       } finally {
         if (isCurrent()) {
           operation.current = null
@@ -201,6 +205,7 @@ export function KnowledgeDocProvider({
       clearDraftTimer,
       isCurrent,
       cancel,
+      reloadRuns,
       editorDraft,
       key,
       scheduleDraft,

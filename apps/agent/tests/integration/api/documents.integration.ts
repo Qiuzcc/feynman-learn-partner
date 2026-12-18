@@ -39,6 +39,15 @@ test('同一运行只保存一次且删除不复活', async () => {
       await assert.rejects(first.save(later.runId, 'invalid', '', execution.generation), {status:400})
       assert.equal(await first.savedDocument(later.runId), null)
       const newer = await first.save(later.runId, 'second 1000', 'underXscore drivefile', execution.generation)
+      const abandoned = randomUUID()
+      await first.register({ ...run, runId: abandoned }, execution.generation)
+      await first.requestCancellation(abandoned, 'running')
+      await assert.rejects(first.save(abandoned, 'late', 'ignored', execution.generation), { status: 409 })
+      await first.updateRun(abandoned, { status: 'suspended' }, execution.generation)
+      assert.equal((await first.getRun(abandoned))?.status, 'cancelling')
+      assert.equal(await first.savedDocument(abandoned), null)
+      assert.equal(await first.requestCancellation(later.runId, 'running'), undefined)
+      assert.equal((await first.getRun(later.runId))?.status, 'completed')
       const older = ids[0]!.documentId
       const api = (path: string, method = 'GET', client = clients[0]!) =>
         fetch(url + '/knowledge-docs' + path, { method, headers: {

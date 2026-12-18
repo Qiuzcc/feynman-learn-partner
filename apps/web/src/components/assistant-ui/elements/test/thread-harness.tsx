@@ -25,7 +25,7 @@ export function ThreadHarness({
   ...props
 }: {
   initialMessages: UIMessage[]
-} & Pick<ThreadProps, 'actions' | 'components' | 'overlaysDisabled'>) {
+} & Pick<ThreadProps, 'actions' | 'components' | 'overlaysDisabled' | 'canSend' | 'canEditInput' | 'sendDisabledReason'>) {
   const runtime = useChatRuntime({
     id: 'thread-test',
     messages: initialMessages,

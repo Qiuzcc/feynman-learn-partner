@@ -8,6 +8,7 @@ export type ThreadSlashCommand = {
 }
 
 export type ThreadActions = {
+  canSend?: boolean
   editableMessageId?: string | null
   slashCommand?: ThreadSlashCommand
   onFork?: (messageId: string) => Promise<boolean>

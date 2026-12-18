@@ -1,7 +1,7 @@
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
 import { useState } from 'react'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -27,8 +27,13 @@ vi.mock('../conversations/api', async importOriginal => ({
   CONVERSATION_MESSAGES_PAGE_SIZE: 50,
 }))
 
+const docApi = vi.hoisted(() => ({
+  listKnowledgeDocRuns: vi.fn(),
+  cancelKnowledgeDocRun: vi.fn(),
+}))
+
 vi.mock('@/features/knowledge-doc/api', () => ({
-  runApi: () => ({ listKnowledgeDocRuns: () => new Promise(() => {}) }),
+  runApi: () => docApi,
 }))
 
 vi.mock('@/components/assistant-ui/elements/context-usage.aui', () => ({
@@ -121,6 +126,7 @@ function showMessageActions() {
 
 beforeEach(() => {
   for (const mock of Object.values(apiMocks)) mock.mockReset()
+  docApi.listKnowledgeDocRuns.mockResolvedValue([])
   apiMocks.listConversations.mockResolvedValue([conversation])
   apiMocks.getConversationMessages.mockResolvedValue({
     messages: [
@@ -142,6 +148,31 @@ afterEach(() => {
 })
 
 describe('persistent runtime view integration', () => {
+  it('does not queue a chat draft and only sends once after cancellation', async () => {
+    const user = userEvent.setup()
+    const run = {
+      runId: 'run', threadId: conversation.id, status: 'running', stage: 'outline',
+      steps: [], stats: { messageCount: 1, sourceCount: 0 },
+      anchorMessageId: 'message-a', hasAnchor: true,
+    }
+    docApi.listKnowledgeDocRuns.mockResolvedValue([run])
+    docApi.cancelKnowledgeDocRun.mockResolvedValue({ ...run, status: 'cancelled', stage: null })
+    const requests = captureChatRequests()
+    await renderChat('/chat/thread-a')
+    const discard = await screen.findByRole('button', { name: '放弃生成' })
+    const input = screen.getByLabelText('消息输入框') as HTMLTextAreaElement
+    await user.type(input, '下一条{Enter}消息')
+    fireEvent.submit(input.form!)
+    expect(requests).toHaveLength(0)
+    await user.click(discard)
+    const send = screen.getByRole('button', { name: '发送消息' })
+    await waitFor(() => expect(send).toBeEnabled())
+    expect(requests).toHaveLength(0)
+    expect(input).toHaveValue('下一条\n消息')
+    await user.click(send)
+    await waitFor(() => expect(requests).toHaveLength(1))
+  })
+
   it.each(['enter', 'button', 'cancel'])(
     'uses the latest user message as the replacement only for an edit (%s)',
     async mode => {

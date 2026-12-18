@@ -107,14 +107,14 @@
 
 **接口**　在 `ThreadProps` 新增 `canEditInput?: boolean`，默认取 `canSend` 以兼容原调用方，经 ThreadRoot 传给 Composer。沿用 `canSend`、`sendDisabledReason` 和 `ThreadActions.editableMessageId`。在通用操作上下文透传 `canSend?: boolean` 给已打开的编辑器。只在 Assistant 层判断 `knowledgeDoc.threadId === threadId && knowledgeDoc.blocksSend`。
 
-- [ ] 在 `assistant.test.tsx` 断言当前会话预检、生成、等待确认、保存、超时和正在放弃期间 `actions.slashCommand.disabled === true`。保存、失败或放弃后恢复原条件，另一个会话不受影响。无锚点时仍禁用。
-- [ ] 在 `assistant.slash.test.tsx` 验证工作流期间输入 `/` 仍能打开菜单，「生成知识文档」可见且置灰。覆盖菜单打开前后工作流状态发生变化，确认鼠标或 Enter 都不能执行禁用命令，断言没有额外创建请求、面板打开或重复卡片。更新原来要求生成时仍可编辑上一条消息的断言，保留锚点顺序检查。确认终态后再次用命令可成功创建新任务。
-- [ ] 编写 `blocks only the source thread`、`blocks an already open edit`、`restores earlier send restrictions`。用 ThreadHarness 注入 canEditInput、canSend 和 sendDisabledReason，覆盖输入回车、发送按钮、建议消息、继续生成、已打开编辑器提交和 slash 重入。断言请求数为零、原聊天草稿保留、切换到无任务会话可用，结束后模型限制仍生效。
-- [ ] 新增 `keeps a writable draft without submitting or queuing it`。断言 `expect(input).toBeEnabled()` 和 `expect(sendButton).toBeDisabled()`，输入多行消息并粘贴、删改，验证 Enter 换行、输入法确认、Ctrl/Cmd+Enter 及直接提交表单均未发送。分别模拟工作流成功、失败、放弃，验证输入值保留、未自动补发，用户主动发送后仅发一次。
-- [ ] 运行 `pnpm --filter web exec vitest run src/features/chat/components/assistant.test.tsx src/features/chat/components/assistant.slash.test.tsx src/features/chat/runtime/chat-runtime-integration.test.tsx src/components/assistant-ui/elements/thread-actions.test.tsx`，确认现有控件尚未读取工作流禁发状态。
-- [ ] 在 Assistant 将本会话的工作流限制记为 `workflowBlocked`，设置 `slashCommand.disabled = !commandAnchorId || workflowBlocked`，并更新 useMemo 依赖和 onExecute 守卫。复用 `components/assistant-ui/elements/slash-command.aui.tsx` 已有的禁用样式和执行检查。禁用时不调用 startOrOpen，不依赖输入框禁用来间接阻止命令。
-- [ ] Assistant 根据原有输入限制设置 `canEditInput = !sendDisabledReason`，再计算 `canSend = canEditInput && !workflowBlocked`。仅受工作流限制时使用规格中的占位提示和发送按钮提示。保留原工具状态及其他禁用原因，不增加提示行。
-- [ ] 在 Composer 将 `ComposerPrimitive.Input` 的 `disabled={!canSend}` 改为 `disabled={!canEditInput}`。禁发时使用 `submitMode="none"`，放行普通换行、输入法和菜单键盘操作。发送按钮仍按 canSend 禁用，在表单提交进入运行时之前拦截禁发请求，不清空、不缓存待发操作。Thread 将最终 canSend 传给编辑提交入口，保留取消编辑操作。更新架构说明中的状态归属。
-- [ ] 修改 documentFlow，等待确认后再次输入 `/`，断言菜单可打开且命令可见、置灰。退出菜单后由卡片重新打开面板，检查禁发、任务唯一、锚点和刷新恢复，保留原保存成功用例。另用独立会话覆盖无草稿一键放弃、编辑后继续编辑及确认放弃。在放弃前先写好聊天草稿，放弃后核对原文保留且尚未发送，手动发送并验证得到回复。刷新后核对已放弃记录。
-- [ ] 重跑本任务组件用例。依次运行 `pnpm typecheck`、`pnpm --filter web lint`、`pnpm --filter web test`、`pnpm --filter agent test`、`pnpm --filter agent test:backend`、`pnpm --filter agent smoke:client` 和 `git diff --check`。预期无新增错误，Web 和桌面两条路径均能在放弃后继续聊天。如环境缺少测试数据库或桌面运行条件，记录未验证路径。
-- [ ] 提交 `fix(chat): 知识文档工作流未结束时禁用当前会话发送`。
+- [x] 在 `assistant.test.tsx` 断言当前会话预检、生成、等待确认、保存、超时和正在放弃期间 `actions.slashCommand.disabled === true`。保存、失败或放弃后恢复原条件，另一个会话不受影响。无锚点时仍禁用。
+- [x] 在 `assistant.slash.test.tsx` 验证工作流期间输入 `/` 仍能打开菜单，「生成知识文档」可见且置灰。覆盖菜单打开前后工作流状态发生变化，确认鼠标或 Enter 都不能执行禁用命令，断言没有额外创建请求、面板打开或重复卡片。更新原来要求生成时仍可编辑上一条消息的断言，保留锚点顺序检查。确认终态后再次用命令可成功创建新任务。
+- [x] 编写 `blocks only the source thread`、`blocks an already open edit`、`restores earlier send restrictions`。用 ThreadHarness 注入 canEditInput、canSend 和 sendDisabledReason，覆盖输入回车、发送按钮、建议消息、继续生成、已打开编辑器提交和 slash 重入。断言请求数为零、原聊天草稿保留、切换到无任务会话可用，结束后模型限制仍生效。
+- [x] 新增 `keeps a writable draft without submitting or queuing it`。断言 `expect(input).toBeEnabled()` 和 `expect(sendButton).toBeDisabled()`，输入多行消息并粘贴、删改，验证 Enter 换行、输入法确认、Ctrl/Cmd+Enter 及直接提交表单均未发送。分别模拟工作流成功、失败、放弃，验证输入值保留、未自动补发，用户主动发送后仅发一次。
+- [x] 运行 `pnpm --filter web exec vitest run src/features/chat/components/assistant.test.tsx src/features/chat/components/assistant.slash.test.tsx src/features/chat/runtime/chat-runtime-integration.test.tsx src/components/assistant-ui/elements/thread-actions.test.tsx`，确认现有控件尚未读取工作流禁发状态。
+- [x] 在 Assistant 将本会话的工作流限制记为 `workflowBlocked`，设置 `slashCommand.disabled = !commandAnchorId || workflowBlocked`，并更新 useMemo 依赖和 onExecute 守卫。复用 `components/assistant-ui/elements/slash-command.aui.tsx` 已有的禁用样式和执行检查。禁用时不调用 startOrOpen，不依赖输入框禁用来间接阻止命令。
+- [x] Assistant 根据原有输入限制设置 `canEditInput = !sendDisabledReason`，再计算 `canSend = canEditInput && !workflowBlocked`。仅受工作流限制时使用规格中的占位提示和发送按钮提示。保留原工具状态及其他禁用原因，不增加提示行。
+- [x] 在 Composer 将 `ComposerPrimitive.Input` 的 `disabled={!canSend}` 改为 `disabled={!canEditInput}`。禁发时使用 `submitMode="none"`，放行普通换行、输入法和菜单键盘操作。发送按钮仍按 canSend 禁用，在表单提交进入运行时之前拦截禁发请求，不清空、不缓存待发操作。Thread 将最终 canSend 传给编辑提交入口，保留取消编辑操作。更新架构说明中的状态归属。
+- [x] 修改 documentFlow，等待确认后再次输入 `/`，断言菜单可打开且命令可见、置灰。退出菜单后由卡片重新打开面板，检查禁发、任务唯一、锚点和刷新恢复，保留原保存成功用例。另用独立会话覆盖无草稿一键放弃、编辑后继续编辑及确认放弃。在放弃前先写好聊天草稿，放弃后核对原文保留且尚未发送，手动发送并验证得到回复。刷新后核对已放弃记录。
+- [x] 重跑本任务组件用例。依次运行 `pnpm typecheck`、`pnpm --filter web lint`、`pnpm --filter web test`、`pnpm --filter agent test`、`pnpm --filter agent test:backend`、`pnpm --filter agent smoke:client` 和 `git diff --check`。预期无新增错误，Web 和桌面两条路径均能在放弃后继续聊天。如环境缺少测试数据库或桌面运行条件，记录未验证路径。
+- [x] 提交 `fix(chat): 知识文档工作流未结束时禁用当前会话发送`。

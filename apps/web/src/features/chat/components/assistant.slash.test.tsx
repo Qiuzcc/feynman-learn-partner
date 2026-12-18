@@ -1,7 +1,7 @@
 import { RUN_LIMIT_MESSAGE } from '@/features/chat/conversations/chat-runtime-registry'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { UIMessage } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -34,6 +34,7 @@ const kdMocks = vi.hoisted(() => ({
   listKnowledgeDocRuns: vi.fn(),
   getKnowledgeDocRun: vi.fn(),
   startKnowledgeDocRun: vi.fn(),
+  cancelKnowledgeDocRun: vi.fn(),
   resumeKnowledgeDocRun: vi.fn(),
   saveKnowledgeDocDraft: vi.fn(),
 }))
@@ -140,7 +141,7 @@ describe('Assistant slash command', () => {
     return card
   }
 
-  it('anchors the command to the live reply while keeping the user message editable', async () => {
+  it('anchors the command to the live reply without allowing the prior user message to be replaced', async () => {
     const user = userEvent.setup()
     kdMocks.getKnowledgeDocRun.mockResolvedValue(makeRun('server-reply'))
     renderAssistant(turn)
@@ -150,7 +151,50 @@ describe('Assistant slash command', () => {
     )
     await expectExchangeAfterReply()
     await user.hover(screen.getByText('Question'))
-    expect(await screen.findByRole('button', { name: '编辑' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: '编辑' })).toBeNull()
+  })
+
+  it.each(['running', 'suspended', 'cancelling'])('keeps the disabled command visible while %s', async status => {
+    const user = userEvent.setup()
+    kdMocks.listKnowledgeDocRuns.mockResolvedValue([{ ...makeRun('a1'), status }])
+    renderAssistant(turn)
+    const input = screen.getByLabelText('消息输入框')
+    await user.type(input, '/')
+    const option = await screen.findByRole('option', { name: /生成知识文档/ })
+    expect(option).toBeVisible()
+    expect(option).toBeDisabled()
+    await user.click(option)
+    await user.keyboard('{Enter}')
+    expect(kdMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '发送消息' })).toBeDisabled()
+  })
+
+  it.each(['success', 'failed', 'cancelled'])('retains a writable chat draft until manual send after %s', async status => {
+    const user = userEvent.setup()
+    kdMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun('a1')])
+    kdMocks.cancelKnowledgeDocRun.mockResolvedValue({ ...makeRun('a1'), status, stage: null })
+    renderAssistant(turn)
+    await screen.findByTestId('kd-pill')
+    const input = screen.getByLabelText('消息输入框') as HTMLTextAreaElement
+    const send = screen.getByRole('button', { name: '发送消息' })
+    expect(input).toBeEnabled()
+    await user.type(input, '草稿{Enter}')
+    await user.paste('第二行')
+    expect(input).toHaveValue('草稿\n第二行')
+    expect(send).toBeDisabled()
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    const draft = input.value
+    fireEvent.submit(input.form!)
+    expect(input).toHaveValue(draft)
+    expect(input.value).toContain('第二行')
+    await user.click(screen.getByRole('button', { name: '放弃生成' }))
+    await waitFor(() => expect(send).toBeEnabled())
+    expect(input).toHaveValue(draft)
+    expect(kdMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
+    await user.clear(input)
+    await user.type(input, '/')
+    expect(await screen.findByRole('option', { name: /生成知识文档/ })).toBeEnabled()
   })
 
   it.each(['u1', 'a1'])(

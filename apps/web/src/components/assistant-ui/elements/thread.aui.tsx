@@ -83,6 +83,7 @@ export type ThreadProps = {
   actions?: ThreadActions
   overlaysDisabled?: boolean
   autoFocus?: boolean | undefined
+  canEditInput?: boolean
   canSend?: boolean
   sendDisabledReason?: ComponentProps<typeof Composer>['sendDisabledReason']
 }
@@ -99,19 +100,21 @@ export const Thread: FC<ThreadProps> = ({
   overlaysDisabled = false,
   autoFocus = true,
   canSend = true,
+  canEditInput = canSend,
   sendDisabledReason,
 }) => {
   const isEmpty = useAuiState(isNewChatView)
 
   return (
     <ThreadComponentsContext.Provider value={components}>
-      <ThreadActionsContext.Provider value={actions}>
+      <ThreadActionsContext.Provider value={{ ...actions, canSend }}>
         <ThreadOverlaysDisabledContext.Provider value={overlaysDisabled}>
           <ThreadRoot
             paging={paging}
             isEmpty={isEmpty}
             autoFocus={autoFocus}
             canSend={canSend}
+            canEditInput={canEditInput}
             sendDisabledReason={sendDisabledReason}
           />
         </ThreadOverlaysDisabledContext.Provider>
@@ -130,12 +133,14 @@ const ThreadRoot: FC<{
   paging: ThreadProps['paging']
   isEmpty: boolean
   autoFocus: boolean
+  canEditInput: boolean
   canSend: boolean
   sendDisabledReason?: ThreadProps['sendDisabledReason']
 }> = ({
   paging,
   isEmpty,
   autoFocus,
+  canEditInput,
   canSend,
   sendDisabledReason,
 }) => {
@@ -198,10 +203,11 @@ const ThreadRoot: FC<{
             render={<ThreadFooter docked={!isEmpty} />}
           >
             <ThreadScrollToBottom />
-            <ThreadFollowupSuggestions />
+            <ThreadFollowupSuggestions canSend={canSend} />
             <Composer
               autoFocus={autoFocus}
               canSend={canSend}
+              canEditInput={canEditInput}
               sendDisabledReason={sendDisabledReason}
             />
             <AuiIf condition={isNewChatView}>
