@@ -32,7 +32,7 @@ export function memoryFor({ memory, db }: MemoryDeps) {
     }))
   }
 
-  async function assertDeletable(owner: Owner, threadId: string): Promise<void> {
+  async function assertNoActiveKnowledgeRun(owner: Owner, threadId: string): Promise<void> {
     const active = await db.select({ id: knowledgeRuns.id }).from(knowledgeRuns).where(and(
       eq(knowledgeRuns.userId, owner.userId),
       eq(knowledgeRuns.threadId, threadId),
@@ -41,5 +41,5 @@ export function memoryFor({ memory, db }: MemoryDeps) {
     if (active[0]) throw new MemoryError(409, 'Conversation has an active knowledge run')
   }
 
-  return { ownedThread, mergeWorkingMemory, assertDeletable }
+  return { ownedThread, mergeWorkingMemory, assertNoActiveKnowledgeRun, assertDeletable: assertNoActiveKnowledgeRun }
 }

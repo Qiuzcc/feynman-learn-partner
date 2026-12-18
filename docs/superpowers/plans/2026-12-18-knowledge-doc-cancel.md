@@ -66,12 +66,12 @@
 
 **接口**　从 `memoryFor` 暴露 `assertNoActiveKnowledgeRun(owner: Owner, threadId: string): Promise<void>`，复用 `assertDeletable` 的查询，保留原删除调用方契约。命中活动记录时抛出 `MemoryError(409, 'Conversation has an active knowledge run')`。
 
-- [ ] 新增 `blocks writes while awaiting either review`。在等待大纲和正文确认时，实例 B 发送普通消息、带 replaceFromMessageId 的请求及启动第二个任务，均断言 `status === 409`。请求前后对比有序消息 ID 和正文，确认不变。另一会话应返回 200。
-- [ ] 新增 `allows only one concurrent start per thread`。从两个实例对同一空闲且有历史消息的会话并发 POST `/knowledge-docs/runs`，断言排序后的响应码为 `[201, 409]`，查询列表只有一个新增 runId。进入 cancelling 后也拒绝第二次启动。
-- [ ] 新增 `unlocks after terminal states`，检查成功、失败和放弃后可发，仍有一个历史活动任务时仍禁发。运行 `pnpm --filter agent exec node --import tsx --test tests/integration/api/workflow.integration.ts`，确认旧逻辑会在暂停期间放行。
-- [ ] 在 `streamChat` 的 `withExecution` 内、替换消息和写入标题之前调用检查。工作流 `start` 在同一会话锁内、读取历史及登记前检查。不要把此限制加到所有 `withExecution` 调用，避免禁用草稿保存、确认或放弃。
-- [ ] 运行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/{workflow,chat,conversations}.integration.ts`，确认正常发送、恢复、删除与新场景均通过。
-- [ ] 提交 `fix(agent): 在知识文档工作流结束前保护会话消息`。
+- [x] 新增 `blocks writes while awaiting either review`。在等待大纲和正文确认时，实例 B 发送普通消息、带 replaceFromMessageId 的请求及启动第二个任务，均断言 `status === 409`。请求前后对比有序消息 ID 和正文，确认不变。另一会话应返回 200。
+- [x] 新增 `allows only one concurrent start per thread`。从两个实例对同一空闲且有历史消息的会话并发 POST `/knowledge-docs/runs`，断言排序后的响应码为 `[201, 409]`，查询列表只有一个新增 runId。进入 cancelling 后也拒绝第二次启动。
+- [x] 新增 `unlocks after terminal states`，检查成功、失败和放弃后可发，仍有一个历史活动任务时仍禁发。运行 `pnpm --filter agent exec node --import tsx --test tests/integration/api/workflow.integration.ts`，确认旧逻辑会在暂停期间放行。
+- [x] 在 `streamChat` 的 `withExecution` 内、替换消息和写入标题之前调用检查。工作流 `start` 在同一会话锁内、读取历史及登记前检查。不要把此限制加到所有 `withExecution` 调用，避免禁用草稿保存、确认或放弃。
+- [x] 运行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/{workflow,chat,conversations}.integration.ts`，确认正常发送、恢复、删除与新场景均通过。
+- [x] 提交 `fix(agent): 在知识文档工作流结束前保护会话消息`。
 
 ### Task 3：同步任务状态并隔离过期请求
 

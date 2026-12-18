@@ -278,6 +278,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     const work = deps.execution.withExecution(owner, threadId, async execution => {
       try {
         await scoped.ownedThread(owner, threadId)
+        await scoped.assertNoActiveKnowledgeRun(owner, threadId)
         const { messages } = await deps.memory.recall({ threadId, perPage: false, orderBy: { field: 'createdAt', direction: 'ASC' } })
         const anchorMessageId = lastVisibleMessageId(messages)
         const binding = await deps.runtime.bindModel(owner, threadId)

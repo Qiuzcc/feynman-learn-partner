@@ -105,6 +105,26 @@ test('暂停后重启只允许本人恢复一次', async () => {
       assert.fail(`Run ${runId} did not reach expected state: ${JSON.stringify(last)}; ${error instanceof Error ? error.message : String(error)}`)
     }
   }
+  const send = (threadId: string, replaceFromMessageId?: string) =>
+    request(clientA, secondUrl, 'POST', '/chat/personalAssistant', {
+      memory: { thread: threadId }, replaceFromMessageId,
+      messages: [{ id: randomUUID(), role: 'user', parts: [{ type: 'text', text: '继续会话' }] }],
+    })
+  const create = (threadId: string, url = firstUrl) =>
+    request(clientA, url, 'POST', '/knowledge-docs/runs', { threadId })
+  const assertLocked = async (threadId: string) => {
+    const messages = async () => (await (await request(clientA, firstUrl, 'GET', `/conversations/${threadId}/messages`)).json()).messages
+    const before = await messages()
+    await assertStatus(await send(threadId), 409)
+    await assertStatus(await send(threadId, before.findLast((m: { role: string }) => m.role === 'user').id), 409)
+    await assertStatus(await create(threadId, secondUrl), 409)
+    assert.deepEqual(await messages(), before)
+  }
+  const assertUnlocked = async (threadId: string) => {
+    const response = await send(threadId)
+    await assertStatus(response, 200)
+    await response.text()
+  }
   let releaseGate = () => {}
   try {
     const modelA = await createModel('workflow-model-a', 'workflow-key-a')
@@ -141,6 +161,8 @@ test('暂停后重启只允许本人恢复一次', async () => {
     assert.equal(suspended.outline.includes('workflow-model-a'), true)
     assert.equal(JSON.stringify(suspended).includes('workflow-key-a'), false)
 
+    await assertLocked(a1.id)
+    await assertUnlocked(a2.id)
     const draft = await request(clientA, firstUrl, 'PATCH', `/knowledge-docs/runs/${runId}/draft`, { content: '用户审定大纲' })
     await assertStatus(draft, 204)
     assert.equal((await getRun(runId)).draft, '用户审定大纲')
@@ -156,6 +178,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     releaseGate()
     providers.setChatGate()
     await waitRun(runId, run => run.status === 'suspended' && run.stage === 'document')
+    await assertLocked(a1.id)
     const documentResume = await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { document: '用户审定正文' })
     await assertStatus(documentResume, 202)
     await waitRun(runId, run => run.status === 'success' && run.stage === 'saved')
@@ -167,7 +190,11 @@ test('暂停后重启只允许本人恢复一次', async () => {
     await assertStatus(alreadySaved, 200)
     assert.deepEqual((await alreadySaved.json()).run.result, saved.result)
 
-    const cancelledId = await start(a2.id)
+    await assertUnlocked(a1.id)
+    const concurrent = await Promise.all([create(a2.id), create(a2.id, secondUrl)])
+    assert.deepEqual(concurrent.map(r => r.status).sort(), [201, 409])
+    const cancelledId = (await concurrent.find(r => r.status === 201)!.json()).runId
+    assert.equal((await (await request(clientA, firstUrl, 'GET', `/knowledge-docs/runs?threadId=${a2.id}`)).json()).runs.length, 1)
     await waitRun(cancelledId, run => run.status === 'suspended')
     const anchor = (await getRun(cancelledId)).anchorMessageId
     const path = `/knowledge-docs/runs/${cancelledId}`
@@ -186,6 +213,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     await assertStatus(await request(clientA, firstUrl, 'PATCH', path + '/draft', { content: '迟到的草稿' }), 409)
     await assertStatus(await request(clientA, firstUrl, 'POST', path + '/resume', { outline: '迟到的确认' }), 409)
 
+    await assertUnlocked(a2.id)
     const stopGate = deferred()
     releaseGate = stopGate.resolve
     providers.setChatGate(stopGate.promise)
@@ -206,6 +234,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     const snapshot = await first.workflows.getWorkflowRunById({ runId, workflowName: 'knowledge-doc' })
     assert.equal(JSON.stringify(snapshot).includes('workflow-key-a'), false)
 
+    await assertLocked(a2.id)
     await first.workflows.deleteWorkflowRunById({ runId, workflowName: 'knowledge-doc' })
     await first.close()
     first = await startBackend({ ...options, baseURL: firstUrl, origins: [firstUrl] })
@@ -232,6 +261,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     assert.equal((await getRun(lostRunId)).status, 'failed')
     assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${lostRunId}/resume`, { outline: '旧步骤' })).status, 409)
 
+    await assertUnlocked(a2.id)
     const emptyRunId = await start(a4.id)
     await waitRun(emptyRunId, run => run.status === 'failed')
     assert.equal((await getRun(emptyRunId)).anchorMessageId, null)
