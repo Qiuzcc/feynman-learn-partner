@@ -56,7 +56,7 @@ test('仅发布 web、隔离配置和卷', () => {
       agent.environment.BACKEND_ORIGINS,
       origin + ',app://mastra-shell',
     )
-    assert.equal(agent.environment.BACKEND_REGISTRATION_OPEN, 'false')
+    assert.equal(agent.environment.BACKEND_REGISTRATION_OPEN, 'true')
     assert.equal(agent.environment.BACKEND_OBSERVABILITY_ENABLED, 'false')
     assert.equal(migrate.build.target, 'migrate')
     assert.equal(agent.build.target, 'runtime')
@@ -67,9 +67,7 @@ test('仅发布 web、隔离配置和卷', () => {
     assert.equal(web.depends_on.agent.condition, 'service_healthy')
     assert.deepEqual(Object.keys(migrate.environment), ['DATABASE_URL'])
     assert.deepEqual(Object.keys(web.environment), ['SITE_ADDRESS'])
-    assert.ok(
-      !JSON.stringify(agent).includes(values.SELFHOST_POSTGRES_PASSWORD),
-    )
+    assert.ok(!JSON.stringify(agent).includes(values.POSTGRES_PASSWORD))
     assert.ok(!Object.keys(web.networks).some(n => n in postgres.networks))
     for (const [name, port] of [
       ['feynman-learn-partner', 5432],
@@ -90,4 +88,37 @@ test('仅发布 web、隔离配置和卷', () => {
       assert.equal(db.services.postgres.ports[0].published, String(port))
     }
   }
+})
+
+test('自托管支持统一变量和旧部署，拒绝直接使用开发配置', () => {
+  const values = settings()
+  const {
+    SELFHOST_MODE,
+    POSTGRES_PASSWORD,
+    APP_DB_PASSWORD,
+    OBSERVABILITY_DB_PASSWORD,
+    ...shared
+  } = values
+  assert.throws(() => config({ ...values, SELFHOST_MODE: '' }))
+  const legacy = config({
+    ...shared,
+    SELFHOST_POSTGRES_PASSWORD: POSTGRES_PASSWORD,
+    SELFHOST_APP_PASSWORD: APP_DB_PASSWORD,
+    SELFHOST_OBS_PASSWORD: OBSERVABILITY_DB_PASSWORD,
+  })
+  const current = config(values)
+  assert.deepEqual(current.services, legacy.services)
+  assert.equal(
+    current.services.postgres.environment.POSTGRES_PASSWORD,
+    POSTGRES_PASSWORD,
+  )
+  assert.equal(
+    new URL(current.services.agent.environment.DATABASE_URL).password,
+    APP_DB_PASSWORD,
+  )
+  assert.equal(
+    new URL(current.services.agent.environment.OBSERVABILITY_DATABASE_URL)
+      .password,
+    OBSERVABILITY_DB_PASSWORD,
+  )
 })

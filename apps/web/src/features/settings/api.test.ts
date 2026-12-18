@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ConversationApiError } from '@/lib/request'
+import { ConversationApiError } from '@/lib/http/request'
 import { settingsApi } from './api'
 import type { ReasoningLevel, SettingsResponse } from '@feynman-learn-partner/contracts'
 

@@ -87,9 +87,10 @@ export function withProject(t, callback) {
 export function settings(extra = {}) {
   const password = () => randomBytes(24).toString('hex')
   return {
-    SELFHOST_POSTGRES_PASSWORD: password(),
-    SELFHOST_APP_PASSWORD: password(),
-    SELFHOST_OBS_PASSWORD: password(),
+    SELFHOST_MODE: '1',
+    POSTGRES_PASSWORD: password(),
+    APP_DB_PASSWORD: password(),
+    OBSERVABILITY_DB_PASSWORD: password(),
     BACKEND_SECRET: randomBytes(32).toString('hex'),
     BACKEND_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     ...extra,

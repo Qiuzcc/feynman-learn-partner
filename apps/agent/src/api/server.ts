@@ -55,6 +55,10 @@ export function createBackendApp(options: BackendOptions) {
       clearTimeout(timer)
     }
   })
+  app.get('/auth/registration-status', c => {
+    c.header('Cache-Control', 'no-store')
+    return c.json({ open: options.registrationOpen !== false })
+  })
   const requireOwner = mountAccessControl(app, auth)
   mountSettings(app, requireOwner, { db: options.pools.db, credentials: createCredentials(options.encryptionKey), modelTester: options.modelTester, webSearchTester: options.webSearchTester })
   mountDocuments(app, requireOwner, options.pools.db)

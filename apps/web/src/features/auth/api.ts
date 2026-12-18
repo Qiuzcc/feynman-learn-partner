@@ -1,6 +1,7 @@
 import { MASTRA_URL } from '@/lib/config'
-import { request } from '@/lib/request'
-import { workspaceFetch, type Scope } from '@/lib/workspace'
+import { request } from '@/lib/http/request'
+import type { Scope } from '@/lib/workspace'
+import { workspaceFetch } from '@/lib/http/workspace-fetch'
 
 export type Account = { id: string; name: string; email: string }
 
@@ -24,6 +25,15 @@ export async function readAccount(signal: AbortSignal): Promise<Account | null> 
 
 export async function signIn(email: string, password: string, signal: AbortSignal): Promise<void> {
   await request('/auth/sign-in/email', { method: 'POST', signal, body: JSON.stringify({ email, password }) })
+}
+
+export async function registrationOpen(signal: AbortSignal): Promise<boolean> {
+  const status = await request<{ open: boolean }>('/auth/registration-status', {
+    signal,
+    cache: 'no-store',
+  })
+  if (typeof status?.open !== 'boolean') throw new Error('Invalid registration status')
+  return status.open
 }
 
 export async function signUp(name: string, email: string, password: string, signal: AbortSignal): Promise<void> {

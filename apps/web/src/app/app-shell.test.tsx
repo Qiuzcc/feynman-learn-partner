@@ -6,9 +6,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithRouter } from '@/test/router'
-import type { AssistantProps } from '@/features/chat/assistant'
+import type { AssistantProps } from '@/features/chat/components/assistant'
 import type { ConversationDTO } from '@feynman-learn-partner/contracts'
-import { useConversations } from '@/features/chat/conversations-provider'
+import { useConversations } from '@/features/chat/conversations/conversations-context'
 import { useOptionalKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 
 const apiMocks = vi.hoisted(() => ({
@@ -22,25 +22,26 @@ const apiMocks = vi.hoisted(() => ({
   getWelcomeSuggestions: vi.fn(),
 }))
 
-vi.mock('@/features/chat/api', () => ({
+vi.mock('@/features/chat/conversations/api', () => ({
   ...apiMocks,
   CONVERSATION_MESSAGES_PAGE_SIZE: 50,
 }))
 
 // 通过真实 routeTree 渲染时，ChatPage 默认使用的 Assistant 从 mock 注入。
-vi.mock('@/features/chat/assistant', () => ({ Assistant: FakeAssistant }))
+vi.mock('@/features/chat/components/assistant', () => ({ Assistant: FakeAssistant }))
 
-vi.mock('@/features/chat/chat-runtime-host', async () => {
+vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
   const { useEffect } = await import('react')
   const { createPortal } = await import('react-dom')
+  const { useWorkspaceScope } = await import('@/components/workspace/workspace-scope')
   const { useChatRuntimeViewTarget } =
-    await import('@/features/chat/chat-runtime-view-context')
+    await import('@/features/chat/runtime/chat-runtime-view-context')
   const { useConversations: useConversationsContext } =
-    await import('@/features/chat/conversations-provider')
+    await import('@/features/chat/conversations/conversations-context')
   return {
     ChatRuntimeHost: () => {
+      const scope = useWorkspaceScope()
       const {
-        scope,
         records,
         activeRuntimeKey,
         canStartRun,

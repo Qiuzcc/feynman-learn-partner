@@ -19,7 +19,7 @@ import {
   type MessageMinimapController,
   type MessageRailBar,
   type MessageRailTurn,
-} from '../../message-rail'
+} from '../../messages/message-rail'
 
 export type MessageMinimapProps = {
   viewport: HTMLDivElement | null
@@ -188,14 +188,14 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
       return
     }
 
-    const footer = viewport.parentElement?.querySelector<HTMLElement>(
+    const footer = viewport.querySelector<HTMLElement>(
       '[data-slot="aui_thread-viewport-footer"]',
     )
     const footerHeight = footer?.offsetHeight ?? 0
     const scrollbarWidth = viewport.offsetWidth - viewport.clientWidth
     setMetrics({
       narrow: viewport.clientWidth < 420,
-      railHeight: Math.max(3, viewport.clientHeight - 16),
+      railHeight: Math.max(3, viewport.clientHeight - footerHeight - 16),
       right: scrollbarWidth + 4,
       bottom: footerHeight,
       scrollHeight: viewport.scrollHeight,
@@ -219,7 +219,7 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
     viewport.addEventListener('scroll', scheduleMeasure, { passive: true })
     const observer = new ResizeObserver(scheduleMeasure)
     observer.observe(viewport)
-    const footer = viewport.parentElement?.querySelector<HTMLElement>(
+    const footer = viewport.querySelector<HTMLElement>(
       '[data-slot="aui_thread-viewport-footer"]',
     )
     const virtualMessages = viewport.querySelector<HTMLElement>(

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { workspaceFetch } from '@/lib/workspace'
+import { workspaceFetch } from '@/lib/http/workspace-fetch'
 import { pendingKey, Session } from './session'
 
 it('masks on page restore, visibility and storage changes and releases the lock when another window finishes', async () => {

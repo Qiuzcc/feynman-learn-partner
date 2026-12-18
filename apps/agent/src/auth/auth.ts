@@ -4,7 +4,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { user, session, account, verification } from '../db/schema'
 import type { createDatabasePools } from '../db/pools'
 
-export type Pools = ReturnType<typeof createDatabasePools>
+type Pools = ReturnType<typeof createDatabasePools>
 export type AuthOptions = {
   db: Pick<
     Pools['db'],
@@ -15,7 +15,7 @@ export type AuthOptions = {
   secret: string
   registrationOpen?: boolean
 }
-export function createAuth(options: AuthOptions, autoSignIn = true) {
+export function createAuth(options: AuthOptions) {
   if (!options.secret.trim()) throw new Error('Missing authentication secret')
   return betterAuth({
     baseURL: options.baseURL,
@@ -31,8 +31,8 @@ export function createAuth(options: AuthOptions, autoSignIn = true) {
     logger: { disabled: true },
     emailAndPassword: {
       enabled: true,
-      autoSignIn,
-      disableSignUp: !options.registrationOpen,
+      autoSignIn: true,
+      disableSignUp: options.registrationOpen === false,
     },
     hooks: {
       before: createAuthMiddleware(async ctx => {

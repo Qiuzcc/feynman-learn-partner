@@ -6,7 +6,6 @@ await build({
   entryPoints: {
     'verify-restore': 'src/cli/verify-restore.ts',
     backend: 'src/main.ts',
-    'first-user': 'src/cli/first-user.ts',
   },
   platform: 'node',
   target: 'node22',

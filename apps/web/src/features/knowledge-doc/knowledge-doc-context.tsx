@@ -10,7 +10,7 @@ import {
 } from 'react'
 
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
-import { useConversations } from '@/features/chat/conversations-provider'
+import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { stageKey } from '@/features/knowledge-doc/knowledge-doc-steps'
 import { useKnowledgeDocRun } from './use-knowledge-doc-run'
 
@@ -65,10 +65,14 @@ export function KnowledgeDocProvider({
     key: string
     content: string
   } | null>(null)
-  const [clientAnchor, setClientAnchor] = useState<{ messageId: string; runId: string } | null>(null)
+  const [clientAnchor, setClientAnchor] = useState<{
+    threadId: string
+    messageId: string
+    runId: string
+  } | null>(null)
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const { scope } = useConversations()
+  const scope = useWorkspaceScope()
   const key = stageKey(run)
 
   const clearDraftTimer = useCallback(() => {
@@ -86,9 +90,8 @@ export function KnowledgeDocProvider({
     }
   }, [scope, key, clearDraftTimer])
 
-  useEffect(() => {
-    setClientAnchor(null)
-  }, [threadId])
+  // 在子组件读取新会话的上下文前丢弃旧锚点，切回时也不再复用。
+  if (clientAnchor && clientAnchor.threadId !== threadId) setClientAnchor(null)
 
   const setEditorContent = useCallback(
     (content: string) => {
@@ -129,11 +132,11 @@ export function KnowledgeDocProvider({
 
   const start = useCallback(async (messageId?: string) => {
     const runId = await createRun()
-    if (runId && !scope.signal.aborted) {
-      setClientAnchor(messageId ? { messageId, runId } : null)
+    if (threadId && runId && !scope.signal.aborted) {
+      setClientAnchor(messageId ? { threadId, messageId, runId } : null)
     }
     return runId
-  }, [createRun, scope])
+  }, [createRun, scope, threadId])
 
   const startOrOpen = useCallback(async (clientAnchorMessageId?: string) => {
     if (!threadId) return

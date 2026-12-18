@@ -4,8 +4,9 @@ import type {
   KnowledgeDocumentSummary,
 } from '@feynman-learn-partner/contracts'
 
-import { request } from '@/lib/request'
-import { workspaceFetch, type Scope } from '@/lib/workspace'
+import { request } from '@/lib/http/request'
+import type { Scope } from '@/lib/workspace'
+import { workspaceFetch } from '@/lib/http/workspace-fetch'
 
 function documentPath(documentId: string): string {
   return `/knowledge-docs/${encodeURIComponent(documentId)}`

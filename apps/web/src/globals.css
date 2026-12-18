@@ -211,8 +211,13 @@
   }
 }
 
-[data-slot='aui_thread-content'],
-[data-slot='aui_thread-footer-content'] {
+.aui-thread-root {
+  --composer-bg: color-mix(in oklab, var(--color-muted) 30%, transparent);
+  --composer-radius: 1rem;
+  --composer-padding: 8px;
+}
+
+[data-slot='aui_thread-content'] {
   max-width: 100%;
 }
 
@@ -250,15 +255,13 @@
 }
 
 @container (min-width: 720px) {
-  [data-slot='aui_thread-content'],
-  [data-slot='aui_thread-footer-content'] {
+  [data-slot='aui_thread-content'] {
     max-width: 768px;
   }
 }
 
 @container (min-width: 1120px) {
-  [data-slot='aui_thread-content'],
-  [data-slot='aui_thread-footer-content'] {
+  [data-slot='aui_thread-content'] {
     max-width: 960px;
   }
 }

@@ -2,7 +2,7 @@ import { render } from '@testing-library/react'
 import { createElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { MessageMinimapController } from '../../message-rail'
+import type { MessageMinimapController } from '../../messages/message-rail'
 import {
   computePrependScrollTop,
   VirtualMessageList,

@@ -4,9 +4,9 @@ import type {
   KnowledgeDocResumePayload,
   KnowledgeDocRun,
 } from '@feynman-learn-partner/contracts'
-import { useConversations } from '@/features/chat/conversations-provider'
+import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { runApi } from '@/features/knowledge-doc/api'
-import { ConversationApiError } from '@/lib/request'
+import { ConversationApiError } from '@/lib/http/request'
 
 const DEFAULT_POLL_INTERVAL_MS = 1_500
 const DEFAULT_STALE_AFTER_MS = 120_000
@@ -42,7 +42,7 @@ export function useKnowledgeDocRun({
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
   staleAfterMs = DEFAULT_STALE_AFTER_MS,
 }: UseKnowledgeDocRunOptions): UseKnowledgeDocRunResult {
-  const { scope } = useConversations()
+  const scope = useWorkspaceScope()
   const api = useMemo(() => runApi(scope), [scope])
   const key = JSON.stringify([scope.origin, scope.userId, scope.epoch, threadId])
   const initial: RunState = { key, runs: [], loading: !!threadId, error: null, stale: false }
@@ -63,16 +63,17 @@ export function useKnowledgeDocRun({
 
   const reload = useCallback(async () => {
     if (!threadId || !isCurrent()) return null
-    try {
-      const runs = await api.listKnowledgeDocRuns(threadId)
-      if (!isCurrent()) return null
-      apply(current => ({ ...current, runs, loading: false, error: null, stale: false }))
-      return runs
-    } catch (cause) {
-      fail(cause)
-      // null 表示刷新失败；调用方不能把它当成“没有 run”。
-      return null
-    }
+    return api.listKnowledgeDocRuns(threadId)
+      .then(runs => {
+        if (!isCurrent()) return null
+        apply(current => ({ ...current, runs, loading: false, error: null, stale: false }))
+        return runs
+      })
+      .catch(cause => {
+        fail(cause)
+        // null 表示刷新失败；调用方不能把它当成“没有 run”。
+        return null
+      })
   }, [threadId, isCurrent, api, apply, fail])
 
   useEffect(() => {

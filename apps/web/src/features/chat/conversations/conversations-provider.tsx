@@ -1,0 +1,208 @@
+import { useConversationActions } from './use-conversation-actions'
+import { errorMessage } from './conversation-error'
+import { decodePathname } from './conversation-path'
+import { useConversationNavigation } from './use-conversation-navigation'
+import type { ConversationControls } from './conversation-controls'
+import { useDraftConversation } from './use-draft-conversation'
+import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
+
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from '@tanstack/react-router'
+
+import type { ConversationMessagesPage } from '@feynman-learn-partner/contracts'
+
+import { useChatRuntimeRegistry } from '../runtime/chat-runtime-registry'
+
+import { Button } from '@/components/ui/button'
+
+import {
+  ConversationsContext,
+  type ConversationsContextValue,
+} from './conversations-context'
+import { useConversationList } from './use-conversation-list'
+
+const DEFAULT_SETTLE_TIMEOUT_MS = 5_000
+
+export function ConversationsProvider({
+  children,
+  skipSuggestions = false,
+  settleTimeoutMs = DEFAULT_SETTLE_TIMEOUT_MS,
+}: {
+  children: ReactNode
+  skipSuggestions?: boolean
+  settleTimeoutMs?: number
+}) {
+  const scope = useWorkspaceScope()
+
+  const { pathname: rawPathname } = useLocation()
+  // 与 parseChatThreadId 及“已在目标 URL”比较共用解码后的 pathname，
+  // 避免编码过的 id 与原始 id 比较失败导致重复 push。
+  const pathname = useMemo(() => decodePathname(rawPathname), [rawPathname])
+
+  const list = useConversationList(scope, skipSuggestions)
+  const {
+    conversations,
+    welcomeSuggestions,
+    previewTitle,
+    applyGeneratedTitle,
+  } = list
+  const [loadedThreadId, setLoadedThreadId] = useState<string | null>(null)
+  const [page, setPage] = useState<ConversationMessagesPage>({
+    messages: [],
+    hasMore: false,
+    nextCursor: null,
+  })
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const registry = useChatRuntimeRegistry(scope.signal)
+  const { records } = registry
+  const dirtyThreadIdsRef = useRef(new Set<string>())
+  const pendingRef = useRef(false)
+  const stopAndSettle = useCallback(
+    async (runtimeKey: string): Promise<boolean> => {
+      const runtime = records.find(
+        record => record.runtimeKey === runtimeKey,
+      )?.runtime
+      if (!runtime || !runtime.thread.getState().isRunning) return false
+
+      return new Promise<boolean>(resolve => {
+        let finished = false
+        let unsubscribe = () => {}
+        const finish = (timedOut: boolean) => {
+          if (finished) return
+          finished = true
+          clearTimeout(timeout)
+          unsubscribe()
+          resolve(timedOut)
+        }
+        const timeout = setTimeout(() => finish(true), settleTimeoutMs)
+
+        unsubscribe = runtime.thread.subscribe(() => {
+          if (!runtime.thread.getState().isRunning) finish(false)
+        })
+        if (!runtime.thread.getState().isRunning) {
+          finish(false)
+          return
+        }
+        runtime.thread.cancelRun()
+      })
+    },
+    [records, settleTimeoutMs],
+  )
+
+  const runTransition = useCallback(
+    async (operation: () => Promise<void>): Promise<boolean> => {
+      if (scope.signal.aborted || pendingRef.current) return false
+      pendingRef.current = true
+      setPending(true)
+      setError(null)
+
+      try {
+        await operation()
+        return !scope.signal.aborted
+      } catch (cause) {
+        if (!scope.signal.aborted) setError(errorMessage(cause))
+        return false
+      } finally {
+        pendingRef.current = false
+        if (!scope.signal.aborted) setPending(false)
+      }
+    },
+    [scope],
+  )
+
+  const clearDirty = useCallback((id: string) => {
+    dirtyThreadIdsRef.current.delete(id)
+  }, [])
+  const isDirty = useCallback(
+    (id: string) => dirtyThreadIdsRef.current.has(id),
+    [],
+  )
+  const controls: ConversationControls = {
+    scope,
+    pathname,
+    pending,
+    loadedThreadId,
+    setLoadedThreadId,
+    setPage,
+    clearDirty,
+    isDirty,
+    registry,
+    list,
+    runTransition,
+    setError,
+  }
+  const {
+    draftModelConfig,
+    setDraftModelConfig,
+    create,
+    ensureDraftThread,
+    openDraft,
+  } = useDraftConversation(controls)
+  const { select, applyConversation, loading, loadFailed, retry } =
+    useConversationNavigation(controls, openDraft)
+  const { fork, remove, rename, updateModelConfig } = useConversationActions(
+    controls,
+    openDraft,
+    applyConversation,
+    stopAndSettle,
+  )
+  const markThreadDirty = useCallback((threadId: string) => {
+    dirtyThreadIdsRef.current.add(threadId)
+  }, [])
+
+  const value = useMemo<ConversationsContextValue>(
+    () => ({
+      ...registry,
+      conversations,
+      draftModelConfig,
+      setDraftModelConfig,
+      updateModelConfig,
+      welcomeSuggestions,
+      loadedThreadId,
+      page,
+      loading,
+      pending,
+      error,
+      create,
+      ensureDraftThread,
+      fork,
+      select,
+      rename,
+      remove,
+      markThreadDirty,
+      previewTitle,
+      applyGeneratedTitle,
+    }),
+    [
+      applyGeneratedTitle,
+      conversations,
+      create,
+      draftModelConfig,
+      setDraftModelConfig,
+      ensureDraftThread,
+      error,
+      fork,
+      loadedThreadId,
+      loading,
+      markThreadDirty,
+      page,
+      pending,
+      previewTitle,
+      registry,
+      remove,
+      rename,
+      select,
+      updateModelConfig,
+      welcomeSuggestions,
+    ],
+  )
+
+  return (
+    <ConversationsContext.Provider value={value}>
+      {loadFailed && <Button onClick={retry}>重试加载会话</Button>}
+      {children}
+    </ConversationsContext.Provider>
+  )
+}

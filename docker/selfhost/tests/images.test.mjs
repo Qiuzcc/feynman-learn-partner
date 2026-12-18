@@ -29,7 +29,7 @@ test('生产镜像包含入口与依赖，迁移拒绝非业务库', t =>
         run(
           'sh',
           '-ec',
-          'test -f dist/backend.mjs && test -f dist/first-user.mjs && test ! -e .env && test ! -d node_modules/electron',
+          'test -f dist/backend.mjs && test ! -e dist/first-user.mjs && test ! -e .env && test ! -d node_modules/electron',
         )
         assert.throws(() => run(), /BACKEND_BASE_URL/)
       } else {

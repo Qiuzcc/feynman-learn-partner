@@ -1,4 +1,8 @@
-import type { KnowledgeDocRun, KnowledgeDocStep } from '@feynman-learn-partner/contracts'
+import type {
+  KnowledgeDocRun,
+  KnowledgeDocStep,
+  KnowledgeDocStepStatus,
+} from '@feynman-learn-partner/contracts'
 
 export const STEP_LABELS: Record<KnowledgeDocStep['id'], string> = {
   'extract-history': '提取会话',
@@ -28,4 +32,59 @@ export function activeStepIndex(run: KnowledgeDocRun): number {
     -1,
   )
   return lastDone >= 0 ? lastDone : 0
+}
+
+const STEP_IDS: KnowledgeDocStep['id'][] = [
+  'extract-history',
+  'generate-outline',
+  'review-outline',
+  'generate-document',
+  'review-document',
+  'save-document',
+]
+
+function fallbackSteps(run: KnowledgeDocRun): KnowledgeDocStep[] {
+  const done = (count: number): KnowledgeDocStep[] =>
+    STEP_IDS.map((id, index) => ({
+      id,
+      status: index < count ? 'done' : 'pending',
+    }))
+
+  if (run.status === 'success') {
+    return STEP_IDS.map(id => ({ id, status: 'done' }))
+  }
+  if (run.status === 'failed') {
+    return STEP_IDS.map((id, index) => ({
+      id,
+      status: index === 0 ? 'failed' : 'pending',
+    }))
+  }
+  if (run.status === 'suspended') {
+    const steps = done(run.stage === 'document' ? 4 : 2)
+    steps[run.stage === 'document' ? 4 : 2] = {
+      id: STEP_IDS[run.stage === 'document' ? 4 : 2],
+      status: 'waiting_user',
+    }
+    return steps
+  }
+  const running = done(run.stage === 'document' ? 3 : 1)
+  running[run.stage === 'document' ? 3 : 1] = {
+    id: STEP_IDS[run.stage === 'document' ? 3 : 1],
+    status: 'running',
+  }
+  return running
+}
+
+export function resolvedSteps(run: KnowledgeDocRun): KnowledgeDocStep[] {
+  return run.steps.length > 0 ? run.steps : fallbackSteps(run)
+}
+
+export function activeStatus(run: KnowledgeDocRun): KnowledgeDocStepStatus {
+  const steps = resolvedSteps(run)
+  return steps[activeStepIndex({ ...run, steps })]?.status ?? 'pending'
+}
+
+export function currentStepId(run: KnowledgeDocRun): KnowledgeDocStep['id'] {
+  const steps = resolvedSteps(run)
+  return steps[activeStepIndex({ ...run, steps })]?.id ?? 'extract-history'
 }

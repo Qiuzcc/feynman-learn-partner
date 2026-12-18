@@ -3,8 +3,9 @@ import type {
   KnowledgeDocRun,
 } from '@feynman-learn-partner/contracts'
 
-import { request } from '@/lib/request'
-import { workspaceFetch, type Scope } from '@/lib/workspace'
+import { request } from '@/lib/http/request'
+import type { Scope } from '@/lib/workspace'
+import { workspaceFetch } from '@/lib/http/workspace-fetch'
 
 export function runApi(scope: Scope) {
   function send<T>(path: string, init: RequestInit, fetchImpl?: typeof fetch) {

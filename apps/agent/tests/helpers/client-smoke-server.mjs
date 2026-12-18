@@ -19,6 +19,8 @@ globalThis.fetch = (input, init) => {
 channel('http.server.request.start').subscribe(({ request }) => {
   if (request.method === 'OPTIONS') return
   const path = request.url.split('?')[0]
+  // 注册表单在登录前查询公开开关，此时还没有工作区。
+  if (request.method === 'GET' && path === '/auth/registration-status') return
   if (path === '/identity' || /^\/auth\/(get-session|sign-in|sign-up)/.test(path)) return
   process.send({ owner: request.headers['x-expected-user-id'] ?? null, desktop: request.headers.origin === 'app://mastra-shell' })
 })

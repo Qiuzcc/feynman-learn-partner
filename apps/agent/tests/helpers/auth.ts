@@ -14,7 +14,7 @@ export function credentials() {
 }
 
 export async function startFixture(
-  registrationOpen = false,
+  registrationOpen = true,
   origins: string[] = [],
 ) {
   const listener = createServer().listen(0, '127.0.0.1')

@@ -8,8 +8,10 @@ const { send, setText, privateRequests } = vi.hoisted(() => ({
   setText: vi.fn(),
   privateRequests: [] as string[],
 }))
-vi.mock('@/features/chat/api', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/chat/api')>()),
+vi.mock('@/features/chat/conversations/api', async importOriginal => ({
+  ...(await importOriginal<
+    typeof import('@/features/chat/conversations/api')
+  >()),
   listConversations: async () => {
     privateRequests.push('list')
     return []
@@ -20,10 +22,10 @@ vi.mock('@/features/chat/api', async importOriginal => ({
   },
   createConversation: send,
 }))
-vi.mock('@/features/chat/chat-runtime-host', async () => {
+vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
   const { useEffect } = await import('react')
   const { useConversations } =
-    await import('@/features/chat/conversations-provider')
+    await import('@/features/chat/conversations/conversations-context')
   return {
     ChatRuntimeHost() {
       const { records, attachRuntime } = useConversations()
@@ -44,17 +46,21 @@ vi.mock('@/features/chat/chat-runtime-host', async () => {
   }
 })
 
+let registrationOpen = true
 let signedIn = false
 let offline = false
 const posts: string[] = []
 beforeEach(() => {
   localStorage.clear()
   vi.clearAllMocks()
+  registrationOpen = true
   signedIn = offline = false
   privateRequests.length = posts.length = 0
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const path = new URL(url, location.origin).pathname
     if (offline) return new Response(null, { status: 503 })
+    if (path === '/auth/registration-status')
+      return Response.json({ open: registrationOpen })
     if (path === '/auth/get-session')
       return Response.json(
         signedIn
@@ -81,6 +87,11 @@ beforeEach(() => {
     }
     if (init.method === 'POST' && path.startsWith('/auth/')) {
       posts.push(path)
+      if (path === '/auth/sign-up/email' && !registrationOpen)
+        return Response.json(
+          { code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED' },
+          { status: 400 },
+        )
       signedIn = path === '/auth/sign-in/email'
     } else privateRequests.push(path)
     return Response.json([])
@@ -188,13 +199,45 @@ it('waits for session verification before prompting for model and search access'
   expect(privateRequests).toHaveLength(0)
 })
 
+it('暂停注册时不收集凭据，仍能返回登录已有账号', async () => {
+  registrationOpen = false
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByRole('button', { name: /注册/ }))
+  await dialog.findByRole('status')
+  expect(dialog.queryByRole('textbox')).toBeNull()
+  await user.click(dialog.getByRole('button', { name: /登录/ }))
+  await user.type(dialog.getByLabelText('邮箱'), 'a@example.org')
+  await user.type(dialog.getByLabelText('密码'), 'password1{Enter}')
+  await screen.findByRole('button', { name: 'Alice' })
+  expect(posts).toEqual(['/auth/sign-in/email'])
+})
+
+it('填写表单期间后端暂停注册，提交后返回暂停状态', async () => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByRole('button', { name: /注册/ }))
+  await user.type(await dialog.findByLabelText('昵称'), 'Alice')
+  await user.type(dialog.getByLabelText('邮箱'), 'a@example.org')
+  await user.type(dialog.getByLabelText('密码'), 'password1')
+  registrationOpen = false
+  await user.type(dialog.getByLabelText('确认密码'), 'password1{Enter}')
+  await dialog.findByRole('status')
+  expect(dialog.queryByLabelText('确认密码')).toBeNull()
+  expect(posts).toEqual(['/auth/sign-up/email'])
+})
+
 it('checks confirmation and returns to login with email only when signup creates no session', async () => {
   const user = userEvent.setup()
   await renderWithRouter({ liveSession: true })
   await user.click(screen.getByRole('button', { name: '登录' }))
   const dialog = within(await screen.findByRole('dialog'))
   await user.click(dialog.getByRole('button', { name: /注册/ }))
-  await user.type(dialog.getByLabelText('昵称'), 'Alice')
+  await user.type(await dialog.findByLabelText('昵称'), 'Alice')
   await user.type(dialog.getByLabelText('邮箱'), 'a@example.org')
   await user.type(dialog.getByLabelText('密码'), 'password1')
   await user.type(dialog.getByLabelText('确认密码'), 'password{Enter}')
@@ -269,10 +312,47 @@ it('prompts once to sign in again when a verified workspace loses its session', 
   await renderWithRouter({ liveSession: true })
   await screen.findByRole('button', { name: 'Alice' })
   signedIn = false
-  act(() => { window.dispatchEvent(new Event('pageshow')) })
+  act(() => {
+    window.dispatchEvent(new Event('pageshow'))
+  })
   await screen.findByRole('button', { name: '登录' })
   expect(screen.queryByText(/登录已失效，请重新登录/)).toBeVisible()
-  act(() => { window.dispatchEvent(new Event('pageshow')) })
+  act(() => {
+    window.dispatchEvent(new Event('pageshow'))
+  })
   await screen.findByRole('button', { name: '登录' })
   expect(screen.queryByText(/登录已失效，请重新登录/)).toBeNull()
+})
+
+it('fills the guest draft locally and restores suggestions when cleared', async () => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  const input = screen.getByRole('textbox')
+  const prompts = screen.getByRole('group', { name: '推荐问题' })
+  const viewport = screen
+    .getByRole('list', { name: '使用流程' })
+    .closest('[data-slot="aui_thread-viewport"]')
+  expect(viewport).toContainElement(input)
+  expect(viewport).toContainElement(prompts)
+  const choices = within(prompts).getAllByRole<HTMLButtonElement>('button')
+  expect(choices).toHaveLength(3)
+  const prompt = choices[0]!.value
+  await user.click(choices[0]!)
+  expect(input).toHaveValue(prompt)
+  expect(input).toHaveFocus()
+  expect(screen.queryByRole('group', { name: '推荐问题' })).toBeNull()
+  expect(prompts).toBeInTheDocument()
+  await user.clear(input)
+  expect(screen.getByRole('group', { name: '推荐问题' })).toBe(prompts)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(privateRequests).toHaveLength(0)
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('prompts for login before adding a guest attachment', async () => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  await user.click(screen.getByRole('button', { name: '添加附件' }))
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  expect(privateRequests).toHaveLength(0)
 })

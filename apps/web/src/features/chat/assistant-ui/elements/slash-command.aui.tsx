@@ -6,10 +6,9 @@ import {
 } from '@assistant-ui/react'
 import type { FC } from 'react'
 
-export const KNOWLEDGE_DOC_COMMAND_ID = 'knowledge-doc'
+import { KNOWLEDGE_DOC_COMMAND_LABEL } from '../../knowledge-doc-command'
 
-// 命令名导出复用：欢迎页 Hero 的流程胶囊与弹层文案保持一致。
-export const KNOWLEDGE_DOC_COMMAND_LABEL = '生成知识文档'
+export const KNOWLEDGE_DOC_COMMAND_ID = 'knowledge-doc'
 
 const KNOWLEDGE_DOC_ITEM: TriggerItem = {
   id: KNOWLEDGE_DOC_COMMAND_ID,
