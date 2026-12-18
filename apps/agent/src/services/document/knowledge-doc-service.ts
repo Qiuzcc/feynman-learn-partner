@@ -1,3 +1,5 @@
+import { toAISdkMessages } from '@mastra/ai-sdk/ui'
+import type { MastraDBMessage } from '@mastra/core/agent'
 import {
   createWorkflowStateReader,
   type WorkflowState,
@@ -28,6 +30,18 @@ export class KnowledgeDocConflictError extends Error {
 
 const MAX_CONTENT_CHARACTERS = 200_000
 const DRAFT_METADATA_KEY = 'knowledgeDocDraft'
+
+// 与会话历史接口使用相同的消息转换，避免把内部工具记录当作界面锚点。
+export function lastVisibleMessageId(messages: MastraDBMessage[]) {
+  const ordered = [...messages].sort(
+    (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
+  )
+  return (
+    toAISdkMessages(ordered, { version: 'v7' }).findLast(
+      message => message.role === 'user' || message.role === 'assistant',
+    )?.id ?? null
+  )
+}
 
 type KnowledgeDocServiceDeps = {
   getMemory: () => Promise<ConversationMemory>
@@ -78,10 +92,7 @@ export class KnowledgeDocService {
       perPage: false,
       orderBy: { field: 'createdAt', direction: 'ASC' },
     })
-    const anchorMessageId =
-      [...messages].sort(
-        (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
-      )[messages.length - 1]?.id ?? null
+    const anchorMessageId = lastVisibleMessageId(messages)
 
     const workflow = this.deps.getWorkflow()
     const run = await workflow.createRun({ resourceId })

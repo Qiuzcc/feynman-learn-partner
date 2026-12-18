@@ -253,13 +253,18 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     assert.equal(secretMarkerDetected, false)
     assert.deepEqual(signals.sort(), ['logs', 'metrics', 'traces'])
 
+    // 空会话会在提取历史时失败，先完成一轮对话再模拟生成中断。
+    const beforeCrash = await chat(clientA, firstUrl, a4.id, 'before-crash')
+    await assertStatus(beforeCrash, 200)
+    await beforeCrash.text()
     const crashGate = deferred()
     releaseGate = crashGate.resolve
     providers.setChatGate(crashGate.promise)
+    const beforeCrashStart = providers.completionCalls
     const crashStart = await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId: a4.id })
     await assertStatus(crashStart, 201)
     const crashRunId = (await crashStart.json()).runId
-    await waitFor(() => providers.calls.some(call => JSON.stringify(call.body).includes('生成知识文档的内容大纲')), 'workflow provider call before crash')
+    await waitFor(() => providers.completionCalls > beforeCrashStart, 'workflow provider call before crash')
     first.child.kill('SIGKILL')
     await once(first.child, 'exit')
     releaseGate()

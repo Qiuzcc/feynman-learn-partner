@@ -274,24 +274,32 @@ export function selectAnchoredRuns(
   messageId: string | null,
   clientAnchorMessageId: string | null = null,
   clientAnchorRunId: string | null = null,
+  legacyUserId?: string | null,
 ): KnowledgeDocRun[] {
   return runs
     .filter(run => run.hasAnchor === true)
-    .filter(
-      run =>
-        run.anchorMessageId === messageId ||
-        (run.runId === clientAnchorRunId &&
-          clientAnchorMessageId !== null &&
-          clientAnchorMessageId === messageId),
-    )
+    .filter(run => {
+      const anchor =
+        run.runId === clientAnchorRunId && clientAnchorMessageId !== null
+          ? clientAnchorMessageId
+          : run.anchorMessageId
+      return (
+        anchor === messageId ||
+        (legacyUserId != null && anchor === legacyUserId)
+      )
+    })
     .slice()
     .reverse()
 }
 
 export function KnowledgeDocExchangeSlot({
   messageId,
+  legacyUserId,
+  preferClientAnchor = true,
 }: {
   messageId: string | null
+  legacyUserId?: string | null
+  preferClientAnchor?: boolean
 }) {
   const knowledgeDoc = useOptionalKnowledgeDocContext()
   if (!knowledgeDoc) return null
@@ -299,8 +307,9 @@ export function KnowledgeDocExchangeSlot({
   const anchored = selectAnchoredRuns(
     knowledgeDoc.runs,
     messageId,
-    knowledgeDoc.clientAnchorMessageId,
+    preferClientAnchor ? knowledgeDoc.clientAnchorMessageId : null,
     knowledgeDoc.clientAnchorRunId,
+    legacyUserId,
   )
   if (anchored.length === 0) return null
 

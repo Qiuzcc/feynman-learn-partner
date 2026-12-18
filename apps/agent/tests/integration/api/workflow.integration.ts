@@ -82,7 +82,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     })
     await assertStatus(chat, 200)
     await chat.text()
-    return { ...conversation, anchorMessageId: messageId }
+    return conversation
   }
   const start = async (threadId: string) => {
     const response = await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId })
@@ -114,6 +114,10 @@ test('暂停后重启只允许本人恢复一次', async () => {
     const a3 = await createConversation()
     const a4 = await createConversation(false)
     const a5 = await createConversation()
+    const history = await request(clientA, firstUrl, 'GET', `/conversations/${a1.id}/messages`)
+    await assertStatus(history, 200)
+    const lastReply = (await history.json()).messages.at(-1)
+    assert.equal(lastReply.role, 'assistant')
 
     assert.equal((await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId: a1.id, resourceId: clientA.email })).status, 400)
     assert.equal((await request(clientB, secondUrl, 'GET', `/knowledge-docs/runs/${randomUUID()}`)).status, 404)
@@ -131,7 +135,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     providers.setChatGate()
     await waitRun(runId, run => run.status === 'suspended' && run.stage === 'outline')
     const suspended = await getRun(runId)
-    assert.equal(suspended.anchorMessageId, a1.anchorMessageId)
+    assert.equal(suspended.anchorMessageId, lastReply.id)
     assert.equal(suspended.hasAnchor, true)
     assert.equal(suspended.draft, null)
     assert.equal(suspended.outline.includes('workflow-model-a'), true)
@@ -165,6 +169,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     first = await startBackend({ ...options, baseURL: firstUrl, origins: [firstUrl] })
     const savedWithoutSnapshot = await getRun(runId)
     assert.equal(savedWithoutSnapshot.status, 'success')
+    assert.equal(savedWithoutSnapshot.anchorMessageId, lastReply.id)
     assert.equal(savedWithoutSnapshot.stage, 'saved')
     assert.equal(savedWithoutSnapshot.result.documentId, saved.result.documentId)
     const documents = await (await request(clientA, firstUrl, 'GET', '/knowledge-docs')).json()
@@ -185,14 +190,16 @@ test('暂停后重启只允许本人恢复一次', async () => {
 
     const emptyRunId = await start(a4.id)
     await waitRun(emptyRunId, run => run.status === 'failed')
+    assert.equal((await getRun(emptyRunId)).anchorMessageId, null)
 
     const invalidRunId = await start(a3.id)
     await waitRun(invalidRunId, run => run.status === 'suspended')
     const activeGate = deferred()
     releaseGate = activeGate.resolve
     providers.setChatGate(activeGate.promise)
+    const beforeStart = providers.completionCalls
     const activeRunId = await start(a5.id)
-    await waitFor(() => providers.calls.some(call => JSON.stringify(call.body).includes('生成知识文档的内容大纲')), 'active workflow model call')
+    await waitFor(() => providers.completionCalls > beforeStart, 'active workflow model call')
     const modelB = await createModel('workflow-model-b', 'workflow-key-b')
     await setDefault(modelB.id)
     await mutateSettings(clientA, firstUrl, 'DELETE', `/settings/models/${modelA.id}`)

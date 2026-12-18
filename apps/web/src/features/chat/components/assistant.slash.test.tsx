@@ -41,7 +41,9 @@ const kdMocks = vi.hoisted(() => ({
 vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => kdMocks }))
 
 vi.mock('@/features/chat/conversations/api', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/chat/conversations/api')>()),
+  ...(await importOriginal<
+    typeof import('@/features/chat/conversations/api')
+  >()),
   ...apiMocks,
 }))
 
@@ -55,7 +57,11 @@ beforeEach(() => {
   for (const mock of Object.values(kdMocks)) mock.mockReset()
   kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
   kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
-  kdMocks.getKnowledgeDocRun.mockResolvedValue({
+  kdMocks.getKnowledgeDocRun.mockResolvedValue(makeRun(null))
+})
+
+function makeRun(anchorMessageId: string | null) {
+  return {
     runId: 'run-1',
     threadId: 'thread-a',
     status: 'running',
@@ -66,12 +72,12 @@ beforeEach(() => {
     draft: null,
     result: null,
     error: null,
-    anchorMessageId: null,
+    anchorMessageId,
     hasAnchor: true,
     steps: [],
     stats: { messageCount: null, sourceCount: 0 },
-  })
-})
+  }
+}
 
 function AssistantHarness({
   initialMessages,
@@ -121,6 +127,50 @@ function renderAssistant(
 }
 
 describe('Assistant slash command', () => {
+  const turn: UIMessage[] = [
+    { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Question' }] },
+    { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'Reply' }] },
+  ]
+
+  async function expectExchangeAfterReply() {
+    const card = await screen.findByTestId('kd-pill')
+    const command = screen.getByText('生成知识文档')
+    expect(screen.getByText('Reply')).toAppearBefore(command)
+    expect(command).toAppearBefore(card)
+    return card
+  }
+
+  it('anchors the command to the live reply while keeping the user message editable', async () => {
+    const user = userEvent.setup()
+    kdMocks.getKnowledgeDocRun.mockResolvedValue(makeRun('server-reply'))
+    renderAssistant(turn)
+    await user.type(screen.getByLabelText('消息输入框'), '/')
+    await user.click(
+      (await screen.findByText('生成知识文档')).closest('button')!,
+    )
+    await expectExchangeAfterReply()
+    await user.hover(screen.getByText('Question'))
+    expect(await screen.findByRole('button', { name: '编辑' })).toBeEnabled()
+  })
+
+  it.each(['u1', 'a1'])(
+    'restores a saved anchor on %s after its reply and before the next turn',
+    async anchorMessageId => {
+      kdMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun(anchorMessageId)])
+      renderAssistant([
+        ...turn,
+        { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'Next' }] },
+        {
+          id: 'a2',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'Another reply' }],
+        },
+      ])
+      const card = await expectExchangeAfterReply()
+      expect(card).toAppearBefore(screen.getByText('Next'))
+    },
+  )
+
   it.each([
     ['run limit', 'thread-a', RUN_LIMIT_MESSAGE],
     ['missing model selection', null, '请先选择模型'],
@@ -129,7 +179,9 @@ describe('Assistant slash command', () => {
     'shows %s in the input without an extra alert row',
     (_, thread, reason) => {
       const { unmount } = renderAssistant([], thread)
-      const defaultHint = screen.getByRole('textbox').getAttribute('placeholder')
+      const defaultHint = screen
+        .getByRole('textbox')
+        .getAttribute('placeholder')
       unmount()
       renderAssistant([], thread, reason)
 

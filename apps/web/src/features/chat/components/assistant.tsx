@@ -79,7 +79,12 @@ export const Assistant = ({
       state.thread.messages.findLast(message => message.role === 'user')?.id ??
       null,
   )
-  const isEmpty = useAuiState(state => state.thread.messages.length === 0)
+  const commandAnchorId = useAuiState(
+    state =>
+      state.thread.messages.findLast(
+        message => message.role === 'assistant' || message.role === 'user',
+      )?.id,
+  )
   const hasKnowledgeDoc = knowledgeDoc !== null && knowledgeDoc.threadId !== ''
   const startOrOpen = knowledgeDoc?.startOrOpen
   const threadActions = useMemo<ThreadActions>(
@@ -89,14 +94,14 @@ export const Assistant = ({
       slashCommand: startOrOpen
         ? {
             item: KNOWLEDGE_DOC_COMMAND,
-            disabled: isEmpty,
+            disabled: !commandAnchorId,
             onExecute: () => {
-              void startOrOpen(latestUserMessageId ?? undefined)
+              void startOrOpen(commandAnchorId)
             },
           }
         : undefined,
     }),
-    [actions, latestUserMessageId, startOrOpen, isEmpty],
+    [actions, latestUserMessageId, startOrOpen, commandAnchorId],
   )
 
   const components = useMemo<ThreadComponents>(
@@ -119,7 +124,7 @@ export const Assistant = ({
           contextUsageLimit={contextUsageLimit}
         />
       ),
-      ...(hasKnowledgeDoc ? { ExchangeTail: KnowledgeDocExchangeSlot } : {}),
+      ...(hasKnowledgeDoc ? { ExchangeTail: KnowledgeDocTail } : {}),
     }),
     [
       scope,
@@ -143,5 +148,41 @@ export const Assistant = ({
         sendDisabledReason={sendDisabledReason}
       />
     </div>
+  )
+}
+
+function KnowledgeDocTail({ messageId }: { messageId: string | null }) {
+  const knowledgeDoc = useOptionalKnowledgeDocContext()
+  const clientRunId = knowledgeDoc?.clientAnchorRunId
+  const serverId = clientRunId
+    ? knowledgeDoc.runs.find(run => run.runId === clientRunId)?.anchorMessageId
+    : null
+  // 实时回复与历史消息的 ID 可能不同，只有持久化锚点不在列表中时才回退。
+  const preferClientAnchor = useAuiState(
+    state =>
+      !!clientRunId &&
+      serverId !== knowledgeDoc?.clientAnchorMessageId &&
+      !state.thread.messages.some(message => message.id === serverId),
+  )
+  // 旧记录锚在用户消息上，将它交给同一轮最后一条回复，不能跨到下一轮。
+  const legacyUserId = useAuiState(state => {
+    if (messageId === null) return null
+    const { messages } = state.thread
+    const { index, role } = state.message
+    if (messages[index + 1]?.role === 'assistant') {
+      return role === 'user' ? false : null
+    }
+    if (role !== 'assistant') return null
+    let previous = index - 1
+    while (messages[previous]?.role === 'assistant') previous--
+    return messages[previous]?.role === 'user' ? messages[previous]?.id : null
+  })
+  if (legacyUserId === false) return null
+  return (
+    <KnowledgeDocExchangeSlot
+      messageId={messageId}
+      legacyUserId={legacyUserId}
+      preferClientAnchor={preferClientAnchor}
+    />
   )
 }

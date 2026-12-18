@@ -5,7 +5,7 @@ import type { RequestContext } from '@mastra/core/request-context'
 import type { RunFence, WorkflowsStorage } from '@mastra/core/storage'
 import { createWorkflowStateReader, type WorkflowState } from '@mastra/core/workflows'
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
-import { KnowledgeDocService } from './knowledge-doc-service'
+import { KnowledgeDocService, lastVisibleMessageId } from './knowledge-doc-service'
 import type { KnowledgeDocWorkflow } from '../../mastra/workflows/knowledge-doc'
 import { documentsFor, type RunRecord } from './documents'
 import { releaseOwnership, renewOwnership, withExecutionFence, withRunFence, type Execution, type executionFor } from '../execution/execution'
@@ -228,7 +228,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
       try {
         await scoped.ownedThread(owner, threadId)
         const { messages } = await deps.memory.recall({ threadId, perPage: false, orderBy: { field: 'createdAt', direction: 'ASC' } })
-        const anchorMessageId = [...messages].filter(message => message.role === 'user').sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime()).at(-1)?.id ?? null
+        const anchorMessageId = lastVisibleMessageId(messages)
         const binding = await deps.runtime.bindModel(owner, threadId)
         await deps.runtime.resolveModel(owner, binding)
         runId = randomUUID()
