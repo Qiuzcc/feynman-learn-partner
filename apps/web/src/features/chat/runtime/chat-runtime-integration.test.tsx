@@ -155,6 +155,10 @@ describe('persistent runtime view integration', () => {
       '[data-slot="aui_user-message-root"]',
     )
     expect(userMessageRoot).not.toBeNull()
+    const viewport = userMessage.closest('[data-slot="aui_thread-viewport"]')
+    expect(viewport).toContainElement(
+      screen.getByRole('textbox', { name: '消息输入框' }),
+    )
     expect(screen.queryByRole('list', { name: '使用流程' })).toBeNull()
     streamController?.close()
     await waitFor(() => {

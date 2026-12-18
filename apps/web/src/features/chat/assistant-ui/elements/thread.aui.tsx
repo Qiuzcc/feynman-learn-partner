@@ -1,4 +1,4 @@
-import { ChatContent, ChatFooter } from '@/components/chat/chat-layout'
+import { ChatContent } from '@/components/chat/chat-layout'
 import { chatStyles } from '@/components/chat/chat-styles'
 import { ThreadFollowupSuggestions } from '@/features/chat/assistant-ui/elements/follow-up-suggestions.aui'
 import { MessageMinimap } from '@/features/chat/assistant-ui/elements/message-minimap.aui'
@@ -31,7 +31,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -116,20 +115,16 @@ const ThreadRoot: FC<{
     ThreadComponentsContext,
   )
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
-  const [scrollbarWidth, setScrollbarWidth] = useState(0)
   const [isScrolling, setIsScrolling] = useState(false)
   const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const navigationRef = useRef<MessageMinimapController | null>(null)
   const paging = useHistoryPaging()
   const hasMessages = useAuiState(s => s.thread.messages.length > 0)
   const handleScroll = useCallback(() => {
-    if (viewport) {
-      setScrollbarWidth(viewport.offsetWidth - viewport.clientWidth)
-    }
     setIsScrolling(true)
     if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current)
     scrollTimeoutRef.current = setTimeout(() => setIsScrolling(false), 500)
-  }, [viewport])
+  }, [])
 
   useEffect(
     () => () => {
@@ -142,33 +137,9 @@ const ThreadRoot: FC<{
     viewport.addEventListener('scroll', handleScroll, { passive: true })
     return () => viewport.removeEventListener('scroll', handleScroll)
   }, [handleScroll, viewport])
-  useLayoutEffect(() => {
-    if (!viewport) return
-    const measureScrollbar = () =>
-      setScrollbarWidth(viewport.offsetWidth - viewport.clientWidth)
-    measureScrollbar()
-    // The virtual list can add overflow after the first layout pass.
-    const timeout = setTimeout(measureScrollbar, 0)
-    const observer = new ResizeObserver(measureScrollbar)
-    observer.observe(viewport)
-    if (viewport.firstElementChild) observer.observe(viewport.firstElementChild)
-    const virtualMessages = viewport.querySelector<HTMLElement>(
-      '[data-slot="aui_virtual-messages"]',
-    )
-    if (virtualMessages) observer.observe(virtualMessages)
-    return () => {
-      clearTimeout(timeout)
-      observer.disconnect()
-    }
-  }, [viewport])
 
   return (
-    <ThreadPrimitive.Root
-      className={chatStyles.root}
-      style={{
-        ['--thread-scrollbar-width' as string]: `${scrollbarWidth}px`,
-      }}
-    >
+    <ThreadPrimitive.Root className={chatStyles.root}>
       <Viewport
         ref={setViewport}
         turnAnchor="bottom"
@@ -200,21 +171,29 @@ const ThreadRoot: FC<{
               navigationRef={navigationRef}
             />
           </div>
+
+          <ThreadPrimitive.ViewportFooter
+            data-slot="aui_thread-viewport-footer"
+            className={cn(
+              'aui-thread-viewport-footer bg-background flex shrink-0 flex-col gap-4 overflow-visible pb-4 md:pb-6',
+              !isEmpty &&
+                'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
+            )}
+          >
+            <ThreadScrollToBottom />
+            <ThreadFollowupSuggestions />
+            <Composer
+              autoFocus={autoFocus}
+              onKnowledgeDocCommand={onKnowledgeDocCommand}
+              canSend={canSend}
+              sendDisabledReason={sendDisabledReason}
+            />
+            <AuiIf condition={isNewChatView}>
+              <ThreadSuggestions canSend={canSend} />
+            </AuiIf>
+          </ThreadPrimitive.ViewportFooter>
         </ChatContent>
       </Viewport>
-      <ChatFooter>
-        <ThreadScrollToBottom />
-        <ThreadFollowupSuggestions />
-        <Composer
-          autoFocus={autoFocus}
-          onKnowledgeDocCommand={onKnowledgeDocCommand}
-          canSend={canSend}
-          sendDisabledReason={sendDisabledReason}
-        />
-        <AuiIf condition={isNewChatView}>
-          <ThreadSuggestions canSend={canSend} />
-        </AuiIf>
-      </ChatFooter>
       <MessageMinimap viewport={viewport} navigationRef={navigationRef} />
     </ThreadPrimitive.Root>
   )

@@ -193,9 +193,7 @@ function createViewport({
   Object.defineProperty(footer, 'offsetHeight', { value: 100 })
   const virtualMessages = document.createElement('div')
   virtualMessages.dataset.slot = 'aui_virtual-messages'
-  const root = document.createElement('div')
-  root.append(viewport, footer)
-  viewport.append(virtualMessages)
+  viewport.append(virtualMessages, footer)
   return { viewport, footer, virtualMessages }
 }
 
@@ -250,7 +248,7 @@ describe('MessageMinimap integration', () => {
     )
     vi.stubGlobal('cancelAnimationFrame', clearTimeout)
     setMessages(4)
-    const { viewport, virtualMessages } = createViewport({
+    const { viewport, virtualMessages, footer } = createViewport({
       height: 600,
       scrollHeight: 600,
     })
@@ -268,6 +266,7 @@ describe('MessageMinimap integration', () => {
 
     const observer = observers.at(-1)!
     expect(observer.observed).toContain(virtualMessages)
+    expect(observer.observed).toContain(footer)
     Object.defineProperty(viewport, 'scrollHeight', {
       value: 601,
       configurable: true,
