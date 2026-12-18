@@ -21,6 +21,8 @@ import {
 } from '@/features/chat/components/history-paging'
 import { RUN_LIMIT_MESSAGE } from '../runtime/chat-runtime-registry'
 
+import { WelcomeHero } from './welcome-hero'
+
 export type AssistantProps = {
   scope: Scope
   threadId: string
@@ -80,6 +82,7 @@ const ThreadWithContextUsage: FC<
 
   const components = useMemo<ThreadComponents>(
     () => ({
+      Welcome: WelcomeHero,
       ComposerExtra: () => (
         <ModelSelector
           scope={scope}

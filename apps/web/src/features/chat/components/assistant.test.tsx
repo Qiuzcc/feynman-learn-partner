@@ -85,7 +85,7 @@ describe('Assistant', () => {
     }))
   })
 
-  it('registers the model selector in the composer extra slot', () => {
+  it('registers the welcome and model selector slots', () => {
     render(
       <Assistant
         scope={testScope}
@@ -97,7 +97,8 @@ describe('Assistant', () => {
         canStartRun
       />,
     )
-    const props = mocks.thread.mock.calls.at(-1)?.[0] as { components?: { ComposerExtra?: unknown } }
+    const props = mocks.thread.mock.calls.at(-1)?.[0] as { components?: { ComposerExtra?: unknown; Welcome?: unknown } }
+    expect(props.components?.Welcome).toBeTypeOf('function')
     expect(props.components?.ComposerExtra).toBeTypeOf('function')
   })
 
