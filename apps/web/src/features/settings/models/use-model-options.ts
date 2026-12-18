@@ -115,7 +115,7 @@ export function useSettingsForm(initial?: SettingsView, open = true) {
     } catch (reason) {
       if (reason instanceof ConversationApiError && reason.status === 409 && reason.code !== 'identity_changed') {
         setConflict(true)
-        throw new Error('设置已在其他位置更改，请重新加载。')
+        throw new Error('设置已在其他位置更改，请重新加载。', { cause: reason })
       }
       throw reason
     }

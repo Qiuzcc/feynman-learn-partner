@@ -1,5 +1,6 @@
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
+import { useLayoutEffect } from 'react'
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -91,6 +92,39 @@ afterEach(() => {
 })
 
 describe('KnowledgeDocProvider', () => {
+  it('never exposes the previous live anchor when switching threads or returning', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
+    apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(makeRun())
+    const commits = vi.fn()
+    function Probe() {
+      const { threadId, clientAnchorMessageId, clientAnchorRunId, start } =
+        useKnowledgeDocContext()
+      useLayoutEffect(() => {
+        commits(threadId, clientAnchorMessageId, clientAnchorRunId)
+      }, [threadId, clientAnchorMessageId, clientAnchorRunId])
+      return <button onClick={() => void start('live')}>Start</button>
+    }
+    const tree = (threadId: string) => (
+      <KnowledgeDocProvider threadId={threadId} onOpenPanel={vi.fn()}>
+        <Probe />
+      </KnowledgeDocProvider>
+    )
+    const view = render(tree(THREAD_A), { wrapper: TestWorkspace })
+    await flush()
+    await act(async () => screen.getByRole('button').click())
+    expect(commits).toHaveBeenLastCalledWith(THREAD_A, 'live', 'run-1')
+    commits.mockClear()
+    view.rerender(tree('thread-b'))
+    await flush()
+    view.rerender(tree(THREAD_A))
+    await flush()
+    expect(commits.mock.calls).toEqual([
+      ['thread-b', null, null],
+      [THREAD_A, null, null],
+    ])
+  })
+
   it('confirms with the shared edited content', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
     apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })

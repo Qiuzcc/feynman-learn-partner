@@ -63,16 +63,17 @@ export function useKnowledgeDocRun({
 
   const reload = useCallback(async () => {
     if (!threadId || !isCurrent()) return null
-    try {
-      const runs = await api.listKnowledgeDocRuns(threadId)
-      if (!isCurrent()) return null
-      apply(current => ({ ...current, runs, loading: false, error: null, stale: false }))
-      return runs
-    } catch (cause) {
-      fail(cause)
-      // null 表示刷新失败；调用方不能把它当成“没有 run”。
-      return null
-    }
+    return api.listKnowledgeDocRuns(threadId)
+      .then(runs => {
+        if (!isCurrent()) return null
+        apply(current => ({ ...current, runs, loading: false, error: null, stale: false }))
+        return runs
+      })
+      .catch(cause => {
+        fail(cause)
+        // null 表示刷新失败；调用方不能把它当成“没有 run”。
+        return null
+      })
   }, [threadId, isCurrent, api, apply, fail])
 
   useEffect(() => {

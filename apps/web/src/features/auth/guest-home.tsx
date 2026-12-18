@@ -17,7 +17,7 @@ export function GuestHome() {
         onToggle={onToggleSidebar}
       />
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-6 pb-16">
-        <h1 className="text-center text-2xl font-semibold">今天想学点什么？</h1>
+        <h1 className="text-center text-title font-semibold">今天想学点什么？</h1>
         {state.kind === 'guest' && state.expired && (
           <p role="status" className="text-center text-meta text-muted-foreground">
             登录已失效，请重新登录

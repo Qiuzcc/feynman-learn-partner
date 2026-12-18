@@ -107,7 +107,7 @@ export function WorkspaceGate() {
           {!offline && state.kind === 'unavailable' && (
             <div
               role="alert"
-              className="flex shrink-0 items-center justify-center gap-3 border-b bg-primary-soft px-4 py-2 text-sm"
+              className="flex shrink-0 items-center justify-center gap-3 border-b bg-primary-soft px-4 py-2 text-meta"
             >
               {storageBlocked
                 ? '无法访问本地存储，请允许存储并检查可用空间。'
@@ -118,7 +118,7 @@ export function WorkspaceGate() {
           {!offline && state.kind === 'signingOut' && (
             <div
               role="status"
-              className="flex shrink-0 items-center justify-center gap-3 border-b bg-primary-soft px-4 py-2 text-sm"
+              className="flex shrink-0 items-center justify-center gap-3 border-b bg-primary-soft px-4 py-2 text-meta"
             >
               {storageBlocked
                 ? '无法访问本地存储，请恢复存储后重试退出。'

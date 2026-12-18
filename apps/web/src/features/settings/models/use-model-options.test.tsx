@@ -1,10 +1,11 @@
 import { withWorkspaceScope } from '@/test/workspace-scope'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SettingsResponse } from '@feynman-learn-partner/contracts'
 import type { Scope } from '@/lib/workspace'
-import { invalidateModelOptions, useModelOptions } from './use-model-options'
+import { ConversationApiError } from '@/lib/http/request'
+import { invalidateModelOptions, useModelOptions, useSettingsForm } from './use-model-options'
 
 let scope: Scope
 const getSettings = vi.fn()
@@ -30,6 +31,19 @@ const snapshot: SettingsResponse = {
 beforeEach(() => {
   scope = { origin: location.origin, userId: 'a', epoch: 1, signal: new AbortController().signal }
   getSettings.mockReset().mockResolvedValue({ ...snapshot, version: 0 })
+})
+
+it('preserves the original error when reporting a settings version conflict', async () => {
+  const { result } = renderHook(() => useSettingsForm({ ...snapshot, version: 1 }), {
+    wrapper: withWorkspaceScope(scope),
+  })
+  const reason = new ConversationApiError('outdated', 409)
+  await act(async () => {
+    await expect(
+      result.current.save(() => Promise.reject(reason)),
+    ).rejects.toHaveProperty('cause', reason)
+  })
+  expect(result.current.conflict).toBe(true)
 })
 
 describe('useModelOptions', () => {
