@@ -2,7 +2,8 @@
 
 ## 开发流程
 
-- 优先采用 [Superpowers 流程](.agents/skills/using-superpowers/SKILL.md)，除非用户明确要求跳过。
+- 仅在用户明确要求使用 Superpowers 或调用 `$using-superpowers` 时，为当前任务启用 [Superpowers 流程](.agents/skills/using-superpowers/SKILL.md)。单独点名调用子技能（如 `$brainstorming`）时，只启用该技能。
+- 普通提问、修改代码、讨论或编辑技能本身均不自动启用 Superpowers。新任务需重新显式调用。
 - 默认在当前工作区使用 Inline Execution。仅当用户在本次指令中明确要求时，才启用 subagent-driven-development 或创建 worktree。
 - 执行完整计划时，每个任务单独提交一次。处理单次指令时，只有用户明确要求提交才创建 commit。
 
