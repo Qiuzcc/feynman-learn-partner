@@ -1,11 +1,12 @@
-import { app, BrowserWindow, dialog, Menu, session } from 'electron'
-import type { MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, dialog, Menu, WebContentsView } from 'electron'
+import type { MenuItemConstructorOptions, Session } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 import { APP_ENTRY_URL, APP_ORIGIN, registerAppScheme } from './app-protocol'
 import { installNavigationGuards } from './navigation'
-import { createAppSession, partitionFor, resolveBackendOrigin } from './service'
+import { createAppSession, resolveBackendOrigin } from './service'
 
 const DEV_RENDERER_URL = process.env.DESKTOP_RENDERER_URL
 const BACKEND_ORIGIN = resolveBackendOrigin(process.env.VITE_BACKEND_BASE_URL)
@@ -32,7 +33,7 @@ function buildMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
-function createWindow(allowedOrigins: string[]): void {
+function createWindow(allowedOrigins: string[], session: Session): void {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -44,7 +45,7 @@ function createWindow(allowedOrigins: string[]): void {
     trafficLightPosition: { x: 16, y: 17 },
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
-      partition: partitionFor(BACKEND_ORIGIN),
+      session,
       contextIsolation: true,
       nodeIntegration: false,
     },
@@ -57,16 +58,45 @@ function createWindow(allowedOrigins: string[]): void {
   })
 }
 
+async function loadReactDevTools(session: Session, path: string): Promise<void> {
+  const extension = await session.extensions.loadExtension(path)
+  // React DevTools 8 registers the hook asynchronously in its service worker.
+  // Query the scripting API from an extension page before navigating to React.
+  const popup = extension.manifest.action?.default_popup
+  if (!popup) return
+
+  const { webContents } = new WebContentsView({ webPreferences: { session } })
+  try {
+    await webContents.loadURL(new URL(popup, extension.url).href)
+    const deadline = Date.now() + 3000
+    while (Date.now() < deadline) {
+      const registered = await webContents.executeJavaScript(`
+        chrome.scripting.getRegisteredContentScripts({ ids: ['@react-devtools/hook'] })
+          .then(scripts => scripts.length > 0)
+      `)
+      if (registered) return
+      await delay(25)
+    }
+    throw new Error('Timed out waiting for React DevTools hook')
+  } finally {
+    webContents.close()
+  }
+}
+
 async function start(): Promise<void> {
   await registerAppScheme()
   await app.whenReady()
 
-  createAppSession(BACKEND_ORIGIN, resolveWebRoot())
+  const appSession = createAppSession(BACKEND_ORIGIN, resolveWebRoot())
 
   if (isDev) {
     const extensionPath = join(app.getAppPath(), '.devtools', 'react-devtools')
     if (existsSync(extensionPath)) {
-      await session.defaultSession.extensions.loadExtension(extensionPath)
+      try {
+        await loadReactDevTools(appSession, extensionPath)
+      } catch (error) {
+        console.warn('React DevTools initialization failed', error)
+      }
     } else {
       console.warn(`React DevTools extension not found: ${extensionPath}`)
     }
@@ -77,7 +107,7 @@ async function start(): Promise<void> {
     : [APP_ORIGIN]
 
   buildMenu()
-  createWindow(allowedOrigins)
+  createWindow(allowedOrigins, appSession)
 }
 
 if (!app.requestSingleInstanceLock()) {
