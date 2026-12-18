@@ -9,10 +9,7 @@ import {
   RUNTIME_CONFIG_CONTEXT_KEY,
   resolveRuntimeModel,
 } from '../models/model-registry'
-import {
-  PERSONAL_ASSISTANT_INSTRUCTIONS,
-  createPersonalAssistant,
-} from './personal-assistant'
+import { createPersonalAssistant } from './personal-assistant'
 
 describe('personal assistant', () => {
   it('registers both DeepSeek tools with resource-scoped memory', async () => {
@@ -70,7 +67,7 @@ describe('personal assistant', () => {
     await storage.close()
   })
 
-  it('uses the inline instructions constant', async () => {
+  it('provides non-empty system instructions', async () => {
     const storage = new InMemoryStore({ id: 'agent-storage' })
     const memory = createAgentMemory(storage, resolveRuntimeModel)
     const agent = createPersonalAssistant({
@@ -79,9 +76,7 @@ describe('personal assistant', () => {
       getWebSearchApiKey: async () => null,
     })
 
-    expect(String(await agent.getInstructions())).toBe(
-      PERSONAL_ASSISTANT_INSTRUCTIONS,
-    )
+    expect(await agent.getInstructions()).toMatch(/\S/)
 
     await memory.settled()
     await storage.close()

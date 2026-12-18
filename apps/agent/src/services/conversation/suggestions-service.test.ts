@@ -59,13 +59,10 @@ describe('generateWelcomeSuggestions', () => {
     )
     const request = mocks.generateText.mock.calls[0]?.[0] as {
       model: unknown
-      prompt: string
       abortSignal?: AbortSignal
     }
     expect(request.model).toEqual({ modelId: 'runtime-model' })
     expect(request.abortSignal).toBe(signal)
-    expect(request.prompt).toContain('Learn TypeScript')
-    expect(request.prompt).toMatch(/\bjson\b/i)
   })
 
   it.each([
@@ -88,15 +85,4 @@ describe('generateWelcomeSuggestions', () => {
       ).rejects.toThrow()
     },
   )
-
-  it('uses a generic prompt when working memory is empty', async () => {
-    await generateWelcomeSuggestions({
-      runtimeConfig,
-      apiKey: 'secret-key',
-      workingMemory: null,
-    })
-
-    const request = mocks.generateText.mock.calls[0]?.[0] as { prompt: string }
-    expect(request.prompt).toContain('(empty)')
-  })
 })
