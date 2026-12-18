@@ -1,4 +1,4 @@
-import { KNOWLEDGE_DOC_COMMAND_LABEL } from './knowledge-doc-command'
+import { KNOWLEDGE_DOC_COMMAND } from '@/lib/slash-commands'
 
 import {
   ArrowRightIcon,
@@ -32,7 +32,7 @@ export const WelcomeHero: FC = () => {
         </li>
         <li className="border-primary/45 bg-primary-soft/45 inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-dashed px-3 py-1">
           <code className="bg-primary-soft text-primary border-primary/25 rounded-md border px-1.5 py-0.5 font-mono text-caption font-semibold">
-            /{KNOWLEDGE_DOC_COMMAND_LABEL}
+            /{KNOWLEDGE_DOC_COMMAND.label}
           </code>
           <span className="text-muted-foreground text-caption font-normal">
             大纲 → 文档，自动完成

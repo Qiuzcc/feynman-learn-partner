@@ -81,7 +81,6 @@ export type ThreadProps = {
   components?: ThreadComponents | undefined
   actions?: ThreadActions
   autoFocus?: boolean | undefined
-  onKnowledgeDocCommand?: (() => void) | undefined
   canSend?: boolean
   sendDisabledReason?: string
 }
@@ -96,7 +95,6 @@ export const Thread: FC<ThreadProps> = ({
   components = EMPTY_COMPONENTS,
   actions = EMPTY_ACTIONS,
   autoFocus = true,
-  onKnowledgeDocCommand,
   canSend = true,
   sendDisabledReason,
 }) => {
@@ -109,7 +107,6 @@ export const Thread: FC<ThreadProps> = ({
           paging={paging}
           isEmpty={isEmpty}
           autoFocus={autoFocus}
-          onKnowledgeDocCommand={onKnowledgeDocCommand}
           canSend={canSend}
           sendDisabledReason={sendDisabledReason}
         />
@@ -128,14 +125,12 @@ const ThreadRoot: FC<{
   paging: ThreadProps['paging']
   isEmpty: boolean
   autoFocus: boolean
-  onKnowledgeDocCommand?: (() => void) | undefined
   canSend: boolean
   sendDisabledReason?: string
 }> = ({
   paging,
   isEmpty,
   autoFocus,
-  onKnowledgeDocCommand,
   canSend,
   sendDisabledReason,
 }) => {
@@ -201,7 +196,6 @@ const ThreadRoot: FC<{
             <ThreadFollowupSuggestions />
             <Composer
               autoFocus={autoFocus}
-              onKnowledgeDocCommand={onKnowledgeDocCommand}
               canSend={canSend}
               sendDisabledReason={sendDisabledReason}
             />

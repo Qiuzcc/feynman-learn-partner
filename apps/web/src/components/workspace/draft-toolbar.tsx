@@ -1,4 +1,4 @@
-import { PanelToggle } from '@/components/workspace/panel-toggle'
+import { PanelToggle } from './panel-toggle'
 import { cn } from '@/lib/utils'
 
 export function DraftToolbar({

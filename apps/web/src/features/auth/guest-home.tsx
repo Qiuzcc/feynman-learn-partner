@@ -18,8 +18,8 @@ import {
   SuggestionButton,
   WelcomeSuggestions,
 } from '@/components/assistant-ui/elements/welcome-suggestions'
-import { DraftToolbar } from '@/components/chat/draft-toolbar'
-import { WelcomeHero } from '@/components/chat/welcome-hero'
+import { DraftToolbar } from '@/components/workspace/draft-toolbar'
+import { WelcomeHero } from '@/components/welcome-hero'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
 import { useAuth } from './auth-context'

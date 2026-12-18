@@ -6,7 +6,7 @@ import {
 } from './pure-composer'
 import { ComposerAddAttachment, ComposerAttachments } from './attachment.aui'
 
-import { KnowledgeDocSlashCommand } from './slash-command.aui'
+import { SlashCommand } from './slash-command.aui'
 
 import { TooltipIconButton } from './tooltip-icon-button'
 
@@ -21,6 +21,7 @@ import {
 import { MicIcon, SquareIcon, PlayIcon } from 'lucide-react'
 import { useContext, type FC } from 'react'
 
+import { ThreadActionsContext } from './thread-actions-context'
 import { ThreadComponentsContext } from './thread-components-context'
 
 const shouldShowComposerResume = (s: AssistantState) =>
@@ -28,19 +29,17 @@ const shouldShowComposerResume = (s: AssistantState) =>
 
 export const Composer: FC<{
   autoFocus: boolean
-  onKnowledgeDocCommand?: (() => void) | undefined
   canSend: boolean
   sendDisabledReason?: string
-}> = ({ autoFocus, onKnowledgeDocCommand, canSend, sendDisabledReason }) => {
+}> = ({ autoFocus, canSend, sendDisabledReason }) => {
+  const { slashCommand } = useContext(ThreadActionsContext)
   const { ComposerExtra, ComposerContextUsage } = useContext(
     ThreadComponentsContext,
   )
   return (
     <ComposerPrimitive.Root render={<ComposerForm />}>
       <ComposerPrimitive.TriggerPopoverRoot>
-        {onKnowledgeDocCommand ? (
-          <KnowledgeDocSlashCommand onExecute={onKnowledgeDocCommand} />
-        ) : null}
+        {slashCommand ? <SlashCommand {...slashCommand} /> : null}
         <ComposerPrimitive.AttachmentDropzone
           render={
             <PureComposer

@@ -1,46 +1,27 @@
-import {
-  ComposerPrimitive,
-  useAuiState,
-  type TriggerAdapter,
-  type TriggerItem,
-} from '@assistant-ui/react'
-import type { FC } from 'react'
+import { ComposerPrimitive, type TriggerAdapter } from '@assistant-ui/react'
+import { useMemo } from 'react'
 
-import { KNOWLEDGE_DOC_COMMAND_LABEL } from '@/components/chat/knowledge-doc-command'
+import type { ThreadSlashCommand } from './thread-actions-context'
 
-export const KNOWLEDGE_DOC_COMMAND_ID = 'knowledge-doc'
-
-const KNOWLEDGE_DOC_ITEM: TriggerItem = {
-  id: KNOWLEDGE_DOC_COMMAND_ID,
-  type: 'command',
-  label: KNOWLEDGE_DOC_COMMAND_LABEL,
-  description: '从当前会话生成 markdown 知识文档',
-}
-
-// 无分类 + search：输入 "/" 即直接展示命令项，无需先选分类。
-const knowledgeDocSlashAdapter: TriggerAdapter = {
-  categories: () => [],
-  categoryItems: () => [],
-  search: query => {
-    const normalized = query.trim().toLowerCase()
-    if (!normalized) return [KNOWLEDGE_DOC_ITEM]
-    return [KNOWLEDGE_DOC_ITEM].filter(item =>
-      `${item.label}${item.description ?? ''}`
-        .toLowerCase()
-        .includes(normalized),
-    )
-  },
-}
-
-export const KnowledgeDocSlashCommand: FC<{ onExecute: () => void }> = ({
+export function SlashCommand({
+  item,
+  disabled,
   onExecute,
-}) => {
-  const disabled = useAuiState(state => state.thread.messages.length === 0)
+}: ThreadSlashCommand) {
+  const adapter = useMemo<TriggerAdapter>(() => {
+    const text = `${item.label}${item.description ?? ''}`.toLowerCase()
+    return {
+      categories: () => [],
+      categoryItems: () => [],
+      search: query =>
+        text.includes(query.trim().toLowerCase()) ? [item] : [],
+    }
+  }, [item])
 
   return (
     <ComposerPrimitive.TriggerPopover
       char="/"
-      adapter={knowledgeDocSlashAdapter}
+      adapter={adapter}
       className="aui-composer-command-popover bg-popover text-popover-foreground absolute bottom-full left-0 z-30 mb-2 w-72 rounded-md border p-1 shadow-md"
     >
       <ComposerPrimitive.TriggerPopover.Action
