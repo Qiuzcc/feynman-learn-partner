@@ -1,4 +1,5 @@
 import { WorkspaceMask } from '@/components/workspace/workspace-mask'
+import type { ThreadProps } from '@/components/assistant-ui/elements/thread.aui'
 import { testScope } from '@/test/scope'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +21,7 @@ vi.mock('@assistant-ui/react', () => ({
 }))
 
 vi.mock('@/components/assistant-ui/elements/thread.aui', () => ({
-  Thread: (props: { canSend?: boolean; sendDisabledReason?: string }) => {
+  Thread: (props: ThreadProps) => {
     mocks.thread(props)
     return <div data-testid="thread" />
   },

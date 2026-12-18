@@ -13,6 +13,7 @@ import {
   Thread,
   type ThreadActions,
   type ThreadComponents,
+  type ThreadProps,
 } from '@/components/assistant-ui/elements/thread.aui'
 import { useOptionalKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 import { KnowledgeDocExchangeSlot } from '@/features/knowledge-doc/knowledge-doc-exchange'
@@ -37,7 +38,7 @@ export type AssistantProps = {
     models: Parameters<typeof ModelSelector>[0]['models']
     status: Parameters<typeof ModelSelector>[0]['status']
   }
-  sendDisabledReason?: string
+  sendDisabledReason?: ThreadProps['sendDisabledReason']
   initialPage: HistoryPage
 }
 

@@ -244,10 +244,8 @@ function FakeAssistant(props: AssistantProps) {
       <button type="button" disabled={!!props.sendDisabledReason}>
         Send message
       </button>
-      {props.sendDisabledReason ? (
-        <div role="alert">
-          {props.sendDisabledReason}
-        </div>
+      {typeof props.sendDisabledReason === 'string' ? (
+        <div role="alert">{props.sendDisabledReason}</div>
       ) : null}
       <button
         type="button"

@@ -284,7 +284,9 @@ describe('ConversationRuntimeSlot', () => {
       await within(target).findByTestId('assistant-view'),
     ).toBeInTheDocument()
     expect(mocks.assistant).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sendDisabledReason: '未配置模型，无法发送' }),
+      expect.objectContaining({
+        sendDisabledReason: { placeholder: expect.any(String) },
+      }),
     )
     mocks.assistant.mockClear()
     mocks.useModelOptions.mockReturnValue({

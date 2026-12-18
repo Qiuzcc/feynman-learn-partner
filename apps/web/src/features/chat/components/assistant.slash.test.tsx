@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { KnowledgeDocProvider } from '@/features/knowledge-doc/knowledge-doc-context'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import { AssistantRuntimeProvider } from '@assistant-ui/react'
-import { Assistant } from './assistant'
+import { Assistant, type AssistantProps } from './assistant'
 import { renderableMessages } from '../messages/renderable-messages'
 
 vi.mock('@tanstack/react-virtual', () => ({
@@ -76,11 +76,11 @@ beforeEach(() => {
 function AssistantHarness({
   initialMessages,
   threadId,
-  canStartRun = true,
+  sendDisabledReason,
 }: {
   initialMessages: UIMessage[]
   threadId: string
-  canStartRun?: boolean
+  sendDisabledReason?: AssistantProps['sendDisabledReason']
 }) {
   const runtime = useChatRuntime({
     id: threadId,
@@ -96,7 +96,7 @@ function AssistantHarness({
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}
         initialPage={{ hasMore: false, nextCursor: null }}
-        sendDisabledReason={canStartRun ? undefined : RUN_LIMIT_MESSAGE}
+        sendDisabledReason={sendDisabledReason}
       />
     </AssistantRuntimeProvider>
   )
@@ -105,7 +105,7 @@ function AssistantHarness({
 function renderAssistant(
   initialMessages: UIMessage[] = [],
   threadId: string | null = 'thread-a',
-  canStartRun = true,
+  sendDisabledReason?: AssistantProps['sendDisabledReason'],
 ) {
   return render(
     <WorkspaceScopeProvider scope={testScope}>
@@ -113,7 +113,7 @@ function renderAssistant(
         <AssistantHarness
           initialMessages={initialMessages}
           threadId={threadId ?? 'new'}
-          canStartRun={canStartRun}
+          sendDisabledReason={sendDisabledReason}
         />
       </KnowledgeDocProvider>
     </WorkspaceScopeProvider>,
@@ -122,13 +122,27 @@ function renderAssistant(
 
 describe('Assistant slash command', () => {
   it('disables the composer and shows the reason at the run limit', () => {
-    renderAssistant([], 'thread-a', false)
+    renderAssistant([], 'thread-a', RUN_LIMIT_MESSAGE)
 
     expect(screen.getByLabelText('消息输入框')).toBeDisabled()
     expect(screen.getByRole('button', { name: '发送消息' })).toBeDisabled()
     expect(
       screen.getByText('已有 3 个会话正在生成，请先停止其中一个会话后再发送。'),
     ).toBeInTheDocument()
+  })
+
+  it('uses the input hint without a separate alert while a draft has no models', () => {
+    const { unmount } = renderAssistant([], null)
+    const defaultHint = screen.getByRole('textbox').getAttribute('placeholder')
+    unmount()
+
+    renderAssistant([], null, { placeholder: 'Setup required' })
+    const input = screen.getByRole('textbox')
+    expect(input).toBeDisabled()
+    expect(input.getAttribute('placeholder')).toBeTruthy()
+    expect(input.getAttribute('placeholder')).not.toBe(defaultHint)
+    expect(screen.getByRole('button', { name: '发送消息' })).toBeDisabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows a disabled command in a draft without loading knowledge doc runs', async () => {

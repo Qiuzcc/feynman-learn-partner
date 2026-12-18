@@ -30,9 +30,10 @@ const shouldShowComposerResume = (s: AssistantState) =>
 export const Composer: FC<{
   autoFocus: boolean
   canSend: boolean
-  sendDisabledReason?: string
+  sendDisabledReason?: string | { placeholder: string }
 }> = ({ autoFocus, canSend, sendDisabledReason }) => {
   const { slashCommand } = useContext(ThreadActionsContext)
+  const reason = canSend ? undefined : sendDisabledReason
   const { ComposerExtra, ComposerContextUsage } = useContext(
     ThreadComponentsContext,
   )
@@ -47,7 +48,11 @@ export const Composer: FC<{
               input={
                 <ComposerPrimitive.Input
                   render={<ComposerInput />}
-                  placeholder="问点什么，或输入 / 唤起命令…"
+                  placeholder={
+                    typeof reason === 'object'
+                      ? reason.placeholder
+                      : '问点什么，或输入 / 唤起命令…'
+                  }
                   autoFocus={autoFocus}
                   disabled={!canSend}
                 />
@@ -64,7 +69,7 @@ export const Composer: FC<{
                   <ComposerControls canSend={canSend} />
                 </>
               }
-              disabledReason={!canSend ? sendDisabledReason : undefined}
+              disabledReason={typeof reason === 'string' ? reason : undefined}
             />
           }
         />

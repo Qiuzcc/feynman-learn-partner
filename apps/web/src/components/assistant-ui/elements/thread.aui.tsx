@@ -84,7 +84,7 @@ export type ThreadProps = {
   overlaysDisabled?: boolean
   autoFocus?: boolean | undefined
   canSend?: boolean
-  sendDisabledReason?: string
+  sendDisabledReason?: ComponentProps<typeof Composer>['sendDisabledReason']
 }
 
 // Startup exposes a loading placeholder thread; treat it as a new chat so
@@ -131,7 +131,7 @@ const ThreadRoot: FC<{
   isEmpty: boolean
   autoFocus: boolean
   canSend: boolean
-  sendDisabledReason?: string
+  sendDisabledReason?: ThreadProps['sendDisabledReason']
 }> = ({
   paging,
   isEmpty,
