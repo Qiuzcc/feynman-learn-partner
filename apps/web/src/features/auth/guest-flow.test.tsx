@@ -321,3 +321,31 @@ it('prompts once to sign in again when a verified workspace loses its session', 
   await screen.findByRole('button', { name: '登录' })
   expect(screen.queryByText(/登录已失效，请重新登录/)).toBeNull()
 })
+
+it('fills the guest draft locally and restores suggestions when cleared', async () => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  const input = screen.getByRole('textbox')
+  const prompts = screen.getByRole('group', { name: '推荐问题' })
+  const choices = within(prompts).getAllByRole<HTMLButtonElement>('button')
+  expect(choices).toHaveLength(3)
+  const prompt = choices[0]!.value
+  await user.click(choices[0]!)
+  expect(input).toHaveValue(prompt)
+  expect(input).toHaveFocus()
+  expect(screen.queryByRole('group', { name: '推荐问题' })).toBeNull()
+  expect(prompts).toBeInTheDocument()
+  await user.clear(input)
+  expect(screen.getByRole('group', { name: '推荐问题' })).toBe(prompts)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(privateRequests).toHaveLength(0)
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('prompts for login before adding a guest attachment', async () => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  await user.click(screen.getByRole('button', { name: '添加附件' }))
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  expect(privateRequests).toHaveLength(0)
+})

@@ -211,6 +211,12 @@
   }
 }
 
+.aui-thread-root {
+  --composer-bg: color-mix(in oklab, var(--color-muted) 30%, transparent);
+  --composer-radius: 1rem;
+  --composer-padding: 8px;
+}
+
 [data-slot='aui_thread-content'],
 [data-slot='aui_thread-footer-content'] {
   max-width: 100%;

@@ -1,3 +1,4 @@
+import { chatStyles } from '@/components/chat/chat-styles'
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
 import { Check, ChevronDown, Loader2 } from 'lucide-react'
@@ -162,7 +163,7 @@ export function ModelSelector({
           <button
             type="button"
             aria-haspopup="dialog"
-            className="text-muted-foreground hover:bg-muted hover:text-foreground data-[popup-open]:bg-primary-soft data-[popup-open]:text-primary inline-flex h-7 max-w-56 items-center gap-1 rounded-lg px-2 text-meta"
+            className={chatStyles.model}
           />
         }
       >

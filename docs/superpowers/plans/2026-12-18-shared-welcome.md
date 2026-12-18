@@ -27,8 +27,8 @@
 ### Task 2：共享布局与游客交互
 
 修改 features/auth/guest-home.tsx 和 features/chat 下的 pages/chat-page.tsx、assistant-ui/elements 中的 thread、composer、attachment、model-selector、thread-suggestions。共享展示模块放在 components/chat。
-- [ ] 在 features/auth/guest-flow.test.tsx 验证推荐回填 expect(input).toHaveValue(prompt)、隐藏和恢复、附件登录。
-- [ ] 运行 pnpm test guest-flow，确认缺少推荐及附件。
-- [ ] 提取共享布局、工具栏样式、推荐行和顶部开关，游客直接使用 WelcomeHero，保留原生表单。
-- [ ] 运行 pnpm test、pnpm typecheck 和 lint，检查窄屏及桌面布局。
-- [ ] 提交 feat(web): 统一游客与新会话布局和输入体验
+- [x] 在 features/auth/guest-flow.test.tsx 验证推荐回填 expect(input).toHaveValue(prompt)、隐藏和恢复、附件登录。
+- [x] 运行 pnpm test guest-flow，确认缺少推荐及附件。
+- [x] 提取共享布局、工具栏样式、推荐行和顶部开关，游客直接使用 WelcomeHero，保留原生表单。
+- [x] 运行 pnpm test、pnpm typecheck 和 lint，检查窄屏及桌面布局。
+- [x] 提交 feat(web): 统一游客与新会话布局和输入体验

@@ -1,3 +1,4 @@
+import { chatStyles } from '@/components/chat/chat-styles'
 import {
   ComposerAddAttachment,
   ComposerAttachments,
@@ -39,14 +40,14 @@ export const Composer: FC<{
           render={
             <div
               data-slot="aui_composer-shell"
-              className="border-foreground/10 hover:border-foreground/20 hover:shadow-sm focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color,box-shadow] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]"
+              className={chatStyles.shell}
             />
           }
         >
           <ComposerAttachments />
           <ComposerPrimitive.Input
             placeholder="问点什么，或输入 / 唤起命令…"
-            className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-body leading-6 outline-none"
+            className={chatStyles.input}
             rows={1}
             autoFocus={autoFocus}
             enterKeyHint="send"
@@ -80,16 +81,16 @@ const ComposerAction: FC<{ canSend: boolean }> = ({ canSend }) => {
   )
 
   return (
-    <div className="aui-composer-action-wrapper relative flex items-center justify-between">
+    <div className={chatStyles.actions}>
       {ComposerExtra ? (
-        <div className="aui-composer-action-start flex items-center gap-1.5">
+        <div className={chatStyles.start}>
           <ComposerAddAttachment />
           <ComposerExtra />
         </div>
       ) : (
         <ComposerAddAttachment />
       )}
-      <div className="flex items-center gap-1.5">
+      <div className={chatStyles.end}>
         {ComposerContextUsage ? <ComposerContextUsage /> : null}
         <AuiIf condition={s => s.thread.capabilities.dictation}>
           <AuiIf condition={s => s.composer.dictation == null}>
@@ -143,7 +144,7 @@ const ComposerAction: FC<{ canSend: boolean }> = ({ canSend }) => {
                 type="button"
                 variant="default"
                 size="icon"
-                className="aui-composer-send hover:bg-primary-hover size-7 rounded-full"
+                className={chatStyles.send}
                 aria-label="发送消息"
                 disabled={!canSend}
               />

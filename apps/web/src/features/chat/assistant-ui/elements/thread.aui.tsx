@@ -1,3 +1,5 @@
+import { ChatContent, ChatFooter } from '@/components/chat/chat-layout'
+import { chatStyles } from '@/components/chat/chat-styles'
 import { ThreadFollowupSuggestions } from '@/features/chat/assistant-ui/elements/follow-up-suggestions.aui'
 import { MessageMinimap } from '@/features/chat/assistant-ui/elements/message-minimap.aui'
 
@@ -162,12 +164,8 @@ const ThreadRoot: FC<{
 
   return (
     <ThreadPrimitive.Root
-      className="aui-root aui-thread-root bg-background @container relative flex h-full flex-col"
+      className={chatStyles.root}
       style={{
-        ['--composer-bg' as string]:
-          'color-mix(in oklab, var(--color-muted) 30%, transparent)',
-        ['--composer-radius' as string]: '1rem',
-        ['--composer-padding' as string]: '8px',
         ['--thread-scrollbar-width' as string]: `${scrollbarWidth}px`,
       }}
     >
@@ -178,15 +176,9 @@ const ThreadRoot: FC<{
         scrollToBottomOnThreadSwitch={false}
         data-slot="aui_thread-viewport"
         data-scrolling={isScrolling ? 'true' : 'false'}
-        className="relative flex flex-1 flex-col overflow-x-auto overflow-y-auto scroll-smooth"
+        className={chatStyles.viewport}
       >
-        <div
-          data-slot="aui_thread-content"
-          className={cn(
-            'mx-auto flex w-full flex-1 flex-col px-4 pt-4',
-            isEmpty && 'justify-center',
-          )}
-        >
+        <ChatContent centered={isEmpty}>
           <AuiIf condition={isNewChatView}>
             <Welcome />
           </AuiIf>
@@ -208,30 +200,21 @@ const ThreadRoot: FC<{
               navigationRef={navigationRef}
             />
           </div>
-        </div>
+        </ChatContent>
       </Viewport>
-      <div
-        data-slot="aui_thread-viewport-footer"
-        style={{ paddingRight: 'var(--thread-scrollbar-width, 0px)' }}
-        className="aui-thread-viewport-footer bg-background relative flex shrink-0 flex-col overflow-visible pb-4 md:pb-6"
-      >
-        <div
-          data-slot="aui_thread-footer-content"
-          className="mx-auto flex w-full flex-col gap-4 px-4"
-        >
-          <ThreadScrollToBottom />
-          <ThreadFollowupSuggestions />
-          <Composer
-            autoFocus={autoFocus}
-            onKnowledgeDocCommand={onKnowledgeDocCommand}
-            canSend={canSend}
-            sendDisabledReason={sendDisabledReason}
-          />
-          <AuiIf condition={isNewChatView}>
-            <ThreadSuggestions canSend={canSend} />
-          </AuiIf>
-        </div>
-      </div>
+      <ChatFooter>
+        <ThreadScrollToBottom />
+        <ThreadFollowupSuggestions />
+        <Composer
+          autoFocus={autoFocus}
+          onKnowledgeDocCommand={onKnowledgeDocCommand}
+          canSend={canSend}
+          sendDisabledReason={sendDisabledReason}
+        />
+        <AuiIf condition={isNewChatView}>
+          <ThreadSuggestions canSend={canSend} />
+        </AuiIf>
+      </ChatFooter>
       <MessageMinimap viewport={viewport} navigationRef={navigationRef} />
     </ThreadPrimitive.Root>
   )

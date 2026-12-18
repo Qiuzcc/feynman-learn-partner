@@ -155,6 +155,7 @@ describe('persistent runtime view integration', () => {
       '[data-slot="aui_user-message-root"]',
     )
     expect(userMessageRoot).not.toBeNull()
+    expect(screen.queryByRole('list', { name: '使用流程' })).toBeNull()
     streamController?.close()
     await waitFor(() => {
       expect(container.querySelector('time')).not.toBeNull()
@@ -207,6 +208,7 @@ describe('persistent runtime view integration', () => {
       name: /帮我规划今天的任务/,
     })
     expect(suggestion).toBeVisible()
+    expect(screen.getByRole('list', { name: '使用流程' })).toBeVisible()
 
     await user.type(screen.getByRole('textbox', { name: '消息输入框' }), '你')
 

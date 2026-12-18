@@ -8,7 +8,7 @@ import {
 } from 'react-resizable-panels'
 
 import { PageHeader } from '@/components/workspace/page-header'
-import { cn } from '@/lib/utils'
+import { DraftToolbar } from '@/components/chat/draft-toolbar'
 import { KnowledgeDocPanel } from '@/features/knowledge-doc/knowledge-doc-panel'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -141,28 +141,11 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
       >
         <div className="relative flex h-full min-w-0 flex-col">
           {isDraft ? (
-            <>
-              {/* 草稿态无列头：透明拖拽条承接窗口拖拽，开关悬浮左上角。 */}
-              <div
-                data-testid="draft-drag-region"
-                aria-hidden
-                className="absolute inset-x-0 top-0 z-10 h-10 [-webkit-app-region:drag]"
-              />
-              <div
-                data-testid="draft-toolbar"
-                data-traffic-inset={reserveTrafficLights}
-                className={cn(
-                  'absolute top-2.5 z-20',
-                  reserveTrafficLights ? 'left-20' : 'left-2.5',
-                )}
-              >
-                <PanelToggle
-                  side="left"
-                  collapsed={sidebarCollapsed}
-                  onToggle={onToggleSidebar}
-                />
-              </div>
-            </>
+            <DraftToolbar
+              sidebarCollapsed={sidebarCollapsed}
+              onToggleSidebar={onToggleSidebar}
+              reserveTrafficLights={reserveTrafficLights}
+            />
           ) : (
             <PageHeader
               title={title}
