@@ -32,6 +32,8 @@ export type KnowledgeDocExchangeProps = {
   latest: boolean
   stale?: boolean
   editorDraft: { key: string; content: string } | null
+  onCancel: () => void
+  cancelling: boolean
   onOpenPanel: () => void
   onConfirm: () => Promise<void>
   onRetry: () => Promise<void>
@@ -93,9 +95,23 @@ export function KnowledgeDocExchange({
   stale = false,
   editorDraft,
   onOpenPanel,
+  onCancel,
+  cancelling,
   onConfirm,
   onRetry,
 }: KnowledgeDocExchangeProps) {
+  if (run.status === 'cancelled' || run.status === 'cancelling' || cancelling) {
+    return (
+      <div
+        data-slot="knowledge-doc-exchange"
+        role="status"
+        className="text-muted-foreground flex items-center gap-2 rounded-xl border p-3.5 text-meta"
+      >
+        <FileTextIcon className="size-4" aria-hidden />
+        知识文档 · {run.status === 'cancelled' ? '已放弃' : '正在放弃…'}
+      </div>
+    )
+  }
   const steps = resolvedSteps(run)
   const active = activeStepIndex({ ...run, steps })
   const editedContent =
@@ -199,11 +215,29 @@ export function KnowledgeDocExchange({
       )}
 
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+        {latest && (run.status === 'running' || run.status === 'suspended') ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-muted-foreground mr-auto"
+            onClick={onCancel}
+          >
+            放弃生成
+          </Button>
+        ) : null}
         {review ? (
           <Button type="button" variant="ghost" onClick={onOpenPanel}>
             打开面板
           </Button>
-        ) : run.status === 'failed' || stale ? (
+        ) : stale ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void onRetry()}
+          >
+            刷新状态
+          </Button>
+        ) : run.status === 'failed' ? (
           <Button type="button" onClick={() => void onRetry()}>
             <RotateCwIcon className="size-4" aria-hidden />
             重试
@@ -287,7 +321,7 @@ export function KnowledgeDocExchangeSlot({
   )
   if (anchored.length === 0) return null
 
-  const latestId = knowledgeDoc.runs[0]?.runId
+  const latestId = knowledgeDoc.run?.runId
 
   return (
     <div className={cn('px-2 pt-2', messageId === null && 'pb-4')}>
@@ -296,15 +330,23 @@ export function KnowledgeDocExchangeSlot({
         return (
           <div key={run.runId} className="flex flex-col gap-2">
             <KnowledgeDocCommandBubble />
+            {latest && knowledgeDoc.error ? (
+              <p role="alert" className="text-destructive text-meta">
+                {knowledgeDoc.error}
+              </p>
+            ) : null}
             <KnowledgeDocExchange
               run={run}
               latest={latest}
               stale={latest && knowledgeDoc.stale}
               editorDraft={knowledgeDoc.editorDraft}
               onOpenPanel={knowledgeDoc.openPanel}
+              onCancel={knowledgeDoc.requestCancel}
+              cancelling={latest && knowledgeDoc.cancelling}
               onConfirm={knowledgeDoc.confirm}
               onRetry={async () => {
-                await knowledgeDoc.start(messageId ?? undefined)
+                if (knowledgeDoc.stale) await knowledgeDoc.reload()
+                else await knowledgeDoc.start(messageId ?? undefined)
               }}
             />
           </div>

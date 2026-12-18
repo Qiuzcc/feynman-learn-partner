@@ -9,6 +9,7 @@ import {
 
 import { PageHeader } from '@/components/workspace/page-header'
 import { DraftToolbar } from '@/components/workspace/draft-toolbar'
+import { useOptionalKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 import { KnowledgeDocPanel } from '@/features/knowledge-doc/knowledge-doc-panel'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -64,6 +65,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
   const [docCollapsed, setDocCollapsed] = useState(false)
   const docPanelRef = usePanelRef()
+  const knowledgeDoc = useOptionalKnowledgeDocContext()
   const panelRequest = useKnowledgeDocPanelRequest()
   const previousThreadIdRef = useRef(loadedThreadId)
   const isDraft = loadedThreadId === DRAFT_THREAD_ID
@@ -80,7 +82,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
   const canShowDocPanel =
     !isDraft &&
     loadedThreadId !== null &&
-    (page.messages.length > 0 || runtimeHasMessages)
+    (page.messages.length > 0 || runtimeHasMessages || (knowledgeDoc?.run && knowledgeDoc.blocksSend))
   const docPanelMounted =
     knowledgeDocOpen &&
     !isDraft &&

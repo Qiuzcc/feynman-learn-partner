@@ -92,14 +92,14 @@
 
 **接口**　`KnowledgeDocContextValue` 增加 `blocksSend: boolean`、`cancelling: boolean` 和 `requestCancel(): void`。卡片增加 `onCancel: () => void` 与 `cancelling: boolean`。面板与卡片调用同一入口。Provider 只挂载一个确认框，确认目标绑定当前 Scope、threadId、runId 和阶段。
 
-- [ ] 编写 `asks before discarding edited content` 覆盖编辑不足 800 ms、删空、已保存草稿、仅打开原文、继续编辑、Esc 和服务端要求确认。断言未编辑时只发一次 false，确认后只发一次 true，继续编辑时取消请求为零且自动保存仍执行。
-- [ ] 编写 `preserves draft on cancellation failure`、`renders a terminal cancelled record at its anchor` 和 `offers cancellation without a visible anchor`。验证错误可重试、放弃后无确认或重试按钮、面板无编辑器、原锚点不变、历史卡片不能操作新任务。运行 `pnpm --filter web exec vitest run src/features/knowledge-doc src/features/chat/pages/chat-page.test.tsx`，预期缺少放弃入口。
-- [ ] 在 Provider 以当前阶段原文、匹配的本地 editorDraft 和服务端 draft 判断是否有编辑。点击放弃时如有编辑先弹出规格中的确认框。继续编辑不清定时器，真正提交时暂停该任务的定时写入并串行处理在途保存。请求失败保留编辑，重新安排未落盘保存；确认已放弃后清理匹配草稿。切换会话或阶段后关闭旧弹窗。
-- [ ] 卡片与面板实现规格状态表。超时仅提供刷新和放弃。对 cancelling 和 cancelled 提前分支，避免空步骤被回退为「生成大纲中」。按上下文选中的 runId 判断可操作卡片，不改变 `selectAnchoredRuns` 的锚点和排序。锚点不可见时仍可经顶部按钮打开面板。
-- [ ] 在 `knowledge-doc-context.test.tsx` 中延迟列表和创建响应，同一轮连续调用两次 `startOrOpen`，验证 `expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledTimes(1)`。覆盖列表首项已结束但旧任务仍在等待确认、收到 409 后重新读取任务、预检失败及切换会话后重试。
-- [ ] 在 Provider 的 `startOrOpen` 首个 await 前同步标记本会话正在预检，拦截重复调用。检查完整任务列表，任何活动任务均不得新建。将预检、创建和首个快照加载连续纳入 blocksSend，避免状态切换的空档。创建冲突或响应丢失时先重新查询，不自动补发创建请求。标记按 Scope 和会话清理，旧请求的 finally 不得解除新会话的限制。
-- [ ] 从启动预检开始到任务结束派生 blocksSend。仅在有 threadId 且首次加载期间暂缓发送。初次读取失败时显示重载入口，由服务端继续保护写入；已知活动任务的刷新失败则保留原限制。保留已有正文预览、确认保存和失败重试。重跑本任务测试及 `pnpm --filter web typecheck`，确认通过。
-- [ ] 提交 `feat(web): 支持从知识文档卡片和面板放弃生成`。
+- [x] 编写 `asks before discarding edited content` 覆盖编辑不足 800 ms、删空、已保存草稿、仅打开原文、继续编辑、Esc 和服务端要求确认。断言未编辑时只发一次 false，确认后只发一次 true，继续编辑时取消请求为零且自动保存仍执行。
+- [x] 编写 `preserves draft on cancellation failure`、`renders a terminal cancelled record at its anchor` 和 `offers cancellation without a visible anchor`。验证错误可重试、放弃后无确认或重试按钮、面板无编辑器、原锚点不变、历史卡片不能操作新任务。运行 `pnpm --filter web exec vitest run src/features/knowledge-doc src/features/chat/pages/chat-page.test.tsx`，预期缺少放弃入口。
+- [x] 在 Provider 以当前阶段原文、匹配的本地 editorDraft 和服务端 draft 判断是否有编辑。点击放弃时如有编辑先弹出规格中的确认框。继续编辑不清定时器，真正提交时暂停该任务的定时写入并串行处理在途保存。请求失败保留编辑，重新安排未落盘保存；确认已放弃后清理匹配草稿。切换会话或阶段后关闭旧弹窗。
+- [x] 卡片与面板实现规格状态表。超时仅提供刷新和放弃。对 cancelling 和 cancelled 提前分支，避免空步骤被回退为「生成大纲中」。按上下文选中的 runId 判断可操作卡片，不改变 `selectAnchoredRuns` 的锚点和排序。锚点不可见时仍可经顶部按钮打开面板。
+- [x] 在 `knowledge-doc-context.test.tsx` 中延迟列表和创建响应，同一轮连续调用两次 `startOrOpen`，验证 `expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledTimes(1)`。覆盖列表首项已结束但旧任务仍在等待确认、收到 409 后重新读取任务、预检失败及切换会话后重试。
+- [x] 在 Provider 的 `startOrOpen` 首个 await 前同步标记本会话正在预检，拦截重复调用。检查完整任务列表，任何活动任务均不得新建。将预检、创建和首个快照加载连续纳入 blocksSend，避免状态切换的空档。创建冲突或响应丢失时先重新查询，不自动补发创建请求。标记按 Scope 和会话清理，旧请求的 finally 不得解除新会话的限制。
+- [x] 从启动预检开始到任务结束派生 blocksSend。仅在有 threadId 且首次加载期间暂缓发送。初次读取失败时显示重载入口，由服务端继续保护写入；已知活动任务的刷新失败则保留原限制。保留已有正文预览、确认保存和失败重试。重跑本任务测试及 `pnpm --filter web typecheck`，确认通过。
+- [x] 提交 `feat(web): 支持从知识文档卡片和面板放弃生成`。
 
 ### Task 5：保留聊天输入，禁用发送和生成文档的 slash 命令
 

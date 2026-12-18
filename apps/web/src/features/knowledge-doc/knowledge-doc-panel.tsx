@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 
+import { Button } from '@/components/ui/button'
 import { MarkdownEditor } from '@/components/markdown/markdown-editor'
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import {
@@ -19,13 +20,24 @@ function badgeLabel(run: KnowledgeDocRun | null): string | null {
   if (run.status === 'suspended') {
     return run.stage === 'document' ? '等待确认正文' : '等待确认大纲'
   }
+  if (run.status === 'cancelled') return '已放弃'
+  if (run.status === 'cancelling') return '正在放弃…'
   if (run.status === 'success') return '已保存'
   return '失败'
 }
 
 export function KnowledgeDocPanel() {
-  const { run, loading, error, stale, editorDraft, setEditorContent } =
-    useKnowledgeDocContext()
+  const {
+    run,
+    loading,
+    error,
+    stale,
+    editorDraft,
+    setEditorContent,
+    cancelling,
+    requestCancel,
+    reload,
+  } = useKnowledgeDocContext()
 
   const status = run?.status
   const stage = run?.stage
@@ -57,6 +69,9 @@ export function KnowledgeDocPanel() {
           className="bg-destructive/10 text-destructive mx-4 mt-3 rounded-md border p-3 text-meta"
         >
           {error}
+          <Button type="button" variant="ghost" onClick={() => void reload()}>
+            刷新状态
+          </Button>
         </div>
       ) : null}
 
@@ -73,6 +88,12 @@ export function KnowledgeDocPanel() {
               生成知识文档，再用对话区的卡片完成确认与保存。
             </p>
           </div>
+        ) : run.status === 'cancelled' || run.status === 'cancelling' ? (
+          <p className="text-muted-foreground text-meta" role="status">
+            {run.status === 'cancelled'
+              ? '已放弃本次生成，可以继续对话。'
+              : '正在放弃…'}
+          </p>
         ) : run.status === 'running' ? (
           <div className="flex h-full flex-col items-center justify-center gap-3">
             <p aria-busy="true" className="text-muted-foreground text-meta">
@@ -80,7 +101,14 @@ export function KnowledgeDocPanel() {
             </p>
             {stale ? (
               <p className="text-destructive text-meta">
-                生成似乎已中断，可在对话区的卡片中重试。
+                生成似乎已中断。
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => void reload()}
+                >
+                  刷新状态
+                </Button>
               </p>
             ) : null}
           </div>
@@ -120,9 +148,19 @@ export function KnowledgeDocPanel() {
         )}
       </div>
 
-      {status === 'suspended' ? (
-        <footer className="text-muted-foreground shrink-0 border-t px-4 py-2 text-caption">
-          确认与保存操作在对话区的卡片上完成。
+      {status === 'suspended' || status === 'running' ? (
+        <footer className="text-muted-foreground flex flex-wrap items-center justify-end gap-2 border-t px-4 py-2 text-meta">
+          {status === 'suspended' && (
+            <span className="mr-auto">在对话卡片中确认或保存。</span>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={cancelling}
+            onClick={requestCancel}
+          >
+            {cancelling ? '正在放弃…' : '放弃生成'}
+          </Button>
         </footer>
       ) : null}
     </aside>

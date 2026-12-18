@@ -10,6 +10,7 @@ import { KnowledgeDocPanel } from './knowledge-doc-panel'
 
 const apiMocks = vi.hoisted(() => ({
   listKnowledgeDocRuns: vi.fn(),
+  cancelKnowledgeDocRun: vi.fn(),
   getKnowledgeDocRun: vi.fn(),
   startKnowledgeDocRun: vi.fn(),
   resumeKnowledgeDocRun: vi.fn(),
@@ -238,7 +239,25 @@ describe('KnowledgeDocPanel', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(121_500))
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
+    apiMocks.cancelKnowledgeDocRun.mockResolvedValue(makeRun({ status: 'cancelled', stage: null }))
+    fireEvent.click(screen.getByRole('button', { name: '放弃生成' }))
+    await flush()
+    expect(apiMocks.cancelKnowledgeDocRun).toHaveBeenCalledWith('run-1', false)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('protects persisted edits from the panel and keeps them on Escape', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun({ draft: '已保存编辑' })])
+    await renderPanel()
+    await flush()
+    fireEvent.click(screen.getByRole('button', { name: '放弃生成' }))
+    await flush()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await flush()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(apiMocks.cancelKnowledgeDocRun).not.toHaveBeenCalled()
+    expect(screen.getByTestId('md-editor')).toHaveValue('已保存编辑')
   })
 
   it('restores the shared edited content when remounted', async () => {

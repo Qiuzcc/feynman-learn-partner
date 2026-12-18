@@ -58,6 +58,7 @@ async function renderCard(
     editorDraft?: { key: string; content: string } | null
   } = {},
 ) {
+  const onCancel = vi.fn()
   const onConfirm = vi.fn().mockResolvedValue(undefined)
   const onRetry = vi.fn().mockResolvedValue(undefined)
   const onOpenPanel = vi.fn()
@@ -67,13 +68,15 @@ async function renderCard(
       run={run}
       latest={options.latest ?? true}
       editorDraft={options.editorDraft ?? null}
+      onCancel={onCancel}
+      cancelling={false}
       onConfirm={onConfirm}
       onRetry={onRetry}
       onOpenPanel={onOpenPanel}
     />,
   )
 
-  return { onConfirm, onRetry, onOpenPanel }
+  return { onConfirm, onRetry, onOpenPanel, onCancel }
 }
 
 describe('KnowledgeDocExchange', () => {
@@ -248,6 +251,9 @@ function makeContext(runs: KnowledgeDocRun[]) {
     loading: false,
     error: null,
     stale: false,
+    blocksSend: true,
+    requestCancel: vi.fn(),
+    cancelling: false,
     editorDraft: null,
     setEditorContent: vi.fn(),
     start: vi.fn().mockResolvedValue(undefined),
@@ -388,4 +394,22 @@ it('passes the live message anchor when retrying a failed run', () => {
   )
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   expect(context.start).toHaveBeenCalledWith('live')
+})
+
+it('cancels from an active card', async () => {
+  const { onCancel } = await renderCard(makeRun())
+  fireEvent.click(screen.getByRole('button', { name: '放弃生成' }))
+  expect(onCancel).toHaveBeenCalledOnce()
+})
+
+it('keeps a cancelled command at the anchor without actions or steps', () => {
+  const runs = [makeRun({ status: 'cancelled', stage: null })]
+  const { container } = render(
+    <KnowledgeDocContext.Provider value={makeContext(runs)}>
+      <KnowledgeDocExchangeSlot messageId="m1" />
+    </KnowledgeDocContext.Provider>,
+  )
+  expect(container).not.toBeEmptyDOMElement()
+  expect(screen.queryByTestId('kd-step')).toBeNull()
+  expect(screen.queryByRole('button')).toBeNull()
 })

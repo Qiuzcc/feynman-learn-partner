@@ -12,7 +12,8 @@ import {
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { stageKey } from '@/features/knowledge-doc/knowledge-doc-steps'
-import { useKnowledgeDocRun } from './use-knowledge-doc-run'
+import { KnowledgeDocCancelDialog } from './knowledge-doc-cancel-dialog'
+import { isActiveRun, useKnowledgeDocRun } from './use-knowledge-doc-run'
 
 export type KnowledgeDocContextValue = {
   threadId: string
@@ -21,6 +22,9 @@ export type KnowledgeDocContextValue = {
   loading: boolean
   error: string | null
   stale: boolean
+  blocksSend: boolean
+  cancelling: boolean
+  requestCancel: () => void
   editorDraft: { key: string; content: string } | null
   setEditorContent: (content: string) => void
   start: (messageId?: string) => Promise<string | null>
@@ -56,6 +60,9 @@ export function KnowledgeDocProvider({
     error,
     stale,
     start: createRun,
+    starting,
+    cancel,
+    cancelling: stopping,
     reload: reloadRuns,
     resume,
     saveDraft,
@@ -75,6 +82,46 @@ export function KnowledgeDocProvider({
   const scope = useWorkspaceScope()
   const key = stageKey(run)
 
+  const [preflight, setPreflight] = useState(false)
+  const [dialogKey, setDialogKey] = useState<string | null>(null)
+  const [discarding, setDiscarding] = useState(false)
+  const cancelling = stopping || discarding
+  const blocksSend =
+    loading ||
+    starting ||
+    preflight ||
+    cancelling ||
+    !!(run && isActiveRun(run))
+  const opening = useRef(false)
+  const writing = useRef<Promise<void> | null>(null)
+  const operation = useRef<'cancel' | 'confirm' | null>(null)
+  const identity = useMemo(() => ({ threadId, scope }), [threadId, scope])
+  const current = useRef<typeof identity | null>(identity)
+  const isCurrent = useCallback(
+    () => current.current === identity && !scope.signal.aborted,
+    [identity, scope],
+  )
+
+  useEffect(() => {
+    current.current = identity
+    return () => {
+      current.current = null
+      opening.current = false
+      writing.current = null
+      operation.current = null
+    }
+  }, [identity])
+
+  const [owner, setOwner] = useState(identity)
+  if (owner !== identity) {
+    setOwner(identity)
+    setPreflight(false)
+    setDiscarding(false)
+    setClientAnchor(null)
+  }
+  if (dialogKey && dialogKey !== key) setDialogKey(null)
+  if (editorDraft && editorDraft.key !== key) setEditorDraft(null)
+
   const clearDraftTimer = useCallback(() => {
     if (!draftTimerRef.current) return
     clearTimeout(draftTimerRef.current)
@@ -90,70 +137,160 @@ export function KnowledgeDocProvider({
     }
   }, [scope, key, clearDraftTimer])
 
-  // 在子组件读取新会话的上下文前丢弃旧锚点，切回时也不再复用。
-  if (clientAnchor && clientAnchor.threadId !== threadId) setClientAnchor(null)
+  const queueDraft = useCallback(
+    (content: string) => {
+      const save = () => (isCurrent() ? saveDraft(content) : Promise.resolve())
+      const pending = writing.current ? writing.current.then(save) : save()
+      writing.current = pending
+      void pending.finally(() => {
+        if (writing.current === pending) writing.current = null
+      })
+      return pending
+    },
+    [isCurrent, saveDraft],
+  )
+
+  const scheduleDraft = useCallback(
+    (content: string) => {
+      clearDraftTimer()
+      if (!content) return
+      draftTimerRef.current = setTimeout(() => {
+        draftTimerRef.current = null
+        void queueDraft(content)
+      }, DRAFT_DEBOUNCE_MS)
+    },
+    [clearDraftTimer, queueDraft],
+  )
 
   const setEditorContent = useCallback(
     (content: string) => {
-      if (!key) return
+      if (!key || operation.current) return
       setEditorDraft({ key, content })
-      clearDraftTimer()
-      draftTimerRef.current = setTimeout(() => {
-        draftTimerRef.current = null
-        void saveDraft(content)
-      }, DRAFT_DEBOUNCE_MS)
+      scheduleDraft(content)
     },
-    [key, saveDraft, clearDraftTimer],
+    [key, scheduleDraft],
   )
+
+  const discard = useCallback(
+    async (consent: boolean) => {
+      if (!run || !isActiveRun(run) || operation.current || stopping) return
+      operation.current = 'cancel'
+      setDiscarding(true)
+      setDialogKey(null)
+      clearDraftTimer()
+      try {
+        if (writing.current) await writing.current
+        if (!isCurrent()) return
+        const result = await cancel(run.runId, consent)
+        if (!isCurrent()) return
+        if (!result && editorDraft?.key === key)
+          scheduleDraft(editorDraft.content)
+      } catch {
+        // cancel 仅在另一窗口写入了尚未确认的草稿时抛出。
+        if (isCurrent()) setDialogKey(key)
+      } finally {
+        if (isCurrent()) {
+          operation.current = null
+          setDiscarding(false)
+        }
+      }
+    },
+    [
+      run,
+      stopping,
+      clearDraftTimer,
+      isCurrent,
+      cancel,
+      editorDraft,
+      key,
+      scheduleDraft,
+    ],
+  )
+
+  const requestCancel = useCallback(() => {
+    if (!run || operation.current || cancelling) return
+    const original = run.stage === 'outline' ? run.outline : run.document
+    if (
+      key &&
+      ((editorDraft?.key === key && editorDraft.content !== original) ||
+        (run.draft !== null && run.draft !== original))
+    ) {
+      setDialogKey(key)
+    } else {
+      void discard(false)
+    }
+  }, [run, key, editorDraft, cancelling, discard])
 
   const reload = useCallback(async () => {
     await reloadRuns()
   }, [reloadRuns])
 
   const confirm = useCallback(async () => {
-    if (!run || run.status !== 'suspended' || !key) return
-    // 卡片与面板共用入口：先取消待写草稿，再由 confirm 统一落盘后 resume。
-    clearDraftTimer()
+    if (!run || !key || operation.current || cancelling) return
     const content =
       editorDraft?.key === key
         ? editorDraft.content
         : (run.draft ?? (run.stage === 'outline' ? run.outline : run.document))
     if (!content) return
-
-    await saveDraft(content)
-    await resume(
-      run.stage === 'outline' ? { outline: content } : { document: content },
-    )
-  }, [run, key, editorDraft, saveDraft, resume, clearDraftTimer])
+    operation.current = 'confirm'
+    clearDraftTimer()
+    try {
+      await queueDraft(content)
+      if (isCurrent())
+        await resume(
+          run.stage === 'outline'
+            ? { outline: content }
+            : { document: content },
+        )
+    } finally {
+      if (isCurrent()) operation.current = null
+    }
+  }, [
+    run,
+    key,
+    editorDraft,
+    queueDraft,
+    resume,
+    clearDraftTimer,
+    isCurrent,
+    cancelling,
+  ])
 
   const openPanel = useCallback(() => {
     onOpenPanel()
   }, [onOpenPanel])
 
-  const start = useCallback(async (messageId?: string) => {
-    const runId = await createRun()
-    if (threadId && runId && !scope.signal.aborted) {
-      setClientAnchor(messageId ? { threadId, messageId, runId } : null)
-    }
-    return runId
-  }, [createRun, scope, threadId])
+  const start = useCallback(
+    async (messageId?: string) => {
+      const runId = await createRun()
+      if (threadId && runId && !scope.signal.aborted) {
+        setClientAnchor(messageId ? { threadId, messageId, runId } : null)
+      }
+      return runId
+    },
+    [createRun, scope, threadId],
+  )
 
-  const startOrOpen = useCallback(async (clientAnchorMessageId?: string) => {
-    if (!threadId) return
-    const latestRuns = await reloadRuns()
-    if (scope.signal.aborted) return
-    if (latestRuns === null) {
-      // 列表刷新失败：保留错误并打开面板，不能盲目启动新 run。
-      onOpenPanel()
-      return
-    }
-    const latest = latestRuns[0]
-    const active =
-      latest !== undefined &&
-      (latest.status === 'running' || latest.status === 'suspended')
-    if (!active) await start(clientAnchorMessageId)
-    if (!scope.signal.aborted) onOpenPanel()
-  }, [reloadRuns, start, onOpenPanel, threadId, scope])
+  const startOrOpen = useCallback(
+    async (clientAnchorMessageId?: string) => {
+      if (!threadId || opening.current || !isCurrent()) return
+      opening.current = true
+      setPreflight(true)
+      try {
+        const latestRuns = await reloadRuns()
+        if (!isCurrent()) return
+        if (latestRuns && !latestRuns.some(isActiveRun))
+          await start(clientAnchorMessageId)
+        if (isCurrent()) onOpenPanel()
+      } finally {
+        if (isCurrent()) {
+          opening.current = false
+          setPreflight(false)
+        }
+      }
+    },
+    [reloadRuns, start, onOpenPanel, threadId, isCurrent],
+  )
 
   const value = useMemo<KnowledgeDocContextValue>(
     () => ({
@@ -163,6 +300,9 @@ export function KnowledgeDocProvider({
       loading,
       error,
       stale,
+      blocksSend,
+      cancelling,
+      requestCancel,
       editorDraft,
       setEditorContent,
       start,
@@ -181,6 +321,9 @@ export function KnowledgeDocProvider({
       loading,
       error,
       stale,
+      blocksSend,
+      cancelling,
+      requestCancel,
       editorDraft,
       setEditorContent,
       start,
@@ -196,6 +339,12 @@ export function KnowledgeDocProvider({
   return (
     <KnowledgeDocContext.Provider value={value}>
       {children}
+      {dialogKey && dialogKey === key ? (
+        <KnowledgeDocCancelDialog
+          onDismiss={() => setDialogKey(null)}
+          onConfirm={() => void discard(true)}
+        />
+      ) : null}
     </KnowledgeDocContext.Provider>
   )
 }
