@@ -18,6 +18,8 @@ const crepeState = vi.hoisted(() => ({
     destroyError?: Error
     readonlyError?: Error
     changeListener: ((markdown: string) => void) | null
+    blurListener?: () => void
+    pending?: string
   }>,
 }))
 
@@ -38,6 +40,8 @@ vi.mock('@milkdown/crepe', () => ({
       if (state.readonlyError) throw state.readonlyError
     })
     changeListener: ((markdown: string) => void) | null = null
+    blurListener?: () => void
+    pending?: string
 
     constructor(config: {
       root?: unknown
@@ -64,10 +68,19 @@ vi.mock('@milkdown/crepe', () => ({
     }
     on(
       fn: (api: {
+        blur: (cb: () => void) => void
+        flush: () => void
         markdownUpdated: (cb: (ctx: unknown, markdown: string) => void) => void
       }) => void,
     ) {
       fn({
+        blur: cb => {
+          this.blurListener = cb
+        },
+        flush: () => {
+          if (this.pending !== undefined) this.changeListener?.(this.pending)
+          this.pending = undefined
+        },
         markdownUpdated: cb => {
           this.changeListener = markdown => cb(null, markdown)
         },
@@ -87,6 +100,15 @@ function latest() {
 }
 
 describe('MarkdownEditor', () => {
+  it('reports pending edits on blur before the user can discard the draft', () => {
+    const onChange = vi.fn()
+    render(<MarkdownEditor defaultValue="大纲" onChange={onChange} flushOnBlur />)
+    const editor = latest()
+    editor.pending = ''
+    editor.blurListener?.()
+    expect(onChange).toHaveBeenCalledWith('')
+  })
+
   it('creates crepe with the container and default value', async () => {
     render(<MarkdownEditor defaultValue="# 标题" onChange={() => {}} />)
 

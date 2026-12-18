@@ -7,6 +7,7 @@ import '@milkdown/crepe/theme/frame.css'
 export type MarkdownEditorProps = {
   defaultValue: string
   onChange: (markdown: string) => void
+  flushOnBlur?: boolean
   readOnly?: boolean
   minimal?: boolean
 }
@@ -14,6 +15,7 @@ export type MarkdownEditorProps = {
 export function MarkdownEditor({
   defaultValue,
   onChange,
+  flushOnBlur = false,
   readOnly = false,
   minimal = false,
 }: MarkdownEditorProps) {
@@ -25,6 +27,7 @@ export function MarkdownEditor({
   const initialValueRef = useRef(defaultValue)
   // 创建 effect 仅在挂载时执行：minimal 取初始值，后续变化不重建编辑器。
   const initialMinimalRef = useRef(minimal)
+  const initialFlushOnBlurRef = useRef(flushOnBlur)
 
   useEffect(() => {
     onChangeRef.current = onChange
@@ -53,6 +56,8 @@ export function MarkdownEditor({
       listener.markdownUpdated((_ctx, markdown) => {
         if (!disposed) onChangeRef.current(markdown)
       })
+      // 失焦后的操作可能立即读取草稿，不能等编辑器的防抖回调。
+      if (initialFlushOnBlurRef.current) listener.blur(() => listener.flush())
     })
     void crepe
       .create()

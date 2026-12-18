@@ -118,6 +118,8 @@ export function KnowledgeDocPanel() {
               key={key ?? run.runId}
               defaultValue={initialContent}
               onChange={setEditorContent}
+              flushOnBlur
+              readOnly={cancelling}
             />
             <p className="text-muted-foreground mt-3 text-caption">
               编辑会自动保存为草稿；在对话区的卡片中确认后继续。

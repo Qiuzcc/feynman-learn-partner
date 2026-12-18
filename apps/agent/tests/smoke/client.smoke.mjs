@@ -468,6 +468,9 @@ async function cancelDocumentFlow(client, user, id) {
       const editor = page.locator('aside .ProseMirror[contenteditable="true"]')
       await editor.click()
       await page.keyboard.insertText('补充大纲')
+      // 不等自动保存，立即从面板放弃也需要确认。
+      await page.locator('aside').getByRole('button', { name: '放弃生成' }).click()
+      await page.getByRole('button', { name: '继续编辑' }).click()
       await waitFor(async () => {
         const result = await api(page, base, '/knowledge-docs/runs?threadId=' + id, { expectedUser: user })
         return result.body.runs[0].draft?.includes('补充大纲')
