@@ -13,7 +13,6 @@ type AppSidebarProps = {
   children: ReactNode
   guest?: boolean
   offline?: boolean
-  collapsed?: boolean
   name?: string
   openAuth?: (intent: AuthIntent) => void
 }
@@ -25,7 +24,6 @@ export function AppSidebar({
   offline,
   name,
   openAuth,
-  collapsed,
 }: AppSidebarProps) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -34,11 +32,7 @@ export function AppSidebar({
   return (
     <aside className="bg-sidebar flex h-full min-w-0 flex-col">
       {/* 上区：标题栏占位 + 应用标题 + 主操作 + 知识库入口 */}
-      <div
-        hidden={collapsed}
-        data-testid="sidebar-top"
-        className="flex-none border-b"
-      >
+      <div data-testid="sidebar-top" className="flex-none border-b">
         <div
           className={cn(
             'flex items-center [-webkit-app-region:drag]',
@@ -89,21 +83,17 @@ export function AppSidebar({
         data-testid="sidebar-middle"
         className="flex min-h-0 flex-1 flex-col"
       >
-        {!collapsed && children}
+        {children}
       </div>
 
       {/* 下区：主题切换 + 设置入口 */}
       <div
         data-testid="sidebar-bottom"
-        className={cn(
-          'flex flex-none items-center justify-between border-t p-2',
-          collapsed && 'flex-col',
-        )}
+        className="flex flex-none items-center justify-between border-t p-2"
       >
         <Button
           type="button"
           variant="ghost"
-          size={collapsed ? 'icon-lg' : 'default'}
           className="mr-auto min-w-0 shrink disabled:opacity-50"
           disabled={offline}
           aria-label={guest ? '登录' : name || '账户设置'}
@@ -121,9 +111,7 @@ export function AppSidebar({
               {Array.from(name || '?')[0]?.toUpperCase()}
             </span>
           )}
-          {!collapsed && (
-            <span className="truncate">{guest ? '登录' : name}</span>
-          )}
+          <span className="truncate">{guest ? '登录' : name}</span>
         </Button>
         <ThemeSwitch />
         <Button
