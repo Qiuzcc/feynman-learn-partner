@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ContextCompactResult } from '@feynman-learn-partner/contracts'
 
+import { compactThreadContext } from '../../conversations/compact-thread-context'
 import { ContextUsageIndicator } from './context-usage.aui'
 
 const mocks = vi.hoisted(() => ({
@@ -25,8 +26,8 @@ vi.mock('@/features/chat/conversations/api', () => ({
 function renderIndicator(contextUsageLimit?: number, isRunning = false) {
   return render(
     <ContextUsageIndicator
-      scope={testScope}
-      threadId="thread-a"
+      signal={testScope.signal}
+      onCompact={() => compactThreadContext(testScope, 'thread-a')}
       contextUsageLimit={contextUsageLimit}
       isRunning={isRunning}
     />,

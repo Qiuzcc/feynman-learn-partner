@@ -6,7 +6,7 @@ import {
 } from '@assistant-ui/react'
 import type { FC } from 'react'
 
-import { KNOWLEDGE_DOC_COMMAND_LABEL } from '../../knowledge-doc-command'
+import { KNOWLEDGE_DOC_COMMAND_LABEL } from '@/components/chat/knowledge-doc-command'
 
 export const KNOWLEDGE_DOC_COMMAND_ID = 'knowledge-doc'
 

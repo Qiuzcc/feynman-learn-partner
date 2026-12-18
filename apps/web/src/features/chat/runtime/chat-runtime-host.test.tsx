@@ -12,7 +12,7 @@ import {
 import {
   useChatRuntimeRegistry,
   type ChatRuntimeRecord,
-} from './chat-runtime-registry'
+} from '../conversations/chat-runtime-registry'
 import { ChatRuntimeHost } from './chat-runtime-host'
 
 vi.mock('./conversation-runtime-slot', () => ({

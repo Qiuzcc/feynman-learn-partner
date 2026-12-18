@@ -1,4 +1,3 @@
-import type { Scope } from '@/lib/workspace'
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
 import { CircleGauge } from 'lucide-react'
@@ -6,7 +5,6 @@ import { useCallback, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
-import { compactContext, getContextUsage } from '@/features/chat/conversations/api'
 import { cn } from '@/lib/utils'
 
 import { ContextBreakdown } from './context-breakdown.aui'
@@ -36,15 +34,15 @@ const usageTone = (percent: number): Tone => {
 }
 
 export type ContextUsageIndicatorProps = {
-  scope: Scope
-  threadId: string
+  signal: AbortSignal
+  onCompact: () => Promise<Exclude<CompactStatus, 'compacting'>>
   contextUsageLimit?: number
   isRunning?: boolean
 }
 
 export function ContextUsageIndicator({
-  scope,
-  threadId,
+  signal,
+  onCompact,
   contextUsageLimit,
   isRunning = false,
 }: ContextUsageIndicatorProps) {
@@ -76,23 +74,16 @@ export function ContextUsageIndicator({
     setCompactError(null)
 
     try {
-      const usage = await getContextUsage(scope, threadId)
-      if (scope.signal.aborted) return
-      if (!usage.canCompact || usage.isCompacting) {
-        setStatus(usage.isCompacting ? 'idle' : 'empty')
-        return
-      }
-      const result = await compactContext(scope, threadId)
-      if (scope.signal.aborted) return
-      setStatus(result.observed || result.reflected ? 'done' : 'empty')
+      const next = await onCompact()
+      if (!signal.aborted) setStatus(next)
     } catch (cause) {
-      if (scope.signal.aborted) return
+      if (signal.aborted) return
       setStatus('idle')
       setCompactError(
         (cause instanceof Error ? cause.message : String(cause)).slice(0, 200),
       )
     }
-  }, [isRunning, messageId, scope, status, threadId, used])
+  }, [isRunning, messageId, onCompact, signal, status, used])
 
   if (masked) return null
   return (

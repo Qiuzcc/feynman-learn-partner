@@ -6,11 +6,8 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  HistoryPagingProvider,
-  useHistoryPaging,
-  type HistoryPage,
-} from './history-paging'
+import type { HistoryPage } from '../messages/history-page'
+import { useHistoryPaging } from './history-paging'
 
 const apiMocks = vi.hoisted(() => ({ getConversationMessages: vi.fn() }))
 
@@ -23,9 +20,9 @@ function message(id: string, text: string): UIMessage {
   return { id, role: 'user', parts: [{ type: 'text', text }] }
 }
 
-function Probe() {
-  const { hasEarlier, isLoadingEarlier, error, loadEarlier, retryEarlier } =
-    useHistoryPaging()
+function Probe({ initialPage }: { initialPage: HistoryPage }) {
+  const { hasEarlier, isLoadingEarlier, error, onLoadEarlier, onRetryEarlier } =
+    useHistoryPaging(testScope, 'thread-a', initialPage)
   const ids = useAuiState(state =>
     state.thread.messages.map(item => item.id).join(','),
   )
@@ -47,10 +44,10 @@ function Probe() {
       <span data-testid="has-earlier">{String(hasEarlier)}</span>
       <span data-testid="loading">{String(isLoadingEarlier)}</span>
       <span data-testid="error">{error ?? ''}</span>
-      <button type="button" onClick={loadEarlier}>
+      <button type="button" onClick={onLoadEarlier}>
         load
       </button>
-      <button type="button" onClick={retryEarlier}>
+      <button type="button" onClick={onRetryEarlier}>
         retry
       </button>
     </div>
@@ -65,18 +62,12 @@ function Harness({ initialPage }: { initialPage: HistoryPage }) {
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <HistoryPagingProvider
-        scope={testScope}
-        threadId="thread-a"
-        initialPage={initialPage}
-      >
-        <Probe />
-      </HistoryPagingProvider>
+      <Probe initialPage={initialPage} />
     </AssistantRuntimeProvider>
   )
 }
 
-describe('HistoryPagingProvider', () => {
+describe('useHistoryPaging', () => {
   beforeEach(() => {
     apiMocks.getConversationMessages.mockReset()
   })

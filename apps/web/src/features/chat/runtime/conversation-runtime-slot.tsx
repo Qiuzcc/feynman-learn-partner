@@ -21,9 +21,9 @@ import { createChatTransport } from './chat-transport'
 import { ChatActionsProvider } from '../chat-actions-context'
 import { collapseVisibleThreadPath } from '../messages/linear-thread'
 import { DRAFT_THREAD_ID, useConversations } from '../conversations/conversations-context'
-import { RUN_LIMIT_MESSAGE } from './chat-runtime-registry'
+import { RUN_LIMIT_MESSAGE } from '../conversations/chat-runtime-registry'
 import { renderableMessages } from '../messages/renderable-messages'
-import type { HistoryPage } from '../components/history-paging'
+import type { HistoryPage } from '../messages/history-page'
 import type { UIMessage } from 'ai'
 
 export type ConversationRuntimeSlotProps = {
@@ -301,9 +301,10 @@ export function ConversationRuntimeSlot({
                 modelConfig={modelConfig}
                 onModelConfigChange={onModelConfigChange}
                 modelOptions={modelOptions}
-                modelBlockReason={modelBlockReason}
+                sendDisabledReason={
+                  modelBlockReason ?? (canStartRun ? undefined : RUN_LIMIT_MESSAGE)
+                }
                 initialPage={initialPage}
-                canStartRun={canStartRun}
               />
             </ChatActionsProvider>,
             viewTarget,

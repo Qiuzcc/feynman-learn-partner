@@ -1,3 +1,4 @@
+import { RUN_LIMIT_MESSAGE } from '@/features/chat/conversations/chat-runtime-registry'
 import { useState } from 'react'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
@@ -74,7 +75,7 @@ vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
               onModelConfigChange={vi.fn()}
               modelOptions={{ models: [], status: 'ready' }}
               initialPage={active.initialPage}
-              canStartRun={canStartRun}
+              sendDisabledReason={canStartRun ? undefined : RUN_LIMIT_MESSAGE}
             />,
             target.element,
           )
@@ -239,12 +240,12 @@ function FakeAssistant(props: AssistantProps) {
     >
       <output data-testid="initial-messages">{text}</output>
       <output data-testid="created-thread">{createdThreadId}</output>
-      <button type="button" disabled={!props.canStartRun}>
+      <button type="button" disabled={!!props.sendDisabledReason}>
         Send message
       </button>
-      {!props.canStartRun ? (
+      {props.sendDisabledReason ? (
         <div role="alert">
-          已有 3 个会话正在生成，请先停止其中一个会话后再发送。
+          {props.sendDisabledReason}
         </div>
       ) : null}
       <button

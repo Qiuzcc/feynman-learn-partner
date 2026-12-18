@@ -1,15 +1,8 @@
 import type { Scope } from '@/lib/workspace'
 import { useAISDKChat } from '@assistant-ui/ai-sdk'
 import type { UIMessage } from 'ai'
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useCallback, useRef, useState } from 'react'
+import type { HistoryPage } from '../messages/history-page'
 
 import {
   CONVERSATION_MESSAGES_PAGE_SIZE,
@@ -17,37 +10,15 @@ import {
 } from '@/features/chat/conversations/api'
 import { renderableMessages } from '@/features/chat/messages/renderable-messages'
 
-export type HistoryPage = { hasMore: boolean; nextCursor: string | null }
-
-export type HistoryPagingContextValue = {
-  hasEarlier: boolean
-  isLoadingEarlier: boolean
-  error: string | null
-  loadEarlier: () => void
-  retryEarlier: () => void
-}
-
-type HistoryPagingProviderProps = {
-  scope: Scope
-  threadId: string
-  initialPage: HistoryPage
-  children: ReactNode
-}
-
-const HistoryPagingContext = createContext<HistoryPagingContextValue | null>(
-  null,
-)
-
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export function HistoryPagingProvider({
-  scope,
-  threadId,
-  initialPage,
-  children,
-}: HistoryPagingProviderProps) {
+export function useHistoryPaging(
+  scope: Scope,
+  threadId: string,
+  initialPage: HistoryPage,
+) {
   const chat = useAISDKChat<UIMessage>()
   const [hasEarlier, setHasEarlier] = useState(initialPage.hasMore)
   const [cursor, setCursor] = useState(initialPage.nextCursor)
@@ -98,24 +69,11 @@ export function HistoryPagingProvider({
     loadEarlier()
   }, [loadEarlier])
 
-  const value = useMemo(
-    () => ({ hasEarlier, isLoadingEarlier, error, loadEarlier, retryEarlier }),
-    [error, hasEarlier, isLoadingEarlier, loadEarlier, retryEarlier],
-  )
-
-  return (
-    <HistoryPagingContext.Provider value={value}>
-      {children}
-    </HistoryPagingContext.Provider>
-  )
-}
-
-export function useHistoryPaging(): HistoryPagingContextValue {
-  const context = useContext(HistoryPagingContext)
-  if (!context) {
-    throw new Error(
-      'useHistoryPaging must be used inside HistoryPagingProvider',
-    )
+  return {
+    hasEarlier,
+    isLoadingEarlier,
+    error,
+    onLoadEarlier: loadEarlier,
+    onRetryEarlier: retryEarlier,
   }
-  return context
 }

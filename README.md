@@ -169,6 +169,7 @@ Compose 会启动 PostgreSQL、执行迁移，再启动后端和 Web。自托管
 
 | 命令                                    | 用途                                   |
 | --------------------------------------- | -------------------------------------- |
+| `pnpm --filter web check:deps`          | 检查 Web 文件、模块和聊天目录依赖方向 |
 | `pnpm test`                             | 依次运行后端、Web 和桌面端测试         |
 | `node --test scripts/env-init.test.mjs` | 验证两种环境配置的初始化和迁移         |
 | `pnpm typecheck`                        | 检查共享契约和各应用的 TypeScript 类型 |

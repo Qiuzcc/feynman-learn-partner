@@ -26,22 +26,13 @@ vi.mock('@/features/chat/assistant-ui/elements/thread.aui', () => ({
 }))
 
 vi.mock('./history-paging', () => ({
-  HistoryPagingProvider: ({
-    children,
-    initialPage,
-  }: {
-    children: React.ReactNode
-    initialPage: { hasMore: boolean; nextCursor: string | null }
-  }) => {
-    mocks.history(initialPage)
-    return <div>{children}</div>
-  },
+  useHistoryPaging: mocks.history,
 }))
 
 beforeEach(() => {
   mocks.useChatRuntime.mockReset()
   mocks.thread.mockReset()
-  mocks.history.mockReset()
+  mocks.history.mockReset().mockReturnValue({ hasEarlier: true })
 })
 
 describe('Assistant', () => {
@@ -54,13 +45,15 @@ describe('Assistant', () => {
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}
         initialPage={{ hasMore: true, nextCursor: 'cursor-a' }}
-        canStartRun
       />,
     )
 
     expect(screen.getByTestId('thread')).toBeInTheDocument()
     expect(mocks.useChatRuntime).not.toHaveBeenCalled()
-    expect(mocks.history).toHaveBeenCalledWith({
+    expect(mocks.thread).toHaveBeenCalledWith(
+      expect.objectContaining({ paging: { hasEarlier: true }, canSend: true }),
+    )
+    expect(mocks.history).toHaveBeenCalledWith(testScope, 'thread-a', {
       hasMore: true,
       nextCursor: 'cursor-a',
     })
@@ -73,16 +66,17 @@ describe('Assistant', () => {
         threadId="thread-a"
         modelConfig={null}
         onModelConfigChange={vi.fn()}
-        modelBlockReason="请先选择模型"
+        sendDisabledReason="请先选择模型"
         modelOptions={{ models: [], status: 'ready' }}
         initialPage={{ hasMore: false, nextCursor: null }}
-        canStartRun
       />,
     )
-    expect(mocks.thread).toHaveBeenCalledWith(expect.objectContaining({
-      canSend: false,
-      sendDisabledReason: '请先选择模型',
-    }))
+    expect(mocks.thread).toHaveBeenCalledWith(
+      expect.objectContaining({
+        canSend: false,
+        sendDisabledReason: '请先选择模型',
+      }),
+    )
   })
 
   it('registers the welcome and model selector slots', () => {
@@ -94,32 +88,12 @@ describe('Assistant', () => {
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}
         initialPage={{ hasMore: false, nextCursor: null }}
-        canStartRun
       />,
     )
-    const props = mocks.thread.mock.calls.at(-1)?.[0] as { components?: { ComposerExtra?: unknown; Welcome?: unknown } }
+    const props = mocks.thread.mock.calls.at(-1)?.[0] as {
+      components?: { ComposerExtra?: unknown; Welcome?: unknown }
+    }
     expect(props.components?.Welcome).toBeTypeOf('function')
     expect(props.components?.ComposerExtra).toBeTypeOf('function')
-  })
-
-  it('passes the send limit state to the thread', () => {
-    render(
-      <Assistant
-        scope={testScope}
-        threadId="thread-a"
-        modelConfig={null}
-        onModelConfigChange={vi.fn()}
-        modelOptions={{ models: [], status: 'ready' }}
-        initialPage={{ hasMore: false, nextCursor: null }}
-        canStartRun={false}
-      />,
-    )
-
-    expect(mocks.thread).toHaveBeenCalledWith(
-      expect.objectContaining({
-        canSend: false,
-        sendDisabledReason: expect.stringContaining('3 个会话'),
-      }),
-    )
   })
 })

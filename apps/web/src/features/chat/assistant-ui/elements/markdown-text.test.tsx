@@ -80,7 +80,6 @@ function MarkdownAssistant({
           onModelConfigChange={vi.fn()}
           modelOptions={{ models: [], status: 'ready' }}
           initialPage={{ hasMore: false, nextCursor: null }}
-          canStartRun
         />
       </ChatActionsProvider>
     </AssistantRuntimeProvider>
