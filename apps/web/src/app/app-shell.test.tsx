@@ -244,9 +244,6 @@ function FakeAssistant(props: AssistantProps) {
       <button type="button" disabled={!!props.sendDisabledReason}>
         Send message
       </button>
-      {typeof props.sendDisabledReason === 'string' ? (
-        <div role="alert">{props.sendDisabledReason}</div>
-      ) : null}
       <button
         type="button"
         onClick={() =>
@@ -762,9 +759,6 @@ describe('AppShell', () => {
     await waitForThread('thread-a')
 
     expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled()
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      '已有 3 个会话正在生成，请先停止其中一个会话后再发送。',
-    )
     expect(screen.getAllByRole('img', { name: '运行中' })).toHaveLength(3)
   })
 

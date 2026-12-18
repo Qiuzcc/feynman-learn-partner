@@ -25,6 +25,8 @@ test('迟到的连接结果不覆盖新设置', async () => {
     const after = await get(clients[0]!)
     assert.equal(after.version, before.version + 1)
     assert.equal(after.models.length, 1)
+    assert.equal(after.conversationDefaults.modelEntryId, after.models[0].id)
+    assert.equal(after.conversationDefaults.contextUsageLimit, null)
     assert.equal(after.connections[0].apiKeyConfigured, true)
     assert.equal(JSON.stringify(after).includes('synthetic-credential-marker'), false)
     const stored = await pools.appPool.query('select encrypted_api_key from app.model_connections')
@@ -79,8 +81,12 @@ test('空密钥沿用只测试本次模型，轮换密钥才测试同连接旧�
   try {
     const path = '/settings/models'
     const base = { providerId: 'custom', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1' }
-    await assertStatus(await mutate('POST', path, { ...base, apiKey: 'key', models: [{ modelId: 'old-model' }] }), 200)
-    const modelPath = path + '/' + (await get()).models[0].id
+    const first = await mutate('POST', path, { ...base, apiKey: 'key', models: [{ modelId: 'old-model' }] })
+    await assertStatus(first, 200)
+    const created = await first.json()
+    const firstId = created.models[0].id
+    assert.equal(created.conversationDefaults.modelEntryId, firstId)
+    const modelPath = path + '/' + firstId
     const before = calls
     const invalid = { reasoningLevels: ['deep'] }
     const create = await mutate('POST', path, { ...base, models: [{ modelId: 'invalid', ...invalid }] })
@@ -89,6 +95,7 @@ test('空密钥沿用只测试本次模型，轮换密钥才测试同连接旧�
     failOld = true
     await assertStatus(await mutate('POST', path, { ...base, models: [{ modelId: 'new-model' }] }), 200)
     const saved = await get()
+    assert.equal(saved.conversationDefaults.modelEntryId, firstId)
     for (const method of ['POST', 'PUT']) {
       const extra = method === 'POST' ? { ...base, models: [{ modelId: 'another-model' }] } : {}
       const response = await mutate(method, method === 'POST' ? path : modelPath, { ...extra, apiKey: 'rotated' })

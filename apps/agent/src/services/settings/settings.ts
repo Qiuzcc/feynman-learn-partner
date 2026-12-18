@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, inArray, notInArray } from 'drizzle-orm'
+import { and, eq, isNull, notInArray } from 'drizzle-orm'
 import type { CreateModelsInput, ModelEntry, ModelTestResult, ReasoningLevel, SaveConversationDefaultsInput, SettingsResponse, SettingsSnapshot, UpdateModelInput } from '@feynman-learn-partner/contracts'
 import { modelConnections, modelEntries, knowledgeRuns, userSettings } from '../../db/schema'
 import { PROVIDER_PRESETS } from './provider-presets'
 import { testModelConnections, testWebSearchConnection, type ModelTestInput } from './model-connection-tester'
 import type { BackendPools } from '../../db/pools'
 import { createCredentials, type Scope } from './credentials'
-import type { ConversationRuntimeConfig } from './settings-types'
+import { DEFAULT_CONTEXT_LIMIT, getAvailableContextLimits, type ConversationRuntimeConfig } from './settings-types'
 
 export type Ref = { modelEntryId: string; connectionId: string }
 export type View = SettingsResponse & { version: number }
@@ -19,6 +19,16 @@ export type SettingsDeps = {
 export class SettingsError extends Error {
   constructor(readonly status: number, message: string, readonly results?: ModelTestResult[]) {
     super(message)
+  }
+}
+
+function initialDefaults(entry: ModelEntry) {
+  const levels = entry.reasoningLevels
+  const limits = getAvailableContextLimits(entry.contextWindow ?? null)
+  return {
+    defaultModelEntryId: entry.id,
+    defaultReasoningLevel: levels.includes('standard') ? 'standard' : levels[0] ?? 'standard',
+    contextUsageLimit: limits.includes(DEFAULT_CONTEXT_LIMIT) ? DEFAULT_CONTEXT_LIMIT : null,
   }
 }
 
@@ -55,6 +65,18 @@ export class SettingsStore {
   }
   async getSettings(): Promise<View> {
     await this.deps.db.insert(userSettings).values({ userId: this.owner.userId }).onConflictDoNothing()
+    const view = await this.snapshot()
+    if (view.conversationDefaults.modelEntryId) return view
+    // 旧版只保存了模型。按已有排序补齐默认值，避免覆盖并发提交的手动选择。
+    const first = view.models.find(entry => entry.status === 'connected')
+    if (!first) return view
+    await this.deps.db.update(userSettings)
+      .set({ ...initialDefaults(first), version: view.version + 1 })
+      .where(and(
+        eq(userSettings.userId, this.owner.userId),
+        eq(userSettings.version, view.version),
+        isNull(userSettings.defaultModelEntryId),
+      ))
     return this.snapshot()
   }
   private async transaction(version: number, work: (tx: Tx) => Promise<void>): Promise<View> {
@@ -125,8 +147,19 @@ export class SettingsStore {
       if (conflict.length && conflict[0]!.id !== connectionId) throw new SettingsError(409, 'Connection conflict')
       await tx.insert(modelConnections).values({ id: connectionId, userId: this.owner.userId, providerId: input.providerId, providerName: input.providerName, baseUrl: normalizeUrl(input.baseUrl), encryptedApiKey: sealed, nonce }).onConflictDoUpdate({ target: modelConnections.id, set: { encryptedApiKey: sealed, nonce } })
       const passed = new Set(results.filter(result => result.success).map(result => result.modelId))
+      let firstAdded: ModelEntry | undefined
       for (const item of input.models.filter(item => passed.has(item.modelId))) {
-        await tx.insert(modelEntries).values({ id: randomUUID(), userId: this.owner.userId, connectionId, providerId: input.providerId, providerName: input.providerName, baseUrl: normalizeUrl(input.baseUrl), modelId: item.modelId, displayName: item.displayName, contextWindow: item.contextWindow, reasoningLevels: JSON.stringify(item.reasoningLevels ?? []), status: 'connected', lastTestedAt: new Date() }).onConflictDoNothing()
+        const [added] = await tx.insert(modelEntries).values({
+          id: randomUUID(), userId: this.owner.userId, connectionId,
+          providerId: input.providerId, providerName: input.providerName, baseUrl: normalizeUrl(input.baseUrl),
+          modelId: item.modelId, displayName: item.displayName, contextWindow: item.contextWindow,
+          reasoningLevels: JSON.stringify(item.reasoningLevels ?? []), status: 'connected', lastTestedAt: new Date(),
+        }).onConflictDoNothing().returning()
+        if (added && !firstAdded) firstAdded = model(added)
+      }
+      if (firstAdded && !current.conversationDefaults.modelEntryId) {
+        await tx.update(userSettings).set(initialDefaults(firstAdded))
+          .where(and(eq(userSettings.userId, this.owner.userId), isNull(userSettings.defaultModelEntryId)))
       }
     })
   }

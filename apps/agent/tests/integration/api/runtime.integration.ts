@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test from 'node:test'
 import { generateText, type LanguageModel } from 'ai'
-import { inArray } from 'drizzle-orm'
-import { user } from '../../../src/db/schema'
+import { eq, inArray } from 'drizzle-orm'
+import { user, userSettings } from '../../../src/db/schema'
 import type { RuntimeModelResolver } from '../../../src/mastra/models/model-registry'
 import { prepareBackendDatabase, registerClient } from '../../helpers/backend'
 import { startProviders } from '../../helpers/providers'
@@ -69,8 +69,6 @@ test('双用户并行解析各自模型及搜索', async t => {
 
     const modelA = await createModel(clientA, 'model-a', 'model-key-a')
     const modelB = await createModel(clientB, 'model-b', 'model-key-b')
-    await setDefault(clientA, modelA.id)
-    await setDefault(clientB, modelB.id)
     await mutateSettings(clientA, 'PUT', '/settings/web-search', { apiKey: 'search-key-a' })
     await mutateSettings(clientB, 'PUT', '/settings/web-search', { apiKey: 'search-key-b' })
     const a1 = await createConversation(clientA)
@@ -79,6 +77,7 @@ test('双用户并行解析各自模型及搜索', async t => {
     assert.equal(b1.modelConfig.modelEntryId, modelB.id)
 
     const modelA2 = await createModel(clientA, 'model-a2', 'model-key-a')
+    assert.equal((await getSettings(clientA)).conversationDefaults.modelEntryId, modelA.id)
     await setDefault(clientA, modelA2.id)
     assert.equal((await createConversation(clientA)).modelConfig.modelEntryId, modelA2.id)
 
@@ -162,6 +161,27 @@ test('双用户并行解析各自模型及搜索', async t => {
     const beforeDeleted = providers.calls.length
     await assert.rejects(runtime.resolveModel(ownerA, { modelEntryId: modelA.id, connectionId: modelA.connectionId }), error => (error as { status?: number }).status === 409)
     assert.equal(providers.calls.length, beforeDeleted)
+
+    const batch = await mutateSettings(clientC, 'POST', '/settings/models', {
+      providerId: 'local', providerName: 'Local', baseUrl: providers.url, apiKey: 'model-key-c',
+      models: [
+        { modelId: 'first', reasoningLevels: ['deep'], contextWindow: 128000 },
+        { modelId: 'second', reasoningLevels: ['standard'], contextWindow: 400000 },
+      ],
+    })
+    const first = batch.models.find((model: { modelId: string }) => model.modelId === 'first')
+    const second = batch.models.find((model: { modelId: string }) => model.modelId === 'second')
+    assert.deepEqual((await createConversation(clientC)).modelConfig, {
+      modelEntryId: first.id, reasoningLevel: 'deep', contextUsageLimit: null,
+    })
+    await setDefault(clientC, second.id)
+    await createModel(clientC, 'third', 'model-key-c')
+    assert.equal((await createConversation(clientC)).modelConfig.modelEntryId, second.id)
+
+    // 旧版添加模型后没有保存默认值。
+    await pools.db.update(userSettings).set({ defaultModelEntryId: null }).where(eq(userSettings.userId, clientB.userId))
+    assert.equal((await createConversation(clientB)).modelConfig.modelEntryId, modelB.id)
+    assert.equal((await getSettings(clientB)).conversationDefaults.modelEntryId, modelB.id)
   } finally {
     await server.close()
     await providers.close()

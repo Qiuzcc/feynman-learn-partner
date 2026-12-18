@@ -34,6 +34,7 @@ export const Composer: FC<{
 }> = ({ autoFocus, canSend, sendDisabledReason }) => {
   const { slashCommand } = useContext(ThreadActionsContext)
   const reason = canSend ? undefined : sendDisabledReason
+  const hint = typeof reason === 'string' ? reason : reason?.placeholder
   const toolsDisabled = typeof reason === 'object' && !!reason.disableTools
   const { ComposerExtra, ComposerContextUsage } = useContext(
     ThreadComponentsContext,
@@ -49,11 +50,9 @@ export const Composer: FC<{
               input={
                 <ComposerPrimitive.Input
                   render={<ComposerInput />}
-                  placeholder={
-                    typeof reason === 'object'
-                      ? reason.placeholder
-                      : '问点什么，或输入 / 唤起命令…'
-                  }
+                  placeholder={hint ?? '问点什么，或输入 / 唤起命令…'}
+                  aria-description={hint}
+                  title={hint}
                   autoFocus={autoFocus}
                   disabled={!canSend}
                 />
@@ -72,7 +71,6 @@ export const Composer: FC<{
                   <ComposerControls canSend={canSend} />
                 </>
               }
-              disabledReason={typeof reason === 'string' ? reason : undefined}
             />
           }
         />

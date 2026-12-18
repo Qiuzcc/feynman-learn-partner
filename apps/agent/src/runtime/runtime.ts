@@ -65,15 +65,21 @@ export function runtimeFor(deps: RuntimeDeps) {
       const existing = thread.metadata?.runtimeConfig as Binding | undefined
       if (existing) return existing
     }
-    const settings = await deps.db.select().from(userSettings).where(eq(userSettings.userId, owner.userId)).limit(1)
-    const defaults = settings[0]
-    if (!defaults?.defaultModelEntryId) throw new RuntimeError(409, 'Default model is not configured')
-    const rows = await deps.db.select().from(modelEntries).where(and(eq(modelEntries.id, defaults.defaultModelEntryId), eq(modelEntries.userId, owner.userId))).limit(1)
+    const [saved] = await deps.db.select({
+      modelEntryId: userSettings.defaultModelEntryId,
+      reasoningLevel: userSettings.defaultReasoningLevel,
+      contextUsageLimit: userSettings.contextUsageLimit,
+    }).from(userSettings).where(eq(userSettings.userId, owner.userId)).limit(1)
+    const defaults = saved?.modelEntryId
+      ? saved
+      : (await settingsFor(owner, deps).getSettings()).conversationDefaults
+    if (!defaults.modelEntryId) throw new RuntimeError(409, 'Default model is not configured')
+    const rows = await deps.db.select().from(modelEntries).where(and(eq(modelEntries.id, defaults.modelEntryId), eq(modelEntries.userId, owner.userId))).limit(1)
     const row = rows[0]
     if (!row) throw new RuntimeError(409, 'Default model is no longer valid')
     const levels = reasoningLevels(row.reasoningLevels)
     return bindingFromEntry(row, {
-      ...(levels.length > 0 ? { reasoningLevel: defaults.defaultReasoningLevel as ReasoningLevel } : {}),
+      ...(levels.length > 0 ? { reasoningLevel: defaults.reasoningLevel as ReasoningLevel } : {}),
       contextUsageLimit: defaults.contextUsageLimit,
     })
   }
