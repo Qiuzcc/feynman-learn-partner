@@ -1,4 +1,9 @@
-import { chatStyles } from '@/components/chat/chat-styles'
+import {
+  ThreadFrame,
+  ThreadViewport,
+  ThreadContent,
+  ThreadFooter,
+} from './thread-layout'
 import { ThreadFollowupSuggestions } from './follow-up-suggestions.aui'
 import { MessageMinimap } from './message-minimap.aui'
 
@@ -161,20 +166,16 @@ const ThreadRoot: FC<{
   }, [handleScroll, viewport])
 
   return (
-    <ThreadPrimitive.Root className={chatStyles.root}>
+    <ThreadPrimitive.Root render={<ThreadFrame />}>
       <Viewport
         ref={setViewport}
         turnAnchor="bottom"
         scrollToBottomOnInitialize={false}
         scrollToBottomOnThreadSwitch={false}
-        data-slot="aui_thread-viewport"
+        render={<ThreadViewport />}
         data-scrolling={isScrolling ? 'true' : 'false'}
-        className={chatStyles.viewport}
       >
-        <div
-          data-slot="aui_thread-content"
-          className={cn(chatStyles.content, isEmpty && 'justify-center')}
-        >
+        <ThreadContent centered={isEmpty}>
           <AuiIf condition={isNewChatView}>
             <Welcome />
           </AuiIf>
@@ -194,12 +195,7 @@ const ThreadRoot: FC<{
           </div>
 
           <ThreadPrimitive.ViewportFooter
-            data-slot="aui_thread-viewport-footer"
-            className={cn(
-              chatStyles.footer,
-              !isEmpty &&
-                'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
-            )}
+            render={<ThreadFooter docked={!isEmpty} />}
           >
             <ThreadScrollToBottom />
             <ThreadFollowupSuggestions />
@@ -213,7 +209,7 @@ const ThreadRoot: FC<{
               <ThreadSuggestions canSend={canSend} />
             </AuiIf>
           </ThreadPrimitive.ViewportFooter>
-        </div>
+        </ThreadContent>
       </Viewport>
       <MessageMinimap viewport={viewport} navigationRef={navigationRef} />
     </ThreadPrimitive.Root>

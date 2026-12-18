@@ -93,6 +93,22 @@ function renderChat(path: string) {
   )
 }
 
+function captureChatRequests() {
+  const requests: { replaceFromMessageId?: string }[] = []
+  vi.stubGlobal(
+    'fetch',
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes('/chat/'))
+        return new Response(null, { status: 500 })
+      requests.push(JSON.parse(String(init?.body)))
+      return new Response('data: [DONE]\n\n', {
+        headers: { 'content-type': 'text/event-stream' },
+      })
+    },
+  )
+  return requests
+}
+
 function showMessageActions() {
   const matches = HTMLElement.prototype.matches
   vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (
@@ -148,18 +164,7 @@ describe('persistent runtime view integration', () => {
         hasMore: false,
         nextCursor: null,
       })
-      const requests: { replaceFromMessageId?: string }[] = []
-      vi.stubGlobal(
-        'fetch',
-        async (input: RequestInfo | URL, init?: RequestInit) => {
-          if (!String(input).includes('/chat/'))
-            return new Response(null, { status: 500 })
-          requests.push(JSON.parse(String(init?.body)))
-          return new Response('data: [DONE]\n\n', {
-            headers: { 'content-type': 'text/event-stream' },
-          })
-        },
-      )
+      const requests = captureChatRequests()
       await renderChat('/chat/thread-a')
       await screen.findByText('Latest')
       await user.click(screen.getByRole('button', { name: '编辑' }))
@@ -230,14 +235,22 @@ describe('persistent runtime view integration', () => {
     expect(Number.isNaN(Date.parse(dateTime ?? ''))).toBe(false)
   })
 
-  it('renders a welcome suggestion for a new conversation', async () => {
+  it('sends a welcome suggestion directly in a signed-in conversation', async () => {
+    const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([])
+    apiMocks.createConversation.mockResolvedValue(conversation)
+    const requests = captureChatRequests()
 
     await renderChat('/chat/new')
-
-    expect(
+    await user.click(
       await screen.findByRole('button', { name: /帮我规划今天的任务/ }),
-    ).toBeInTheDocument()
+    )
+    await waitFor(() => expect(requests).toHaveLength(1))
+    expect(requests[0]).toMatchObject({
+      messages: [
+        { role: 'user', parts: [{ type: 'text', text: '帮我规划今天的任务' }] },
+      ],
+    })
   })
 
   it('keeps suggestions mounted but hidden while the composer has text', async () => {

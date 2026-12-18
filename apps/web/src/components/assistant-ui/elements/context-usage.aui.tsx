@@ -1,36 +1,19 @@
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
-import { CircleGauge } from 'lucide-react'
+import { ContextUsageTrigger } from './context-usage-trigger'
 import { useCallback, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
-import { cn } from '@/lib/utils'
 
 import { ContextBreakdown } from './context-breakdown.aui'
 import { useContextUsage } from './use-context-usage'
 
-const RING_RADIUS = 11
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
-
-type Tone = 'normal' | 'warning' | 'critical'
 type CompactStatus = 'idle' | 'compacting' | 'done' | 'empty'
-
-const toneClass = (tone: Tone): string => {
-  if (tone === 'critical') return 'text-destructive'
-  if (tone === 'warning') return 'text-amber-500 dark:text-amber-400'
-  return 'text-muted-foreground'
-}
 
 const usagePercent = (used: number, limit: number): number => {
   if (limit <= 0) return 0
   return Math.min(100, Math.round((used / limit) * 100))
-}
-
-const usageTone = (percent: number): Tone => {
-  if (percent >= 100) return 'critical'
-  if (percent >= 80) return 'warning'
-  return 'normal'
 }
 
 export type ContextUsageIndicatorProps = {
@@ -60,7 +43,6 @@ export function ContextUsageIndicator({
   }
   const limit = contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT
   const percent = usagePercent(used, limit)
-  const tone = usageTone(percent)
   const disabled =
     !messageId ||
     used === 0 ||
@@ -88,47 +70,7 @@ export function ContextUsageIndicator({
   if (masked) return null
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger
-        data-slot="context-usage-trigger"
-        data-tone={tone}
-        aria-label={`上下文用量：${percent}%`}
-        title={`上下文用量：${percent}%`}
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={cn('relative rounded-full', toneClass(tone))}
-          />
-        }
-      >
-        <svg
-          data-slot="context-usage-ring"
-          viewBox="0 0 28 28"
-          className="absolute inset-0 size-full -rotate-90"
-          aria-hidden
-        >
-          <circle
-            cx="14"
-            cy="14"
-            r={RING_RADIUS}
-            fill="none"
-            strokeWidth={2.5}
-            className="stroke-current opacity-20"
-          />
-          <circle
-            cx="14"
-            cy="14"
-            r={RING_RADIUS}
-            fill="none"
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeDasharray={`${(percent / 100) * RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
-            className="stroke-current"
-          />
-        </svg>
-        <CircleGauge className="relative size-3.5" aria-hidden />
-      </Popover.Trigger>
+      <Popover.Trigger render={<ContextUsageTrigger percent={percent} />} />
       <Popover.Portal>
         <Popover.Positioner side="top" align="end" sideOffset={8}>
           <Popover.Popup

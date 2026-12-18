@@ -1,7 +1,7 @@
-import { chatStyles } from '@/components/chat/chat-styles'
+import { ModelTrigger } from '@/components/assistant-ui/elements/pure-composer'
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
-import { Check, ChevronDown, Loader2 } from 'lucide-react'
+import { Check, Loader2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
@@ -157,18 +157,9 @@ export function ModelSelector({
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
-        render={
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            className={chatStyles.model}
-          />
-        }
+        render={<ModelTrigger loading={status === 'loading' && !modelName} />}
       >
-        <span className="truncate">{triggerName}</span>
-        {status === 'loading' && !modelName
-          ? <Loader2 className="size-3 animate-spin" aria-hidden />
-          : <ChevronDown className="size-3 opacity-70" aria-hidden />}
+        {triggerName}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="top" align="start" sideOffset={8} className="z-50">

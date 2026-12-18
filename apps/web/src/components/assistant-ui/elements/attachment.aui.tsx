@@ -1,17 +1,11 @@
-import { chatStyles } from '@/components/chat/chat-styles'
+import { AttachmentButton } from './pure-composer'
 import {
   type PropsWithChildren,
   useState,
   type FC,
   isValidElement,
 } from 'react'
-import {
-  XIcon,
-  PlusIcon,
-  FileText,
-  Loader2Icon,
-  AlertCircleIcon,
-} from 'lucide-react'
+import { XIcon, FileText, Loader2Icon, AlertCircleIcon } from 'lucide-react'
 import {
   AttachmentPrimitive,
   ComposerPrimitive,
@@ -223,21 +217,6 @@ export const ComposerAttachments: FC = () => {
   )
 }
 
-export const ComposerAddAttachment: FC = () => {
-  return (
-    <ComposerPrimitive.AddAttachment
-      render={
-        <TooltipIconButton
-          tooltip="添加附件"
-          side="bottom"
-          variant="ghost"
-          size="icon"
-          className={chatStyles.attachment}
-          aria-label="添加附件"
-        />
-      }
-    >
-      <PlusIcon className="aui-attachment-add-icon size-4" />
-    </ComposerPrimitive.AddAttachment>
-  )
-}
+export const ComposerAddAttachment: FC = () => (
+  <ComposerPrimitive.AddAttachment render={<AttachmentButton />} />
+)
