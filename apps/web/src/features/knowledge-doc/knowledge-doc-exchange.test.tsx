@@ -101,8 +101,8 @@ describe('KnowledgeDocExchange', () => {
     ])
   })
 
-  it('confirms the edited outline content', async () => {
-    const { onConfirm } = await renderCard(
+  it('opens and confirms the outline without previewing it in the card', async () => {
+    const { onOpenPanel, onConfirm } = await renderCard(
       makeRun({
         steps: steps({
           'extract-history': 'done',
@@ -113,11 +113,15 @@ describe('KnowledgeDocExchange', () => {
       {
         editorDraft: {
           key: 'run-1:outline',
-          content: '# 标题\n## 编辑中的章节',
+          content: '# 标题\n- 编辑中的章节\n  - 要点',
         },
       },
     )
 
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    expect(screen.queryByText(/编辑中的章节/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '打开大纲' }))
+    expect(onOpenPanel).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: '确认并继续' }))
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
@@ -219,20 +223,20 @@ describe('KnowledgeDocExchange', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('expands and collapses a long outline preview', async () => {
+  it('expands and collapses a long document preview', async () => {
+    const excerpt = '这是一段正文。'.repeat(16)
     await renderCard(
       makeRun({
-        outline: '# 标题\n## 一\n## 二\n## 三\n## 四\n## 五',
-        steps: steps({
-          'extract-history': 'done',
-          'generate-outline': 'done',
-          'review-outline': 'waiting_user',
-        }),
+        stage: 'document',
+        document: `# 标题\n${excerpt}`,
+        steps: [],
       }),
     )
 
+    expect(screen.getByText(excerpt)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '展开预览' }))
-    expect(screen.getByRole('button', { name: '收起预览' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '收起预览' }))
+    expect(screen.getByRole('button', { name: '展开预览' })).toBeInTheDocument()
   })
 })
 

@@ -1,21 +1,3 @@
-export function outlineSections(markdown: string): string[] {
-  const sections: string[] = []
-  let skippedFirstH1 = false
-
-  for (const raw of markdown.split('\n')) {
-    const match = /^(#{1,6})\s+(.+)$/.exec(raw.trim())
-    if (!match) continue
-    const [, hashes, text] = match
-    if (!skippedFirstH1 && hashes.length === 1) {
-      skippedFirstH1 = true
-      continue
-    }
-    sections.push(text.trim())
-  }
-
-  return sections
-}
-
 export function documentPreview(markdown: string): {
   title: string
   excerpt: string

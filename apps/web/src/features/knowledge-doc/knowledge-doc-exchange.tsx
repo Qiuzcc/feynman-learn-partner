@@ -12,7 +12,6 @@ import {
   countCharacters,
   documentPreview,
   formatCount,
-  outlineSections,
 } from '@/features/knowledge-doc/knowledge-doc-preview'
 import {
   resolvedSteps,
@@ -21,14 +20,12 @@ import {
   activeStepIndex,
   stageKey,
 } from '@/features/knowledge-doc/knowledge-doc-steps'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useOptionalKnowledgeDocContext } from './knowledge-doc-context'
 
 import { Stepper } from './knowledge-doc-stepper'
-import {
-  OutlinePreview,
-  DocumentPreviewBlock,
-} from './knowledge-doc-preview-block'
+import { DocumentPreviewBlock } from './knowledge-doc-preview-block'
 
 export type KnowledgeDocExchangeProps = {
   run: KnowledgeDocRun
@@ -61,7 +58,7 @@ function describeRun(run: KnowledgeDocRun, content: string): string {
       return clause ? `正在基于 ${clause}生成大纲…` : '正在生成大纲…'
     }
     case 'review-outline':
-      return `大纲已生成，共 ${outlineSections(content).length} 个章节。确认后继续生成正文。`
+      return '大纲已生成，请在右侧面板中查看和编辑大纲。确认后将继续生成正文。'
     case 'generate-document':
       return '正在按确认后的大纲生成正文…'
     case 'review-document':
@@ -85,15 +82,10 @@ function pillState(
 }
 
 const PILL_CLASS: Record<'primary' | 'danger' | 'muted', string> = {
-  primary: 'border-foreground bg-foreground text-background',
-  danger: 'border-destructive/40 bg-destructive/10 text-destructive',
-  muted: 'border-border bg-muted text-muted-foreground',
+  primary: 'bg-primary-soft text-primary',
+  danger: 'bg-destructive/10 text-destructive',
+  muted: 'bg-muted text-muted-foreground',
 }
-
-const GHOST_BUTTON =
-  'text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-meta'
-const PRIMARY_BUTTON =
-  'bg-foreground text-background inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-body font-medium hover:opacity-90'
 
 export function KnowledgeDocExchange({
   run,
@@ -121,35 +113,35 @@ export function KnowledgeDocExchange({
   return (
     <div
       data-slot="knowledge-doc-exchange"
-      className="bg-background fade-in slide-in-from-bottom-1 animate-in rounded-xl border p-3.5 duration-150"
+      className="bg-card text-card-foreground fade-in slide-in-from-bottom-1 animate-in rounded-xl border p-3.5 duration-150"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span
           className={cn(
-            'grid size-[22px] shrink-0 place-items-center rounded-md border',
-            run.status === 'success'
-              ? 'border-foreground bg-foreground text-background'
-              : 'bg-muted',
-            run.status === 'failed' && 'border-destructive/40 text-destructive',
+            'grid size-6 shrink-0 place-items-center rounded-md',
+            run.status === 'failed'
+              ? 'bg-destructive/10 text-destructive'
+              : 'bg-primary-soft text-primary',
           )}
         >
           {run.status === 'success' ? (
-            <CheckIcon className="size-3" aria-hidden />
+            <CheckIcon className="size-4" aria-hidden />
           ) : run.status === 'failed' ? (
-            <TriangleAlertIcon className="size-3" aria-hidden />
+            <TriangleAlertIcon className="size-4" aria-hidden />
           ) : (
-            <FileTextIcon className="size-3" aria-hidden />
+            <FileTextIcon className="size-4" aria-hidden />
           )}
         </span>
-        <span className="text-title font-semibold">知识文档</span>
-        <span className="text-border">·</span>
-        <span className="text-muted-foreground font-mono text-caption tabular-nums">
-          步骤 {run.status === 'success' ? 6 : active + 1} / 6
-        </span>
+        <div className="flex flex-1 flex-wrap items-center gap-x-3">
+          <span className="text-body font-semibold">知识文档</span>
+          <span className="text-muted-foreground text-meta whitespace-nowrap tabular-nums">
+            步骤 {run.status === 'success' ? 6 : active + 1} / 6
+          </span>
+        </div>
         <span
           data-testid="kd-pill"
           className={cn(
-            'ml-auto inline-flex items-center gap-1 rounded-full border px-2 py-1 text-caption leading-none whitespace-nowrap',
+            'ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-meta font-medium whitespace-nowrap',
             PILL_CLASS[pill.kind],
           )}
         >
@@ -164,7 +156,7 @@ export function KnowledgeDocExchange({
 
       {run.status === 'success' ? (
         <>
-          <p className="mt-2.5 text-body font-medium">
+          <p className="mt-2.5 text-body font-medium wrap-anywhere">
             《{run.title ?? documentPreview(content).title ?? '知识文档'}》
           </p>
           <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 text-meta">
@@ -178,7 +170,7 @@ export function KnowledgeDocExchange({
             <Link
               to="/knowledge/$documentId"
               params={{ documentId: run.result.documentId }}
-              className="text-foreground mt-2.5 inline-block text-meta font-medium underline underline-offset-2"
+              className="text-primary hover:text-primary-hover mt-2.5 inline-block text-meta font-medium underline underline-offset-2"
             >
               在知识库中打开
             </Link>
@@ -188,7 +180,7 @@ export function KnowledgeDocExchange({
         <>
           <p
             className={cn(
-              'text-muted-foreground mt-2.5 text-body leading-relaxed',
+              'text-muted-foreground mt-2.5 text-meta wrap-anywhere',
               (run.status === 'failed' || stale) && 'text-destructive',
             )}
           >
@@ -198,51 +190,37 @@ export function KnowledgeDocExchange({
                 ? (run.error ?? '生成失败')
                 : describeRun(run, content)}
           </p>
-          {activeStatus(run) === 'waiting_user' && content ? (
-            currentStepId(run) === 'review-outline' ? (
-              <OutlinePreview content={content} />
-            ) : (
-              <DocumentPreviewBlock content={content} />
-            )
+          {activeStatus(run) === 'waiting_user' &&
+          currentStepId(run) === 'review-document' &&
+          content ? (
+            <DocumentPreviewBlock content={content} />
           ) : null}
         </>
       )}
 
-      <div className="mt-3 flex items-center justify-end gap-1.5">
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         {review ? (
-          <button type="button" className={GHOST_BUTTON} onClick={onOpenPanel}>
+          <Button type="button" variant="ghost" onClick={onOpenPanel}>
             打开面板
-          </button>
+          </Button>
         ) : run.status === 'failed' || stale ? (
-          <button
-            type="button"
-            className={PRIMARY_BUTTON}
-            onClick={() => void onRetry()}
-          >
-            <RotateCwIcon className="size-3" aria-hidden />
+          <Button type="button" onClick={() => void onRetry()}>
+            <RotateCwIcon className="size-4" aria-hidden />
             重试
-          </button>
+          </Button>
         ) : run.status === 'suspended' ? (
           <>
-            <button
-              type="button"
-              className={GHOST_BUTTON}
-              onClick={onOpenPanel}
-            >
+            <Button type="button" variant="ghost" onClick={onOpenPanel}>
               {run.stage === 'outline' ? '打开大纲' : '打开正文'}
-            </button>
-            <button
-              type="button"
-              className={PRIMARY_BUTTON}
-              onClick={() => void onConfirm()}
-            >
+            </Button>
+            <Button type="button" onClick={() => void onConfirm()}>
               {run.stage === 'outline' ? '确认并继续' : '保存到知识库'}
-            </button>
+            </Button>
           </>
         ) : (
-          <button type="button" className={GHOST_BUTTON} onClick={onOpenPanel}>
+          <Button type="button" variant="ghost" onClick={onOpenPanel}>
             查看进度
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -253,15 +231,11 @@ export function KnowledgeDocCommandBubble() {
   return (
     <div className="flex justify-end">
       <div className="bg-muted flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-body">
-        <span
-          className="text-muted-foreground font-mono text-caption"
-          aria-hidden
-        >
+        <span className="text-muted-foreground text-body" aria-hidden>
           /
         </span>
         <span>生成知识文档</span>
-        {/* eslint-disable-next-line better-tailwindcss/no-restricted-classes -- 高密度命令徽标保留 10px */}
-        <span className="text-muted-foreground rounded border px-1 py-0.5 text-2xs leading-none">
+        <span className="text-muted-foreground rounded border px-1 text-caption">
           命令
         </span>
       </div>
