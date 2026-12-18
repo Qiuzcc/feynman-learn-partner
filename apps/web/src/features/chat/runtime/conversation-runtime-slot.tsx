@@ -109,7 +109,7 @@ export function ConversationRuntimeSlot({
   const modelBlockReason =
     isDraft && modelOptions.status === 'ready'
       ? modelOptions.models.length === 0
-        ? { placeholder: '请先配置模型，即可开始对话' }
+        ? { placeholder: '请先配置模型，即可开始对话', disableTools: true }
         : !draftModelConfig && !modelOptions.defaults?.modelEntryId
           ? '请先选择模型'
           : undefined

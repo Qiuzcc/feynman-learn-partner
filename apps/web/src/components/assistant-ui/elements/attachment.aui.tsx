@@ -217,6 +217,11 @@ export const ComposerAttachments: FC = () => {
   )
 }
 
-export const ComposerAddAttachment: FC = () => (
-  <ComposerPrimitive.AddAttachment render={<AttachmentButton />} />
+export const ComposerAddAttachment: FC<{ disabled: boolean }> = ({
+  disabled,
+}) => (
+  <ComposerPrimitive.AddAttachment
+    disabled={disabled}
+    render={<AttachmentButton />}
+  />
 )

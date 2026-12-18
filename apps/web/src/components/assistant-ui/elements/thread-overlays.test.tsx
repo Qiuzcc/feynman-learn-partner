@@ -33,6 +33,9 @@ it('hides the usage panel and trigger when overlays are disabled', async () => {
   )
   expect(screen.queryByRole('meter')).toBeNull()
   expect(screen.queryByRole('button', { name: /上下文用量/ })).toBeNull()
+
+  rerender(<ThreadHarness initialMessages={[]} components={components} />)
+  expect(screen.getByRole('meter')).toBeInTheDocument()
 })
 
 it('hides the zoom preview and releases scroll lock while overlays are disabled', async () => {

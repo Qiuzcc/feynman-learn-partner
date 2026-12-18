@@ -126,23 +126,35 @@ describe('Assistant slash command', () => {
 
     expect(screen.getByLabelText('消息输入框')).toBeDisabled()
     expect(screen.getByRole('button', { name: '发送消息' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '添加附件' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /上下文用量/ })).toBeEnabled()
     expect(
       screen.getByText('已有 3 个会话正在生成，请先停止其中一个会话后再发送。'),
     ).toBeInTheDocument()
   })
 
-  it('uses the input hint without a separate alert while a draft has no models', () => {
+  it('disables composer tools but keeps model setup accessible when a draft has no models', async () => {
+    const user = userEvent.setup()
     const { unmount } = renderAssistant([], null)
     const defaultHint = screen.getByRole('textbox').getAttribute('placeholder')
     unmount()
 
-    renderAssistant([], null, { placeholder: 'Setup required' })
+    renderAssistant([], null, {
+      placeholder: 'Setup required',
+      disableTools: true,
+    })
     const input = screen.getByRole('textbox')
     expect(input).toBeDisabled()
     expect(input.getAttribute('placeholder')).toBeTruthy()
     expect(input.getAttribute('placeholder')).not.toBe(defaultHint)
     expect(screen.getByRole('button', { name: '发送消息' })).toBeDisabled()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '添加附件' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /上下文用量/ })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /未配置模型/ }))
+    expect(
+      await screen.findByRole('button', { name: '前往模型管理' }),
+    ).toBeEnabled()
   })
 
   it('shows a disabled command in a draft without loading knowledge doc runs', async () => {

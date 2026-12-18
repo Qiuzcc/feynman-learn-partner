@@ -46,7 +46,8 @@ const ContextUsageSlot: FC<{
   scope: Scope
   threadId: string
   contextUsageLimit: number
-}> = ({ scope, threadId, contextUsageLimit }) => {
+  disabled: boolean
+}> = ({ scope, threadId, contextUsageLimit, disabled }) => {
   const isRunning = useAuiState(state => state.thread.isRunning)
   return (
     <ContextUsageIndicator
@@ -54,6 +55,7 @@ const ContextUsageSlot: FC<{
       onCompact={() => compactThreadContext(scope, threadId)}
       contextUsageLimit={contextUsageLimit}
       isRunning={isRunning}
+      triggerDisabled={disabled}
     />
   )
 }
@@ -109,8 +111,9 @@ export const Assistant = ({
           onChange={onModelConfigChange}
         />
       ),
-      ComposerContextUsage: () => (
+      ComposerContextUsage: ({ disabled }) => (
         <ContextUsageSlot
+          disabled={disabled}
           scope={scope}
           threadId={threadId}
           contextUsageLimit={contextUsageLimit}

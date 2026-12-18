@@ -285,7 +285,10 @@ describe('ConversationRuntimeSlot', () => {
     ).toBeInTheDocument()
     expect(mocks.assistant).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        sendDisabledReason: { placeholder: expect.any(String) },
+        sendDisabledReason: {
+          placeholder: expect.any(String),
+          disableTools: true,
+        },
       }),
     )
     mocks.assistant.mockClear()

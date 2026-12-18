@@ -30,10 +30,11 @@ const shouldShowComposerResume = (s: AssistantState) =>
 export const Composer: FC<{
   autoFocus: boolean
   canSend: boolean
-  sendDisabledReason?: string | { placeholder: string }
+  sendDisabledReason?: string | { placeholder: string; disableTools?: boolean }
 }> = ({ autoFocus, canSend, sendDisabledReason }) => {
   const { slashCommand } = useContext(ThreadActionsContext)
   const reason = canSend ? undefined : sendDisabledReason
+  const toolsDisabled = typeof reason === 'object' && !!reason.disableTools
   const { ComposerExtra, ComposerContextUsage } = useContext(
     ThreadComponentsContext,
   )
@@ -59,13 +60,15 @@ export const Composer: FC<{
               }
               startActions={
                 <>
-                  <ComposerAddAttachment />
+                  <ComposerAddAttachment disabled={toolsDisabled} />
                   {ComposerExtra ? <ComposerExtra /> : null}
                 </>
               }
               endActions={
                 <>
-                  {ComposerContextUsage ? <ComposerContextUsage /> : null}
+                  {ComposerContextUsage ? (
+                    <ComposerContextUsage disabled={toolsDisabled} />
+                  ) : null}
                   <ComposerControls canSend={canSend} />
                 </>
               }
