@@ -156,7 +156,7 @@ it('keeps guest typing local, restores focus on escape and transfers text once w
   await user.keyboard('{Escape}')
   await waitFor(() => expect(input).toHaveFocus())
   expect(input).toHaveValue('draft')
-  await user.click(screen.getByRole('button', { name: '发送' }))
+  await user.click(screen.getByRole('button', { name: '发送消息' }))
   const dialog = within(await screen.findByRole('dialog'))
   await user.type(dialog.getByLabelText('邮箱'), 'a@example.org')
   await user.type(dialog.getByLabelText('密码'), 'password1{Enter}')
@@ -176,7 +176,7 @@ it('keeps guest typing local, restores focus on escape and transfers text once w
   expect(send).not.toHaveBeenCalled()
 })
 
-it('waits for session verification before prompting for model and search access', async () => {
+it('waits for session verification before prompting for model and context access', async () => {
   let finish!: (response: Response) => void
   vi.stubGlobal(
     'fetch',
@@ -194,9 +194,29 @@ it('waits for session verification before prompting for model and search access'
   })
   await screen.findByRole('dialog')
   await user.keyboard('{Escape}')
-  await user.click(screen.getByRole('button', { name: /联网搜索/ }))
+  await user.click(screen.getByRole('button', { name: /上下文用量/ }))
   expect(await screen.findByRole('dialog')).toBeInTheDocument()
   expect(privateRequests).toHaveLength(0)
+})
+
+it('keeps blank, multiline and composing guest input local until submission', async () => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  const input = screen.getByRole('textbox')
+  const submit = screen.getByRole('button', { name: /发送/ })
+  expect(submit).toBeDisabled()
+  await user.type(input, '   {Enter}')
+  expect(submit).toBeDisabled()
+  await user.clear(input)
+  await user.type(input, '第一行{Shift>}{Enter}{/Shift}第二行')
+  fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(input).toHaveValue('第一行\n第二行')
+  expect(submit).toBeEnabled()
+  await user.click(submit)
+  await screen.findByRole('dialog')
+  expect(privateRequests).toHaveLength(0)
+  expect(send).not.toHaveBeenCalled()
 })
 
 it('暂停注册时不收集凭据，仍能返回登录已有账号', async () => {

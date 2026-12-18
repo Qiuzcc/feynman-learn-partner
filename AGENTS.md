@@ -2,7 +2,7 @@
 
 ## 开发流程
 
-- 优先采用 [Superpowers 流程](.agents/skills/using-superpowers/SKILL.md)，除非用户明确要求跳过。
+- [Superpowers 流程](.agents/skills/using-superpowers/SKILL.md) 的触发范围和技能选择由入口技能统一定义。
 - 默认在当前工作区使用 Inline Execution。仅当用户在本次指令中明确要求时，才启用 subagent-driven-development 或创建 worktree。
 - 执行完整计划时，每个任务单独提交一次。处理单次指令时，只有用户明确要求提交才创建 commit。
 

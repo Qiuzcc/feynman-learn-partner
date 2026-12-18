@@ -1,6 +1,9 @@
-import { dirname, relative, resolve, sep } from 'node:path'
+import { relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { forbiddenReason } from './scripts/architecture/rules.mjs'
+import {
+  forbiddenReason,
+  projectImportPath,
+} from './scripts/architecture/rules.mjs'
 import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
@@ -17,21 +20,19 @@ const dependencyDirection = {
   meta: { type: 'problem', schema: [] },
   create(context) {
     const from = localPath(context.filename)
-    function check(node) {
-      const name = node.source?.value
+    function check(source) {
+      const name = source?.value
       if (typeof name !== 'string') return
-      const target = name.startsWith('@/')
-        ? resolve(src, name.slice(2))
-        : name.startsWith('.') && resolve(dirname(context.filename), name)
+      const target = projectImportPath(from, name)
       if (!target) return
-      const reason = forbiddenReason(from, localPath(target))
-      if (reason) context.report({ node: node.source, message: reason })
+      const reason = forbiddenReason(from, target)
+      if (reason) context.report({ node: source, message: reason })
     }
     return {
-      ImportDeclaration: check,
-      ExportNamedDeclaration: check,
-      ExportAllDeclaration: check,
-      ImportExpression: check,
+      'ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration, ImportExpression, TSImportType':
+        node => check(node.source),
+      TSExternalModuleReference: node => check(node.expression),
+      'CallExpression[callee.name="require"]': node => check(node.arguments[0]),
     }
   },
 }
@@ -112,18 +113,18 @@ export default defineConfig([
   },
   {
     files: [
-      'src/features/chat/assistant-ui/elements/markdown-text.tsx',
-      'src/features/chat/assistant-ui/elements/tool-fallback.aui.tsx',
-      'src/features/chat/assistant-ui/elements/tool-group.aui.tsx',
-      'src/features/chat/assistant-ui/elements/reasoning.tsx',
-      'src/features/chat/assistant-ui/elements/file.tsx',
-      'src/features/chat/assistant-ui/elements/image.tsx',
-      'src/features/chat/assistant-ui/elements/media-player.tsx',
-      'src/features/chat/assistant-ui/elements/surfaces.tsx',
-      'src/features/chat/assistant-ui/elements/context-usage.aui.tsx',
-      'src/features/chat/assistant-ui/elements/virtual-message-list.tsx',
-      'src/features/chat/assistant-ui/elements/follow-up-suggestions.aui.tsx',
-      'src/features/chat/assistant-ui/elements/slash-command.aui.tsx',
+      'src/components/assistant-ui/elements/markdown-text.tsx',
+      'src/components/assistant-ui/elements/tool-fallback.aui.tsx',
+      'src/components/assistant-ui/elements/tool-group.aui.tsx',
+      'src/components/assistant-ui/elements/reasoning.tsx',
+      'src/components/assistant-ui/elements/file.tsx',
+      'src/components/assistant-ui/elements/image.tsx',
+      'src/components/assistant-ui/elements/media-player.tsx',
+      'src/components/assistant-ui/elements/surfaces.tsx',
+      'src/components/assistant-ui/elements/context-usage.aui.tsx',
+      'src/components/assistant-ui/elements/virtual-message-list.tsx',
+      'src/components/assistant-ui/elements/follow-up-suggestions.aui.tsx',
+      'src/components/assistant-ui/elements/slash-command.aui.tsx',
     ],
     rules: {
       'better-tailwindcss/no-restricted-classes': [

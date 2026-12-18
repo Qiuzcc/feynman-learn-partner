@@ -8,7 +8,7 @@ import {
 } from 'react-resizable-panels'
 
 import { PageHeader } from '@/components/workspace/page-header'
-import { DraftToolbar } from '@/components/chat/draft-toolbar'
+import { DraftToolbar } from '@/components/workspace/draft-toolbar'
 import { KnowledgeDocPanel } from '@/features/knowledge-doc/knowledge-doc-panel'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { Skeleton } from '@/components/ui/skeleton'

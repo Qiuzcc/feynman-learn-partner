@@ -1,4 +1,5 @@
 import type { Scope } from '@/lib/workspace'
+import { KNOWLEDGE_DOC_COMMAND } from '@/lib/slash-commands'
 import { useMemo, type FC } from 'react'
 import { useAuiState } from '@assistant-ui/react'
 
@@ -7,24 +8,27 @@ import type {
   ConversationModelConfigInput,
 } from '@feynman-learn-partner/contracts'
 
-import { ContextUsageIndicator } from '@/features/chat/assistant-ui/elements/context-usage.aui'
-import { ModelSelector } from '@/features/chat/assistant-ui/elements/model-selector.aui'
+import { ContextUsageIndicator } from '@/components/assistant-ui/elements/context-usage.aui'
 import {
   Thread,
+  type ThreadActions,
   type ThreadComponents,
-} from '@/features/chat/assistant-ui/elements/thread.aui'
+} from '@/components/assistant-ui/elements/thread.aui'
 import { useOptionalKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 import { KnowledgeDocExchangeSlot } from '@/features/knowledge-doc/knowledge-doc-exchange'
 import { invalidateModelOptions } from '@/features/settings/models/use-model-options'
-import { WelcomeHero } from '@/components/chat/welcome-hero'
+import { WelcomeHero } from '@/components/welcome-hero'
+import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { compactThreadContext } from '../conversations/compact-thread-context'
 import type { HistoryPage } from '../messages/history-page'
 import { useHistoryPaging } from './history-paging'
+import { ModelSelector } from './model-selector'
 
 export type AssistantProps = {
+  actions?: Omit<ThreadActions, 'editableMessageId' | 'slashCommand'>
   scope: Scope
   threadId: string
-  contextUsageLimit?: number
+  contextUsageLimit: number
   modelConfig: ConversationModelConfig | null
   onModelConfigChange: (
     input: ConversationModelConfigInput,
@@ -40,7 +44,7 @@ export type AssistantProps = {
 const ContextUsageSlot: FC<{
   scope: Scope
   threadId: string
-  contextUsageLimit?: number
+  contextUsageLimit: number
 }> = ({ scope, threadId, contextUsageLimit }) => {
   const isRunning = useAuiState(state => state.thread.isRunning)
   return (
@@ -54,6 +58,7 @@ const ContextUsageSlot: FC<{
 }
 
 export const Assistant = ({
+  actions,
   scope,
   threadId,
   contextUsageLimit,
@@ -64,14 +69,32 @@ export const Assistant = ({
   sendDisabledReason,
 }: AssistantProps) => {
   const paging = useHistoryPaging(scope, threadId, initialPage)
+  const masked = useWorkspaceMasked()
   const knowledgeDoc = useOptionalKnowledgeDocContext()
   const latestUserMessageId = useAuiState(
     state =>
-      state.thread.messages.filter(message => message.role === 'user').at(-1)
-        ?.id ?? null,
+      state.thread.messages.findLast(message => message.role === 'user')?.id ??
+      null,
   )
+  const isEmpty = useAuiState(state => state.thread.messages.length === 0)
   const hasKnowledgeDoc = knowledgeDoc !== null && knowledgeDoc.threadId !== ''
   const startOrOpen = knowledgeDoc?.startOrOpen
+  const threadActions = useMemo<ThreadActions>(
+    () => ({
+      ...actions,
+      editableMessageId: latestUserMessageId,
+      slashCommand: startOrOpen
+        ? {
+            item: KNOWLEDGE_DOC_COMMAND,
+            disabled: isEmpty,
+            onExecute: () => {
+              void startOrOpen(latestUserMessageId ?? undefined)
+            },
+          }
+        : undefined,
+    }),
+    [actions, latestUserMessageId, startOrOpen, isEmpty],
+  )
 
   const components = useMemo<ThreadComponents>(
     () => ({
@@ -105,22 +128,13 @@ export const Assistant = ({
     ],
   )
 
-  const onKnowledgeDocCommand = useMemo(
-    () =>
-      startOrOpen
-        ? () => {
-            void startOrOpen(latestUserMessageId ?? undefined)
-          }
-        : undefined,
-    [startOrOpen, latestUserMessageId],
-  )
-
   return (
     <div className="h-full min-h-0 min-w-0 flex-1">
       <Thread
+        actions={threadActions}
+        overlaysDisabled={masked}
         components={components}
         paging={paging}
-        onKnowledgeDocCommand={onKnowledgeDocCommand}
         canSend={!sendDisabledReason}
         sendDisabledReason={sendDisabledReason}
       />

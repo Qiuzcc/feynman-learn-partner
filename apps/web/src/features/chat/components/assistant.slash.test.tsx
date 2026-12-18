@@ -91,6 +91,7 @@ function AssistantHarness({
       <Assistant
         scope={testScope}
         threadId={threadId}
+        contextUsageLimit={128_000}
         modelConfig={null}
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}

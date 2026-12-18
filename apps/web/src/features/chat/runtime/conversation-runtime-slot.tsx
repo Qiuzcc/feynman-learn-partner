@@ -18,7 +18,6 @@ import { Assistant } from '../components/assistant'
 import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 
 import { createChatTransport } from './chat-transport'
-import { ChatActionsProvider } from '../chat-actions-context'
 import { collapseVisibleThreadPath } from '../messages/linear-thread'
 import { DRAFT_THREAD_ID, useConversations } from '../conversations/conversations-context'
 import { RUN_LIMIT_MESSAGE } from '../conversations/chat-runtime-registry'
@@ -102,11 +101,11 @@ export function ConversationRuntimeSlot({
     isDraft,
     modelOptions.defaults,
   ])
-  const contextUsageLimit = isDraft
-    ? (draftModelConfig?.contextUsageLimit ??
-      modelOptions.defaults?.contextUsageLimit ??
-      DEFAULT_CONTEXT_USAGE_LIMIT)
-    : conversation?.contextUsageLimit
+  const contextUsageLimit =
+    (isDraft
+      ? (draftModelConfig?.contextUsageLimit ??
+        modelOptions.defaults?.contextUsageLimit)
+      : conversation?.contextUsageLimit) ?? DEFAULT_CONTEXT_USAGE_LIMIT
   const modelBlockReason =
     isDraft && modelOptions.status === 'ready'
       ? modelOptions.models.length === 0
@@ -277,13 +276,13 @@ export function ConversationRuntimeSlot({
 
   const chatActions = useMemo(
     () => ({
-      setReplaceFromMessageId: (messageId: string) => {
+      onEditSubmit: (messageId: string) => {
         replaceFromMessageIdRef.current = messageId
       },
-      clearReplaceFromMessageId: () => {
+      onEditCancel: () => {
         replaceFromMessageIdRef.current = null
       },
-      fork: (messageId: string) => fork(resolvedThreadId, messageId),
+      onFork: (messageId: string) => fork(resolvedThreadId, messageId),
     }),
     [fork, resolvedThreadId],
   )
@@ -293,20 +292,19 @@ export function ConversationRuntimeSlot({
       <ChatRuntimeAccess onReady={handleChatReady} />
       {viewTarget
         ? createPortal(
-            <ChatActionsProvider value={chatActions}>
-              <Assistant
-                scope={scope}
-                threadId={resolvedThreadId}
-                contextUsageLimit={contextUsageLimit}
-                modelConfig={modelConfig}
-                onModelConfigChange={onModelConfigChange}
-                modelOptions={modelOptions}
-                sendDisabledReason={
-                  modelBlockReason ?? (canStartRun ? undefined : RUN_LIMIT_MESSAGE)
-                }
-                initialPage={initialPage}
-              />
-            </ChatActionsProvider>,
+            <Assistant
+              actions={chatActions}
+              scope={scope}
+              threadId={resolvedThreadId}
+              contextUsageLimit={contextUsageLimit}
+              modelConfig={modelConfig}
+              onModelConfigChange={onModelConfigChange}
+              modelOptions={modelOptions}
+              sendDisabledReason={
+                modelBlockReason ?? (canStartRun ? undefined : RUN_LIMIT_MESSAGE)
+              }
+              initialPage={initialPage}
+            />,
             viewTarget,
           )
         : null}

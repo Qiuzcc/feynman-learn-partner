@@ -1,6 +1,11 @@
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
-import { chatLayer, forbiddenReason, webModule } from './rules.mjs'
+import {
+  chatLayer,
+  forbiddenReason,
+  projectImportPath,
+  webModule,
+} from './rules.mjs'
 
 type Edge = { from: string; to: string; line: number }
 
@@ -65,6 +70,15 @@ function collectEdges(root: string, violations: string[]) {
           options,
           ts.sys,
         ).resolvedModule
+        const to =
+          resolved && !resolved.isExternalLibraryImport
+            ? local(resolved.resolvedFileName)
+            : undefined
+        if (!to || !sources.has(to)) {
+          const target = to ?? projectImportPath(from, name)
+          const reason = target && forbiddenReason(from, target)
+          if (reason) violations.push(`${reason}  ${from}:${line} → ${target}`)
+        }
         if (!resolved) {
           const isLocal = /^(\.|@\/)/.test(name)
           const asset = /\.(css|json|svg|png|jpe?g|webp|gif|woff2?|wasm)$/.test(
@@ -72,8 +86,7 @@ function collectEdges(root: string, violations: string[]) {
           )
           if (isLocal && !asset)
             violations.push(`${from}:${line} 无法解析本地引用 ${name}`)
-        } else if (!resolved.isExternalLibraryImport) {
-          const to = local(resolved.resolvedFileName)
+        } else if (to) {
           if (sources.has(to)) {
             edges.push({ from, to, line })
             // TypeScript 优先解析声明，Vite 执行同名 JS，两条路径都要检查。

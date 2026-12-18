@@ -1,16 +1,27 @@
-import { ArrowUp, ChevronDown, Globe, Plus } from 'lucide-react'
 import { useRef } from 'react'
-import { chatStyles } from '@/components/chat/chat-styles'
-import { DraftToolbar } from '@/components/chat/draft-toolbar'
+import { ContextUsageTrigger } from '@/components/assistant-ui/elements/context-usage-trigger'
+import {
+  AttachmentButton,
+  ComposerForm,
+  ComposerInput,
+  ModelTrigger,
+  PureComposer,
+  SendButton,
+} from '@/components/assistant-ui/elements/pure-composer'
+import {
+  ThreadContent,
+  ThreadFooter,
+  ThreadFrame,
+  ThreadViewport,
+} from '@/components/assistant-ui/elements/thread-layout'
 import {
   SuggestionButton,
   WelcomeSuggestions,
-} from '@/components/chat/welcome-suggestions'
-import { Button } from '@/components/ui/button'
+} from '@/components/assistant-ui/elements/welcome-suggestions'
+import { DraftToolbar } from '@/components/workspace/draft-toolbar'
+import { WelcomeHero } from '@/components/welcome-hero'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
-import { WelcomeHero } from '@/components/chat/welcome-hero'
-import { cn } from '@/lib/utils'
 import { useAuth } from './auth-context'
 import { useSession } from './session-provider'
 
@@ -21,23 +32,17 @@ const guestSuggestions = [
 ]
 
 export function GuestHome() {
-  const { draft, setDraft, openAuth } = useAuth()
   const { state } = useSession()
   const { sidebarCollapsed, onToggleSidebar } = useWorkspaceLayout()
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
-  const input = useRef<HTMLTextAreaElement>(null)
-  const login = () => openAuth('login')
 
   return (
-    <main className={chatStyles.root}>
+    <ThreadFrame role="main">
       <DraftToolbar
         {...{ sidebarCollapsed, onToggleSidebar, reserveTrafficLights }}
       />
-      <div data-slot="aui_thread-viewport" className={chatStyles.viewport}>
-        <div
-          data-slot="aui_thread-content"
-          className={cn(chatStyles.content, 'justify-center')}
-        >
+      <ThreadViewport>
+        <ThreadContent centered>
           <WelcomeHero />
           {state.kind === 'guest' && state.expired && (
             <p
@@ -47,96 +52,75 @@ export function GuestHome() {
               登录已失效，请重新登录
             </p>
           )}
-          <div
-            data-slot="aui_thread-viewport-footer"
-            className={chatStyles.footer}
-          >
-            <form
-              data-slot="aui_composer-shell"
-              className={chatStyles.shell}
-              onSubmit={event => {
-                event.preventDefault()
-                openAuth('draft')
+          <ThreadFooter>
+            <GuestComposer />
+          </ThreadFooter>
+        </ThreadContent>
+      </ThreadViewport>
+    </ThreadFrame>
+  )
+}
+
+function GuestComposer() {
+  const { draft, setDraft, openAuth } = useAuth()
+  const input = useRef<HTMLTextAreaElement>(null)
+  const login = () => openAuth('login')
+  const isEmpty = !draft.trim()
+
+  return (
+    <>
+      <ComposerForm
+        onSubmit={event => {
+          event.preventDefault()
+          if (!isEmpty) openAuth('draft')
+        }}
+      >
+        <PureComposer
+          input={
+            <ComposerInput
+              ref={input}
+              value={draft}
+              onChange={event => setDraft(event.target.value)}
+              onKeyDown={event => {
+                if (
+                  event.key === 'Enter' &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault()
+                  event.currentTarget.form?.requestSubmit()
+                }
               }}
-            >
-              <textarea
-                ref={input}
-                aria-label="消息输入框"
-                rows={1}
-                placeholder="问点什么…"
-                enterKeyHint="send"
-                className={cn(chatStyles.input, 'field-sizing-content')}
-                value={draft}
-                onChange={event => setDraft(event.target.value)}
-                onKeyDown={event => {
-                  if (
-                    event.key === 'Enter' &&
-                    !event.shiftKey &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    event.preventDefault()
-                    openAuth('draft')
-                  }
-                }}
-              />
-              <div className={chatStyles.actions}>
-                <div className={chatStyles.start}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="添加附件"
-                    className={chatStyles.attachment}
-                    onClick={login}
-                  >
-                    <Plus className="size-4" />
-                  </Button>
-                  <button
-                    type="button"
-                    className={chatStyles.model}
-                    onClick={login}
-                  >
-                    <span className="truncate">选择模型</span>
-                    <ChevronDown className="size-3 opacity-70" aria-hidden />
-                  </button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground hover:text-foreground size-7 rounded-full"
-                    aria-label="联网搜索"
-                    onClick={login}
-                  >
-                    <Globe className="size-4" />
-                  </Button>
-                </div>
-                <Button
-                  type="submit"
-                  aria-label="发送"
-                  size="icon"
-                  className={chatStyles.send}
-                >
-                  <ArrowUp className="size-4" />
-                </Button>
-              </div>
-            </form>
-            <WelcomeSuggestions hidden={draft.length > 0}>
-              {guestSuggestions.map(prompt => (
-                <SuggestionButton
-                  key={prompt}
-                  value={prompt}
-                  onClick={() => {
-                    setDraft(prompt)
-                    input.current?.focus()
-                  }}
-                >
-                  {prompt}
-                </SuggestionButton>
-              ))}
-            </WelcomeSuggestions>
-          </div>
-        </div>
-      </div>
-    </main>
+            />
+          }
+          startActions={
+            <>
+              <AttachmentButton onClick={login} />
+              <ModelTrigger onClick={login} />
+            </>
+          }
+          endActions={
+            <>
+              <ContextUsageTrigger percent={0} onClick={login} />
+              <SendButton type="submit" disabled={isEmpty} />
+            </>
+          }
+        />
+      </ComposerForm>
+      <WelcomeSuggestions hidden={!isEmpty}>
+        {guestSuggestions.map(prompt => (
+          <SuggestionButton
+            key={prompt}
+            value={prompt}
+            onClick={() => {
+              setDraft(prompt)
+              input.current?.focus()
+            }}
+          >
+            {prompt}
+          </SuggestionButton>
+        ))}
+      </WelcomeSuggestions>
+    </>
   )
 }

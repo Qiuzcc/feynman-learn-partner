@@ -1,0 +1,89 @@
+# Web 架构
+
+Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对于 `apps/web/src/`。先看要改变的行为由谁决定，再沿实际调用路径查找入口。[开发约定](AGENTS.md)列出验证命令。
+
+## 入口与职责
+
+[main.tsx](src/main.tsx) 挂载 [App](src/app/app.tsx)。全局 Provider 提供主题、字号和会话，TanStack Router 使用 hash 历史。[根路由](src/routes/__root.tsx) 进入 [WorkspaceGate](src/app/workspace/workspace-gate.tsx)，根据身份、连接状态和导航意图决定显示游客外壳、离线页还是已登录工作区。
+
+| 位置                       | 负责的决策                                                          | 边界                                                                         |
+| -------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `app/`、`routes/`          | 应用组装、路由参数、身份切换和跨功能协调                            | 路由树由工具生成。具体业务操作保留在功能内                                   |
+| `features/auth/`           | 会话验证、登录和退出、游客输入与登录引导                            | 通过认证上下文传递意图，不操作聊天运行时                                     |
+| `features/chat/`           | 会话、消息、聊天运行时和聊天页面                                    | 业务组件将模型、文档操作和会话状态接入共享 UI                                |
+| `features/settings/`       | 账户、模型、外观、对话和搜索设置                                    | 模型选项及其刷新归设置功能管理，聊天负责当前会话的选择                       |
+| `features/knowledge-base/` | 知识库文档检索、收藏、编辑和删除                                    | 管理独立知识库页面                                                           |
+| `features/knowledge-doc/`  | 会话关联的知识文档生成、步骤、预览及草稿                            | 由聊天集成层提供会话标识和打开面板的回调                                     |
+| `components/`              | 跨功能界面，包括工作区布局、对话 UI、Markdown、主题、外观和基础控件 | 不导入功能实现或应用入口                                                     |
+| `lib/`                     | HTTP、存储、服务地址、工作区类型及 Web 端共用定义                   | 不持有功能页面状态。跨应用约定由 [contracts](../../packages/contracts/) 维护 |
+| `test/`、就近的测试文件    | 测试环境、夹具与行为验证                                            | 生产源码不能引用测试辅助实现                                                 |
+
+例如，改动侧栏、分隔条和草稿工具栏的展示时看 `components/workspace/`。决定哪个用户的工作区应挂载时看 `app/workspace/`。修改聊天中的模型选择行为时看 `features/chat/components/`，模型选项来源则在 `features/settings/models/`。
+
+## 当前依赖方向
+
+箭头表示源码引用。应用组装层可以使用业务功能和共享能力。业务功能可以使用共享能力，不能引用应用入口。共享组件、共享 Hooks 和基础库不能引用功能或入口。第三方包与仓库内业务契约分开看待。
+
+### chat 内部边界
+
+[现行规则](scripts/architecture/rules.mjs)只允许下表列出的 chat 内部跨目录引用。同目录内仍须避免文件循环。表中的允许范围不代表每条引用都已存在。
+
+| `features/chat/` 子目录 | 职责                                      | 可直接引用的其他 chat 目录                               |
+| ----------------------- | ----------------------------------------- | -------------------------------------------------------- |
+| `pages/`                | 路由页、加载状态、对话与文档双栏组装      | `components`、`conversations`、`integrations`、`runtime` |
+| `runtime/`              | 运行时挂载、传输、活动视图与业务组件连接  | `components`、`conversations`、`messages`                |
+| `components/`           | 聊天业务 UI、模型选择、历史分页和操作注入 | `conversations`、`messages`                              |
+| `integrations/`         | 协调会话与外部功能，例如知识文档          | `conversations`                                          |
+| `conversations/`        | 列表、导航、草稿、运行记录和会话操作      | `messages`                                               |
+| `messages/`             | 历史页结构、消息路径和可展示消息转换      | 无                                                       |
+
+聊天组件需要调用运行时操作时，由 `runtime/` 向下传回调。会话层维护运行记录，具体运行时通过注册与卸载接入，避免会话层反向依赖运行时实现。
+
+### 跨功能协作
+
+当前生产源码中有以下跨功能直接引用。此表描述已有用途，新增模块关系需要单独决策。
+
+| 当前方向               | 现有用途                                       |
+| ---------------------- | ---------------------------------------------- |
+| `chat → settings`      | 读取模型选项、展示可选模型、刷新选项           |
+| `chat → knowledge-doc` | 接入文档 Provider、会话内展示和侧面板          |
+| `settings → auth`      | 读取会话、编辑账户、修改密码及复用密码输入控件 |
+
+其他功能不得导入 chat 内部实现。需要连接两个功能时，先查应用层或现有集成层能否传递数据和操作。例如 [KnowledgeDocBridge](src/features/chat/integrations/knowledge-doc-bridge.tsx) 将当前会话映射为文档上下文，新对话草稿传入 `null`。文档模块通过回调请求打开面板，[ChatPage](src/features/chat/pages/chat-page.tsx) 管理面板的展开状态。
+
+## 对话 UI 与欢迎页复用
+
+`components/assistant-ui/` 是独立的对话 UI 模块，边界覆盖 `elements/`、`hooks/` 和 `utils/`。生产代码仅直接依赖模块内部、第三方库、`components/ui/` 和 `lib/utils` 的 `cn`。不能从业务功能、工作区、其他产品组件或契约包获取策略、类型、常量或样式。
+
+- [GuestHome](src/features/auth/guest-home.tsx) 和登录态的聊天界面共用 [PureComposer](src/components/assistant-ui/elements/pure-composer.tsx)、布局和建议控件。游客通过认证上下文编辑草稿，无需启动聊天运行时。登录态的 [Composer](src/components/assistant-ui/elements/composer.aui.tsx) 连接运行时，[ThreadSuggestions](src/components/assistant-ui/elements/thread-suggestions.aui.tsx) 读取建议并触发发送。产品欢迎标题由 `components/welcome-hero.tsx` 提供。
+- [Assistant](src/features/chat/components/assistant.tsx) 负责组装。通过 `ThreadComponents` 提供欢迎区、模型选择和用量等插槽，通过 `ThreadActions` 提供编辑、分叉和斜杠命令。命令定义在 Web 的 `lib/slash-commands.ts`，对话 UI 无需知道知识文档的业务流程。
+- [ConversationRuntimeSlot](src/features/chat/runtime/conversation-runtime-slot.tsx) 解析上下文上限。草稿优先采用已选模型配置，其次使用模型默认配置。已有会话读取自身上限。缺失时统一使用契约默认值。用量组件只接收数值。
+- `Assistant` 将工作区遮罩映射为 `Thread.overlaysDisabled`。图片预览和上下文用量面板在模块内读取该值，避免通过 Portal 显示在被遮罩的工作区之外。
+
+## 状态和生命周期
+
+### 身份与工作区
+
+[Session](src/features/auth/session.ts) 管理身份验证和工作区的 [Scope](src/lib/workspace.ts)。Scope 包含服务来源、用户、工作区代次和取消信号。释放工作区会中止旧信号，新工作区按 `epoch` 重新挂载，避免跨用户复用内存状态。
+
+[工作区生命周期](src/app/workspace/use-workspace-lifecycle.ts) 协调登录意图、游客草稿、重定向和挂载。身份复核期间可保留已验证的工作区并暂时遮罩，退出或身份变化时释放旧工作区。遮罩只控制可见性和交互，异步请求仍需遵守取消信号。
+
+- 受身份约束的请求使用 [workspaceFetch](src/lib/http/workspace-fetch.ts) 等工作区感知的请求路径，保留来源校验、用户标识及调用方取消信号。异步结果写回前确认所属工作区仍有效。
+- [位置存储](src/lib/storage/workspace-storage.ts) 按来源、用户和用途隔离会话与设置位置。会话位置使用 localStorage，设置位置使用 sessionStorage，失效的 Scope 不再写入。
+- 登录后进入新对话时，[DraftTransfer](src/app/workspace/draft-transfer.tsx) 等待活动草稿运行时就绪，再取走本次登录携带的文本并填入输入框。草稿最多读取一次，避免重复覆盖用户输入。
+
+### 聊天运行时与路由
+
+[WorkspaceProviders](src/app/providers/workspace-providers.tsx) 在工作区内组合会话、知识文档和运行时视图。[ConversationsProvider](src/features/chat/conversations/conversations-provider.tsx) 协调会话列表、选中会话、历史页、切换与运行记录。
+
+[ChatRuntimeHost](src/features/chat/runtime/chat-runtime-host.tsx) 保持活动或正在生成的运行时挂载。页面通过 [useChatRuntimeViewRef](src/features/chat/runtime/chat-runtime-view-context.tsx) 注册视图目标。只有 `runtimeKey` 匹配的 Slot 才通过 Portal 渲染到该目标。因此切换页面不需要重建正在生成的运行时，也不会把另一个会话的内容投到当前页面。
+
+## 检查范围与演进
+
+**已执行的约束。** [ESLint](eslint.config.mjs) 提示直接违规。[依赖图检查](scripts/architecture/dependency-graph.ts)解析生产源码中的静态可识别引用，包括类型、重导出和字符串字面量的动态导入，检查文件、功能模块及 chat 职责目录的循环，以及现行方向约束。模块内传递的业务策略仍需要审查接口和调用方。
+
+**已知例外。** [Dialog](src/components/ui/dialog.tsx) 和 [Tooltip](src/components/ui/tooltip.tsx) 内部仍读取工作区遮罩。对话 UI 使用它们会间接接触该状态。当前独立性规则限制的是直接引用。新增基础控件不要仿照这条路径，应由上层提供所需能力。
+
+**演进目标。** 业务模块间采用受控单向依赖，按白名单和明确的公开入口协作。目前仍存在直接引用功能内部文件的情况，尚未全面实施跨功能白名单、公开入口限制或共享组件分层检查。不得将已有深层路径当作新增依赖的许可。
+
+新增业务模块、调整职责或改变依赖方向前，先核对所有者、既有调用方、反向路径和迁移影响。明确获准的协作范围，再同步更新本文与受影响的项目约定。改变自动检查需单独确认。
