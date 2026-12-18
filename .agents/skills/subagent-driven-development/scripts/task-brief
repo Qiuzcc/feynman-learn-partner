@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Extract one task's full text from an implementation plan into a file the
-# implementer reads in one call, so the task text never has to be pasted
-# through the controller's context.
+# Extract global constraints and one task into a single brief for the implementer.
 #
 # Usage: task-brief [-C DIR] PLAN_FILE TASK_NUMBER [OUTFILE]
 # Default OUTFILE: <repo-root>/.superpowers/sdd/<plan-basename>/task-<N>-brief.md
@@ -60,12 +58,29 @@ fi
 # backslashes of a Windows path.
 rc=0
 TASK_BRIEF_PLAN="$plan" awk -v n="$n" '
-  /^```/ { infence = !infence; if (infence) { fence_line = NR; hidden = 0 } }
+  # Keep fenced examples verbatim. Only a matching fence can close a block.
+  /^ *(```|~~~)/ {
+    marker = $0
+    sub(/^ */, "", marker)
+    if (!infence) {
+      match(marker, /^`+|^~+/)
+      fence = substr(marker, 1, RLENGTH)
+      infence = 1; fence_line = NR; hidden = 0
+    } else if (index(marker, fence) == 1 && marker ~ /^(`+|~+)[[:space:]]*$/) {
+      infence = 0
+    }
+  }
+  # Only the plan header supplies shared constraints. Stop at the next
+  # section of equal/higher rank or an actual task, even if it is deeper.
+  !tasks && !infence && /^##?([ \t]|$)/ {
+    capture = /^##[ \t]+(全局约束|Global Constraints)[[:space:]]*$/
+  }
   infence && /^#+[ \t]+Task[ \t]/ { hidden = 1 }
   !infence && /^#+[ \t]+Task[ \t]/ {
     id = $0
     sub(/^#+[ \t]+Task[ \t]+/, "", id)
     if (match(id, /^[A-Za-z0-9]+(\.[A-Za-z0-9]+)*/) && substr(id, 1, RLENGTH) ~ /[0-9]/) {
+      capture = 0
       tasks++
       id = substr(id, 1, RLENGTH)
       match($0, /^#+/)
@@ -78,7 +93,11 @@ TASK_BRIEF_PLAN="$plan" awk -v n="$n" '
     }
   }
   !infence && /^#+[ \t]+[^ \t]+[ \t]+[A-Za-z0-9.]*[0-9]/ && shaped < 5 { shaped_heading[++shaped] = $0 }
-  intask { print; found = 1 }
+  capture { constraints = constraints $0 ORS }
+  intask {
+    if (!found) printf "%s", constraints
+    print; found = 1
+  }
   END {
     where = "the code fence opened at line " fence_line " of " ENVIRON["TASK_BRIEF_PLAN"] " never closes"
     if (infence && hidden && (intask || !found)) {
