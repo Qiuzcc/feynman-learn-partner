@@ -1,3 +1,5 @@
+import { posix } from 'node:path'
+
 // 目录表达职责，只有跨职责引用需要在这里声明。
 const chatDependencies = new Map([
   ['pages', ['components', 'conversations', 'integrations', 'runtime']],
@@ -22,7 +24,26 @@ export function webModule(file) {
   return dir
 }
 
+// ESLint 直接检查导入路径。依赖图对没有源码节点的资源和工作区包也用此规则。
+export function projectImportPath(from, specifier) {
+  const name = specifier.split(/[?#]/)[0]
+  if (name.startsWith('@/')) return posix.normalize(name.slice(2))
+  if (name.startsWith('.')) return posix.join(posix.dirname(from), name)
+  if (name.startsWith('/')) return posix.normalize(name)
+  if (/^(@feynman-learn-partner|agent|desktop|web)(\/|$)/.test(name))
+    return name
+}
+
 export function forbiddenReason(from, to) {
+  if (
+    from.startsWith('components/assistant-ui/') &&
+    !to.startsWith('components/assistant-ui/') &&
+    !to.startsWith('components/ui/') &&
+    to !== 'lib/utils' &&
+    to !== 'lib/utils.ts'
+  ) {
+    return 'assistant-ui 禁止直接依赖模块外的项目代码，仅允许 components/ui/ 和 lib/utils'
+  }
   const source = webModule(from)
   const target = webModule(to)
   if (

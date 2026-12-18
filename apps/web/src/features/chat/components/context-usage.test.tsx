@@ -23,7 +23,7 @@ vi.mock('@/features/chat/conversations/api', () => ({
   getContextUsage: mocks.getContextUsage,
 }))
 
-function renderIndicator(contextUsageLimit?: number, isRunning = false) {
+function renderIndicator(contextUsageLimit: number, isRunning = false) {
   return render(
     <ContextUsageIndicator
       signal={testScope.signal}
@@ -80,12 +80,12 @@ describe('ContextUsageIndicator', () => {
     expect(mocks.getContextUsage).not.toHaveBeenCalled()
   })
 
-  it('uses the default limit when a resolved conversation has no limit', async () => {
+  it('warns when usage reaches 80% of the supplied limit', () => {
     mocks.useContextUsage.mockReturnValue({
       used: 102_400,
       messageId: 'assistant-a',
     })
-    renderIndicator()
+    renderIndicator(128_000)
 
     expect(screen.getByRole('button', { name: /80%/ })).toHaveAttribute(
       'data-tone',
@@ -145,7 +145,7 @@ describe('ContextUsageIndicator', () => {
 
   it('checks server usage before compacting', async () => {
     mocks.getContextUsage.mockResolvedValue({ canCompact: false })
-    renderIndicator()
+    renderIndicator(6_000)
     const user = await openPanel()
     await user.click(screen.getByRole('button', { name: '整理上下文' }))
     expect(mocks.compactContext).not.toHaveBeenCalled()

@@ -2,7 +2,7 @@ import type { UIMessage } from 'ai'
 import { vi } from 'vitest'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import { AssistantRuntimeProvider } from '@assistant-ui/react'
-import { Thread, type ThreadActions } from '../thread.aui'
+import { Thread, type ThreadProps } from '../thread.aui'
 
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
@@ -22,11 +22,10 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 export function ThreadHarness({
   initialMessages,
-  actions,
+  ...props
 }: {
   initialMessages: UIMessage[]
-  actions?: ThreadActions
-}) {
+} & Pick<ThreadProps, 'actions' | 'components' | 'overlaysDisabled'>) {
   const runtime = useChatRuntime({
     id: 'thread-test',
     messages: initialMessages,
@@ -34,7 +33,7 @@ export function ThreadHarness({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <Thread
-        actions={actions}
+        {...props}
         paging={{
           hasEarlier: false,
           isLoadingEarlier: false,

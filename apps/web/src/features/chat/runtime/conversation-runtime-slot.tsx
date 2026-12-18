@@ -101,11 +101,11 @@ export function ConversationRuntimeSlot({
     isDraft,
     modelOptions.defaults,
   ])
-  const contextUsageLimit = isDraft
-    ? (draftModelConfig?.contextUsageLimit ??
-      modelOptions.defaults?.contextUsageLimit ??
-      DEFAULT_CONTEXT_USAGE_LIMIT)
-    : conversation?.contextUsageLimit
+  const contextUsageLimit =
+    (isDraft
+      ? (draftModelConfig?.contextUsageLimit ??
+        modelOptions.defaults?.contextUsageLimit)
+      : conversation?.contextUsageLimit) ?? DEFAULT_CONTEXT_USAGE_LIMIT
   const modelBlockReason =
     isDraft && modelOptions.status === 'ready'
       ? modelOptions.models.length === 0

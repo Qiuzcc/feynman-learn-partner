@@ -3,10 +3,11 @@ import {
   useState,
   useEffect,
   useCallback,
+  useContext,
   useRef,
   type PropsWithChildren,
 } from 'react'
-import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
+import { ThreadOverlaysDisabledContext } from './thread-overlays-context'
 import { createPortal } from 'react-dom'
 import { cva, type VariantProps } from 'class-variance-authority'
 import {
@@ -405,7 +406,8 @@ type ImageZoomProps = PropsWithChildren<{
 
 function ImageZoom({ src, alt = '图片预览', children }: ImageZoomProps) {
   const [requested, setIsOpen] = useState(false)
-  const isOpen = !useWorkspaceMasked() && requested
+  const overlaysDisabled = useContext(ThreadOverlaysDisabledContext)
+  const isOpen = !overlaysDisabled && requested
   const triggerRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)

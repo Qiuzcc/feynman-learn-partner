@@ -18,6 +18,7 @@ import { useOptionalKnowledgeDocContext } from '@/features/knowledge-doc/knowled
 import { KnowledgeDocExchangeSlot } from '@/features/knowledge-doc/knowledge-doc-exchange'
 import { invalidateModelOptions } from '@/features/settings/models/use-model-options'
 import { WelcomeHero } from '@/components/welcome-hero'
+import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { compactThreadContext } from '../conversations/compact-thread-context'
 import type { HistoryPage } from '../messages/history-page'
 import { useHistoryPaging } from './history-paging'
@@ -27,7 +28,7 @@ export type AssistantProps = {
   actions?: Omit<ThreadActions, 'editableMessageId' | 'slashCommand'>
   scope: Scope
   threadId: string
-  contextUsageLimit?: number
+  contextUsageLimit: number
   modelConfig: ConversationModelConfig | null
   onModelConfigChange: (
     input: ConversationModelConfigInput,
@@ -43,7 +44,7 @@ export type AssistantProps = {
 const ContextUsageSlot: FC<{
   scope: Scope
   threadId: string
-  contextUsageLimit?: number
+  contextUsageLimit: number
 }> = ({ scope, threadId, contextUsageLimit }) => {
   const isRunning = useAuiState(state => state.thread.isRunning)
   return (
@@ -68,6 +69,7 @@ export const Assistant = ({
   sendDisabledReason,
 }: AssistantProps) => {
   const paging = useHistoryPaging(scope, threadId, initialPage)
+  const masked = useWorkspaceMasked()
   const knowledgeDoc = useOptionalKnowledgeDocContext()
   const latestUserMessageId = useAuiState(
     state =>
@@ -130,6 +132,7 @@ export const Assistant = ({
     <div className="h-full min-h-0 min-w-0 flex-1">
       <Thread
         actions={threadActions}
+        overlaysDisabled={masked}
         components={components}
         paging={paging}
         canSend={!sendDisabledReason}

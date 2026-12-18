@@ -1,12 +1,11 @@
-import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
 import { ContextUsageTrigger } from './context-usage-trigger'
-import { useCallback, useState } from 'react'
+import { useCallback, useContext, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
 
 import { ContextBreakdown } from './context-breakdown.aui'
+import { ThreadOverlaysDisabledContext } from './thread-overlays-context'
 import { useContextUsage } from './use-context-usage'
 
 type CompactStatus = 'idle' | 'compacting' | 'done' | 'empty'
@@ -19,18 +18,18 @@ const usagePercent = (used: number, limit: number): number => {
 export type ContextUsageIndicatorProps = {
   signal: AbortSignal
   onCompact: () => Promise<Exclude<CompactStatus, 'compacting'>>
-  contextUsageLimit?: number
+  contextUsageLimit: number
   isRunning?: boolean
 }
 
 export function ContextUsageIndicator({
   signal,
   onCompact,
-  contextUsageLimit,
+  contextUsageLimit: limit,
   isRunning = false,
 }: ContextUsageIndicatorProps) {
   const { used, messageId } = useContextUsage()
-  const masked = useWorkspaceMasked()
+  const overlaysDisabled = useContext(ThreadOverlaysDisabledContext)
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<CompactStatus>('idle')
   const [compactError, setCompactError] = useState<string | null>(null)
@@ -41,7 +40,6 @@ export function ContextUsageIndicator({
     setStatus('idle')
     setCompactError(null)
   }
-  const limit = contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT
   const percent = usagePercent(used, limit)
   const disabled =
     !messageId ||
@@ -67,7 +65,7 @@ export function ContextUsageIndicator({
     }
   }, [isRunning, messageId, onCompact, signal, status, used])
 
-  if (masked) return null
+  if (overlaysDisabled) return null
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger render={<ContextUsageTrigger percent={percent} />} />

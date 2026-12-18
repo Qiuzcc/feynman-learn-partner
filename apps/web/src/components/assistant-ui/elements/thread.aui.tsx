@@ -55,6 +55,7 @@ import {
   ThreadActionsContext,
   type ThreadActions,
 } from './thread-actions-context'
+import { ThreadOverlaysDisabledContext } from './thread-overlays-context'
 import { ThreadWelcome } from './thread-welcome.aui'
 import { ThreadSuggestions } from './thread-suggestions.aui'
 
@@ -80,6 +81,7 @@ export type ThreadProps = {
   >
   components?: ThreadComponents | undefined
   actions?: ThreadActions
+  overlaysDisabled?: boolean
   autoFocus?: boolean | undefined
   canSend?: boolean
   sendDisabledReason?: string
@@ -94,6 +96,7 @@ export const Thread: FC<ThreadProps> = ({
   paging,
   components = EMPTY_COMPONENTS,
   actions = EMPTY_ACTIONS,
+  overlaysDisabled = false,
   autoFocus = true,
   canSend = true,
   sendDisabledReason,
@@ -103,13 +106,15 @@ export const Thread: FC<ThreadProps> = ({
   return (
     <ThreadComponentsContext.Provider value={components}>
       <ThreadActionsContext.Provider value={actions}>
-        <ThreadRoot
-          paging={paging}
-          isEmpty={isEmpty}
-          autoFocus={autoFocus}
-          canSend={canSend}
-          sendDisabledReason={sendDisabledReason}
-        />
+        <ThreadOverlaysDisabledContext.Provider value={overlaysDisabled}>
+          <ThreadRoot
+            paging={paging}
+            isEmpty={isEmpty}
+            autoFocus={autoFocus}
+            canSend={canSend}
+            sendDisabledReason={sendDisabledReason}
+          />
+        </ThreadOverlaysDisabledContext.Provider>
       </ThreadActionsContext.Provider>
     </ThreadComponentsContext.Provider>
   )

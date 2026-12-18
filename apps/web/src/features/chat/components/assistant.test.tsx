@@ -1,3 +1,4 @@
+import { WorkspaceMask } from '@/components/workspace/workspace-mask'
 import { testScope } from '@/test/scope'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,6 +42,7 @@ describe('Assistant', () => {
       <Assistant
         scope={testScope}
         threadId="thread-a"
+        contextUsageLimit={128_000}
         modelConfig={null}
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}
@@ -64,6 +66,7 @@ describe('Assistant', () => {
       <Assistant
         scope={testScope}
         threadId="thread-a"
+        contextUsageLimit={128_000}
         modelConfig={null}
         onModelConfigChange={vi.fn()}
         sendDisabledReason="请先选择模型"
@@ -79,11 +82,31 @@ describe('Assistant', () => {
     )
   })
 
+  it('disables thread overlays when the workspace is masked', () => {
+    render(
+      <WorkspaceMask.Provider value={true}>
+        <Assistant
+          scope={testScope}
+          threadId="thread-a"
+          contextUsageLimit={128_000}
+          modelConfig={null}
+          onModelConfigChange={vi.fn()}
+          modelOptions={{ models: [], status: 'ready' }}
+          initialPage={{ hasMore: false, nextCursor: null }}
+        />
+      </WorkspaceMask.Provider>,
+    )
+    expect(mocks.thread).toHaveBeenCalledWith(
+      expect.objectContaining({ overlaysDisabled: true }),
+    )
+  })
+
   it('registers the welcome and model selector slots', () => {
     render(
       <Assistant
         scope={testScope}
         threadId="thread-a"
+        contextUsageLimit={128_000}
         modelConfig={null}
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}

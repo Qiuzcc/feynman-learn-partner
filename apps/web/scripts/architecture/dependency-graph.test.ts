@@ -84,6 +84,57 @@ it.each([
   ).toContain('禁止')
 })
 
+it('allows assistant-ui internals, UI primitives, cn and third-party packages', () => {
+  expect(
+    scan({
+      'components/assistant-ui/elements/thread.tsx': `
+        import '../hooks/use-image'
+        import '@/components/ui/button'
+        import { cn } from '@/lib/utils'
+        import '@assistant-ui/react'
+        import 'katex/dist/katex.min.css'
+      `,
+      'components/assistant-ui/hooks/use-image.ts': "import '../utils/href'",
+      'components/assistant-ui/utils/href.ts': '',
+      'components/ui/button.tsx': '',
+      'lib/utils.ts': '',
+    }),
+  ).toBe('')
+})
+
+it.each([
+  [
+    'hooks/use-image',
+    "import '../../workspace/mask'",
+    'components/workspace/mask.ts',
+  ],
+  ['utils/href', "export * from '@/lib/utils/other'", 'lib/utils/other.ts'],
+  [
+    'index',
+    "void import('@/components/ui-extra/button')",
+    'components/ui-extra/button.ts',
+  ],
+  ['elements/thread', "import '@/globals.css'", 'globals.css'],
+  [
+    'elements/usage',
+    "import type { Config } from '@feynman-learn-partner/contracts'",
+    '',
+  ],
+  [
+    'utils/config',
+    "type T = import('@feynman-learn-partner/contracts/chat').Config",
+    '',
+  ],
+])(
+  'restricts assistant-ui/%s dependencies including %s',
+  (file, code, target) => {
+    const source = `components/assistant-ui/${file}.ts`
+    const result = scan({ [source]: code, ...(target && { [target]: '' }) })
+    expect(result).toContain('assistant-ui 禁止')
+    expect(result).toContain(`${source}:1`)
+  },
+)
+
 it('ignores test imports and treats routing as composition while checking real file cycles', () => {
   const files = {
     'app/router.ts': "import '../routeTree.gen'",
