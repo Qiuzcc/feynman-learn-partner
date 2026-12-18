@@ -1,16 +1,11 @@
 // 目录表达职责，只有跨职责引用需要在这里声明。
 const chatDependencies = new Map([
   ['pages', ['components', 'conversations', 'integrations', 'runtime']],
-  [
-    'runtime',
-    ['components', 'conversations', 'messages', 'chat-actions-context'],
-  ],
-  ['components', ['assistant-ui', 'conversations', 'messages']],
-  ['assistant-ui', ['messages', 'chat-actions-context']],
+  ['runtime', ['components', 'conversations', 'messages']],
+  ['components', ['conversations', 'messages']],
   ['integrations', ['conversations']],
   ['conversations', ['messages']],
   ['messages', []],
-  ['chat-actions-context', []],
 ])
 
 export function chatLayer(file) {
@@ -50,11 +45,5 @@ export function forbiddenReason(from, to) {
   const b = chatLayer(to)
   if (a && b && a !== b && !chatDependencies.get(a)?.includes(b)) {
     return `chat 禁止 ${a} → ${b}，请由共同上层协调`
-  }
-  if (
-    a === 'assistant-ui' &&
-    to.startsWith('features/settings/models/use-model-options')
-  ) {
-    return '聊天界面禁止直接操作模型缓存，请注入回调'
   }
 }

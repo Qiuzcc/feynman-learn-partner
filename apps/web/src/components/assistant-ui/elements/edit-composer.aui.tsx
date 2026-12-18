@@ -1,4 +1,4 @@
-import { useChatActions } from '@/features/chat/chat-actions-context'
+import { ThreadActionsContext } from './thread-actions-context'
 
 import { Button } from '@/components/ui/button'
 
@@ -8,13 +8,12 @@ import {
   useAuiState,
 } from '@assistant-ui/react'
 
-import { type FC } from 'react'
+import { useContext, type FC } from 'react'
 
 export const EditComposer: FC = () => {
   const messageId = useAuiState(s => s.message.id)
   const canSend = useAuiState(s => s.composer.canSend)
-  const { setReplaceFromMessageId, clearReplaceFromMessageId } =
-    useChatActions()
+  const { onEditSubmit, onEditCancel } = useContext(ThreadActionsContext)
 
   return (
     <MessagePrimitive.Root
@@ -24,7 +23,7 @@ export const EditComposer: FC = () => {
       <ComposerPrimitive.Root
         className="aui-edit-composer-root border-foreground/10 focus-within:border-foreground/25 ms-auto flex w-full max-w-[85%] cursor-text flex-col rounded-(--composer-radius) border bg-(--composer-bg) transition-[border-color]"
         onSubmit={() => {
-          if (canSend) setReplaceFromMessageId(messageId)
+          if (canSend) onEditSubmit?.(messageId)
         }}
       >
         <ComposerPrimitive.Input
@@ -38,25 +37,20 @@ export const EditComposer: FC = () => {
                 variant="ghost"
                 size="sm"
                 className="h-8 px-3"
-                onClick={clearReplaceFromMessageId}
+                onClick={onEditCancel}
               />
             }
           >
             取消
           </ComposerPrimitive.Cancel>
-          <ComposerPrimitive.Send
-            render={
-              <Button
-                size="sm"
-                className="h-8 px-3"
-                onClick={() => {
-                  if (canSend) setReplaceFromMessageId(messageId)
-                }}
-              />
-            }
+          <Button
+            type="submit"
+            size="sm"
+            className="h-8 px-3"
+            disabled={!canSend}
           >
             更新
-          </ComposerPrimitive.Send>
+          </Button>
         </div>
       </ComposerPrimitive.Root>
     </MessagePrimitive.Root>

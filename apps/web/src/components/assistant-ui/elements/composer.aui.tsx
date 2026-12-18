@@ -2,11 +2,11 @@ import { chatStyles } from '@/components/chat/chat-styles'
 import {
   ComposerAddAttachment,
   ComposerAttachments,
-} from '@/features/chat/assistant-ui/elements/attachment.aui'
+} from './attachment.aui'
 
-import { KnowledgeDocSlashCommand } from '@/features/chat/assistant-ui/elements/slash-command.aui'
+import { KnowledgeDocSlashCommand } from './slash-command.aui'
 
-import { TooltipIconButton } from '@/features/chat/assistant-ui/elements/tooltip-icon-button'
+import { TooltipIconButton } from './tooltip-icon-button'
 
 import { Button } from '@/components/ui/button'
 

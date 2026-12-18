@@ -1,5 +1,5 @@
 import { useAui, useAuiState } from '@assistant-ui/react'
-import { useAttachmentSrc } from '@/features/chat/assistant-ui/hooks/use-attachment-src'
+import { useAttachmentSrc } from '../hooks/use-attachment-src'
 
 export function useAttachmentState() {
   const aui = useAui()

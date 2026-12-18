@@ -31,7 +31,7 @@ vi.mock('@/features/knowledge-doc/api', () => ({
   runApi: () => ({ listKnowledgeDocRuns: () => new Promise(() => {}) }),
 }))
 
-vi.mock('@/features/chat/assistant-ui/elements/context-usage.aui', () => ({
+vi.mock('@/components/assistant-ui/elements/context-usage.aui', () => ({
   ContextUsageIndicator: () => null,
 }))
 
@@ -77,6 +77,32 @@ function Harness() {
   )
 }
 
+function renderChat(path: string) {
+  return renderWithProbeRouter(
+    <WorkspaceScopeProvider scope={testScope}>
+      <ConversationsProvider>
+        <KnowledgeDocBridge>
+          <ChatRuntimeViewProvider>
+            <ChatRuntimeHost />
+            <Harness />
+          </ChatRuntimeViewProvider>
+        </KnowledgeDocBridge>
+      </ConversationsProvider>
+    </WorkspaceScopeProvider>,
+    { initialEntries: [path] },
+  )
+}
+
+function showMessageActions() {
+  const matches = HTMLElement.prototype.matches
+  vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (
+    this: HTMLElement,
+    selector: string,
+  ) {
+    return selector === ':hover' || matches.call(this, selector)
+  })
+}
+
 beforeEach(() => {
   for (const mock of Object.values(apiMocks)) mock.mockReset()
   apiMocks.listConversations.mockResolvedValue([conversation])
@@ -100,15 +126,63 @@ afterEach(() => {
 })
 
 describe('persistent runtime view integration', () => {
+  it.each(['enter', 'button', 'cancel'])(
+    'uses the latest user message as the replacement only for an edit (%s)',
+    async mode => {
+      const user = userEvent.setup()
+      showMessageActions()
+      apiMocks.getConversationMessages.mockResolvedValue({
+        messages: [
+          { id: 'first', role: 'user', parts: [{ type: 'text', text: 'Old' }] },
+          {
+            id: 'reply',
+            role: 'assistant',
+            parts: [{ type: 'text', text: 'Answer' }],
+          },
+          {
+            id: 'latest',
+            role: 'user',
+            parts: [{ type: 'text', text: 'Latest' }],
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      })
+      const requests: { replaceFromMessageId?: string }[] = []
+      vi.stubGlobal(
+        'fetch',
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          if (!String(input).includes('/chat/'))
+            return new Response(null, { status: 500 })
+          requests.push(JSON.parse(String(init?.body)))
+          return new Response('data: [DONE]\n\n', {
+            headers: { 'content-type': 'text/event-stream' },
+          })
+        },
+      )
+      await renderChat('/chat/thread-a')
+      await screen.findByText('Latest')
+      await user.click(screen.getByRole('button', { name: '编辑' }))
+      const editor = screen.getByDisplayValue('Latest')
+      await user.type(editor, ' updated')
+      if (mode === 'cancel') {
+        await user.click(screen.getByRole('button', { name: '取消' }))
+        await user.type(screen.getByLabelText('消息输入框'), 'New{Enter}')
+      } else if (mode === 'enter') {
+        await user.keyboard('{Enter}')
+      } else {
+        await user.click(screen.getByRole('button', { name: '更新' }))
+      }
+      await waitFor(() => expect(requests).toHaveLength(1))
+      expect(requests[0].replaceFromMessageId).toBe(
+        mode === 'cancel' ? undefined : 'latest',
+      )
+    },
+  )
+
   it('renders a new user message creation time in the hover action bar', async () => {
     const user = userEvent.setup()
-    const matches = HTMLElement.prototype.matches
-    vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (
-      this: HTMLElement,
-      selector: string,
-    ) {
-      return selector === ':hover' || matches.call(this, selector)
-    })
+    showMessageActions()
     apiMocks.listConversations.mockResolvedValue([])
     apiMocks.createConversation.mockResolvedValue(conversation)
     let streamController:
@@ -130,19 +204,7 @@ describe('persistent runtime view integration', () => {
       }),
     )
 
-    const { container } = await renderWithProbeRouter(
-      <WorkspaceScopeProvider scope={testScope}>
-        <ConversationsProvider>
-          <KnowledgeDocBridge>
-            <ChatRuntimeViewProvider>
-              <ChatRuntimeHost />
-              <Harness />
-            </ChatRuntimeViewProvider>
-          </KnowledgeDocBridge>
-        </ConversationsProvider>
-      </WorkspaceScopeProvider>,
-      { initialEntries: ['/chat/new'] },
-    )
+    const { container } = await renderChat('/chat/new')
 
     await user.type(
       screen.getByRole('textbox', { name: '消息输入框' }),
@@ -171,19 +233,7 @@ describe('persistent runtime view integration', () => {
   it('renders a welcome suggestion for a new conversation', async () => {
     apiMocks.listConversations.mockResolvedValue([])
 
-    await renderWithProbeRouter(
-      <WorkspaceScopeProvider scope={testScope}>
-        <ConversationsProvider>
-          <KnowledgeDocBridge>
-            <ChatRuntimeViewProvider>
-              <ChatRuntimeHost />
-              <Harness />
-            </ChatRuntimeViewProvider>
-          </KnowledgeDocBridge>
-        </ConversationsProvider>
-      </WorkspaceScopeProvider>,
-      { initialEntries: ['/chat/new'] },
-    )
+    await renderChat('/chat/new')
 
     expect(
       await screen.findByRole('button', { name: /帮我规划今天的任务/ }),
@@ -194,19 +244,7 @@ describe('persistent runtime view integration', () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([])
 
-    await renderWithProbeRouter(
-      <WorkspaceScopeProvider scope={testScope}>
-        <ConversationsProvider>
-          <KnowledgeDocBridge>
-            <ChatRuntimeViewProvider>
-              <ChatRuntimeHost />
-              <Harness />
-            </ChatRuntimeViewProvider>
-          </KnowledgeDocBridge>
-        </ConversationsProvider>
-      </WorkspaceScopeProvider>,
-      { initialEntries: ['/chat/new'] },
-    )
+    await renderChat('/chat/new')
 
     const suggestion = await screen.findByRole('button', {
       name: /帮我规划今天的任务/,
@@ -226,19 +264,7 @@ describe('persistent runtime view integration', () => {
 
   it('keeps rendered messages when the real chat view unmounts and remounts', async () => {
     const user = userEvent.setup()
-    await renderWithProbeRouter(
-      <WorkspaceScopeProvider scope={testScope}>
-        <ConversationsProvider>
-          <KnowledgeDocBridge>
-            <ChatRuntimeViewProvider>
-              <ChatRuntimeHost />
-              <Harness />
-            </ChatRuntimeViewProvider>
-          </KnowledgeDocBridge>
-        </ConversationsProvider>
-      </WorkspaceScopeProvider>,
-      { initialEntries: ['/chat/thread-a'] },
-    )
+    await renderChat('/chat/thread-a')
 
     expect(await screen.findByText('Persistent message')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Toggle chat' }))

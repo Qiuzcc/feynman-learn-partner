@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ModelEntry } from '@feynman-learn-partner/contracts'
-import { ModelSelector } from './model-selector.aui'
+import { ModelSelector } from './model-selector'
 
 const navigate = vi.hoisted(() => vi.fn())
 const retry = vi.fn()

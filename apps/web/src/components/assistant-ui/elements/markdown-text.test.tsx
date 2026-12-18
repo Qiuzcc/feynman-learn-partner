@@ -1,29 +1,8 @@
-import { testScope } from '@/test/scope'
 import type { UIMessage } from 'ai'
 import { render, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { Assistant } from '@/features/chat/components/assistant'
-import { useChatRuntime } from '@assistant-ui/ai-sdk'
-import { AssistantRuntimeProvider } from '@assistant-ui/react'
-import { renderableMessages } from '@/features/chat/messages/renderable-messages'
-import { ChatActionsProvider } from '@/features/chat/chat-actions-context'
-
-vi.mock('@tanstack/react-virtual', () => ({
-  useVirtualizer: ({ count }: { count: number }) => ({
-    getVirtualItems: () =>
-      Array.from({ length: count }, (_, index) => ({
-        index,
-        key: index,
-        start: index * 160,
-        size: 160,
-      })),
-    getTotalSize: () => count * 160,
-    measureElement: () => {},
-    scrollToIndex: () => {},
-    range: { startIndex: 0, endIndex: Math.max(count - 1, 0) },
-  }),
-}))
+import { ThreadHarness } from './test/thread-harness'
 
 class TestIntersectionObserver implements IntersectionObserver {
   readonly root = null
@@ -55,37 +34,6 @@ if (!('getBBox' in SVGElement.prototype)) {
   })
 }
 
-function MarkdownAssistant({
-  initialMessages,
-}: {
-  initialMessages: UIMessage[]
-}) {
-  const runtime = useChatRuntime({
-    id: 'thread-markdown',
-    messages: renderableMessages(initialMessages),
-  })
-  return (
-    <AssistantRuntimeProvider runtime={runtime}>
-      <ChatActionsProvider
-        value={{
-          setReplaceFromMessageId: vi.fn(),
-          clearReplaceFromMessageId: vi.fn(),
-          fork: vi.fn(async () => false),
-        }}
-      >
-        <Assistant
-          scope={testScope}
-          threadId="thread-markdown"
-          modelConfig={null}
-          onModelConfigChange={vi.fn()}
-          modelOptions={{ models: [], status: 'ready' }}
-          initialPage={{ hasMore: false, nextCursor: null }}
-        />
-      </ChatActionsProvider>
-    </AssistantRuntimeProvider>
-  )
-}
-
 function renderMarkdown(text: string) {
   const initialMessages: UIMessage[] = [
     {
@@ -95,7 +43,7 @@ function renderMarkdown(text: string) {
     },
   ]
 
-  return render(<MarkdownAssistant initialMessages={initialMessages} />)
+  return render(<ThreadHarness initialMessages={initialMessages} />)
 }
 
 describe('MarkdownText', () => {

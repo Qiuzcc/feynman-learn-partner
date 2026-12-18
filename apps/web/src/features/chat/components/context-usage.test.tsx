@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ContextCompactResult } from '@feynman-learn-partner/contracts'
 
-import { compactThreadContext } from '../../conversations/compact-thread-context'
-import { ContextUsageIndicator } from './context-usage.aui'
+import { compactThreadContext } from '../conversations/compact-thread-context'
+import { ContextUsageIndicator } from '@/components/assistant-ui/elements/context-usage.aui'
 
 const mocks = vi.hoisted(() => ({
   useContextUsage: vi.fn(),
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   getContextUsage: vi.fn(),
 }))
 
-vi.mock('./use-context-usage', () => ({
+vi.mock('@/components/assistant-ui/elements/use-context-usage', () => ({
   useContextUsage: mocks.useContextUsage,
 }))
 

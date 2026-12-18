@@ -5,7 +5,7 @@ import {
   type ReasoningMessagePartComponent,
   type ReasoningGroupComponent,
 } from '@assistant-ui/react'
-import { MarkdownText } from '@/features/chat/assistant-ui/elements/markdown-text'
+import { MarkdownText } from './markdown-text'
 import {
   ANIMATION_DURATION,
   ReasoningRoot as ReasoningRootBase,

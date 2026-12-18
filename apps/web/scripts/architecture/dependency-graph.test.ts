@@ -55,19 +55,24 @@ it('detects a feature cycle even if no individual file is cyclic', () => {
 
 it('reports the chat cycle and the offending direction separately', () => {
   const result = scan({
-    'features/chat/components/view.tsx': "import '../assistant-ui/thread'",
-    'features/chat/assistant-ui/thread.ts':
+    'features/chat/components/view.tsx': "import '../messages/history'",
+    'features/chat/messages/history.ts':
       "import type { Page } from '../components/paging'",
     'features/chat/components/paging.ts': '',
   })
   expect(result).toContain('chat 目录循环')
   expect(result).toContain('禁止')
-  expect(result).toContain('assistant-ui/thread.ts:1')
+  expect(result).toContain('messages/history.ts:1')
 })
 
 it.each([
   ['lib/api', 'features/chat/messages/model'],
   ['components/ui', 'features/settings/model'],
+  ['components/assistant-ui/elements/thread', 'features/chat/messages/model'],
+  [
+    'components/assistant-ui/elements/composer',
+    'features/settings/models/use-model-options',
+  ],
   ['features/settings/model', 'features/chat/messages/model'],
   ['features/knowledge-doc/api', 'features/chat/messages/model'],
   ['features/chat/components/view', 'app/shell'],

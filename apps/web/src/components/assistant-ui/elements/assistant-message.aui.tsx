@@ -1,21 +1,21 @@
-import { Image as MessageImage } from '@/features/chat/assistant-ui/elements/image'
-import { MarkdownText } from '@/features/chat/assistant-ui/elements/markdown-text'
+import { Image as MessageImage } from './image'
+import { MarkdownText } from './markdown-text'
 import {
   Reasoning,
   ReasoningContent,
   ReasoningRoot,
   ReasoningText,
   ReasoningTrigger,
-} from '@/features/chat/assistant-ui/elements/reasoning.aui'
-import { ToolFallback } from '@/features/chat/assistant-ui/elements/tool-fallback.aui'
+} from './reasoning.aui'
+import { ToolFallback } from './tool-fallback.aui'
 import {
   ToolGroupContent,
   ToolGroupRoot,
   ToolGroupTrigger,
-} from '@/features/chat/assistant-ui/elements/tool-group.aui'
-import { TooltipIconButton } from '@/features/chat/assistant-ui/elements/tooltip-icon-button'
+} from './tool-group.aui'
+import { TooltipIconButton } from './tooltip-icon-button'
 
-import { useChatActions } from '@/features/chat/chat-actions-context'
+import { ThreadActionsContext } from './thread-actions-context'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -252,7 +252,7 @@ export const AssistantMessage: FC = () => {
 const AssistantActionBar: FC = () => {
   const messageId = useAuiState(s => s.message.id)
   const isRunning = useAuiState(s => s.thread.isRunning)
-  const { fork } = useChatActions()
+  const { onFork } = useContext(ThreadActionsContext)
   const [forking, setForking] = useState(false)
 
   return (
@@ -291,20 +291,26 @@ const AssistantActionBar: FC = () => {
           <ThumbsDownIcon />
         </ActionBarPrimitive.FeedbackNegative>
       </AuiIf>
-      <TooltipIconButton
-        tooltip="Fork"
-        disabled={forking || isRunning}
-        onClick={() => {
-          setForking(true)
-          void fork(messageId).finally(() => setForking(false))
-        }}
-      >
-        {forking ? (
-          <Loader2Icon className="size-3.5 animate-spin" />
-        ) : (
-          <GitForkIcon className="size-3.5" />
-        )}
-      </TooltipIconButton>
+      {onFork ? (
+        <TooltipIconButton
+          tooltip="Fork"
+          disabled={forking || isRunning}
+          onClick={async () => {
+            setForking(true)
+            try {
+              await onFork(messageId)
+            } finally {
+              setForking(false)
+            }
+          }}
+        >
+          {forking ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <GitForkIcon className="size-3.5" />
+          )}
+        </TooltipIconButton>
+      ) : null}
       <ActionBarMorePrimitive.Root>
         <ActionBarMorePrimitive.Trigger
           render={

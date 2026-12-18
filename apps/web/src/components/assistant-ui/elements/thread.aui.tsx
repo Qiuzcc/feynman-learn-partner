@@ -1,14 +1,14 @@
 import { chatStyles } from '@/components/chat/chat-styles'
-import { ThreadFollowupSuggestions } from '@/features/chat/assistant-ui/elements/follow-up-suggestions.aui'
-import { MessageMinimap } from '@/features/chat/assistant-ui/elements/message-minimap.aui'
+import { ThreadFollowupSuggestions } from './follow-up-suggestions.aui'
+import { MessageMinimap } from './message-minimap.aui'
 
-import { TooltipIconButton } from '@/features/chat/assistant-ui/elements/tooltip-icon-button'
+import { TooltipIconButton } from './tooltip-icon-button'
 import {
   VirtualMessageList,
   type VirtualMessageListProps,
-} from '@/features/chat/assistant-ui/elements/virtual-message-list'
+} from './virtual-message-list'
 
-import type { MessageMinimapController } from '@/features/chat/messages/message-rail'
+import type { MessageMinimapController } from './message-rail'
 
 import { cn } from '@/lib/utils'
 import {
@@ -45,6 +45,11 @@ import {
   EMPTY_COMPONENTS,
   type ThreadComponents,
 } from './thread-components-context'
+import {
+  EMPTY_ACTIONS,
+  ThreadActionsContext,
+  type ThreadActions,
+} from './thread-actions-context'
 import { ThreadWelcome } from './thread-welcome.aui'
 import { ThreadSuggestions } from './thread-suggestions.aui'
 
@@ -54,6 +59,7 @@ import { Composer } from './composer.aui'
 import { EditComposer } from './edit-composer.aui'
 
 export { ThreadWelcome }
+export type { ThreadActions } from './thread-actions-context'
 export type {
   ThreadComponents,
   ThreadGroupPart,
@@ -68,6 +74,7 @@ export type ThreadProps = {
     | 'onRetryEarlier'
   >
   components?: ThreadComponents | undefined
+  actions?: ThreadActions
   autoFocus?: boolean | undefined
   onKnowledgeDocCommand?: (() => void) | undefined
   canSend?: boolean
@@ -82,6 +89,7 @@ const isNewChatView = (s: AssistantState) =>
 export const Thread: FC<ThreadProps> = ({
   paging,
   components = EMPTY_COMPONENTS,
+  actions = EMPTY_ACTIONS,
   autoFocus = true,
   onKnowledgeDocCommand,
   canSend = true,
@@ -91,14 +99,16 @@ export const Thread: FC<ThreadProps> = ({
 
   return (
     <ThreadComponentsContext.Provider value={components}>
-      <ThreadRoot
-        paging={paging}
-        isEmpty={isEmpty}
-        autoFocus={autoFocus}
-        onKnowledgeDocCommand={onKnowledgeDocCommand}
-        canSend={canSend}
-        sendDisabledReason={sendDisabledReason}
-      />
+      <ThreadActionsContext.Provider value={actions}>
+        <ThreadRoot
+          paging={paging}
+          isEmpty={isEmpty}
+          autoFocus={autoFocus}
+          onKnowledgeDocCommand={onKnowledgeDocCommand}
+          canSend={canSend}
+          sendDisabledReason={sendDisabledReason}
+        />
+      </ThreadActionsContext.Provider>
     </ThreadComponentsContext.Provider>
   )
 }

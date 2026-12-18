@@ -1,4 +1,4 @@
-import { formatMessageTime } from '@/features/chat/messages/message-time'
+import { formatMessageTime } from './message-time'
 
 import { cn } from '@/lib/utils'
 import { useAuiState } from '@assistant-ui/react'

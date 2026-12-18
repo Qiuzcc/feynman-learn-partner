@@ -30,7 +30,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
-import { TooltipIconButton } from '@/features/chat/assistant-ui/elements/tooltip-icon-button'
+import { TooltipIconButton } from './tooltip-icon-button'
 import { useAttachmentState } from './attachment-state'
 import { cn } from '@/lib/utils'
 

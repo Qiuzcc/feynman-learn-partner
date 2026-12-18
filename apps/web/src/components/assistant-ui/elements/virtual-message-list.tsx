@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from 'react'
 
-import type { MessageMinimapController } from '../../messages/message-rail'
+import type { MessageMinimapController } from './message-rail'
 
 type MessageComponents = ComponentProps<
   typeof ThreadPrimitive.MessageByIndex

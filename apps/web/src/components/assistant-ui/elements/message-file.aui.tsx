@@ -1,6 +1,6 @@
-import { File, getFileHref } from '@/features/chat/assistant-ui/elements/file'
+import { File, getFileHref } from './file'
 
-import { Image as MessageImage } from '@/features/chat/assistant-ui/elements/image'
+import { Image as MessageImage } from './image'
 
 import { type FileMessagePartComponent } from '@assistant-ui/react'
 

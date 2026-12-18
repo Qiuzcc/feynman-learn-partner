@@ -18,7 +18,7 @@ vi.mock('@assistant-ui/react', () => ({
   useAuiState: vi.fn(),
 }))
 
-vi.mock('@/features/chat/assistant-ui/elements/thread.aui', () => ({
+vi.mock('@/components/assistant-ui/elements/thread.aui', () => ({
   Thread: (props: { canSend?: boolean; sendDisabledReason?: string }) => {
     mocks.thread(props)
     return <div data-testid="thread" />

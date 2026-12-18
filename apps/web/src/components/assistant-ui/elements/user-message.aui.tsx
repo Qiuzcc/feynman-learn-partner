@@ -1,10 +1,10 @@
-import { UserMessageAttachments } from '@/features/chat/assistant-ui/elements/attachment.aui'
+import { UserMessageAttachments } from './attachment.aui'
 
-import { Image as MessageImage } from '@/features/chat/assistant-ui/elements/image'
+import { Image as MessageImage } from './image'
 
-import { TooltipIconButton } from '@/features/chat/assistant-ui/elements/tooltip-icon-button'
+import { TooltipIconButton } from './tooltip-icon-button'
 
-import { isLatestMessageOfRole } from '@/features/chat/messages/message-actions'
+import { ThreadActionsContext } from './thread-actions-context'
 
 import {
   ActionBarPrimitive,
@@ -15,7 +15,7 @@ import {
   useAuiState,
 } from '@assistant-ui/react'
 import { CheckIcon, CopyIcon, PencilIcon } from 'lucide-react'
-import { type FC } from 'react'
+import { useContext, type FC } from 'react'
 
 import { MessageTimestamp } from './message-timestamp.aui'
 import { MessageFile } from './message-file.aui'
@@ -56,9 +56,8 @@ export const UserMessage: FC = () => {
 }
 
 const UserActionBar: FC = () => {
-  const canEdit = useAuiState(s =>
-    isLatestMessageOfRole(s.thread.messages, s.message.index, 'user'),
-  )
+  const { editableMessageId } = useContext(ThreadActionsContext)
+  const canEdit = useAuiState(s => s.message.id === editableMessageId)
 
   return (
     <ActionBarPrimitive.Root
