@@ -97,6 +97,16 @@ pnpm dev
 
 按 `Ctrl+C` 停止前后端。执行 `pnpm db:down` 停止并移除数据库容器，保留数据卷。
 
+### 使用 Mastra Studio 查看本地观测数据
+
+按上面的步骤启动 `pnpm dev` 后，在项目根目录另开一个终端运行 `pnpm studio`。在 Web 或桌面端发送一条消息，然后打开 [Traces](http://127.0.0.1:4198/traces) 查看调用链和各步骤耗时。侧栏的 [Metrics](http://127.0.0.1:4198/metrics) 和 [Logs](http://127.0.0.1:4198/logs) 分别展示指标和日志。首页的 Agents 列表为空是正常现象。
+
+Studio 从根目录 `.env` 读取 `OBSERVABILITY_DATABASE_URL`，连接观测库的 `mastra` schema。若后端使用了 `DEV_ENV_FILE`，启动 Studio 时也要指定同一个文件。没有新记录时，检查时间范围、数据库地址和后端的 `BACKEND_OBSERVABILITY_ENABLED`（本地开发默认开启）。观测表由后端创建，已有数据在后端停止后仍可查看。
+
+服务只监听 `127.0.0.1:4198`，不连接业务库，不启动清理任务，并禁止通过 Studio 删除链路。观测数据可能包含多个用户的请求内容，请勿对外转发端口。查看完毕后按 `Ctrl+C` 单独停止 Studio。
+
+原有的 `pnpm --filter agent studio:pg` 使用 4199 端口和独立测试库，仅用于验证模拟 Agent。
+
 ### 使用 Drizzle Studio 查看数据库
 
 启动本地数据库后，在项目根目录运行对应命令，打开终端输出的链接。两个服务只监听本机，可以在不同终端同时运行。
