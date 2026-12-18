@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { Pool, type QueryResult } from 'pg'
-import { createStudioService } from '../../../dev/studio/service'
-import { createIsolatedStorage } from '../../../dev/studio/storage'
+import { createTestMastra } from '../../helpers/observability'
+import { createIsolatedStorage } from '../../helpers/isolated-storage'
 
 const signals = [
   ['mastra_span_events', 'endedAt'],
@@ -14,7 +14,7 @@ function fixture(t: TestContext) {
   const db = createIsolatedStorage()
   const observabilityPool = new Pool(db.observabilityPool.options)
   const store = db.createStore(observabilityPool)
-  let service: Awaited<ReturnType<typeof createStudioService>> | undefined
+  let service: Awaited<ReturnType<typeof createTestMastra>> | undefined
   t.after(async () => { await service?.observability.shutdown() })
   t.after(() => store.close())
   t.after(async () => { if (!observabilityPool.ended) await observabilityPool.end() })
@@ -35,7 +35,7 @@ function fixture(t: TestContext) {
     }
   }
   async function studio(timeoutMs?: number, onReady?: () => () => Promise<void>) {
-    const result = await createStudioService(store, timeoutMs, onReady)
+    const result = await createTestMastra(store, timeoutMs, onReady)
     service = result
     return result
   }
@@ -116,7 +116,7 @@ test('30 天原生 prune 仅删除整分区，跨界分区由外部 SQL 补清�
 
 
 for (const fault of ['不可用', '超时'] as const) {
-  test(`Studio 观测初始化${fault}仍可生成回复和读写 memory，且不回写业务库`, { timeout: 10000 }, async t => {
+  test(`观测初始化${fault}仍可生成回复和读写 memory，且不回写业务库`, { timeout: 10000 }, async t => {
     const { store, business, noFallback, studio, schema, observabilityPool } = fixture(t)
     const domain = store.stores.observability
     assert.ok(domain)
@@ -154,7 +154,7 @@ async function waitReady(isReady: () => boolean) {
   assert.ok(isReady())
 }
 
-test('Studio 运行中写失败只告警一次，恢复后三信号继续写入', async t => {
+test('运行中写失败只告警一次，恢复后三信号继续写入', async t => {
   const { store, studio, business, noFallback, schema, observabilityPool } = fixture(t)
   const alerts: string[] = []
   t.mock.method(console, 'warn', (_: unknown, state: string) => alerts.push(state))
@@ -187,9 +187,9 @@ test('Studio 运行中写失败只告警一次，恢复后三信号继续写入'
   assert.equal(observabilityPool.listenerCount('error'), 0)
 })
 
-test('Studio 业务初始化失败必须抛出', async t => {
+test('业务初始化失败必须抛出', async t => {
   const { store } = fixture(t)
   assert.ok(store.stores.memory)
   t.mock.method(store.stores.memory, 'init', async () => { throw new Error('memory unavailable') })
-  await assert.rejects(createStudioService(store), /memory unavailable/)
+  await assert.rejects(createTestMastra(store), /memory unavailable/)
 })

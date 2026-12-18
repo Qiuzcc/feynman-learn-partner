@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SpanType } from '@mastra/core/observability'
-import { createStudioService } from '../../../dev/studio/service'
-import { createIsolatedStorage } from '../../../dev/studio/storage'
+import { createTestMastra } from '../../helpers/observability'
+import { createIsolatedStorage } from '../../helpers/isolated-storage'
 
-test('Studio 仅在三信号导出时局部遮盖凭据，保留模型上下文和工具正文', async t => {
+test('仅在三信号导出时局部遮盖凭据，保留模型上下文和工具正文', async t => {
   const db = createIsolatedStorage()
   const store = db.createStore()
-  const { mastra, observability } = await createStudioService(store)
+  const { mastra, observability } = await createTestMastra(store)
   t.after(async () => { await observability?.shutdown() })
   t.after(() => store.close())
   t.after(db.close)
@@ -62,7 +62,7 @@ test('Agent 的 Trace、Metric 和关联 Log 只写观测库，重建后仍可�
   const { schema, createStore, appPool, observabilityPool, close } = createIsolatedStorage()
   try {
     const writer = createStore()
-    const { mastra, observability } = await createStudioService(writer)
+    const { mastra, observability } = await createTestMastra(writer)
     assert.ok(observability)
     let traceId: string
     try {

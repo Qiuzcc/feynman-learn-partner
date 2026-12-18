@@ -3,14 +3,14 @@ import test from 'node:test'
 import { MastraServer } from '@mastra/hono'
 import { Hono } from 'hono'
 import { createLocalStudio } from '../../../dev/studio-local/service'
-import { createStudioService } from '../../../dev/studio/service'
-import { createIsolatedStorage } from '../../../dev/studio/storage'
+import { createTestMastra } from '../../helpers/observability'
+import { createIsolatedStorage } from '../../helpers/isolated-storage'
 
 test('本地 Studio 可以查看后端写入的三类观测数据，不能删除记录或访问业务会话', async t => {
   const db = createIsolatedStorage()
   const writer = db.createStore()
   t.after(db.close)
-  const backend = await createStudioService(writer)
+  const backend = await createTestMastra(writer)
   assert.ok(backend.observability)
   const { traceId } = await backend.mastra
     .getAgent('pgValidation')

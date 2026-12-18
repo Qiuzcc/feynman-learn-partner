@@ -8,8 +8,6 @@
     "dev": "node scripts/dev-backend.mjs",
     "start:backend": "node --import tsx src/main.ts",
     "studio:local": "STUDIO_PROJECT_ROOT=\"$PWD/../..\" HOST=127.0.0.1 PORT=4198 mastra dev -d dev/studio-local",
-    "studio:pg": "HOST=127.0.0.1 PORT=4199 mastra dev -d dev/studio",
-    "smoke:studio:pg": "tsx tests/smoke/studio.smoke.ts",
     "build": "node scripts/build-backend.mjs",
     "test": "vitest run",
     "smoke:selfhost": "node tests/smoke/selfhost.smoke.mjs",
