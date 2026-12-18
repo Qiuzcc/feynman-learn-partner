@@ -38,6 +38,14 @@ export class DocumentStore {
   async listRuns(threadId: string): Promise<RunRecord[]> {
     return this.db.select().from(knowledgeRuns).where(and(eq(knowledgeRuns.userId, this.owner.userId), eq(knowledgeRuns.threadId, threadId))).orderBy(desc(knowledgeRuns.createdAt), desc(knowledgeRuns.id))
   }
+  // 运行实例持有会话执行权。取消方仅竞争登记行，与保存事务互斥。
+  async requestCancellation(runId: string, expectedStatus: 'running' | 'suspended') {
+    const [updated] = await this.db.update(knowledgeRuns)
+      .set({ status: 'cancelling', updatedAt: new Date() })
+      .where(and(eq(knowledgeRuns.id, runId), eq(knowledgeRuns.userId, this.owner.userId), eq(knowledgeRuns.status, expectedStatus)))
+      .returning()
+    return updated
+  }
   async updateRun(runId: string, values: Partial<Pick<RunRecord, 'status' | 'suspendedStep' | 'savedAt' | 'updatedAt'>>, generation: number): Promise<void> {
     await this.db.transaction(async tx => {
       const current = await tx.select({ threadId: knowledgeRuns.threadId }).from(knowledgeRuns).where(and(eq(knowledgeRuns.id, runId), eq(knowledgeRuns.userId, this.owner.userId))).limit(1)
@@ -47,6 +55,7 @@ export class DocumentStore {
       const run = runs[0]
       if (!run) throw new DocumentError(404, 'Run not found')
       if (['completed', 'failed', 'cancelled'].includes(run.status)) return
+      if (run.status === 'cancelling' && values.status !== 'cancelled') return
       await tx.update(knowledgeRuns).set(values).where(and(eq(knowledgeRuns.id, runId), eq(knowledgeRuns.userId, this.owner.userId)))
     })
   }
@@ -63,7 +72,7 @@ export class DocumentStore {
       const runs = await tx.select().from(knowledgeRuns).where(and(eq(knowledgeRuns.id, runId), eq(knowledgeRuns.userId, this.owner.userId))).for('update')
       const run = runs[0]
       if (!run) throw new DocumentError(404, 'Run not found')
-      if (['failed', 'cancelled'].includes(run.status)) throw new ExecutionError(409, 'Run is not writable')
+      if (['failed', 'cancelling', 'cancelled'].includes(run.status)) throw new ExecutionError(409, 'Run is not writable')
       const existing = await tx.select().from(knowledgeDocuments).where(and(eq(knowledgeDocuments.runId, runId), eq(knowledgeDocuments.userId, this.owner.userId))).limit(1)
       if (existing[0]) return { documentId: existing[0].id, savedAt: existing[0].createdAt.toISOString() }
       if (run.savedAt) throw new DocumentError(409, 'Run already saved')

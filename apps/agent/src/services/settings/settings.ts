@@ -188,7 +188,7 @@ export class SettingsStore {
       const left = await tx.select({ id: modelEntries.id }).from(modelEntries).where(and(eq(modelEntries.connectionId, connectionId), eq(modelEntries.userId, this.owner.userId)))
       const remaining = left.filter(model => model.id !== id)
       const invalidRuns = remaining.length ? eq(knowledgeRuns.modelEntryId, id) : eq(knowledgeRuns.connectionId, connectionId)
-      await tx.update(knowledgeRuns).set({ status: 'failed', suspendedStep: null }).where(and(eq(knowledgeRuns.userId, this.owner.userId), invalidRuns, notInArray(knowledgeRuns.status, ['completed', 'failed', 'cancelled'])))
+      await tx.update(knowledgeRuns).set({ status: 'failed', suspendedStep: null }).where(and(eq(knowledgeRuns.userId, this.owner.userId), invalidRuns, notInArray(knowledgeRuns.status, ['completed', 'failed', 'cancelling', 'cancelled'])))
       await tx.update(knowledgeRuns).set(remaining.length ? { modelEntryId: null } : { modelEntryId: null, connectionId: null }).where(and(eq(knowledgeRuns.userId, this.owner.userId), invalidRuns))
       const deleted = await tx.delete(modelEntries).where(and(eq(modelEntries.id, id), eq(modelEntries.userId, this.owner.userId))).returning()
       if (!deleted.length) throw new SettingsError(404, 'Model not found')

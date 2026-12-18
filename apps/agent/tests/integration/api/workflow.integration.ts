@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test from 'node:test'
-import { inArray } from 'drizzle-orm'
-import { user } from '../../../src/db/schema'
+import { eq, inArray } from 'drizzle-orm'
+import { knowledgeRuns, user } from '../../../src/db/schema'
 import type { ModelTestInput } from '../../../src/services/settings/model-connection-tester'
 import { prepareBackendDatabase, registerClient } from '../../helpers/backend'
 import { startProviders } from '../../helpers/providers'
@@ -161,12 +161,56 @@ test('暂停后重启只允许本人恢复一次', async () => {
     await waitRun(runId, run => run.status === 'success' && run.stage === 'saved')
     const saved = await getRun(runId)
     assert.equal(saved.result.documentId.length > 0, true)
+    const cancel = (id: string, discardDraft = false, client = clientA) =>
+      request(client, secondUrl, 'POST', `/knowledge-docs/runs/${id}/cancel`, { discardDraft })
+    const alreadySaved = await cancel(runId)
+    await assertStatus(alreadySaved, 200)
+    assert.deepEqual((await alreadySaved.json()).run.result, saved.result)
+
+    const cancelledId = await start(a2.id)
+    await waitRun(cancelledId, run => run.status === 'suspended')
+    const anchor = (await getRun(cancelledId)).anchorMessageId
+    const path = `/knowledge-docs/runs/${cancelledId}`
+    await assertStatus(await cancel(cancelledId, true, clientB), 404)
+    await assertStatus(await request(clientA, firstUrl, 'PATCH', path + '/draft', { content: '我的草稿' }), 204)
+    const conflictDraft = await cancel(cancelledId)
+    assert.equal(conflictDraft.status, 409)
+    assert.equal((await conflictDraft.json()).code, 'DRAFT_CONFIRMATION_REQUIRED')
+    assert.equal((await getRun(cancelledId)).draft, '我的草稿')
+    await assertStatus(await cancel(cancelledId, true), 200)
+    const discarded = (await (await cancel(cancelledId)).json()).run
+    assert.equal(discarded.status, 'cancelled')
+    assert.equal(discarded.anchorMessageId, anchor)
+    assert.equal(discarded.draft, null)
+    assert.equal((await first.memory.getThreadById({ threadId: a2.id }))?.metadata?.knowledgeDocDraft, null)
+    await assertStatus(await request(clientA, firstUrl, 'PATCH', path + '/draft', { content: '迟到的草稿' }), 409)
+    await assertStatus(await request(clientA, firstUrl, 'POST', path + '/resume', { outline: '迟到的确认' }), 409)
+
+    const stopGate = deferred()
+    releaseGate = stopGate.resolve
+    providers.setChatGate(stopGate.promise)
+    const beforeStop = providers.completionCalls
+    const stoppedId = await start(a2.id)
+    await waitFor(() => providers.completionCalls > beforeStop, 'model request before cancellation')
+    const stopping = await cancel(stoppedId)
+    assert.ok([200, 202].includes(stopping.status))
+    await waitRun(stoppedId, run => run.status === 'cancelled')
+    await waitFor(() => providers.abortedCompletions > 0, 'cancelled provider request')
+    releaseGate()
+    providers.setChatGate()
+    assert.equal((await getRun(stoppedId)).result, null)
+    const interrupted = await start(a2.id)
+    await waitRun(interrupted, run => run.status === 'suspended')
+    await pools.db.update(knowledgeRuns).set({ status: 'cancelling' }).where(eq(knowledgeRuns.id, interrupted))
+
     const snapshot = await first.workflows.getWorkflowRunById({ runId, workflowName: 'knowledge-doc' })
     assert.equal(JSON.stringify(snapshot).includes('workflow-key-a'), false)
 
     await first.workflows.deleteWorkflowRunById({ runId, workflowName: 'knowledge-doc' })
     await first.close()
     first = await startBackend({ ...options, baseURL: firstUrl, origins: [firstUrl] })
+    await waitRun(interrupted, run => run.status === 'cancelled')
+    assert.equal((await getRun(stoppedId)).status, 'cancelled')
     const savedWithoutSnapshot = await getRun(runId)
     assert.equal(savedWithoutSnapshot.status, 'success')
     assert.equal(savedWithoutSnapshot.anchorMessageId, lastReply.id)

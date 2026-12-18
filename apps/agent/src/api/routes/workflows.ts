@@ -10,6 +10,7 @@ import { KnowledgeWorkflowError, workflowFor, type BackendWorkflow } from '../..
 type Env = { Variables: { owner: Owner } }
 type WorkflowRouteDeps = Parameters<typeof workflowFor>[1]
 const createSchema = z.object({ threadId: z.string().trim().min(1).max(128) }).strict()
+const cancelSchema = z.object({ discardDraft: z.boolean() }).strict()
 const draftSchema = z.object({ content: z.string() }).strict()
 
 function threadId(value: string | undefined): string {
@@ -27,6 +28,7 @@ async function parseJson(c: Context<Env>): Promise<unknown> {
 
 function errorResponse(error: unknown): Response {
   if (error && typeof error === 'object' && 'status' in error && [401, 503].includes(Number(error.status))) return new Response(null, { status: Number(error.status) as 401 | 503 })
+  if (error instanceof KnowledgeWorkflowError && error.code) return Response.json({ error: error.message, code: error.code }, { status: error.status })
   if (error instanceof KnowledgeWorkflowError || error instanceof MemoryError || error instanceof RuntimeError || error instanceof SettingsError || error instanceof ExecutionError) return Response.json({ error: error.message }, { status: error.status })
   if (error instanceof SyntaxError || error instanceof z.ZodError) return Response.json({ error: 'Invalid request' }, { status: 400 })
   return Response.json({ error: 'Internal server error' }, { status: 500 })
@@ -57,6 +59,12 @@ export function mountWorkflow(app: Hono, requireOwner: (headers: Headers) => Pro
   routes.get('/runs/:runId', handler(async (c, workflow) => {
     rejectClientIdentity(c)
     return c.json({ run: await workflow.get(c.req.param('runId')!) })
+  }))
+  routes.post('/runs/:runId/cancel', handler(async (c, workflow) => {
+    rejectClientIdentity(c)
+    const body = cancelSchema.parse(await parseJson(c))
+    const run = await workflow.cancel(c.req.param('runId')!, body.discardDraft)
+    return c.json({ run }, run.status === 'cancelling' ? 202 : 200)
   }))
   routes.post('/runs/:runId/resume', handler(async (c, workflow) => {
     rejectClientIdentity(c)

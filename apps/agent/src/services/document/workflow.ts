@@ -8,7 +8,7 @@ import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import { KnowledgeDocService, lastVisibleMessageId } from './knowledge-doc-service'
 import type { KnowledgeDocWorkflow } from '../../mastra/workflows/knowledge-doc'
 import { documentsFor, type RunRecord } from './documents'
-import { releaseOwnership, renewOwnership, withExecutionFence, withRunFence, type Execution, type executionFor } from '../execution/execution'
+import { ExecutionError, releaseOwnership, renewOwnership, withExecutionFence, withRunFence, type Execution, type executionFor } from '../execution/execution'
 import { memoryFor } from '../conversation/memory'
 import type { BackendRuntime } from '../../runtime/runtime'
 import type { Owner } from '../../auth/identity'
@@ -33,7 +33,7 @@ type RunResult = { status: string }
 type RunState = WorkflowState
 
 export class KnowledgeWorkflowError extends Error {
-  constructor(readonly status: number, message: string) { super(message) }
+  constructor(readonly status: number, message: string, readonly code?: string) { super(message) }
 }
 
 function deferred<T>() {
@@ -145,10 +145,44 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     return candidate
   }
 
-  async function clearDraft(threadId: string) {
+  async function clearDraft(threadId: string, runId: string) {
     const thread = await deps.memory.getThreadById({ threadId })
-    if (!thread?.metadata?.knowledgeDocDraft) return
+    const draft = thread?.metadata?.knowledgeDocDraft
+    if (!thread || !draft || typeof draft !== 'object' || !('runId' in draft) || draft.runId !== runId) return
     await deps.memory.updateThread({ id: threadId, metadata: { ...thread.metadata, knowledgeDocDraft: null } })
+  }
+
+  async function finishCancellation(run: RunRecord, execution: Execution) {
+    await withExecutionFence(execution, () => clearDraft(run.threadId, run.id))
+    await store.updateRun(run.id, { status: 'cancelled', suspendedStep: null, updatedAt: new Date() }, execution.generation)
+  }
+
+  async function cancel(runId: string, discardDraft: boolean): Promise<KnowledgeDocRun> {
+    const initial = await registration(runId)
+    await scoped.ownedThread(owner, initial.threadId)
+    if (initial.status === 'running') await store.requestCancellation(runId, 'running')
+    const current = await registration(runId)
+    if (['completed', 'failed', 'cancelled'].includes(current.status)) return get(runId)
+    try {
+      await deps.execution.withExecution(owner, current.threadId, async execution => {
+        const run = await registration(runId)
+        if (run.status === 'suspended') {
+          const view = await legacy.get(owner.resourceId, runId)
+          const original = view.stage === 'outline' ? view.outline : view.document
+          if (!discardDraft && view.draft !== null && view.draft !== original) {
+            throw new KnowledgeWorkflowError(409, 'Draft confirmation required', 'DRAFT_CONFIRMATION_REQUIRED')
+          }
+          if (!await store.requestCancellation(runId, 'suspended')) return
+        } else if (run.status === 'running') {
+          if (!await store.requestCancellation(runId, 'running')) return
+        } else if (run.status !== 'cancelling') return
+        await finishCancellation(run, execution)
+      })
+    } catch (error) {
+      // 其他实例会在停止模型请求后收尾。草稿写入占锁时不冒充已取消。
+      if (!(error instanceof ExecutionError && error.status === 409 && current.status === 'cancelling')) throw error
+    }
+    return get(runId)
   }
 
   async function syncResult(runId: string, threadId: string, result: RunResult, generation: number) {
@@ -159,7 +193,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
         return
       }
       await store.updateRun(runId, { status: 'completed', suspendedStep: null, updatedAt: new Date() }, generation)
-      await clearDraft(threadId)
+      await clearDraft(threadId, runId)
       return
     }
     if (result.status === 'suspended') {
@@ -171,7 +205,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
         return
       }
       await store.updateRun(runId, { status: 'suspended', suspendedStep: suspendedStep.stepId, updatedAt: new Date() }, generation)
-      if (suspendedStep.stepId === 'generate-document') await clearDraft(threadId)
+      if (suspendedStep.stepId === 'generate-document') await clearDraft(threadId, runId)
       return
     }
     await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, generation)
@@ -180,6 +214,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
   async function executeRun(runId: string, threadId: string, execution: Execution, launch: (run: WorkflowRun, requestContext: RequestContext) => Promise<RunResult>, requestContext: RequestContext) {
     let fence: RunFence | undefined
     let renewTimer: ReturnType<typeof setInterval> | undefined
+    let stopTimer: ReturnType<typeof setInterval> | undefined
     let run: WorkflowRun | undefined
     let cancel = () => {}
     try {
@@ -203,7 +238,19 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
       renewTimer.unref()
       execution.signal.addEventListener('abort', cancel, { once: true })
       run = await deps.workflow.createRun({ runId, resourceId: owner.resourceId })
-      if (execution.signal.aborted) cancel()
+      if ((await registration(runId)).status === 'cancelling') return
+      if (execution.signal.aborted) { cancel(); throw new ExecutionError(409, 'Execution stopped') }
+      let checking = false
+      stopTimer = setInterval(async () => {
+        if (checking) return
+        checking = true
+        try {
+          if ((await store.getRun(runId))?.status === 'cancelling' && stopTimer) cancel()
+        } catch {
+          // 临时读取失败时由下一轮继续检查，执行权失效仍由续租逻辑中断。
+        } finally { checking = false }
+      }, 500)
+      stopTimer.unref()
       const result = await withRunFence(claimedFence, () => launch(run!, requestContext))
       await syncResult(runId, threadId, result, execution.generation)
     } catch {
@@ -211,9 +258,13 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
       if (document) await store.updateRun(runId, { status: 'completed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
       else await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
     } finally {
+      clearInterval(stopTimer)
+      stopTimer = undefined
       if (renewTimer) clearInterval(renewTimer)
       execution.signal.removeEventListener('abort', cancel)
       if (fence) await releaseOwnership(deps.workflows, fence, 300000)
+      const latest = await registration(runId)
+      if (latest.status === 'cancelling') await finishCancellation(latest, execution)
     }
   }
 
@@ -261,7 +312,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     const work = deps.execution.withExecution(owner, initial.threadId, async execution => {
       try {
         const run = await registration(runId)
-        if (['completed', 'failed', 'cancelled'].includes(run.status)) throw new KnowledgeWorkflowError(409, 'Run is not resumable')
+        if (run.status !== 'suspended') throw new KnowledgeWorkflowError(409, 'Run is not resumable')
         const state = await stateFor(run)
         if (!state || state.status !== 'suspended') throw new KnowledgeWorkflowError(409, 'Run is not suspended')
         const suspendedStep = createWorkflowStateReader(state).getSuspendedStep()
@@ -278,6 +329,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
           throw new KnowledgeWorkflowError(409, 'Model reference is no longer valid')
         }
         await store.updateRun(runId, { status: 'running', suspendedStep: null, updatedAt: new Date() }, execution.generation)
+        await clearDraft(run.threadId, runId)
         const requestContext = deps.runtime.requestContext({ owner, binding: { modelEntryId: run.modelEntryId, connectionId: run.connectionId, contextUsageLimit: null }, threadId: run.threadId, generation: execution.generation })
         ready.resolve({ runId })
         responded = true
@@ -304,6 +356,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     const run = await registration(runId)
     return deps.execution.withExecution(owner, run.threadId, async execution => {
       const current = await registration(runId)
+      if (current.status !== 'suspended') throw new KnowledgeWorkflowError(409, 'Draft step is stale')
       const state = await stateFor(current)
       if (!state || state.status !== 'suspended') throw new KnowledgeWorkflowError(409, 'Draft step is stale')
       const suspendedStep = createWorkflowStateReader(state).getSuspendedStep()
@@ -318,6 +371,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     const document = await store.savedDocument(runId)
     if (document) return savedView(run, document)
     if (run.status === 'failed') return failedView(run)
+    if (run.status === 'cancelling' || run.status === 'cancelled') return { ...runningView(run), status: run.status }
     const state = await stateFor(run)
     if (!state) return run.status === 'running' ? runningView(run) : failedView(run)
     const payload = state.payload as { threadId?: unknown } | undefined
@@ -337,6 +391,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     await deps.execution.withExecution(owner, run.threadId, async execution => {
       const current = await registration(runId)
       if (['completed', 'failed', 'cancelled'].includes(current.status)) return
+      if (current.status === 'cancelling') return finishCancellation(current, execution)
       const document = await store.savedDocument(runId)
       if (document || current.savedAt) {
         await store.updateRun(runId, { status: 'completed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
@@ -358,7 +413,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     })
   }
 
-  return { start, resume, saveDraft, get, list, reconcile }
+  return { start, resume, cancel, saveDraft, get, list, reconcile }
 }
 
 export type BackendWorkflow = ReturnType<typeof workflowFor>
