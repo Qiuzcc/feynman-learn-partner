@@ -1,87 +1,19 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Navigate, useLocation } from '@tanstack/react-router'
 import { IS_DESKTOP } from '@/lib/config'
-import type { Scope } from '@/lib/workspace'
 import { Button } from '@/components/ui/button'
 import { AuthContext } from '@/features/auth/auth-context'
 import { AuthDialog } from '@/features/auth/auth-dialog'
 import { useSession } from '@/features/auth/session-provider'
 import { AppShell } from '../app-shell'
 import { WorkspaceProviders } from '../providers/workspace-providers'
-import { useAuthNavigation } from './use-auth-navigation'
+import { useWorkspaceLifecycle } from './use-workspace-lifecycle'
 
 export function WorkspaceGate() {
   const { state, verify, signOut } = useSession()
   const { pathname } = useLocation()
-  const [draft, setDraft] = useState('')
-  const transfer = useRef<string | null>(null)
-  const takeGuestDraft = useCallback(() => {
-    const text = transfer.current
-    transfer.current = null
-    return text
-  }, [])
-  const wasGuest = useRef(false)
-  const { intent, deepLink, openAuth, cancel, clearIntent } = useAuthNavigation(
-    pathname,
-    state.kind === 'signingOut',
-  )
-
-  // Keep the existing tree during revalidation, never create one before verification.
-  const [mounted, setMounted] = useState<{
-    scope: Scope
-    skipSuggestions: boolean
-  } | null>(null)
+  const { auth, mounted, masked, redirectTo, showAuth, deepLink, cancel } =
+    useWorkspaceLifecycle(state, pathname)
   const ready = state.kind === 'ready'
-  const reset =
-    mounted !== null &&
-    (state.kind === 'guest' ||
-      state.kind === 'signingOut' ||
-      (ready && mounted.scope.epoch !== state.scope.epoch))
-  const target = reset
-    ? '/'
-    : intent === 'account'
-      ? '/settings/account'
-      : typeof intent === 'object' && intent
-        ? intent.path
-        : draft.trim() && (pathname === '/' || pathname === '/chat/new')
-          ? '/chat/new'
-          : pathname
-  const redirect = (ready || reset) && target !== pathname
-  useLayoutEffect(() => {
-    // Direct links can prompt for sign-in without an explicit navigation intent.
-    if (state.kind === 'guest') wasGuest.current = true
-    if (redirect) return
-    if (reset) {
-      transfer.current = null
-      setMounted(null)
-      clearIntent()
-      setDraft('')
-    } else if (ready && (mounted === null || intent || draft)) {
-      if (mounted === null)
-        transfer.current = pathname === '/chat/new' ? draft : null
-      setMounted(
-        mounted ?? {
-          scope: state.scope,
-          skipSuggestions: wasGuest.current || Boolean(intent || draft.trim()),
-        },
-      )
-      wasGuest.current = false
-      setDraft('')
-      clearIntent()
-    }
-  }, [
-    ready,
-    state,
-    reset,
-    redirect,
-    mounted,
-    draft,
-    pathname,
-    intent,
-    clearIntent,
-  ])
-
-  const masked = mounted !== null && (!ready || redirect) && !reset
   const storageBlocked = 'reason' in state && state.reason === 'storage'
   const offline =
     IS_DESKTOP &&
@@ -92,13 +24,14 @@ export function WorkspaceGate() {
     !offline &&
     !storageBlocked &&
     (state.kind === 'guest' || state.kind === 'checking') &&
-    (intent || deepLink)
+    showAuth
   return (
-    <AuthContext.Provider value={{ openAuth, draft, setDraft, takeGuestDraft }}>
-      {mounted !== null && !reset && (
+    <AuthContext.Provider value={auth}>
+      {mounted !== null && (
         <WorkspaceProviders
           key={mounted.scope.epoch}
-          {...mounted}
+          scope={mounted.scope}
+          skipSuggestions={mounted.skipSuggestions}
           masked={masked}
         />
       )}
@@ -131,8 +64,8 @@ export function WorkspaceGate() {
           <AppShell guest protectedPath={deepLink} offline={offline} />
         </div>
       )}
-      {redirect && <Navigate to={target} replace />}
-      {!redirect && showDialog && <AuthDialog cancel={cancel} />}
+      {redirectTo && <Navigate to={redirectTo} replace />}
+      {!redirectTo && showDialog && <AuthDialog cancel={cancel} />}
     </AuthContext.Provider>
   )
 }
