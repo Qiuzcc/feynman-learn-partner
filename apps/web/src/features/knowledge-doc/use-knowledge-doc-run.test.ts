@@ -8,6 +8,7 @@ import { useKnowledgeDocRun } from './use-knowledge-doc-run'
 
 const apiMocks = vi.hoisted(() => ({
   listKnowledgeDocRuns: vi.fn(),
+  cancelKnowledgeDocRun: vi.fn(),
   getKnowledgeDocRun: vi.fn(),
   startKnowledgeDocRun: vi.fn(),
   resumeKnowledgeDocRun: vi.fn(),
@@ -88,7 +89,7 @@ describe('useKnowledgeDocRun', () => {
     expect(result.current.run).toBeNull()
   })
 
-  it('polls while running and stops once suspended', async () => {
+  it('polls less often while waiting for review', async () => {
     const running = makeRun({
       status: 'running',
       stage: 'outline',
@@ -107,7 +108,7 @@ describe('useKnowledgeDocRun', () => {
     expect(result.current.run).toEqual(suspended)
 
     await act(() => vi.advanceTimersByTimeAsync(5000))
-    expect(apiMocks.getKnowledgeDocRun).toHaveBeenCalledTimes(1)
+    expect(apiMocks.getKnowledgeDocRun).toHaveBeenCalledTimes(2)
   })
 
   it('start creates a run and refreshes state', async () => {
@@ -261,28 +262,62 @@ describe('useKnowledgeDocRun', () => {
     expect(result.current.stale).toBe(false)
   })
 
-  it('resets staleness when a retry starts a new run', async () => {
-    const running = makeRun({ status: 'running', outline: null })
+  it('does not restart a stale run', async () => {
+    const running = makeRun({ status: 'running' })
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([running])
     apiMocks.getKnowledgeDocRun.mockResolvedValue(running)
-
     const { result } = renderUseRun()
     await flush()
     await act(() => vi.advanceTimersByTimeAsync(121_500))
-    expect(result.current.stale).toBe(true)
+    await act(async () => { await result.current.start() })
+    expect(apiMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
+  })
 
-    const retried = makeRun({
-      runId: 'run-2',
-      status: 'running',
-      outline: null,
-    })
-    apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-2' })
-    apiMocks.getKnowledgeDocRun.mockResolvedValue(retried)
-    await act(() => result.current.start())
-    expect(result.current.stale).toBe(false)
-
+  it('selects the active run without reordering history and ignores a stale poll', async () => {
+    const older = makeRun({ status: 'running' })
+    const recent = makeRun({ runId: 'new', status: 'failed' })
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([recent, older])
+    let finish!: (run: KnowledgeDocRun) => void
+    apiMocks.getKnowledgeDocRun.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    apiMocks.cancelKnowledgeDocRun.mockResolvedValue({ ...older, status: 'cancelled' })
+    const { result } = renderUseRun()
+    await flush()
+    expect(result.current.run).toEqual(older)
     await act(() => vi.advanceTimersByTimeAsync(1500))
-    expect(result.current.stale).toBe(false)
+    await act(async () => { await result.current.cancel(older.runId, false) })
+    await act(async () => finish(older))
+    expect(result.current.runs.map(item => item.status)).toEqual(['failed', 'cancelled'])
+  })
+
+  it('rechecks accepted cancellations until terminal, then stops', async () => {
+    const cancelling = makeRun({ status: 'cancelling' })
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([cancelling])
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(cancelling)
+    apiMocks.cancelKnowledgeDocRun.mockResolvedValue(makeRun({ status: 'cancelled' }))
+    const { result } = renderUseRun()
+    await flush()
+    expect(result.current.cancelling).toBe(true)
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(result.current.run?.status).toBe('cancelled')
+    await act(() => vi.advanceTimersByTimeAsync(20000))
+    expect(apiMocks.cancelKnowledgeDocRun).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores cancellation completion after switching threads and reloads on focus', async () => {
+    const other = makeRun({ threadId: THREAD_B, runId: 'b' })
+    apiMocks.listKnowledgeDocRuns.mockResolvedValueOnce([makeRun()]).mockResolvedValue([other])
+    let finish!: (run: KnowledgeDocRun) => void
+    apiMocks.cancelKnowledgeDocRun.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    const { result, rerender } = renderUseRun()
+    await flush()
+    act(() => { void result.current.cancel('run-1', false) })
+    rerender({ threadId: THREAD_B })
+    await flush()
+    await act(async () => finish(makeRun({ status: 'cancelled' })))
+    expect(result.current.run).toEqual(other)
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(result.current.run).toBeNull()
   })
 
   it('surfaces load errors', async () => {

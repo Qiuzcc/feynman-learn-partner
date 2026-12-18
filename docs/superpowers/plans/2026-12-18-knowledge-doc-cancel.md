@@ -79,12 +79,12 @@
 
 **接口**　`runApi(scope).cancelKnowledgeDocRun(runId: string, discardDraft: boolean, fetchImpl?: typeof fetch): Promise<KnowledgeDocRun>`。Hook 新增 `cancel(runId: string, discardDraft: boolean): Promise<KnowledgeDocRun | null>`、`starting: boolean` 与 `cancelling: boolean`。需要确认时向调用者传递 `ConversationApiError.code`，其他错误写入现有 error，切换作用域后返回 null。
 
-- [ ] 添加 `encodes cancellation and forwards draft consent`，断言编码后的路径、POST 请求体及 200、202、409 三类响应。添加 `ignores stale poll after cancellation`、`keeps history ordered while selecting active run` 和 `ignores completion after scope change`。用 deferred 让旧轮询最后返回，断言 `run.status === 'cancelled'`，不会覆盖新会话。
-- [ ] 将原先超时后直接再启动的测试改为断言 `expect(apiMocks.startKnowledgeDocRun).not.toHaveBeenCalled()`。保留失败后可重试的覆盖。运行 `pnpm --filter web exec vitest run src/features/knowledge-doc`，确认缺少取消能力和活动任务保护。
-- [ ] 复用 `workspaceFetch` 和 `request` 实现客户端。保持 runs 按创建时间倒序，选取首个活动任务作为 run，无活动任务时回退到最新历史记录。刷新、轮询、确认、草稿和取消均按 runId 更新，移除固定写入 runs[0] 的假设。
-- [ ] 从发起启动请求起置 starting，防止双击。启动响应丢失时重新列举现有任务。正在放弃时阻止重复操作；收到 202 后沿用活跃轮询直至终态。窗口重新聚焦时刷新列表，等待确认期间每 5 秒核对一次任务状态以感知其他窗口的放弃。连续 5 秒仍在 cancelling 时重发同一取消请求，间隔依次为 5、10、20 秒，之后保持 20 秒，收到终态即停止。使用当前 Scope、threadId、runId 和请求代次过滤过期响应，切换或卸载时停止定时器。
-- [ ] 为轮询中断、无响应后重查、旧历史任务仍活动、窗口重新聚焦和身份切换补测试。重跑模块测试及 `pnpm --filter web typecheck`，确认通过。
-- [ ] 提交 `feat(web): 同步知识文档放弃状态并隔离过期响应`。
+- [x] 添加 `encodes cancellation and forwards draft consent`，断言编码后的路径、POST 请求体及 200、202、409 三类响应。添加 `ignores stale poll after cancellation`、`keeps history ordered while selecting active run` 和 `ignores completion after scope change`。用 deferred 让旧轮询最后返回，断言 `run.status === 'cancelled'`，不会覆盖新会话。
+- [x] 将原先超时后直接再启动的测试改为断言 `expect(apiMocks.startKnowledgeDocRun).not.toHaveBeenCalled()`。保留失败后可重试的覆盖。运行 `pnpm --filter web exec vitest run src/features/knowledge-doc`，确认缺少取消能力和活动任务保护。
+- [x] 复用 `workspaceFetch` 和 `request` 实现客户端。保持 runs 按创建时间倒序，选取首个活动任务作为 run，无活动任务时回退到最新历史记录。刷新、轮询、确认、草稿和取消均按 runId 更新，移除固定写入 runs[0] 的假设。
+- [x] 从发起启动请求起置 starting，防止双击。启动响应丢失时重新列举现有任务。正在放弃时阻止重复操作；收到 202 后沿用活跃轮询直至终态。窗口重新聚焦时刷新列表，等待确认期间每 5 秒核对一次任务状态以感知其他窗口的放弃。连续 5 秒仍在 cancelling 时重发同一取消请求，间隔依次为 5、10、20 秒，之后保持 20 秒，收到终态即停止。使用当前 Scope、threadId、runId 和请求代次过滤过期响应，切换或卸载时停止定时器。
+- [x] 为轮询中断、无响应后重查、旧历史任务仍活动、窗口重新聚焦和身份切换补测试。重跑模块测试及 `pnpm --filter web typecheck`，确认通过。
+- [x] 提交 `feat(web): 同步知识文档放弃状态并隔离过期响应`。
 
 ### Task 4：接入草稿确认、卡片和右侧面板
 
