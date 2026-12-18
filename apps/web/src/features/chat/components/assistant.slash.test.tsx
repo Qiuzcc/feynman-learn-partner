@@ -1,3 +1,4 @@
+import { RUN_LIMIT_MESSAGE } from '@/features/chat/conversations/chat-runtime-registry'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
 import { render, screen } from '@testing-library/react'
@@ -94,7 +95,7 @@ function AssistantHarness({
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}
         initialPage={{ hasMore: false, nextCursor: null }}
-        canStartRun={canStartRun}
+        sendDisabledReason={canStartRun ? undefined : RUN_LIMIT_MESSAGE}
       />
     </AssistantRuntimeProvider>
   )

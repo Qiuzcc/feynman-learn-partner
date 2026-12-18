@@ -3,15 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ModelEntry } from '@feynman-learn-partner/contracts'
-import { invalidateModelOptions } from '@/features/settings/models/use-model-options'
 import { ModelSelector } from './model-selector.aui'
 
-import { testScope } from '@/test/scope'
-
 const navigate = vi.hoisted(() => vi.fn())
-const invalidate = vi.hoisted(() => vi.fn())
+const retry = vi.fn()
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
-vi.mock('@/features/settings/models/use-model-options', () => ({ invalidateModelOptions: invalidate }))
 
 const gpt: ModelEntry = {
   id: 'gpt', connectionId: 'c', providerId: 'openai', providerName: 'OpenAI',
@@ -30,7 +26,7 @@ const config = { modelEntryId: 'gpt', reasoningLevel: 'standard' as const, conte
 
 function props(overrides: Partial<Parameters<typeof ModelSelector>[0]> = {}) {
   return {
-    scope: testScope,
+    onRetry: retry,
     modelConfig: config,
     models: [gpt, claude, custom],
     status: 'ready' as const,
@@ -41,7 +37,7 @@ function props(overrides: Partial<Parameters<typeof ModelSelector>[0]> = {}) {
 
 beforeEach(() => {
   navigate.mockReset()
-  invalidate.mockReset()
+  retry.mockReset()
 })
 
 describe('ModelSelector', () => {
@@ -148,7 +144,7 @@ describe('ModelSelector', () => {
     await user.click(screen.getByRole('button'))
     expect(screen.queryByRole('button', { name: '前往模型管理' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '重试' }))
-    expect(invalidateModelOptions).toHaveBeenCalledWith(testScope)
+    expect(retry).toHaveBeenCalledTimes(1)
   })
 
   it('shows a loading state without model rows', async () => {

@@ -9,7 +9,8 @@
     "build": "vite build",
     "build:desktop": "DESKTOP_BUILD=1 vite build",
     "start": "vite preview",
-    "lint": "eslint",
+    "lint": "pnpm run check:deps && eslint",
+    "check:deps": "vitest run scripts/architecture",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

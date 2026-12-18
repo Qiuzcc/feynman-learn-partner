@@ -15,13 +15,11 @@ import {
 } from '@/features/chat/assistant-ui/elements/thread.aui'
 import { useOptionalKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
 import { KnowledgeDocExchangeSlot } from '@/features/knowledge-doc/knowledge-doc-exchange'
-import {
-  HistoryPagingProvider,
-  type HistoryPage,
-} from '@/features/chat/components/history-paging'
-import { RUN_LIMIT_MESSAGE } from '../runtime/chat-runtime-registry'
-
-import { WelcomeHero } from './welcome-hero'
+import { invalidateModelOptions } from '@/features/settings/models/use-model-options'
+import { WelcomeHero } from '@/components/chat/welcome-hero'
+import { compactThreadContext } from '../conversations/compact-thread-context'
+import type { HistoryPage } from '../messages/history-page'
+import { useHistoryPaging } from './history-paging'
 
 export type AssistantProps = {
   scope: Scope
@@ -35,9 +33,8 @@ export type AssistantProps = {
     models: Parameters<typeof ModelSelector>[0]['models']
     status: Parameters<typeof ModelSelector>[0]['status']
   }
-  modelBlockReason?: string
+  sendDisabledReason?: string
   initialPage: HistoryPage
-  canStartRun: boolean
 }
 
 const ContextUsageSlot: FC<{
@@ -48,34 +45,30 @@ const ContextUsageSlot: FC<{
   const isRunning = useAuiState(state => state.thread.isRunning)
   return (
     <ContextUsageIndicator
-      scope={scope}
-      threadId={threadId}
+      signal={scope.signal}
+      onCompact={() => compactThreadContext(scope, threadId)}
       contextUsageLimit={contextUsageLimit}
       isRunning={isRunning}
     />
   )
 }
 
-const ThreadWithContextUsage: FC<
-  Omit<AssistantProps, 'initialPage' | 'canStartRun'> & {
-    canSend: boolean
-    sendDisabledReason?: string
-  }
-> = ({
+export const Assistant = ({
   scope,
   threadId,
   contextUsageLimit,
   modelConfig,
   onModelConfigChange,
   modelOptions,
-  modelBlockReason,
-  canSend,
-}) => {
-  // Keep this component type stable across runs so the indicator does not remount
-  // when the runtime starts or stops.
+  initialPage,
+  sendDisabledReason,
+}: AssistantProps) => {
+  const paging = useHistoryPaging(scope, threadId, initialPage)
   const knowledgeDoc = useOptionalKnowledgeDocContext()
-  const latestUserMessageId = useAuiState(state =>
-    state.thread.messages.filter(message => message.role === 'user').at(-1)?.id ?? null,
+  const latestUserMessageId = useAuiState(
+    state =>
+      state.thread.messages.filter(message => message.role === 'user').at(-1)
+        ?.id ?? null,
   )
   const hasKnowledgeDoc = knowledgeDoc !== null && knowledgeDoc.threadId !== ''
   const startOrOpen = knowledgeDoc?.startOrOpen
@@ -85,7 +78,7 @@ const ThreadWithContextUsage: FC<
       Welcome: WelcomeHero,
       ComposerExtra: () => (
         <ModelSelector
-          scope={scope}
+          onRetry={() => invalidateModelOptions(scope)}
           modelConfig={modelConfig}
           models={modelOptions.models}
           status={modelOptions.status}
@@ -123,46 +116,14 @@ const ThreadWithContextUsage: FC<
   )
 
   return (
-    <Thread
-      components={components}
-      onKnowledgeDocCommand={onKnowledgeDocCommand}
-      canSend={canSend && !modelBlockReason}
-      sendDisabledReason={
-        modelBlockReason ?? (canSend ? undefined : RUN_LIMIT_MESSAGE)
-      }
-    />
-  )
-}
-
-export const Assistant = ({
-  scope,
-  threadId,
-  contextUsageLimit,
-  modelConfig,
-  onModelConfigChange,
-  modelOptions,
-  modelBlockReason,
-  initialPage,
-  canStartRun,
-}: AssistantProps) => {
-  return (
-    <HistoryPagingProvider
-      scope={scope}
-      threadId={threadId}
-      initialPage={initialPage}
-    >
-      <div className="h-full min-h-0 min-w-0 flex-1">
-        <ThreadWithContextUsage
-          scope={scope}
-          threadId={threadId}
-          contextUsageLimit={contextUsageLimit}
-          modelConfig={modelConfig}
-          onModelConfigChange={onModelConfigChange}
-          modelOptions={modelOptions}
-          modelBlockReason={modelBlockReason}
-          canSend={canStartRun}
-        />
-      </div>
-    </HistoryPagingProvider>
+    <div className="h-full min-h-0 min-w-0 flex-1">
+      <Thread
+        components={components}
+        paging={paging}
+        onKnowledgeDocCommand={onKnowledgeDocCommand}
+        canSend={!sendDisabledReason}
+        sendDisabledReason={sendDisabledReason}
+      />
+    </div>
   )
 }

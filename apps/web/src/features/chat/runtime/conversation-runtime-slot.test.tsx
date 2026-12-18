@@ -9,6 +9,7 @@ import {
   ConversationsContext,
   type ConversationsContextValue,
 } from '../conversations/conversations-context'
+import { RUN_LIMIT_MESSAGE } from '../conversations/chat-runtime-registry'
 import { ConversationRuntimeSlot } from './conversation-runtime-slot'
 
 const mocks = vi.hoisted(() => ({
@@ -116,17 +117,10 @@ function contextValue(
     activeRuntimeKey: 'draft:1',
     runningRuntimeKeys: [],
     runningThreadIds: [],
-    runningCount: 0,
     canStartRun: true,
-    getRuntimeForThread: vi.fn(() => null),
-    isRuntimeActive: vi.fn(() => false),
-    activateRuntime: vi.fn(),
-    setActiveRuntimeKey: vi.fn(),
     attachRuntime: vi.fn(),
     updateRuntimeRunning: vi.fn(),
-    updateRuntimeThread: vi.fn(),
     detachRuntime: vi.fn(),
-    detachAll: vi.fn(),
     tryReserveRun: vi.fn(() => true),
     releaseRun: vi.fn(),
     previewTitle: vi.fn(),
@@ -184,6 +178,20 @@ beforeEach(() => {
 })
 
 describe('ConversationRuntimeSlot', () => {
+  it('explains the run limit for an existing conversation', () => {
+    const target = document.createElement('div')
+    target.id = 'chat-runtime-view'
+    document.body.append(target)
+    try {
+      renderSlot(contextValue({ canStartRun: false }), [], 'thread-a')
+      expect(mocks.assistant).toHaveBeenCalledWith(
+        expect.objectContaining({ sendDisabledReason: RUN_LIMIT_MESSAGE }),
+      )
+    } finally {
+      target.remove()
+    }
+  })
+
   it('hosts the runtime inside an assistant provider while hidden', () => {
     renderSlot()
     expect(screen.getByTestId('slot-runtime-provider')).toHaveAttribute(
@@ -241,13 +249,13 @@ describe('ConversationRuntimeSlot', () => {
     expect(mocks.assistant).toHaveBeenLastCalledWith(
       expect.objectContaining({
         contextUsageLimit: 400_000,
-        modelBlockReason: undefined,
+        sendDisabledReason: undefined,
       }),
     )
     target.remove()
   })
 
-  it('blocks a draft with no default model until the user selects one', async () => {
+  it('prefers the missing default model reason over the run limit', async () => {
     const target = document.createElement('div')
     target.id = 'chat-runtime-view'
     document.body.append(target)
@@ -256,12 +264,12 @@ describe('ConversationRuntimeSlot', () => {
       defaults: null,
       status: 'ready',
     })
-    renderSlot()
+    renderSlot(contextValue({ canStartRun: false }))
     expect(
       await within(target).findByTestId('assistant-view'),
     ).toBeInTheDocument()
     expect(mocks.assistant).toHaveBeenLastCalledWith(
-      expect.objectContaining({ modelBlockReason: '请先选择模型' }),
+      expect.objectContaining({ sendDisabledReason: '请先选择模型' }),
     )
     target.remove()
   })
@@ -275,7 +283,7 @@ describe('ConversationRuntimeSlot', () => {
       await within(target).findByTestId('assistant-view'),
     ).toBeInTheDocument()
     expect(mocks.assistant).toHaveBeenLastCalledWith(
-      expect.objectContaining({ modelBlockReason: '未配置模型，无法发送' }),
+      expect.objectContaining({ sendDisabledReason: '未配置模型，无法发送' }),
     )
     mocks.assistant.mockClear()
     mocks.useModelOptions.mockReturnValue({
@@ -286,7 +294,7 @@ describe('ConversationRuntimeSlot', () => {
     renderSlot(contextValue({ loadedThreadId: 'thread-a' }), [], 'thread-a')
     await waitFor(() => expect(mocks.assistant).toHaveBeenCalled())
     expect(mocks.assistant).toHaveBeenLastCalledWith(
-      expect.objectContaining({ modelBlockReason: undefined }),
+      expect.objectContaining({ sendDisabledReason: undefined }),
     )
     target.remove()
   })

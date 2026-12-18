@@ -1,4 +1,4 @@
-import { KNOWLEDGE_DOC_COMMAND_LABEL } from '../knowledge-doc-command'
+import { KNOWLEDGE_DOC_COMMAND_LABEL } from './knowledge-doc-command'
 
 import {
   ArrowRightIcon,

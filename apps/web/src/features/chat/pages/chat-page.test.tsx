@@ -1,3 +1,4 @@
+import { RUN_LIMIT_MESSAGE } from '@/features/chat/conversations/chat-runtime-registry'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
@@ -53,7 +54,7 @@ vi.mock('../runtime/chat-runtime-host', async () => {
               onModelConfigChange={vi.fn()}
               modelOptions={{ models: [], status: 'ready' }}
               initialPage={active.initialPage}
-              canStartRun={canStartRun}
+              sendDisabledReason={canStartRun ? undefined : RUN_LIMIT_MESSAGE}
             />,
             target.element,
           )
@@ -192,17 +193,10 @@ function createValue(
     activeRuntimeKey: 'thread-a',
     runningRuntimeKeys: [],
     runningThreadIds: [],
-    runningCount: 0,
     canStartRun: true,
-    getRuntimeForThread: vi.fn(() => null),
-    isRuntimeActive: vi.fn(() => false),
-    activateRuntime: vi.fn(),
-    setActiveRuntimeKey: vi.fn(),
     attachRuntime: vi.fn(),
     updateRuntimeRunning: vi.fn(),
-    updateRuntimeThread: vi.fn(),
     detachRuntime: vi.fn(),
-    detachAll: vi.fn(),
     tryReserveRun: vi.fn(() => true),
     releaseRun: vi.fn(),
     previewTitle: vi.fn(),

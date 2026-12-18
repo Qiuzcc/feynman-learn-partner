@@ -1,3 +1,6 @@
+import { dirname, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { forbiddenReason } from './scripts/architecture/rules.mjs'
 import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
@@ -7,7 +10,39 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+// 编辑器即时提示直接引用，完整解析和跨文件循环由 check:deps 负责。
+const src = fileURLToPath(new URL('./src/', import.meta.url))
+const localPath = file => relative(src, file).split(sep).join('/')
+const dependencyDirection = {
+  meta: { type: 'problem', schema: [] },
+  create(context) {
+    const from = localPath(context.filename)
+    function check(node) {
+      const name = node.source?.value
+      if (typeof name !== 'string') return
+      const target = name.startsWith('@/')
+        ? resolve(src, name.slice(2))
+        : name.startsWith('.') && resolve(dirname(context.filename), name)
+      if (!target) return
+      const reason = forbiddenReason(from, localPath(target))
+      if (reason) context.report({ node: node.source, message: reason })
+    }
+    return {
+      ImportDeclaration: check,
+      ExportNamedDeclaration: check,
+      ExportAllDeclaration: check,
+      ImportExpression: check,
+    }
+  },
+}
+
 export default defineConfig([
+  {
+    files: ['src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    ignores: ['**/*.{test,spec}.*', '**/__tests__/**', 'src/test/**'],
+    plugins: { architecture: { rules: { direction: dependencyDirection } } },
+    rules: { 'architecture/direction': 'error' },
+  },
   // .next 是迁移前的 Next 产物，仍留在磁盘上，不参与 lint；
   // routeTree.gen.ts 由 @tanstack/router-plugin 生成，提交但不受控格式。
   globalIgnores([
@@ -18,7 +53,7 @@ export default defineConfig([
     'src/routeTree.gen.ts',
   ]),
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ['**/*.{ts,tsx,mts,cts}'],
     extends: [
       js.configs.recommended,
       tseslint.configs.recommended,

@@ -7,11 +7,24 @@ import type {
   ConversationModelConfigInput,
 } from '@feynman-learn-partner/contracts'
 
-import type { ChatRuntimeRegistry } from '../runtime/chat-runtime-registry'
+import type { ChatRuntimeRegistry } from './chat-runtime-registry'
 
 export const DRAFT_THREAD_ID = 'new'
 
-export type ConversationsContextValue = ChatRuntimeRegistry & {
+export type ConversationsContextValue = Pick<
+  ChatRuntimeRegistry,
+  | 'records'
+  | 'activeRuntimeKey'
+  | 'runningRuntimeKeys'
+  | 'runningThreadIds'
+  | 'canStartRun'
+  | 'attachRuntime'
+  | 'updateRuntimeRunning'
+  | 'updateRuntimeHasMessages'
+  | 'detachRuntime'
+  | 'tryReserveRun'
+  | 'releaseRun'
+> & {
   conversations: ConversationDTO[]
   draftModelConfig: ConversationModelConfigInput | null
   setDraftModelConfig: (input: ConversationModelConfigInput | null) => void

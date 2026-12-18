@@ -11,7 +11,7 @@ import { useLocation } from '@tanstack/react-router'
 
 import type { ConversationMessagesPage } from '@feynman-learn-partner/contracts'
 
-import { useChatRuntimeRegistry } from '../runtime/chat-runtime-registry'
+import { useChatRuntimeRegistry } from './chat-runtime-registry'
 
 import { Button } from '@/components/ui/button'
 
@@ -154,7 +154,17 @@ export function ConversationsProvider({
 
   const value = useMemo<ConversationsContextValue>(
     () => ({
-      ...registry,
+      records: registry.records,
+      activeRuntimeKey: registry.activeRuntimeKey,
+      runningRuntimeKeys: registry.runningRuntimeKeys,
+      runningThreadIds: registry.runningThreadIds,
+      canStartRun: registry.canStartRun,
+      attachRuntime: registry.attachRuntime,
+      updateRuntimeRunning: registry.updateRuntimeRunning,
+      updateRuntimeHasMessages: registry.updateRuntimeHasMessages,
+      detachRuntime: registry.detachRuntime,
+      tryReserveRun: registry.tryReserveRun,
+      releaseRun: registry.releaseRun,
       conversations,
       draftModelConfig,
       setDraftModelConfig,

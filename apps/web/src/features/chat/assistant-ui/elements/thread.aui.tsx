@@ -3,8 +3,10 @@ import { ThreadFollowupSuggestions } from '@/features/chat/assistant-ui/elements
 import { MessageMinimap } from '@/features/chat/assistant-ui/elements/message-minimap.aui'
 
 import { TooltipIconButton } from '@/features/chat/assistant-ui/elements/tooltip-icon-button'
-import { VirtualMessageList } from '@/features/chat/assistant-ui/elements/virtual-message-list'
-import { useHistoryPaging } from '@/features/chat/components/history-paging'
+import {
+  VirtualMessageList,
+  type VirtualMessageListProps,
+} from '@/features/chat/assistant-ui/elements/virtual-message-list'
 
 import type { MessageMinimapController } from '@/features/chat/messages/message-rail'
 
@@ -57,6 +59,14 @@ export type {
   ThreadGroupPart,
 } from './thread-components-context'
 export type ThreadProps = {
+  paging: Pick<
+    VirtualMessageListProps,
+    | 'hasEarlier'
+    | 'isLoadingEarlier'
+    | 'error'
+    | 'onLoadEarlier'
+    | 'onRetryEarlier'
+  >
   components?: ThreadComponents | undefined
   autoFocus?: boolean | undefined
   onKnowledgeDocCommand?: (() => void) | undefined
@@ -70,6 +80,7 @@ const isNewChatView = (s: AssistantState) =>
   s.thread.messages.length === 0 && (!s.thread.isLoading || s.threads.isLoading)
 
 export const Thread: FC<ThreadProps> = ({
+  paging,
   components = EMPTY_COMPONENTS,
   autoFocus = true,
   onKnowledgeDocCommand,
@@ -81,6 +92,7 @@ export const Thread: FC<ThreadProps> = ({
   return (
     <ThreadComponentsContext.Provider value={components}>
       <ThreadRoot
+        paging={paging}
         isEmpty={isEmpty}
         autoFocus={autoFocus}
         onKnowledgeDocCommand={onKnowledgeDocCommand}
@@ -98,12 +110,14 @@ const Viewport = ThreadPrimitive.Viewport as ComponentType<
 >
 
 const ThreadRoot: FC<{
+  paging: ThreadProps['paging']
   isEmpty: boolean
   autoFocus: boolean
   onKnowledgeDocCommand?: (() => void) | undefined
   canSend: boolean
   sendDisabledReason?: string
 }> = ({
+  paging,
   isEmpty,
   autoFocus,
   onKnowledgeDocCommand,
@@ -117,7 +131,6 @@ const ThreadRoot: FC<{
   const [isScrolling, setIsScrolling] = useState(false)
   const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const navigationRef = useRef<MessageMinimapController | null>(null)
-  const paging = useHistoryPaging()
   const hasMessages = useAuiState(s => s.thread.messages.length > 0)
   const handleScroll = useCallback(() => {
     setIsScrolling(true)
@@ -165,11 +178,7 @@ const ThreadRoot: FC<{
             <VirtualMessageList
               scrollElement={viewport}
               components={{ Message: ThreadMessage }}
-              hasEarlier={paging.hasEarlier}
-              isLoadingEarlier={paging.isLoadingEarlier}
-              error={paging.error}
-              onLoadEarlier={paging.loadEarlier}
-              onRetryEarlier={paging.retryEarlier}
+              {...paging}
               navigationRef={navigationRef}
             />
           </div>
