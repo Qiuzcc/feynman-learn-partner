@@ -63,11 +63,11 @@
 - 空白、语法错误或加载失败仅影响当前块，提示修正或重试，保留可复制的原文及编辑入口。不得将旧图表示为当前结果。连续输入按块延后 250ms 更新，初次显示和完成编辑立即渲染；相同内容的不同块互相独立。离屏块沿用 Crepe 延迟挂载。删除、换语言、切文档、卸载后旧结果不得回填。
 - 控件和展示区域属于编辑器外的交互，不参与 ProseMirror 文本序列化。所有图表输入当作源码处理，不允许闭合围栏后注入额外 Markdown、HTML 或事件属性。沿用现有安全过滤，禁止放宽 Mermaid 安全选项。
 
-## 实现边界与拟定决策
+## 实现边界与决策
 
 1. 保留 [MarkdownEditor](../../../apps/web/src/components/markdown/markdown-editor.tsx) 的现有外部行为。保留 common 结构样式和 Frame 作为控件回退，之后加载限定到编辑器根的样式。用应用已有主题变量和 CSS 自定义属性表达共用尺寸，在编辑器内部适配节点。清理 globals.css 中重复的暗色覆盖。生成面板、知识库分别拥有容器宽度与滚动，避免仅为间距向业务层暴露 Crepe 选择器。
 2. 依赖方向保持 features → components/markdown → 第三方库及现有共享能力。assistant-ui 不引用编辑器，编辑器不引用 assistant-ui 或业务。只为图表使用 Streamdown 静态渲染。无需增加第二套 Mermaid 运行库或修改架构白名单。
-3. **待随设计确认的依赖**：拟将锁文件已有的 @codemirror/language 6.13.1 与 @lezer/highlight 1.2.5 声明为 web 直接依赖，使用 syntaxHighlighting(classHighlighter) 和稳定的 tok-* 类。避免引用传递依赖路径或依赖运行时生成的类名。仅调整 web importer，不升级 Crepe。若产生第二份不兼容的 CodeMirror 实例，先核对版本并停止引入冲突。
+3. **代码块依赖**。Web 直接声明锁文件已有的 @codemirror/language 6.13.1 与 @lezer/highlight 1.2.5，使用 syntaxHighlighting(classHighlighter) 和稳定的 tok-* 类。实施时发现 Crepe 7.24.0 在阅读和编辑间切换时未同步已有代码块的只读状态，因此额外直接声明锁文件已有的 @codemirror/state 6.7.6，通过公开的扩展重配置接口同步权限。锁文件只调整 web importer，未升级 Crepe 或新增 CodeMirror 实例。
 4. **预览边界**：Crepe 7.24.0 的 PreviewPanel 清洗预览并以 innerHTML 重建，直接交付 React 节点会丢失交互。拟通过 renderPreview 同步返回不含可执行内容的占位元素。限定在当前编辑器的观察器发现清洗后的占位后，向独立宿主挂载 React Portal。源码用文本节点传递，禁止拼接原始 HTML。仅处理本实例的 Mermaid 节点，忽略图表自身变更，卸载后清理。先用真实 Crepe 验证这一边界，再接入控件。非图表回退 Crepe 原行为，保留 LaTeX 原有预览链。
 5. 文档内容继续由业务草稿和 Crepe 管理。预览只保留块级临时状态，不写入持久缓存。保留 stageKey、文档 id、flushOnBlur、minimal、hideToolbar、只读切换和清理时序。视图切换不依赖重新创建整个编辑器。
 

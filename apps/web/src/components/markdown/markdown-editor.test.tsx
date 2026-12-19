@@ -290,3 +290,16 @@ describe('MarkdownEditor', () => {
     expect(onChange).toHaveBeenCalledWith('y')
   })
 })
+
+it('flushes pending code changes when focus leaves a nested editor', () => {
+  const onChange = vi.fn()
+  render(<MarkdownEditor defaultValue="" onChange={onChange} flushOnBlur />)
+  const instance = latest()
+  const code = document.createElement('div')
+  code.className = 'cm-content'
+  const root = instance.config.root as HTMLElement
+  root.append(code)
+  instance.pending = 'latest code'
+  code.dispatchEvent(new FocusEvent('blur'))
+  expect(onChange).toHaveBeenCalledWith('latest code')
+})

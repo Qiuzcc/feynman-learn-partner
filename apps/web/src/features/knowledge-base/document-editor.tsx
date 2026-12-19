@@ -79,6 +79,7 @@ export function DocumentEditor({
             onChange={onChange}
             readOnly={!isEditing || saving}
             scrollable={false}
+            flushOnBlur
             minimal
           />
         </div>

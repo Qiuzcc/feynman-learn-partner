@@ -1,12 +1,13 @@
-import { renderMermaidMarker } from './mermaid-host'
 import { syntaxHighlighting } from '@codemirror/language'
-import { classHighlighter } from '@lezer/highlight'
 import { EditorState, Prec } from '@codemirror/state'
+import { classHighlighter } from '@lezer/highlight'
 import type { Crepe } from '@milkdown/crepe'
 import {
   setCodeMirrorTheme,
   type CodeMirrorFeatureConfig,
 } from '@milkdown/crepe/feature/code-mirror'
+
+import { renderMermaidMarker } from './mermaid-host'
 
 export function createCodeConfig(onCopy: () => void): CodeMirrorFeatureConfig {
   return {

@@ -1,3 +1,4 @@
+import { WorkspaceMask } from '@/components/workspace/workspace-mask'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -116,4 +117,45 @@ it('updates the existing CodeMirror permission when switching between reading an
   expect(code).toBeInTheDocument()
   rerender(editor(true))
   await waitFor(() => expect(code).toHaveAttribute('aria-readonly', 'true'))
+})
+
+it('closes fullscreen on masking and keeps wheel scrolling outside the diagram zoom handler', async () => {
+  const onChange = vi.fn()
+  const editor = (masked: boolean) => (
+    <WorkspaceMask.Provider value={masked}>
+      <MarkdownEditor
+        readOnly
+        defaultValue={'```mermaid\nflowchart LR\nA --> B\n```'}
+        onChange={onChange}
+      />
+    </WorkspaceMask.Provider>
+  )
+  const { container, rerender, unmount } = render(editor(false))
+  await waitFor(
+    () => expect(container.querySelector('svg .node')).toBeInTheDocument(),
+    { timeout: 4000 },
+  )
+  const node = container.querySelector('svg .node')!
+  const zoom = vi.fn()
+  node.addEventListener('wheel', zoom)
+  const wheel = new WheelEvent('wheel', {
+    bubbles: true,
+    cancelable: true,
+    deltaY: 50,
+  })
+  node.dispatchEvent(wheel)
+  expect(wheel.defaultPrevented).toBe(false)
+  expect(zoom).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: /view fullscreen/i }))
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  rerender(editor(true))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  rerender(editor(false))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(node).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /view fullscreen/i }))
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  unmount()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(onChange).not.toHaveBeenCalled()
 })

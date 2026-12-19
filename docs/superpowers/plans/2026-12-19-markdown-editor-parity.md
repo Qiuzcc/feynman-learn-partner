@@ -17,6 +17,14 @@
 - Task 3 依赖设计中两项显式依赖获批。保持 @milkdown/crepe 7.24.0 和现有 Streamdown、KaTeX；不引入另一份 Mermaid 或 CodeMirror 运行时。
 - 行为变更先用真实失败验证，再做最小实现。外观只通过浏览器同文对照、计算样式和人工检查验收，不在单测中锁定类名、尺寸、按钮文案或快照。每次提交前运行该任务测试、git diff --check 并仅暂存列明的改动。执行时第一项提交纳入本规格与计划，之后随各任务更新勾选状态。
 
+## 执行记录
+
+- Task 3 给 createCodeConfig 传入复制回调，由编辑器负责反馈和计时器的清理。Task 4 在真实编辑器中复现只读切换后源码仍不可编辑，补充声明锁文件已有的 @codemirror/state 6.7.6，详见规格中的依赖决策。
+- Task 5 在浏览器复现了源码编辑后立即保存遗漏末次输入。CodeMirror 失焦没有触发外层编辑器的失焦回调，现由编辑器根捕获该事件并同步草稿。知识库和右侧生成面板的模拟保存请求均包含最后一次输入。
+- 在 Chromium 中分别加载 Web 和桌面前端构建，用模拟接口检查同文排版、列表、表格、公式、代码、图表与两个保存入口。另检查三档字号、窄屏控件、图表切换语言、源码纠错、撤销、复制、SVG 下载、失败重试和切换文档。遮罩和卸载由真实 Crepe 集成测试覆盖。
+- 在独立 Electron 45.7.0 测试窗口中加载桌面前端构建，切换两扇窗口焦点前后，滚动位置均为 170px，图表节点保持相同，初始会话请求共一次。全屏和 Esc 退出正常。未连接真实后端，未测试已打包的桌面安装程序。
+- Web 依赖检查、类型检查、lint、82 个测试文件中的 690 个测试和两种构建均通过。保留 session-provider.tsx 的既有 Hooks 警告和 Vite 大分块提示。
+
 ## 审查重点
 
 1. 窄面板中嵌套列表、长表格、代码和公式共存时，列表续行对齐，只有超宽块横向滚动。见 Task 1–3。
@@ -100,8 +108,8 @@
 
 **文件与接口**　扩展 src/components/markdown/mermaid-preview.tsx、mermaid-preview.test.tsx、markdown-editor.tsx、markdown-editor.css、markdown-editor.integration.test.tsx。修改 src/features/knowledge-base/document-editor.tsx 及 document-editor.test.tsx，回归 src/features/knowledge-doc/knowledge-doc-panel.test.tsx 和 workspace-run.test.tsx。更新 apps/web/ARCHITECTURE.md。消费 Task 4 的 MermaidPreview 与 observeMermaidHosts；通过现有工作区遮罩上下文收起图表浮层，业务草稿仍归入口管理。
 
-- [ ] **1. 写失败测试**　覆盖图内滚轮、全屏退出、遮罩和卸载、立即确认、同一文档只读切换。对图内派发可取消的 wheel，断言 `expect(wheel.defaultPrevented).toBe(false)` 且内部缩放监听未收到事件。遮罩后检查全屏副本消失，撤销遮罩后不自动重开。编辑后立即确认，断言保存收到最新源码，纯图表操作无草稿变更。运行 `pnpm --filter web test mermaid-preview markdown-editor knowledge-doc-panel document-editor` 并核对缺失行为。
-- [ ] **2. 完成交互**　知识库入口与右侧面板都使用 flushOnBlur，先验证最后一次输入在保存前可见，避免在未同步时提交旧草稿。启用 Streamdown 的平移、缩放、复位、复制源码、下载与全屏，移除与 Crepe 重复的操作。沿用对话的 capture + passive 滚轮策略，不调用 preventDefault。处理窄屏操作栏、键盘焦点与 Esc。通过 useWorkspaceMasked 和局部 Portal 生命周期清除遮罩外内容，不改变正文、普通代码、公式和只读权限。
-- [ ] **3. 核验 A4、A5**　在 Web 和桌面构建用公共样本完成 A1–A5；验证源码变更后立即确认、取消与保存失败恢复，切文档后无旧图，打开全屏后遮罩、切换应用再恢复不跳读。真实桌面窗口与模拟浏览器结果分开记录。更新架构文档，明确编辑器拥有的局部展示状态、依赖方向和升级 Crepe 时要验证的占位契约。
-- [ ] **4. 全量验证**　依次运行 `pnpm --filter web check:deps`、`pnpm --filter web typecheck`、`pnpm --filter web lint`、`pnpm --filter web test`、`pnpm --filter web build`、`VITE_BACKEND_BASE_URL=http://127.0.0.1:4111 pnpm --filter web build:desktop`。检查退出码、失败用例、已有警告和产物差异，确认没有新增依赖违规或改动生成文件。
-- [ ] **5. 提交**　`feat(web): 对齐图表交互并保护知识文档编辑状态`。检查 git status、任务提交及全部验收证据，记录未验证项。
+- [x] **1. 写失败测试**　覆盖图内滚轮、全屏退出、遮罩和卸载、立即确认、同一文档只读切换。对图内派发可取消的 wheel，断言 `expect(wheel.defaultPrevented).toBe(false)` 且内部缩放监听未收到事件。遮罩后检查全屏副本消失，撤销遮罩后不自动重开。编辑后立即确认，断言保存收到最新源码，纯图表操作无草稿变更。运行 `pnpm --filter web test mermaid-preview markdown-editor knowledge-doc-panel document-editor` 并核对缺失行为。
+- [x] **2. 完成交互**　知识库入口与右侧面板都使用 flushOnBlur，先验证最后一次输入在保存前可见，避免在未同步时提交旧草稿。启用 Streamdown 的平移、缩放、复位、复制源码、下载与全屏，移除与 Crepe 重复的操作。沿用对话的 capture + passive 滚轮策略，不调用 preventDefault。处理窄屏操作栏、键盘焦点与 Esc。通过 useWorkspaceMasked 和局部 Portal 生命周期清除遮罩外内容，不改变正文、普通代码、公式和只读权限。
+- [x] **3. 核验 A4、A5**　在 Web 和桌面构建用公共样本完成 A1–A5；验证源码变更后立即确认、取消与保存失败恢复，切文档后无旧图，打开全屏后遮罩、切换应用再恢复不跳读。真实桌面窗口与模拟浏览器结果分开记录。更新架构文档，明确编辑器拥有的局部展示状态、依赖方向和升级 Crepe 时要验证的占位契约。
+- [x] **4. 全量验证**　依次运行 `pnpm --filter web check:deps`、`pnpm --filter web typecheck`、`pnpm --filter web lint`、`pnpm --filter web test`、`pnpm --filter web build`、`VITE_BACKEND_BASE_URL=http://127.0.0.1:4111 pnpm --filter web build:desktop`。检查退出码、失败用例、已有警告和产物差异，确认没有新增依赖违规或改动生成文件。
+- [x] **5. 提交**　`feat(web): 对齐图表交互并保护知识文档编辑状态`。检查 git status、任务提交及全部验收证据，记录未验证项。

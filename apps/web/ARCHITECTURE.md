@@ -65,6 +65,13 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 - [ConversationRuntimeSlot](src/features/chat/runtime/conversation-runtime-slot.tsx) 解析上下文上限。草稿优先采用已选模型配置，其次使用模型默认配置。已有会话读取自身上限。缺失时统一使用契约默认值。用量组件只接收数值。
 - `Assistant` 将工作区遮罩映射为 `Thread.overlaysDisabled`。图片预览和上下文用量面板在模块内读取该值，避免通过 Portal 显示在被遮罩的工作区之外。
 
+## Markdown 阅读与编辑
+
+- 对话区用 Streamdown，知识文档生成面板和知识库用 `components/markdown/MarkdownEditor`。两者共享 `globals.css` 的主题变量和阅读列宽，彼此不引用。编辑器保留 Crepe 的编辑能力，`markdown-editor.css` 只适配编辑器内的 ProseMirror、CodeMirror 和公式等节点。入口决定边距和垂直滚动容器，宽表格、公式和代码在块内横向滚动。
+- 文档身份、草稿、保存和失败恢复由功能入口管理。同一文档切换只读状态时保留编辑器实例，借助 CodeMirror 扩展同步已有代码块的只读状态。两个入口都用 `flushOnBlur`，在正文或嵌套代码编辑器失焦时同步尚未发布的输入。
+- 仅 Mermaid 围栏通过 React Portal 复用静态 Streamdown 和 `@streamdown/mermaid`。图表的源码编辑状态、渲染延迟和交互控件属于当前块，不写入 Markdown。工作区遮罩收起全屏等浮层，移除块或切换文档时清理挂载点、观察器和计时器。
+- 升级 Crepe 时运行 `pnpm --filter web test markdown-editor mermaid-host mermaid-preview`。验证 PreviewPanel 清洗后仍保留纯文本标记，重新写入预览时不覆盖相邻挂载点，原生预览按钮和源码显隐状态保持同步。另在浏览器检查窄屏、深浅主题、滚轮、全屏和编辑后立即保存。
+
 ## 状态和生命周期
 
 ### 身份与工作区

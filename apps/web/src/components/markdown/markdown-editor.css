@@ -336,15 +336,66 @@
   --syntax-name: #d2a8ff;
 }
 
-.markdown-editor {
-  .milkdown-code-block:has([data-mermaid-host]) {
-    .preview-divider,
-    .preview-label,
-    .preview {
-      display: none;
+.markdown-editor .milkdown .milkdown-code-block:has([data-mermaid-host]) {
+  .preview-divider,
+  .preview-label,
+  .preview,
+  &:has([data-streamdown='mermaid-block-actions']) .copy-button {
+    display: none;
+  }
+
+  /* Crepe 的通配重置不应覆盖 Streamdown 自带的操作栏间距。 */
+  [data-mermaid-host] {
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    white-space: normal;
+    * {
+      margin: revert-layer;
+      padding: revert-layer;
+    }
+    button {
+      border: revert-layer;
+      background: revert-layer;
+      box-shadow: revert-layer;
+    }
+    [data-streamdown='mermaid-block'] {
+      margin: 0;
     }
   }
-  &[data-readonly] .milkdown-code-block:has([data-mermaid-host]) > .tools {
-    display: none;
+
+  &:has(> .codemirror-host.hidden) {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  &:has(> .codemirror-host:not(.hidden)) [data-mermaid-host] {
+    margin-top: 0.75rem;
+  }
+}
+
+.markdown-editor[data-readonly]
+  .milkdown-code-block:has([data-mermaid-host])
+  > .tools {
+  display: none;
+}
+
+.markdown-editor:not([data-readonly])
+  .milkdown-code-block:has([data-mermaid-host]) {
+  container-type: inline-size;
+
+  &:has(> .codemirror-host.hidden):has([data-streamdown='mermaid-block']) {
+    > .tools {
+      /* 较窄的块让语言和编辑按钮独占一行，避免覆盖图表操作。 */
+      @container (min-width: 21rem) {
+        position: absolute;
+        inset: 0.5rem auto auto 0.5rem;
+        margin: 0;
+        z-index: 11;
+      }
+    }
+    [data-streamdown='mermaid-block'] > div:first-child > span {
+      visibility: hidden;
+    }
   }
 }

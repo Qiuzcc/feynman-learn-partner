@@ -10,6 +10,8 @@ const crepeState = vi.hoisted(() => ({
   instances: [] as Array<{
     setReadonly: ReturnType<typeof vi.fn>
     change: ((markdown: string) => void) | null
+    blur?: () => void
+    pending?: string
   }>,
 }))
 
@@ -23,6 +25,8 @@ vi.mock('@milkdown/crepe', () => ({
     editor = { action: vi.fn() }
     setReadonly = vi.fn().mockResolvedValue(undefined)
     change: ((markdown: string) => void) | null = null
+    blur?: () => void
+    pending?: string
     constructor() {
       crepeState.instances.push(this)
     }
@@ -30,10 +34,18 @@ vi.mock('@milkdown/crepe', () => ({
     async destroy() {}
     on(
       fn: (api: {
+        blur: (cb: () => void) => void
+        flush: () => void
         markdownUpdated: (cb: (ctx: unknown, markdown: string) => void) => void
       }) => void,
     ) {
       fn({
+        blur: cb => {
+          this.blur = cb
+        },
+        flush: () => {
+          if (this.pending !== undefined) this.change?.(this.pending)
+        },
         markdownUpdated: cb => {
           this.change = markdown => cb(null, markdown)
         },
@@ -243,4 +255,17 @@ describe('DocumentEditor', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(back).toHaveBeenCalledTimes(1)
   })
+})
+
+it('submits the pending edit on blur before the save action', async () => {
+  const update = vi.fn().mockResolvedValue(undefined)
+  const user = userEvent.setup()
+  render(<Harness update={update} />)
+  await user.click(screen.getByRole('button', { name: '编辑' }))
+  change('old')
+  const editor = crepeState.instances.at(-1)!
+  editor.pending = 'latest'
+  act(() => editor.blur?.())
+  await user.click(screen.getByRole('button', { name: '更新' }))
+  expect(update).toHaveBeenCalledWith('latest')
 })

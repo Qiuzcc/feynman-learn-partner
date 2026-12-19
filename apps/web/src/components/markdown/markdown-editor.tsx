@@ -1,10 +1,10 @@
 import { Crepe } from '@milkdown/crepe'
 import { useEffect, useRef, useState } from 'react'
-
 import { createPortal } from 'react-dom'
+
+import { createCodeConfig, setEditorReadOnly } from './markdown-code'
 import { observeMermaidHosts, type MermaidHost } from './mermaid-host'
 import { MermaidPreview } from './mermaid-preview'
-import { createCodeConfig, setEditorReadOnly } from './markdown-code'
 
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
@@ -74,12 +74,27 @@ export function MarkdownEditor({
     const stopObserving = observeMermaidHosts(root, setHosts)
     readyRef.current = false
     crepeRef.current = crepe
+    const focusEvents = new AbortController()
     crepe.on(listener => {
       listener.markdownUpdated((_ctx, markdown) => {
         if (!disposed) onChangeRef.current(markdown)
       })
       // 失焦后的操作可能立即读取草稿，不能等编辑器的防抖回调。
-      if (initialFlushOnBlurRef.current) listener.blur(() => listener.flush())
+      if (initialFlushOnBlurRef.current) {
+        listener.blur(() => listener.flush())
+        // CodeMirror 的焦点不经过 ProseMirror 的 blur 插件。
+        root.addEventListener(
+          'blur',
+          event => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest('.cm-editor, .cm-content')
+            )
+              listener.flush()
+          },
+          { capture: true, signal: focusEvents.signal },
+        )
+      }
     })
     void crepe
       .create()
@@ -95,6 +110,7 @@ export function MarkdownEditor({
 
     return () => {
       disposed = true
+      focusEvents.abort()
       stopObserving()
       window.clearTimeout(copyTimer)
       void crepe.destroy().catch(() => {})

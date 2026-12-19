@@ -2,6 +2,8 @@ import { mermaid } from '@streamdown/mermaid'
 import { memo, useEffect, useState } from 'react'
 import { Streamdown, type MermaidErrorComponentProps } from 'streamdown'
 
+import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
+
 const plugins = { mermaid }
 
 function DiagramError({ chart, retry }: MermaidErrorComponentProps) {
@@ -25,6 +27,7 @@ export const MermaidPreview = memo(function MermaidPreview({
   source: string
   editing: boolean
 }) {
+  const masked = useWorkspaceMasked()
   const [settled, setSettled] = useState(source)
   useEffect(() => {
     if (settled === source) return
@@ -42,8 +45,26 @@ export const MermaidPreview = memo(function MermaidPreview({
   )
   const fence = '`'.repeat(length)
   return (
-    <Streamdown key={source} mode="static" plugins={plugins} mermaid={options}>
-      {fence + 'mermaid\n' + source + '\n' + fence}
-    </Streamdown>
+    <div
+      onWheelCapture={event => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest('[data-streamdown="mermaid-block"]')
+        )
+          event.stopPropagation()
+      }}
+    >
+      {/* Streamdown 的 memo 忽略 controls，切换可见性让全屏与下载浮层同步卸载。 */}
+      <Streamdown
+        className={masked ? 'invisible' : undefined}
+        controls={!masked}
+        key={source}
+        mode="static"
+        plugins={plugins}
+        mermaid={options}
+      >
+        {fence + 'mermaid\n' + source + '\n' + fence}
+      </Streamdown>
+    </div>
   )
 })
