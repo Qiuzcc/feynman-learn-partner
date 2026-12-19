@@ -7,41 +7,96 @@ import {
 import { cjk } from '@streamdown/cjk'
 import { code } from '@streamdown/code'
 import { math } from '@streamdown/math'
-import { mermaid } from '@streamdown/mermaid'
-import { memo, useEffect, useRef } from 'react'
-
+import { memo, createContext, useContext, type ComponentProps } from 'react'
+import {
+  Block,
+  defaultComponents as native,
+  parseMarkdownIntoBlocks,
+  StreamdownContext,
+  useIsCodeFenceIncomplete,
+  type BlockProps,
+} from 'streamdown'
+import { ThreadComponentsContext } from './thread-components-context'
+import { DiagramScrollContext } from './diagram-scroll'
 import { cn } from '@/lib/utils'
 
-const streamdownPlugins = { code, math, mermaid, cjk }
+const streamdownPlugins = { code, math, cjk }
+const BlockSource = createContext('')
+function MarkdownBlock(props: BlockProps) {
+  return (
+    <BlockSource.Provider value={props.content}>
+      <Block {...props} />
+    </BlockSource.Provider>
+  )
+}
+
+function DiagramCode({
+  source,
+  start,
+  end,
+}: {
+  source: string
+  start?: number
+  end?: number
+}) {
+  const { Mermaid } = useContext(ThreadComponentsContext)
+  const diagramScroll = useContext(DiagramScrollContext)
+  const { isAnimating } = useContext(StreamdownContext)
+  const incomplete = useIsCodeFenceIncomplete()
+  const raw = useContext(BlockSource).slice(start, end).trimEnd()
+  const lines = raw.split('\n')
+  const opening = lines[0].trimStart().match(/^(```+|~~~+)/)?.[0]
+  const closing =
+    lines
+      .at(-1)
+      ?.replace(/^(?:\s*>)+/, '')
+      .trim() ?? ''
+  const closed =
+    !!opening &&
+    lines.length > 1 &&
+    closing.length >= opening.length &&
+    [...closing].every(c => c === opening[0])
+  if (!closed && !isAnimating)
+    return (
+      <div>
+        <span>图表源码未闭合</span>
+        <pre className="overflow-auto">{source}</pre>
+      </div>
+    )
+  return Mermaid ? (
+    <Mermaid
+      source={source}
+      complete={closed && !incomplete}
+      {...diagramScroll}
+    />
+  ) : null
+}
+
+function Code(props: ComponentProps<typeof native.code>) {
+  const { Mermaid } = useContext(ThreadComponentsContext)
+  if (
+    Mermaid &&
+    'data-block' in props &&
+    /(^|\s)language-mermaid(\s|$)/i.test(props.className ?? '') &&
+    typeof props.children === 'string'
+  ) {
+    const position = props.node?.position
+    return (
+      <DiagramCode
+        source={props.children.replace(/\n$/, '')}
+        start={position?.start.offset}
+        end={position?.end.offset}
+      />
+    )
+  }
+  return <native.code {...props} />
+}
 
 const MarkdownTextImpl = () => {
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-
-    const blockMermaidWheelZoom = (event: WheelEvent) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest('[data-streamdown="mermaid-block"]')
-      ) {
-        // Stop Streamdown's zoom handler while leaving native scrolling intact.
-        event.stopImmediatePropagation()
-      }
-    }
-
-    container.addEventListener('wheel', blockMermaidWheelZoom, {
-      capture: true,
-      passive: true,
-    })
-    return () =>
-      container.removeEventListener('wheel', blockMermaidWheelZoom, true)
-  }, [])
-
   return (
     <StreamdownTextPrimitive
-      ref={containerRef}
+      BlockComponent={MarkdownBlock}
+      parseMarkdownIntoBlocksFn={parseMarkdownIntoBlocks}
       className="aui-md"
       components={defaultComponents}
       defer
@@ -55,6 +110,7 @@ const MarkdownTextImpl = () => {
 export const MarkdownText = memo(MarkdownTextImpl)
 
 const defaultComponents: StreamdownTextComponents = {
+  code: Code,
   h1: ({ className, ...props }) => (
     <h1
       className={cn(

@@ -1,3 +1,4 @@
+import { MermaidProvider } from '@/components/markdown/mermaid/provider'
 import type { Scope } from '@/lib/workspace'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { WorkspaceMask } from '@/components/workspace/workspace-mask'
@@ -29,15 +30,17 @@ export function WorkspaceProviders({
     >
       <WorkspaceMask.Provider value={masked}>
         <WorkspaceScopeProvider scope={scope}>
-          <ConversationsProvider skipSuggestions={skipSuggestions}>
-            <KnowledgeDocBridge>
-              <ChatRuntimeViewProvider>
-                <ChatRuntimeHost />
-                <DraftTransfer />
-                <AppShell />
-              </ChatRuntimeViewProvider>
-            </KnowledgeDocBridge>
-          </ConversationsProvider>
+          <MermaidProvider scope={scope}>
+            <ConversationsProvider skipSuggestions={skipSuggestions}>
+              <KnowledgeDocBridge>
+                <ChatRuntimeViewProvider>
+                  <ChatRuntimeHost />
+                  <DraftTransfer />
+                  <AppShell />
+                </ChatRuntimeViewProvider>
+              </KnowledgeDocBridge>
+            </ConversationsProvider>
+          </MermaidProvider>
         </WorkspaceScopeProvider>
       </WorkspaceMask.Provider>
     </div>

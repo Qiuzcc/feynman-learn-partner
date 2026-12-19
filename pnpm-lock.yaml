@@ -168,9 +168,6 @@ importers:
       '@streamdown/math':
         specifier: ^1.0.4
         version: 1.0.4(react@19.3.1)(supports-color@11.0.0)
-      '@streamdown/mermaid':
-        specifier: ^1.0.4
-        version: 1.0.4(react@19.3.1)
       '@tanstack/react-router':
         specifier: ^1.171.0
         version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -186,12 +183,18 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
+      dompurify:
+        specifier: 3.5.1
+        version: 3.5.1
       katex:
         specifier: ^0.16.47
         version: 0.16.47
       lucide-react:
         specifier: ^1.89.0
         version: 1.89.0(@types/react@19.3.3)(react@19.3.1)
+      mermaid:
+        specifier: 11.17.2
+        version: 11.17.2
       next-themes:
         specifier: 0.4.6
         version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -274,6 +277,9 @@ importers:
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1(@noble/hashes@2.5.0)
+      playwright:
+        specifier: 1.66.0
+        version: 1.66.0
       tailwindcss:
         specifier: 4.3.3
         version: 4.3.3
@@ -11602,6 +11608,7 @@ snapshots:
     dependencies:
       mermaid: 11.17.2
       react: 19.3.1
+    optional: true
 
   '@szmarczak/http-timer@4.0.6':
     dependencies:

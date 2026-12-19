@@ -24,6 +24,12 @@ export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart
  * dictation and send controls.
  */
 export type ThreadComponents = {
+  Mermaid?: ComponentType<{
+    source: string
+    complete: boolean
+    scrolling?: boolean
+    overscanPx?: number
+  }>
   AssistantMessage?: ComponentType | undefined
   Welcome?: ComponentType | undefined
   Indicator?: ComponentType | undefined

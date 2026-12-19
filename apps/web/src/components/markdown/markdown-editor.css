@@ -340,11 +340,11 @@
   .preview-divider,
   .preview-label,
   .preview,
-  &:has([data-streamdown='mermaid-block-actions']) .copy-button {
+  &:has([data-mermaid-actions]) .copy-button {
     display: none;
   }
 
-  /* Crepe 的通配重置不应覆盖 Streamdown 自带的操作栏间距。 */
+  /* Crepe 的通配重置不应覆盖 图表操作栏间距。 */
   [data-mermaid-host] {
     font-family: var(--font-sans);
     line-height: 1.5;
@@ -358,7 +358,7 @@
       background: revert-layer;
       box-shadow: revert-layer;
     }
-    [data-streamdown='mermaid-block'] {
+    [data-mermaid-block] {
       margin: 0;
     }
   }
@@ -384,7 +384,7 @@
   .milkdown-code-block:has([data-mermaid-host]) {
   container-type: inline-size;
 
-  &:has(> .codemirror-host.hidden):has([data-streamdown='mermaid-block']) {
+  &:has(> .codemirror-host.hidden):has([data-mermaid-block]) {
     > .tools {
       /* 较窄的块让语言和编辑按钮独占一行，避免覆盖图表操作。 */
       @container (min-width: 21rem) {
@@ -394,7 +394,7 @@
         z-index: 11;
       }
     }
-    [data-streamdown='mermaid-block'] > div:first-child > span {
+    [data-mermaid-label] {
       visibility: hidden;
     }
   }

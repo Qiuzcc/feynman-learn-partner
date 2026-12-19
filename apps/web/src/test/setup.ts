@@ -42,3 +42,10 @@ HTMLElement.prototype.focus = function patchedFocus(
   if (this.getAttribute('role') === 'separator') return
   nativeFocus.call(this, options)
 }
+
+// jsdom lacks SVG text measurement.
+if (!('getComputedTextLength' in SVGElement.prototype))
+  Object.defineProperty(SVGElement.prototype, 'getComputedTextLength', {
+    configurable: true,
+    value: () => 30,
+  })
