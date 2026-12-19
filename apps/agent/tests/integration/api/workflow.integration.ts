@@ -208,13 +208,18 @@ test('暂停后重启只允许本人恢复一次', async () => {
     assert.deepEqual((await alreadySaved.json()).run.result, saved.result)
 
     await assertUnlocked(a1.id)
+    // 已有会话的模型和强度都与新会话默认值不同。
+    await setDefault(writer.id)
+    await assertStatus(await request(clientA, firstUrl, 'PUT', `/conversations/${a2.id}/model-config`, {
+      modelEntryId: modelA.id, reasoningLevel: 'deep', contextUsageLimit: 200000,
+    }), 200)
     const concurrent = await Promise.all([create(a2.id), create(a2.id, secondUrl)])
     assert.deepEqual(concurrent.map(r => r.status).sort(), [201, 409])
     const cancelledId = (await concurrent.find(r => r.status === 201)!.json()).runId
     assert.equal((await (await request(clientA, firstUrl, 'GET', `/knowledge-docs/runs?threadId=${a2.id}`)).json()).runs.length, 1)
     await waitRun(cancelledId, run => run.status === 'suspended')
     assert.equal(lastGeneration().model, 'workflow-model-a')
-    assert.equal(lastGeneration().reasoning_effort, 'medium')
+    assert.equal(lastGeneration().reasoning_effort, 'high')
     const anchor = (await getRun(cancelledId)).anchorMessageId
     const path = `/knowledge-docs/runs/${cancelledId}`
     await assertStatus(await cancel(cancelledId, true, clientB), 404)
@@ -330,7 +335,18 @@ test('暂停后重启只允许本人恢复一次', async () => {
     }
     assert.equal((await getRun(invalidRunId)).status, 'failed')
     assert.equal((await getRun(activeRunId)).status, 'failed')
-    assert.equal((await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${invalidRunId}/resume`, { outline: '不可恢复' })).status, 409)
+    const invalidResume = await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${invalidRunId}/resume`, { outline: '不可恢复' })
+    await assertStatus(invalidResume, 409)
+    const invalid = await invalidResume.json()
+
+    await assertStatus(await request(clientA, firstUrl, 'PUT', `/conversations/${a2.id}/model-config`, {
+      modelEntryId: writer.id, reasoningLevel: 'deep', contextUsageLimit: 200000,
+    }), 200)
+    await mutateSettings(clientA, firstUrl, 'PUT', '/settings/models/' + writer.id, { reasoningLevels: ['standard'] })
+    const staleLevel = await create(a2.id)
+    assert.equal(invalid.code, 'MODEL_REFERENCE_INVALID')
+    await assertStatus(staleLevel, 409)
+    assert.equal((await getRun(invalidRunId)).error, invalid.error)
     await assertStatus(await request(clientA, firstUrl, 'DELETE', `/conversations/${a3.id}`), 204)
     await assertStatus(await request(clientA, firstUrl, 'DELETE', `/conversations/${a5.id}`), 204)
 

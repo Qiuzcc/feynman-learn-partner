@@ -98,7 +98,7 @@ export class SettingsStore {
     if (!rows[0]) throw new SettingsError(404, 'Model not found')
     return { row: rows[0], key: this.deps.credentials.open(this.scope(id), rows[0].encryptedApiKey) }
   }
-  async runtimeModel(ref: Ref): Promise<{ config: ConversationRuntimeConfig; apiKey: string }> {
+  async runtimeModel(ref: Ref, requiredLevel?: ReasoningLevel): Promise<{ config: ConversationRuntimeConfig; apiKey: string }> {
     const rows = await this.deps.db.select().from(modelEntries).where(and(
       eq(modelEntries.id, ref.modelEntryId),
       eq(modelEntries.connectionId, ref.connectionId),
@@ -106,6 +106,9 @@ export class SettingsStore {
     )).limit(1)
     const row = rows[0]
     if (!row) throw new SettingsError(409, 'Model reference is no longer valid')
+    if (requiredLevel && !model(row).reasoningLevels.includes(requiredLevel)) {
+      throw new SettingsError(409, '当前模型已不支持所选思考强度，请重新选择后再生成。')
+    }
     const { key } = await this.secret(ref.connectionId)
     return {
       config: {

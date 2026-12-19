@@ -88,14 +88,15 @@ export function runtimeFor(deps: RuntimeDeps) {
     const [settings] = await deps.db.select({ models: userSettings.workflowModels })
       .from(userSettings).where(eq(userSettings.userId, owner.userId)).limit(1)
     const models = settings?.models
+    const store = settingsFor(owner, deps)
     if (!models) {
       const binding = await bindModel(owner, threadId)
-      await resolveModel(owner, binding)
+      await store.runtimeModel(binding, binding.reasoningLevel)
       return { outline: binding, document: binding }
     }
     async function bindStage(stage: WorkflowStageModel) {
       const binding = await bindModel(owner, threadId, stage.modelEntryId, stage)
-      await resolveModel(owner, binding)
+      await store.runtimeModel(binding, binding.reasoningLevel)
       return binding
     }
     const [outline, document] = await Promise.all([bindStage(models.outline), bindStage(models.document)])

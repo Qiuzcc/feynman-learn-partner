@@ -57,6 +57,12 @@ function stepIdForKey(key: 'outline' | 'document') {
   return key === 'outline' ? 'generate-outline' : 'generate-document'
 }
 
+const invalidModelMessage = '本次生成使用的模型已失效，请重新选择模型后再次生成。'
+
+function invalidModelError() {
+  return new KnowledgeWorkflowError(409, invalidModelMessage, 'MODEL_REFERENCE_INVALID')
+}
+
 function failedView(run: RunRecord): KnowledgeDocRun {
   return {
     runId: run.id,
@@ -68,7 +74,7 @@ function failedView(run: RunRecord): KnowledgeDocRun {
     title: null,
     draft: null,
     result: null,
-    error: 'Workflow run is not recoverable',
+    error: !run.modelEntryId || !run.connectionId ? invalidModelMessage : 'Workflow run is not recoverable',
     anchorMessageId: run.anchorMessageId,
     hasAnchor: true,
     steps: [],
@@ -310,6 +316,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     const work = deps.execution.withExecution(owner, initial.threadId, async execution => {
       try {
         const run = await registration(runId)
+        if (run.status === 'failed' && (!run.modelEntryId || !run.connectionId)) throw invalidModelError()
         if (run.status !== 'suspended') throw new KnowledgeWorkflowError(409, 'Run is not resumable')
         const state = await stateFor(run)
         if (!state || state.status !== 'suspended') throw new KnowledgeWorkflowError(409, 'Run is not suspended')
@@ -318,7 +325,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
         if (suspendedStep.stepId !== stepIdForKey(resume.key)) throw new KnowledgeWorkflowError(409, 'Resume step is stale')
         if (!run.modelEntryId || !run.connectionId) {
           await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
-          throw new KnowledgeWorkflowError(409, 'Model reference is no longer valid')
+          throw invalidModelError()
         }
         // 旧任务只有一组引用。新任务在确认大纲后使用启动时固定的正文配置。
         const binding = {
@@ -331,7 +338,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
           await deps.runtime.resolveModel(owner, binding)
         } catch {
           await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
-          throw new KnowledgeWorkflowError(409, 'Model reference is no longer valid')
+          throw invalidModelError()
         }
         await store.updateRun(runId, { status: 'running', suspendedStep: null, updatedAt: new Date() }, execution.generation)
         await clearDraft(run.threadId, runId)
