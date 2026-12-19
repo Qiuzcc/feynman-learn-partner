@@ -56,17 +56,7 @@ export async function createBackendStorage(
       throw new Error('Conversation model runtime is not configured')
     return runtime.resolveRequestModel(requestContext)
   }
-  const memory = createAgentMemory(store, resolveMemoryModel, {
-    enabled: true,
-    scope: 'resource',
-    schema: z
-      .object({
-        name: z.string().optional(),
-        preferences: z.string().optional(),
-        goals: z.string().optional(),
-      })
-      .passthrough(),
-  })
+  const memory = createAgentMemory(store, resolveMemoryModel)
   if (options)
     runtime = runtimeFor({
       db: pools.db,

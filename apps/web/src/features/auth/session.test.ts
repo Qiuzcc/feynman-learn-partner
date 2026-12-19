@@ -3,6 +3,14 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { workspaceFetch } from '@/lib/http/workspace-fetch'
 import { pendingKey, Session } from './session'
 
+const platform = vi.hoisted(() => ({ desktop: false }))
+vi.mock('@/lib/config', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/config')>()),
+  get IS_DESKTOP() {
+    return platform.desktop
+  },
+}))
+
 it('masks on page restore, visibility and storage changes and releases the lock when another window finishes', async () => {
   const { http, server } = backend()
   const session = new Session()
@@ -69,9 +77,116 @@ function backend() {
 }
 
 afterEach(() => {
+  platform.desktop = false
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   localStorage.clear()
+})
+
+async function desktopSession() {
+  platform.desktop = true
+  vi.useFakeTimers()
+  const { http, server } = backend()
+  const session = new Session()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const visibility = (value: boolean) => {
+    hidden.mockReturnValue(value)
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+  const stop = session.mount()
+  await vi.advanceTimersByTimeAsync(0)
+  const initial = ready(session)
+  http.mockClear()
+  return { session, initial, http, server, visibility, stop }
+}
+
+it('ignores short desktop absences and silently probes once at exactly one hour', async () => {
+  const { session, initial, http, visibility, stop } = await desktopSession()
+  try {
+    const changed = vi.fn()
+    session.subscribe(changed)
+    visibility(true)
+    vi.advanceTimersByTime(3_599_999)
+    visibility(false)
+    expect(http).not.toHaveBeenCalled()
+    window.dispatchEvent(new Event('blur'))
+    vi.advanceTimersByTime(1_800_000)
+    visibility(true)
+    vi.advanceTimersByTime(1_800_000)
+    visibility(false)
+    window.dispatchEvent(new Event('focus'))
+    expect(session.isCurrent(initial.scope)).toBe(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(http).toHaveBeenCalledTimes(2)
+    expect(changed).not.toHaveBeenCalled()
+  } finally {
+    stop()
+  }
+})
+
+it('retries a transient desktop probe failure without dropping the workspace and detects expiry', async () => {
+  const { session, initial, server, http, stop } = await desktopSession()
+  try {
+    server.offline = true
+    window.dispatchEvent(new Event('blur'))
+    vi.advanceTimersByTime(3_600_001)
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(http).toHaveBeenCalledOnce()
+    expect(session.isCurrent(initial.scope)).toBe(true)
+    server.offline = false
+    server.user = null
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(session.state).toEqual({ kind: 'guest', expired: true })
+    expect(initial.scope.signal.aborted).toBe(true)
+  } finally {
+    stop()
+  }
+})
+
+it('retires the desktop scope when the session changes even if the owner check hangs', async () => {
+  const { session, initial, http, visibility, stop } = await desktopSession()
+  try {
+    const owner = Promise.withResolvers<Response>()
+    http
+      .mockResolvedValueOnce(
+        Response.json({ user: { id: 'B', name: 'B', email: 'b@example.org' } }),
+      )
+      .mockImplementationOnce(() => owner.promise)
+    visibility(true)
+    vi.advanceTimersByTime(3_600_000)
+    visibility(false)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(initial.scope.signal.aborted).toBe(true)
+    expect(session.state.kind).toBe('checking')
+    owner.resolve(Response.json({ userId: 'B' }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(ready(session).account.id).toBe('B')
+  } finally {
+    stop()
+  }
+})
+
+it('lets an explicit invalidation supersede a silent desktop probe', async () => {
+  const { session, initial, http, visibility, server, stop } =
+    await desktopSession()
+  try {
+    const stale = Promise.withResolvers<Response>()
+    http.mockImplementationOnce(() => stale.promise)
+    visibility(true)
+    vi.advanceTimersByTime(3_600_000)
+    visibility(false)
+    server.user = 'B'
+    initial.scope.onInvalid?.()
+    expect(session.state.kind).toBe('checking')
+    await vi.advanceTimersByTimeAsync(0)
+    stale.resolve(Response.json(null))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(ready(session).account.id).toBe('B')
+  } finally {
+    stop()
+  }
 })
 
 function ready(session: Session) {

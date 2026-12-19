@@ -25,7 +25,12 @@ const crepeState = vi.hoisted(() => ({
 
 vi.mock('@milkdown/crepe', () => ({
   Crepe: class {
-    static Feature = { Toolbar: 'Toolbar', BlockEdit: 'BlockEdit' }
+    static Feature = {
+      Toolbar: 'Toolbar',
+      BlockEdit: 'BlockEdit',
+      CodeMirror: 'CodeMirror',
+    }
+    editor = { action: vi.fn() }
 
     config: {
       root?: unknown
@@ -284,4 +289,17 @@ describe('MarkdownEditor', () => {
     instance.changeListener?.('y')
     expect(onChange).toHaveBeenCalledWith('y')
   })
+})
+
+it('flushes pending code changes when focus leaves a nested editor', () => {
+  const onChange = vi.fn()
+  render(<MarkdownEditor defaultValue="" onChange={onChange} flushOnBlur />)
+  const instance = latest()
+  const code = document.createElement('div')
+  code.className = 'cm-content'
+  const root = instance.config.root as HTMLElement
+  root.append(code)
+  instance.pending = 'latest code'
+  code.dispatchEvent(new FocusEvent('blur'))
+  expect(onChange).toHaveBeenCalledWith('latest code')
 })

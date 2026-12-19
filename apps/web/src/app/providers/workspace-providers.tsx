@@ -18,7 +18,15 @@ export function WorkspaceProviders({
   skipSuggestions: boolean
 }) {
   return (
-    <div hidden={masked} inert={masked}>
+    // 让出页面空间并遮住旧内容，同时保留虚拟消息列表的测量尺寸。
+    <div
+      inert={masked}
+      style={
+        masked
+          ? { position: 'fixed', inset: 0, visibility: 'hidden', opacity: 0 }
+          : undefined
+      }
+    >
       <WorkspaceMask.Provider value={masked}>
         <WorkspaceScopeProvider scope={scope}>
           <ConversationsProvider skipSuggestions={skipSuggestions}>

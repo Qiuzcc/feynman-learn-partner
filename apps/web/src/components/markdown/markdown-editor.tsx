@@ -1,8 +1,14 @@
 import { Crepe } from '@milkdown/crepe'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+
+import { createCodeConfig, setEditorReadOnly } from './markdown-code'
+import { observeMermaidHosts, type MermaidHost } from './mermaid-host'
+import { MermaidPreview } from './mermaid-preview'
 
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
+import './markdown-editor.css'
 
 export type MarkdownEditorProps = {
   defaultValue: string
@@ -23,6 +29,8 @@ export function MarkdownEditor({
   scrollable = true,
   minimal = false,
 }: MarkdownEditorProps) {
+  const [hosts, setHosts] = useState<MermaidHost[]>([])
+  const [copied, setCopied] = useState(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const crepeRef = useRef<Crepe | null>(null)
   const syncedReadOnlyRef = useRef(readOnly)
@@ -48,27 +56,52 @@ export function MarkdownEditor({
     const root = rootRef.current
     if (!root) return
 
+    let disposed = false
+    let copyTimer: number | undefined
     const crepe = new Crepe({
       root,
       defaultValue: initialValueRef.current,
       features: initialFeaturesRef.current,
+      featureConfigs: {
+        [Crepe.Feature.CodeMirror]: createCodeConfig(() => {
+          if (disposed) return
+          setCopied(true)
+          window.clearTimeout(copyTimer)
+          copyTimer = window.setTimeout(() => setCopied(false), 1500)
+        }),
+      },
     })
-    let disposed = false
+    const stopObserving = observeMermaidHosts(root, setHosts)
     readyRef.current = false
     crepeRef.current = crepe
+    const focusEvents = new AbortController()
     crepe.on(listener => {
       listener.markdownUpdated((_ctx, markdown) => {
         if (!disposed) onChangeRef.current(markdown)
       })
       // 失焦后的操作可能立即读取草稿，不能等编辑器的防抖回调。
-      if (initialFlushOnBlurRef.current) listener.blur(() => listener.flush())
+      if (initialFlushOnBlurRef.current) {
+        listener.blur(() => listener.flush())
+        // CodeMirror 的焦点不经过 ProseMirror 的 blur 插件。
+        root.addEventListener(
+          'blur',
+          event => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest('.cm-editor, .cm-content')
+            )
+              listener.flush()
+          },
+          { capture: true, signal: focusEvents.signal },
+        )
+      }
     })
     void crepe
       .create()
       .then(() => {
         if (disposed) return
         readyRef.current = true
-        return crepe.setReadonly(syncedReadOnlyRef.current)
+        return setEditorReadOnly(crepe, syncedReadOnlyRef.current)
       })
       .catch(() => {
         // Milkdown lifecycle failures must not become unhandled rejections,
@@ -77,6 +110,9 @@ export function MarkdownEditor({
 
     return () => {
       disposed = true
+      focusEvents.abort()
+      stopObserving()
+      window.clearTimeout(copyTimer)
       void crepe.destroy().catch(() => {})
       crepeRef.current = null
     }
@@ -89,16 +125,38 @@ export function MarkdownEditor({
     // The create effect owns the initial readonly update. Later changes are
     // safe to apply once creation has completed.
     if (crepeRef.current && readyRef.current) {
-      void Promise.resolve(crepeRef.current.setReadonly(readOnly)).catch(
+      void Promise.resolve(setEditorReadOnly(crepeRef.current, readOnly)).catch(
         () => {},
       )
     }
   }, [readOnly])
 
   return (
-    <div
-      ref={rootRef}
-      className={scrollable ? 'h-full overflow-y-auto' : undefined}
-    />
+    <>
+      <div
+        ref={rootRef}
+        data-readonly={readOnly || undefined}
+        className={
+          scrollable
+            ? 'markdown-editor h-full overflow-y-auto'
+            : 'markdown-editor'
+        }
+      />
+      {hosts.map(({ id, target, source, editing }) =>
+        createPortal(
+          <MermaidPreview source={source} editing={editing} />,
+          target,
+          id,
+        ),
+      )}
+      {copied && (
+        <div
+          role="status"
+          className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-foreground px-3 py-2 text-meta text-background"
+        >
+          代码已复制
+        </div>
+      )}
+    </>
   )
 }

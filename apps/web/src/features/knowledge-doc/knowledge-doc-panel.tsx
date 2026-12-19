@@ -52,7 +52,7 @@ export function KnowledgeDocPanel() {
         '')
 
   return (
-    <aside className="bg-background flex h-full min-w-0 flex-col">
+    <aside className="bg-background @container flex h-full min-w-0 flex-col">
       <header className="flex h-[60px] shrink-0 items-center gap-2 border-b px-4">
         <h2 className="text-title font-semibold">知识文档</h2>
         {run ? (
@@ -80,7 +80,7 @@ export function KnowledgeDocPanel() {
           'min-h-0 flex-1',
           status === 'suspended'
             ? [
-                '[&_.milkdown>.ProseMirror]:px-[32px]! [&_.milkdown>.ProseMirror]:py-[16px]!',
+                '[--editor-gutter:16px] @min-[480px]:[--editor-gutter:32px]',
                 // 只隐藏块操作按钮，保留 BlockEdit 提供的斜杠菜单。
                 '[&_.milkdown-block-handle]:hidden!',
               ]

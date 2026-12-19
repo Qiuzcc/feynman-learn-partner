@@ -10,7 +10,7 @@ import { Link } from '@tanstack/react-router'
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import {
   countCharacters,
-  documentPreview,
+  documentTitle,
   formatCount,
 } from '@/features/knowledge-doc/knowledge-doc-preview'
 import {
@@ -25,7 +25,6 @@ import { cn } from '@/lib/utils'
 import { useOptionalKnowledgeDocContext } from './knowledge-doc-context'
 
 import { Stepper } from './knowledge-doc-stepper'
-import { DocumentPreviewBlock } from './knowledge-doc-preview-block'
 
 export type KnowledgeDocExchangeProps = {
   run: KnowledgeDocRun
@@ -164,12 +163,7 @@ export function KnowledgeDocExchange({
       {run.status === 'success' ? (
         <>
           <p className="mt-2.5 text-body font-medium wrap-anywhere">
-            《{run.title ?? documentPreview(content).title ?? '知识文档'}》
-          </p>
-          <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 text-meta">
-            <span>{formatCount(countCharacters(content))} 字</span>
-            <span className="text-border">·</span>
-            <span>6 / 6 步完成</span>
+            《{run.title ?? documentTitle(content) ?? '知识文档'}》
           </p>
           {run.result ? (
             <Link
@@ -182,25 +176,18 @@ export function KnowledgeDocExchange({
           ) : null}
         </>
       ) : (
-        <>
-          <p
-            className={cn(
-              'text-muted-foreground mt-2.5 text-meta wrap-anywhere',
-              (run.status === 'failed' || stale) && 'text-destructive',
-            )}
-          >
-            {stale
-              ? '已经一段时间没有新的进展，生成可能已中断。'
-              : run.status === 'failed'
-                ? (run.error ?? '生成失败')
-                : describeRun(run, content)}
-          </p>
-          {activeStatus(run) === 'waiting_user' &&
-          currentStepId(run) === 'review-document' &&
-          content ? (
-            <DocumentPreviewBlock content={content} />
-          ) : null}
-        </>
+        <p
+          className={cn(
+            'text-muted-foreground mt-2.5 text-meta wrap-anywhere',
+            (run.status === 'failed' || stale) && 'text-destructive',
+          )}
+        >
+          {stale
+            ? '已经一段时间没有新的进展，生成可能已中断。'
+            : run.status === 'failed'
+              ? (run.error ?? '生成失败')
+              : describeRun(run, content)}
+        </p>
       )}
 
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
