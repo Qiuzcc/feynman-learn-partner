@@ -23,9 +23,10 @@ const snapshot: SettingsResponse & { version: number } = {
     apiKeyConfigured: false,
     status: 'untested',
   },
+  workflowModels: { mode: 'follow' },
   conversationDefaults: {
     modelEntryId: null,
-    reasoningLevel: 'standard',
+    reasoningLevel: 'high',
     contextUsageLimit: null,
   },
   providerPresets: [
@@ -41,13 +42,13 @@ const snapshot: SettingsResponse & { version: number } = {
           id: 'deepseek-chat',
           displayName: 'DeepSeek Chat',
           contextWindow: 200000,
-          reasoningLevels: ['off', 'standard'],
+          reasoningLevels: ['none', 'high'],
         },
         {
           id: 'deepseek-reasoner',
           displayName: 'DeepSeek Reasoner',
           contextWindow: 400000,
-          reasoningLevels: ['standard', 'deep'],
+          reasoningLevels: ['high', 'max'],
         },
       ],
     },
@@ -153,12 +154,12 @@ describe('AddModelDialog', () => {
           {
             modelId: 'deepseek-chat',
             contextWindow: 200000,
-            reasoningLevels: ['off', 'standard'],
+            reasoningLevels: ['none', 'high'],
           },
           {
             modelId: 'deepseek-reasoner',
             contextWindow: 400000,
-            reasoningLevels: ['standard', 'deep'],
+            reasoningLevels: ['high', 'max'],
           },
         ],
       }),
@@ -215,7 +216,7 @@ describe('AddModelDialog', () => {
             {
               modelId: 'deepseek-reasoner',
               contextWindow: 400000,
-              reasoningLevels: ['standard', 'deep'],
+              reasoningLevels: ['high', 'max'],
             },
           ],
         }),

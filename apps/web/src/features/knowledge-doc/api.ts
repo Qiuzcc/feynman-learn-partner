@@ -30,6 +30,14 @@ export function runApi(scope: Scope) {
       )
       return result.run
     },
+    async cancelKnowledgeDocRun(runId: string, discardDraft: boolean, fetchImpl?: typeof fetch) {
+      const { run } = await send<{ run: KnowledgeDocRun }>(
+        `/${encodeURIComponent(runId)}/cancel`,
+        { method: 'POST', body: JSON.stringify({ discardDraft }) },
+        fetchImpl,
+      )
+      return run
+    },
     resumeKnowledgeDocRun(runId: string, payload: KnowledgeDocResumePayload, fetchImpl?: typeof fetch) {
       return send<{ runId: string }>(`/${encodeURIComponent(runId)}/resume`, {
         method: 'POST', body: JSON.stringify(payload),

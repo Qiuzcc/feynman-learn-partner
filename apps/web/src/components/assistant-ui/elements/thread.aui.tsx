@@ -34,9 +34,7 @@ import {
   PhoneIcon,
 } from 'lucide-react'
 import {
-  useCallback,
   useContext,
-  useEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -83,8 +81,9 @@ export type ThreadProps = {
   actions?: ThreadActions
   overlaysDisabled?: boolean
   autoFocus?: boolean | undefined
+  canEditInput?: boolean
   canSend?: boolean
-  sendDisabledReason?: string
+  sendDisabledReason?: ComponentProps<typeof Composer>['sendDisabledReason']
 }
 
 // Startup exposes a loading placeholder thread; treat it as a new chat so
@@ -99,19 +98,21 @@ export const Thread: FC<ThreadProps> = ({
   overlaysDisabled = false,
   autoFocus = true,
   canSend = true,
+  canEditInput = canSend,
   sendDisabledReason,
 }) => {
   const isEmpty = useAuiState(isNewChatView)
 
   return (
     <ThreadComponentsContext.Provider value={components}>
-      <ThreadActionsContext.Provider value={actions}>
+      <ThreadActionsContext.Provider value={{ ...actions, canSend }}>
         <ThreadOverlaysDisabledContext.Provider value={overlaysDisabled}>
           <ThreadRoot
             paging={paging}
             isEmpty={isEmpty}
             autoFocus={autoFocus}
             canSend={canSend}
+            canEditInput={canEditInput}
             sendDisabledReason={sendDisabledReason}
           />
         </ThreadOverlaysDisabledContext.Provider>
@@ -130,12 +131,14 @@ const ThreadRoot: FC<{
   paging: ThreadProps['paging']
   isEmpty: boolean
   autoFocus: boolean
+  canEditInput: boolean
   canSend: boolean
-  sendDisabledReason?: string
+  sendDisabledReason?: ThreadProps['sendDisabledReason']
 }> = ({
   paging,
   isEmpty,
   autoFocus,
+  canEditInput,
   canSend,
   sendDisabledReason,
 }) => {
@@ -143,27 +146,8 @@ const ThreadRoot: FC<{
     ThreadComponentsContext,
   )
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
-  const [isScrolling, setIsScrolling] = useState(false)
-  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const navigationRef = useRef<MessageMinimapController | null>(null)
   const hasMessages = useAuiState(s => s.thread.messages.length > 0)
-  const handleScroll = useCallback(() => {
-    setIsScrolling(true)
-    if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current)
-    scrollTimeoutRef.current = setTimeout(() => setIsScrolling(false), 500)
-  }, [])
-
-  useEffect(
-    () => () => {
-      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current)
-    },
-    [],
-  )
-  useEffect(() => {
-    if (!viewport) return
-    viewport.addEventListener('scroll', handleScroll, { passive: true })
-    return () => viewport.removeEventListener('scroll', handleScroll)
-  }, [handleScroll, viewport])
 
   return (
     <ThreadPrimitive.Root render={<ThreadFrame />}>
@@ -173,7 +157,6 @@ const ThreadRoot: FC<{
         scrollToBottomOnInitialize={false}
         scrollToBottomOnThreadSwitch={false}
         render={<ThreadViewport />}
-        data-scrolling={isScrolling ? 'true' : 'false'}
       >
         <ThreadContent centered={isEmpty}>
           <AuiIf condition={isNewChatView}>
@@ -198,10 +181,11 @@ const ThreadRoot: FC<{
             render={<ThreadFooter docked={!isEmpty} />}
           >
             <ThreadScrollToBottom />
-            <ThreadFollowupSuggestions />
+            <ThreadFollowupSuggestions canSend={canSend} />
             <Composer
               autoFocus={autoFocus}
               canSend={canSend}
+              canEditInput={canEditInput}
               sendDisabledReason={sendDisabledReason}
             />
             <AuiIf condition={isNewChatView}>

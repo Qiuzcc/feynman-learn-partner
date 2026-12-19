@@ -22,9 +22,10 @@ const snapshot: SettingsResponse & { version: number } = {
     apiKeyConfigured: false,
     status: 'untested',
   },
+  workflowModels: { mode: 'follow' },
   conversationDefaults: {
     modelEntryId: null,
-    reasoningLevel: 'standard',
+    reasoningLevel: 'high',
     contextUsageLimit: null,
   },
   providerPresets: [],

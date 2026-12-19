@@ -1,7 +1,7 @@
-import type { ProviderPreset } from '@feynman-learn-partner/contracts'
+import type { ProviderPreset, ReasoningLevel } from '@feynman-learn-partner/contracts'
 
 // Keep provider endpoints and capabilities here so the UI never duplicates them.
-// Calibrated against the official API documentation on 2026-12-11.
+// Calibrated against the official API documentation on 2026-12-19.
 export const PROVIDER_PRESETS: ProviderPreset[] = [
   {
     id: 'deepseek',
@@ -14,16 +14,16 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
       {
         id: 'deepseek-flash',
         displayName: 'DeepSeek Flash',
-        contextWindow: 1_024_000,
-        reasoningLevels: ['off', 'standard', 'deep'],
-        defaultReasoningLevel: 'standard',
+        contextWindow: 1_048_576,
+        reasoningLevels: ['none', 'low', 'high', 'max'],
+        defaultReasoningLevel: 'high',
       },
       {
         id: 'deepseek-v4-pro',
         displayName: 'DeepSeek V4 Pro',
-        contextWindow: 1_024_000,
-        reasoningLevels: ['off', 'standard', 'deep'],
-        defaultReasoningLevel: 'standard',
+        contextWindow: 1_048_576,
+        reasoningLevels: ['none', 'low', 'high', 'max'],
+        defaultReasoningLevel: 'high',
       },
     ],
   },
@@ -38,16 +38,9 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
       {
         id: 'glm-5.4',
         displayName: 'GLM-5.4',
-        contextWindow: 200_000,
-        reasoningLevels: ['standard', 'deep'],
-        defaultReasoningLevel: 'standard',
-      },
-      {
-        id: 'glm-5.1',
-        displayName: 'GLM-5.1',
-        contextWindow: 200_000,
-        reasoningLevels: ['standard', 'deep'],
-        defaultReasoningLevel: 'standard',
+        contextWindow: 1_000_000,
+        reasoningLevels: ['low', 'high', 'max'],
+        defaultReasoningLevel: 'max',
       },
     ],
   },
@@ -55,24 +48,16 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     id: 'minimax',
     displayName: 'MiniMax',
     shortName: 'MiniMax',
-    baseUrl: 'https://api.minimax.io/v1',
-    apiKeyUrl:
-      'https://platform.minimax.io/user-center/basic-information/api-key',
+    baseUrl: 'https://api.minimax.cn/v1',
+    apiKeyUrl: 'https://platform.minimax.cn/console/keys',
     enabled: true,
     models: [
       {
         id: 'MiniMax-M4',
         displayName: 'MiniMax M4',
         contextWindow: 1_000_000,
-        reasoningLevels: ['standard', 'deep'],
-        defaultReasoningLevel: 'standard',
-      },
-      {
-        id: 'MiniMax-M3.1-Flash',
-        displayName: 'MiniMax M3.1 Flash',
-        contextWindow: 1_000_000,
-        reasoningLevels: ['standard', 'deep'],
-        defaultReasoningLevel: 'standard',
+        reasoningLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+        defaultReasoningLevel: 'max',
       },
     ],
   },
@@ -87,9 +72,9 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
       {
         id: 'kimi-k3.1-pro',
         displayName: 'Kimi K3.1 Pro',
-        contextWindow: 1_024_000,
-        reasoningLevels: ['standard', 'deep'],
-        defaultReasoningLevel: 'standard',
+        contextWindow: 1_048_576,
+        reasoningLevels: ['low', 'high', 'max'],
+        defaultReasoningLevel: 'max',
       },
     ],
   },
@@ -98,16 +83,27 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     displayName: '阶跃星辰 Step',
     shortName: 'Step',
     baseUrl: 'https://api.stepfun.com/v1',
-    apiKeyUrl: 'https://platform.stepfun.com/',
+    apiKeyUrl: 'https://platform.stepfun.com/interface-key',
     enabled: true,
     models: [
       {
-        id: 'step-3.5-flash',
-        displayName: 'Step 3.5 Flash',
-        contextWindow: 256_000,
-        reasoningLevels: ['off', 'standard', 'deep'],
-        defaultReasoningLevel: 'standard',
+        id: 'step-5',
+        displayName: 'Step 5',
+        contextWindow: 1_000_000,
+        reasoningLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+        // Step documents high as its recommendation for everyday use.
+        defaultReasoningLevel: 'high',
       },
     ],
   },
 ]
+
+export function modelReasoning(providerId: string, modelId: string, stored: ReasoningLevel[]) {
+  if (providerId === 'custom') return { reasoningLevels: [] }
+  const preset = PROVIDER_PRESETS.find(provider => provider.id === providerId)
+    ?.models.find(model => model.id === modelId)
+  // Models no longer in the catalog retain their saved capabilities.
+  const reasoningLevels = preset?.reasoningLevels ?? stored
+  const defaultReasoningLevel = preset?.defaultReasoningLevel ?? reasoningLevels[0]
+  return { reasoningLevels, ...(defaultReasoningLevel && { defaultReasoningLevel }) }
+}

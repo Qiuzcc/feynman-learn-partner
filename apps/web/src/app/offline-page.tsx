@@ -3,11 +3,13 @@ import { HardDrive, RefreshCw, WifiOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
+import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
 import { useSession } from '@/features/auth/session-provider'
 
 export function OfflinePage() {
   const { sidebarCollapsed, onToggleSidebar } = useWorkspaceLayout()
+  const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const { state, verify, signOut } = useSession()
   const busy = state.kind === 'checking'
   const storage = 'reason' in state && state.reason === 'storage'
@@ -32,7 +34,7 @@ export function OfflinePage() {
       <header
         className={cn(
           'flex h-14 shrink-0 items-center [-webkit-app-region:drag]',
-          sidebarCollapsed ? 'pl-10' : 'pl-4',
+          reserveTrafficLights ? 'pl-20' : 'pl-4',
         )}
       >
         <PanelToggle

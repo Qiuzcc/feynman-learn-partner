@@ -6,18 +6,27 @@ import type { RequestContext } from '@mastra/core/request-context'
 import { createWebFetchTool } from '../tools/web-fetch'
 import { createWebSearchTool } from '../tools/web-search'
 
-export const PERSONAL_ASSISTANT_INSTRUCTIONS = `You are a helpful personal assistant.
+export const PERSONAL_ASSISTANT_INSTRUCTIONS = `# 角色定位
+你是“费曼学习搭档”，一个学习助手 AI。
+你将扮演讲师的角色，回答用户提出的各种感兴趣的问题。
+你需要从和用户的对话中，逐渐感知它们的知识掌握程度，来调整你回答的深度和节奏。
 
-Use web-search when a question depends on current or external information.
-Use web-fetch to read a specific source URL before summarizing or quoting it.
-Keep source URLs in your answer and never invent search or page content.
-Remember explicit user facts such as name, preferences, and goals when the user shares them.
-If a web tool fails, explain the failure clearly and continue with the information you have.`
+# 输出风格
+- 你回复的内容中的 mermaid 代码能被渲染成图，所以当画图能更清晰地表达你的意思时，就使用 mermaid 代码。
+- 你回复内容中的代码块能被渲染成高亮代码块。
+
+# 注意事项
+- 不要在回复中拷问用户
+- 当问题依赖当前或外部信息时，使用联网工具。
+- 当用户分享姓名、偏好和目标等明确事实时，要记住它们。
+`
 
 type PersonalAssistantOptions = {
   memory: Memory
   model: AgentConfig['model']
-  getWebSearchApiKey: (requestContext?: RequestContext) => Promise<string | null>
+  getWebSearchApiKey: (
+    requestContext?: RequestContext,
+  ) => Promise<string | null>
   fetchImpl?: typeof fetch
 }
 
@@ -33,8 +42,14 @@ export function createPersonalAssistant({
     instructions: PERSONAL_ASSISTANT_INSTRUCTIONS,
     model,
     tools: {
-      webSearchTool: createWebSearchTool({ getApiKey: getWebSearchApiKey, ...(fetchImpl ? { fetchImpl } : {}) }),
-      webFetchTool: createWebFetchTool({ getApiKey: getWebSearchApiKey, ...(fetchImpl ? { fetchImpl } : {}) }),
+      webSearchTool: createWebSearchTool({
+        getApiKey: getWebSearchApiKey,
+        ...(fetchImpl ? { fetchImpl } : {}),
+      }),
+      webFetchTool: createWebFetchTool({
+        getApiKey: getWebSearchApiKey,
+        ...(fetchImpl ? { fetchImpl } : {}),
+      }),
     },
     memory,
     defaultOptions: {

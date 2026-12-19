@@ -1,13 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, ilike, or } from 'drizzle-orm'
-import type { KnowledgeDocumentDetail, KnowledgeDocumentListOptions, KnowledgeDocumentSummary } from '@feynman-learn-partner/contracts'
+import type { ReasoningLevel, KnowledgeDocumentDetail, KnowledgeDocumentListOptions, KnowledgeDocumentSummary } from '@feynman-learn-partner/contracts'
 import { knowledgeDocuments, knowledgeRuns, threadExecutions } from '../../db/schema'
 import { firstHeadingTitle } from '../../mastra/workflows/knowledge-doc-transcript'
 import { ExecutionError } from '../execution/execution'
 import type { BackendPools } from '../../db/pools'
 import type { Ref } from '../settings/settings'
 
-export type RunRef = Ref & { runId: string; threadId: string; anchorMessageId: string | null }
+type StageRef = Ref & { reasoningLevel?: ReasoningLevel }
+export type RunRef = {
+  runId: string
+  threadId: string
+  anchorMessageId: string | null
+  outline: StageRef
+  document: StageRef
+}
 export type RunRecord = typeof knowledgeRuns.$inferSelect
 type Tx = Parameters<Parameters<BackendPools['db']['transaction']>[0]>[0]
 export class DocumentError extends Error { constructor(readonly status: number, message: string) { super(message) } }
@@ -28,7 +35,14 @@ export class DocumentStore {
   async register(run: RunRef, generation: number) {
     await this.db.transaction(async tx => {
       await this.assertGeneration(tx, run.threadId, generation)
-      await tx.insert(knowledgeRuns).values({ id: run.runId, userId: this.owner.userId, threadId: run.threadId, anchorMessageId: run.anchorMessageId, modelEntryId: run.modelEntryId, connectionId: run.connectionId, status: 'running' })
+      await tx.insert(knowledgeRuns).values({
+        id: run.runId, userId: this.owner.userId, threadId: run.threadId,
+        anchorMessageId: run.anchorMessageId, status: 'running',
+        modelEntryId: run.outline.modelEntryId, connectionId: run.outline.connectionId,
+        outlineReasoningLevel: run.outline.reasoningLevel,
+        documentModelEntryId: run.document.modelEntryId, documentConnectionId: run.document.connectionId,
+        documentReasoningLevel: run.document.reasoningLevel,
+      })
     })
   }
   async getRun(runId: string): Promise<RunRecord | null> {
@@ -37,6 +51,14 @@ export class DocumentStore {
   }
   async listRuns(threadId: string): Promise<RunRecord[]> {
     return this.db.select().from(knowledgeRuns).where(and(eq(knowledgeRuns.userId, this.owner.userId), eq(knowledgeRuns.threadId, threadId))).orderBy(desc(knowledgeRuns.createdAt), desc(knowledgeRuns.id))
+  }
+  // 运行实例持有会话执行权。取消方仅竞争登记行，与保存事务互斥。
+  async requestCancellation(runId: string, expectedStatus: 'running' | 'suspended') {
+    const [updated] = await this.db.update(knowledgeRuns)
+      .set({ status: 'cancelling', updatedAt: new Date() })
+      .where(and(eq(knowledgeRuns.id, runId), eq(knowledgeRuns.userId, this.owner.userId), eq(knowledgeRuns.status, expectedStatus)))
+      .returning()
+    return updated
   }
   async updateRun(runId: string, values: Partial<Pick<RunRecord, 'status' | 'suspendedStep' | 'savedAt' | 'updatedAt'>>, generation: number): Promise<void> {
     await this.db.transaction(async tx => {
@@ -47,6 +69,7 @@ export class DocumentStore {
       const run = runs[0]
       if (!run) throw new DocumentError(404, 'Run not found')
       if (['completed', 'failed', 'cancelled'].includes(run.status)) return
+      if (run.status === 'cancelling' && values.status !== 'cancelled') return
       await tx.update(knowledgeRuns).set(values).where(and(eq(knowledgeRuns.id, runId), eq(knowledgeRuns.userId, this.owner.userId)))
     })
   }
@@ -63,7 +86,7 @@ export class DocumentStore {
       const runs = await tx.select().from(knowledgeRuns).where(and(eq(knowledgeRuns.id, runId), eq(knowledgeRuns.userId, this.owner.userId))).for('update')
       const run = runs[0]
       if (!run) throw new DocumentError(404, 'Run not found')
-      if (['failed', 'cancelled'].includes(run.status)) throw new ExecutionError(409, 'Run is not writable')
+      if (['failed', 'cancelling', 'cancelled'].includes(run.status)) throw new ExecutionError(409, 'Run is not writable')
       const existing = await tx.select().from(knowledgeDocuments).where(and(eq(knowledgeDocuments.runId, runId), eq(knowledgeDocuments.userId, this.owner.userId))).limit(1)
       if (existing[0]) return { documentId: existing[0].id, savedAt: existing[0].createdAt.toISOString() }
       if (run.savedAt) throw new DocumentError(409, 'Run already saved')

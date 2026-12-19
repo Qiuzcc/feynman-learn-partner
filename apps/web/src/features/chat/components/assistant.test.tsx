@@ -1,4 +1,5 @@
 import { WorkspaceMask } from '@/components/workspace/workspace-mask'
+import type { ThreadProps } from '@/components/assistant-ui/elements/thread.aui'
 import { testScope } from '@/test/scope'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Assistant } from './assistant'
 
 const mocks = vi.hoisted(() => ({
+  knowledgeDoc: vi.fn(),
+  useAuiState: vi.fn(),
   useChatRuntime: vi.fn(),
   thread: vi.fn(),
   history: vi.fn(),
@@ -16,11 +19,15 @@ vi.mock('@assistant-ui/ai-sdk', () => ({
 }))
 
 vi.mock('@assistant-ui/react', () => ({
-  useAuiState: vi.fn(),
+  useAuiState: mocks.useAuiState,
+}))
+
+vi.mock('@/features/knowledge-doc/knowledge-doc-context', () => ({
+  useOptionalKnowledgeDocContext: mocks.knowledgeDoc,
 }))
 
 vi.mock('@/components/assistant-ui/elements/thread.aui', () => ({
-  Thread: (props: { canSend?: boolean; sendDisabledReason?: string }) => {
+  Thread: (props: ThreadProps) => {
     mocks.thread(props)
     return <div data-testid="thread" />
   },
@@ -31,12 +38,54 @@ vi.mock('./history-paging', () => ({
 }))
 
 beforeEach(() => {
+  mocks.knowledgeDoc.mockReset().mockReturnValue(null)
+  mocks.useAuiState.mockReset()
   mocks.useChatRuntime.mockReset()
   mocks.thread.mockReset()
   mocks.history.mockReset().mockReturnValue({ hasEarlier: true })
 })
 
 describe('Assistant', () => {
+  it('keeps the workflow block scoped to its thread and restores independent restrictions', () => {
+    const startOrOpen = vi.fn()
+    const workflow = { threadId: 'thread-a', blocksSend: true, startOrOpen }
+    mocks.knowledgeDoc.mockReturnValue(workflow)
+    mocks.useAuiState.mockReturnValue('message-id')
+    const view = (threadId: string, sendDisabledReason?: string) => (
+      <Assistant
+        scope={testScope}
+        threadId={threadId}
+        contextUsageLimit={128_000}
+        modelConfig={null}
+        onModelConfigChange={vi.fn()}
+        sendDisabledReason={sendDisabledReason}
+        modelOptions={{ models: [], status: 'ready' }}
+        initialPage={{ hasMore: false, nextCursor: null }}
+      />
+    )
+    const props = () => mocks.thread.mock.calls.at(-1)?.[0] as ThreadProps
+    const { rerender } = render(view('thread-a'))
+    expect(props()).toMatchObject({ canSend: false, canEditInput: true })
+    expect(props().actions?.slashCommand?.disabled).toBe(true)
+    props().actions?.slashCommand?.onExecute()
+    expect(startOrOpen).not.toHaveBeenCalled()
+
+    rerender(view('thread-b'))
+    expect(props().canSend).toBe(true)
+    expect(props().actions?.slashCommand?.disabled).toBe(false)
+
+    mocks.knowledgeDoc.mockReturnValue({ ...workflow, blocksSend: false })
+    rerender(view('thread-a', '请先选择模型'))
+    expect(props()).toMatchObject({
+      canSend: false,
+      canEditInput: false,
+      sendDisabledReason: '请先选择模型',
+    })
+    mocks.useAuiState.mockReturnValue(null)
+    rerender(view('thread-a'))
+    expect(props().actions?.slashCommand?.disabled).toBe(true)
+  })
+
   it('renders the thread view without creating a new runtime', () => {
     render(
       <Assistant

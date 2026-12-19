@@ -12,7 +12,8 @@ const snapshot: SettingsView = {
   models: [{ id: 'm', connectionId: 'c', providerId: 'custom', providerName: 'Custom',
     baseUrl: 'https://example.org', modelId: 'first', status: 'connected', reasoningLevels: [] }],
   webSearch: { provider: 'deepseek', apiKeyConfigured: true, status: 'connected' },
-  conversationDefaults: { modelEntryId: null, reasoningLevel: 'standard', contextUsageLimit: null },
+  workflowModels: { mode: 'follow' },
+  conversationDefaults: { modelEntryId: null, reasoningLevel: 'high', contextUsageLimit: null },
 }
 const transport = vi.fn<typeof fetch>()
 beforeEach(() => {
@@ -45,18 +46,20 @@ it('sends the source version even at zero and omits an unchanged connection key'
   expect(new Headers(transport.mock.calls[2]![1]?.headers).get('If-Match')).toBe('"1"')
 })
 
-it('binds all five writes to the workspace and supplied version', async () => {
+it('binds all settings writes to the workspace and supplied version', async () => {
   const api = settingsApi(scope)
   await api.createModels(1, { providerId: 'custom', providerName: 'Custom', baseUrl: 'https://example.org', models: [{ modelId: 'm' }] })
   await api.updateModel(2, 'm', { displayName: 'renamed' })
   await api.deleteModel(3, 'm')
   await api.saveWebSearch(4, { apiKey: '' })
   await api.saveConversationDefaults(5, { modelEntryId: 'm', contextUsageLimit: null })
+  await api.saveWorkflowModels(6, { mode: 'follow' })
+  expect(transport.mock.calls[5]?.[0]).toBe(location.origin + '/settings/workflow-models')
   expect(transport.mock.calls.map(([, init]) => {
     const headers = new Headers(init?.headers)
     expect(headers.get('X-Expected-User-Id')).toBe('a')
     return headers.get('If-Match')
-  })).toEqual(['"1"', '"2"', '"3"', '"4"', '"5"'])
+  })).toEqual(['"1"', '"2"', '"3"', '"4"', '"5"', '"6"'])
   expect(JSON.parse(String(transport.mock.calls[3]![1]?.body))).toEqual({ apiKey: '' })
 })
 

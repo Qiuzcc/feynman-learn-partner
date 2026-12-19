@@ -5,6 +5,7 @@ import { Check, Loader2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
+import { CONTEXT_LIMIT_TIERS } from '@feynman-learn-partner/contracts'
 import type {
   ConversationModelConfig,
   ConversationModelConfigInput,
@@ -15,8 +16,10 @@ import type {
 import {
   defaultContextLimit,
   defaultReasoningLevel,
+  formatContextWindow,
   getAvailableContextLimits,
   normalizeModelConfig,
+  reasoningLabels,
   supportsReasoning,
 } from '@/features/settings/models/model-options'
 import { cn } from '@/lib/utils'
@@ -33,18 +36,7 @@ export type ModelSelectorProps = {
 
 type LocalConfig = ConversationModelConfig | null
 
-const LEVEL_LABELS: Record<ReasoningLevel, string> = {
-  off: '关闭',
-  standard: '标准',
-  deep: '深度',
-}
-const LEVELS: ReasoningLevel[] = ['off', 'standard', 'deep']
-const TIERS = [200_000, 400_000, 1_024_000]
 const SEARCH_THRESHOLD = 8
-
-function limitLabel(limit: number): string {
-  return limit === 1_024_000 ? '1M' : `${limit / 1000}K`
-}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -144,7 +136,7 @@ export function ModelSelector({
       >
         <span className="min-w-0 flex-1 truncate">{model.displayName ?? model.modelId}</span>
         <span className="text-caption text-muted-foreground shrink-0">
-          {model.providerName}{model.contextWindow ? ` · ${limitLabel(model.contextWindow)}` : ''}
+          {model.providerName}{model.contextWindow ? ` · ${formatContextWindow(model.contextWindow)}` : ''}
         </span>
         {model.id === normalized?.modelEntryId ? <Check className="size-3.5 text-primary" aria-hidden /> : null}
       </button>
@@ -220,7 +212,7 @@ export function ModelSelector({
                       <div className="flex items-center gap-2 px-2 py-1.5 text-meta">
                         <span className="flex-1 truncate font-medium">{modelName}</span>
                         <span className="text-caption text-muted-foreground">
-                          {selected?.providerName}{selected?.contextWindow ? ` · ${limitLabel(selected.contextWindow)}` : ''}
+                          {selected?.providerName}{selected?.contextWindow ? ` · ${formatContextWindow(selected.contextWindow)}` : ''}
                         </span>
                         <Check className="size-3.5 text-primary" aria-hidden />
                       </div>
@@ -233,20 +225,19 @@ export function ModelSelector({
                 {selected && supportsReasoning(selected) ? (
                   <Section title="思考强度">
                     <div role="radiogroup" aria-label="思考强度" className="bg-muted flex rounded-lg p-0.5">
-                      {LEVELS.map(level => (
+                      {selected.reasoningLevels.map(level => (
                         <button
                           key={level}
                           type="button"
                           role="radio"
                           aria-checked={displayed?.reasoningLevel === level}
-                          disabled={!selected.reasoningLevels.includes(level)}
                           onClick={() => selectLevel(level)}
                           className={cn(
-                            'text-muted-foreground h-7 flex-1 rounded-md text-meta disabled:opacity-40',
+                            'text-muted-foreground h-7 flex-1 rounded-md text-meta',
                             displayed?.reasoningLevel === level && 'bg-popover text-foreground font-semibold shadow-sm',
                           )}
                         >
-                          {LEVEL_LABELS[level]}
+                          {reasoningLabels[level]}
                         </button>
                       ))}
                     </div>
@@ -255,7 +246,7 @@ export function ModelSelector({
                 {selected && getAvailableContextLimits(selected.contextWindow ?? null).length > 0 ? (
                   <Section title="上下文窗口">
                     <div role="radiogroup" aria-label="上下文窗口" className="bg-muted flex rounded-lg p-0.5">
-                      {TIERS.map(limit => (
+                      {CONTEXT_LIMIT_TIERS.map(limit => (
                         <button
                           key={limit}
                           type="button"
@@ -268,7 +259,7 @@ export function ModelSelector({
                             displayed?.contextUsageLimit === limit && 'bg-popover text-foreground font-semibold shadow-sm',
                           )}
                         >
-                          {limitLabel(limit)}
+                          {formatContextWindow(limit)}
                         </button>
                       ))}
                     </div>

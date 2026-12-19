@@ -129,7 +129,7 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     const createModel = async (client: Client, baseURL: string, modelId: string) => {
       const settings = await mutateSettings(client, baseURL, 'POST', '/settings/models', {
         providerId: 'local', providerName: 'Local', baseUrl: providers.url, apiKey: secretMarker,
-        models: [{ modelId, contextWindow: 200000, reasoningLevels: ['standard'] }],
+        models: [{ modelId, contextWindow: 200000, reasoningLevels: ['high'] }],
       })
       return settings.models.find((model: { modelId: string }) => model.modelId === modelId)
     }
@@ -150,8 +150,8 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
 
     const modelA = await createModel(clientA, firstUrl, 'joint-model-a')
     const modelB = await createModel(clientB, secondUrl, 'joint-model-b')
-    await mutateSettings(clientA, firstUrl, 'PUT', '/settings/conversation-defaults', { modelEntryId: modelA.id, reasoningLevel: 'standard', contextUsageLimit: 200000 })
-    await mutateSettings(clientB, secondUrl, 'PUT', '/settings/conversation-defaults', { modelEntryId: modelB.id, reasoningLevel: 'standard', contextUsageLimit: 200000 })
+    await mutateSettings(clientA, firstUrl, 'PUT', '/settings/conversation-defaults', { modelEntryId: modelA.id, reasoningLevel: 'high', contextUsageLimit: 200000 })
+    await mutateSettings(clientB, secondUrl, 'PUT', '/settings/conversation-defaults', { modelEntryId: modelB.id, reasoningLevel: 'high', contextUsageLimit: 200000 })
     await mutateSettings(clientA, firstUrl, 'PUT', '/settings/web-search', { apiKey: secretMarker })
     const a1 = await createConversation(clientA, firstUrl)
     const a2 = await createConversation(clientA, firstUrl)
@@ -253,13 +253,18 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     assert.equal(secretMarkerDetected, false)
     assert.deepEqual(signals.sort(), ['logs', 'metrics', 'traces'])
 
+    // 空会话会在提取历史时失败，先完成一轮对话再模拟生成中断。
+    const beforeCrash = await chat(clientA, firstUrl, a4.id, 'before-crash')
+    await assertStatus(beforeCrash, 200)
+    await beforeCrash.text()
     const crashGate = deferred()
     releaseGate = crashGate.resolve
     providers.setChatGate(crashGate.promise)
+    const beforeCrashStart = providers.completionCalls
     const crashStart = await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId: a4.id })
     await assertStatus(crashStart, 201)
     const crashRunId = (await crashStart.json()).runId
-    await waitFor(() => providers.calls.some(call => JSON.stringify(call.body).includes('生成知识文档的内容大纲')), 'workflow provider call before crash')
+    await waitFor(() => providers.completionCalls > beforeCrashStart, 'workflow provider call before crash')
     first.child.kill('SIGKILL')
     await once(first.child, 'exit')
     releaseGate()

@@ -15,6 +15,7 @@
     "db:test:up": "pnpm db:test:compose up -d --wait",
     "db:test:down": "pnpm db:test:compose down",
     "dev": "concurrently -k -n backend,web \"pnpm dev:backend\" \"pnpm dev:web\"",
+    "studio": "pnpm --filter agent studio:local",
     "dev:web": "dotenv -e \"${DEV_ENV_FILE:-.env}\" -- pnpm --filter web dev",
     "dev:desktop": "dotenv -e \"${DEV_ENV_FILE:-.env}\" -- concurrently -k -n web,shell -c blue,magenta \"pnpm --filter web dev:desktop\" \"wait-on tcp:127.0.0.1:3000 && pnpm --filter desktop dev\"",
     "package:desktop": "pnpm --filter desktop package",

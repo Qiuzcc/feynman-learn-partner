@@ -17,7 +17,6 @@ type PureComposerProps = ComponentProps<'div'> & {
   input: ReactNode
   startActions: ReactNode
   endActions: ReactNode
-  disabledReason?: string
 }
 
 export function PureComposer({
@@ -25,7 +24,6 @@ export function PureComposer({
   input,
   startActions,
   endActions,
-  disabledReason,
   ...props
 }: PureComposerProps) {
   return (
@@ -42,11 +40,6 @@ export function PureComposer({
         </div>
         <div className="flex items-center gap-1.5">{endActions}</div>
       </div>
-      {disabledReason ? (
-        <p role="alert" className="text-destructive px-2.5 pb-1 text-caption">
-          {disabledReason}
-        </p>
-      ) : null}
     </div>
   )
 }

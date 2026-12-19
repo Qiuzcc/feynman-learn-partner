@@ -78,11 +78,11 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
   const createModel = async (client: typeof clientA, baseURL: string, modelId: string, apiKey: string) => {
     const settings = await mutateSettings(client, baseURL, 'POST', '/settings/models', {
       providerId: 'local', providerName: 'Local', baseUrl: providers.url, apiKey,
-      models: [{ modelId, contextWindow: 200000, reasoningLevels: ['standard'] }],
+      models: [{ modelId, contextWindow: 200000, reasoningLevels: ['none', 'high'] }],
     })
     return settings.models.find((model: { modelId: string }) => model.modelId === modelId)
   }
-  const setDefault = async (client: typeof clientA, baseURL: string, modelEntryId: string) => mutateSettings(client, baseURL, 'PUT', '/settings/conversation-defaults', { modelEntryId, reasoningLevel: 'standard', contextUsageLimit: 200000 })
+  const setDefault = async (client: typeof clientA, baseURL: string, modelEntryId: string) => mutateSettings(client, baseURL, 'PUT', '/settings/conversation-defaults', { modelEntryId, reasoningLevel: 'none', contextUsageLimit: 200000 })
   const createConversation = async (client: typeof clientA, baseURL: string) => {
     const response = await request(client, baseURL, 'POST', '/conversations', {})
     await assertStatus(response, 201)
@@ -141,6 +141,7 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
     const [rawA, rawB] = await Promise.all([streamA.text(), streamB.text()])
     const textA = streamText(rawA!)
     const textB = streamText(rawB!)
+    assert.equal(providers.calls.find(call => call.body.stream && call.body.model === 'model-a')?.body.reasoning_effort, 'none')
     assert.equal(textA.includes('reply:model-a'), true)
     assert.equal(textA.includes('reply:model-b'), false)
     assert.equal(textB.includes('reply:model-b'), true)

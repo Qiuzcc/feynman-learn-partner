@@ -34,7 +34,7 @@ export type ThreadComponents = {
     ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>> | undefined
   TaskGroup?: ComponentType<{ group: ThreadGroupPart }> | undefined
   ComposerExtra?: ComponentType | undefined
-  ComposerContextUsage?: ComponentType | undefined
+  ComposerContextUsage?: ComponentType<{ disabled: boolean }> | undefined
   ExchangeTail?: ComponentType<{ messageId: string | null }> | undefined
 }
 

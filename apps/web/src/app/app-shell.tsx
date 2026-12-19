@@ -82,7 +82,6 @@ export function AppShell({
 
   const sidebar = (
     <AppSidebar
-      collapsed={sidebarCollapsed}
       guest={guest}
       offline={offline}
       name={state.kind === 'ready' ? state.account.name : ''}
@@ -97,7 +96,7 @@ export function AppShell({
       {chat && (
         <ConversationList
           conversations={chat.conversations}
-          selectedId={chat.loadedThreadId}
+          selectedId={route === '/chat/$threadId' ? chat.loadedThreadId : null}
           pending={chat.pending}
           runningThreadIds={chat.runningThreadIds}
           onSelect={chat.select}
@@ -110,7 +109,6 @@ export function AppShell({
 
   return (
     <div className="relative flex h-dvh min-h-0 min-w-0">
-      {sidebarCollapsed && <div className="w-13 shrink-0">{sidebar}</div>}
       <Group
         orientation="horizontal"
         defaultLayout={defaultLayout}
@@ -132,7 +130,9 @@ export function AppShell({
           {!sidebarCollapsed && sidebar}
         </Panel>
 
-        <WorkspaceSeparator className="bg-sidebar" />
+        <WorkspaceSeparator
+          className={sidebarCollapsed ? 'hidden' : 'bg-sidebar'}
+        />
 
         <Panel id={CONTENT_PANEL_ID} minSize={360} className="h-full">
           <WorkspaceLayoutProvider

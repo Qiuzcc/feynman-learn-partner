@@ -21,8 +21,8 @@ const models: ModelEntry[] = [
     providerName: 'DeepSeek',
     baseUrl: 'https://api.deepseek.com/v1',
     modelId: 'deepseek-reasoner',
-    contextWindow: 1_024_000,
-    reasoningLevels: ['off', 'standard', 'deep'],
+    contextWindow: 1_000_000,
+    defaultReasoningLevel: 'high', reasoningLevels: ['none', 'high', 'max'],
     status: 'connected',
   },
   {
@@ -54,7 +54,7 @@ const models: ModelEntry[] = [
     providerName: '自定义',
     baseUrl: 'https://example.com/v1',
     modelId: 'local-model',
-    contextWindow: 1_024_000,
+    contextWindow: 1_000_000,
     reasoningLevels: [],
     status: 'connected',
   },
@@ -69,9 +69,10 @@ const snapshot: SettingsResponse & { version: number } = {
     apiKeyConfigured: false,
     status: 'untested',
   },
+  workflowModels: { mode: 'follow' },
   conversationDefaults: {
     modelEntryId: 'reasoning',
-    reasoningLevel: 'standard',
+    reasoningLevel: 'high',
     contextUsageLimit: 200_000,
   },
   providerPresets: [],
@@ -95,10 +96,10 @@ describe('ConversationSettings', () => {
     render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
-    expect(screen.getByLabelText('思考强度')).toHaveValue('standard')
+    expect(screen.getByLabelText('思考强度')).toHaveValue('high')
     expect(screen.getAllByRole('option', { name: '关闭' })).toHaveLength(1)
-    expect(screen.getAllByRole('option', { name: '标准' })).toHaveLength(1)
-    expect(screen.getAllByRole('option', { name: '深度' })).toHaveLength(1)
+    expect(screen.getAllByRole('option', { name: '高' })).toHaveLength(1)
+    expect(screen.getAllByRole('option', { name: '最高' })).toHaveLength(1)
     expect(screen.getAllByRole('option', { name: '200K' })).toHaveLength(1)
     expect(screen.getAllByRole('option', { name: '400K' })).toHaveLength(1)
     expect(screen.getAllByRole('option', { name: '1M' })).toHaveLength(1)
@@ -151,17 +152,17 @@ describe('ConversationSettings', () => {
 
     expect(screen.queryByLabelText('思考强度')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('option', { name: '标准' }),
+      screen.queryByRole('option', { name: '高' }),
     ).not.toBeInTheDocument()
   })
 
-  it('only offers connected models and defaults to standard and 200K', async () => {
+  it('only offers connected models and defaults to the preset level and 200K', async () => {
     apiMocks.getSettings.mockResolvedValue({
       ...snapshot,
       models: [...models, { ...models[0]!, id: 'offline', status: 'error' }],
       conversationDefaults: {
         modelEntryId: null,
-        reasoningLevel: 'standard',
+        reasoningLevel: 'high',
         contextUsageLimit: null,
       },
     })
@@ -178,7 +179,7 @@ describe('ConversationSettings', () => {
       screen.queryByRole('option', { name: '请选择默认模型' }),
     ).not.toBeInTheDocument()
     expect(screen.getByLabelText('默认模型')).toHaveValue('reasoning')
-    expect(screen.getByLabelText('思考强度')).toHaveValue('standard')
+    expect(screen.getByLabelText('思考强度')).toHaveValue('high')
     expect(screen.getByLabelText('上下文窗口用量上限')).toHaveValue('200000')
   })
 
@@ -188,7 +189,7 @@ describe('ConversationSettings', () => {
       models: [],
       conversationDefaults: {
         modelEntryId: null,
-        reasoningLevel: 'standard',
+        reasoningLevel: 'high',
         contextUsageLimit: null,
       },
     })
@@ -206,7 +207,7 @@ describe('ConversationSettings', () => {
     render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
-    await user.selectOptions(screen.getByLabelText('思考强度'), 'deep')
+    await user.selectOptions(screen.getByLabelText('思考强度'), 'max')
     await user.selectOptions(
       screen.getByLabelText('上下文窗口用量上限'),
       '400000',
@@ -216,7 +217,7 @@ describe('ConversationSettings', () => {
     await waitFor(() =>
       expect(apiMocks.saveConversationDefaults).toHaveBeenCalledWith(7, {
         modelEntryId: 'reasoning',
-        reasoningLevel: 'deep',
+        reasoningLevel: 'max',
         contextUsageLimit: 400000,
       }),
     )
@@ -239,11 +240,11 @@ describe('ConversationSettings', () => {
     render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
-    await user.selectOptions(screen.getByLabelText('思考强度'), 'deep')
+    await user.selectOptions(screen.getByLabelText('思考强度'), 'max')
     await user.click(screen.getByRole('button', { name: '恢复默认' }))
 
     expect(screen.getByLabelText('默认模型')).toHaveValue('reasoning')
-    expect(screen.getByLabelText('思考强度')).toHaveValue('standard')
+    expect(screen.getByLabelText('思考强度')).toHaveValue('high')
     expect(screen.getByLabelText('上下文窗口用量上限')).toHaveValue('200000')
     expect(apiMocks.saveConversationDefaults).not.toHaveBeenCalled()
   })
@@ -256,10 +257,10 @@ describe('ConversationSettings', () => {
     render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
-    await user.selectOptions(screen.getByLabelText('思考强度'), 'deep')
+    await user.selectOptions(screen.getByLabelText('思考强度'), 'max')
     await user.click(screen.getByRole('button', { name: '保存设置' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('保存失败')
-    expect(screen.getByLabelText('思考强度')).toHaveValue('deep')
+    expect(screen.getByLabelText('思考强度')).toHaveValue('max')
   })
 })

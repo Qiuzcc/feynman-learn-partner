@@ -171,7 +171,7 @@ beforeEach(() => {
     models: [],
     defaults: {
       modelEntryId: 'default-model',
-      reasoningLevel: 'standard',
+      reasoningLevel: 'high',
       contextUsageLimit: 200_000,
     },
     status: 'ready',
@@ -284,7 +284,12 @@ describe('ConversationRuntimeSlot', () => {
       await within(target).findByTestId('assistant-view'),
     ).toBeInTheDocument()
     expect(mocks.assistant).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sendDisabledReason: '未配置模型，无法发送' }),
+      expect.objectContaining({
+        sendDisabledReason: {
+          placeholder: expect.any(String),
+          disableTools: true,
+        },
+      }),
     )
     mocks.assistant.mockClear()
     mocks.useModelOptions.mockReturnValue({
@@ -368,7 +373,7 @@ describe('ConversationRuntimeSlot', () => {
       expect.objectContaining({
         modelConfig: {
           modelEntryId: 'default-model',
-          reasoningLevel: 'standard',
+          reasoningLevel: 'high',
           contextUsageLimit: 200_000,
         },
       }),

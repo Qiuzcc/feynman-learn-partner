@@ -1,6 +1,9 @@
 import { Link } from '@tanstack/react-router'
 
+import { Button } from '@/components/ui/button'
+import { ScrollViewport } from '@/components/ui/scroll-viewport'
 import { MarkdownEditor } from '@/components/markdown/markdown-editor'
+import { cn } from '@/lib/utils'
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import {
   STEP_LABELS,
@@ -19,13 +22,23 @@ function badgeLabel(run: KnowledgeDocRun | null): string | null {
   if (run.status === 'suspended') {
     return run.stage === 'document' ? '等待确认正文' : '等待确认大纲'
   }
+  if (run.status === 'cancelled') return '已放弃'
+  if (run.status === 'cancelling') return '正在放弃…'
   if (run.status === 'success') return '已保存'
   return '失败'
 }
 
 export function KnowledgeDocPanel() {
-  const { run, loading, error, stale, editorDraft, setEditorContent } =
-    useKnowledgeDocContext()
+  const {
+    run,
+    loading,
+    error,
+    stale,
+    editorDraft,
+    setEditorContent,
+    cancelling,
+    reload,
+  } = useKnowledgeDocContext()
 
   const status = run?.status
   const stage = run?.stage
@@ -40,15 +53,13 @@ export function KnowledgeDocPanel() {
 
   return (
     <aside className="bg-background flex h-full min-w-0 flex-col">
-      <header className="flex h-[60px] shrink-0 items-center border-b px-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-title font-semibold">知识文档</h2>
-          {run ? (
-            <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-caption">
-              {badgeLabel(run)}
-            </span>
-          ) : null}
-        </div>
+      <header className="flex h-[60px] shrink-0 items-center gap-2 border-b px-4">
+        <h2 className="text-title font-semibold">知识文档</h2>
+        {run ? (
+          <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-caption">
+            {badgeLabel(run)}
+          </span>
+        ) : null}
       </header>
 
       {error ? (
@@ -57,10 +68,25 @@ export function KnowledgeDocPanel() {
           className="bg-destructive/10 text-destructive mx-4 mt-3 rounded-md border p-3 text-meta"
         >
           {error}
+          <Button type="button" variant="ghost" onClick={() => void reload()}>
+            刷新状态
+          </Button>
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <ScrollViewport
+        key={key}
+        className={cn(
+          'min-h-0 flex-1',
+          status === 'suspended'
+            ? [
+                '[&_.milkdown>.ProseMirror]:px-[32px]! [&_.milkdown>.ProseMirror]:py-[16px]!',
+                // 只隐藏块操作按钮，保留 BlockEdit 提供的斜杠菜单。
+                '[&_.milkdown-block-handle]:hidden!',
+              ]
+            : 'p-4',
+        )}
+      >
         {loading ? (
           <div aria-busy="true" className="text-muted-foreground text-meta">
             加载中…
@@ -73,6 +99,12 @@ export function KnowledgeDocPanel() {
               生成知识文档，再用对话区的卡片完成确认与保存。
             </p>
           </div>
+        ) : run.status === 'cancelled' || run.status === 'cancelling' ? (
+          <p className="text-muted-foreground text-meta" role="status">
+            {run.status === 'cancelled'
+              ? '已放弃本次生成，可以继续对话。'
+              : '正在放弃…'}
+          </p>
         ) : run.status === 'running' ? (
           <div className="flex h-full flex-col items-center justify-center gap-3">
             <p aria-busy="true" className="text-muted-foreground text-meta">
@@ -80,21 +112,26 @@ export function KnowledgeDocPanel() {
             </p>
             {stale ? (
               <p className="text-destructive text-meta">
-                生成似乎已中断，可在对话区的卡片中重试。
+                生成似乎已中断。
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => void reload()}
+                >
+                  刷新状态
+                </Button>
               </p>
             ) : null}
           </div>
         ) : run.status === 'suspended' ? (
-          <>
-            <MarkdownEditor
-              key={key ?? run.runId}
-              defaultValue={initialContent}
-              onChange={setEditorContent}
-            />
-            <p className="text-muted-foreground mt-3 text-caption">
-              编辑会自动保存为草稿；在对话区的卡片中确认后继续。
-            </p>
-          </>
+          <MarkdownEditor
+            defaultValue={initialContent}
+            onChange={setEditorContent}
+            scrollable={false}
+            flushOnBlur
+            hideToolbar
+            readOnly={cancelling}
+          />
         ) : run.status === 'success' ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <p className="text-body font-medium">文档已保存</p>
@@ -118,13 +155,7 @@ export function KnowledgeDocPanel() {
             </p>
           </div>
         )}
-      </div>
-
-      {status === 'suspended' ? (
-        <footer className="text-muted-foreground shrink-0 border-t px-4 py-2 text-caption">
-          确认与保存操作在对话区的卡片上完成。
-        </footer>
-      ) : null}
+      </ScrollViewport>
     </aside>
   )
 }

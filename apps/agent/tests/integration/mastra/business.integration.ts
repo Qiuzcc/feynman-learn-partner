@@ -3,7 +3,7 @@ import test from 'node:test'
 import { Mastra } from '@mastra/core/mastra'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 import { z } from 'zod'
-import { createIsolatedStorage } from '../../../dev/studio/storage'
+import { createIsolatedStorage } from '../../helpers/isolated-storage'
 
 type Validation = ReturnType<typeof createIsolatedStorage>
 type Store = ReturnType<Validation['createStore']>

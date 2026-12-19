@@ -1,4 +1,4 @@
-import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
+import { CONTEXT_LIMIT_TIERS, type ReasoningLevel } from '@feynman-learn-partner/contracts'
 
 export type ConversationRuntimeConfig = {
   modelEntryId: string
@@ -11,8 +11,6 @@ export type ConversationRuntimeConfig = {
   reasoningLevel?: ReasoningLevel
   contextUsageLimit: number | null
 }
-
-export const CONTEXT_LIMIT_TIERS = [200_000, 400_000, 1_024_000] as const
 
 export const DEFAULT_CONTEXT_LIMIT = 200_000
 

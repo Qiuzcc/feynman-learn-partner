@@ -190,7 +190,7 @@ describe('KnowledgeDocService', () => {
 
     expect(run.anchorMessageId).toBe('m1')
     expect(run.hasAnchor).toBe(true)
-    expect(run.stats).toEqual({ messageCount: 1, sourceCount: 0 })
+    expect(run.stats).toEqual({ messageCount: 1 })
   })
 
   it('marks runs without anchor info as legacy', async () => {

@@ -14,12 +14,12 @@ import { cn } from '@/lib/utils'
 
 function StepDot({ status }: { status: KnowledgeDocStepStatus }) {
   if (status === 'done') {
-    return <CheckIcon className="size-2.5" aria-hidden />
+    return <CheckIcon className="size-3" aria-hidden />
   }
   if (status === 'running') {
     return (
       <span
-        className="border-foreground size-2.5 animate-spin rounded-full border border-t-transparent"
+        className="border-primary size-2.5 animate-spin rounded-full border border-t-transparent"
         aria-hidden
       />
     )
@@ -27,7 +27,7 @@ function StepDot({ status }: { status: KnowledgeDocStepStatus }) {
   if (status === 'waiting_user') {
     return (
       <span
-        className="bg-foreground size-1.5 animate-pulse rounded-full"
+        className="bg-primary size-1.5 animate-pulse rounded-full"
         aria-hidden
       />
     )
@@ -57,29 +57,29 @@ export function Stepper({ run }: { run: KnowledgeDocRun }) {
             <span
               aria-hidden
               className={cn(
-                'bg-border absolute top-[8.5px] left-1/2 h-px w-full',
-                step.status === 'done' && 'bg-foreground/40',
+                'bg-muted-foreground/25 absolute top-2.5 left-1/2 h-px w-full -translate-y-1/2',
+                step.status === 'done' && 'bg-primary/50',
               )}
             />
           ) : null}
           <span
             className={cn(
-              // eslint-disable-next-line better-tailwindcss/no-restricted-classes -- 高密度步骤序号保留 10px
-              'bg-background relative z-1 grid size-[18px] place-items-center rounded-full border text-2xs',
+              'bg-card relative z-1 grid size-5 place-items-center rounded-full border',
               step.status === 'done' &&
-                'border-foreground bg-foreground text-background',
+                'border-primary bg-primary text-primary-foreground',
               step.status === 'failed' && 'border-destructive text-destructive',
               (step.status === 'running' || step.status === 'waiting_user') &&
-                'border-foreground',
-              step.status === 'pending' && 'border-border',
+                'border-primary bg-primary-soft',
+              step.status === 'pending' && 'border-muted-foreground/35',
             )}
           >
             <StepDot status={step.status} />
           </span>
           <span
             className={cn(
-              'text-muted-foreground text-caption leading-tight whitespace-nowrap',
-              index === active && 'text-foreground font-semibold',
+              'text-muted-foreground px-1 text-center text-meta text-balance',
+              index === active && 'text-primary font-medium',
+              step.status === 'failed' && 'text-destructive',
             )}
           >
             {STEP_LABELS[step.id]}

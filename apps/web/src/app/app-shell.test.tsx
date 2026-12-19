@@ -244,11 +244,6 @@ function FakeAssistant(props: AssistantProps) {
       <button type="button" disabled={!!props.sendDisabledReason}>
         Send message
       </button>
-      {props.sendDisabledReason ? (
-        <div role="alert">
-          {props.sendDisabledReason}
-        </div>
-      ) : null}
       <button
         type="button"
         onClick={() =>
@@ -764,9 +759,6 @@ describe('AppShell', () => {
     await waitForThread('thread-a')
 
     expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled()
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      '已有 3 个会话正在生成，请先停止其中一个会话后再发送。',
-    )
     expect(screen.getAllByRole('img', { name: '运行中' })).toHaveLength(3)
   })
 
@@ -853,6 +845,26 @@ describe('AppShell knowledge doc panel', () => {
 })
 
 describe('AppShell routing', () => {
+  it.each(['知识库', '设置'])(
+    'clears the conversation selection in %s and restores it on return',
+    async destination => {
+      const user = userEvent.setup()
+      apiMocks.listConversations.mockResolvedValue([conversationA])
+      await renderShell()
+      await waitForThread('thread-a')
+      const conversation = () =>
+        screen.getByRole('button', { name: '打开 Conversation A' })
+      expect(conversation()).toHaveAttribute('aria-current', 'page')
+
+      await user.click(screen.getByRole('button', { name: destination }))
+      expect(conversation()).not.toHaveAttribute('aria-current')
+
+      await user.click(conversation())
+      await waitForThread('thread-a')
+      expect(conversation()).toHaveAttribute('aria-current', 'page')
+    },
+  )
+
   it('keeps A running through knowledge and a switch to B', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
@@ -1190,7 +1202,11 @@ describe('AppShell sidebar collapse persistence', () => {
     for (const group of document.querySelectorAll('[data-group]')) {
       group.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800)
     }
-    const panels = [...document.querySelectorAll<HTMLElement>('[data-panel]')]
+    // 只在同一个 Group 内分配宽度，聊天区嵌套的面板不参与外层布局。
+    const panels = [
+      screen.getByTestId('sidebar'),
+      screen.getByTestId('content'),
+    ]
     const weights = panels.map(panel => {
       const grow = Number.parseFloat(panel.style.flexGrow)
       if (Number.isFinite(grow)) return grow
@@ -1209,7 +1225,7 @@ describe('AppShell sidebar collapse persistence', () => {
     for (const observer of observers) observer.trigger()
   }
 
-  it('keeps the sidebar collapsed across a remount', async () => {
+  it('fully hides the sidebar across a remount and restores it on expand', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA])
     const first = await renderShell()
     sizeGroups()
@@ -1219,15 +1235,19 @@ describe('AppShell sidebar collapse persistence', () => {
     fireEvent.click(screen.getByRole('button', { name: '收起会话栏' }))
     sizeGroups()
     await screen.findByRole('button', { name: '展开会话栏' })
+    expect(screen.queryByTestId('sidebar-bottom')).not.toBeInTheDocument()
 
     first.unmount()
     await renderShell()
     sizeGroups()
     await waitForThread('thread-a')
 
-    expect(
-      screen.getByRole('button', { name: '展开会话栏' }),
-    ).toBeInTheDocument()
+    const expand = screen.getByRole('button', { name: '展开会话栏' })
+    expect(screen.queryByTestId('sidebar-bottom')).not.toBeInTheDocument()
+    fireEvent.click(expand)
+    sizeGroups()
+    expect(await screen.findByTestId('sidebar-bottom')).toBeVisible()
+    expect(screen.getByRole('button', { name: '收起会话栏' })).toBeEnabled()
   })
 
   it('navigates back to the draft when creating a conversation from settings', async () => {

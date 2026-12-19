@@ -16,9 +16,10 @@ const snapshot: SettingsResponse & { version: number } = {
     apiKeyConfigured: false,
     status: 'untested',
   },
+  workflowModels: { mode: 'follow' },
   conversationDefaults: {
     modelEntryId: null,
-    reasoningLevel: 'standard',
+    reasoningLevel: 'high',
     contextUsageLimit: null,
   },
   providerPresets: [],
@@ -58,7 +59,7 @@ describe('settings API client', () => {
       baseUrl: 'https://api.openai.com/v1',
       apiKey: 'secret-key',
       models: [
-        { modelId: 'gpt-5', reasoningLevels: ['standard'] as ReasoningLevel[] },
+        { modelId: 'gpt-5', reasoningLevels: ['high'] as ReasoningLevel[] },
       ],
     }
 
@@ -112,7 +113,7 @@ describe('settings API client', () => {
     const fetchImpl = fetchReturning(jsonResponse(snapshot))
     const input = {
       modelEntryId: 'model-1',
-      reasoningLevel: 'deep' as const,
+      reasoningLevel: 'max' as const,
       contextUsageLimit: 200000,
     }
 

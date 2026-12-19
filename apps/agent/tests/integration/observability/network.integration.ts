@@ -5,8 +5,8 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Pool, type QueryResult } from 'pg'
 import { cleanCapacity } from '../../../src/observability/capacity'
-import { createStudioService } from '../../../dev/studio/service'
-import { createIsolatedStorage } from '../../../dev/studio/storage'
+import { createTestMastra } from '../../helpers/observability'
+import { createIsolatedStorage } from '../../helpers/isolated-storage'
 
 test('仅观测 TCP 启动超时、运行断连与静默丢包后自动恢复', { timeout: 30000 }, async t => {
   const db = createIsolatedStorage()
@@ -33,7 +33,7 @@ test('仅观测 TCP 启动超时、运行断连与静默丢包后自动恢复', 
   const store = db.createStore(pool)
   const alerts: string[] = []
   t.mock.method(console, 'warn', (_: unknown, state: string) => alerts.push(state))
-  let service: Awaited<ReturnType<typeof createStudioService>> | undefined
+  let service: Awaited<ReturnType<typeof createTestMastra>> | undefined
   t.after(async () => {
     proxy.close()
     for (const socket of sockets) socket.destroy()
@@ -43,7 +43,7 @@ test('仅观测 TCP 启动超时、运行断连与静默丢包后自动恢复', 
     await db.close()
   })
   const started = Date.now()
-  service = await createStudioService(store, 1000)
+  service = await createTestMastra(store, 1000)
   assert.ok(Date.now() - started < 4000)
   const { mastra, observability, isReady } = service
   const agent = mastra.getAgent('pgValidation')

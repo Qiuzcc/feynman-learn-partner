@@ -66,7 +66,7 @@ describe('memory configuration', () => {
       providerName: 'DeepSeek',
       baseUrl: 'https://api.deepseek.com/v1',
       modelId: 'deepseek-chat',
-      contextUsageLimit: 1_024_000,
+      contextUsageLimit: 1_000_000,
     }
 
     const defaults = memory.getMergedThreadConfig()
@@ -78,7 +78,7 @@ describe('memory configuration', () => {
       toMemoryOptions(runtimeConfig) as MemoryConfigInternal,
     )
     expect(runConfig.observationalMemory).toMatchObject({
-      observation: { messageTokens: 819_200 },
+      observation: { messageTokens: 800_000 },
     })
     expect(defaults.observationalMemory).toMatchObject({
       observation: { messageTokens: 128_000 },

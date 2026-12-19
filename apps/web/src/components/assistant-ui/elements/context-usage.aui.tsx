@@ -20,6 +20,7 @@ export type ContextUsageIndicatorProps = {
   onCompact: () => Promise<Exclude<CompactStatus, 'compacting'>>
   contextUsageLimit: number
   isRunning?: boolean
+  triggerDisabled?: boolean
 }
 
 export function ContextUsageIndicator({
@@ -27,6 +28,7 @@ export function ContextUsageIndicator({
   onCompact,
   contextUsageLimit: limit,
   isRunning = false,
+  triggerDisabled = false,
 }: ContextUsageIndicatorProps) {
   const { used, messageId } = useContextUsage()
   const overlaysDisabled = useContext(ThreadOverlaysDisabledContext)
@@ -65,7 +67,9 @@ export function ContextUsageIndicator({
     }
   }, [isRunning, messageId, onCompact, signal, status, used])
 
+  if (triggerDisabled && open) setOpen(false)
   if (overlaysDisabled) return null
+  if (triggerDisabled) return <ContextUsageTrigger percent={percent} disabled />
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger render={<ContextUsageTrigger percent={percent} />} />

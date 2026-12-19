@@ -12,7 +12,7 @@ const encryptionKey = randomBytes(32).toString('base64')
 test('迟到的连接结果不覆盖新设置', async () => {
   const pools = await prepareBackendDatabase()
   const providers = await startProviders()
-  const url = 'http://127.0.0.1:4198'
+  const url = 'http://127.0.0.1:4298'
   const server = await startBackend({ pools, baseURL: url, origins: [url], secret: 'backend-test-secret-at-least-32-characters', encryptionKey, registrationOpen: true, webSearchTester: async () => {} })
   const suffix = randomUUID()
   const clients = [await registerClient(url, `${suffix}-a`), await registerClient(url, `${suffix}-b`)]
@@ -20,11 +20,14 @@ test('迟到的连接结果不覆盖新设置', async () => {
   try {
     const get = async (client: typeof clients[number]) => (await fetch(`${url}/settings`, { headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId } })).json()
     const before = await get(clients[0]!)
+    assert.deepEqual(before.workflowModels, { mode: 'follow' })
     const created = await request(clients[0]!, 'POST', '/settings/models', '0', { providerId: 'local', providerName: 'Local', baseUrl: providers.url, apiKey: 'synthetic-credential-marker', models: [{ modelId: 'model-a' }] })
     assert.equal(created.status, 200, await created.text())
     const after = await get(clients[0]!)
     assert.equal(after.version, before.version + 1)
     assert.equal(after.models.length, 1)
+    assert.equal(after.conversationDefaults.modelEntryId, after.models[0].id)
+    assert.equal(after.conversationDefaults.contextUsageLimit, null)
     assert.equal(after.connections[0].apiKeyConfigured, true)
     assert.equal(JSON.stringify(after).includes('synthetic-credential-marker'), false)
     const stored = await pools.appPool.query('select encrypted_api_key from app.model_connections')
@@ -38,6 +41,22 @@ test('迟到的连接结果不覆盖新设置', async () => {
     assert.equal((await request(clients[0]!, 'PUT', '/settings/conversation-defaults', String(after.version), { modelEntryId: after.models[0].id })).status, 200)
     assert.equal((await request(clients[0]!, 'DELETE', `/settings/models/${after.models[0].id}`, String(after.version + 1))).status, 409)
     assert.equal((await request(clients[1]!, 'PUT', `/settings/models/${after.models[0].id}`, '0', { displayName: 'stolen' })).status, 404)
+    const path = '/settings/workflow-models'
+    const follow = { mode: 'follow' }
+    const stage = { modelEntryId: after.models[0].id }
+    const custom = { mode: 'custom', outline: stage, document: stage }
+    const version = String(after.version + 1)
+    await assertStatus(await request(clients[1]!, 'PUT', path, String(otherVersion), custom), 404)
+    await assertStatus(await request(clients[0]!, 'PUT', path, version, { mode: 'custom', outline: stage }), 400)
+    await assertStatus(await request(clients[0]!, 'PUT', path, version, { ...custom, document: { ...stage, reasoningLevel: 'max' } }), 400)
+    await assertStatus(await request(clients[0]!, 'PUT', path, version, custom), 200)
+    assert.deepEqual((await get(clients[0]!)).workflowModels, custom)
+    await assertStatus(await request(clients[0]!, 'PUT', '/settings/models/' + stage.modelEntryId,
+      String(after.version + 2), { reasoningLevels: ['high'] }), 400)
+    await assertStatus(await request(clients[0]!, 'PUT', path, version, follow), 409)
+    const reset = await request(clients[0]!, 'PUT', path, String(after.version + 2), follow)
+    await assertStatus(reset, 200)
+    assert.deepEqual((await reset.json()).workflowModels, follow)
     const initial = (await get(clients[1]!)).version
     providers.setDelay(200)
     const statuses = await Promise.all([
@@ -57,7 +76,7 @@ test('迟到的连接结果不覆盖新设置', async () => {
 
 test('空密钥沿用只测试本次模型，轮换密钥才测试同连接旧模型', async () => {
   const pools = await prepareBackendDatabase()
-  const url = 'http://127.0.0.1:4198'
+  const url = 'http://127.0.0.1:4298'
   let failOld = false
   let calls = 0
   const server = await startBackend({
@@ -79,16 +98,26 @@ test('空密钥沿用只测试本次模型，轮换密钥才测试同连接旧�
   try {
     const path = '/settings/models'
     const base = { providerId: 'custom', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1' }
-    await assertStatus(await mutate('POST', path, { ...base, apiKey: 'key', models: [{ modelId: 'old-model' }] }), 200)
-    const modelPath = path + '/' + (await get()).models[0].id
+    const first = await mutate('POST', path, { ...base, apiKey: 'key', models: [{ modelId: 'old-model' }] })
+    await assertStatus(first, 200)
+    const created = await first.json()
+    const firstId = created.models[0].id
+    assert.equal(created.conversationDefaults.modelEntryId, firstId)
+    const modelPath = path + '/' + firstId
     const before = calls
-    const invalid = { reasoningLevels: ['deep'] }
+    const invalid = { reasoningLevels: ['max'] }
     const create = await mutate('POST', path, { ...base, models: [{ modelId: 'invalid', ...invalid }] })
     const update = await mutate('PUT', modelPath, invalid)
     assert.deepEqual([create.status, update.status, calls - before], [400, 400, 0])
     failOld = true
     await assertStatus(await mutate('POST', path, { ...base, models: [{ modelId: 'new-model' }] }), 200)
+    const secondId = (await get()).models.find((m: { id: string }) => m.id !== firstId).id
+    await assertStatus(await mutate('PUT', '/settings/workflow-models', {
+      mode: 'custom', outline: { modelEntryId: firstId }, document: { modelEntryId: secondId },
+    }), 200)
+    await assertStatus(await mutate('DELETE', path + '/' + secondId, undefined), 409)
     const saved = await get()
+    assert.equal(saved.conversationDefaults.modelEntryId, firstId)
     for (const method of ['POST', 'PUT']) {
       const extra = method === 'POST' ? { ...base, models: [{ modelId: 'another-model' }] } : {}
       const response = await mutate(method, method === 'POST' ? path : modelPath, { ...extra, apiKey: 'rotated' })

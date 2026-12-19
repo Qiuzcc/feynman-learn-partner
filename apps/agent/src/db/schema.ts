@@ -1,6 +1,7 @@
 import {
-  boolean, bigint, check, foreignKey, index, integer, pgSchema, text, timestamp, unique,
+  boolean, bigint, check, foreignKey, index, integer, jsonb, pgSchema, text, timestamp, unique,
 } from 'drizzle-orm/pg-core'
+import type { ReasoningLevel, WorkflowModels } from '@feynman-learn-partner/contracts'
 import { sql } from 'drizzle-orm'
 
 export const app = pgSchema('app')
@@ -122,8 +123,9 @@ export const modelEntries = app.table('model_entries', {
 
 export const userSettings = app.table('user_settings', {
   userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  workflowModels: jsonb('workflow_models').$type<Extract<WorkflowModels, { mode: 'custom' }>>(),
   defaultModelEntryId: text('default_model_entry_id'),
-  defaultReasoningLevel: text('default_reasoning_level').default('standard').notNull(),
+  defaultReasoningLevel: text('default_reasoning_level').$type<ReasoningLevel>(),
   contextUsageLimit: integer('context_usage_limit').default(200000),
   webSearchEncryptedApiKey: text('web_search_encrypted_api_key'),
   webSearchNonce: text('web_search_nonce'),
@@ -134,8 +136,8 @@ export const userSettings = app.table('user_settings', {
   ...dates(),
 }, t => [
   foreignKey({ columns: [t.defaultModelEntryId, t.userId], foreignColumns: [modelEntries.id, modelEntries.userId], name: 'user_settings_default_owner_fk' }),
-  check('user_settings_reasoning_check', sql`${t.defaultReasoningLevel} in ('off','standard','deep')`),
-  check('user_settings_context_check', sql`${t.contextUsageLimit} in (200000,400000,1024000)`),
+  check('user_settings_reasoning_check', sql`${t.defaultReasoningLevel} in ('none','low','medium','high','xhigh','max')`),
+  check('user_settings_context_check', sql`${t.contextUsageLimit} in (200000,400000,1000000)`),
 ])
 
 export const knowledgeRuns = app.table('knowledge_runs', {
@@ -145,12 +147,19 @@ export const knowledgeRuns = app.table('knowledge_runs', {
   anchorMessageId: text('anchor_message_id'),
   modelEntryId: text('model_entry_id'),
   connectionId: text('connection_id'),
+  outlineReasoningLevel: text('outline_reasoning_level').$type<ReasoningLevel>(),
+  documentModelEntryId: text('document_model_entry_id'),
+  documentConnectionId: text('document_connection_id'),
+  documentReasoningLevel: text('document_reasoning_level').$type<ReasoningLevel>(),
   status: text('status').notNull(),
   savedAt: timestamp('saved_at', { withTimezone: true }),
   suspendedStep: text('suspended_step'),
   ...dates(),
 }, t => [
   unique('knowledge_runs_id_owner_thread_unique').on(t.id, t.userId, t.threadId),
+  foreignKey({ columns: [t.documentModelEntryId, t.userId], foreignColumns: [modelEntries.id, modelEntries.userId], name: 'knowledge_runs_document_model_owner_fk' }),
+  foreignKey({ columns: [t.documentConnectionId, t.userId], foreignColumns: [modelConnections.id, modelConnections.userId], name: 'knowledge_runs_document_connection_owner_fk' }),
+  check('knowledge_runs_document_binding_check', sql`(${t.documentModelEntryId} is null) = (${t.documentConnectionId} is null)`),
   index('knowledge_runs_owner_thread_idx').on(t.userId, t.threadId),
   foreignKey({ columns: [t.modelEntryId, t.userId], foreignColumns: [modelEntries.id, modelEntries.userId], name: 'knowledge_runs_model_owner_fk' }),
   foreignKey({ columns: [t.connectionId, t.userId], foreignColumns: [modelConnections.id, modelConnections.userId], name: 'knowledge_runs_connection_owner_fk' }),

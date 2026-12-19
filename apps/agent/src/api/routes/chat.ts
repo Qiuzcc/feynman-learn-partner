@@ -185,6 +185,7 @@ export function chatFor(deps: ChatDeps) {
     const work = deps.execution.withExecution(owner, thread.id, async execution => {
       let lifecycleError: unknown
       try {
+        await scoped.assertNoActiveKnowledgeRun(owner, thread.id)
         const requestContext = deps.runtime.requestContext({ owner, binding, threadId: thread.id, generation: execution.generation })
         const abortSignal = AbortSignal.any([request.signal, execution.signal])
         if (body.replaceFromMessageId) {

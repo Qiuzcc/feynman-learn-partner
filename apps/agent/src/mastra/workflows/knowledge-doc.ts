@@ -1,3 +1,4 @@
+import { REASONING_LEVELS } from '@feynman-learn-partner/contracts'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import { z } from 'zod'
@@ -9,20 +10,11 @@ import {
 } from '../../services/conversation/conversation-service'
 import type { ConversationRuntimeConfig } from '../../services/settings/settings-types'
 import type { KnowledgeDocGenerator, KnowledgeDocGeneratorContext } from './knowledge-doc-generator'
-import {
-  buildTranscript,
-  firstHeadingTitle,
-  type DocSource,
-} from './knowledge-doc-transcript'
+import { buildTranscript, firstHeadingTitle } from './knowledge-doc-transcript'
 
 export const KNOWLEDGE_DOC_WORKFLOW_ID = 'knowledge-doc'
 
 const EMPTY_CONVERSATION_ERROR = '会话暂无可生成的内容'
-
-const sourceSchema = z.object({
-  title: z.string().optional(),
-  url: z.string(),
-})
 
 const runtimeConfigSchema = z
   .object({
@@ -32,7 +24,7 @@ const runtimeConfigSchema = z
     providerName: z.string(),
     baseUrl: z.string(),
     modelId: z.string(),
-    reasoningLevel: z.enum(['off', 'standard', 'deep']).optional(),
+    reasoningLevel: z.enum(REASONING_LEVELS).optional(),
     contextUsageLimit: z.number().nullable(),
   })
   .transform(config => config as ConversationRuntimeConfig)
@@ -47,7 +39,6 @@ const extractedSchema = z.object({
   threadId: z.string(),
   threadTitle: z.string(),
   transcript: z.string(),
-  sources: z.array(sourceSchema),
   runtimeConfig: runtimeConfigSchema.optional(),
   runtimeRef: runtimeRefSchema.optional(),
   messageCount: z.number().optional(),
@@ -105,10 +96,10 @@ export function createKnowledgeDocWorkflow({
       const ordered = [...messages].sort(
         (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
       )
-      const { transcript, sources, messageCount } = buildTranscript(
+      const { transcript, messageCount } = buildTranscript(
         toAISdkMessages(ordered, { version: 'v7' }),
       )
-      if (!transcript.trim()) {
+      if (!messageCount) {
         throw new Error(EMPTY_CONVERSATION_ERROR)
       }
 
@@ -117,7 +108,6 @@ export function createKnowledgeDocWorkflow({
         threadId: inputData.threadId,
         threadTitle: thread.title ?? '新会话',
         transcript,
-        sources,
         ...(runtimeConfig.success ? { runtimeConfig: runtimeConfig.data } : {}),
         ...(runtimeRef.success ? { runtimeRef: runtimeRef.data } : {}),
         messageCount,
@@ -209,5 +199,3 @@ export function createKnowledgeDocWorkflow({
 }
 
 export type KnowledgeDocWorkflow = ReturnType<typeof createKnowledgeDocWorkflow>
-
-export type { DocSource }

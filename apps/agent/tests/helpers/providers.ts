@@ -28,6 +28,7 @@ export async function startProviders(host = '127.0.0.1', port = 0) {
   const calls: Array<{ path: string | undefined; authorization: string | undefined; body: Record<string, unknown> }> = []
   let fallbackCalls = 0
   let abortedStreams = 0
+  let abortedCompletions = 0
   let active = 0
   let maxActive = 0
   let chatGate: Promise<void> | undefined
@@ -99,12 +100,13 @@ export async function startProviders(host = '127.0.0.1', port = 0) {
       return
     }
 
+    response.once('close', () => { if (!response.writableEnded) abortedCompletions += 1 })
     if (chatGate) await chatGate
-    const content = prompt.includes('Generate exactly 3')
+    const content = prompt.includes('"suggestions"')
       ? JSON.stringify({ suggestions: [1, 2, 3].map(index => `suggestion:${modelId}:${index}`) })
-      : prompt.includes('撰写完整的知识文档正文') ? `# workflow:${modelId}\n\n${lastUserText(body)}`
-        : prompt.includes('生成知识文档的内容大纲') ? `# workflow:${modelId}\n\n## 第一节\n\n大纲内容`
-          : prompt.includes('简短、准确的中文标题') ? `title:${modelId}` : 'pong'
+      : prompt.includes('简短、准确的中文标题') ? `title:${modelId}`
+        : Array.isArray(body.messages) && body.messages.some(message => message.role === 'system')
+          ? `# workflow:${modelId}\n\n## 第一节\n\n${lastUserText(body)}` : 'pong'
     response.writeHead(200, { 'content-type': 'application/json' })
     response.end(JSON.stringify({ choices: [{ message: { content } }] }))
   })
@@ -115,9 +117,11 @@ export async function startProviders(host = '127.0.0.1', port = 0) {
   return {
     url: `http://127.0.0.1:${address.port}/v1`, calls,
     get fallbackCalls() { return fallbackCalls },
+    get abortedCompletions() { return abortedCompletions },
     get abortedStreams() { return abortedStreams },
     get searchCalls() { return calls.filter(call => call.path === '/v1/tools/search').length },
     get streamCalls() { return calls.filter(call => call.path === '/v1/chat/completions' && call.body.stream === true).length },
+    get completionCalls() { return calls.filter(call => call.path === '/v1/chat/completions' && call.body.stream !== true).length },
     get fetchCalls() { return calls.filter(call => call.path === '/v1/tools/fetch').length },
     get active() { return active },
     get maxActive() { return maxActive },

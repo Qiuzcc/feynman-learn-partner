@@ -112,7 +112,7 @@ function makeRun(
       { id: 'review-document', status: 'pending' },
       { id: 'save-document', status: 'pending' },
     ],
-    stats: { messageCount: 1, sourceCount: 0 },
+    stats: { messageCount: 1 },
     ...overrides,
   }
 }
@@ -429,15 +429,13 @@ describe('ChatRoute', () => {
     ).toBeInTheDocument()
   })
 
-  it('hides the toggle for an empty conversation even with doc content', async () => {
+  it('keeps the panel accessible when an active run has no visible anchor', async () => {
     knowledgeDocApiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun('thread-a'),
     ])
     await renderRoute(createValue())
 
-    expect(
-      screen.queryByRole('button', { name: '展开知识文档面板' }),
-    ).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '展开知识文档面板' })).toBeEnabled()
   })
 
   it('shows the toggle when the runtime already has messages', async () => {

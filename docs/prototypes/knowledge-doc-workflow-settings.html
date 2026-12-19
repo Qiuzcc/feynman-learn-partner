@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>工作流 · 设置 · 交互原型</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #fff; --card: #fff; --ink: #20222b; --muted: #686d7a;
+      --line: #e4e6eb; --soft: #eef0f8; --primary: #1d4ed8; --hover: #1e40af;
+      --selected: #f5f7ff; --tint: #e9edff; --on-primary: #fff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #191b20; --card: #202229; --ink: #f1f2f6; --muted: #a0a5b2;
+        --line: #343843; --soft: #282b33; --primary: #a5b4fc; --hover: #c7d2fe;
+        --selected: #272a3e; --tint: #292d49; --on-primary: #171a2c;
+      }
+    }
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body {
+      margin: 0; color: var(--ink); background: var(--bg);
+      font: 16px/1.5 'Geist Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+    }
+    h1, h2, h3, p { margin: 0 }
+    button, select, input { font: inherit; color: inherit; cursor: pointer }
+    button { border: 0; background: transparent; font-weight: 500 }
+    :focus-visible, .mode:has(:focus-visible) { outline: 3px solid var(--primary); outline-offset: 3px }
+    svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0 }
+    header {
+      height: 60px; display: grid; place-items: center; position: relative;
+      border-bottom: 1px solid var(--line); font-size: 18px; font-weight: 600;
+    }
+    #reset {
+      position: absolute; right: 20px; display: flex; align-items: center; gap: 6px;
+      color: var(--muted); border-radius: 8px; padding: 7px 10px; font-size: 14px;
+    }
+    #reset svg { width: 15px; height: 15px }
+    #reset:hover, #undo:hover { background: var(--soft); color: var(--ink) }
+    .tabs {
+      display: flex; gap: 24px; padding: 0 42px; overflow-x: auto; scrollbar-width: none;
+      color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap;
+    }
+    .tabs span { padding: 12px 4px; border-bottom: 2px solid transparent }
+    .tabs [aria-current] { border-color: var(--primary); font-weight: 500; color: var(--ink) }
+    main { padding: 34px 42px; max-width: 964px; margin: auto }
+    h1 { font-size: 18px; line-height: 28px; font-weight: 600 }
+    p, .note { font-size: 14px; line-height: 20px; color: var(--muted) }
+    main > p { margin: 4px 0 24px }
+    form { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px 18px }
+    h2, h3 { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px }
+    .file { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--primary); background: var(--tint) }
+    .modes { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin: 20px 0 0 }
+    .mode {
+      display: flex; gap: 11px; padding: 15px 16px; border-radius: 10px; cursor: pointer;
+      border: 1px solid var(--line); transition: background .15s, border-color .15s;
+    }
+    .mode:hover { border-color: var(--muted) }
+    .mode:has(:checked) { border-color: var(--primary); background: var(--selected) }
+    .mode input {
+      margin: 3px 0 0; flex: none; width: 18px; height: 18px; appearance: none; border-radius: 50%;
+      border: 1.5px solid color-mix(in srgb, var(--muted) 60%, var(--card)); outline: none;
+    }
+    .mode input:checked { border: 5px solid var(--primary); background: var(--card) }
+    .mode:has(:checked) strong { color: var(--primary) }
+    strong { font-weight: 500 }
+    .mode .note { display: block; margin-top: 4px }
+    #stages { margin-top: 24px; display: grid; gap: 16px }
+    .stage, .columns { display: grid; grid-template-columns: 150px minmax(0, 1.6fr) minmax(130px, 1fr); align-items: center; gap: 18px }
+    .columns { margin-bottom: -8px }
+    h3 { font-weight: 500; gap: 8px }
+    h3 svg { color: var(--muted) }
+    .field { position: relative; display: block; min-width: 0 }
+    .field .note { display: none }
+    select {
+      display: block; width: 100%; height: 38px; appearance: none; border: 1px solid var(--line);
+      border-radius: 8px; background: var(--bg); padding: 0 36px 0 12px; text-overflow: ellipsis;
+    }
+    select:hover:enabled { border-color: var(--primary) }
+    select:invalid, select:disabled { color: var(--muted) }
+    select:disabled { cursor: default; background: color-mix(in srgb, var(--soft) 45%, var(--card)) }
+    option { color: var(--ink) }
+    .field svg { width: 16px; height: 16px; position: absolute; bottom: 11px; right: 12px; pointer-events: none; color: var(--muted) }
+    footer { margin-top: 24px; padding-top: 18px; display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line) }
+    #feedback { flex: 1; min-width: 0 }
+    #feedback.success { color: var(--primary) }
+    footer button { padding: 0 14px; min-height: 36px; border-radius: 10px; white-space: nowrap }
+    #undo { border: 1px solid var(--line) }
+    #save { color: var(--on-primary); background: var(--primary) }
+    #save:enabled:hover { background: var(--hover) }
+    #save:disabled { opacity: .5; cursor: not-allowed }
+    @media (max-width: 767px) {
+      .tabs { padding: 0 16px; gap: 18px }
+      main { padding: 26px 18px }
+      form { padding: 18px 16px 16px }
+      #reset { right: 6px }
+      .modes { grid-template-columns: 1fr; gap: 10px; margin-top: 16px }
+      .mode { padding: 12px }
+      .columns { display: none }
+      .stage { grid-template-columns: minmax(0, 1.55fr) minmax(105px,1fr); gap: 10px }
+      .stage h3 { grid-column: 1/-1 }
+      .field .note { display: block; margin-bottom: 5px }
+      .stage:has(.level[hidden]) .model, .unsupported { grid-column: 1/-1 }
+      #stages { gap: 20px }
+      footer { flex-wrap: wrap; justify-content: flex-end; margin-top: 20px; padding-top: 14px }
+      #feedback:not(:empty) { flex: 1 0 100% }
+    }
+    @media (max-width: 460px) {
+      .stage { grid-template-columns: minmax(0,1fr) }
+      select { height: 42px }
+      .field svg { bottom: 13px }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6 M8 13h8 M8 17h8 M8 9h2"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M8 5h12M12 12h8M12 19h8M4 5v14h4M4 12h4"/></symbol>
+  </svg>
+  <header>设置
+    <button id="reset" title="清除本页的模拟设置，回到初始状态">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.4 10A9 9 0 1 1 4 17"/></svg>重置演示
+    </button>
+  </header>
+  <div class="tabs" aria-label="设置分类示意">
+    <span>账户设置</span><span>模型管理</span><span>Web Search</span><span>会话配置</span>
+    <span aria-current="page">工作流</span><span>外观</span>
+  </div>
+  <main>
+    <h1>工作流</h1>
+    <p>设置仅对新任务生效，不影响进行中的任务。</p>
+    <form>
+      <h2><span class="file"><svg aria-hidden="true"><use href="#doc"/></svg></span>知识文档生成</h2>
+      <div class="modes" role="radiogroup" aria-label="模型配置方式">
+        <label class="mode">
+          <input type="radio" name="mode" value="follow" checked>
+          <span><strong>跟随会话</strong><span class="note">沿用当前会话的模型和思考强度。</span></span>
+        </label>
+        <label class="mode">
+          <input type="radio" name="mode" value="custom" aria-controls="stages">
+          <span><strong>单独设置</strong><span class="note">分别为大纲和正文选择模型和思考强度。</span></span>
+        </label>
+      </div>
+      <div id="stages" hidden>
+        <div class="columns note" aria-hidden="true"><span>生成阶段</span><span>模型</span><span>思考强度</span></div>
+      </div>
+      <footer>
+        <p role="status" id="feedback"></p>
+        <button id="undo" type="button" hidden>取消更改</button>
+        <button id="save" type="submit" disabled>保存设置</button>
+      </footer>
+    </form>
+  </main>
+  <template id="stage">
+    <div class="stage" role="group">
+      <h3><svg aria-hidden="true"><use/></svg><span></span></h3>
+      <label class="field model">
+        <span class="note">模型</span>
+        <select required><option value="">请选择模型</option></select>
+        <svg aria-hidden="true"><use href="#down"/></svg>
+      </label>
+      <label class="field level">
+        <span class="note">思考强度</span>
+        <select required></select>
+        <svg aria-hidden="true"><use href="#down"/></svg>
+      </label>
+      <p class="unsupported" hidden>此模型不支持调节思考强度</p>
+    </div>
+  </template>
+  <script>
+    // Only demo data. No application settings or network requests.
+    const models = [
+      ['DeepSeek V4 Pro', ['关闭', '标准', '深度']],
+      ['DeepSeek Flash', ['关闭', '标准', '深度']],
+      ['GLM-5.4', ['标准', '深度']],
+      ['MiniMax M4', ['标准', '深度']],
+      ['Kimi K3.1 Pro', ['标准', '深度']],
+      ['自定义模型', []]
+    ]
+    const form = document.querySelector('form')
+    const stages = document.querySelector('#stages')
+    const feedback = document.querySelector('#feedback')
+    const save = document.querySelector('#save')
+    const undo = document.querySelector('#undo')
+    const mode = form.elements.namedItem('mode')
+    const storageKey = 'prototype.knowledgeDocWorkflow.v1'
+    const fields = ['生成大纲', '生成正文'].map((title, i) => {
+      const row = document.querySelector('#stage').content.firstElementChild.cloneNode(true)
+      row.setAttribute('aria-label', title)
+      row.querySelector('h3 use').setAttribute('href', i ? '#doc' : '#list')
+      row.querySelector('h3 span').textContent = title
+      const [model, level] = row.querySelectorAll('select')
+      model.setAttribute('aria-label', title + '模型')
+      level.setAttribute('aria-label', title + '思考强度')
+      for (const [name] of models) model.add(new Option(name, name))
+      function updateLevels(value) {
+        const levels = models.find(([name]) => name === model.value)?.[1] ?? []
+        const unsupported = !!model.value && !levels.length
+        row.querySelector('.level').hidden = !stages.hidden && unsupported
+        row.querySelector('.unsupported').hidden = !unsupported
+        level.replaceChildren()
+        if (!levels.length) level.add(new Option('请先选择模型', ''))
+        for (const item of levels) level.add(new Option(item, item))
+        if (levels.length) level.value = levels.includes(value) ? value : '标准'
+        level.disabled = !levels.length
+      }
+      model.onchange = () => updateLevels()
+      stages.append(row)
+      return { model, level, updateLevels }
+    })
+    let saved = null
+    try {
+      const data = JSON.parse(sessionStorage.getItem(storageKey))
+      if (Array.isArray(data) && data.length === 2 && data.every(item =>
+        models.some(([name, levels]) => name === item?.model &&
+          (levels.length ? levels.includes(item.level) : item.level === ''))
+      )) saved = data
+    } catch {}
+    function draft() {
+      return mode.value === 'follow' ? null : fields.map(({model, level}) => ({
+        model: model.value, level: level.value
+      }))
+    }
+    function render(message = '') {
+      const next = draft()
+      stages.hidden = !next
+      for (const field of fields) {
+        field.model.disabled = !next
+        field.updateLevels(field.level.value)
+        if (!next) field.level.disabled = true
+      }
+      const dirty = JSON.stringify(next) !== JSON.stringify(saved)
+      const missing = next?.filter(item => !item.model).length ?? 0
+      undo.hidden = !dirty
+      save.disabled = !dirty || !!missing
+      feedback.classList.toggle('success', !!message)
+      feedback.textContent = message || (
+        missing ? '请为大纲和正文都选择模型。' :
+        !next && saved ? '保存后将清除大纲和正文的单独设置。' :
+        dirty ? '有未保存的更改' : ''
+      )
+    }
+    function restore(message = '') {
+      mode.value = saved ? 'custom' : 'follow'
+      fields.forEach(({ model, updateLevels }, i) => {
+        model.value = saved?.[i].model ?? ''
+        updateLevels(saved?.[i].level)
+      })
+      render(message)
+    }
+    form.onchange = () => render()
+    form.onsubmit = event => {
+      event.preventDefault()
+      if (save.disabled) return
+      saved = draft()
+      try { sessionStorage.setItem(storageKey, JSON.stringify(saved)) } catch {}
+      restore('工作流设置已保存')
+    }
+    undo.onclick = () => restore()
+    document.querySelector('#reset').onclick = () => {
+      saved = null
+      try { sessionStorage.removeItem(storageKey) } catch {}
+      restore()
+    }
+    function revealTab() {
+      const tab = document.querySelector('[aria-current]')
+      const bar = tab.parentElement
+      bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2
+    }
+    new ResizeObserver(revealTab).observe(document.querySelector('.tabs'))
+    revealTab()
+    restore()
+  </script>
+</body>
+</html>

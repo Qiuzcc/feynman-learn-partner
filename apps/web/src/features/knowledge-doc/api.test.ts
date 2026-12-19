@@ -32,7 +32,7 @@ const run: KnowledgeDocRun = {
   anchorMessageId: 'm1',
   hasAnchor: true,
   steps: [{ id: 'review-outline', status: 'waiting_user' }],
-  stats: { messageCount: 1, sourceCount: 0 },
+  stats: { messageCount: 1 },
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -51,6 +51,20 @@ function requestInit(fetchImpl: ReturnType<typeof fetchReturning>) {
 }
 
 describe('knowledge doc API client', () => {
+  it.each([200, 202])('posts draft consent and reads cancellation (%i)', async status => {
+    const next = { ...run, status: status === 200 ? 'cancelled' : 'cancelling' }
+    const fetchImpl = fetchReturning(jsonResponse({ run: next }, status))
+    expect(await runApi(testScope).cancelKnowledgeDocRun(RUN_ID, true, fetchImpl)).toEqual(next)
+    expect(fetchImpl.mock.calls[0][0]).toBe(`${BASE}/knowledge-docs/runs/${ENCODED_RUN_ID}/cancel`)
+    expect(requestInit(fetchImpl)).toMatchObject({ method: 'POST', body: JSON.stringify({ discardDraft: true }) })
+  })
+
+  it('reports the need for draft consent', async () => {
+    const fetchImpl = fetchReturning(jsonResponse({ code: 'DRAFT_CONFIRMATION_REQUIRED' }, 409))
+    await expect(runApi(testScope).cancelKnowledgeDocRun(RUN_ID, false, fetchImpl))
+      .rejects.toMatchObject({ code: 'DRAFT_CONFIRMATION_REQUIRED' })
+  })
+
   it('starts a run', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ runId: RUN_ID }, 201))
 

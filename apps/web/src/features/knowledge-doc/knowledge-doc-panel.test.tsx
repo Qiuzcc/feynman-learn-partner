@@ -1,15 +1,17 @@
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import { KnowledgeDocProvider } from './knowledge-doc-context'
+import { KnowledgeDocExchangeSlot } from './knowledge-doc-exchange'
 import { KnowledgeDocPanel } from './knowledge-doc-panel'
 
 const apiMocks = vi.hoisted(() => ({
   listKnowledgeDocRuns: vi.fn(),
+  cancelKnowledgeDocRun: vi.fn(),
   getKnowledgeDocRun: vi.fn(),
   startKnowledgeDocRun: vi.fn(),
   resumeKnowledgeDocRun: vi.fn(),
@@ -60,7 +62,7 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
     anchorMessageId: 'm1',
     hasAnchor: true,
     steps: [],
-    stats: { messageCount: 1, sourceCount: 0 },
+    stats: { messageCount: 1 },
     ...overrides,
   }
 }
@@ -109,9 +111,27 @@ describe('KnowledgeDocPanel', () => {
     await flush()
 
     expect(screen.getByTestId('md-editor')).toHaveValue('# 生成大纲')
-    expect(
-      screen.queryByRole('button', { name: '确认大纲并生成文档' }),
-    ).not.toBeInTheDocument()
+    const panel = screen.getByRole('complementary')
+    expect(panel.querySelector('footer')).toBeNull()
+    expect(screen.getByTestId('md-editor').nextElementSibling).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('hides the editor scrollbar 500 ms after the last scroll', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    await renderPanel()
+    await flush()
+
+    const viewport = screen.getByTestId('md-editor').closest('[data-scrolling]')
+    expect(viewport).toHaveAttribute('data-scrolling', 'false')
+    fireEvent.scroll(viewport!)
+    expect(viewport).toHaveAttribute('data-scrolling', 'true')
+    act(() => vi.advanceTimersByTime(300))
+    fireEvent.scroll(viewport!)
+    act(() => vi.advanceTimersByTime(499))
+    expect(viewport).toHaveAttribute('data-scrolling', 'true')
+    act(() => vi.advanceTimersByTime(1))
+    expect(viewport).toHaveAttribute('data-scrolling', 'false')
   })
 
   it('prefers the persisted draft over the generated outline', async () => {
@@ -154,6 +174,7 @@ describe('KnowledgeDocPanel', () => {
     await flush()
 
     expect(screen.getByTestId('md-editor')).toHaveValue('# 生成正文')
+    expect(screen.queryByRole('button')).toBeNull()
     fireEvent.change(screen.getByTestId('md-editor'), {
       target: { value: '# 最终正文' },
     })
@@ -226,7 +247,7 @@ describe('KnowledgeDocPanel', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('does not offer retry actions after stalled generation', async () => {
+  it('keeps workflow actions out of the panel during running and stalled generation', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([
       makeRun({ status: 'running', outline: null }),
     ])
@@ -236,9 +257,33 @@ describe('KnowledgeDocPanel', () => {
     await renderPanel()
     await flush()
 
+    expect(screen.queryByRole('button', { name: '放弃生成' })).toBeNull()
     await act(() => vi.advanceTimersByTimeAsync(121_500))
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '放弃生成' })).toBeNull()
+  })
+
+  it('offers discard only on the card and keeps panel edits on Escape', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun({ draft: '已保存编辑' })])
+    await renderWithProbeRouter(
+      <TestWorkspace>
+        <KnowledgeDocProvider threadId={THREAD_A} onOpenPanel={vi.fn()}>
+          <KnowledgeDocExchangeSlot messageId="m1" />
+          <KnowledgeDocPanel />
+        </KnowledgeDocProvider>
+      </TestWorkspace>,
+    )
+    await flush()
+    const panel = within(screen.getByRole('complementary'))
+    expect(panel.queryByRole('button', { name: '放弃生成' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '放弃生成' }))
+    await flush()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await flush()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(apiMocks.cancelKnowledgeDocRun).not.toHaveBeenCalled()
+    expect(screen.getByTestId('md-editor')).toHaveValue('已保存编辑')
   })
 
   it('restores the shared edited content when remounted', async () => {

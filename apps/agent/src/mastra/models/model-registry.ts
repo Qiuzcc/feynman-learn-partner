@@ -46,18 +46,10 @@ export async function resolveRuntimeModel({
 }
 
 export function toReasoningProviderOptions(
-  config: ConversationRuntimeConfig,
-): Record<string, unknown> | undefined {
-  if (config.providerId === 'custom') {
-    return undefined
-  }
-  if (config.reasoningLevel === 'standard') {
-    return { openaiCompatible: { reasoningEffort: 'medium' } }
-  }
-  if (config.reasoningLevel === 'deep') {
-    return { openaiCompatible: { reasoningEffort: 'high' } }
-  }
-  return undefined
+  config: Pick<ConversationRuntimeConfig, 'providerId' | 'reasoningLevel'>,
+) {
+  if (config.providerId === 'custom' || !config.reasoningLevel) return undefined
+  return { openaiCompatible: { reasoningEffort: config.reasoningLevel } }
 }
 
 export function toMemoryOptions(config: ConversationRuntimeConfig): {

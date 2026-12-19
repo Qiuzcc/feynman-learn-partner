@@ -19,7 +19,7 @@ const RUNTIME_CONFIG: ConversationRuntimeConfig = {
   providerName: 'DeepSeek',
   baseUrl: 'https://api.deepseek.com/v1',
   modelId: 'deepseek-chat',
-  reasoningLevel: 'standard',
+  reasoningLevel: 'high',
   contextUsageLimit: 400_000,
 }
 
@@ -100,16 +100,11 @@ describe('runtime model registry', () => {
 })
 
 describe('reasoning provider options', () => {
-  it.each([
-    ['off', undefined],
-    ['standard', { openaiCompatible: { reasoningEffort: 'medium' } }],
-    ['deep', { openaiCompatible: { reasoningEffort: 'high' } }],
-  ] as const)(
-    'maps provider reasoning %s to %j',
-    (reasoningLevel, expected) => {
-      expect(
-        toReasoningProviderOptions({ ...RUNTIME_CONFIG, reasoningLevel }),
-      ).toEqual(expected)
+  it.each(['none', 'low', 'medium', 'high', 'xhigh', 'max'] as const)(
+    'passes %s to the provider unchanged',
+    reasoningLevel => {
+      expect(toReasoningProviderOptions({ ...RUNTIME_CONFIG, reasoningLevel }))
+        .toEqual({ openaiCompatible: { reasoningEffort: reasoningLevel } })
     },
   )
 
@@ -123,7 +118,7 @@ describe('reasoning provider options', () => {
     ).toBeUndefined()
   })
 
-  it.each(['standard', 'deep'] as const)(
+  it.each(['high', 'max'] as const)(
     'omits reasoning options for custom models even with a historical %s level',
     reasoningLevel => {
       expect(

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import type { QueryResult } from 'pg'
-import { createIsolatedStorage } from '../../../dev/studio/storage'
-import { createStudioService } from '../../../dev/studio/service'
+import { createIsolatedStorage } from '../../helpers/isolated-storage'
+import { createTestMastra } from '../../helpers/observability'
 import { capacityConfig, cleanCapacity, startCapacityCleanup } from '../../../src/observability/capacity'
 
 const tables = ['mastra_span_events', 'mastra_metric_events', 'mastra_log_events']
@@ -13,7 +13,7 @@ async function fixture(t: TestContext) {
   const store = db.createStore()
   t.after(() => store.close())
   t.after(db.close)
-  const { mastra, observability } = await createStudioService(store)
+  const { mastra, observability } = await createTestMastra(store)
   assert.ok(observability)
   t.after(() => observability.shutdown())
   for (const year of [2000, 2001]) {

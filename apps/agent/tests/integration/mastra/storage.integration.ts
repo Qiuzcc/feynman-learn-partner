@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Pool } from 'pg'
-import { createIsolatedStorage } from '../../../dev/studio/storage'
+import { createIsolatedStorage } from '../../helpers/isolated-storage'
 
 async function tables(pool: Pool, schema: string) {
   const { rows } = await pool.query<{ relname: string }>(

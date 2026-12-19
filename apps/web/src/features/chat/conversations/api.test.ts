@@ -52,12 +52,12 @@ describe('conversation API client', () => {
   it('updates a conversation model config', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ conversation }))
     await updateConversationModelConfig(testScope, THREAD_ID, {
-      modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000,
+      modelEntryId: 'model-b', reasoningLevel: 'max', contextUsageLimit: 400_000,
     }, fetchImpl)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${location.origin}/conversations/${ENCODED_THREAD_ID}/model-config`)
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
     expect(requestBody(fetchImpl)).toEqual({
-      modelEntryId: 'model-b', reasoningLevel: 'deep', contextUsageLimit: 400_000,
+      modelEntryId: 'model-b', reasoningLevel: 'max', contextUsageLimit: 400_000,
     })
   })
 

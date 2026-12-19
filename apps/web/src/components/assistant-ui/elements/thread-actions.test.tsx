@@ -4,10 +4,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ThreadHarness } from './test/thread-harness'
 import type { ThreadActions } from './thread.aui'
 
-function Conversation({ actions }: { actions?: ThreadActions }) {
+function Conversation({ actions, canSend = true }: { actions?: ThreadActions; canSend?: boolean }) {
   return (
     <ThreadHarness
       actions={actions}
+      canSend={canSend}
       initialMessages={[
         { id: 'one', role: 'user', parts: [{ type: 'text', text: 'First' }] },
         {
@@ -60,4 +61,19 @@ it('edits only the supplied message and reports cancellation without submitting'
   await user.click(screen.getByRole('button', { name: '取消' }))
   expect(onEditCancel).toHaveBeenCalledOnce()
   expect(onEditSubmit).not.toHaveBeenCalled()
+})
+
+it('blocks an already open edit when sending becomes unavailable', async () => {
+  const user = userEvent.setup()
+  const actions = { editableMessageId: 'one', onEditSubmit: vi.fn() }
+  const view = render(<Conversation actions={actions} />)
+  await user.click(await screen.findByRole('button', { name: '编辑' }))
+  const input = screen.getByDisplayValue('First')
+  await user.type(input, ' edit')
+  view.rerender(<Conversation actions={actions} canSend={false} />)
+  expect(screen.getByRole('button', { name: '更新' })).toBeDisabled()
+  await user.keyboard('{Enter}')
+  expect(actions.onEditSubmit).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: '取消' }))
+  expect(await screen.findByText('First')).toBeInTheDocument()
 })

@@ -8,6 +8,7 @@ const targets = new Set([
   '/settings/models',
   '/settings/web-search',
   '/settings/conversation',
+  '/settings/workflow',
 ])
 const publicPaths = new Set([
   '/',

@@ -21,6 +21,7 @@ import { Route as SettingsAppearanceRouteImport } from './routes/settings/appear
 import { Route as SettingsConversationRouteImport } from './routes/settings/conversation'
 import { Route as SettingsModelsRouteImport } from './routes/settings/models'
 import { Route as SettingsWebSearchRouteImport } from './routes/settings/web-search'
+import { Route as SettingsWorkflowRouteImport } from './routes/settings/workflow'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -82,6 +83,11 @@ const SettingsWebSearchRoute = SettingsWebSearchRouteImport.update({
   path: '/web-search',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
+const SettingsWorkflowRoute = SettingsWorkflowRouteImport.update({
+  id: '/workflow',
+  path: '/workflow',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
+  '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge/': typeof KnowledgeIndexRoute
   '/settings/': typeof SettingsIndexRoute
 }
@@ -107,6 +114,7 @@ export interface FileRoutesByTo {
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
+  '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge': typeof KnowledgeIndexRoute
   '/settings': typeof SettingsIndexRoute
 }
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
+  '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge/': typeof KnowledgeIndexRoute
   '/settings/': typeof SettingsIndexRoute
 }
@@ -138,6 +147,7 @@ export interface FileRouteTypes {
     | '/settings/conversation'
     | '/settings/models'
     | '/settings/web-search'
+    | '/settings/workflow'
     | '/knowledge/'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
@@ -151,6 +161,7 @@ export interface FileRouteTypes {
     | '/settings/conversation'
     | '/settings/models'
     | '/settings/web-search'
+    | '/settings/workflow'
     | '/knowledge'
     | '/settings'
   id:
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '/settings/conversation'
     | '/settings/models'
     | '/settings/web-search'
+    | '/settings/workflow'
     | '/knowledge/'
     | '/settings/'
   fileRoutesById: FileRoutesById
@@ -264,6 +276,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsWebSearchRouteImport
       parentRoute: typeof SettingsRouteRoute
     }
+    '/settings/workflow': {
+      id: '/settings/workflow'
+      path: '/workflow'
+      fullPath: '/settings/workflow'
+      preLoaderRoute: typeof SettingsWorkflowRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
   }
 }
 
@@ -273,6 +292,7 @@ interface SettingsRouteRouteChildren {
   SettingsConversationRoute: typeof SettingsConversationRoute
   SettingsModelsRoute: typeof SettingsModelsRoute
   SettingsWebSearchRoute: typeof SettingsWebSearchRoute
+  SettingsWorkflowRoute: typeof SettingsWorkflowRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
@@ -282,6 +302,7 @@ const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
   SettingsConversationRoute: SettingsConversationRoute,
   SettingsModelsRoute: SettingsModelsRoute,
   SettingsWebSearchRoute: SettingsWebSearchRoute,
+  SettingsWorkflowRoute: SettingsWorkflowRoute,
   SettingsIndexRoute: SettingsIndexRoute,
 }
 

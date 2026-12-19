@@ -89,7 +89,7 @@ async function configure(page, base, userId, providersUrl) {
   assert.equal(current.status, 200)
   const result = await api(page, base, '/settings/models', {
     method: 'POST', expectedUser: userId, version: current.body.version,
-    body: { providerId: 'local', providerName: 'Local Smoke', baseUrl: providersUrl, apiKey: 'smoke-secret-not-exported', models: [{ modelId: 'smoke-model', contextWindow: 200000, reasoningLevels: ['standard'] }] },
+    body: { providerId: 'local', providerName: 'Local Smoke', baseUrl: providersUrl, apiKey: 'smoke-secret-not-exported', models: [{ modelId: 'smoke-model', contextWindow: 200000, reasoningLevels: ['high'] }] },
   })
   assert.equal(result.status, 200)
   const model = result.body.models.find(item => item.modelId === 'smoke-model')

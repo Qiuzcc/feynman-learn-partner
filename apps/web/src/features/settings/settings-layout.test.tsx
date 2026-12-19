@@ -92,6 +92,7 @@ describe('settings routes and layout', () => {
     ['/settings/models', '模型管理'],
     ['/settings/web-search', 'Web Search'],
     ['/settings/conversation', '会话配置'],
+    ['/settings/workflow', '工作流'],
     ['/settings/appearance', '外观'],
   ])('renders %s directly', async (path, title) => {
     const view = await renderWithRouter({ initialEntries: [path] })

@@ -1,8 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
+import { CONTEXT_LIMIT_TIERS, type ReasoningLevel } from '@feynman-learn-partner/contracts'
 import { PROVIDER_PRESETS } from './provider-presets'
 import {
-  CONTEXT_LIMIT_TIERS,
   DEFAULT_CONTEXT_LIMIT,
   type ConversationRuntimeConfig,
   getAvailableContextLimits,
@@ -34,11 +33,11 @@ describe('ConversationRuntimeConfig', () => {
       providerName: 'DeepSeek',
       baseUrl: 'https://api.deepseek.com/v1',
       modelId: 'deepseek-chat',
-      reasoningLevel: 'standard',
+      reasoningLevel: 'high',
       contextUsageLimit: 200_000,
     }
 
-    expect(config.reasoningLevel).toBe('standard')
+    expect(config.reasoningLevel).toBe('high')
     const invalidConfig: ConversationRuntimeConfig = {
       ...config,
       // @ts-expect-error Provider models must specify a valid reasoning level.
@@ -51,7 +50,9 @@ describe('ConversationRuntimeConfig', () => {
 describe('getAvailableContextLimits', () => {
   it('only offers tiers within the model context window', () => {
     expect(getAvailableContextLimits(500_000)).toEqual([200_000, 400_000])
-    expect(getAvailableContextLimits(1_024_000)).toEqual(CONTEXT_LIMIT_TIERS)
+    expect(getAvailableContextLimits(999_999)).toEqual([200_000, 400_000])
+    expect(getAvailableContextLimits(1_000_000)).toEqual(CONTEXT_LIMIT_TIERS)
+    expect(getAvailableContextLimits(1_048_576)).toContain(1_000_000)
   })
 
   it('offers no tiers for windows smaller than 200K', () => {
@@ -89,9 +90,10 @@ describe('PROVIDER_PRESETS', () => {
       expect(preset.models.length).toBeGreaterThan(0)
       for (const model of preset.models) {
         expect(model.contextWindow).toBeGreaterThan(0)
-        for (const level of model.reasoningLevels ?? []) {
-          expect(['off', 'standard', 'deep']).toContain(level)
-        }
+        expect(model.reasoningLevels).toContain(model.defaultReasoningLevel)
+        expect(model.reasoningLevels).toEqual(
+          expect.arrayContaining(['low', 'high', 'max']),
+        )
       }
     }
   })

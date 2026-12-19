@@ -1,7 +1,7 @@
 import { RUN_LIMIT_MESSAGE } from '@/features/chat/conversations/chat-runtime-registry'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { UIMessage } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { KnowledgeDocProvider } from '@/features/knowledge-doc/knowledge-doc-context'
 import { useChatRuntime } from '@assistant-ui/ai-sdk'
 import { AssistantRuntimeProvider } from '@assistant-ui/react'
-import { Assistant } from './assistant'
+import { Assistant, type AssistantProps } from './assistant'
 import { renderableMessages } from '../messages/renderable-messages'
 
 vi.mock('@tanstack/react-virtual', () => ({
@@ -34,6 +34,7 @@ const kdMocks = vi.hoisted(() => ({
   listKnowledgeDocRuns: vi.fn(),
   getKnowledgeDocRun: vi.fn(),
   startKnowledgeDocRun: vi.fn(),
+  cancelKnowledgeDocRun: vi.fn(),
   resumeKnowledgeDocRun: vi.fn(),
   saveKnowledgeDocDraft: vi.fn(),
 }))
@@ -41,7 +42,9 @@ const kdMocks = vi.hoisted(() => ({
 vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => kdMocks }))
 
 vi.mock('@/features/chat/conversations/api', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/chat/conversations/api')>()),
+  ...(await importOriginal<
+    typeof import('@/features/chat/conversations/api')
+  >()),
   ...apiMocks,
 }))
 
@@ -55,7 +58,11 @@ beforeEach(() => {
   for (const mock of Object.values(kdMocks)) mock.mockReset()
   kdMocks.listKnowledgeDocRuns.mockResolvedValue([])
   kdMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
-  kdMocks.getKnowledgeDocRun.mockResolvedValue({
+  kdMocks.getKnowledgeDocRun.mockResolvedValue(makeRun(null))
+})
+
+function makeRun(anchorMessageId: string | null) {
+  return {
     runId: 'run-1',
     threadId: 'thread-a',
     status: 'running',
@@ -66,21 +73,21 @@ beforeEach(() => {
     draft: null,
     result: null,
     error: null,
-    anchorMessageId: null,
+    anchorMessageId,
     hasAnchor: true,
     steps: [],
-    stats: { messageCount: null, sourceCount: 0 },
-  })
-})
+    stats: { messageCount: null },
+  }
+}
 
 function AssistantHarness({
   initialMessages,
   threadId,
-  canStartRun = true,
+  sendDisabledReason,
 }: {
   initialMessages: UIMessage[]
   threadId: string
-  canStartRun?: boolean
+  sendDisabledReason?: AssistantProps['sendDisabledReason']
 }) {
   const runtime = useChatRuntime({
     id: threadId,
@@ -96,7 +103,7 @@ function AssistantHarness({
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}
         initialPage={{ hasMore: false, nextCursor: null }}
-        sendDisabledReason={canStartRun ? undefined : RUN_LIMIT_MESSAGE}
+        sendDisabledReason={sendDisabledReason}
       />
     </AssistantRuntimeProvider>
   )
@@ -105,7 +112,7 @@ function AssistantHarness({
 function renderAssistant(
   initialMessages: UIMessage[] = [],
   threadId: string | null = 'thread-a',
-  canStartRun = true,
+  sendDisabledReason?: AssistantProps['sendDisabledReason'],
 ) {
   return render(
     <WorkspaceScopeProvider scope={testScope}>
@@ -113,7 +120,7 @@ function renderAssistant(
         <AssistantHarness
           initialMessages={initialMessages}
           threadId={threadId ?? 'new'}
-          canStartRun={canStartRun}
+          sendDisabledReason={sendDisabledReason}
         />
       </KnowledgeDocProvider>
     </WorkspaceScopeProvider>,
@@ -121,14 +128,134 @@ function renderAssistant(
 }
 
 describe('Assistant slash command', () => {
-  it('disables the composer and shows the reason at the run limit', () => {
-    renderAssistant([], 'thread-a', false)
+  const turn: UIMessage[] = [
+    { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Question' }] },
+    { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'Reply' }] },
+  ]
 
-    expect(screen.getByLabelText('消息输入框')).toBeDisabled()
+  async function expectExchangeAfterReply() {
+    const card = await screen.findByTestId('kd-pill')
+    const command = screen.getByText('生成知识文档')
+    expect(screen.getByText('Reply')).toAppearBefore(command)
+    expect(command).toAppearBefore(card)
+    return card
+  }
+
+  it('anchors the command to the live reply without allowing the prior user message to be replaced', async () => {
+    const user = userEvent.setup()
+    kdMocks.getKnowledgeDocRun.mockResolvedValue(makeRun('server-reply'))
+    renderAssistant(turn)
+    await user.type(screen.getByLabelText('消息输入框'), '/')
+    await user.click(
+      (await screen.findByText('生成知识文档')).closest('button')!,
+    )
+    await expectExchangeAfterReply()
+    await user.hover(screen.getByText('Question'))
+    expect(screen.queryByRole('button', { name: '编辑' })).toBeNull()
+  })
+
+  it.each(['running', 'suspended', 'cancelling'])('keeps the disabled command visible while %s', async status => {
+    const user = userEvent.setup()
+    kdMocks.listKnowledgeDocRuns.mockResolvedValue([{ ...makeRun('a1'), status }])
+    renderAssistant(turn)
+    const input = screen.getByLabelText('消息输入框')
+    await user.type(input, '/')
+    const option = await screen.findByRole('option', { name: /生成知识文档/ })
+    expect(option).toBeVisible()
+    expect(option).toBeDisabled()
+    await user.click(option)
+    await user.keyboard('{Enter}')
+    expect(kdMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: '发送消息' })).toBeDisabled()
+  })
+
+  it.each(['success', 'failed', 'cancelled'])('retains a writable chat draft until manual send after %s', async status => {
+    const user = userEvent.setup()
+    kdMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun('a1')])
+    kdMocks.cancelKnowledgeDocRun.mockResolvedValue({ ...makeRun('a1'), status, stage: null })
+    renderAssistant(turn)
+    await screen.findByTestId('kd-pill')
+    const input = screen.getByLabelText('消息输入框') as HTMLTextAreaElement
+    const send = screen.getByRole('button', { name: '发送消息' })
+    expect(input).toBeEnabled()
+    await user.type(input, '草稿{Enter}')
+    await user.paste('第二行')
+    expect(input).toHaveValue('草稿\n第二行')
+    expect(send).toBeDisabled()
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    const draft = input.value
+    fireEvent.submit(input.form!)
+    expect(input).toHaveValue(draft)
+    expect(input.value).toContain('第二行')
+    await user.click(screen.getByRole('button', { name: '放弃生成' }))
+    await waitFor(() => expect(send).toBeEnabled())
+    expect(input).toHaveValue(draft)
+    expect(kdMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
+    await user.clear(input)
+    await user.type(input, '/')
+    expect(await screen.findByRole('option', { name: /生成知识文档/ })).toBeEnabled()
+  })
+
+  it.each(['u1', 'a1'])(
+    'restores a saved anchor on %s after its reply and before the next turn',
+    async anchorMessageId => {
+      kdMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun(anchorMessageId)])
+      renderAssistant([
+        ...turn,
+        { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'Next' }] },
+        {
+          id: 'a2',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'Another reply' }],
+        },
+      ])
+      const card = await expectExchangeAfterReply()
+      expect(card).toAppearBefore(screen.getByText('Next'))
+    },
+  )
+
+  it.each([
+    ['run limit', 'thread-a', RUN_LIMIT_MESSAGE],
+    ['missing model selection', null, '请先选择模型'],
+    ['no models', null, { placeholder: 'Setup required', disableTools: true }],
+  ] as const)(
+    'shows %s in the input without an extra alert row',
+    (_, thread, reason) => {
+      const { unmount } = renderAssistant([], thread)
+      const defaultHint = screen
+        .getByRole('textbox')
+        .getAttribute('placeholder')
+      unmount()
+      renderAssistant([], thread, reason)
+
+      const input = screen.getByRole('textbox')
+      expect(input).toBeDisabled()
+      expect(input.getAttribute('placeholder')).toBeTruthy()
+      expect(input.getAttribute('placeholder')).not.toBe(defaultHint)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '发送消息' })).toBeDisabled()
+    },
+  )
+
+  it('keeps composer tools enabled at the run limit', () => {
+    renderAssistant([], 'thread-a', RUN_LIMIT_MESSAGE)
+    expect(screen.getByRole('button', { name: '添加附件' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /上下文用量/ })).toBeEnabled()
+  })
+
+  it('disables composer tools but keeps model setup accessible when a draft has no models', async () => {
+    const user = userEvent.setup()
+    renderAssistant([], null, {
+      placeholder: 'Setup required',
+      disableTools: true,
+    })
+    expect(screen.getByRole('button', { name: '添加附件' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /上下文用量/ })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /未配置模型/ }))
     expect(
-      screen.getByText('已有 3 个会话正在生成，请先停止其中一个会话后再发送。'),
-    ).toBeInTheDocument()
+      await screen.findByRole('button', { name: '前往模型管理' }),
+    ).toBeEnabled()
   })
 
   it('shows a disabled command in a draft without loading knowledge doc runs', async () => {

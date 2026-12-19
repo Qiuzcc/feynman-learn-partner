@@ -1,6 +1,13 @@
-import type { ModelEntry, ReasoningLevel } from '@feynman-learn-partner/contracts'
+import { CONTEXT_LIMIT_TIERS, type ModelEntry, type ReasoningLevel } from '@feynman-learn-partner/contracts'
 
-export const CONTEXT_LIMIT_TIERS = [200_000, 400_000, 1_024_000] as const
+export const reasoningLabels: Record<ReasoningLevel, string> = {
+  none: '关闭',
+  low: '低',
+  medium: '中',
+  high: '高',
+  xhigh: '极高',
+  max: '最高',
+}
 
 export const DEFAULT_CONTEXT_LIMIT = 200_000
 
@@ -11,14 +18,19 @@ export function getAvailableContextLimits(
   return CONTEXT_LIMIT_TIERS.filter(tier => tier <= contextWindow)
 }
 
+export function formatContextWindow(value: number): string {
+  if (value === 1_000_000 || value === 1_048_576) return '1M'
+  return `${Math.round(value / 1000)}K`
+}
+
 export function supportsReasoning(model: ModelEntry): boolean {
   return model.providerId !== 'custom' && model.reasoningLevels.length > 0
 }
 
 export function defaultReasoningLevel(model: ModelEntry): ReasoningLevel | undefined {
   if (!supportsReasoning(model)) return undefined
-  return model.reasoningLevels.includes('standard')
-    ? 'standard'
+  return model.defaultReasoningLevel && model.reasoningLevels.includes(model.defaultReasoningLevel)
+    ? model.defaultReasoningLevel
     : model.reasoningLevels[0]
 }
 
@@ -32,7 +44,7 @@ export function normalizeModelConfig(
   config: { reasoningLevel: ReasoningLevel | null; contextUsageLimit: number | null },
 ): { reasoningLevel: ReasoningLevel | null; contextUsageLimit: number | null } {
   const reasoningLevel =
-    config.reasoningLevel && model.reasoningLevels.includes(config.reasoningLevel)
+    supportsReasoning(model) && config.reasoningLevel && model.reasoningLevels.includes(config.reasoningLevel)
       ? config.reasoningLevel
       : (defaultReasoningLevel(model) ?? null)
   const limits = getAvailableContextLimits(model.contextWindow ?? null)

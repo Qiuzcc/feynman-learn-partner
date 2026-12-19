@@ -3,10 +3,11 @@ import { RequestContext } from '@mastra/core/request-context'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import type { Memory } from '@mastra/memory'
 import { and, eq } from 'drizzle-orm'
-import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
+import type { ReasoningLevel, WorkflowStageModel } from '@feynman-learn-partner/contracts'
 import { modelEntries, threadExecutions, userSettings } from '../db/schema'
 import { createRuntimeModel, toMemoryOptions, toReasoningProviderOptions } from '../mastra/models/model-registry'
 import { createDeepSeekClient, type DeepSeekSearchResult } from '../mastra/tools/deepseek-client'
+import { modelReasoning } from '../services/settings/provider-presets'
 import { getAvailableContextLimits } from '../services/settings/settings-types'
 import type { ConversationRuntimeConfig } from '../services/settings/settings-types'
 import { generateWelcomeSuggestions } from '../services/conversation/suggestions-service'
@@ -35,20 +36,16 @@ export class RuntimeError extends Error {
   constructor(readonly status: number, message: string) { super(message) }
 }
 
-function reasoningLevels(value: string): ReasoningLevel[] {
-  const parsed: unknown = JSON.parse(value)
-  return Array.isArray(parsed) ? parsed.filter((level): level is ReasoningLevel => level === 'off' || level === 'standard' || level === 'deep') : []
-}
-
 export function runtimeFor(deps: RuntimeDeps) {
   function bindingFromEntry(row: typeof modelEntries.$inferSelect, input: BindingInput = {}): Binding {
-    const levels = reasoningLevels(row.reasoningLevels)
-    if (input.reasoningLevel !== undefined && !levels.includes(input.reasoningLevel)) throw new RuntimeError(400, 'Invalid reasoning level')
+    const { reasoningLevels, defaultReasoningLevel } = modelReasoning(row.providerId, row.modelId, JSON.parse(row.reasoningLevels))
+    const reasoningLevel = input.reasoningLevel ?? defaultReasoningLevel
+    if (reasoningLevel !== undefined && !reasoningLevels.includes(reasoningLevel)) throw new RuntimeError(400, 'Invalid reasoning level')
     if (input.contextUsageLimit !== undefined && input.contextUsageLimit !== null && !getAvailableContextLimits(row.contextWindow).includes(input.contextUsageLimit)) throw new RuntimeError(400, 'Unsupported context usage limit')
     return {
       modelEntryId: row.id,
       connectionId: row.connectionId,
-      ...(input.reasoningLevel !== undefined ? { reasoningLevel: input.reasoningLevel } : {}),
+      ...(reasoningLevel && { reasoningLevel }),
       contextUsageLimit: input.contextUsageLimit ?? null,
     }
   }
@@ -65,17 +62,41 @@ export function runtimeFor(deps: RuntimeDeps) {
       const existing = thread.metadata?.runtimeConfig as Binding | undefined
       if (existing) return existing
     }
-    const settings = await deps.db.select().from(userSettings).where(eq(userSettings.userId, owner.userId)).limit(1)
-    const defaults = settings[0]
-    if (!defaults?.defaultModelEntryId) throw new RuntimeError(409, 'Default model is not configured')
-    const rows = await deps.db.select().from(modelEntries).where(and(eq(modelEntries.id, defaults.defaultModelEntryId), eq(modelEntries.userId, owner.userId))).limit(1)
+    const [saved] = await deps.db.select({
+      modelEntryId: userSettings.defaultModelEntryId,
+      reasoningLevel: userSettings.defaultReasoningLevel,
+      contextUsageLimit: userSettings.contextUsageLimit,
+    }).from(userSettings).where(eq(userSettings.userId, owner.userId)).limit(1)
+    const defaults = saved?.modelEntryId
+      ? saved
+      : (await settingsFor(owner, deps).getSettings()).conversationDefaults
+    if (!defaults.modelEntryId) throw new RuntimeError(409, 'Default model is not configured')
+    const rows = await deps.db.select().from(modelEntries).where(and(eq(modelEntries.id, defaults.modelEntryId), eq(modelEntries.userId, owner.userId))).limit(1)
     const row = rows[0]
     if (!row) throw new RuntimeError(409, 'Default model is no longer valid')
-    const levels = reasoningLevels(row.reasoningLevels)
     return bindingFromEntry(row, {
-      ...(levels.length > 0 ? { reasoningLevel: defaults.defaultReasoningLevel as ReasoningLevel } : {}),
+      ...(defaults.reasoningLevel && { reasoningLevel: defaults.reasoningLevel }),
       contextUsageLimit: defaults.contextUsageLimit,
     })
+  }
+
+  async function bindWorkflowModels(owner: Owner, threadId: string) {
+    const [settings] = await deps.db.select({ models: userSettings.workflowModels })
+      .from(userSettings).where(eq(userSettings.userId, owner.userId)).limit(1)
+    const models = settings?.models
+    const store = settingsFor(owner, deps)
+    if (!models) {
+      const binding = await bindModel(owner, threadId)
+      await store.runtimeModel(binding, binding.reasoningLevel)
+      return { outline: binding, document: binding }
+    }
+    async function bindStage(stage: WorkflowStageModel) {
+      const binding = await bindModel(owner, threadId, stage.modelEntryId, stage)
+      await store.runtimeModel(binding, binding.reasoningLevel)
+      return binding
+    }
+    const [outline, document] = await Promise.all([bindStage(models.outline), bindStage(models.document)])
+    return { outline, document }
   }
 
   function requestContext(input: RuntimeRequest): RequestContext {
@@ -104,10 +125,18 @@ export function runtimeFor(deps: RuntimeDeps) {
     return createRuntimeModel(config, apiKey) as LanguageModel
   }
 
-  async function resolveRequestModel(requestContext: RequestContext): Promise<MastraModelConfig> {
+  async function resolveGeneration(requestContext: RequestContext) {
     const request = await assertRequest(requestContext)
-    const { config, apiKey } = await settingsFor(request.owner, { db: deps.db, credentials: deps.credentials }).runtimeModel(request.binding)
-    return createRuntimeModel(config, apiKey)
+    const { config, apiKey } = await settingsFor(request.owner, { db: deps.db, credentials: deps.credentials }).runtimeModel(request.binding, request.binding.reasoningLevel)
+    const { reasoningLevel } = request.binding
+    return {
+      model: createRuntimeModel(config, apiKey),
+      providerOptions: toReasoningProviderOptions({ providerId: config.providerId, ...(reasoningLevel && { reasoningLevel }) }),
+    }
+  }
+
+  async function resolveRequestModel(requestContext: RequestContext): Promise<MastraModelConfig> {
+    return (await resolveGeneration(requestContext)).model
   }
 
   async function search(owner: Owner, query: string): Promise<{ results: DeepSeekSearchResult[] }> {
@@ -130,7 +159,8 @@ export function runtimeFor(deps: RuntimeDeps) {
       eq(modelEntries.userId, request.owner.userId),
     )).limit(1)
     if (!rows[0]) throw new RuntimeError(409, 'Model reference is no longer valid')
-    return toReasoningProviderOptions({ providerId: rows[0].providerId, reasoningLevel: request.binding.reasoningLevel } as ConversationRuntimeConfig)
+    const { reasoningLevel } = request.binding
+    return toReasoningProviderOptions({ providerId: rows[0].providerId, ...(reasoningLevel && { reasoningLevel }) })
   }
 
   async function generateSuggestions(requestContext: RequestContext, signal?: AbortSignal): Promise<string[]> {
@@ -150,8 +180,10 @@ export function runtimeFor(deps: RuntimeDeps) {
 
   return {
     bindModel,
+    bindWorkflowModels,
     resolveModel,
     resolveRequestModel,
+    resolveGeneration,
     requestContext,
     assertRequest,
     search,

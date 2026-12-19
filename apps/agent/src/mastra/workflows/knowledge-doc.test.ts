@@ -24,7 +24,7 @@ const RUNTIME_CONFIG: ConversationRuntimeConfig = {
   providerName: 'DeepSeek',
   baseUrl: 'https://api.deepseek.com/v1',
   modelId: 'deepseek-chat',
-  reasoningLevel: 'standard',
+  reasoningLevel: 'high',
   contextUsageLimit: 400_000,
 }
 
@@ -167,6 +167,32 @@ afterEach(async () => {
 const INPUT = { resourceId: RESOURCE_ID, threadId: THREAD_ID }
 
 describe('knowledge doc workflow', () => {
+  it('uses the same text-only conversation for the outline and the document', async () => {
+    const { workflow, memory, calls } = setup()
+    memory.messages[1]!.content.parts.unshift({
+      type: 'tool-invocation',
+      toolInvocation: {
+        state: 'result',
+        toolCallId: 'fetch',
+        toolName: 'webFetchTool',
+        args: { url: 'https://fetch.test' },
+        result: { content: '不应发给文档模型的网页全文' },
+      },
+    })
+    const run = await workflow.createRun()
+    await run.start({ inputData: INPUT })
+    await run.resume({
+      step: 'generate-outline',
+      resumeData: { outline: '# 已确认大纲' },
+    })
+
+    for (const input of [calls.outlineInputs[0], calls.documentInputs[0]]) {
+      expect(input?.transcript).toBe('**用户**：问题\n**助手**：回答')
+      expect(input).not.toHaveProperty('sources')
+    }
+    expect(calls.documentInputs[0]?.outline).toBe('# 已确认大纲')
+  })
+
   it('suspends at generate-outline after one outline generation', async () => {
     const { workflow, calls } = setup()
     const run = await workflow.createRun()

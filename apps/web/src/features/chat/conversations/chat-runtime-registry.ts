@@ -5,8 +5,7 @@ import type { UIMessage } from 'ai'
 import type { HistoryPage } from '../messages/history-page'
 
 export const MAX_CONCURRENT_RUNS = 3
-export const RUN_LIMIT_MESSAGE =
-  '已有 3 个会话正在生成，请先停止其中一个会话后再发送。'
+export const RUN_LIMIT_MESSAGE = `已有 ${MAX_CONCURRENT_RUNS} 个会话正在生成，请稍候`
 
 export type ChatRuntimeRecord = {
   runtimeKey: string

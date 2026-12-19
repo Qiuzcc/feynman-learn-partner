@@ -15,7 +15,7 @@ const snapshot: SettingsResponse = {
   models: [
     {
       id: 'connected', connectionId: 'c', providerId: 'openai', providerName: 'OpenAI',
-      baseUrl: 'https://example.com', modelId: 'a', reasoningLevels: ['standard'], status: 'connected',
+      baseUrl: 'https://example.com', modelId: 'a', reasoningLevels: ['high'], status: 'connected',
     },
     {
       id: 'error', connectionId: 'c', providerId: 'openai', providerName: 'OpenAI',
@@ -24,7 +24,8 @@ const snapshot: SettingsResponse = {
   ],
   connections: [],
   webSearch: { provider: 'deepseek', apiKeyConfigured: false, status: 'untested' },
-  conversationDefaults: { modelEntryId: 'connected', reasoningLevel: 'standard', contextUsageLimit: 200_000 },
+  workflowModels: { mode: 'follow' },
+  conversationDefaults: { modelEntryId: 'connected', reasoningLevel: 'high', contextUsageLimit: 200_000 },
   providerPresets: [],
 }
 
