@@ -96,7 +96,7 @@ export function AppShell({
       {chat && (
         <ConversationList
           conversations={chat.conversations}
-          selectedId={chat.loadedThreadId}
+          selectedId={route === '/chat/$threadId' ? chat.loadedThreadId : null}
           pending={chat.pending}
           runningThreadIds={chat.runningThreadIds}
           onSelect={chat.select}

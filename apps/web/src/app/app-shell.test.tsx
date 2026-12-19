@@ -845,6 +845,26 @@ describe('AppShell knowledge doc panel', () => {
 })
 
 describe('AppShell routing', () => {
+  it.each(['知识库', '设置'])(
+    'clears the conversation selection in %s and restores it on return',
+    async destination => {
+      const user = userEvent.setup()
+      apiMocks.listConversations.mockResolvedValue([conversationA])
+      await renderShell()
+      await waitForThread('thread-a')
+      const conversation = () =>
+        screen.getByRole('button', { name: '打开 Conversation A' })
+      expect(conversation()).toHaveAttribute('aria-current', 'page')
+
+      await user.click(screen.getByRole('button', { name: destination }))
+      expect(conversation()).not.toHaveAttribute('aria-current')
+
+      await user.click(conversation())
+      await waitForThread('thread-a')
+      expect(conversation()).toHaveAttribute('aria-current', 'page')
+    },
+  )
+
   it('keeps A running through knowledge and a switch to B', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
