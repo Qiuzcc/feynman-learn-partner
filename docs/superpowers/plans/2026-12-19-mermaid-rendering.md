@@ -107,7 +107,7 @@ expect(scope.signal.aborted).toBe(true)
 
 **接口**　`renderDiagram(input: Request): Promise<Diagram>`。`Demand = 'none' | 'near' | 'visible' | 'active'`。`watchVisibility(target: HTMLElement, notify: (zone: 'none' | 'near' | 'visible', scrolling: boolean) => void): () => void`。`createDiagramRuntime(scope: Scope)` 返回 `peek(input: Request): Diagram | undefined`、`subscribe(input: Request, notify: (result: Diagram | Error) => void)`、`invalidate(input: Request): void` 和 `dispose(): void`。每个订阅提供 `update(demand: Demand, scrolling: boolean): void` 与 `release(): void`。使用 Task 1 键、内存和净化入口及 Task 2 的 openMermaidStore，读回一律重新验证。
 
-- [ ] **1. 先写可控时钟与延迟 Promise 测试。** `skips idle and engine on hit` 验证内存命中不查盘，磁盘命中不加载引擎。`drops passing charts and promotes visible work` 检查冷图滚动时不启动、离开取消、折返重入、主动操作提升、附近空闲超时后仍复查。`keeps a second subscriber alive` 与 `ignores stale completions` 涵盖同键双订阅、旧结果、StrictMode 重新挂载、异常重试和身份失效。
+- [x] **1. 先写可控时钟与延迟 Promise 测试。** `skips idle and engine on hit` 验证内存命中不查盘，磁盘命中不加载引擎。`drops passing charts and promotes visible work` 检查冷图滚动时不启动、离开取消、折返重入、主动操作提升、附近空闲超时后仍复查。`keeps a second subscriber alive` 与 `ignores stale completions` 涵盖同键双订阅、旧结果、StrictMode 重新挂载、异常重试和身份失效。
 
 ```ts
 first.release()
@@ -116,11 +116,11 @@ await vi.waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(1))
 expect(firstNotify).not.toHaveBeenCalled()
 ```
 
-- [ ] **2. 运行** `pnpm --filter web test mermaid/runtime mermaid/engine mermaid/visibility`，确认缺少实现。另写两个独立 Scope 同时切换主题的测试，记录初始化与 render 顺序和最大并发。
-- [ ] **3. 实现引擎。** `pnpm --filter web add --save-exact mermaid@11.17.2`，暂留旧插件。仅在实际执行时 `import('mermaid')`。每个任务在全页串行执行范围内设置 default 或 dark、strict、startOnLoad=false、suppressErrorRendering=true、根级 htmlLabels=false，锁住安全配置。每次用新 ID，调用 validateSvg，失败抛出可重试错误。全局只共享串行执行权，不保留用户图表。任务之间让出主线程，拒绝后继续下一项，验证同一时间至多一个引擎调用。
-- [ ] **4. 实现调度。** 每个 Scope 一个在途 Map。订阅先 peek，远处无操作，near 及以上才算摘要并合并查盘。invalidate 移除内存和磁盘中的同键结果并废弃旧代次。损坏条目删除后按未命中处理。按有效订阅取最高可执行优先级，active > visible > near，普通滚动阻止新计算。near 先申请空闲回调，不能占住执行位，无该 API 时用可取消定时任务。执行前与每次异步返回复查 signal、代次和订阅。先回填 L1 并通知，再异步写 L2。释放最后一个订阅时取消排队、清理回调，已运行同键仍去重，零消费者的结果丢弃。
-- [ ] **5. 实现容器感知。** 两个观察范围分别为 0 和 300 px，选择最近滚动祖先或窗口，临近区域用 500 ms 空闲超时。按滚动容器共享监听器，最后一个观察者释放后解绑。优先使用 scrollend，缺失时以最后一次 scroll 后 150 ms 判停。无 IntersectionObserver 时确保仍可显示。验证两个容器互不阻塞，149 ms 仍在滚动，第 150 ms 恢复。
-- [ ] **6. 验证并提交。** 重跑步骤 2 和 Task 1 测试。确认等待中的 idle 不阻塞主动图，渲染异常不缓存，主题反复切换不乱序，导入依赖没有第二份引擎。全局检查后执行 `git commit -m "feat(web): 按可见性调度并复用 Mermaid 渲染任务"`。
+- [x] **2. 运行** `pnpm --filter web test mermaid/runtime mermaid/engine mermaid/visibility`，确认缺少实现。另写两个独立 Scope 同时切换主题的测试，记录初始化与 render 顺序和最大并发。
+- [x] **3. 实现引擎。** `pnpm --filter web add --save-exact mermaid@11.17.2`，暂留旧插件。仅在实际执行时 `import('mermaid')`。每个任务在全页串行执行范围内设置 default 或 dark、strict、startOnLoad=false、suppressErrorRendering=true、根级 htmlLabels=false，锁住安全配置。每次用新 ID，调用 validateSvg，失败抛出可重试错误。全局只共享串行执行权，不保留用户图表。任务之间让出主线程，拒绝后继续下一项，验证同一时间至多一个引擎调用。
+- [x] **4. 实现调度。** 每个 Scope 一个在途 Map。订阅先 peek，远处无操作，near 及以上才算摘要并合并查盘。invalidate 移除内存和磁盘中的同键结果并废弃旧代次。损坏条目删除后按未命中处理。按有效订阅取最高可执行优先级，active > visible > near，普通滚动阻止新计算。near 先申请空闲回调，不能占住执行位，无该 API 时用可取消定时任务。执行前与每次异步返回复查 signal、代次和订阅。先回填 L1 并通知，再异步写 L2。释放最后一个订阅时取消排队、清理回调，已运行同键仍去重，零消费者的结果丢弃。
+- [x] **5. 实现容器感知。** 两个观察范围分别为 0 和 300 px，选择最近滚动祖先或窗口，临近区域用 500 ms 空闲超时。按滚动容器共享监听器，最后一个观察者释放后解绑。优先使用 scrollend，缺失时以最后一次 scroll 后 150 ms 判停。无 IntersectionObserver 时确保仍可显示。验证两个容器互不阻塞，149 ms 仍在滚动，第 150 ms 恢复。
+- [x] **6. 验证并提交。** 重跑步骤 2 和 Task 1 测试。确认等待中的 idle 不阻塞主动图，渲染异常不缓存，主题反复切换不乱序，导入依赖没有第二份引擎。全局检查后执行 `git commit -m "feat(web): 按可见性调度并复用 Mermaid 渲染任务"`。
 
 ### Task 5：接入工作区运行时，完成查看、复制和导出
 
