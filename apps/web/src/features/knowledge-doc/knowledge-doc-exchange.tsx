@@ -165,11 +165,6 @@ export function KnowledgeDocExchange({
           <p className="mt-2.5 text-body font-medium wrap-anywhere">
             《{run.title ?? documentTitle(content) ?? '知识文档'}》
           </p>
-          <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 text-meta">
-            <span>{formatCount(countCharacters(content))} 字</span>
-            <span className="text-border">·</span>
-            <span>6 / 6 步完成</span>
-          </p>
           {run.result ? (
             <Link
               to="/knowledge/$documentId"
