@@ -15,7 +15,7 @@
 - 只重命名，不改行为：props 形状、默认副标题文案 `内容由大模型生成，请注意甄别`、`reserveTrafficLights ? 'pl-20' : 'pl-2'` 的 class 拼接、元素结构一律不动。
 - 文件留在 `apps/web/src/components/workspace/`，不迁移目录。
 - 用 `git mv` 保留文件历史，禁止删除重建。
-- 不改 `docs/superpowers/plans|specs` 的历史存档引用，不改 `docs/prototypes/sidebar-layout-router.html` 的 `.chat-header` CSS。
+- 不改 `docs/superpowers/plans|specs` 的历史存档引用，不改 `docs/superpowers/prototypes/sidebar-layout-router.html` 的 `.chat-header` CSS。
 - 工作区已有未提交改动 `apps/web/src/features/chat/thread-sidebar.tsx`，任何 commit 都不得把它带进去。
 - 每个 task 一次 commit。
 

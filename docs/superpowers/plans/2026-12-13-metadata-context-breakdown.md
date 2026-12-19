@@ -8,7 +8,7 @@
 
 **技术栈：** React 19、assistant-ui 0.15.38、@assistant-ui/ai-sdk 0.0.20、AI SDK 7、Mastra 1.87、Hono、Vitest、Testing Library。
 
-**规格：** `docs/superpowers/specs/2026-12-13-metadata-context-breakdown-design.md`；关联原型 `docs/prototypes/context-usage-redesign.html`。
+**规格：** `docs/superpowers/specs/2026-12-13-metadata-context-breakdown-design.md`；关联原型 `docs/superpowers/prototypes/context-usage-redesign.html`。
 
 ## 全局约束
 

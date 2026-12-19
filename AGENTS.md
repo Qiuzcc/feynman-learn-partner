@@ -8,7 +8,7 @@
 
 ## 原型存放
 
-原型图和可交互 HTML 原型统一放在项目根目录下的 `docs/prototypes/`。
+原型图和可交互 HTML 原型统一放在项目根目录下的 `docs/superpowers/prototypes/`。
 
 ## 分支命名
 

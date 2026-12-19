@@ -2,7 +2,7 @@
 
 - 日期：2026-12-13
 - 状态：待批准
-- 关联原型：`docs/prototypes/context-usage-redesign.html`
+- 关联原型：`docs/superpowers/prototypes/context-usage-redesign.html`
 
 ## 背景与意图
 
