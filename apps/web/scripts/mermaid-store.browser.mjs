@@ -12,19 +12,17 @@ await server.listen()
 const browser = await chromium.launch()
 try {
   const context = await browser.newContext()
-  async function open(userId, origin = 'service', limit = 300) {
+  async function open(origin = 'service', limit = 300) {
     const page = await context.newPage()
     await page.goto(server.resolvedUrls.local[0] + 'blank.html')
     await page.evaluate(
-      async ({ userId, origin, limit }) => {
-        const { openMermaidStore, clearMermaidOwner } =
+      async ({ origin, limit }) => {
+        const { openMermaidStore } =
           await import('/src/lib/storage/mermaid-store.ts')
-        const owner = { origin, userId }
         window.controller = new AbortController()
-        window.store = openMermaidStore(owner, controller.signal, limit)
-        window.clearOwner = () => clearMermaidOwner(owner)
+        window.store = openMermaidStore(origin, controller.signal, limit)
       },
-      { userId, origin, limit },
+      { origin, limit },
     )
     return {
       page,
@@ -37,24 +35,19 @@ try {
         page.evaluate(async key => (await store.read(key))?.svg ?? null, key),
     }
   }
-  const a = await open('A'),
-    b = await open('B'),
-    other = await open('A', 'elsewhere')
+  const a = await open()
   await a.write('key', 'original')
-  const second = await open('A')
-  assert.equal(await second.read('key'), 'original')
-  assert.equal(await b.read('key'), null)
+  const b = await open()
+  assert.equal(await b.read('key'), 'original')
+  const other = await open('elsewhere')
   assert.equal(await other.read('key'), null)
-  await b.write('key', 'other')
-  await second.page.evaluate(() => clearOwner())
+  await a.page.evaluate(() => controller.abort())
   await a.write('key', 'late')
-  const fresh = await open('A')
-  assert.equal(await fresh.read('key'), null)
-  assert.equal(await b.read('key'), 'other')
-  await fresh.write('key', 'new')
-  await fresh.page.close()
-  assert.equal(await (await open('A')).read('key'), 'new')
-  const cache = await open('C')
+  assert.equal(await b.read('key'), 'original')
+  await b.write('key', 'new')
+  await b.page.close()
+  const cache = await open()
+  assert.equal(await cache.read('key'), 'new')
   const value = '数'.repeat(33)
   await cache.write('a', value)
   await cache.write('b', value)
@@ -87,8 +80,60 @@ try {
   )
   await cache.page.evaluate(() => controller.abort())
   await cache.write('c', 'late')
-  assert.equal(await (await open('C')).read('c'), 'small')
-  console.log('IndexedDB reopen, scope, stale writes, abort and LRU passed')
+  assert.equal(await (await open()).read('c'), 'small')
+  // An existing v1 database must not keep per-user keys or byte counters.
+  const legacy = await browser.newContext()
+  const page = await legacy.newPage()
+  await page.goto(server.resolvedUrls.local[0] + 'blank.html')
+  await page.evaluate(async () => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open('feynman-mermaid', 1)
+      request.onupgradeneeded = () => {
+        const db = request.result
+        const entries = db.createObjectStore('entries')
+        entries.createIndex('owner', 'owner')
+        entries.createIndex('access', 'access')
+        entries.put({ owner: ['service', 'A'], access: 0, size: 25 }, [
+          'service',
+          'A',
+          'key',
+        ])
+        const meta = db.createObjectStore('meta')
+        meta.put(25, 'bytes')
+        meta.put(1, ['service', 'A'])
+      }
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        request.result.close()
+        resolve()
+      }
+    })
+    const { openMermaidStore } =
+      await import('/src/lib/storage/mermaid-store.ts')
+    window.store = openMermaidStore('service', new AbortController().signal)
+    await store.write('key', { svg: 'shared', width: 1, height: 1 })
+  })
+  const keys = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('feynman-mermaid')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const tx = db.transaction(['entries', 'meta'])
+    const entries = tx.objectStore('entries').getAllKeys()
+    const meta = tx.objectStore('meta').getAllKeys()
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve
+      tx.onabort = reject
+    })
+    db.close()
+    return [entries.result, meta.result]
+  })
+  assert.deepEqual(keys, [[['service', 'key']], ['bytes']])
+  await legacy.close()
+  console.log(
+    'IndexedDB sharing, service isolation, reopen, abort, LRU and v1 upgrade passed',
+  )
 } finally {
   await browser.close()
   await server.close()

@@ -75,14 +75,15 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 - 聊天入口由 `Assistant` 注入 `ThreadComponents.Mermaid`。对话 UI 只识别 Mermaid 代码围栏，传递源码、闭合状态与虚拟列表滚动信号。流式输入按原始分块判断闭合，普通代码仍用 Streamdown 默认组件。知识文档通过 [预览 Portal](src/components/markdown/mermaid-preview.tsx) 直接复用 [MermaidBlock](src/components/markdown/mermaid/block.tsx)，保留 250 ms 编辑防抖。缩放、全屏、编辑和错误状态属于当前块，遮罩关闭浮层，预览结果不写入 Markdown。
 - 工作区内的 [MermaidProvider](src/components/markdown/mermaid/provider.tsx) 为每个 Scope 创建一份[运行时](src/components/markdown/mermaid/runtime.ts)。先同步查内存，可见、附近 300 px 或主动查看时再查 IndexedDB。同键请求合并。滚动时允许命中缓存，暂缓普通冷图计算。主动查看优先于静止可见图，附近图等空闲。最后一个消费者离开时取消等待任务。排查延迟先看 [可见性和停滚信号](src/components/markdown/mermaid/visibility.ts)，再看队列和存储。
-- 缓存按源码、实际主题、引擎和配置版本区分，深浅主题按需生成。内存上限 16 MiB，[IndexedDB](src/lib/storage/mermaid-store.ts) 的 `feynman-mermaid` 库按服务 origin 和用户分区，共享 256 MiB 预算。两层按字节核算，超限后按最近使用时间淘汰至 80%。Scope 失效停止读写并释放内存。刷新和关窗保留磁盘缓存，明确退出时由会话层通知应用异步清除对应分区。存储不可用时仍可渲染。
+- 所有账号共用已生成的图表，按服务 origin、规范化源码、实际主题、引擎和配置版本区分。深浅主题按需生成。页面内存合计上限 16 MiB，[IndexedDB](src/lib/storage/mermaid-store.ts) 的 `feynman-mermaid` 库合计上限 256 MiB。v2 升级时重建旧缓存，主键为 `[origin, key]`，不保存账号标识。两层按字节核算，超限后按最近使用时间淘汰至 80%。
+- 退出和切换账号保留两级缓存，关窗保留持久缓存。SVG 可能包含图表文字。Scope 失效时仅取消所属任务、订阅和未完成的读写并关闭连接，旧任务不得修改共享结果。认证层不依赖图表存储。存储不可用时仍可渲染。
 - 仅实际计算时动态导入 [Mermaid 引擎](src/components/markdown/mermaid/engine.ts)，初始化和绘制全局串行。生成和读回的 SVG 均经[校验与净化](src/components/markdown/mermaid/svg.ts)，用独立 Blob URL 展示和导出，替换或卸载时回收。升级引擎或变更主题、布局、净化规则时同步更新 [缓存版本](src/components/markdown/mermaid/cache.ts)。运行 `pnpm --filter web test mermaid` 和 `pnpm --filter web exec node scripts/mermaid-store.browser.mjs`，并按[验收记录](../../docs/superpowers/plans/2026-12-19-mermaid-rendering.md#执行与验收记录)复测回看和滚动。
 
 ## 状态和生命周期
 
 ### 身份与工作区
 
-[Session](src/features/auth/session.ts) 管理身份验证和工作区的 [Scope](src/lib/workspace.ts)。Scope 包含服务来源、用户、工作区代次和取消信号。释放工作区会中止旧信号，新工作区按 `epoch` 重新挂载，避免跨用户复用内存状态。
+[Session](src/features/auth/session.ts) 管理身份验证和工作区的 [Scope](src/lib/workspace.ts)。Scope 包含服务来源、用户、工作区代次和取消信号。释放工作区会中止旧信号，新工作区按 `epoch` 重新挂载，避免跨用户复用会话和交互状态。Mermaid 的已完成图表按上节规则共享。
 
 [工作区生命周期](src/app/workspace/use-workspace-lifecycle.ts) 协调登录意图、游客草稿、重定向和挂载。阻塞式身份复核期间遮蔽已验证的工作区并禁用交互，保留布局尺寸以免虚拟列表卸载消息。退出或身份变化时释放旧工作区，异步请求仍需遵守取消信号。
 

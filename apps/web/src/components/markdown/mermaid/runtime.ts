@@ -47,8 +47,10 @@ function priority(c: Consumer) {
   return c.demand === 'visible' ? 2 : c.demand === 'near' ? 1 : 0
 }
 
+// Only finished diagrams outlive a workspace. Requests and connections do not.
+const cache = createMemoryCache()
+
 export function createDiagramRuntime(scope: Scope) {
-  const cache = createMemoryCache()
   let store: ReturnType<typeof openMermaidStore> | undefined
   const jobs = new Map<string, ReturnType<typeof createJob>>()
   let disposed = false
@@ -56,7 +58,7 @@ export function createDiagramRuntime(scope: Scope) {
     return !disposed && !scope.signal.aborted
   }
   function disk() {
-    return (store ??= openMermaidStore(scope, scope.signal))
+    return (store ??= openMermaidStore(scope.origin, scope.signal))
   }
   function createJob(input: Request, key: string) {
     const consumers = new Set<Consumer>()
@@ -145,14 +147,13 @@ export function createDiagramRuntime(scope: Scope) {
     scope.signal.removeEventListener('abort', dispose)
     for (const j of jobs.values()) j.cancel()
     jobs.clear()
-    cache.clear()
     store?.close()
   }
   return {
     peek: (input: Request) =>
-      live() ? cache.get(memoryKey(input)) : undefined,
+      live() ? cache.get(memoryKey(scope.origin, input)) : undefined,
     subscribe(input: Request, notify: Consumer['notify']) {
-      const key = memoryKey(input)
+      const key = memoryKey(scope.origin, input)
       const consumer: Consumer = { demand: 'none', scrolling: false, notify }
       let released = false
       if (!store && live())
@@ -190,7 +191,8 @@ export function createDiagramRuntime(scope: Scope) {
       }
     },
     invalidate(input: Request) {
-      const key = memoryKey(input)
+      if (!live()) return
+      const key = memoryKey(scope.origin, input)
       cache.remove(key)
       jobs.get(key)?.cancel()
       void persistentKey(input).then(k => {

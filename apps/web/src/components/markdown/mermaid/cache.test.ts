@@ -1,10 +1,17 @@
 import { it, expect } from 'vitest'
-import { createMemoryCache, memoryKey, persistentKey } from './cache'
+import {
+  createMemoryCache,
+  memoryKey,
+  persistentKey,
+  type Request,
+} from './cache'
 it('isolates themes and preserves whitespace', async () => {
   const light = { source: '图A\r\n  B', theme: 'light' } as const
-  expect(memoryKey(light)).not.toBe(memoryKey({ ...light, theme: 'dark' }))
-  expect(memoryKey(light)).toBe(memoryKey({ ...light, source: '图A\n  B' }))
-  expect(memoryKey(light)).not.toBe(memoryKey({ ...light, source: '图A\nB' }))
+  const keyFor = (request: Request) => memoryKey('server', request)
+  expect(keyFor(light)).not.toBe(memoryKey('other', light))
+  expect(keyFor(light)).not.toBe(keyFor({ ...light, theme: 'dark' }))
+  expect(keyFor(light)).toBe(keyFor({ ...light, source: '图A\n  B' }))
+  expect(keyFor(light)).not.toBe(keyFor({ ...light, source: '图A\nB' }))
   const key = await persistentKey(light)
   expect(key).toBeTruthy()
   expect(key).not.toContain(light.source)

@@ -66,13 +66,15 @@ function view(text: string, type = 'running') {
     </MermaidProvider>
   )
 }
-it.each(['~~~', '````'])(
+it.each([
+  ['~~~', 'flowchart LR\n A --> B'],
+  ['````', 'flowchart TD\n X --> Y'],
+])(
   'waits for the real closing fence %s then reuses it across updates',
-  async fence => {
+  async (fence, source) => {
     const renderDiagram = vi
       .spyOn(engine, 'renderDiagram')
       .mockResolvedValue({ svg: '<svg/>', width: 1, height: 1 })
-    const source = 'flowchart LR\n A --> B'
     const open = fence + 'mermaid\n' + source + '\n'
     const { rerender } = render(view(open))
     await waitFor(() =>

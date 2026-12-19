@@ -17,14 +17,20 @@ const value = {
   width: 20,
   height: 20,
 }
-const create = (controller = new AbortController()) =>
+let origin: string
+const create = (
+  controller = new AbortController(),
+  userId = 'user',
+  service = origin,
+) =>
   createDiagramRuntime({
-    origin: 'server',
-    userId: 'user',
+    origin: service,
+    userId,
     epoch: 1,
     signal: controller.signal,
   })
-beforeEach(() => {
+beforeEach(({ task }) => {
+  origin = task.id
   vi.clearAllMocks()
   store.read.mockResolvedValue(null)
   vi.mocked(renderDiagram).mockResolvedValue(value)
@@ -73,11 +79,14 @@ it('drops cancelled, stale and aborted tasks and recovers after failures', async
   await new Promise(r => setTimeout(r, 15))
   expect(notify).not.toHaveBeenCalled()
   expect(store.write).not.toHaveBeenCalled()
+  const next = create(new AbortController(), 'B')
+  expect(next.peek(input)).toBeUndefined()
+  next.dispose()
 })
 it('serializes work across scopes and allows retry after corrupt data or errors', async () => {
   store.read.mockResolvedValue({ ...value, svg: 'invalid' })
   const a = create(),
-    b = create(),
+    b = create(new AbortController(), 'user', 'other service'),
     notify = vi.fn()
   const pending = Promise.withResolvers<typeof value>()
   vi.mocked(renderDiagram).mockReturnValueOnce(pending.promise)
@@ -118,4 +127,31 @@ it('lets visible tasks pass idle work and rechecks cancelled near tasks', async 
     runtime.dispose()
     vi.unstubAllGlobals()
   }
+})
+
+it('retains completed results across sign-out but isolates other services and stale callbacks', async () => {
+  const old = new AbortController()
+  const first = create(old, 'A')
+  const notify = vi.fn()
+  first.subscribe(input, notify).update('visible', false)
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(value))
+  old.abort()
+  first.dispose()
+
+  const second = create(new AbortController(), 'B')
+  expect(first.peek(input)).toBeUndefined()
+  expect(second.peek(input)).toEqual(value)
+  const hit = vi.fn()
+  second.subscribe(input, hit).update('visible', false)
+  expect(hit).toHaveBeenCalledWith(value)
+  expect(store.read).toHaveBeenCalledOnce()
+  expect(renderDiagram).toHaveBeenCalledOnce()
+  expect(second.peek({ ...input, theme: 'light' })).toBeUndefined()
+  expect(second.peek({ ...input, source: 'another' })).toBeUndefined()
+  const other = create(new AbortController(), 'B', 'another service')
+  expect(other.peek(input)).toBeUndefined()
+  first.invalidate(input)
+  expect(second.peek(input)).toEqual(value)
+  second.dispose()
+  other.dispose()
 })

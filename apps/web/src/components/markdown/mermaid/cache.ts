@@ -3,8 +3,8 @@ export type Request = { source: string; theme: Theme }
 export type Diagram = { svg: string; width: number; height: number }
 const version = ['11.17.2', 1]
 const normalized = (s: string) => s.replace(/\r\n/g, '\n')
-export function memoryKey({ source, theme }: Request) {
-  return JSON.stringify([...version, theme, normalized(source)])
+export function memoryKey(origin: string, { source, theme }: Request) {
+  return JSON.stringify([origin, ...version, theme, normalized(source)])
 }
 export async function persistentKey({ source, theme }: Request) {
   try {

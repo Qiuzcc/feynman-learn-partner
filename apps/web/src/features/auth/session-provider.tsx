@@ -10,14 +10,8 @@ import { Session } from './session'
 
 const SessionContext = createContext<Session | null>(null)
 
-export function SessionProvider({
-  children,
-  onSignOutTarget,
-}: {
-  children: ReactNode
-  onSignOutTarget?: ConstructorParameters<typeof Session>[0]
-}) {
-  const [session] = useState(() => new Session(onSignOutTarget))
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [session] = useState(() => new Session())
   useEffect(session.mount, [session])
   return (
     <SessionContext.Provider value={session}>
