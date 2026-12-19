@@ -186,6 +186,9 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
+      dompurify:
+        specifier: 3.5.1
+        version: 3.5.1
       katex:
         specifier: ^0.16.47
         version: 0.16.47

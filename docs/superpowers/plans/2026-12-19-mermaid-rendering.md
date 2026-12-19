@@ -1,0 +1,202 @@
+# Mermaid 图表渲染优化实现计划
+
+> **面向代理式工作者**　使用 superpowers:executing-plans 在当前工作区 Inline Execution。审阅后再实施。每个 Task 一次独立提交，按复选框跟踪。当前只交付规格与计划。
+
+**目标**　回看已生成的图表不再等待固定防抖或重复计算，快速滚动冷图仍保持流畅，重启后按需复用历史结果。
+
+**架构**　由工作区持有共享运行时，先查内存，再按可见性查 IndexedDB，仅将未命中请求交给可取消的队列。对话 UI 通过已有插槽注入，知识文档保留 Crepe Portal，两者使用同一图表组件。
+
+**技术栈**　React、TypeScript、Streamdown 2.8.1、@assistant-ui/react-streamdown 0.3.23、Mermaid 11.17.2、IndexedDB、Vitest、Testing Library、Playwright Chromium。
+
+**规格**　[Mermaid 图表渲染优化设计与验收 A1–A6](../specs/2026-12-19-mermaid-rendering-design.md) · [基线和实验方法](<../../Mermaid 重渲染问题分析与优化.md>)
+
+## 全局约束
+
+- 仓库根目录运行命令。实施前读 `apps/web/AGENTS.md`、`apps/web/ARCHITECTURE.md`、本规格和问题记录。路径简写 `W = apps/web/src`、`M = apps/web/src/components/markdown/mermaid`、`U = apps/web/src/components/assistant-ui/elements`。不新建 worktree、不派发子代理、不改生成路由、后端或依赖白名单。
+- 执行前先从完整计划读取 Task 8 步骤 1，采集同机基线，再改产品代码。每项先看到真实断言失败或缺少预期的新入口，后实现，跑绿目标测试、`pnpm --filter web typecheck` 和 `pnpm --filter web check:deps`。提交前只暂存本项列明的文件及计划勾选，核对 `git diff --cached --check` 和 `git diff --cached --stat`。首次实施前核对关联文档的跟踪状态，保留已有修改，勿混入其他改动。
+- 已确认的共享边界为同一工作区复用图表、直接使用 Mermaid、增加两级缓存和退出清理。工程选型沿用已有层次。assistant-ui 生产代码只依赖自身、第三方、components/ui 和 lib/utils 的 cn，不能导入 M、Scope 或其他功能。app 负责组装，features/chat 只注入插槽，lib/storage 不依赖组件。不授权新增白名单、替换 Markdown 引擎或修改第三方包。
+- 16 MiB 内存、256 MiB 持久层，按字节 LRU 超限回收至 80%。两个实际主题共享上限，禁止预生成未用主题。Scope 终止即停写，明确退出才清对应分区，关闭保留持久缓存。300 px 观察余量、150 ms 停滚兜底、500 ms 空闲超时、引擎并发 1、编辑防抖 250 ms。禁止将固定 300 ms 等待带回命中路径。
+- 下列类型由 `M/cache.ts` 导出。`Theme = 'light' | 'dark'`，`Request = { source: string; theme: Theme }`，`Diagram = { svg: string; width: number; height: number }`。`Scope` 从 `W/lib/workspace.ts` 导入，仅应用和共享图表侧使用。测试以行为和数据为准，不锁定 CSS 类名、内部节点数量、图标或像素截图。
+
+## 审查重点
+
+1. 流式补全围栏、同一消息多个图和推理片段同时出现时，只提交真正完整的图，不破坏普通代码高亮。Task 6。
+2. 快速滚过后立刻折返、两个容器共享请求又只卸载其中一个时，取消仅影响离开的消费者。Task 4、5、8。
+3. 系统主题反复切换或文档编辑时旧图迟到，不能覆盖新结果、错误导出或弄脏草稿。Task 4、5、7。
+4. 切用户、跨窗口退出、同一账号重新登录且旧写入晚到时，不能读回旧分区或复活已清理的记录。Task 2、3、4。
+5. 磁盘满、升级阻塞、缓存被篡改或同图同时全屏时，应用仍可交互，导出安全且资源最终释放。Task 1、2、5、8。
+
+## 文件与任务顺序
+
+| 任务 | 主要文件和职责                                                                                                                                                      | 依赖         |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 1    | `M/cache.ts`、`M/svg.ts` 管理内存、键和净化结果                                                                                                                     | 无           |
+| 2    | `W/lib/storage/mermaid-store.ts` 管理真实 IndexedDB，`apps/web/scripts/mermaid-store.browser.mjs` 验证事务                                                          | 1 的数据契约 |
+| 3    | `W/features/auth/session.ts`、`session-provider.tsx` 与 `W/app/providers/app-providers.tsx` 传递明确退出事件                                                        | 2            |
+| 4    | `M/engine.ts`、`M/runtime.ts`、`M/visibility.ts` 完成引擎、合并、调度和取消                                                                                         | 1、2         |
+| 5    | `M/provider.tsx`、`M/context.ts`、`M/block.tsx`、`M/viewer.tsx`、`M/export.ts` 与 `W/app/providers/workspace-providers.tsx` 提供工作区运行时和操作                  | 3、4         |
+| 6    | `U/thread-components-context.ts`、`U/markdown-text.tsx`、`U/virtual-message-list.tsx`、`U/diagram-scroll.ts` 和 `W/features/chat/components/assistant.tsx` 适配聊天 | 5            |
+| 7    | `W/components/markdown/mermaid-preview.tsx`、`markdown-editor.css`、`W/globals.css` 迁移文档和移除旧插件                                                            | 5、6         |
+| 8    | `apps/web/ARCHITECTURE.md` 与本计划中的验收记录，覆盖跨入口、浏览器及桌面                                                                                           | 1–7          |
+
+新增依赖只在相关任务修改 `apps/web/package.json` 与 `pnpm-lock.yaml`。以下测试与对应生产文件同目录，浏览器脚本单列。Task 1–4 的中间产物不改变现有两处 UI，Task 6、7 依次切换。
+
+### Task 1：定义缓存身份、内存 LRU 与安全 SVG
+
+**文件**　新增 `M/cache.ts`、`M/svg.ts`、`M/cache.test.ts`、`M/svg.test.ts`。修改 `apps/web/package.json`、`pnpm-lock.yaml`。
+
+**接口**　`memoryKey(input: Request): string`、`persistentKey(input: Request): Promise<string | null>`、`createMemoryCache(limit?: number)` 返回 `get(key: string): Diagram | undefined`、`set(key: string, value: Diagram): void`、`remove(key: string): void`、`clear(): void`。`validateSvg(raw: string): Diagram | null` 是生成与持久层读取共用的入口。
+
+- [x] **1. 先写键与缓存测试。** 测试名 `separates themes and preserves whitespace`、`evicts by bytes and refreshes recency`、`rejects active SVG and keeps local markers`。用独立 TextEncoder 计算含中文键和 SVG 的字节数，验证覆盖扣旧、get 提升、超限降至 80%、超大项不驱逐其他条目。断言示例使用已构造的浅色请求和独立恶意样本。
+
+```ts
+expect(memoryKey(light)).not.toBe(memoryKey({ ...light, theme: 'dark' }))
+const diskKey = await persistentKey(light)
+expect(diskKey).toBeTruthy()
+expect(diskKey).not.toContain(light.source)
+expect(validateSvg('<svg onload="alert(1)"><script/></svg>')).toBeNull()
+```
+
+- [x] **2. 运行** `pnpm --filter web test mermaid/cache mermaid/svg`，确认新入口缺失导致失败。
+- [x] **3. 实现内存与摘要。** 使用有序 Map，命中移到末尾。仅规范换行，适配器补入的末尾换行在入口处理。将精确引擎版本 `11.17.2`、配置版本 `1` 和主题与源码组成无歧义元组。内存立即取键，磁盘键用 Web Crypto 对源码做 SHA-256 后与版本和主题组合，异常回 null。分区由调用者提供。加入版本变化、摘要不可用和内容相同跨入口的断言。
+- [x] **4. 实现净化。** 运行 `pnpm --filter web add --save-exact dompurify@3.5.1`，直接声明锁文件中已有版本。解析独立 SVG 文档，拒绝非 SVG、解析失败、事件、脚本、foreignObject、外链、动画及危险样式。限制为图内引用，按允许的绘图样式重建 CSS，不能仅靠字符串替换。用有合法尺寸的恶意样本分别覆盖 CSS 导入、外链和事件，再用真实箭头、渐变、中文与 viewBox 验证正常图。由 viewBox 或有限正尺寸得到宽高，拒绝无效值。确保验证后结果可再次验证。
+- [x] **5. 验证并提交。** 重跑步骤 2，所有样本通过，依赖差异仅含预期版本。按全局约束检查后执行 `git commit -m "feat(web): 定义 Mermaid 缓存键与安全图像边界"`。
+
+### Task 2：实现有界的 IndexedDB 缓存
+
+**文件**　新增 `W/lib/storage/mermaid-store.ts`、`W/lib/storage/mermaid-store.test.ts`、`apps/web/scripts/mermaid-store.browser.mjs`。修改 `apps/web/package.json`、`pnpm-lock.yaml`。
+
+**接口**　由存储层声明 `Owner = { origin: string; userId: string }`、`StoredDiagram = { svg: string; width: number; height: number }`，不导入组件类型。`openMermaidStore(owner: Owner, signal: AbortSignal, limit?: number)` 返回 `read(key: string): Promise<StoredDiagram | null>`、`write(key: string, value: StoredDiagram): Promise<void>`、`remove(key: string): Promise<void>`、`close(): void`。另导出 `clearMermaidOwner(owner: Owner): Promise<void>`。会话期故障按未命中或放弃写入处理。
+
+- [ ] **1. 用真实存储编写失败测试。** 通过 `pnpm --filter web add -D --save-exact playwright@1.66.0` 声明仓库已有版本，仅供测试。脚本用 Vite 的 `createServer({ configFile: false, ... })` 绑定回环随机端口，提供空白同源页并导入实际存储模块，关闭时释放浏览器和服务。`survives reopen but isolates owners` 覆盖同名键、换来源、关闭重开。`serializes cleanup and stale writes` 用同一浏览器上下文的两页交错写入和清理，旧实例晚写必须失效，新实例可写。示例断言在浏览器脚本中用 node:assert/strict 核验回传结果。
+
+```js
+assert.equal(afterReopen.svg, original.svg)
+assert.equal(otherOwner, null)
+assert.equal(afterLateWrite, null)
+```
+
+- [ ] **2. 运行** `pnpm --filter web exec node scripts/mermaid-store.browser.mjs`，确认因存储入口缺失失败。另在 Vitest 中模拟无 IndexedDB、请求阻塞、事务失败与配额不足，运行 `pnpm --filter web test mermaid-store` 看到失败。
+- [ ] **3. 建库。** 使用原生 IndexedDB，库名 `feynman-mermaid`，版本 1。entries 主键为 [origin, userId, key]，索引为 [origin, userId] 与 lastAccessedAt。meta 保存全库总字节与各分区清理代次。实例绑定创建时取得的代次，读写事务内比对，清理事务提升代次并仅删除对应分区。先检查 signal，取消时中止未完成事务，跨窗口已失效的实例拒绝后续读写。处理 versionchange、blocked 和打开超时，迟到连接主动关闭。
+- [ ] **4. 实现容量管理。** 同一读写事务内更新短键元数据与 SVG 字节总量，按主键覆盖扣旧，读取时更新访问时间。超过 256 MiB 从最旧开始清到 80% 以内，单个超过上限不写。配额错误先回收再重试一次，失败降级。小额度测试验证跨分区总量、淘汰顺序、更新大小、删除和中途 abort，无需写满真实磁盘。
+- [ ] **5. 验证并提交。** 两条命令均退出 0，脚本断言真实重开、分区隔离与淘汰，Vitest 断言重试次数不超过 1。完成全局检查后执行 `git commit -m "feat(web): 按用户持久化 Mermaid 图表并限制容量"`。
+
+### Task 3：将持久层清理绑定到明确退出
+
+**文件**　修改 `W/features/auth/session.ts`、`W/features/auth/session-provider.tsx`、`W/features/auth/session.test.ts`、`W/app/providers/app-providers.tsx`。
+
+**接口**　`Session` 接受可选构造参数 `onSignOutTarget?: (owner: Pick<Scope, 'origin' | 'userId'>) => void`。`SessionProvider` 同名可选属性只在创建会话时注入。应用入口传稳定回调，调用 Task 2 的 `clearMermaidOwner(owner): Promise<void>`。认证模块不引用图表组件或存储实现。
+
+- [ ] **1. 编写回归测试。** `clears the pending owner only on explicit logout` 断言本地退出、重试与跨窗口 pendingKey 事件均锁定目标身份。`preserves disk cache on ordinary release` 覆盖 dispose、短时身份复核、服务不可用、普通关闭。模拟清理失败，退出与登录重试仍可完成。
+
+```ts
+expect(onSignOutTarget).toHaveBeenCalledWith({
+  origin: scope.origin,
+  userId: scope.userId,
+})
+expect(scope.signal.aborted).toBe(true)
+```
+
+- [ ] **2. 运行** `pnpm --filter web test features/auth/session`，确认退出目标尚未上报，原有会话用例可作为对照。
+- [ ] **3. 接线。** 复用 Session 的 signOut、pendingKey 和 storage 事件路径。先使对应旧 Scope 失效再触发清理。处理首轮 pendingStorage 异常、恢复未完成退出和同一身份重登。不得把删除放到通用 release、组件卸载或 verify。重复通知按同一次退出去重，迟到通知不得针对新身份清理。回调隔离异常，不 await 持久层，不改变现有网络顺序。
+- [ ] **4. 验证并提交。** 重跑步骤 2 和 Task 2 浏览器脚本，确认跨窗口旧写入被拒、正常关闭数据仍在。全局检查后执行 `git commit -m "feat(web): 明确退出时清理对应用户的图表缓存"`。
+
+### Task 4：实现去重、优先级与滚动保护
+
+**文件**　新增 `M/engine.ts`、`M/runtime.ts`、`M/visibility.ts` 和同名 `.test.ts` 文件。修改 `apps/web/package.json`、`pnpm-lock.yaml`。
+
+**接口**　`renderDiagram(input: Request): Promise<Diagram>`。`Demand = 'none' | 'near' | 'visible' | 'active'`。`watchVisibility(target: HTMLElement, notify: (zone: 'none' | 'near' | 'visible', scrolling: boolean) => void): () => void`。`createDiagramRuntime(scope: Scope)` 返回 `peek(input: Request): Diagram | undefined`、`subscribe(input: Request, notify: (result: Diagram | Error) => void)`、`invalidate(input: Request): void` 和 `dispose(): void`。每个订阅提供 `update(demand: Demand, scrolling: boolean): void` 与 `release(): void`。使用 Task 1 键、内存和净化入口及 Task 2 的 openMermaidStore，读回一律重新验证。
+
+- [ ] **1. 先写可控时钟与延迟 Promise 测试。** `skips idle and engine on hit` 验证内存命中不查盘，磁盘命中不加载引擎。`drops passing charts and promotes visible work` 检查冷图滚动时不启动、离开取消、折返重入、主动操作提升、附近空闲超时后仍复查。`keeps a second subscriber alive` 与 `ignores stale completions` 涵盖同键双订阅、旧结果、StrictMode 重新挂载、异常重试和身份失效。
+
+```ts
+first.release()
+second.update('visible', false)
+await vi.waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(1))
+expect(firstNotify).not.toHaveBeenCalled()
+```
+
+- [ ] **2. 运行** `pnpm --filter web test mermaid/runtime mermaid/engine mermaid/visibility`，确认缺少实现。另写两个独立 Scope 同时切换主题的测试，记录初始化与 render 顺序和最大并发。
+- [ ] **3. 实现引擎。** `pnpm --filter web add --save-exact mermaid@11.17.2`，暂留旧插件。仅在实际执行时 `import('mermaid')`。每个任务在全页串行执行范围内设置 default 或 dark、strict、startOnLoad=false、suppressErrorRendering=true、根级 htmlLabels=false，锁住安全配置。每次用新 ID，调用 validateSvg，失败抛出可重试错误。全局只共享串行执行权，不保留用户图表。任务之间让出主线程，拒绝后继续下一项，验证同一时间至多一个引擎调用。
+- [ ] **4. 实现调度。** 每个 Scope 一个在途 Map。订阅先 peek，远处无操作，near 及以上才算摘要并合并查盘。invalidate 移除内存和磁盘中的同键结果并废弃旧代次。损坏条目删除后按未命中处理。按有效订阅取最高可执行优先级，active > visible > near，普通滚动阻止新计算。near 先申请空闲回调，不能占住执行位，无该 API 时用可取消定时任务。执行前与每次异步返回复查 signal、代次和订阅。先回填 L1 并通知，再异步写 L2。释放最后一个订阅时取消排队、清理回调，已运行同键仍去重，零消费者的结果丢弃。
+- [ ] **5. 实现容器感知。** 两个观察范围分别为 0 和 300 px，选择最近滚动祖先或窗口，临近区域用 500 ms 空闲超时。按滚动容器共享监听器，最后一个观察者释放后解绑。优先使用 scrollend，缺失时以最后一次 scroll 后 150 ms 判停。无 IntersectionObserver 时确保仍可显示。验证两个容器互不阻塞，149 ms 仍在滚动，第 150 ms 恢复。
+- [ ] **6. 验证并提交。** 重跑步骤 2 和 Task 1 测试。确认等待中的 idle 不阻塞主动图，渲染异常不缓存，主题反复切换不乱序，导入依赖没有第二份引擎。全局检查后执行 `git commit -m "feat(web): 按可见性调度并复用 Mermaid 渲染任务"`。
+
+### Task 5：接入工作区运行时，完成查看、复制和导出
+
+**文件**　新增 `M/context.ts`、`M/provider.tsx`、`M/block.tsx`、`M/viewer.tsx`、`M/export.ts`、`M/block.test.tsx`、`M/viewer.test.tsx`、`M/export.test.ts`。修改 `W/app/providers/workspace-providers.tsx`。
+
+**接口**　`MermaidProvider({ scope, children }: { scope: Scope; children: ReactNode })`，`MermaidBlock({ source, complete, scrolling }: { source: string; complete: boolean; scrolling?: boolean })`，`DiagramViewer({ source, diagram, onActivate }: { source: string; diagram?: Diagram; onActivate: () => void })`，`downloadDiagram(format: 'mmd' | 'svg' | 'png', source: string, diagram?: Diagram): Promise<void>`。使用 `createDiagramRuntime(scope)` 的 peek、subscribe、dispose 和 `watchVisibility(target, notify)`，不导入 chat。
+
+- [ ] **1. 编写组件与导出测试。** `reuses the same scope across remounts` 同时挂两块、卸载重挂并模拟刷新。`only renders the resolved theme on demand` 覆盖未解析、跟随系统、空闲、浅深浅和乱序返回。`keeps inline wheel native and releases overlays` 验证焦点、Esc、遮罩恢复、卸载和 URL 释放。`exports displayed bytes without rerender` 检查 MMD 原文、SVG 内容、PNG 类型和尺寸，失败可恢复。
+
+```ts
+expect(screen.getByRole('img')).toBeVisible()
+expect(screen.queryByRole('status')).toBeNull()
+expect(renderDiagram).toHaveBeenCalledTimes(1)
+```
+
+- [ ] **2. 运行** `pnpm --filter web test mermaid/block mermaid/viewer mermaid/export`，确认新入口缺失。对下载与全屏场景先记录基线调用数，操作后断言增量为零。
+- [ ] **3. 挂载运行时。** MermaidProvider 放在 WorkspaceScopeProvider 内、ConversationsProvider 外。按 Scope 身份创建，不能跟随 threadId、主题或 masked 重建。构造阶段不注册外部监听，effect 清理可应对 StrictMode 重挂。遮罩时暂停新需求、关闭 Dialog 和菜单，保留内联尺寸。失效或卸载 dispose，不清磁盘。测试使用真实 Provider 和可控 Scope，不创建匿名全局缓存。
+- [ ] **4. 实现块。** 从 next-themes 读取 resolvedTheme。同步 peek 决定首轮展示，按键注册订阅，结合视口与滚动状态更新需求，有显式 scrolling 时优先采用它。源码、主题、身份变化时在渲染阶段防止串图。仅同源码主题切换允许保留带原背景的旧图，暂禁旧图导出。未闭合不订阅，失败清理在途项后可重试。仅首次未命中保留稳定占位，以缓存宽高设置比例并限制最大尺寸。损坏图片解码失败通过 runtime.invalidate 剔除对应条目、至多自动重试一次，避免无限循环。
+- [ ] **5. 实现查看器与下载。** 复用 `W/components/ui/dialog.tsx`。工具栏提供复制、下载和放大。图像以各自 Blob URL 装载，内联滚轮不 preventDefault，显式按钮缩放、拖动、复位，在弹窗中启用滚轮缩放、适应窗口、实际大小与 Esc 返回。主动请求提升为 active。SVG 只用已净化内容，PNG 在图像解码后按真实比例绘制到有像素上限的 canvas，再用 toBlob 导出，MMD 和复制直接用源码。释放对象 URL、指针捕获和全局监听。检查窄屏、复制拒绝、下载异常与同图双实例。
+- [ ] **6. 验证并提交。** 重跑步骤 2 和运行时测试，确保热命中首次同步查询可找到图片，无空闲主题任务、无额外引擎调用。全局检查后执行 `git commit -m "feat(web): 提供工作区共享的 Mermaid 查看与导出组件"`。
+
+### Task 6：通过对话插槽接管完整的 Mermaid 围栏
+
+**文件**　修改 `U/thread-components-context.ts`、`U/markdown-text.tsx`、`U/virtual-message-list.tsx`、`U/markdown-text.test.tsx`、`U/virtual-message-list.test.ts` 和 `W/features/chat/components/assistant.tsx`。新增 `U/diagram-scroll.ts`、`W/features/chat/components/assistant.mermaid.test.tsx`。复用 `U/test/thread-harness.tsx` 现有 components 参数。
+
+**接口**　`ThreadComponents` 增加 `Mermaid?: ComponentType<{ source: string; complete: boolean; scrolling?: boolean }>`。`DiagramScrollContext = createContext<boolean | undefined>(undefined)` 定义在 U 内。上层的 Assistant 提供 `Mermaid: MermaidBlock`。测试用插槽桩验证 UI 契约，功能集成测试注入 Task 5 的真实 Provider 与组件。
+
+- [ ] **1. 先写流式与回归测试。** `waits for the real closing fence` 从原始消息逐段喂入两种围栏、四反引号内含三反引号、两个同源块、未闭合后中止、只有闭合符变化、推理块与随后正文。`preserves the default renderer for other code` 覆盖无插槽、内联、普通语言、未知语言、复制与 Shiki。现有 MarkdownText 测试对内联 SVG 结构和英文错误文案的断言改为用户可观察行为，保留错误仅影响单块、CJK、公式、GFM、原生滚轮和代码高亮的覆盖。
+
+```ts
+expect(renderDiagram).not.toHaveBeenCalled() // 原始围栏仍未闭合
+// 送入真实闭合行，再追加普通正文
+await waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(1))
+```
+
+- [ ] **2. 运行** `pnpm --filter web test markdown-text virtual-message-list assistant.mermaid`，确认未注入时插槽没有收到闭合事件，现有普通代码用例构成对照。不能仅使用静态消息或对 Streamdown 整体 mock。
+- [ ] **3. 接通插槽。** 在 VirtualMessageList 为消息子树传递 virtualizer.isScrolling，不改 overscan、测量或历史分页。只在 Mermaid 子组件读取滚动上下文。由 Assistant 的现有 components useMemo 注入稳定组件。U 内不引用 M。正文与推理原有 MarkdownText 入口均走同一适配。移除聊天端旧插件与只针对旧 DOM 的 wheel 拦截，不触碰其他插件。
+- [ ] **4. 只接管 Mermaid。** 在 markdown-text.tsx 用模块级稳定的 components.code，检查 data-block、语言和文本子节点，除 Mermaid 外一律交回 streamdown 的 defaultComponents.code。保留 defer、streaming、主题和安全处理。显式传 `parseMarkdownIntoBlocksFn={parseMarkdownIntoBlocks}` 避开适配层预修复，并用 `useIsCodeFenceIncomplete()` 读取块状态。测试必须证明自动补齐不能触发计算。若流结束时钩子无法区分未闭合，使用消息原文最后一个分块的开闭围栏信息校验该尾块，不能按源码字符串全局匹配、影响前面的同源块或对所有正文禁用修复。终止且未闭合时只展示源码提示。
+- [ ] **5. 验证并提交。** 重跑步骤 2 和 `pnpm --filter web test assistant.slash chat-runtime-integration`。验证真实组件复制、无默认防抖、滚动中冷图不执行、热图可显示，普通代码工具栏和行内样式保持。全局检查后执行 `git commit -m "feat(chat): 通过消息插槽复用 Mermaid 图表并识别流式围栏"`。
+
+### Task 7：迁移知识文档并移除旧插件
+
+**文件**　修改 `W/components/markdown/mermaid-preview.tsx`、`mermaid-preview.test.tsx`、`markdown-editor.integration.test.tsx`、`markdown-editor.css`，以及 `W/globals.css`、`apps/web/package.json` 和 `pnpm-lock.yaml`。沿用 `mermaid-host.ts` 的挂载与 `markdown-editor.tsx` 的 Portal。
+
+**接口**　保留 `MermaidPreview({ source, editing }: { source: string; editing: boolean })`，直接渲染 `MermaidBlock`，传原始 source 和 `complete={true}`，滚动状态由实际文档容器提供。保留 MarkdownEditor 的 defaultValue、readOnly、onChange 等调用约定。
+
+- [ ] **1. 编写真实编辑器回归。** `shares the chat cache without dirtying the document` 在同一 Provider 下从对话切到同源文档，检查引擎调用与 onChange。`flushes only the final edit` 和 `isolates two simultaneous previews` 覆盖编辑中 249/250 ms、直接结束编辑、立即保存、撤销、只读切换、反引号与 HTML 原文、语言切换、空块、遮罩关闭全屏。将原先 mock Streamdown 拼围栏的测试改为直接检查交付给图表块的源码。真实 Crepe 测试从宿主 SVG 节点切换为图像和导出内容断言，保留对真实引擎生成内容的验证。
+
+```ts
+expect(onChange).not.toHaveBeenCalled()
+expect(renderDiagram).toHaveBeenCalledTimes(1) // 对话与只读文档共用结果
+expect(wheel.defaultPrevented).toBe(false)
+```
+
+- [ ] **2. 运行** `pnpm --filter web test markdown-editor mermaid-host mermaid-preview document-editor`，确认旧预览不能复用新缓存。
+- [ ] **3. 替换预览。** 只保留每块 250 ms 编辑防抖、空态及完成时立即传入最新原文。删除静态 Streamdown、二次围栏、key 强制重挂与旧 wheel 捕获。以共享组件自有的 data 属性替换 CSS 中 mermaid-block、mermaid-block-actions 和首子节点选择器。保持 21rem 窄块工具栏规则、只读隐藏原生工具和单份复制按钮。不写回编辑器内容，不在主题切换时重新创建编辑器。
+- [ ] **4. 清理依赖。** `pnpm --filter web remove @streamdown/mermaid`，移除 globals.css 中对应 @source。运行 `rg -n '@streamdown/mermaid|data-streamdown=.mermaid' apps/web/src apps/web/package.json`，预期没有旧插件引用。`pnpm --filter web why mermaid` 确认直接引擎为 11.17.2，不误删 Streamdown 或其他插件，检查锁文件中可选 peer 的变化。
+- [ ] **5. 验证并提交。** 重跑步骤 2、Task 6 目标测试和全局检查，确认两个文档入口与对话均可展示、编辑后立即保存包含最后一次输入。执行 `git commit -m "refactor(web): 知识文档复用图表缓存并移除旧插件"`。
+
+### Task 8：验证真实回看与滚动表现，更新架构记录
+
+**文件**　修改 `apps/web/ARCHITECTURE.md` 和 `docs/superpowers/plans/2026-12-19-mermaid-rendering.md` 的验收记录。基线和最终测试使用相同合成消息、视口、字号、主题和设备，不提交临时插桩或用户会话内容。
+
+**接口**　复用 Task 2 的浏览器脚本和 Task 4 的 `renderDiagram(input: Request): Promise<Diagram>` 观察点。原版观测插件调用底层 render，改造版观测引擎真正执行处。记录实际引擎次数、首个及全部图像就绪时间、帧间隔和首条可见消息的位置。验证范围 A1–A6。
+
+- [ ] **1. 在 Task 1 之前采集对照。** 先运行 `pnpm --filter web build` 和 `pnpm --filter web start` 启动生产基线，浏览器用模拟接口提供带 24 张 10 节点和 24 张 31 节点图的两份长会话，含一条五图消息、无图消息及相同源码文档。通过临时计数或 DevTools 断点观察实际引擎调用。记录版本、设备与测试数据生成方式。正式测量移除会暂停执行的断点，以非暂停计数器配合 performance.now 计时，原版以 SVG 插入并完成布局、新版以图片解码且布局就绪为终点，另用录屏核对首个可见帧。先复现切回会话、滚远再返回仍有重复调用。若未复现，检查是否确实卸载或已存在其他缓存。另按问题记录第 5 节的固定高度条件保留可比较的独立实验，不混用两种页面数据。
+- [ ] **2. 验证 A1、A3、A4。** 两端分别测首次、切会话、滚动返回、同源文档、确认 IndexedDB 事务完成后刷新和关闭重开、浅深浅及跟随系统、退出换用户、额度拒绝和损坏记录。计数断言为持久命中、热命中及回切已缓存主题各新增 0 次引擎调用。首次未使用主题为 0，实际切换才生成。截图或录屏核查占位、遮罩、主题回填和首条可见消息锚点，分开记录读盘和冷启动时间。
+- [ ] **3. 验证 A2、A6。** 正式构建与同机基线重复相同滚动轨迹，冷、热分组各至少 3 次。程序化快速扫过整个列表约 1.5 秒，停留 850 ms 后继续观察至最终图就绪。分别列出每组引擎次数、超过 33.5 ms 的帧间隔数、停滚到可见图就绪的时间。热图不得重新计算，冷图不得执行已取消任务，静止请求不固定等 300 ms。与同机原版对比长帧中位数和滚动锚点，若长帧增加、白屏、滚动跳变或最终图饥饿，回到 Task 4–6 修复再测。独立实验中的 2 次和 17.4 ms 不能作为真实应用的硬阈值。每次回看及滚动对照分别检查以下断言。
+
+```js
+assert.equal(warm.engineCallsAfter - warm.engineCallsBefore, 0)
+assert.equal(cold.executedAfterCancellation, 0)
+assert.equal(cold.finalVisibleReady, true)
+assert.ok(candidate.medianLongGaps <= baseline.medianLongGaps)
+```
+
+- [ ] **4. 验证 A5、A6。** 在浏览器及 Electron 应用窗口检查真实中文流程图、时序图、树形图、长文本、重复图、窄屏与三档字号，核对标签、样式、箭头、焦点与拖动。打开导出的 SVG、PNG、MMD 核对内容及清晰度。用无害的外部资源标记验证拒绝加载，检查控制台和网络。测试推理、正文、中止、纠错、全屏 Esc、遮罩、编辑、保存与重开，不得把对桌面前端构建的浏览器测试写成实际 Electron 验收。
+- [ ] **5. 全量验证。** 依次执行 `pnpm --filter web exec node scripts/mermaid-store.browser.mjs`、`pnpm --filter web check:deps`、`pnpm --filter web typecheck`、`pnpm --filter web lint`、`pnpm --filter web test`、`pnpm --filter web build`、`pnpm --filter web build:desktop`。全部退出 0，无新增依赖越界或警告。两种构建共用 out，先验证 Web 产物再构建桌面端。桌面实际交互使用 `pnpm dev:desktop`，先停止占用 3000 端口的 Web 实例。检查未改动路由生成文件、旧插件已移除、热启动命中无需执行引擎模块。
+- [ ] **6. 记录并提交。** 更新 Web 架构中的 Markdown、依赖方向、清理时机和排查入口。在本任务下追加 A1–A6 实测表，每行写明环境、前后数值、验证结论与未覆盖项。没有运行的检查不能标为通过。核对差异后执行 `git commit -m "docs(web): 记录 Mermaid 缓存架构与滚动验收结果"`。
