@@ -1,6 +1,6 @@
 import type { UIMessage } from 'ai'
 import { render, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { ThreadHarness } from './test/thread-harness'
 
@@ -95,62 +95,31 @@ describe('MarkdownText', () => {
     expect(container).toHaveTextContent('测试')
   })
 
-  it('renders a mermaid fence as an SVG diagram', async () => {
-    const { container } = renderMarkdown(
-      ['```mermaid', 'flowchart LR', '  A --> B', '```'].join('\n'),
-    )
-
-    await waitFor(
-      () => {
-        expect(
-          container.querySelector(
-            '[data-streamdown="mermaid-block"] svg:not([aria-hidden="true"])',
+  it('passes complete diagram source to the injected component', async () => {
+    const source = 'flowchart LR\n  A --> B'
+    const { findByRole } = render(
+      <ThreadHarness
+        initialMessages={[
+          {
+            id: 'd',
+            role: 'assistant',
+            parts: [{ type: 'text', text: '~~~mermaid\n' + source + '\n~~~' }],
+          },
+        ]}
+        components={{
+          Mermaid: ({ source, complete }) => (
+            <output>{complete && source}</output>
           ),
-        ).toBeInTheDocument()
-      },
-      { timeout: 5000 },
+        }}
+      />,
     )
-
-    const diagram = container.querySelector(
-      '[data-streamdown="mermaid-block"] svg:not([aria-hidden="true"])',
-    )
-    const labels = [...(diagram?.querySelectorAll('.node') ?? [])].map(
-      node => node.textContent,
-    )
-    expect(labels).toStrictEqual(['A', 'B'])
+    expect((await findByRole('status')).textContent).toBe(source)
   })
-
-  it('blocks mermaid wheel zoom without preventing page scroll', async () => {
-    const { container } = renderMarkdown(
-      ['```mermaid', 'flowchart LR', '  A --> B', '```'].join('\n'),
+  it('keeps source readable without a diagram slot', async () => {
+    const { container } = renderMarkdown('~~~mermaid\nA --> B\n~~~')
+    await waitFor(() =>
+      expect(container.querySelector('code')).toHaveTextContent('A --> B'),
     )
-
-    await waitFor(
-      () => {
-        expect(
-          container.querySelector(
-            '[data-streamdown="mermaid-block"] svg:not([aria-hidden="true"])',
-          ),
-        ).toBeInTheDocument()
-      },
-      { timeout: 5000 },
-    )
-
-    const diagram = container.querySelector(
-      '[data-streamdown="mermaid-block"] svg:not([aria-hidden="true"])',
-    )!
-    const wheelListener = vi.fn()
-    diagram.addEventListener('wheel', wheelListener)
-    const wheel = new WheelEvent('wheel', {
-      bubbles: true,
-      cancelable: true,
-      deltaY: 100,
-    })
-
-    diagram.dispatchEvent(wheel)
-
-    expect(wheelListener).not.toHaveBeenCalled()
-    expect(wheel.defaultPrevented).toBe(false)
   })
 
   it('preserves GFM formatting and native inline code', () => {
@@ -172,30 +141,5 @@ describe('MarkdownText', () => {
     expect(container.querySelector('table')).toHaveTextContent('Name')
     expect(container.querySelector('table')).toHaveTextContent('Value')
     expect(container.querySelector('table')).toHaveTextContent('1')
-  })
-
-  it('keeps surrounding content visible when mermaid rendering fails', async () => {
-    const { container } = renderMarkdown(
-      [
-        'Before diagram',
-        '',
-        '```mermaid',
-        'not a valid mermaid diagram',
-        '```',
-        '',
-        'After diagram',
-      ].join('\n'),
-    )
-
-    expect(container).toHaveTextContent('Before diagram')
-    await waitFor(
-      () => {
-        expect(
-          container.querySelector('[data-streamdown="mermaid-block"]'),
-        ).toHaveTextContent('Mermaid Error:')
-      },
-      { timeout: 5000 },
-    )
-    expect(container).toHaveTextContent('After diagram')
   })
 })

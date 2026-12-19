@@ -1,3 +1,4 @@
+import { DiagramScrollContext } from './diagram-scroll'
 import { ThreadPrimitive, useAuiState } from '@assistant-ui/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -157,7 +158,7 @@ export function VirtualMessageList({
   ])
 
   return (
-    <>
+    <DiagramScrollContext.Provider value={virtualizer.isScrolling}>
       <div
         className={
           count > 0 || isLoadingEarlier || error !== null
@@ -222,6 +223,6 @@ export function VirtualMessageList({
           )
         })}
       </div>
-    </>
+    </DiagramScrollContext.Provider>
   )
 }

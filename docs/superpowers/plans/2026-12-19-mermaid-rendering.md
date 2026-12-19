@@ -148,7 +148,7 @@ expect(renderDiagram).toHaveBeenCalledTimes(1)
 
 **接口**　`ThreadComponents` 增加 `Mermaid?: ComponentType<{ source: string; complete: boolean; scrolling?: boolean }>`。`DiagramScrollContext = createContext<boolean | undefined>(undefined)` 定义在 U 内。上层的 Assistant 提供 `Mermaid: MermaidBlock`。测试用插槽桩验证 UI 契约，功能集成测试注入 Task 5 的真实 Provider 与组件。
 
-- [ ] **1. 先写流式与回归测试。** `waits for the real closing fence` 从原始消息逐段喂入两种围栏、四反引号内含三反引号、两个同源块、未闭合后中止、只有闭合符变化、推理块与随后正文。`preserves the default renderer for other code` 覆盖无插槽、内联、普通语言、未知语言、复制与 Shiki。现有 MarkdownText 测试对内联 SVG 结构和英文错误文案的断言改为用户可观察行为，保留错误仅影响单块、CJK、公式、GFM、原生滚轮和代码高亮的覆盖。
+- [x] **1. 先写流式与回归测试。** `waits for the real closing fence` 从原始消息逐段喂入两种围栏、四反引号内含三反引号、两个同源块、未闭合后中止、只有闭合符变化、推理块与随后正文。`preserves the default renderer for other code` 覆盖无插槽、内联、普通语言、未知语言、复制与 Shiki。现有 MarkdownText 测试对内联 SVG 结构和英文错误文案的断言改为用户可观察行为，保留错误仅影响单块、CJK、公式、GFM、原生滚轮和代码高亮的覆盖。
 
 ```ts
 expect(renderDiagram).not.toHaveBeenCalled() // 原始围栏仍未闭合
@@ -156,10 +156,10 @@ expect(renderDiagram).not.toHaveBeenCalled() // 原始围栏仍未闭合
 await waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(1))
 ```
 
-- [ ] **2. 运行** `pnpm --filter web test markdown-text virtual-message-list assistant.mermaid`，确认未注入时插槽没有收到闭合事件，现有普通代码用例构成对照。不能仅使用静态消息或对 Streamdown 整体 mock。
-- [ ] **3. 接通插槽。** 在 VirtualMessageList 为消息子树传递 virtualizer.isScrolling，不改 overscan、测量或历史分页。只在 Mermaid 子组件读取滚动上下文。由 Assistant 的现有 components useMemo 注入稳定组件。U 内不引用 M。正文与推理原有 MarkdownText 入口均走同一适配。移除聊天端旧插件与只针对旧 DOM 的 wheel 拦截，不触碰其他插件。
-- [ ] **4. 只接管 Mermaid。** 在 markdown-text.tsx 用模块级稳定的 components.code，检查 data-block、语言和文本子节点，除 Mermaid 外一律交回 streamdown 的 defaultComponents.code。保留 defer、streaming、主题和安全处理。显式传 `parseMarkdownIntoBlocksFn={parseMarkdownIntoBlocks}` 避开适配层预修复，并用 `useIsCodeFenceIncomplete()` 读取块状态。测试必须证明自动补齐不能触发计算。若流结束时钩子无法区分未闭合，使用消息原文最后一个分块的开闭围栏信息校验该尾块，不能按源码字符串全局匹配、影响前面的同源块或对所有正文禁用修复。终止且未闭合时只展示源码提示。
-- [ ] **5. 验证并提交。** 重跑步骤 2 和 `pnpm --filter web test assistant.slash chat-runtime-integration`。验证真实组件复制、无默认防抖、滚动中冷图不执行、热图可显示，普通代码工具栏和行内样式保持。全局检查后执行 `git commit -m "feat(chat): 通过消息插槽复用 Mermaid 图表并识别流式围栏"`。
+- [x] **2. 运行** `pnpm --filter web test markdown-text virtual-message-list assistant.mermaid`，确认未注入时插槽没有收到闭合事件，现有普通代码用例构成对照。不能仅使用静态消息或对 Streamdown 整体 mock。
+- [x] **3. 接通插槽。** 在 VirtualMessageList 为消息子树传递 virtualizer.isScrolling，不改 overscan、测量或历史分页。只在 Mermaid 子组件读取滚动上下文。由 Assistant 的现有 components useMemo 注入稳定组件。U 内不引用 M。正文与推理原有 MarkdownText 入口均走同一适配。移除聊天端旧插件与只针对旧 DOM 的 wheel 拦截，不触碰其他插件。
+- [x] **4. 只接管 Mermaid。** 在 markdown-text.tsx 用模块级稳定的 components.code，检查 data-block、语言和文本子节点，除 Mermaid 外一律交回 streamdown 的 defaultComponents.code。保留 defer、streaming、主题和安全处理。显式传 `parseMarkdownIntoBlocksFn={parseMarkdownIntoBlocks}` 避开适配层预修复，并用 `useIsCodeFenceIncomplete()` 读取块状态。测试必须证明自动补齐不能触发计算。若流结束时钩子无法区分未闭合，使用消息原文最后一个分块的开闭围栏信息校验该尾块，不能按源码字符串全局匹配、影响前面的同源块或对所有正文禁用修复。终止且未闭合时只展示源码提示。
+- [x] **5. 验证并提交。** 重跑步骤 2 和 `pnpm --filter web test assistant.slash chat-runtime-integration`。验证真实组件复制、无默认防抖、滚动中冷图不执行、热图可显示，普通代码工具栏和行内样式保持。全局检查后执行 `git commit -m "feat(chat): 通过消息插槽复用 Mermaid 图表并识别流式围栏"`。
 
 ### Task 7：迁移知识文档并移除旧插件
 
