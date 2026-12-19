@@ -2,20 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import {
   countCharacters,
-  documentPreview,
+  documentTitle,
   formatCount,
 } from './knowledge-doc-preview'
 
-describe('knowledge doc preview', () => {
-  it('builds a document preview', () => {
-    expect(documentPreview('# 题目\n第一行\n\n第二行')).toEqual({
-      title: '题目',
-      excerpt: '第一行 第二行',
-    })
-    expect(documentPreview('正文没有标题')).toEqual({
-      title: '正文没有标题',
-      excerpt: '',
-    })
+describe('knowledge doc metadata', () => {
+  it('prefers the first heading and falls back to the first nonempty line', () => {
+    expect(documentTitle('引言\n# 题目\n第一行')).toBe('题目')
+    expect(documentTitle('\n正文没有标题\n第二行')).toBe('正文没有标题')
+    expect(documentTitle('')).toBeUndefined()
   })
 
   it('counts visible characters without markdown markers', () => {

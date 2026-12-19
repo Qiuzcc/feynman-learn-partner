@@ -226,9 +226,9 @@ describe('KnowledgeDocExchange', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('expands and collapses a long document preview', async () => {
+  it('opens the document in the panel without showing its contents in the card', async () => {
     const excerpt = '这是一段正文。'.repeat(16)
-    await renderCard(
+    const { onOpenPanel } = await renderCard(
       makeRun({
         stage: 'document',
         document: `# 标题\n${excerpt}`,
@@ -236,10 +236,9 @@ describe('KnowledgeDocExchange', () => {
       }),
     )
 
-    expect(screen.getByText(excerpt)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '展开预览' }))
-    fireEvent.click(screen.getByRole('button', { name: '收起预览' }))
-    expect(screen.getByRole('button', { name: '展开预览' })).toBeInTheDocument()
+    expect(screen.queryByText(excerpt)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '打开正文' }))
+    expect(onOpenPanel).toHaveBeenCalledOnce()
   })
 })
 
