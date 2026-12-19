@@ -12,6 +12,7 @@ description: 在已有多步骤任务的规格或需求、即将修改代码之�
 **背景：** 如果在隔离 worktree 中工作，它应该是在执行时通过 `superpowers:using-git-worktrees` 技能创建的。
 
 **计划保存到：** `docs/superpowers/plans/YYYY-MM-DD-<功能名称>.md`
+
 - （用户对计划位置的偏好优先于此默认值）
 
 ## 范围检查
@@ -81,11 +82,13 @@ description: 在已有多步骤任务的规格或需求、即将修改代码之�
 ### Task N：[组件名称]
 
 **文件：**
+
 - 创建：`exact/path/to/file.py`
 - 修改：`exact/path/to/existing.py:123-145`
 - 测试：`tests/exact/path/to/test.py`
 
 **接口：**
+
 - 使用：[此任务从早期任务使用什么，给出确切签名]
 - 产出：[后续任务依赖什么，给出确切函数名称、参数和返回类型。任务实现者只能看到自己的任务，此块告诉他们相邻任务使用的名称和类型。]
 
@@ -168,7 +171,9 @@ git commit -m "feat: add specific feature"
 **“计划已完成并保存到 `docs/superpowers/plans/<文件名>.md`。请审查计划。它是否符合你的预期？”**
 
 **如果选择子代理驱动：**
+
 - **必需子技能：** 使用 superpowers:subagent-driven-development
 
 **如果选择原生方式：**
+
 - **必需子技能：** 使用 superpowers:executing-plans

@@ -4,5 +4,12 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "scripts/*.ts", "tests/**/*.ts", "dev/**/*.ts", "vitest.config.ts", "drizzle*.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "scripts/*.ts",
+    "tests/**/*.ts",
+    "dev/**/*.ts",
+    "vitest.config.ts",
+    "drizzle*.config.ts"
+  ]
 }

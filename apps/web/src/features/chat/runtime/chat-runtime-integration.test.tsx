@@ -151,12 +151,21 @@ describe('persistent runtime view integration', () => {
   it('does not queue a chat draft and only sends once after cancellation', async () => {
     const user = userEvent.setup()
     const run = {
-      runId: 'run', threadId: conversation.id, status: 'running', stage: 'outline',
-      steps: [], stats: { messageCount: 1 },
-      anchorMessageId: 'message-a', hasAnchor: true,
+      runId: 'run',
+      threadId: conversation.id,
+      status: 'running',
+      stage: 'outline',
+      steps: [],
+      stats: { messageCount: 1 },
+      anchorMessageId: 'message-a',
+      hasAnchor: true,
     }
     docApi.listKnowledgeDocRuns.mockResolvedValue([run])
-    docApi.cancelKnowledgeDocRun.mockResolvedValue({ ...run, status: 'cancelled', stage: null })
+    docApi.cancelKnowledgeDocRun.mockResolvedValue({
+      ...run,
+      status: 'cancelled',
+      stage: null,
+    })
     const requests = captureChatRequests()
     await renderChat('/chat/thread-a')
     const discard = await screen.findByRole('button', { name: '放弃生成' })

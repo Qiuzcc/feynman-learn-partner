@@ -9,7 +9,10 @@ it('masks on page restore, visibility and storage changes and releases the lock 
   const stop = session.mount()
   try {
     await vi.waitFor(() => expect(session.state.kind).toBe('ready'))
-    for (const [node, event] of [[window, 'pageshow'], [document, 'visibilitychange']] as const) {
+    for (const [node, event] of [
+      [window, 'pageshow'],
+      [document, 'visibilitychange'],
+    ] as const) {
       node.dispatchEvent(new Event(event))
       expect(session.state.kind).toBe('checking')
       await vi.waitFor(() => expect(session.state.kind).toBe('ready'))
@@ -22,7 +25,9 @@ it('masks on page restore, visibility and storage changes and releases the lock 
     server.user = null
     localStorage.removeItem(pendingKey)
     window.dispatchEvent(new StorageEvent('storage', { key: pendingKey }))
-    delayed.resolve(Response.json({ user: { id: 'A', name: 'A', email: 'a@example.org' } }))
+    delayed.resolve(
+      Response.json({ user: { id: 'A', name: 'A', email: 'a@example.org' } }),
+    )
     await vi.waitFor(() => expect(session.state.kind).toBe('guest'))
     expect(server.logout).not.toHaveBeenCalled()
   } finally {
@@ -31,20 +36,32 @@ it('masks on page restore, visibility and storage changes and releases the lock 
 })
 
 function backend() {
-  const server = { user: 'A' as string | null, owner: '', offline: false, logout: vi.fn() }
+  const server = {
+    user: 'A' as string | null,
+    owner: '',
+    offline: false,
+    logout: vi.fn(),
+  }
   const http = vi.fn(async (url: string, init: RequestInit) => {
     const id = server.user
     switch (new URL(url).pathname) {
       case '/auth/get-session':
         if (server.offline) return new Response(null, { status: 503 })
-        return Response.json(id && { user: { id, name: id, email: `${id}@example.org` } })
-      case '/identity': return Response.json({ userId: server.owner || id })
+        return Response.json(
+          id && { user: { id, name: id, email: `${id}@example.org` } },
+        )
+      case '/identity':
+        return Response.json({ userId: server.owner || id })
       case '/auth/sign-out':
-        server.logout(init.method, new Headers(init.headers).get('X-Expected-User-Id'))
+        server.logout(
+          init.method,
+          new Headers(init.headers).get('X-Expected-User-Id'),
+        )
         if (server.offline) throw new Error('offline')
         server.user = null
         return Response.json({ success: true })
-      default: throw new Error('Unexpected endpoint')
+      default:
+        throw new Error('Unexpected endpoint')
     }
   })
   vi.stubGlobal('fetch', http)
@@ -152,30 +169,43 @@ it('masks verification, preserves unchanged scope and ignores obsolete probes an
   expect(http).toHaveBeenCalledTimes(count)
 })
 
-it.each([401, 409])('coalesces workspace invalidations (%i) but ignores version conflicts', async status => {
-  const { server, http } = backend()
-  const session = new Session()
-  await session.verify()
-  const { scope } = ready(session)
-  await workspaceFetch(scope, async () => Response.json({ error: 'version_conflict' }, { status: 409 }))('/settings')
-  expect(http).toHaveBeenCalledTimes(2)
-  server.user = null
-  const send = workspaceFetch(scope, async () => Response.json({ error: 'identity_changed' }, { status }))
-  await Promise.all([send('/a'), send('/b')])
-  await vi.waitFor(() => expect(session.state.kind).toBe('guest'))
-  expect(session.state).toMatchObject({ expired: true })
-  expect(http).toHaveBeenCalledTimes(3)
-})
+it.each([401, 409])(
+  'coalesces workspace invalidations (%i) but ignores version conflicts',
+  async status => {
+    const { server, http } = backend()
+    const session = new Session()
+    await session.verify()
+    const { scope } = ready(session)
+    await workspaceFetch(scope, async () =>
+      Response.json({ error: 'version_conflict' }, { status: 409 }),
+    )('/settings')
+    expect(http).toHaveBeenCalledTimes(2)
+    server.user = null
+    const send = workspaceFetch(scope, async () =>
+      Response.json({ error: 'identity_changed' }, { status }),
+    )
+    await Promise.all([send('/a'), send('/b')])
+    await vi.waitFor(() => expect(session.state.kind).toBe('guest'))
+    expect(session.state).toMatchObject({ expired: true })
+    expect(http).toHaveBeenCalledTimes(3)
+  },
+)
 
 it('keeps a local lock after storage failure and retries with the original expected user', async () => {
   const { server } = backend()
   const session = new Session()
   await session.verify()
   const { scope } = ready(session)
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('quota') })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+    throw new Error('quota')
+  })
   await session.signOut()
   expect(scope.signal.aborted).toBe(true)
-  expect(session.state).toMatchObject({ kind: 'signingOut', retry: true, reason: 'storage' })
+  expect(session.state).toMatchObject({
+    kind: 'signingOut',
+    retry: true,
+    reason: 'storage',
+  })
   await session.verify()
   expect(session.state.kind).toBe('signingOut')
   expect(server.logout).not.toHaveBeenCalled()
@@ -193,7 +223,9 @@ it('retires the old A scope when a delayed logout event arrives after A/B/A', as
     const first = ready(session).scope
     // Another tab has already cleared its lock and signed back in as A.
     expect(localStorage.getItem(pendingKey)).toBeNull()
-    window.dispatchEvent(new StorageEvent('storage', { key: pendingKey, newValue: 'A' }))
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: pendingKey, newValue: 'A' }),
+    )
     expect(first.signal.aborted).toBe(true)
     await vi.waitFor(() => expect(session.state.kind).toBe('ready'))
     expect(ready(session).scope.epoch).toBeGreaterThan(first.epoch)

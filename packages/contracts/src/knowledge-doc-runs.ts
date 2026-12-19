@@ -15,7 +15,8 @@ export type KnowledgeDocStep = {
 export type KnowledgeDocRun = {
   runId: string
   threadId: string
-  status: 'running' | 'suspended' | 'cancelling' | 'cancelled' | 'success' | 'failed'
+  status:
+    'running' | 'suspended' | 'cancelling' | 'cancelled' | 'success' | 'failed'
   stage: 'outline' | 'document' | 'saved' | null
   outline: string | null
   document: string | null

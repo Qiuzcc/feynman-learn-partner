@@ -37,25 +37,25 @@ digraph when_to_use {
 
 ```typescript
 // ❌ 之前：猜测时序
-await new Promise(r => setTimeout(r, 50));
-const result = getResult();
-expect(result).toBeDefined();
+await new Promise(r => setTimeout(r, 50))
+const result = getResult()
+expect(result).toBeDefined()
 
 // ✅ 之后：等待条件
-await waitFor(() => getResult() !== undefined);
-const result = getResult();
-expect(result).toBeDefined();
+await waitFor(() => getResult() !== undefined)
+const result = getResult()
+expect(result).toBeDefined()
 ```
 
 ## 快速模式
 
-| 场景 | 模式 |
-|----------|---------|
+| 场景     | 模式                                                 |
+| -------- | ---------------------------------------------------- |
 | 等待事件 | `waitFor(() => events.find(e => e.type === 'DONE'))` |
-| 等待状态 | `waitFor(() => machine.state === 'ready')` |
-| 等待数量 | `waitFor(() => items.length >= 5)` |
-| 等待文件 | `waitFor(() => fs.existsSync(path))` |
-| 复杂条件 | `waitFor(() => obj.ready && obj.value > 10)` |
+| 等待状态 | `waitFor(() => machine.state === 'ready')`           |
+| 等待数量 | `waitFor(() => items.length >= 5)`                   |
+| 等待文件 | `waitFor(() => fs.existsSync(path))`                 |
+| 复杂条件 | `waitFor(() => obj.ready && obj.value > 10)`         |
 
 ## 实现
 
@@ -65,19 +65,19 @@ expect(result).toBeDefined();
 async function waitFor<T>(
   condition: () => T | undefined | null | false,
   description: string,
-  timeoutMs = 5000
+  timeoutMs = 5000,
 ): Promise<T> {
-  const startTime = Date.now();
+  const startTime = Date.now()
 
   while (true) {
-    const result = condition();
-    if (result) return result;
+    const result = condition()
+    if (result) return result
 
     if (Date.now() - startTime > timeoutMs) {
-      throw new Error(`Timeout waiting for ${description} after ${timeoutMs}ms`);
+      throw new Error(`Timeout waiting for ${description} after ${timeoutMs}ms`)
     }
 
-    await new Promise(r => setTimeout(r, 10)); // 每 10ms 轮询一次
+    await new Promise(r => setTimeout(r, 10)) // 每 10ms 轮询一次
   }
 }
 ```
@@ -99,8 +99,8 @@ async function waitFor<T>(
 
 ```typescript
 // 工具每 100ms 跳动一次，需要 2 个跳动来验证部分输出
-await waitForEvent(manager, 'TOOL_STARTED'); // 首先：等待条件
-await new Promise(r => setTimeout(r, 200));   // 然后：等待计时行为
+await waitForEvent(manager, 'TOOL_STARTED') // 首先：等待条件
+await new Promise(r => setTimeout(r, 200)) // 然后：等待计时行为
 // 200ms = 2 个 100ms 间隔，已有记录且合理
 ```
 

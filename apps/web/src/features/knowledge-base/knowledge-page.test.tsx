@@ -16,7 +16,9 @@ const apiMocks = vi.hoisted(() => ({
 
 const conversationState = { scope: testScope }
 
-vi.mock('@/features/knowledge-base/api', () => ({ knowledgeApi: () => apiMocks }))
+vi.mock('@/features/knowledge-base/api', () => ({
+  knowledgeApi: () => apiMocks,
+}))
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -39,10 +41,12 @@ const document: KnowledgeDocumentSummary = {
 
 async function renderRoute(collapsed = false, onToggleSidebar = vi.fn()) {
   await renderWithProbeRouter(
-    <TestWorkspace><KnowledgePage
-      sidebarCollapsed={collapsed}
-      onToggleSidebar={onToggleSidebar}
-    /></TestWorkspace>,
+    <TestWorkspace>
+      <KnowledgePage
+        sidebarCollapsed={collapsed}
+        onToggleSidebar={onToggleSidebar}
+      />
+    </TestWorkspace>,
   )
   return onToggleSidebar
 }
@@ -89,24 +93,20 @@ describe('KnowledgeRoute', () => {
     apiMocks.listKnowledgeDocuments.mockClear()
 
     await user.click(screen.getByRole('tab', { name: '收藏' }))
-    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith(
-      {
-        tab: 'favorites',
-        query: '',
-        sort: 'recent',
-      },
-    )
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith({
+      tab: 'favorites',
+      query: '',
+      sort: 'recent',
+    })
     await user.selectOptions(
       screen.getByRole('combobox', { name: '排序方式' }),
       'created',
     )
-    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith(
-      {
-        tab: 'favorites',
-        query: '',
-        sort: 'created',
-      },
-    )
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith({
+      tab: 'favorites',
+      query: '',
+      sort: 'created',
+    })
   })
 
   it('debounces search by 250ms', async () => {
@@ -167,9 +167,7 @@ describe('KnowledgeRoute', () => {
     await waitFor(() =>
       expect(screen.queryByText('项目说明')).not.toBeInTheDocument(),
     )
-    expect(apiMocks.deleteKnowledgeDocument).toHaveBeenCalledWith(
-      'doc-1',
-    )
+    expect(apiMocks.deleteKnowledgeDocument).toHaveBeenCalledWith('doc-1')
   })
 
   it('reloads after favoriting so an older in-flight list cannot restore stale data', async () => {
@@ -310,7 +308,9 @@ describe('KnowledgeRoute', () => {
     const otherDocument = { ...document, id: 'doc-2', title: '其他资源文档' }
     apiMocks.setKnowledgeDocumentFavorite.mockReturnValueOnce(favorite.promise)
     const view = await renderWithProbeRouter(
-      <TestWorkspace><KnowledgePage sidebarCollapsed={false} onToggleSidebar={vi.fn()} /></TestWorkspace>,
+      <TestWorkspace>
+        <KnowledgePage sidebarCollapsed={false} onToggleSidebar={vi.fn()} />
+      </TestWorkspace>,
     )
     await screen.findByText('项目说明')
 
@@ -319,7 +319,9 @@ describe('KnowledgeRoute', () => {
     apiMocks.listKnowledgeDocuments.mockResolvedValueOnce([otherDocument])
     // Rerender with the provider's next resource, as navigation would.
     view.rerenderUi(
-      <TestWorkspace><KnowledgePage sidebarCollapsed={false} onToggleSidebar={vi.fn()} /></TestWorkspace>,
+      <TestWorkspace>
+        <KnowledgePage sidebarCollapsed={false} onToggleSidebar={vi.fn()} />
+      </TestWorkspace>,
     )
     await screen.findByText('其他资源文档')
     const listCalls = apiMocks.listKnowledgeDocuments.mock.calls.length

@@ -16,7 +16,16 @@ import { useSettingsForm } from './use-model-options'
 import type { ModelEntry } from '@feynman-learn-partner/contracts'
 
 export function ModelSettings() {
-  const { api, settings, setSettings, loading, loadError: error, conflict, reload, save } = useSettingsForm()
+  const {
+    api,
+    settings,
+    setSettings,
+    loading,
+    loadError: error,
+    conflict,
+    reload,
+    save,
+  } = useSettingsForm()
   const [addOpen, setAddOpen] = useState(false)
   const [editing, setEditing] = useState<ModelEntry | null>(null)
   const [editName, setEditName] = useState('')
@@ -37,7 +46,9 @@ export function ModelSettings() {
   }
 
   const recovery = conflict && (
-    <Button disabled={Boolean(busyId)} onClick={reloadModels}>重新加载</Button>
+    <Button disabled={Boolean(busyId)} onClick={reloadModels}>
+      重新加载
+    </Button>
   )
 
   async function runAction(
@@ -102,11 +113,13 @@ export function ModelSettings() {
 
   async function saveEdit() {
     if (!editing || busyId || !validEditContext) return
-    await runAction(editing.id, version => api.updateModel(version, editing.id, {
-      displayName: editName.trim(),
-      contextWindow: editContext ? Number(editContext) : null,
-      ...(editKey.trim() ? { apiKey: editKey } : {}),
-    }))
+    await runAction(editing.id, version =>
+      api.updateModel(version, editing.id, {
+        displayName: editName.trim(),
+        contextWindow: editContext ? Number(editContext) : null,
+        ...(editKey.trim() ? { apiKey: editKey } : {}),
+      }),
+    )
   }
 
   function remove(model: ModelEntry) {
@@ -117,8 +130,11 @@ export function ModelSettings() {
     if (settings?.conversationDefaults.modelEntryId === id)
       return '默认模型不可删除，请先在会话配置中更换'
     const workflow = settings?.workflowModels
-    if (workflow?.mode === 'custom' &&
-        (workflow.outline.modelEntryId === id || workflow.document.modelEntryId === id))
+    if (
+      workflow?.mode === 'custom' &&
+      (workflow.outline.modelEntryId === id ||
+        workflow.document.modelEntryId === id)
+    )
       return '工作流正在使用此模型，请先在工作流设置中更换'
     return null
   }
@@ -132,7 +148,11 @@ export function ModelSettings() {
             管理模型供应商与可用模型，添加后自动测试连接，测试通过才会保存。
           </p>
         </div>
-        <Button type="button" disabled={!settings || Boolean(busyId)} onClick={() => setAddOpen(true)}>
+        <Button
+          type="button"
+          disabled={!settings || Boolean(busyId)}
+          onClick={() => setAddOpen(true)}
+        >
           添加模型
         </Button>
       </div>
@@ -156,11 +176,7 @@ export function ModelSettings() {
         ) : error ? (
           <div role="alert" className="grid gap-3 py-6 text-meta">
             <p className="text-destructive">{error}</p>
-            <Button
-              className="w-fit"
-              variant="outline"
-              onClick={reloadModels}
-            >
+            <Button className="w-fit" variant="outline" onClick={reloadModels}>
               重试
             </Button>
           </div>
@@ -217,7 +233,9 @@ export function ModelSettings() {
                   </Button>
                   <span
                     title={deletionHint(model.id) ?? '删除'}
-                    className={deletionHint(model.id) ? 'cursor-not-allowed' : ''}
+                    className={
+                      deletionHint(model.id) ? 'cursor-not-allowed' : ''
+                    }
                   >
                     <Button
                       type="button"

@@ -13,7 +13,7 @@ function conversation(id: string, updatedAt: Date): ConversationDTO {
     title: id,
     titleKind: 'generated',
     contextUsageLimit: 128_000,
-  modelConfig: null,
+    modelConfig: null,
     createdAt: updatedAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
   }

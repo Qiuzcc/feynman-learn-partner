@@ -77,9 +77,7 @@ export async function replaceLatestUserMessage({
   const savedMessage = messageList.get.input.db()[0]
   if (!savedMessage) throw new Error('Failed to convert edited user message')
 
-  const metadata = newMessage.metadata as
-    | Record<string, unknown>
-    | undefined
+  const metadata = newMessage.metadata as Record<string, unknown> | undefined
   const createdAt = metadata?.createdAt
   if (typeof createdAt === 'string' && !Number.isNaN(Date.parse(createdAt))) {
     savedMessage.createdAt = new Date(createdAt)

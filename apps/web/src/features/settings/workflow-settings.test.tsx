@@ -25,7 +25,13 @@ const settings: SettingsView = {
   providerPresets: [],
   models: [
     { ...base, id: 'a', modelId: 'A', reasoningLevels: ['high', 'max'] },
-    { ...base, id: 'b', modelId: 'B', defaultReasoningLevel: 'high', reasoningLevels: ['none', 'high'] },
+    {
+      ...base,
+      id: 'b',
+      modelId: 'B',
+      defaultReasoningLevel: 'high',
+      reasoningLevels: ['none', 'high'],
+    },
     {
       ...base,
       id: 'c',

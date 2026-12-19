@@ -86,12 +86,15 @@ export const Assistant = ({
       )?.id,
   )
   const hasKnowledgeDoc = knowledgeDoc !== null && knowledgeDoc.threadId !== ''
-  const workflowBlocked = knowledgeDoc?.threadId === threadId && knowledgeDoc.blocksSend
+  const workflowBlocked =
+    knowledgeDoc?.threadId === threadId && knowledgeDoc.blocksSend
   const canEditInput = !sendDisabledReason
   const canSend = canEditInput && !workflowBlocked
-  const reason = sendDisabledReason ?? (workflowBlocked
-    ? '可先输入消息，完成或放弃知识文档生成后再发送'
-    : undefined)
+  const reason =
+    sendDisabledReason ??
+    (workflowBlocked
+      ? '可先输入消息，完成或放弃知识文档生成后再发送'
+      : undefined)
   const startOrOpen = knowledgeDoc?.startOrOpen
   const threadActions = useMemo<ThreadActions>(
     () => ({
@@ -102,12 +105,19 @@ export const Assistant = ({
             item: KNOWLEDGE_DOC_COMMAND,
             disabled: !commandAnchorId || workflowBlocked,
             onExecute: () => {
-              if (!workflowBlocked && commandAnchorId) void startOrOpen(commandAnchorId)
+              if (!workflowBlocked && commandAnchorId)
+                void startOrOpen(commandAnchorId)
             },
           }
         : undefined,
     }),
-    [actions, latestUserMessageId, startOrOpen, commandAnchorId, workflowBlocked],
+    [
+      actions,
+      latestUserMessageId,
+      startOrOpen,
+      commandAnchorId,
+      workflowBlocked,
+    ],
   )
 
   const components = useMemo<ThreadComponents>(

@@ -4,7 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ConversationSettings } from './conversation-settings'
-import type { ModelEntry, SettingsResponse } from '@feynman-learn-partner/contracts'
+import type {
+  ModelEntry,
+  SettingsResponse,
+} from '@feynman-learn-partner/contracts'
 
 const apiMocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
@@ -22,7 +25,8 @@ const models: ModelEntry[] = [
     baseUrl: 'https://api.deepseek.com/v1',
     modelId: 'deepseek-reasoner',
     contextWindow: 1_000_000,
-    defaultReasoningLevel: 'high', reasoningLevels: ['none', 'high', 'max'],
+    defaultReasoningLevel: 'high',
+    reasoningLevels: ['none', 'high', 'max'],
     status: 'connected',
   },
   {
@@ -151,9 +155,7 @@ describe('ConversationSettings', () => {
     await selectModel(user, 'custom')
 
     expect(screen.queryByLabelText('思考强度')).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('option', { name: '高' }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: '高' })).not.toBeInTheDocument()
   })
 
   it('only offers connected models and defaults to the preset level and 200K', async () => {

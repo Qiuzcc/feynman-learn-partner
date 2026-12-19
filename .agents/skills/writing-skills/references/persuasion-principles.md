@@ -151,12 +151,12 @@ LLM 会像人类一样对相同说服原则作出反应。理解这种心理学�
 
 ## 按技能类型组合原则
 
-| 技能类型 | 使用 | 避免 |
-|------------|-----|-------|
-| 纪律约束 | 权威 + 承诺 + 社会证明 | 喜好、互惠 |
-| 指导 / 技术 | 适度权威 + 统一 | 强权威 |
-| 协作 | 统一 + 承诺 | 权威、喜好 |
-| 参考 | 只追求清晰 | 所有说服技巧 |
+| 技能类型    | 使用                   | 避免         |
+| ----------- | ---------------------- | ------------ |
+| 纪律约束    | 权威 + 承诺 + 社会证明 | 喜好、互惠   |
+| 指导 / 技术 | 适度权威 + 统一        | 强权威       |
+| 协作        | 统一 + 承诺            | 权威、喜好   |
+| 参考        | 只追求清晰             | 所有说服技巧 |
 
 ## 为什么有效：心理学
 
@@ -197,12 +197,12 @@ LLM 会像人类一样对相同说服原则作出反应。理解这种心理学�
 
 ## 研究引用
 
-**Cialdini, R. B.（2021）。** *Influence: The Psychology of Persuasion (New and Expanded).* Harper Business。
+**Cialdini, R. B.（2021）。** _Influence: The Psychology of Persuasion (New and Expanded)._ Harper Business。
 
 - 七项说服原则
 - 影响力研究的实证基础
 
-**Meincke, L., Shapiro, D., Duckworth, A. L., Mollick, E., Mollick, L., & Cialdini, R.（2025）。** *Call Me A Jerk: Persuading AI to Comply with Objectionable Requests.* University of Pennsylvania。
+**Meincke, L., Shapiro, D., Duckworth, A. L., Mollick, E., Mollick, L., & Cialdini, R.（2025）。** _Call Me A Jerk: Persuading AI to Comply with Objectionable Requests._ University of Pennsylvania。
 
 - 在 N=28,000 次 LLM 对话中测试 7 项原则
 - 说服技术使遵守率从 33% 提高到 72%

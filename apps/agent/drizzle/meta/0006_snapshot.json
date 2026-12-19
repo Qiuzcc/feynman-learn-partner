@@ -112,12 +112,8 @@
           "tableFrom": "account",
           "tableTo": "user",
           "schemaTo": "auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -259,12 +255,8 @@
           "tableFrom": "knowledge_documents",
           "tableTo": "user",
           "schemaTo": "auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -273,16 +265,8 @@
           "tableFrom": "knowledge_documents",
           "tableTo": "knowledge_runs",
           "schemaTo": "app",
-          "columnsFrom": [
-            "run_id",
-            "user_id",
-            "thread_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id",
-            "thread_id"
-          ],
+          "columnsFrom": ["run_id", "user_id", "thread_id"],
+          "columnsTo": ["id", "user_id", "thread_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -292,10 +276,7 @@
         "knowledge_documents_run_owner_unique": {
           "name": "knowledge_documents_run_owner_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "run_id",
-            "user_id"
-          ]
+          "columns": ["run_id", "user_id"]
         }
       },
       "policies": {},
@@ -409,12 +390,8 @@
           "tableFrom": "knowledge_runs",
           "tableTo": "user",
           "schemaTo": "auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -423,14 +400,8 @@
           "tableFrom": "knowledge_runs",
           "tableTo": "model_entries",
           "schemaTo": "app",
-          "columnsFrom": [
-            "model_entry_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
+          "columnsFrom": ["model_entry_id", "user_id"],
+          "columnsTo": ["id", "user_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -439,14 +410,8 @@
           "tableFrom": "knowledge_runs",
           "tableTo": "model_connections",
           "schemaTo": "app",
-          "columnsFrom": [
-            "connection_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
+          "columnsFrom": ["connection_id", "user_id"],
+          "columnsTo": ["id", "user_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -456,11 +421,7 @@
         "knowledge_runs_id_owner_thread_unique": {
           "name": "knowledge_runs_id_owner_thread_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "user_id",
-            "thread_id"
-          ]
+          "columns": ["id", "user_id", "thread_id"]
         }
       },
       "policies": {},
@@ -535,12 +496,8 @@
           "tableFrom": "model_connections",
           "tableTo": "user",
           "schemaTo": "auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -550,19 +507,12 @@
         "model_connections_id_owner_unique": {
           "name": "model_connections_id_owner_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "user_id"
-          ]
+          "columns": ["id", "user_id"]
         },
         "model_connections_owner_provider_url_unique": {
           "name": "model_connections_owner_provider_url_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "provider_id",
-            "base_url"
-          ]
+          "columns": ["user_id", "provider_id", "base_url"]
         }
       },
       "policies": {},
@@ -691,12 +641,8 @@
           "tableFrom": "model_entries",
           "tableTo": "user",
           "schemaTo": "auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -705,14 +651,8 @@
           "tableFrom": "model_entries",
           "tableTo": "model_connections",
           "schemaTo": "app",
-          "columnsFrom": [
-            "connection_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
+          "columnsFrom": ["connection_id", "user_id"],
+          "columnsTo": ["id", "user_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -722,18 +662,12 @@
         "model_entries_id_owner_unique": {
           "name": "model_entries_id_owner_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "user_id"
-          ]
+          "columns": ["id", "user_id"]
         },
         "model_entries_connection_model_unique": {
           "name": "model_entries_connection_model_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "connection_id",
-            "model_id"
-          ]
+          "columns": ["connection_id", "model_id"]
         }
       },
       "policies": {},
@@ -818,12 +752,8 @@
           "tableFrom": "session",
           "tableTo": "user",
           "schemaTo": "auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -833,9 +763,7 @@
         "session_token_unique": {
           "name": "session_token_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -879,12 +807,8 @@
           "tableFrom": "thread_executions",
           "tableTo": "user",
           "schemaTo": "auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -952,9 +876,7 @@
         "user_email_unique": {
           "name": "user_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -1051,12 +973,8 @@
           "tableFrom": "user_settings",
           "tableTo": "user",
           "schemaTo": "auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1065,14 +983,8 @@
           "tableFrom": "user_settings",
           "tableTo": "model_entries",
           "schemaTo": "app",
-          "columnsFrom": [
-            "default_model_entry_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
+          "columnsFrom": ["default_model_entry_id", "user_id"],
+          "columnsTo": ["id", "user_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }

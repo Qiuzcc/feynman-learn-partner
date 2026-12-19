@@ -24,7 +24,9 @@ const apiMocks = vi.hoisted(() => ({
 }))
 const conversationState = { scope: testScope }
 
-vi.mock('@/features/knowledge-base/api', () => ({ knowledgeApi: () => apiMocks }))
+vi.mock('@/features/knowledge-base/api', () => ({
+  knowledgeApi: () => apiMocks,
+}))
 vi.mock('@/components/markdown/markdown-editor', () => ({
   MarkdownEditor: ({
     defaultValue,
@@ -118,7 +120,9 @@ async function renderRoute(entry = '/knowledge/doc-1') {
         entry === '/knowledge' ? ['/', '/knowledge', entry] : [entry],
     }),
   })
-  const result = render(<RouterProvider router={router} />, {wrapper: TestWorkspace})
+  const result = render(<RouterProvider router={router} />, {
+    wrapper: TestWorkspace,
+  })
   // TanStack 首轮匹配是异步 load 管线，等它提交后才能断言。
   await act(async () => {
     await router.load()
@@ -145,9 +149,7 @@ describe('KnowledgeDocumentRoute', () => {
       'data-minimal',
       'true',
     )
-    expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      'doc-1',
-    )
+    expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledWith('doc-1')
     expect(screen.getByRole('button', { name: '编辑' })).toBeInTheDocument()
   })
 
@@ -156,18 +158,14 @@ describe('KnowledgeDocumentRoute', () => {
     expect(
       await screen.findByRole('textbox', { name: '文档正文' }),
     ).toHaveValue(document.content)
-    expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      'doc-2',
-    )
+    expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledWith('doc-2')
     first.unmount()
     apiMocks.visitKnowledgeDocument.mockClear()
     await renderRoute('/knowledge/doc-2')
     expect(
       await screen.findByRole('textbox', { name: '文档正文' }),
     ).toHaveValue(document.content)
-    expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      'doc-2',
-    )
+    expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledWith('doc-2')
   })
 
   it('shows an error and a way back when the document is missing or belongs to another resource', async () => {
@@ -318,7 +316,9 @@ describe('KnowledgeDocumentRoute', () => {
       .mockResolvedValueOnce(next)
     let rejectSave!: (error: Error) => void
     apiMocks.updateKnowledgeDocument.mockReturnValueOnce(
-      new Promise((_, reject) => { rejectSave = reject }),
+      new Promise((_, reject) => {
+        rejectSave = reject
+      }),
     )
     await renderRoute()
     await user.click(await screen.findByRole('button', { name: '编辑' }))

@@ -2,14 +2,21 @@ import { once } from 'node:events'
 import { connect, createServer, type Socket } from 'node:net'
 export { prepareIdentityDatabase as prepareBackendDatabase } from './postgres'
 
-export async function registerClient(url: string, suffix = crypto.randomUUID()) {
+export async function registerClient(
+  url: string,
+  suffix = crypto.randomUUID(),
+) {
   const email = `backend-${suffix}@test.invalid`
   const password = 'test-password-only'
   const response = await fetch(`${url}/auth/sign-up/email`, {
-    method: 'POST', headers: { 'content-type': 'application/json', origin: url },
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: url },
     body: JSON.stringify({ email, password, name: suffix }),
   })
-  const cookie = response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+  const cookie = response.headers
+    .getSetCookie()
+    .map(value => value.split(';')[0])
+    .join('; ')
   if (!response.ok) throw new Error(`Registration failed: ${response.status}`)
   const userId: string = (await response.clone().json()).user.id
   return { cookie, email, response, userId, password }
@@ -38,7 +45,8 @@ export async function startDatabaseProxy(target: string) {
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const address = server.address()
-  if (!address || typeof address === 'string') throw new Error('Database proxy address unavailable')
+  if (!address || typeof address === 'string')
+    throw new Error('Database proxy address unavailable')
   const url = new URL(target)
   url.hostname = '127.0.0.1'
   url.port = String(address.port)
@@ -48,9 +56,10 @@ export async function startDatabaseProxy(target: string) {
       enabled = value
       if (!value) for (const socket of sockets) socket.destroy()
     },
-    close: () => new Promise<void>((resolve, reject) => {
-      for (const socket of sockets) socket.destroy()
-      server.close(error => error ? reject(error) : resolve())
-    }),
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        for (const socket of sockets) socket.destroy()
+        server.close(error => (error ? reject(error) : resolve()))
+      }),
   }
 }

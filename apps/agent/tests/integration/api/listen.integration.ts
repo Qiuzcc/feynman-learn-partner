@@ -3,7 +3,10 @@ import { randomBytes } from 'node:crypto'
 import test from 'node:test'
 import { startBackend } from '../../../src/api/server'
 import { readBackendConfig } from '../../../src/config/env'
-import { prepareBackendDatabase, startDatabaseProxy } from '../../helpers/backend'
+import {
+  prepareBackendDatabase,
+  startDatabaseProxy,
+} from '../../helpers/backend'
 import { createDatabasePools } from '../../../src/db/pools'
 import { databaseEnv } from '../../helpers/postgres'
 import { createServer } from 'node:net'

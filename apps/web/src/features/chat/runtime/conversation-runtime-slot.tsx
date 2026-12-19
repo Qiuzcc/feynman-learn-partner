@@ -19,7 +19,10 @@ import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 
 import { createChatTransport } from './chat-transport'
 import { collapseVisibleThreadPath } from '../messages/linear-thread'
-import { DRAFT_THREAD_ID, useConversations } from '../conversations/conversations-context'
+import {
+  DRAFT_THREAD_ID,
+  useConversations,
+} from '../conversations/conversations-context'
 import { RUN_LIMIT_MESSAGE } from '../conversations/chat-runtime-registry'
 import { renderableMessages } from '../messages/renderable-messages'
 import type { HistoryPage } from '../messages/history-page'
@@ -151,7 +154,14 @@ export function ConversationRuntimeSlot({
       if (!scope.signal.aborted) releaseRun(runtimeKey)
       throw error
     }
-  }, [ensureDraftThread, releaseRun, runtimeKey, scope, threadId, tryReserveRun])
+  }, [
+    ensureDraftThread,
+    releaseRun,
+    runtimeKey,
+    scope,
+    threadId,
+    tryReserveRun,
+  ])
 
   const handleChatReady = useCallback((chat: ChatHelpers) => {
     chatRef.current = chat
@@ -301,7 +311,8 @@ export function ConversationRuntimeSlot({
               onModelConfigChange={onModelConfigChange}
               modelOptions={modelOptions}
               sendDisabledReason={
-                modelBlockReason ?? (canStartRun ? undefined : RUN_LIMIT_MESSAGE)
+                modelBlockReason ??
+                (canStartRun ? undefined : RUN_LIMIT_MESSAGE)
               }
               initialPage={initialPage}
             />,

@@ -51,13 +51,24 @@ describe('conversation API client', () => {
 
   it('updates a conversation model config', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ conversation }))
-    await updateConversationModelConfig(testScope, THREAD_ID, {
-      modelEntryId: 'model-b', reasoningLevel: 'max', contextUsageLimit: 400_000,
-    }, fetchImpl)
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${location.origin}/conversations/${ENCODED_THREAD_ID}/model-config`)
+    await updateConversationModelConfig(
+      testScope,
+      THREAD_ID,
+      {
+        modelEntryId: 'model-b',
+        reasoningLevel: 'max',
+        contextUsageLimit: 400_000,
+      },
+      fetchImpl,
+    )
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `${location.origin}/conversations/${ENCODED_THREAD_ID}/model-config`,
+    )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PUT')
     expect(requestBody(fetchImpl)).toEqual({
-      modelEntryId: 'model-b', reasoningLevel: 'max', contextUsageLimit: 400_000,
+      modelEntryId: 'model-b',
+      reasoningLevel: 'max',
+      contextUsageLimit: 400_000,
     })
   })
 
@@ -98,9 +109,9 @@ describe('conversation API client', () => {
   it('creates a conversation without sending messages', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ conversation }, 201))
 
-    await expect(createConversation(testScope, undefined, fetchImpl)).resolves.toEqual(
-      conversation,
-    )
+    await expect(
+      createConversation(testScope, undefined, fetchImpl),
+    ).resolves.toEqual(conversation)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       location.origin + '/conversations',
     )

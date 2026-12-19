@@ -190,7 +190,7 @@ export function KnowledgeDocProvider({
         if (!isCurrent()) return
         const latest = await reloadRuns()
         if (!isCurrent()) return
-        const target = latest?.find((item) => item.runId === run.runId)
+        const target = latest?.find(item => item.runId === run.runId)
         setDialogKey(target ? stageKey(target) : key)
       } finally {
         if (isCurrent()) {

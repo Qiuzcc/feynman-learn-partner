@@ -2,10 +2,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ConversationApiError } from '@/lib/http/request'
 import { settingsApi } from './api'
-import type { ReasoningLevel, SettingsResponse } from '@feynman-learn-partner/contracts'
+import type {
+  ReasoningLevel,
+  SettingsResponse,
+} from '@feynman-learn-partner/contracts'
 
-const scope = { origin: location.origin, userId: 'a', epoch: 1, signal: new AbortController().signal }
-afterEach(() => { vi.unstubAllGlobals() })
+const scope = {
+  origin: location.origin,
+  userId: 'a',
+  epoch: 1,
+  signal: new AbortController().signal,
+}
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 const snapshot: SettingsResponse & { version: number } = {
   version: 1,
@@ -33,7 +43,9 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 function fetchReturning(response: Response) {
-  const transport = vi.fn<typeof fetch>().mockImplementation(async () => response.clone())
+  const transport = vi
+    .fn<typeof fetch>()
+    .mockImplementation(async () => response.clone())
   vi.stubGlobal('fetch', transport)
   return transport
 }
@@ -63,7 +75,9 @@ describe('settings API client', () => {
       ],
     }
 
-    await expect(settingsApi(scope).createModels(0, input)).resolves.toEqual(snapshot)
+    await expect(settingsApi(scope).createModels(0, input)).resolves.toEqual(
+      snapshot,
+    )
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       location.origin + '/settings/models',
     )
@@ -75,9 +89,9 @@ describe('settings API client', () => {
     const fetchImpl = fetchReturning(jsonResponse(snapshot))
     const input = { displayName: 'Primary', contextWindow: 200000 }
 
-    await expect(settingsApi(scope).updateModel(0, 'model/a b', input)).resolves.toEqual(
-      snapshot,
-    )
+    await expect(
+      settingsApi(scope).updateModel(0, 'model/a b', input),
+    ).resolves.toEqual(snapshot)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       location.origin + '/settings/models/model%2Fa%20b',
     )
@@ -88,7 +102,9 @@ describe('settings API client', () => {
   it('deletes a model with DELETE', async () => {
     const fetchImpl = fetchReturning(jsonResponse(snapshot))
 
-    await expect(settingsApi(scope).deleteModel(0, 'model-1')).resolves.toEqual(snapshot)
+    await expect(settingsApi(scope).deleteModel(0, 'model-1')).resolves.toEqual(
+      snapshot,
+    )
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       location.origin + '/settings/models/model-1',
     )
@@ -117,9 +133,9 @@ describe('settings API client', () => {
       contextUsageLimit: 200000,
     }
 
-    await expect(settingsApi(scope).saveConversationDefaults(0, input)).resolves.toEqual(
-      snapshot,
-    )
+    await expect(
+      settingsApi(scope).saveConversationDefaults(0, input),
+    ).resolves.toEqual(snapshot)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       location.origin + '/settings/conversation-defaults',
     )
@@ -128,9 +144,7 @@ describe('settings API client', () => {
   })
 
   it('propagates server errors without exposing the key', async () => {
-    fetchReturning(
-      jsonResponse({ error: 'Invalid model configuration' }, 400),
-    )
+    fetchReturning(jsonResponse({ error: 'Invalid model configuration' }, 400))
 
     await expect(
       settingsApi(scope).saveWebSearch(0, { apiKey: 'secret-key' }),

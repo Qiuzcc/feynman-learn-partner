@@ -4,19 +4,19 @@
 
 ## 工具
 
-| 技能要求的动作 | Hermes 工具 |
-|---|---|
-| 读取文件 | `read_file` |
-| 创建新文件 | `write_file` |
-| 编辑文件（定向补丁） | `patch` |
-| 运行 shell 命令 | `terminal` |
-| 搜索文件内容 | `search_files` |
-| 按名称查找文件 | 使用 `terminal` 运行 `find` |
-| 获取 URL 内容或读取网页 | `web_extract(urls=[...])` |
-| 搜索网页 | `web_search(query=...)` |
-| 派发子代理 | `delegate_task(goal=..., context=..., role="leaf")` |
-| 任务跟踪 | `todo` 工具 |
-| 调用技能 | `skill_view("superpowers:skill-name")` |
+| 技能要求的动作          | Hermes 工具                                         |
+| ----------------------- | --------------------------------------------------- |
+| 读取文件                | `read_file`                                         |
+| 创建新文件              | `write_file`                                        |
+| 编辑文件（定向补丁）    | `patch`                                             |
+| 运行 shell 命令         | `terminal`                                          |
+| 搜索文件内容            | `search_files`                                      |
+| 按名称查找文件          | 使用 `terminal` 运行 `find`                         |
+| 获取 URL 内容或读取网页 | `web_extract(urls=[...])`                           |
+| 搜索网页                | `web_search(query=...)`                             |
+| 派发子代理              | `delegate_task(goal=..., context=..., role="leaf")` |
+| 任务跟踪                | `todo` 工具                                         |
+| 调用技能                | `skill_view("superpowers:skill-name")`              |
 
 ## 指令文件
 

@@ -39,7 +39,9 @@ export class Session {
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
-    return () => { this.listeners.delete(listener) }
+    return () => {
+      this.listeners.delete(listener)
+    }
   }
 
   private publish(state: SessionState) {
@@ -62,10 +64,16 @@ export class Session {
       this.channel = new BroadcastChannel(`identity:${MASTRA_URL}`)
       this.channel.onmessage = this.verify
     }
-    const visible = () => { if (!document.hidden) void this.verify() }
+    const visible = () => {
+      if (!document.hidden) void this.verify()
+    }
     const storage = (event: StorageEvent) => {
       // A suspended tab may receive the logout after A has already signed back in.
-      if (event.key === pendingKey && event.newValue === this.workspace?.scope.userId) this.release()
+      if (
+        event.key === pendingKey &&
+        event.newValue === this.workspace?.scope.userId
+      )
+        this.release()
       if (event.key === pendingKey || event.key === null) void this.verify()
     }
     window.addEventListener('storage', storage)
@@ -88,9 +96,13 @@ export class Session {
     this.state = { kind: 'checking' }
   }
 
-  isCurrent = (scope: Scope) => this.state.kind === 'ready' && !scope.signal.aborted
-    && this.state.scope.epoch === scope.epoch && this.state.scope.signal === scope.signal
-    && scope.origin === MASTRA_URL && scope.userId === this.state.account.id
+  isCurrent = (scope: Scope) =>
+    this.state.kind === 'ready' &&
+    !scope.signal.aborted &&
+    this.state.scope.epoch === scope.epoch &&
+    this.state.scope.signal === scope.signal &&
+    scope.origin === MASTRA_URL &&
+    scope.userId === this.state.account.id
 
   private accept(account: Account | null) {
     if (!account) {
@@ -102,8 +114,13 @@ export class Session {
     if (!this.workspace) {
       const controller = new AbortController()
       const scope: Scope = {
-        origin: MASTRA_URL, userId: account.id, epoch: ++this.epoch, signal: controller.signal,
-        onInvalid: () => { if (this.isCurrent(scope)) void this.verify() },
+        origin: MASTRA_URL,
+        userId: account.id,
+        epoch: ++this.epoch,
+        signal: controller.signal,
+        onInvalid: () => {
+          if (this.isCurrent(scope)) void this.verify()
+        },
       }
       this.workspace = { controller, scope }
     }
@@ -113,7 +130,8 @@ export class Session {
   verify = () => this.run(null)
 
   signOut = () => {
-    const target = this.state.kind === 'ready' ? this.state.account.id : this.pending
+    const target =
+      this.state.kind === 'ready' ? this.state.account.id : this.pending
     return target ? this.run(target) : Promise.resolve()
   }
 
@@ -122,7 +140,10 @@ export class Session {
     this.operation?.abort()
     const operation = new AbortController()
     this.operation = operation
-    const signal = AbortSignal.any([operation.signal, AbortSignal.timeout(15_000)])
+    const signal = AbortSignal.any([
+      operation.signal,
+      AbortSignal.timeout(15_000),
+    ])
     const initial = this.state.kind === 'ready' && target !== null
     try {
       if (initial) this.unsaved = target
@@ -136,7 +157,8 @@ export class Session {
         }
         this.release()
         this.publish({ kind: 'signingOut', retry: false })
-        const same = initial && !stored || (await readSession(signal))?.id === id
+        const same =
+          (initial && !stored) || (await readSession(signal))?.id === id
         signal.throwIfAborted()
         if (same) {
           if (target !== id || readPending() !== id) {
@@ -150,16 +172,24 @@ export class Session {
             this.posting = false
           }
         }
-        if (readPending() === id) pendingStorage(store => store.removeItem(pendingKey))
+        if (readPending() === id)
+          pendingStorage(store => store.removeItem(pendingKey))
         if (this.unsaved === id) this.unsaved = null
         this.pending = null
       }
-      const reconnecting = this.state.kind === 'unavailable' ||
+      const reconnecting =
+        this.state.kind === 'unavailable' ||
         (this.state.kind === 'checking' && this.state.reconnecting)
       const storage = 'reason' in this.state && this.state.reason === 'storage'
-      this.publish(reconnecting
-        ? { kind: 'checking', reconnecting, ...(storage && { reason: 'storage' as const }) }
-        : { kind: 'checking' })
+      this.publish(
+        reconnecting
+          ? {
+              kind: 'checking',
+              reconnecting,
+              ...(storage && { reason: 'storage' as const }),
+            }
+          : { kind: 'checking' },
+      )
       const account = await readAccount(signal)
       signal.throwIfAborted()
       if (readPending() || this.unsaved) return this.verify()
@@ -168,10 +198,15 @@ export class Session {
       if (operation.signal.aborted) return
       this.pending ??= this.unsaved
       if (this.pending) this.release()
-      const reason = error instanceof StorageUnavailable ? { reason: 'storage' as const } : {}
-      this.publish(this.pending
-        ? { kind: 'signingOut', retry: true, ...reason }
-        : { kind: 'unavailable', ...reason })
+      const reason =
+        error instanceof StorageUnavailable
+          ? { reason: 'storage' as const }
+          : {}
+      this.publish(
+        this.pending
+          ? { kind: 'signingOut', retry: true, ...reason }
+          : { kind: 'unavailable', ...reason },
+      )
     }
   }
 }

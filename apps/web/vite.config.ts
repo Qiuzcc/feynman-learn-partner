@@ -9,7 +9,8 @@ import { resolveServiceOrigin } from './src/lib/workspace'
 
 const desktop = process.env.DESKTOP_BUILD === '1'
 const address = process.env.VITE_BACKEND_BASE_URL?.trim()
-const origin = desktop || address ? resolveServiceOrigin(address, desktop, '') : ''
+const origin =
+  desktop || address ? resolveServiceOrigin(address, desktop, '') : ''
 
 export default defineConfig({
   // 桌面用 app://mastra-shell/index.html 加载，只有相对路径能解析到 assets。

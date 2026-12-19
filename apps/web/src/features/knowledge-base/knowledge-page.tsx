@@ -42,7 +42,14 @@ export function KnowledgePage({
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [documents, setDocuments] = useState<KnowledgeDocumentSummary[]>([])
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
-  const requestKey = JSON.stringify([scope.origin, scope.userId, scope.epoch, tab, debouncedQuery, sort])
+  const requestKey = JSON.stringify([
+    scope.origin,
+    scope.userId,
+    scope.epoch,
+    tab,
+    debouncedQuery,
+    sort,
+  ])
   const loading = loadedKey !== requestKey
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] =
@@ -67,11 +74,12 @@ export function KnowledgePage({
     if (scope.signal.aborted) return
     let active = true
 
-    void knowledgeApi(scope).listKnowledgeDocuments({
-      tab,
-      query: debouncedQuery,
-      sort,
-    })
+    void knowledgeApi(scope)
+      .listKnowledgeDocuments({
+        tab,
+        query: debouncedQuery,
+        sort,
+      })
       .then(result => {
         if (!active || scope.signal.aborted) return
         setDocuments(result)
@@ -108,7 +116,8 @@ export function KnowledgePage({
       void knowledgeApi(scope)
         .setKnowledgeDocumentFavorite(document.id, !document.favorite)
         .then(updated => {
-          if (scope.signal.aborted || currentRequestKey.current !== requestKey) return
+          if (scope.signal.aborted || currentRequestKey.current !== requestKey)
+            return
           setDocuments(current =>
             tab === 'favorites' && !updated.favorite
               ? current.filter(item => item.id !== updated.id)
@@ -133,9 +142,11 @@ export function KnowledgePage({
     const id = deleteTarget.id
     if (!beginMutation(id)) return
     setDeleteTarget(null)
-    void knowledgeApi(scope).deleteKnowledgeDocument(id)
+    void knowledgeApi(scope)
+      .deleteKnowledgeDocument(id)
       .then(() => {
-        if (scope.signal.aborted || currentRequestKey.current !== requestKey) return
+        if (scope.signal.aborted || currentRequestKey.current !== requestKey)
+          return
         setDocuments(current => current.filter(item => item.id !== id))
         setError(null)
         setReloadVersion(version => version + 1)

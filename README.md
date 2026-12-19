@@ -175,12 +175,15 @@ Compose 会启动 PostgreSQL、执行迁移，再启动后端和 Web。自托管
 
 ## 常用检查
 
+在 VS Code 中打开仓库根目录，安装工作区推荐的 Prettier 扩展即可在保存时自动格式化。运行 `pnpm install` 时，Husky 会安装 Git 钩子。提交前，lint-staged 仅格式化已暂存的文件，部分暂存的文件会保留未暂存的修改。
+
 | 命令                                    | 用途                                   |
 | --------------------------------------- | -------------------------------------- |
-| `pnpm --filter web check:deps`          | 检查 Web 文件、模块和聊天目录依赖方向 |
+| `pnpm --filter web check:deps`          | 检查 Web 文件、模块和聊天目录依赖方向  |
 | `pnpm test`                             | 依次运行后端、Web 和桌面端测试         |
 | `node --test scripts/env-init.test.mjs` | 验证两种环境配置的初始化和迁移         |
 | `pnpm typecheck`                        | 检查共享契约和各应用的 TypeScript 类型 |
+| `pnpm format`                           | 格式化整个项目                         |
 | `pnpm format:check`                     | 检查代码格式                           |
 | `pnpm build`                            | 构建后端和 Web                         |
 

@@ -29,12 +29,15 @@ vi.mock('@/features/chat/conversations/api', () => ({
 }))
 
 // 通过真实 routeTree 渲染时，ChatPage 默认使用的 Assistant 从 mock 注入。
-vi.mock('@/features/chat/components/assistant', () => ({ Assistant: FakeAssistant }))
+vi.mock('@/features/chat/components/assistant', () => ({
+  Assistant: FakeAssistant,
+}))
 
 vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
   const { useEffect } = await import('react')
   const { createPortal } = await import('react-dom')
-  const { useWorkspaceScope } = await import('@/components/workspace/workspace-scope')
+  const { useWorkspaceScope } =
+    await import('@/components/workspace/workspace-scope')
   const { useChatRuntimeViewTarget } =
     await import('@/features/chat/runtime/chat-runtime-view-context')
   const { useConversations: useConversationsContext } =
@@ -103,7 +106,9 @@ const knowledgeMocks = vi.hoisted(() => ({
   deleteKnowledgeDocument: vi.fn(),
 }))
 
-vi.mock('@/features/knowledge-base/api', () => ({ knowledgeApi: () => knowledgeMocks }))
+vi.mock('@/features/knowledge-base/api', () => ({
+  knowledgeApi: () => knowledgeMocks,
+}))
 
 vi.mock('@/components/markdown/markdown-editor', () => ({
   MarkdownEditor: ({ defaultValue }: { defaultValue: string }) => (
@@ -355,7 +360,10 @@ beforeEach(() => {
 
 describe('AppShell', () => {
   it('restores a valid selected conversation and loads its Mastra history', async () => {
-    window.localStorage.setItem(JSON.stringify([location.origin, 'test', 'thread']), 'thread-a')
+    window.localStorage.setItem(
+      JSON.stringify([location.origin, 'test', 'thread']),
+      'thread-a',
+    )
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
     apiMocks.getConversationMessages.mockResolvedValue({
       messages: [message('history-a', 'History A')],
@@ -400,7 +408,9 @@ describe('AppShell', () => {
     await waitForThread('new')
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
     expect(
-      window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread'])),
+      window.localStorage.getItem(
+        JSON.stringify([location.origin, 'test', 'thread']),
+      ),
     ).toBeNull()
   })
 
@@ -522,9 +532,11 @@ describe('AppShell', () => {
     expect(screen.getByTestId('initial-messages')).toHaveTextContent(
       'History B',
     )
-    expect(window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread']))).toBe(
-      'thread-b',
-    )
+    expect(
+      window.localStorage.getItem(
+        JSON.stringify([location.origin, 'test', 'thread']),
+      ),
+    ).toBe('thread-b')
   })
 
   it('keeps a streamed title attached to its original thread after switching', async () => {
@@ -561,9 +573,11 @@ describe('AppShell', () => {
       'data-thread-id',
       'thread-b',
     )
-    expect(window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread']))).toBe(
-      'thread-b',
-    )
+    expect(
+      window.localStorage.getItem(
+        JSON.stringify([location.origin, 'test', 'thread']),
+      ),
+    ).toBe('thread-b')
     expect(apiMocks.getConversation).not.toHaveBeenCalled()
   })
 
@@ -728,9 +742,11 @@ describe('AppShell', () => {
       'data-thread-id',
       'thread-a',
     )
-    expect(window.localStorage.getItem(JSON.stringify([location.origin, 'test', 'thread']))).toBe(
-      'thread-a',
-    )
+    expect(
+      window.localStorage.getItem(
+        JSON.stringify([location.origin, 'test', 'thread']),
+      ),
+    ).toBe('thread-a')
   })
 
   it('disables sending when three conversations are running', async () => {
@@ -928,13 +944,11 @@ describe('AppShell routing', () => {
       screen.getByRole('searchbox', { name: '搜索文档' }),
     ).toBeInTheDocument()
     expect(screen.queryByText('占位 · 后续实现')).not.toBeInTheDocument()
-    expect(knowledgeMocks.listKnowledgeDocuments).toHaveBeenCalledWith(
-      {
-        tab: 'recent',
-        query: '',
-        sort: 'recent',
-      },
-    )
+    expect(knowledgeMocks.listKnowledgeDocuments).toHaveBeenCalledWith({
+      tab: 'recent',
+      query: '',
+      sort: 'recent',
+    })
   })
 
   it('opens the document editor from the knowledge list', async () => {
@@ -967,9 +981,7 @@ describe('AppShell routing', () => {
     expect(
       await screen.findByRole('button', { name: '编辑' }),
     ).toBeInTheDocument()
-    expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      'doc-1',
-    )
+    expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith('doc-1')
     expect(view.router.state.location.pathname).toBe('/knowledge/doc-1')
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /会话栏/ })).toBeInTheDocument()
@@ -1142,9 +1154,7 @@ describe('AppShell routing', () => {
     const view = await renderShell(`/knowledge/${encodedId}`)
 
     await screen.findByRole('button', { name: '编辑' })
-    expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith(
-      '文档 1',
-    )
+    expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith('文档 1')
     // URL 保持一次编码，不解码丢失也不双重编码。
     expect(view.router.state.location.href).toBe(`/knowledge/${encodedId}`)
   })

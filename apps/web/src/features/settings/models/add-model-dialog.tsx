@@ -180,7 +180,9 @@ export function AddModelDialog({
                 ...(context !== undefined ? { contextWindow: context } : {}),
               })),
             }
-      const settings = await form.save(version => form.api.createModels(version, input))
+      const settings = await form.save(version =>
+        form.api.createModels(version, input),
+      )
       onSaved(settings)
       onClose()
     } catch (reason) {
@@ -297,7 +299,9 @@ export function AddModelDialog({
                       <span className="text-muted-foreground">已添加</span>
                     )}
                     <span className="ml-auto text-muted-foreground">
-                      {model.contextWindow ? formatContextWindow(model.contextWindow) : ''}
+                      {model.contextWindow
+                        ? formatContextWindow(model.contextWindow)
+                        : ''}
                     </span>
                   </label>
                 ))}
@@ -435,7 +439,11 @@ export function AddModelDialog({
           </p>
         )}
         <DialogFooter>
-          {form.conflict && <Button disabled={saving} onClick={reload}>重新加载</Button>}
+          {form.conflict && (
+            <Button disabled={saving} onClick={reload}>
+              重新加载
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"

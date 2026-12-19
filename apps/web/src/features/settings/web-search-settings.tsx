@@ -13,7 +13,12 @@ const statusLabels: Record<ModelStatus, string> = {
 export function WebSearchSettings() {
   const form = useSettingsForm()
   const { loading, loadError } = form
-  const { apiKeyConfigured: configured, status = 'untested', lastTestedAt, lastError } = form.settings?.webSearch ?? {}
+  const {
+    apiKeyConfigured: configured,
+    status = 'untested',
+    lastTestedAt,
+    lastError,
+  } = form.settings?.webSearch ?? {}
   const [apiKey, setApiKey] = useState('')
   const [showKey, setShowKey] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -31,7 +36,9 @@ export function WebSearchSettings() {
     setSaving(true)
     setError(null)
     try {
-      await form.save(version => form.api.saveWebSearch(version, { apiKey: apiKey.trim() }))
+      await form.save(version =>
+        form.api.saveWebSearch(version, { apiKey: apiKey.trim() }),
+      )
       setApiKey('')
       setShowKey(false)
     } catch (reason) {
@@ -58,11 +65,7 @@ export function WebSearchSettings() {
         ) : loadError ? (
           <div role="alert" className="grid gap-3 py-6 text-meta">
             <p className="text-destructive">{loadError}</p>
-            <Button
-              className="w-fit"
-              variant="outline"
-              onClick={reload}
-            >
+            <Button className="w-fit" variant="outline" onClick={reload}>
               重试
             </Button>
           </div>
@@ -124,7 +127,11 @@ export function WebSearchSettings() {
                 <p className="mt-1 text-destructive">{lastError}</p>
               )}
             </div>
-            {form.conflict && <Button disabled={saving} onClick={reload}>重新加载</Button>}
+            {form.conflict && (
+              <Button disabled={saving} onClick={reload}>
+                重新加载
+              </Button>
+            )}
             {error && (
               <p role="alert" className="text-meta text-destructive">
                 {error}

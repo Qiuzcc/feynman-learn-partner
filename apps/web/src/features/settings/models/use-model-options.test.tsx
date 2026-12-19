@@ -5,7 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SettingsResponse } from '@feynman-learn-partner/contracts'
 import type { Scope } from '@/lib/workspace'
 import { ConversationApiError } from '@/lib/http/request'
-import { invalidateModelOptions, useModelOptions, useSettingsForm } from './use-model-options'
+import {
+  invalidateModelOptions,
+  useModelOptions,
+  useSettingsForm,
+} from './use-model-options'
 
 let scope: Scope
 const getSettings = vi.fn()
@@ -14,30 +18,58 @@ vi.mock('../api', () => ({ settingsApi: () => ({ getSettings }) }))
 const snapshot: SettingsResponse = {
   models: [
     {
-      id: 'connected', connectionId: 'c', providerId: 'openai', providerName: 'OpenAI',
-      baseUrl: 'https://example.com', modelId: 'a', reasoningLevels: ['high'], status: 'connected',
+      id: 'connected',
+      connectionId: 'c',
+      providerId: 'openai',
+      providerName: 'OpenAI',
+      baseUrl: 'https://example.com',
+      modelId: 'a',
+      reasoningLevels: ['high'],
+      status: 'connected',
     },
     {
-      id: 'error', connectionId: 'c', providerId: 'openai', providerName: 'OpenAI',
-      baseUrl: 'https://example.com', modelId: 'b', reasoningLevels: [], status: 'error',
+      id: 'error',
+      connectionId: 'c',
+      providerId: 'openai',
+      providerName: 'OpenAI',
+      baseUrl: 'https://example.com',
+      modelId: 'b',
+      reasoningLevels: [],
+      status: 'error',
     },
   ],
   connections: [],
-  webSearch: { provider: 'deepseek', apiKeyConfigured: false, status: 'untested' },
+  webSearch: {
+    provider: 'deepseek',
+    apiKeyConfigured: false,
+    status: 'untested',
+  },
   workflowModels: { mode: 'follow' },
-  conversationDefaults: { modelEntryId: 'connected', reasoningLevel: 'high', contextUsageLimit: 200_000 },
+  conversationDefaults: {
+    modelEntryId: 'connected',
+    reasoningLevel: 'high',
+    contextUsageLimit: 200_000,
+  },
   providerPresets: [],
 }
 
 beforeEach(() => {
-  scope = { origin: location.origin, userId: 'a', epoch: 1, signal: new AbortController().signal }
+  scope = {
+    origin: location.origin,
+    userId: 'a',
+    epoch: 1,
+    signal: new AbortController().signal,
+  }
   getSettings.mockReset().mockResolvedValue({ ...snapshot, version: 0 })
 })
 
 it('preserves the original error when reporting a settings version conflict', async () => {
-  const { result } = renderHook(() => useSettingsForm({ ...snapshot, version: 1 }), {
-    wrapper: withWorkspaceScope(scope),
-  })
+  const { result } = renderHook(
+    () => useSettingsForm({ ...snapshot, version: 1 }),
+    {
+      wrapper: withWorkspaceScope(scope),
+    },
+  )
   const reason = new ConversationApiError('outdated', 409)
   await act(async () => {
     await expect(
@@ -49,16 +81,24 @@ it('preserves the original error when reporting a settings version conflict', as
 
 describe('useModelOptions', () => {
   it('loads connected models once for concurrent consumers', async () => {
-    const first = renderHook(() => useModelOptions(), { wrapper: withWorkspaceScope(() => scope) })
-    const second = renderHook(() => useModelOptions(), { wrapper: withWorkspaceScope(() => scope) })
+    const first = renderHook(() => useModelOptions(), {
+      wrapper: withWorkspaceScope(() => scope),
+    })
+    const second = renderHook(() => useModelOptions(), {
+      wrapper: withWorkspaceScope(() => scope),
+    })
     await waitFor(() => expect(first.result.current.status).toBe('ready'))
     await waitFor(() => expect(second.result.current.status).toBe('ready'))
     expect(getSettings).toHaveBeenCalledTimes(1)
-    expect(first.result.current.models.map(model => model.id)).toEqual(['connected'])
+    expect(first.result.current.models.map(model => model.id)).toEqual([
+      'connected',
+    ])
   })
 
   it('refetches after invalidation', async () => {
-    const view = renderHook(() => useModelOptions(), { wrapper: withWorkspaceScope(() => scope) })
+    const view = renderHook(() => useModelOptions(), {
+      wrapper: withWorkspaceScope(() => scope),
+    })
     await waitFor(() => expect(view.result.current.status).toBe('ready'))
     invalidateModelOptions(scope)
     await waitFor(() => expect(getSettings).toHaveBeenCalledTimes(2))
@@ -67,7 +107,9 @@ describe('useModelOptions', () => {
 
   it('can retry after a failure without caching the error', async () => {
     vi.mocked(getSettings).mockRejectedValueOnce(new Error('offline'))
-    const view = renderHook(() => useModelOptions(), { wrapper: withWorkspaceScope(() => scope) })
+    const view = renderHook(() => useModelOptions(), {
+      wrapper: withWorkspaceScope(() => scope),
+    })
     await waitFor(() => expect(view.result.current.status).toBe('error'))
     invalidateModelOptions(scope)
     await waitFor(() => expect(view.result.current.status).toBe('ready'))

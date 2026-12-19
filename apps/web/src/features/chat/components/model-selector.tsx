@@ -38,7 +38,13 @@ type LocalConfig = ConversationModelConfig | null
 
 const SEARCH_THRESHOLD = 8
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  children,
+}: {
+  title: string
+  children: React.ReactNode
+}) {
   return (
     <section className="border-t border-border py-3 first:border-t-0 first:pt-0">
       <h3 className="text-caption text-muted-foreground mb-2">{title}</h3>
@@ -75,18 +81,26 @@ export function ModelSelector({
         contextUsageLimit: config?.contextUsageLimit ?? null,
       })
     : null
-  const normalized: LocalConfig = selected && displayed
-    ? { modelEntryId: selected.id, ...displayed }
-    : null
+  const normalized: LocalConfig =
+    selected && displayed ? { modelEntryId: selected.id, ...displayed } : null
   const modelName = selected?.displayName ?? selected?.modelId
-  const triggerName = modelName ?? (
-    status === 'loading' ? '加载中…' : status === 'error' ? '模型加载失败' : models.length === 0 ? '未配置模型' : '选择模型'
-  )
+  const triggerName =
+    modelName ??
+    (status === 'loading'
+      ? '加载中…'
+      : status === 'error'
+        ? '模型加载失败'
+        : models.length === 0
+          ? '未配置模型'
+          : '选择模型')
   const filtered = models.filter(model => {
     const keyword = query.trim().toLowerCase()
-    return !keyword || model.modelId.toLowerCase().includes(keyword) ||
+    return (
+      !keyword ||
+      model.modelId.toLowerCase().includes(keyword) ||
       model.displayName?.toLowerCase().includes(keyword) ||
       model.providerName.toLowerCase().includes(keyword)
+    )
   })
 
   async function change(next: ConversationModelConfig) {
@@ -134,11 +148,18 @@ export function ModelSelector({
         // eslint-disable-next-line react-hooks/refs -- handler runs only on click; the ref tracks request order
         onClick={() => selectModel(model)}
       >
-        <span className="min-w-0 flex-1 truncate">{model.displayName ?? model.modelId}</span>
-        <span className="text-caption text-muted-foreground shrink-0">
-          {model.providerName}{model.contextWindow ? ` · ${formatContextWindow(model.contextWindow)}` : ''}
+        <span className="min-w-0 flex-1 truncate">
+          {model.displayName ?? model.modelId}
         </span>
-        {model.id === normalized?.modelEntryId ? <Check className="size-3.5 text-primary" aria-hidden /> : null}
+        <span className="text-caption text-muted-foreground shrink-0">
+          {model.providerName}
+          {model.contextWindow
+            ? ` · ${formatContextWindow(model.contextWindow)}`
+            : ''}
+        </span>
+        {model.id === normalized?.modelEntryId ? (
+          <Check className="size-3.5 text-primary" aria-hidden />
+        ) : null}
       </button>
     ))
   }
@@ -154,15 +175,24 @@ export function ModelSelector({
         {triggerName}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner side="top" align="start" sideOffset={8} className="z-50">
+        <Popover.Positioner
+          side="top"
+          align="start"
+          sideOffset={8}
+          className="z-50"
+        >
           <Popover.Popup
             role="dialog"
             aria-label="会话模型设置"
             className="bg-popover text-popover-foreground w-80 rounded-2xl border border-border p-3 shadow-lg outline-none"
           >
             {status === 'loading' ? (
-              <div role="status" className="text-muted-foreground flex items-center gap-2 p-2 text-meta">
-                <Loader2 className="size-4 animate-spin" aria-hidden />正在加载模型…
+              <div
+                role="status"
+                className="text-muted-foreground flex items-center gap-2 p-2 text-meta"
+              >
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+                正在加载模型…
               </div>
             ) : models.length === 0 ? (
               <div className="p-1">
@@ -180,8 +210,12 @@ export function ModelSelector({
               </div>
             ) : status === 'error' ? (
               <div className="p-1">
-                <p role="alert" className="text-meta font-medium">模型加载失败</p>
-                <p className="text-caption text-muted-foreground mt-1">请检查网络后重试。</p>
+                <p role="alert" className="text-meta font-medium">
+                  模型加载失败
+                </p>
+                <p className="text-caption text-muted-foreground mt-1">
+                  请检查网络后重试。
+                </p>
                 <button
                   type="button"
                   className="border-border hover:bg-muted mt-3 h-8 rounded-lg border px-3 text-meta"
@@ -206,25 +240,41 @@ export function ModelSelector({
                   <div
                     role="radiogroup"
                     aria-label="模型"
-                    className={cn('max-h-48 overflow-y-auto', models.length > SEARCH_THRESHOLD && 'scrollbar-thin')}
+                    className={cn(
+                      'max-h-48 overflow-y-auto',
+                      models.length > SEARCH_THRESHOLD && 'scrollbar-thin',
+                    )}
                   >
                     {singleCurrent ? (
                       <div className="flex items-center gap-2 px-2 py-1.5 text-meta">
-                        <span className="flex-1 truncate font-medium">{modelName}</span>
+                        <span className="flex-1 truncate font-medium">
+                          {modelName}
+                        </span>
                         <span className="text-caption text-muted-foreground">
-                          {selected?.providerName}{selected?.contextWindow ? ` · ${formatContextWindow(selected.contextWindow)}` : ''}
+                          {selected?.providerName}
+                          {selected?.contextWindow
+                            ? ` · ${formatContextWindow(selected.contextWindow)}`
+                            : ''}
                         </span>
                         <Check className="size-3.5 text-primary" aria-hidden />
                       </div>
-                    ) : modelRows()}
+                    ) : (
+                      modelRows()
+                    )}
                     {filtered.length === 0 ? (
-                      <p className="text-muted-foreground p-3 text-center text-meta">未找到匹配的模型</p>
+                      <p className="text-muted-foreground p-3 text-center text-meta">
+                        未找到匹配的模型
+                      </p>
                     ) : null}
                   </div>
                 </Section>
                 {selected && supportsReasoning(selected) ? (
                   <Section title="思考强度">
-                    <div role="radiogroup" aria-label="思考强度" className="bg-muted flex rounded-lg p-0.5">
+                    <div
+                      role="radiogroup"
+                      aria-label="思考强度"
+                      className="bg-muted flex rounded-lg p-0.5"
+                    >
                       {selected.reasoningLevels.map(level => (
                         <button
                           key={level}
@@ -234,7 +284,8 @@ export function ModelSelector({
                           onClick={() => selectLevel(level)}
                           className={cn(
                             'text-muted-foreground h-7 flex-1 rounded-md text-meta',
-                            displayed?.reasoningLevel === level && 'bg-popover text-foreground font-semibold shadow-sm',
+                            displayed?.reasoningLevel === level &&
+                              'bg-popover text-foreground font-semibold shadow-sm',
                           )}
                         >
                           {reasoningLabels[level]}
@@ -243,20 +294,31 @@ export function ModelSelector({
                     </div>
                   </Section>
                 ) : null}
-                {selected && getAvailableContextLimits(selected.contextWindow ?? null).length > 0 ? (
+                {selected &&
+                getAvailableContextLimits(selected.contextWindow ?? null)
+                  .length > 0 ? (
                   <Section title="上下文窗口">
-                    <div role="radiogroup" aria-label="上下文窗口" className="bg-muted flex rounded-lg p-0.5">
+                    <div
+                      role="radiogroup"
+                      aria-label="上下文窗口"
+                      className="bg-muted flex rounded-lg p-0.5"
+                    >
                       {CONTEXT_LIMIT_TIERS.map(limit => (
                         <button
                           key={limit}
                           type="button"
                           role="radio"
                           aria-checked={displayed?.contextUsageLimit === limit}
-                          disabled={!getAvailableContextLimits(selected.contextWindow ?? null).includes(limit)}
+                          disabled={
+                            !getAvailableContextLimits(
+                              selected.contextWindow ?? null,
+                            ).includes(limit)
+                          }
                           onClick={() => selectLimit(limit)}
                           className={cn(
                             'text-muted-foreground h-7 flex-1 rounded-md text-meta disabled:opacity-40',
-                            displayed?.contextUsageLimit === limit && 'bg-popover text-foreground font-semibold shadow-sm',
+                            displayed?.contextUsageLimit === limit &&
+                              'bg-popover text-foreground font-semibold shadow-sm',
                           )}
                         >
                           {formatContextWindow(limit)}
@@ -267,13 +329,20 @@ export function ModelSelector({
                 ) : null}
                 <p className="text-caption text-muted-foreground border-t border-border pt-2">
                   仅对当前会话生效
-                  {selected && (!supportsReasoning(selected) || !getAvailableContextLimits(selected.contextWindow ?? null).length)
+                  {selected &&
+                  (!supportsReasoning(selected) ||
+                    !getAvailableContextLimits(selected.contextWindow ?? null)
+                      .length)
                     ? '；该模型不支持思考强度与上下文窗口设置'
                     : ''}
                 </p>
               </>
             )}
-            {error ? <p role="alert" className="text-caption text-destructive mt-2">{error}</p> : null}
+            {error ? (
+              <p role="alert" className="text-caption text-destructive mt-2">
+                {error}
+              </p>
+            ) : null}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

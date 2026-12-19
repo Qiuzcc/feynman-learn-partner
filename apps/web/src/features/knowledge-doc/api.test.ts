@@ -51,26 +51,42 @@ function requestInit(fetchImpl: ReturnType<typeof fetchReturning>) {
 }
 
 describe('knowledge doc API client', () => {
-  it.each([200, 202])('posts draft consent and reads cancellation (%i)', async status => {
-    const next = { ...run, status: status === 200 ? 'cancelled' : 'cancelling' }
-    const fetchImpl = fetchReturning(jsonResponse({ run: next }, status))
-    expect(await runApi(testScope).cancelKnowledgeDocRun(RUN_ID, true, fetchImpl)).toEqual(next)
-    expect(fetchImpl.mock.calls[0][0]).toBe(`${BASE}/knowledge-docs/runs/${ENCODED_RUN_ID}/cancel`)
-    expect(requestInit(fetchImpl)).toMatchObject({ method: 'POST', body: JSON.stringify({ discardDraft: true }) })
-  })
+  it.each([200, 202])(
+    'posts draft consent and reads cancellation (%i)',
+    async status => {
+      const next = {
+        ...run,
+        status: status === 200 ? 'cancelled' : 'cancelling',
+      }
+      const fetchImpl = fetchReturning(jsonResponse({ run: next }, status))
+      expect(
+        await runApi(testScope).cancelKnowledgeDocRun(RUN_ID, true, fetchImpl),
+      ).toEqual(next)
+      expect(fetchImpl.mock.calls[0][0]).toBe(
+        `${BASE}/knowledge-docs/runs/${ENCODED_RUN_ID}/cancel`,
+      )
+      expect(requestInit(fetchImpl)).toMatchObject({
+        method: 'POST',
+        body: JSON.stringify({ discardDraft: true }),
+      })
+    },
+  )
 
   it('reports the need for draft consent', async () => {
-    const fetchImpl = fetchReturning(jsonResponse({ code: 'DRAFT_CONFIRMATION_REQUIRED' }, 409))
-    await expect(runApi(testScope).cancelKnowledgeDocRun(RUN_ID, false, fetchImpl))
-      .rejects.toMatchObject({ code: 'DRAFT_CONFIRMATION_REQUIRED' })
+    const fetchImpl = fetchReturning(
+      jsonResponse({ code: 'DRAFT_CONFIRMATION_REQUIRED' }, 409),
+    )
+    await expect(
+      runApi(testScope).cancelKnowledgeDocRun(RUN_ID, false, fetchImpl),
+    ).rejects.toMatchObject({ code: 'DRAFT_CONFIRMATION_REQUIRED' })
   })
 
   it('starts a run', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ runId: RUN_ID }, 201))
 
-    await expect(
-      startKnowledgeDocRun(THREAD_ID, fetchImpl),
-    ).resolves.toEqual({ runId: RUN_ID })
+    await expect(startKnowledgeDocRun(THREAD_ID, fetchImpl)).resolves.toEqual({
+      runId: RUN_ID,
+    })
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${BASE}/knowledge-docs/runs`)
     expect(requestInit(fetchImpl)?.method).toBe('POST')
     expect(JSON.parse(String(requestInit(fetchImpl)?.body))).toEqual({
@@ -81,9 +97,9 @@ describe('knowledge doc API client', () => {
   it('lists runs for a thread', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ runs: [run] }))
 
-    await expect(
-      listKnowledgeDocRuns(THREAD_ID, fetchImpl),
-    ).resolves.toEqual([run])
+    await expect(listKnowledgeDocRuns(THREAD_ID, fetchImpl)).resolves.toEqual([
+      run,
+    ])
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       `${BASE}/knowledge-docs/runs?threadId=${ENCODED_THREAD_ID}`,
     )
@@ -93,9 +109,7 @@ describe('knowledge doc API client', () => {
   it('gets a single run', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ run }))
 
-    await expect(
-      getKnowledgeDocRun(RUN_ID, fetchImpl),
-    ).resolves.toEqual(run)
+    await expect(getKnowledgeDocRun(RUN_ID, fetchImpl)).resolves.toEqual(run)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       `${BASE}/knowledge-docs/runs/${ENCODED_RUN_ID}`,
     )
@@ -105,11 +119,7 @@ describe('knowledge doc API client', () => {
     const fetchImpl = fetchReturning(jsonResponse({ runId: RUN_ID }, 202))
 
     await expect(
-      resumeKnowledgeDocRun(
-        RUN_ID,
-        { outline: '# 新标题' },
-        fetchImpl,
-      ),
+      resumeKnowledgeDocRun(RUN_ID, { outline: '# 新标题' }, fetchImpl),
     ).resolves.toEqual({ runId: RUN_ID })
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       `${BASE}/knowledge-docs/runs/${ENCODED_RUN_ID}/resume`,

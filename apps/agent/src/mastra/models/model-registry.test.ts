@@ -103,8 +103,9 @@ describe('reasoning provider options', () => {
   it.each(['none', 'low', 'medium', 'high', 'xhigh', 'max'] as const)(
     'passes %s to the provider unchanged',
     reasoningLevel => {
-      expect(toReasoningProviderOptions({ ...RUNTIME_CONFIG, reasoningLevel }))
-        .toEqual({ openaiCompatible: { reasoningEffort: reasoningLevel } })
+      expect(
+        toReasoningProviderOptions({ ...RUNTIME_CONFIG, reasoningLevel }),
+      ).toEqual({ openaiCompatible: { reasoningEffort: reasoningLevel } })
     },
   )
 

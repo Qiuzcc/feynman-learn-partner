@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { countCharacters, documentPreview, formatCount } from './knowledge-doc-preview'
+import {
+  countCharacters,
+  documentPreview,
+  formatCount,
+} from './knowledge-doc-preview'
 
 describe('knowledge doc preview', () => {
   it('builds a document preview', () => {

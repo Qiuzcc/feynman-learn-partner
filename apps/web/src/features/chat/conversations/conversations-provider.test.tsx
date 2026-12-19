@@ -10,10 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
 import type { ConversationDTO } from '@feynman-learn-partner/contracts'
-import {
-  DRAFT_THREAD_ID,
-  useConversations,
-} from './conversations-context'
+import { DRAFT_THREAD_ID, useConversations } from './conversations-context'
 
 const apiMocks = vi.hoisted(() => ({
   listConversations: vi.fn(),
@@ -353,7 +350,8 @@ beforeEach(() => {
 
 describe('ConversationsProvider', () => {
   it('retries the same draft after creation fails', async () => {
-    const capture = vi.fn<(value: ReturnType<typeof useConversations>) => void>()
+    const capture =
+      vi.fn<(value: ReturnType<typeof useConversations>) => void>()
     function Capture() {
       const value = useConversations()
       return value.activeRuntimeKey ? (
@@ -374,8 +372,12 @@ describe('ConversationsProvider', () => {
     if (!activeRuntimeKey) throw new Error('Missing draft runtime')
     apiMocks.createConversation.mockRejectedValueOnce(new Error('offline'))
     await act(async () => {
-      await expect(ensureDraftThread(activeRuntimeKey)).rejects.toThrow('offline')
-      await expect(ensureDraftThread(activeRuntimeKey)).resolves.toBe(conversationB.id)
+      await expect(ensureDraftThread(activeRuntimeKey)).rejects.toThrow(
+        'offline',
+      )
+      await expect(ensureDraftThread(activeRuntimeKey)).resolves.toBe(
+        conversationB.id,
+      )
     })
     await waitForLoaded(conversationB.id)
     expect(apiMocks.createConversation).toHaveBeenCalledTimes(2)

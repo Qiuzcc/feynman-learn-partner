@@ -14,12 +14,22 @@ export type SettingsView = SettingsResponse & { version: number }
 
 export function settingsApi(scope: Scope) {
   const transport = workspaceFetch(scope)
-  async function send(path: string, method: string, version?: number, input?: unknown) {
-    const view = await request<SettingsView>(`/settings${path}`, {
-      method,
-      headers: version === undefined ? {} : { 'If-Match': `"${version}"` },
-      body: JSON.stringify(input),
-    }, transport, scope.origin)
+  async function send(
+    path: string,
+    method: string,
+    version?: number,
+    input?: unknown,
+  ) {
+    const view = await request<SettingsView>(
+      `/settings${path}`,
+      {
+        method,
+        headers: version === undefined ? {} : { 'If-Match': `"${version}"` },
+        body: JSON.stringify(input),
+      },
+      transport,
+      scope.origin,
+    )
     scope.signal.throwIfAborted()
     return view
   }
@@ -36,7 +46,9 @@ export function settingsApi(scope: Scope) {
       send('/web-search', 'PUT', version, input),
     saveWorkflowModels: (version: number, input: WorkflowModels) =>
       send('/workflow-models', 'PUT', version, input),
-    saveConversationDefaults: (version: number, input: SaveConversationDefaultsInput) =>
-      send('/conversation-defaults', 'PUT', version, input),
+    saveConversationDefaults: (
+      version: number,
+      input: SaveConversationDefaultsInput,
+    ) => send('/conversation-defaults', 'PUT', version, input),
   }
 }

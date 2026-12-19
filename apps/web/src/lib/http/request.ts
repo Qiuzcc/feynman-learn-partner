@@ -27,7 +27,10 @@ export async function request<T>(
 
   headers.delete('X-Expected-User-Id')
   const response = await fetchImpl(`${origin}${path}`, {
-    ...init, headers, credentials: 'include', redirect: 'error',
+    ...init,
+    headers,
+    credentials: 'include',
+    redirect: 'error',
   })
 
   if (!response.ok) {

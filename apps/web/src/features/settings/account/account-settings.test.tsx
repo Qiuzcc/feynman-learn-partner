@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { SessionProvider, useSession } from '@/features/auth/session-provider'
 import { AccountSettings as Account } from './account-settings'
@@ -10,7 +16,9 @@ const newPassword = 'changed-password'
 
 function Profile() {
   const { state } = useSession()
-  return <output>{state.kind === 'ready' ? state.account.name : state.kind}</output>
+  return (
+    <output>{state.kind === 'ready' ? state.account.name : state.kind}</output>
+  )
 }
 
 async function setup(status = 200) {
@@ -20,17 +28,28 @@ async function setup(status = 200) {
   const identity = vi.fn()
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname
-    if (path === '/auth/get-session') return Response.json(signOut.mock.calls.length ? null : { user })
+    if (path === '/auth/get-session')
+      return Response.json(signOut.mock.calls.length ? null : { user })
     if (path === '/identity') {
       identity()
       return Response.json({ userId: user.id })
     }
     if (path === '/auth/sign-out') signOut()
-    if (path === '/auth/update-user' && status === 200) user.name = 'Server name'
-    write(path, JSON.parse(String(init.body)), new Headers(init.headers).get('X-Expected-User-Id'))
+    if (path === '/auth/update-user' && status === 200)
+      user.name = 'Server name'
+    write(
+      path,
+      JSON.parse(String(init.body)),
+      new Headers(init.headers).get('X-Expected-User-Id'),
+    )
     return Response.json({}, { status })
   })
-  render(<SessionProvider><Profile /><Account /></SessionProvider>)
+  render(
+    <SessionProvider>
+      <Profile />
+      <Account />
+    </SessionProvider>,
+  )
   await screen.findByText('Original', { selector: 'output' })
   return { signOut, write, identity }
 }
@@ -61,7 +80,9 @@ async function openPassword(confirm = newPassword) {
 
 it('keeps email read-only and refreshes the shared profile after saving only the name', async () => {
   const { write } = await setup()
-  expect((screen.getByDisplayValue('a@example.org') as HTMLInputElement).readOnly).toBe(true)
+  expect(
+    (screen.getByDisplayValue('a@example.org') as HTMLInputElement).readOnly,
+  ).toBe(true)
   input('昵称', nextName)
   click('保存')
   await screen.findByText('Server name', { selector: 'output' })

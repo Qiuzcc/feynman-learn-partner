@@ -9,7 +9,10 @@ import {
   type ConversationMemory,
 } from '../../services/conversation/conversation-service'
 import type { ConversationRuntimeConfig } from '../../services/settings/settings-types'
-import type { KnowledgeDocGenerator, KnowledgeDocGeneratorContext } from './knowledge-doc-generator'
+import type {
+  KnowledgeDocGenerator,
+  KnowledgeDocGeneratorContext,
+} from './knowledge-doc-generator'
 import { buildTranscript, firstHeadingTitle } from './knowledge-doc-transcript'
 
 export const KNOWLEDGE_DOC_WORKFLOW_ID = 'knowledge-doc'
@@ -44,13 +47,16 @@ const extractedSchema = z.object({
   messageCount: z.number().optional(),
 })
 
-export type SaveKnowledgeDocument = (input: {
-  runId: string
-  resourceId: string
-  threadId: string
-  title: string
-  content: string
-}, context?: KnowledgeDocGeneratorContext) => Promise<{ documentId: string; savedAt: string }>
+export type SaveKnowledgeDocument = (
+  input: {
+    runId: string
+    resourceId: string
+    threadId: string
+    title: string
+    content: string
+  },
+  context?: KnowledgeDocGeneratorContext,
+) => Promise<{ documentId: string; savedAt: string }>
 
 type KnowledgeDocWorkflowOptions = {
   getMemory: () => Promise<ConversationMemory>
@@ -121,11 +127,20 @@ export function createKnowledgeDocWorkflow({
     outputSchema: extractedSchema.extend({ outline: z.string() }),
     resumeSchema: z.object({ outline: z.string() }),
     suspendSchema: z.object({ outline: z.string() }),
-    execute: async ({ inputData, resumeData, suspend, requestContext, abortSignal }) => {
+    execute: async ({
+      inputData,
+      resumeData,
+      suspend,
+      requestContext,
+      abortSignal,
+    }) => {
       if (resumeData?.outline) {
         return { ...inputData, outline: resumeData.outline }
       }
-      const outline = await generator.generateOutline(inputData, { requestContext, abortSignal })
+      const outline = await generator.generateOutline(inputData, {
+        requestContext,
+        abortSignal,
+      })
       return await suspend({ outline })
     },
   })
@@ -141,7 +156,13 @@ export function createKnowledgeDocWorkflow({
     }),
     resumeSchema: z.object({ document: z.string() }),
     suspendSchema: z.object({ document: z.string(), title: z.string() }),
-    execute: async ({ inputData, resumeData, suspend, requestContext, abortSignal }) => {
+    execute: async ({
+      inputData,
+      resumeData,
+      suspend,
+      requestContext,
+      abortSignal,
+    }) => {
       const title =
         firstHeadingTitle(inputData.outline) ?? inputData.threadTitle
       if (resumeData?.document) {
@@ -152,7 +173,10 @@ export function createKnowledgeDocWorkflow({
           title: firstHeadingTitle(resumeData.document) ?? title,
         }
       }
-      const document = await generator.generateDocument(inputData, { requestContext, abortSignal })
+      const document = await generator.generateDocument(inputData, {
+        requestContext,
+        abortSignal,
+      })
       const payload = { document, title }
       await suspend(payload)
       return {
@@ -173,13 +197,16 @@ export function createKnowledgeDocWorkflow({
     }),
     outputSchema: z.object({ documentId: z.string(), savedAt: z.string() }),
     execute: async ({ inputData, runId, requestContext, abortSignal }) =>
-      saveDocument({
-        runId,
-        resourceId: inputData.resourceId,
-        threadId: inputData.threadId,
-        title: inputData.title,
-        content: inputData.document,
-      }, { requestContext, abortSignal }),
+      saveDocument(
+        {
+          runId,
+          resourceId: inputData.resourceId,
+          threadId: inputData.threadId,
+          title: inputData.title,
+          content: inputData.document,
+        },
+        { requestContext, abortSignal },
+      ),
   })
 
   return createWorkflow({

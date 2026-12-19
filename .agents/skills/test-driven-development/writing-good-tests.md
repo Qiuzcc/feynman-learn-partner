@@ -21,11 +21,11 @@
 
 ```typescript
 // ❌ 镜像断言：同一个构建器计算两边，永远为真
-const expected = buildSearchQuery({ tag: 'urgent' });
-expect(buildSearchQuery({ tag: 'urgent' })).toBe(expected);
+const expected = buildSearchQuery({ tag: 'urgent' })
+expect(buildSearchQuery({ tag: 'urgent' })).toBe(expected)
 
 // ✅ 手工推导的字面量
-expect(buildSearchQuery({ tag: 'urgent' })).toBe('tag:"urgent"');
+expect(buildSearchQuery({ tag: 'urgent' })).toBe('tag:"urgent"')
 ```
 
 **不要变更检测器。** 如果只有有意决定才能让测试失败，例如常量的值、精确消息措辞、私有结构，它会在重新设计时报警，却对 bug 置之不理。测试依赖该决定的行为：不要 `expect(MAX_RETRIES).toBe(5)`，而要“失败调用重试 5 次，第 6 次尝试绝不发生”。
@@ -40,11 +40,11 @@ expect(buildSearchQuery({ tag: 'urgent' })).toBe('tag:"urgent"');
 
 ```typescript
 // ❌ 预期和实际是同一个字面量
-const config: ConversationRuntimeConfig = { modelEntryId: 'x' /* 没有 level */ };
-expect(config.reasoningLevel).toBeUndefined();
+const config: ConversationRuntimeConfig = { modelEntryId: 'x' /* 没有 level */ }
+expect(config.reasoningLevel).toBeUndefined()
 
 // ✅ 读取该值的代码所产生的可观察结果
-expect(buildRequestOptions(config).thinking).toBeUndefined();
+expect(buildRequestOptions(config).thinking).toBeUndefined()
 ```
 
 断言常量自身的值（`expect(DEFAULT_LIMIT).toBe(200_000)`）是穿着声明外衣的同一类同义反复。通过依赖该决定的行为锁定它，即用户未设置时消费者获得的默认值。
@@ -54,11 +54,14 @@ expect(buildRequestOptions(config).thinking).toBeUndefined();
 类型变更不能由运行时断言验证，它是编译期契约。RED 是检查器拒绝一个永远不应通过编译的值，固定它的是持续拒绝该值的指令：
 
 ```typescript
-const custom: ConversationRuntimeConfig = { /* 自定义模型：没有 level */ };
+const custom: ConversationRuntimeConfig = {/* 自定义模型：没有 level */}
 
 // @ts-expect-error 自定义模型没有推理级别，而供应商模型必须指定有效级别，
 // 扩大 ReasoningLevel 必须破坏这一行。
-const invalid: ConversationRuntimeConfig = { ...custom, reasoningLevel: 'invalid' };
+const invalid: ConversationRuntimeConfig = {
+  ...custom,
+  reasoningLevel: 'invalid',
+}
 ```
 
 - 删除旁边任何 `expect()`。`expect(invalid).toBeDefined()` 只是复述字面量，文件的全部价值都在 typecheck 中。
@@ -71,13 +74,13 @@ const invalid: ConversationRuntimeConfig = { ...custom, reasoningLevel: 'invalid
 
 ```typescript
 // ❌ 在套件中重新实现验证，应用仍然信任数据
-for (const p of PROVIDER_PRESETS) expect(p.baseUrl).toMatch(/^https:/);
+for (const p of PROVIDER_PRESETS) expect(p.baseUrl).toMatch(/^https:/)
 
 // ✅ 在定义处强制执行，类型从中派生
 export const PROVIDER_PRESETS: ProviderPreset[] = PresetSchema.array().parse([
   /* ... */
-]);
-export type ProviderPreset = z.infer<typeof PresetSchema>;
+])
+export type ProviderPreset = z.infer<typeof PresetSchema>
 ```
 
 把数据表与手工复制的自身版本比较，是最糟糕的情况：显示顺序是决定，改变它不是 bug，测试会在每次有意编辑时报警，却对真正的破坏置之不理。
@@ -106,10 +109,10 @@ export type ProviderPreset = z.infer<typeof PresetSchema>;
 
 ```typescript
 // ✅ 真实行为
-expect(screen.getByRole('navigation')).toBeInTheDocument();
+expect(screen.getByRole('navigation')).toBeInTheDocument()
 
 // ❌ mock 存在
-expect(screen.getByTestId('sidebar-mock')).toBeInTheDocument();
+expect(screen.getByTestId('sidebar-mock')).toBeInTheDocument()
 ```
 
 **用户的纠正：**“我们是在测试 mock 的行为吗？”
@@ -119,11 +122,11 @@ expect(screen.getByTestId('sidebar-mock')).toBeInTheDocument();
 ```typescript
 // ❌ mock 吞掉了重复检测读取的配置写入
 vi.mock('ToolCatalog', () => ({
-  discoverAndCacheTools: vi.fn().mockResolvedValue(undefined)
-}));
+  discoverAndCacheTools: vi.fn().mockResolvedValue(undefined),
+}))
 
 // ✅ 只 mock 缓慢的服务器启动，配置写入保持真实
-vi.mock('MCPServerManager');
+vi.mock('MCPServerManager')
 ```
 
 **让替身具体。** 当参数、调用次数或顺序是契约的一部分时，断言它们。接受任何输入的 fake 证明不了什么。为每个分支（成功、错误、格式错误）提供自己的 fixture 或 spy，避免错误分支满足预期。
@@ -167,23 +170,23 @@ TDD 循环，即失败测试、最小实现、重构，就是“完成”的含�
 
 ## 快速参考
 
-| 当你…… | 这样做 |
-|-------------|-----|
-| 编写任何测试 | 命名它捕获的破坏，是 bug，不是决定 |
-| 构建预期值 | 手工推导，绝不用被测代码 |
-| 预期值是刚写的字面量 | 改为断言消费者可见结果 |
-| 验证类型变更 | 运行 typecheck，用 `@ts-expect-error` 加原因固定误用 |
-| 验证数据表 | 在定义处使用运行时 schema，并派生类型 |
-| 准备为复制的模块复制套件 | 改为合并重复 |
-| 命名测试文件 | 以它测试的唯一模块命名 |
-| 测试脚本或文档 | 运行它，或对消费代理做压力测试，绝不 grep 文本 |
-| 想写依赖测试 | 测试你的边界契约，而不是它们的文档化机制 |
-| 想断言 mock 元素 | 测试真实组件，或取消 mock |
-| 准备 mock 一个方法 | 了解其副作用，mock 缓慢或外部层级 |
-| 构建 mock 响应 | 完整镜像真实结构 |
-| 需要只有测试使用的清理 | 放进测试工具 |
-| 看到 mock 设置膨胀 | 切换到真实组件的集成测试 |
-| 完成测试文件 | 运行变异检查 |
+| 当你……                   | 这样做                                               |
+| ------------------------ | ---------------------------------------------------- |
+| 编写任何测试             | 命名它捕获的破坏，是 bug，不是决定                   |
+| 构建预期值               | 手工推导，绝不用被测代码                             |
+| 预期值是刚写的字面量     | 改为断言消费者可见结果                               |
+| 验证类型变更             | 运行 typecheck，用 `@ts-expect-error` 加原因固定误用 |
+| 验证数据表               | 在定义处使用运行时 schema，并派生类型                |
+| 准备为复制的模块复制套件 | 改为合并重复                                         |
+| 命名测试文件             | 以它测试的唯一模块命名                               |
+| 测试脚本或文档           | 运行它，或对消费代理做压力测试，绝不 grep 文本       |
+| 想写依赖测试             | 测试你的边界契约，而不是它们的文档化机制             |
+| 想断言 mock 元素         | 测试真实组件，或取消 mock                            |
+| 准备 mock 一个方法       | 了解其副作用，mock 缓慢或外部层级                    |
+| 构建 mock 响应           | 完整镜像真实结构                                     |
+| 需要只有测试使用的清理   | 放进测试工具                                         |
+| 看到 mock 设置膨胀       | 切换到真实组件的集成测试                             |
+| 完成测试文件             | 运行变异检查                                         |
 
 ## 警告信号
 

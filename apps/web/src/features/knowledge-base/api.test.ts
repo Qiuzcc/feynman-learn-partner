@@ -64,7 +64,8 @@ describe('knowledge document API client', () => {
     )
 
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      location.origin + '/knowledge-docs?tab=favorites&q=A%26B+%2F+%E4%B8%AD%E6%96%87&sort=created',
+      location.origin +
+        '/knowledge-docs?tab=favorites&q=A%26B+%2F+%E4%B8%AD%E6%96%87&sort=created',
     )
   })
 
@@ -80,7 +81,11 @@ describe('knowledge document API client', () => {
     )
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST')
     expect(fetchImpl.mock.calls[0]?.[1]?.body).toBeUndefined()
-    expect(new Headers(fetchImpl.mock.calls[0]?.[1]?.headers).get('X-Expected-User-Id')).toBe('test')
+    expect(
+      new Headers(fetchImpl.mock.calls[0]?.[1]?.headers).get(
+        'X-Expected-User-Id',
+      ),
+    ).toBe('test')
   })
 
   it('updates content with PATCH', async () => {
@@ -88,11 +93,7 @@ describe('knowledge document API client', () => {
     const fetchImpl = fetchReturning(jsonResponse({ document: updated }))
 
     await expect(
-      updateKnowledgeDocument(
-        DOCUMENT_ID,
-        updated.content,
-        fetchImpl,
-      ),
+      updateKnowledgeDocument(DOCUMENT_ID, updated.content, fetchImpl),
     ).resolves.toEqual(updated)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       location.origin + '/knowledge-docs/document%2Fa',
@@ -108,11 +109,7 @@ describe('knowledge document API client', () => {
     const fetchImpl = fetchReturning(jsonResponse({ document: updated }))
 
     await expect(
-      setKnowledgeDocumentFavorite(
-        DOCUMENT_ID,
-        favorite,
-        fetchImpl,
-      ),
+      setKnowledgeDocumentFavorite(DOCUMENT_ID, favorite, fetchImpl),
     ).resolves.toEqual(updated)
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       location.origin + '/knowledge-docs/document%2Fa/favorite',

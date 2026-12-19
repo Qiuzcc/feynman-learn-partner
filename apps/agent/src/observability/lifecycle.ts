@@ -1,9 +1,16 @@
 import type { PoolClient } from 'pg'
-import { observabilityPoolKey, type PostgresStorage } from '../mastra/storage/postgres'
+import {
+  observabilityPoolKey,
+  type PostgresStorage,
+} from '../mastra/storage/postgres'
 
 export type StartCleanup = () => () => Promise<void>
 
-export async function initStorageWithObservability(store: PostgresStorage, timeoutMs = 2000, startCleanup?: StartCleanup) {
+export async function initStorageWithObservability(
+  store: PostgresStorage,
+  timeoutMs = 2000,
+  startCleanup?: StartCleanup,
+) {
   const { observability: domain } = store.stores
   if (!domain) throw new Error('缺少独立观测域')
   delete store.stores.observability
@@ -15,7 +22,9 @@ export async function initStorageWithObservability(store: PostgresStorage, timeo
   let stopCleanup: ReturnType<StartCleanup> | undefined
   let draining: Promise<void> | undefined
   Object.assign(pool.options, {
-    connectionTimeoutMillis: timeoutMs, query_timeout: timeoutMs, statement_timeout: timeoutMs,
+    connectionTimeoutMillis: timeoutMs,
+    query_timeout: timeoutMs,
+    statement_timeout: timeoutMs,
   })
   let state: 'starting' | 'ready' | 'down' | 'closed' = 'starting'
   let delay = 250
@@ -41,8 +50,12 @@ export async function initStorageWithObservability(store: PostgresStorage, timeo
     console.warn('Studio 观测状态', 'down')
     schedule()
   }
-  function acquire(client: PoolClient) { client.on('error', down) }
-  function release(_: unknown, client: PoolClient) { client.off('error', down) }
+  function acquire(client: PoolClient) {
+    client.on('error', down)
+  }
+  function release(_: unknown, client: PoolClient) {
+    client.off('error', down)
+  }
   pool.on('error', down).on('acquire', acquire).on('release', release)
 
   // 超时只放行业务，底层初始化真正结束后才能调度下一次尝试。
@@ -53,26 +66,33 @@ export async function initStorageWithObservability(store: PostgresStorage, timeo
       down()
       started?.()
     }, timeoutMs)
-    pending = Promise.resolve(draining).then(() => {
-      if (!expired && state !== 'closed') return initialize()
-    }).then(() => {
-      if (expired || state === 'closed') return
-      stopCleanup = startCleanup?.()
-      if (state === 'down') console.warn('Studio 观测状态', 'recovered')
-      state = 'ready'
-      delay = 250
-    }, down).finally(() => {
-      clearTimeout(deadline)
-      pending = undefined
-      schedule()
-      started?.()
-    })
+    pending = Promise.resolve(draining)
+      .then(() => {
+        if (!expired && state !== 'closed') return initialize()
+      })
+      .then(() => {
+        if (expired || state === 'closed') return
+        stopCleanup = startCleanup?.()
+        if (state === 'down') console.warn('Studio 观测状态', 'recovered')
+        state = 'ready'
+        delay = 250
+      }, down)
+      .finally(() => {
+        clearTimeout(deadline)
+        pending = undefined
+        schedule()
+        started?.()
+      })
   }
 
   function guarded<T>(write: (args: T) => Promise<void>) {
     return async (args: T) => {
       if (!isReady()) return
-      try { await write(args) } catch { down() }
+      try {
+        await write(args)
+      } catch {
+        down()
+      }
     }
   }
   domain.batchCreateSpans = guarded(domain.batchCreateSpans.bind(domain))

@@ -3,9 +3,7 @@ import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { renderWithProbeRouter } from '@/test/router'
-import {
-  useConversations,
-} from './conversations-context'
+import { useConversations } from './conversations-context'
 import { createChatTransport } from '../runtime/chat-transport'
 
 import {

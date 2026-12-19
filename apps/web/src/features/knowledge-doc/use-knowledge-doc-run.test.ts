@@ -74,9 +74,7 @@ describe('useKnowledgeDocRun', () => {
     expect(result.current.loading).toBe(false)
     expect(result.current.run).toEqual(run)
     expect(result.current.error).toBeNull()
-    expect(apiMocks.listKnowledgeDocRuns).toHaveBeenCalledWith(
-      THREAD_A,
-    )
+    expect(apiMocks.listKnowledgeDocRuns).toHaveBeenCalledWith(THREAD_A)
   })
 
   it('reports no run when the thread has none', async () => {
@@ -122,9 +120,7 @@ describe('useKnowledgeDocRun', () => {
     await flush()
 
     await act(() => result.current.start())
-    expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
-      THREAD_A,
-    )
+    expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledWith(THREAD_A)
     expect(result.current.run?.runId).toBe('run-new')
   })
 
@@ -183,17 +179,18 @@ describe('useKnowledgeDocRun', () => {
     apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
     apiMocks.getKnowledgeDocRun
       .mockResolvedValueOnce(makeRun())
-      .mockResolvedValueOnce(makeRun({ status: 'suspended', stage: 'document', document: '# 文档' }))
+      .mockResolvedValueOnce(
+        makeRun({ status: 'suspended', stage: 'document', document: '# 文档' }),
+      )
 
     const { result } = renderUseRun()
     await flush()
     expect(result.current.run?.status).toBe('suspended')
 
     await act(() => result.current.resume({ outline: '# 新标题' }))
-    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
-      'run-1',
-      { outline: '# 新标题' },
-    )
+    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith('run-1', {
+      outline: '# 新标题',
+    })
     expect(result.current.run?.status).toBe('running')
     expect(apiMocks.getKnowledgeDocRun).not.toHaveBeenCalled()
 
@@ -215,10 +212,7 @@ describe('useKnowledgeDocRun', () => {
     expect(result.current.run).not.toBeNull()
 
     await act(() => result.current.saveDraft('草稿'))
-    expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
-      'run-1',
-      '草稿',
-    )
+    expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith('run-1', '草稿')
   })
 
   it('ignores late responses from a previous thread', async () => {
@@ -227,9 +221,8 @@ describe('useKnowledgeDocRun', () => {
       resolveA = resolve
     })
     const runB = makeRun({ runId: 'run-b', threadId: THREAD_B })
-    apiMocks.listKnowledgeDocRuns.mockImplementation(
-      (threadId: string) =>
-        threadId === THREAD_A ? pendingA : Promise.resolve([runB]),
+    apiMocks.listKnowledgeDocRuns.mockImplementation((threadId: string) =>
+      threadId === THREAD_A ? pendingA : Promise.resolve([runB]),
     )
 
     const { result, rerender } = renderUseRun()
@@ -269,7 +262,9 @@ describe('useKnowledgeDocRun', () => {
     const { result } = renderUseRun()
     await flush()
     await act(() => vi.advanceTimersByTimeAsync(121_500))
-    await act(async () => { await result.current.start() })
+    await act(async () => {
+      await result.current.start()
+    })
     expect(apiMocks.startKnowledgeDocRun).not.toHaveBeenCalled()
   })
 
@@ -278,22 +273,36 @@ describe('useKnowledgeDocRun', () => {
     const recent = makeRun({ runId: 'new', status: 'failed' })
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([recent, older])
     let finish!: (run: KnowledgeDocRun) => void
-    apiMocks.getKnowledgeDocRun.mockReturnValue(new Promise(resolve => { finish = resolve }))
-    apiMocks.cancelKnowledgeDocRun.mockResolvedValue({ ...older, status: 'cancelled' })
+    apiMocks.getKnowledgeDocRun.mockReturnValue(
+      new Promise(resolve => {
+        finish = resolve
+      }),
+    )
+    apiMocks.cancelKnowledgeDocRun.mockResolvedValue({
+      ...older,
+      status: 'cancelled',
+    })
     const { result } = renderUseRun()
     await flush()
     expect(result.current.run).toEqual(older)
     await act(() => vi.advanceTimersByTimeAsync(1500))
-    await act(async () => { await result.current.cancel(older.runId, false) })
+    await act(async () => {
+      await result.current.cancel(older.runId, false)
+    })
     await act(async () => finish(older))
-    expect(result.current.runs.map(item => item.status)).toEqual(['failed', 'cancelled'])
+    expect(result.current.runs.map(item => item.status)).toEqual([
+      'failed',
+      'cancelled',
+    ])
   })
 
   it('rechecks accepted cancellations until terminal, then stops', async () => {
     const cancelling = makeRun({ status: 'cancelling' })
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([cancelling])
     apiMocks.getKnowledgeDocRun.mockResolvedValue(cancelling)
-    apiMocks.cancelKnowledgeDocRun.mockResolvedValue(makeRun({ status: 'cancelled' }))
+    apiMocks.cancelKnowledgeDocRun.mockResolvedValue(
+      makeRun({ status: 'cancelled' }),
+    )
     const { result } = renderUseRun()
     await flush()
     expect(result.current.cancelling).toBe(true)
@@ -305,18 +314,28 @@ describe('useKnowledgeDocRun', () => {
 
   it('ignores cancellation completion after switching threads and reloads on focus', async () => {
     const other = makeRun({ threadId: THREAD_B, runId: 'b' })
-    apiMocks.listKnowledgeDocRuns.mockResolvedValueOnce([makeRun()]).mockResolvedValue([other])
+    apiMocks.listKnowledgeDocRuns
+      .mockResolvedValueOnce([makeRun()])
+      .mockResolvedValue([other])
     let finish!: (run: KnowledgeDocRun) => void
-    apiMocks.cancelKnowledgeDocRun.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    apiMocks.cancelKnowledgeDocRun.mockReturnValue(
+      new Promise(resolve => {
+        finish = resolve
+      }),
+    )
     const { result, rerender } = renderUseRun()
     await flush()
-    act(() => { void result.current.cancel('run-1', false) })
+    act(() => {
+      void result.current.cancel('run-1', false)
+    })
     rerender({ threadId: THREAD_B })
     await flush()
     await act(async () => finish(makeRun({ status: 'cancelled' })))
     expect(result.current.run).toEqual(other)
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
-    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
     expect(result.current.run).toBeNull()
   })
 

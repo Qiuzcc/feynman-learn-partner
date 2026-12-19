@@ -4,7 +4,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ThreadHarness } from './test/thread-harness'
 import type { ThreadActions } from './thread.aui'
 
-function Conversation({ actions, canSend = true }: { actions?: ThreadActions; canSend?: boolean }) {
+function Conversation({
+  actions,
+  canSend = true,
+}: {
+  actions?: ThreadActions
+  canSend?: boolean
+}) {
   return (
     <ThreadHarness
       actions={actions}

@@ -16,7 +16,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
-import { DRAFT_THREAD_ID, useConversations } from '../conversations/conversations-context'
+import {
+  DRAFT_THREAD_ID,
+  useConversations,
+} from '../conversations/conversations-context'
 import { useKnowledgeDocPanelRequest } from '../integrations/knowledge-doc-bridge'
 import { useChatRuntimeViewRef } from '../runtime/chat-runtime-view-context'
 
@@ -54,14 +57,8 @@ export type ChatPageProps = {
 
 /** 对话路由页：列头 + 「对话 / 知识文档」双列；状态与切换流程都在 ConversationsProvider。 */
 export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
-  const {
-    conversations,
-    loadedThreadId,
-    page,
-    pending,
-    error,
-    records,
-  } = useConversations()
+  const { conversations, loadedThreadId, page, pending, error, records } =
+    useConversations()
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
   const [docCollapsed, setDocCollapsed] = useState(false)
   const docPanelRef = usePanelRef()
@@ -82,11 +79,11 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
   const canShowDocPanel =
     !isDraft &&
     loadedThreadId !== null &&
-    (page.messages.length > 0 || runtimeHasMessages || (knowledgeDoc?.run && knowledgeDoc.blocksSend))
+    (page.messages.length > 0 ||
+      runtimeHasMessages ||
+      (knowledgeDoc?.run && knowledgeDoc.blocksSend))
   const docPanelMounted =
-    knowledgeDocOpen &&
-    !isDraft &&
-    loadedThreadId !== null
+    knowledgeDocOpen && !isDraft && loadedThreadId !== null
   const panelIds = useMemo(
     () => (docPanelMounted ? [CHAT_PANEL_ID, DOC_PANEL_ID] : [CHAT_PANEL_ID]),
     [docPanelMounted],

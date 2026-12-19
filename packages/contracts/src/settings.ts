@@ -1,4 +1,11 @@
-export const REASONING_LEVELS = ['none', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+export const REASONING_LEVELS = [
+  'none',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+] as const
 export type ReasoningLevel = (typeof REASONING_LEVELS)[number]
 
 export type ModelStatus = 'connected' | 'untested' | 'error'
@@ -56,7 +63,11 @@ export type WorkflowStageModel = {
 
 export type WorkflowModels =
   | { mode: 'follow' }
-  | { mode: 'custom'; outline: WorkflowStageModel; document: WorkflowStageModel }
+  | {
+      mode: 'custom'
+      outline: WorkflowStageModel
+      document: WorkflowStageModel
+    }
 
 export type SettingsSnapshot = {
   workflowModels: WorkflowModels
