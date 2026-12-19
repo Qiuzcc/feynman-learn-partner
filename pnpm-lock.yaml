@@ -141,12 +141,18 @@ importers:
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@codemirror/language':
+        specifier: 6.13.1
+        version: 6.13.1
       '@feynman-learn-partner/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@fontsource-variable/geist':
         specifier: ^5.3.1
         version: 5.3.1
+      '@lezer/highlight':
+        specifier: 1.2.5
+        version: 1.2.5
       '@milkdown/crepe':
         specifier: ^7.24.0
         version: 7.24.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@11.0.0))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(supports-color@11.0.0)(typescript@5.9.3)

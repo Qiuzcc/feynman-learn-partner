@@ -248,3 +248,90 @@
     margin: 0;
   }
 }
+
+.markdown-editor .milkdown .milkdown-code-block {
+  border-radius: 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  &:not(:has(.katex-display)) {
+    background: color-mix(in srgb, var(--muted) 65%, var(--background));
+    padding: 0.75rem;
+    margin: 0.75rem 0;
+    border: 1px solid var(--border);
+  }
+  .tools {
+    gap: 0.25rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.5rem;
+    .language-button,
+    .tools-button-group > button {
+      margin: 0;
+      opacity: 1;
+      background: transparent;
+      padding: 0.25rem 0.375rem;
+      font-weight: 500;
+      &:hover {
+        background: var(--accent);
+      }
+    }
+    .language-button {
+      font-family: var(--font-mono);
+    }
+  }
+  .cm-editor {
+    color: var(--foreground);
+    background: transparent;
+    .cm-scroller {
+      font-family: inherit;
+      line-height: 1.5;
+      overflow: auto;
+    }
+    .cm-gutters {
+      color: var(--muted-foreground);
+      background: transparent;
+    }
+    .cm-activeLine,
+    .cm-activeLineGutter {
+      background: transparent;
+    }
+    .cm-cursor {
+      border-left-color: var(--foreground);
+    }
+    .cm-selectionBackground {
+      background: var(--crepe-color-selected);
+    }
+    .tok-keyword,
+    .tok-operator {
+      color: var(--syntax-keyword);
+    }
+    .tok-number,
+    .tok-bool,
+    .tok-atom,
+    .tok-literal {
+      color: var(--syntax-constant);
+    }
+    .tok-string,
+    .tok-string2 {
+      color: var(--syntax-string);
+    }
+    .tok-typeName,
+    .tok-definition,
+    .tok-className {
+      color: var(--syntax-name);
+    }
+    .tok-comment {
+      color: var(--muted-foreground);
+    }
+  }
+  --syntax-keyword: #cf222e;
+  --syntax-constant: #0550ae;
+  --syntax-string: #0a3069;
+  --syntax-name: #6639ba;
+}
+.dark .markdown-editor .milkdown-code-block {
+  --syntax-keyword: #ff7b72;
+  --syntax-constant: #79c0ff;
+  --syntax-string: #a5d6ff;
+  --syntax-name: #d2a8ff;
+}

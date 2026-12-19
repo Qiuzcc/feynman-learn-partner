@@ -1,5 +1,7 @@
 import { Crepe } from '@milkdown/crepe'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+import { createCodeConfig } from './markdown-code'
 
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
@@ -24,6 +26,7 @@ export function MarkdownEditor({
   scrollable = true,
   minimal = false,
 }: MarkdownEditorProps) {
+  const [copied, setCopied] = useState(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const crepeRef = useRef<Crepe | null>(null)
   const syncedReadOnlyRef = useRef(readOnly)
@@ -49,12 +52,21 @@ export function MarkdownEditor({
     const root = rootRef.current
     if (!root) return
 
+    let disposed = false
+    let copyTimer: number | undefined
     const crepe = new Crepe({
       root,
       defaultValue: initialValueRef.current,
       features: initialFeaturesRef.current,
+      featureConfigs: {
+        [Crepe.Feature.CodeMirror]: createCodeConfig(() => {
+          if (disposed) return
+          setCopied(true)
+          window.clearTimeout(copyTimer)
+          copyTimer = window.setTimeout(() => setCopied(false), 1500)
+        }),
+      },
     })
-    let disposed = false
     readyRef.current = false
     crepeRef.current = crepe
     crepe.on(listener => {
@@ -78,6 +90,7 @@ export function MarkdownEditor({
 
     return () => {
       disposed = true
+      window.clearTimeout(copyTimer)
       void crepe.destroy().catch(() => {})
       crepeRef.current = null
     }
@@ -97,13 +110,23 @@ export function MarkdownEditor({
   }, [readOnly])
 
   return (
-    <div
-      ref={rootRef}
-      className={
-        scrollable
-          ? 'markdown-editor h-full overflow-y-auto'
-          : 'markdown-editor'
-      }
-    />
+    <>
+      <div
+        ref={rootRef}
+        className={
+          scrollable
+            ? 'markdown-editor h-full overflow-y-auto'
+            : 'markdown-editor'
+        }
+      />
+      {copied && (
+        <div
+          role="status"
+          className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-foreground px-3 py-2 text-meta text-background"
+        >
+          代码已复制
+        </div>
+      )}
+    </>
   )
 }

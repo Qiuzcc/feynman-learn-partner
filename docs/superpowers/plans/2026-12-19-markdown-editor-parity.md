@@ -75,11 +75,11 @@
 
 **文件与接口**　修改 apps/web/package.json、pnpm-lock.yaml、src/components/markdown/markdown-editor.{tsx,css}。新建同目录 markdown-code.ts 和 markdown-editor.integration.test.tsx。提供 `createCodeConfig(): CodeMirrorFeatureConfig`，类型取自 @milkdown/crepe/feature/code-mirror。调用方用 featureConfigs[Crepe.Feature.CodeMirror]，保留原 features、语言集、复制和 LaTeX。
 
-- [ ] **1. 基线与依赖**　确认设计中的直接依赖已获批准。检查明亮主题代码仍显示 oneDark。运行 `pnpm --filter web add --save-exact @codemirror/language@6.13.1 @lezer/highlight@1.2.5`，用 `pnpm --filter web why @codemirror/language` 和锁文件差异确认没有引入多份运行实例或升级无关包。
-- [ ] **2. 保持编辑行为**　用真实 Crepe 挂载含 ts 和未知语言围栏的文档。记录复制原文与只读切换的既有行为，禁止以颜色或高亮类名作断言。仅补齐缺失的行为覆盖，例如触发复制后 `expect(writeText).toHaveBeenCalledWith(source)`。按需提供 jsdom 缺失的观察器和测量 API，浏览器承担真实布局检查。
-- [ ] **3. 实现主题**　用 syntaxHighlighting(classHighlighter) 替换默认 oneDark 主题扩展，保留 Crepe 内置语言、快捷键与延迟加载。通过局部 CSS 对齐浅深色语法配色、代码顶部工具栏、背景、等宽字号、行号、选择和横向滚动。不要依赖 CodeMirror 生成的随机类名。
-- [ ] **4. 验证 A2**　运行 `pnpm --filter web test markdown-editor markdown-text`、`pnpm --filter web typecheck`、`pnpm --filter web check:deps`。浏览器检查语言切换、未知语言、长行复制、空块输入、撤销和原地切主题；检查 KaTeX 仍能显示。
-- [ ] **5. 提交**　`feat(web): 让文档代码块高亮跟随应用主题`。
+- [x] **1. 基线与依赖**　确认设计中的直接依赖已获批准。检查明亮主题代码仍显示 oneDark。运行 `pnpm --filter web add --save-exact @codemirror/language@6.13.1 @lezer/highlight@1.2.5`，用 `pnpm --filter web why @codemirror/language` 和锁文件差异确认没有引入多份运行实例或升级无关包。
+- [x] **2. 保持编辑行为**　用真实 Crepe 挂载含 ts 和未知语言围栏的文档。记录复制原文与只读切换的既有行为，禁止以颜色或高亮类名作断言。仅补齐缺失的行为覆盖，例如触发复制后 `expect(writeText).toHaveBeenCalledWith(source)`。按需提供 jsdom 缺失的观察器和测量 API，浏览器承担真实布局检查。
+- [x] **3. 实现主题**　用 syntaxHighlighting(classHighlighter) 替换默认 oneDark 主题扩展，保留 Crepe 内置语言、快捷键与延迟加载。通过局部 CSS 对齐浅深色语法配色、代码顶部工具栏、背景、等宽字号、行号、选择和横向滚动。不要依赖 CodeMirror 生成的随机类名。
+- [x] **4. 验证 A2**　运行 `pnpm --filter web test markdown-editor markdown-text`、`pnpm --filter web typecheck`、`pnpm --filter web check:deps`。浏览器检查语言切换、未知语言、长行复制、空块输入、撤销和原地切主题；检查 KaTeX 仍能显示。
+- [x] **5. 提交**　`feat(web): 让文档代码块高亮跟随应用主题`。
 
 ### Task 4：Mermaid 图表展示、源码编辑与错误恢复
 
