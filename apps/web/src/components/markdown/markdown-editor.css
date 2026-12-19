@@ -335,3 +335,16 @@
   --syntax-string: #a5d6ff;
   --syntax-name: #d2a8ff;
 }
+
+.markdown-editor {
+  .milkdown-code-block:has([data-mermaid-host]) {
+    .preview-divider,
+    .preview-label,
+    .preview {
+      display: none;
+    }
+  }
+  &[data-readonly] .milkdown-code-block:has([data-mermaid-host]) > .tools {
+    display: none;
+  }
+}

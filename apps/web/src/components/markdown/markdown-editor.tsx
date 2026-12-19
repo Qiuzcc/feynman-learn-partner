@@ -1,7 +1,10 @@
 import { Crepe } from '@milkdown/crepe'
 import { useEffect, useRef, useState } from 'react'
 
-import { createCodeConfig } from './markdown-code'
+import { createPortal } from 'react-dom'
+import { observeMermaidHosts, type MermaidHost } from './mermaid-host'
+import { MermaidPreview } from './mermaid-preview'
+import { createCodeConfig, setEditorReadOnly } from './markdown-code'
 
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
@@ -26,6 +29,7 @@ export function MarkdownEditor({
   scrollable = true,
   minimal = false,
 }: MarkdownEditorProps) {
+  const [hosts, setHosts] = useState<MermaidHost[]>([])
   const [copied, setCopied] = useState(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const crepeRef = useRef<Crepe | null>(null)
@@ -67,6 +71,7 @@ export function MarkdownEditor({
         }),
       },
     })
+    const stopObserving = observeMermaidHosts(root, setHosts)
     readyRef.current = false
     crepeRef.current = crepe
     crepe.on(listener => {
@@ -81,7 +86,7 @@ export function MarkdownEditor({
       .then(() => {
         if (disposed) return
         readyRef.current = true
-        return crepe.setReadonly(syncedReadOnlyRef.current)
+        return setEditorReadOnly(crepe, syncedReadOnlyRef.current)
       })
       .catch(() => {
         // Milkdown lifecycle failures must not become unhandled rejections,
@@ -90,6 +95,7 @@ export function MarkdownEditor({
 
     return () => {
       disposed = true
+      stopObserving()
       window.clearTimeout(copyTimer)
       void crepe.destroy().catch(() => {})
       crepeRef.current = null
@@ -103,7 +109,7 @@ export function MarkdownEditor({
     // The create effect owns the initial readonly update. Later changes are
     // safe to apply once creation has completed.
     if (crepeRef.current && readyRef.current) {
-      void Promise.resolve(crepeRef.current.setReadonly(readOnly)).catch(
+      void Promise.resolve(setEditorReadOnly(crepeRef.current, readOnly)).catch(
         () => {},
       )
     }
@@ -113,12 +119,20 @@ export function MarkdownEditor({
     <>
       <div
         ref={rootRef}
+        data-readonly={readOnly || undefined}
         className={
           scrollable
             ? 'markdown-editor h-full overflow-y-auto'
             : 'markdown-editor'
         }
       />
+      {hosts.map(({ id, target, source, editing }) =>
+        createPortal(
+          <MermaidPreview source={source} editing={editing} />,
+          target,
+          id,
+        ),
+      )}
       {copied && (
         <div
           role="status"

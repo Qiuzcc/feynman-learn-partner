@@ -89,12 +89,12 @@
 - `observeMermaidHosts(root: HTMLElement, publish: (hosts: MermaidHost[]) => void): () => void`。每项包含稳定的块 id、目标元素、源码和源码编辑状态。用当前块 DOM 身份区分重复内容。
 - `MermaidPreview({ source, editing }: { source: string; editing: boolean })` 只处理一块源码，静态 Streamdown 加现有 @streamdown/mermaid。编辑器按稳定块 id 创建 Portal，目标与源码标记分离。
 
-- [ ] **1. 失败测试**　独立的真实 Crepe 集成测试先覆盖“合法图生成 SVG，单纯查看不会触发修改”。断言 `expect(diagram.querySelectorAll('.node')).toHaveLength(2)`、`expect(onChange).not.toHaveBeenCalled()`。运行 `pnpm --filter web test markdown-editor.integration`，确认失败来自当前仅显示源码。先排除观察器与 SVG 测量缺失导致的环境错误。
-- [ ] **2. 验证宿主契约**　给 mermaid-host.test.ts 添加同文两块、非目标语言、空源码、特殊字符和删除清理用例。先跑 `pnpm --filter web test mermaid-host` 确认失败。实现 renderPreview 同步占位，使用 textContent 保存源码。用真实 Crepe 检查 PreviewPanel 清洗后文本可逆、可创建独立挂载点。若清洗破坏占位，先调整占位结构，禁止绕过清洗或修改依赖包。
-- [ ] **3. 管理块生命周期**　观察范围仅限本编辑器的代码块预览。首次扫描后仅处理新增、替换和移除的相关块，忽略 Portal 内 SVG 变化。避免全局 id 和按源码共享状态。清理时断开观察、撤销计时和挂载，迟到事件不更新卸载组件。使用原生切换能力使 Mermaid 初始看图，可编辑时切换源码与完成；只读不得修改。注意 previewOnlyByDefault 作用于所有预览。仅在确认 Mermaid 占位后同步对应块的原生预览切换状态，不替换普通代码或 LaTeX 的默认行为。
-- [ ] **4. 图表渲染红绿测试**　先在 mermaid-preview.test.tsx 验证正常、多图、空图、错误恢复、混合大小写和围栏内反引号，运行 `pnpm --filter web test mermaid-preview` 确认缺失行为。构造单一围栏，长度大于源码最长连续反引号且至少为 3。配置局部错误展示、原文复制、重试。编辑中按块延后 250ms，完成立即显示最新图。更新以当前版本为准，过期图不能覆盖新图。
-- [ ] **5. 验证 A3**　运行 `pnpm --filter web test mermaid-host mermaid-preview markdown-editor markdown-text`、`pnpm --filter web typecheck`。在浏览器确认图表源码切换、语法修正、撤销、快速输入、改语言、移除、同源重复图和未完成时切换文档。保存后重开，仍是原始围栏且周边 Markdown 无污染。
-- [ ] **6. 提交**　`feat(web): 在知识文档中渲染和编辑 Mermaid 图表`。
+- [x] **1. 失败测试**　独立的真实 Crepe 集成测试先覆盖“合法图生成 SVG，单纯查看不会触发修改”。断言 `expect(diagram.querySelectorAll('.node')).toHaveLength(2)`、`expect(onChange).not.toHaveBeenCalled()`。运行 `pnpm --filter web test markdown-editor.integration`，确认失败来自当前仅显示源码。先排除观察器与 SVG 测量缺失导致的环境错误。
+- [x] **2. 验证宿主契约**　给 mermaid-host.test.ts 添加同文两块、非目标语言、空源码、特殊字符和删除清理用例。先跑 `pnpm --filter web test mermaid-host` 确认失败。实现 renderPreview 同步占位，使用 textContent 保存源码。用真实 Crepe 检查 PreviewPanel 清洗后文本可逆、可创建独立挂载点。若清洗破坏占位，先调整占位结构，禁止绕过清洗或修改依赖包。
+- [x] **3. 管理块生命周期**　观察范围仅限本编辑器的代码块预览。首次扫描后仅处理新增、替换和移除的相关块，忽略 Portal 内 SVG 变化。避免全局 id 和按源码共享状态。清理时断开观察、撤销计时和挂载，迟到事件不更新卸载组件。使用原生切换能力使 Mermaid 初始看图，可编辑时切换源码与完成；只读不得修改。注意 previewOnlyByDefault 作用于所有预览。仅在确认 Mermaid 占位后同步对应块的原生预览切换状态，不替换普通代码或 LaTeX 的默认行为。
+- [x] **4. 图表渲染红绿测试**　先在 mermaid-preview.test.tsx 验证正常、多图、空图、错误恢复、混合大小写和围栏内反引号，运行 `pnpm --filter web test mermaid-preview` 确认缺失行为。构造单一围栏，长度大于源码最长连续反引号且至少为 3。配置局部错误展示、原文复制、重试。编辑中按块延后 250ms，完成立即显示最新图。更新以当前版本为准，过期图不能覆盖新图。
+- [x] **5. 验证 A3**　运行 `pnpm --filter web test mermaid-host mermaid-preview markdown-editor markdown-text`、`pnpm --filter web typecheck`。在浏览器确认图表源码切换、语法修正、撤销、快速输入、改语言、移除、同源重复图和未完成时切换文档。保存后重开，仍是原始围栏且周边 Markdown 无污染。
+- [x] **6. 提交**　`feat(web): 在知识文档中渲染和编辑 Mermaid 图表`。
 
 ### Task 5：图表交互与跨入口验收
 

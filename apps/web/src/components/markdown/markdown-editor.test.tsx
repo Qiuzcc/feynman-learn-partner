@@ -25,7 +25,12 @@ const crepeState = vi.hoisted(() => ({
 
 vi.mock('@milkdown/crepe', () => ({
   Crepe: class {
-    static Feature = { Toolbar: 'Toolbar', BlockEdit: 'BlockEdit' }
+    static Feature = {
+      Toolbar: 'Toolbar',
+      BlockEdit: 'BlockEdit',
+      CodeMirror: 'CodeMirror',
+    }
+    editor = { action: vi.fn() }
 
     config: {
       root?: unknown
