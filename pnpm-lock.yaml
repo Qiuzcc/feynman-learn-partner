@@ -168,9 +168,6 @@ importers:
       '@streamdown/math':
         specifier: ^1.0.4
         version: 1.0.4(react@19.3.1)(supports-color@11.0.0)
-      '@streamdown/mermaid':
-        specifier: ^1.0.4
-        version: 1.0.4(react@19.3.1)
       '@tanstack/react-router':
         specifier: ^1.171.0
         version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -11611,6 +11608,7 @@ snapshots:
     dependencies:
       mermaid: 11.17.2
       react: 19.3.1
+    optional: true
 
   '@szmarczak/http-timer@4.0.6':
     dependencies:

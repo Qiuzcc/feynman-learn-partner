@@ -167,7 +167,7 @@ await waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(1))
 
 **接口**　保留 `MermaidPreview({ source, editing }: { source: string; editing: boolean })`，直接渲染 `MermaidBlock`，传原始 source 和 `complete={true}`，滚动状态由实际文档容器提供。保留 MarkdownEditor 的 defaultValue、readOnly、onChange 等调用约定。
 
-- [ ] **1. 编写真实编辑器回归。** `shares the chat cache without dirtying the document` 在同一 Provider 下从对话切到同源文档，检查引擎调用与 onChange。`flushes only the final edit` 和 `isolates two simultaneous previews` 覆盖编辑中 249/250 ms、直接结束编辑、立即保存、撤销、只读切换、反引号与 HTML 原文、语言切换、空块、遮罩关闭全屏。将原先 mock Streamdown 拼围栏的测试改为直接检查交付给图表块的源码。真实 Crepe 测试从宿主 SVG 节点切换为图像和导出内容断言，保留对真实引擎生成内容的验证。
+- [x] **1. 编写真实编辑器回归。** `shares the chat cache without dirtying the document` 在同一 Provider 下从对话切到同源文档，检查引擎调用与 onChange。`flushes only the final edit` 和 `isolates two simultaneous previews` 覆盖编辑中 249/250 ms、直接结束编辑、立即保存、撤销、只读切换、反引号与 HTML 原文、语言切换、空块、遮罩关闭全屏。将原先 mock Streamdown 拼围栏的测试改为直接检查交付给图表块的源码。真实 Crepe 测试从宿主 SVG 节点切换为图像和导出内容断言，保留对真实引擎生成内容的验证。
 
 ```ts
 expect(onChange).not.toHaveBeenCalled()
@@ -175,10 +175,10 @@ expect(renderDiagram).toHaveBeenCalledTimes(1) // 对话与只读文档共用结
 expect(wheel.defaultPrevented).toBe(false)
 ```
 
-- [ ] **2. 运行** `pnpm --filter web test markdown-editor mermaid-host mermaid-preview document-editor`，确认旧预览不能复用新缓存。
-- [ ] **3. 替换预览。** 只保留每块 250 ms 编辑防抖、空态及完成时立即传入最新原文。删除静态 Streamdown、二次围栏、key 强制重挂与旧 wheel 捕获。以共享组件自有的 data 属性替换 CSS 中 mermaid-block、mermaid-block-actions 和首子节点选择器。保持 21rem 窄块工具栏规则、只读隐藏原生工具和单份复制按钮。不写回编辑器内容，不在主题切换时重新创建编辑器。
-- [ ] **4. 清理依赖。** `pnpm --filter web remove @streamdown/mermaid`，移除 globals.css 中对应 @source。运行 `rg -n '@streamdown/mermaid|data-streamdown=.mermaid' apps/web/src apps/web/package.json`，预期没有旧插件引用。`pnpm --filter web why mermaid` 确认直接引擎为 11.17.2，不误删 Streamdown 或其他插件，检查锁文件中可选 peer 的变化。
-- [ ] **5. 验证并提交。** 重跑步骤 2、Task 6 目标测试和全局检查，确认两个文档入口与对话均可展示、编辑后立即保存包含最后一次输入。执行 `git commit -m "refactor(web): 知识文档复用图表缓存并移除旧插件"`。
+- [x] **2. 运行** `pnpm --filter web test markdown-editor mermaid-host mermaid-preview document-editor`，确认旧预览不能复用新缓存。
+- [x] **3. 替换预览。** 只保留每块 250 ms 编辑防抖、空态及完成时立即传入最新原文。删除静态 Streamdown、二次围栏、key 强制重挂与旧 wheel 捕获。以共享组件自有的 data 属性替换 CSS 中 mermaid-block、mermaid-block-actions 和首子节点选择器。保持 21rem 窄块工具栏规则、只读隐藏原生工具和单份复制按钮。不写回编辑器内容，不在主题切换时重新创建编辑器。
+- [x] **4. 清理依赖。** `pnpm --filter web remove @streamdown/mermaid`，移除 globals.css 中对应 @source。运行 `rg -n '@streamdown/mermaid|data-streamdown=.mermaid' apps/web/src apps/web/package.json`，预期没有旧插件引用。`pnpm --filter web why mermaid` 确认直接引擎为 11.17.2，不误删 Streamdown 或其他插件，检查锁文件中可选 peer 的变化。
+- [x] **5. 验证并提交。** 重跑步骤 2、Task 6 目标测试和全局检查，确认两个文档入口与对话均可展示、编辑后立即保存包含最后一次输入。执行 `git commit -m "refactor(web): 知识文档复用图表缓存并移除旧插件"`。
 
 ### Task 8：验证真实回看与滚动表现，更新架构记录
 

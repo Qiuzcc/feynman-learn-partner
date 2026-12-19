@@ -29,7 +29,6 @@
     "@streamdown/cjk": "^1.0.5",
     "@streamdown/code": "^2.0.1",
     "@streamdown/math": "^1.0.4",
-    "@streamdown/mermaid": "^1.0.4",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-virtual": "^3.14.32",
     "ai": "^7.1.1",

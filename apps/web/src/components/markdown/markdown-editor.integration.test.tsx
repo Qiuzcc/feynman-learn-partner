@@ -1,3 +1,8 @@
+import { MermaidProvider } from './mermaid/provider'
+import { MermaidBlock } from './mermaid/block'
+import * as engine from './mermaid/engine'
+import { testScope } from '@/test/scope'
+vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
 import { WorkspaceMask } from '@/components/workspace/workspace-mask'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -80,19 +85,31 @@ if (!('getBBox' in SVGElement.prototype)) {
 
 it('previews a real Crepe diagram by default without dirtying the document', async () => {
   const onChange = vi.fn()
-  const { container } = render(
-    <MarkdownEditor
-      defaultValue={'```mermaid\nflowchart LR\nA --> B\n```'}
-      onChange={onChange}
-    />,
+  const source = 'flowchart LR\nA --> B'
+  const run = vi.spyOn(engine, 'renderDiagram')
+  const view = (editor: boolean) => (
+    <MermaidProvider scope={testScope}>
+      {editor ? (
+        <MarkdownEditor
+          defaultValue={'```mermaid\n' + source + '\n```'}
+          readOnly
+          onChange={onChange}
+        />
+      ) : (
+        <MermaidBlock source={source} complete />
+      )}
+    </MermaidProvider>
   )
+  const { rerender, container } = render(view(false))
+  await screen.findByRole('img', {}, { timeout: 4000 })
+  const result = await run.mock.results[0].value
+  expect(result.svg).toContain('marker-end')
+  rerender(view(true))
   await waitFor(() =>
-    expect(container.querySelectorAll('.cm-editor')).toHaveLength(1),
+    expect(container.querySelector('.cm-editor')).toBeInTheDocument(),
   )
-  await waitFor(
-    () => expect(container.querySelectorAll('svg .node')).toHaveLength(2),
-    { timeout: 4000 },
-  )
+  await screen.findByRole('img')
+  expect(run).toHaveBeenCalledTimes(1)
   expect(onChange).not.toHaveBeenCalled()
 })
 
@@ -123,21 +140,21 @@ it('closes fullscreen on masking and keeps wheel scrolling outside the diagram z
   const onChange = vi.fn()
   const editor = (masked: boolean) => (
     <WorkspaceMask.Provider value={masked}>
-      <MarkdownEditor
-        readOnly
-        defaultValue={'```mermaid\nflowchart LR\nA --> B\n```'}
-        onChange={onChange}
-      />
+      <MermaidProvider scope={testScope}>
+        <MarkdownEditor
+          readOnly
+          defaultValue={'```mermaid\nflowchart LR\nA --> B\n```'}
+          onChange={onChange}
+        />
+      </MermaidProvider>
     </WorkspaceMask.Provider>
   )
   const { container, rerender, unmount } = render(editor(false))
   await waitFor(
-    () => expect(container.querySelector('svg .node')).toBeInTheDocument(),
+    () => expect(container.querySelector('img')).toBeInTheDocument(),
     { timeout: 4000 },
   )
-  const node = container.querySelector('svg .node')!
-  const zoom = vi.fn()
-  node.addEventListener('wheel', zoom)
+  const node = container.querySelector('img')!
   const wheel = new WheelEvent('wheel', {
     bubbles: true,
     cancelable: true,
@@ -145,15 +162,14 @@ it('closes fullscreen on masking and keeps wheel scrolling outside the diagram z
   })
   node.dispatchEvent(wheel)
   expect(wheel.defaultPrevented).toBe(false)
-  expect(zoom).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: /view fullscreen/i }))
+  fireEvent.click(screen.getByRole('button', { name: '放大查看' }))
   expect(await screen.findByRole('dialog')).toBeInTheDocument()
   rerender(editor(true))
   expect(screen.queryByRole('dialog')).toBeNull()
   rerender(editor(false))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(node).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /view fullscreen/i }))
+  fireEvent.click(screen.getByRole('button', { name: '放大查看' }))
   expect(await screen.findByRole('dialog')).toBeInTheDocument()
   unmount()
   expect(screen.queryByRole('dialog')).toBeNull()

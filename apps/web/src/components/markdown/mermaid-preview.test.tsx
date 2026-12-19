@@ -2,18 +2,16 @@ import { act, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { MermaidPreview } from './mermaid-preview'
 
-vi.mock('streamdown', () => ({
-  Streamdown: ({ children }: { children: string }) => <pre>{children}</pre>,
+vi.mock('./mermaid/block', () => ({
+  MermaidBlock: ({ source }: { source: string }) => <pre>{source}</pre>,
 }))
 
-it('keeps backticks and HTML inside one fenced diagram', () => {
+it('keeps backticks and HTML inside one diagram', () => {
   const source = 'flowchart LR\nA --> B\n```\n<input>'
   const { container } = render(
     <MermaidPreview source={source} editing={false} />,
   )
-  expect(container.querySelector('pre')?.textContent).toBe(
-    '````mermaid\n' + source + '\n````',
-  )
+  expect(container.querySelector('pre')?.textContent).toBe(source)
   expect(container.querySelector('input')).toBeNull()
 })
 
