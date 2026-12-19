@@ -8,11 +8,10 @@ import { OBSERVATION_MESSAGE_TOKENS } from '../models/model-registry'
 
 export { OBSERVATION_MESSAGE_TOKENS } from '../models/model-registry'
 
-export const USER_PROFILE_TEMPLATE = `# User Profile
-
-- Name:
-- Preferences:
-- Goals:
+export const USER_PROFILE_TEMPLATE = `# 用户资料
+- 姓名：
+- 偏好：
+- 最近在学习的知识主题：
 `
 
 type ObservationalMemoryObject = Exclude<
@@ -76,7 +75,6 @@ class AgentMemory extends Memory {
 export function createAgentMemory(
   storage: MastraCompositeStore,
   model: DynamicArgument<MastraModelConfig>,
-  workingMemory?: MemoryConfigInternal['workingMemory'],
 ): Memory {
   return new AgentMemory({
     storage,
@@ -100,7 +98,7 @@ export function createAgentMemory(
           maxRetries: 2,
         },
       },
-      workingMemory: workingMemory ?? {
+      workingMemory: {
         enabled: true,
         scope: 'resource',
         template: USER_PROFILE_TEMPLATE,
