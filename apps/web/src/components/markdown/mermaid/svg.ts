@@ -2,6 +2,8 @@ import DOMPurify from 'dompurify'
 import type { Diagram } from './cache'
 
 const svgNS = 'http://www.w3.org/2000/svg'
+// Check decoded CSS and attributes, never text labels (e.g. a CSS lesson).
+const externalReference = /\\|@import|url\s*\((?!\s*['"]?#[\w.:-]+['"]?\s*\))/i
 const allowed =
   /^(?:fill(?:-opacity|-rule)?|stroke(?:-width|-opacity|-dasharray|-dashoffset|-linecap|-linejoin)?|color|opacity|font(?:-family|-weight|-size|-style)?|text-anchor|dominant-baseline|alignment-baseline|white-space|visibility|display|marker-(?:end|start|mid)|background-color|paint-order|rx|ry)$/
 
@@ -35,10 +37,7 @@ function stylesheet(text: string) {
 
 export function validateSvg(raw: string): Diagram | null {
   try {
-    if (
-      /<!doctype|<\?|@import|url\s*\((?!\s*['"]?#[\w.:-]+['"]?\s*\))/i.test(raw)
-    )
-      return null
+    if (/<!doctype|<\?/i.test(raw)) return null
     const root = new DOMParser().parseFromString(
       raw,
       'image/svg+xml',
@@ -72,14 +71,17 @@ export function validateSvg(raw: string): Diagram | null {
         return null
       for (const a of Array.from(el.attributes)) {
         if (
-          /\\|url\s*\((?![\s"']*#[\w.:-]+["']?\s*\))/i.test(a.value) ||
+          externalReference.test(a.value) ||
           /^on/i.test(a.localName) ||
           (a.localName === 'href' && !/^#[\w.:-]+$/.test(a.value))
         )
           return null
       }
-      if (el.localName === 'style')
-        el.textContent = stylesheet(el.textContent ?? '')
+      if (el.localName === 'style') {
+        const css = el.textContent ?? ''
+        if (externalReference.test(css)) return null
+        el.textContent = stylesheet(css)
+      }
       if (el.hasAttribute('style'))
         el.setAttribute('style', declarations((el as SVGElement).style))
     }

@@ -67,7 +67,7 @@ function Picture({
     </button>
   )
   return (
-    <div className="relative min-h-0">
+    <div className="relative min-h-0 pb-10">
       <div className="absolute end-1 bottom-1 z-10 flex gap-0.5 rounded-lg border bg-background/90 p-0.5">
         {control('缩小', <Minus />, () => zoom(0.8))}
         {control('放大', <Plus />, () => zoom(1.25))}

@@ -28,3 +28,15 @@ it('keeps Chinese, styles and local arrows across a second validation', () => {
   expect(validateSvg(result!.svg)).toEqual(result)
   expect(validateSvg('<svg/>')).toBeNull()
 })
+it('allows literal CSS examples in a label but refuses encoded references in rules', () => {
+  expect(
+    validateSvg(diagram('<text>url(photo.jpg) 和 @import</text>'))?.svg,
+  ).toContain('url(photo.jpg)')
+  expect(
+    validateSvg(
+      diagram(
+        '<style>.node{fill:u&#114;l(https://example.org/marker)}</style>',
+      ),
+    ),
+  ).toBeNull()
+})
