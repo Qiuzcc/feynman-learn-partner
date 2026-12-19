@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
+import './markdown-editor.css'
 
 export type MarkdownEditorProps = {
   defaultValue: string
@@ -98,7 +99,11 @@ export function MarkdownEditor({
   return (
     <div
       ref={rootRef}
-      className={scrollable ? 'h-full overflow-y-auto' : undefined}
+      className={
+        scrollable
+          ? 'markdown-editor h-full overflow-y-auto'
+          : 'markdown-editor'
+      }
     />
   )
 }

@@ -71,13 +71,14 @@ export function DocumentEditor({
           {error}
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-auto p-4">
-        <div className="mx-auto min-h-full max-w-3xl">
+      <div className="@container min-h-0 flex-1 overflow-y-auto">
+        <div className="markdown-reading-column mx-auto min-h-full [--editor-gutter:1.5rem]">
           <MarkdownEditor
             key={document.id}
             defaultValue={draft}
             onChange={onChange}
             readOnly={!isEditing || saving}
+            scrollable={false}
             minimal
           />
         </div>
