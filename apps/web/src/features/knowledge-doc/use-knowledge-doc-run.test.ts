@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import { useKnowledgeDocRun } from './use-knowledge-doc-run'
+import { currentStepId } from './knowledge-doc-steps'
 
 const apiMocks = vi.hoisted(() => ({
   listKnowledgeDocRuns: vi.fn(),
@@ -197,10 +198,22 @@ describe('useKnowledgeDocRun', () => {
     await act(() => vi.advanceTimersByTimeAsync(1500))
     expect(result.current.run?.status).toBe('running')
     expect(result.current.run?.stage).toBe('outline')
+    expect(currentStepId(result.current.run!)).toBe('generate-document')
 
     await act(() => vi.advanceTimersByTimeAsync(1500))
     expect(result.current.run?.status).toBe('suspended')
     expect(result.current.run?.stage).toBe('document')
+  })
+
+  it('advances to saving immediately after document confirmation', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([
+      makeRun({ stage: 'document', document: '# 文档' }),
+    ])
+    apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+    const { result } = renderUseRun()
+    await flush()
+    await act(() => result.current.resume({ document: '# 文档' }))
+    expect(currentStepId(result.current.run!)).toBe('save-document')
   })
 
   it('saveDraft forwards content', async () => {

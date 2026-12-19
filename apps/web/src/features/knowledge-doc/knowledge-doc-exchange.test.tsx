@@ -80,6 +80,63 @@ async function renderCard(
 }
 
 describe('KnowledgeDocExchange', () => {
+  const generationModels = {
+    outline: { name: 'Planner', reasoningLevel: 'high' },
+    document: { name: 'Writer', reasoningLevel: 'max' },
+  } as const
+
+  it.each([
+    ['generate-outline', 'Planner', '高'],
+    ['generate-document', 'Writer', '最高'],
+  ] as const)(
+    'shows the bound model and reasoning for %s',
+    async (id, name, level) => {
+      await renderCard(
+        makeRun({
+          status: 'running',
+          generationModels,
+          steps: steps({ [id]: 'running' }),
+        }),
+      )
+      expect(
+        screen.getAllByRole('definition').map(node => node.textContent),
+      ).toEqual([name, level])
+    },
+  )
+
+  it.each([
+    [{ reasoningLevel: 'none' }, '关闭'],
+    [{ reasoningLevel: null }, '不支持调节'],
+    [{}, '未指定'],
+  ] as const)(
+    'distinguishes reasoning states for %j',
+    async (setting, label) => {
+      await renderCard(
+        makeRun({
+          status: 'running',
+          generationModels: { document: { name: 'Writer', ...setting } },
+          steps: steps({ 'generate-document': 'running' }),
+        }),
+      )
+      expect(screen.getAllByRole('definition')[1]).toHaveTextContent(label)
+    },
+  )
+
+  it.each(['extract-history', 'review-outline', 'save-document'] as const)(
+    'hides the bound models during %s',
+    async id => {
+      const reviewing = id === 'review-outline'
+      await renderCard(
+        makeRun({
+          status: reviewing ? 'suspended' : 'running',
+          generationModels,
+          steps: steps({ [id]: reviewing ? 'waiting_user' : 'running' }),
+        }),
+      )
+      expect(screen.queryByText(/Planner|Writer/)).not.toBeInTheDocument()
+    },
+  )
+
   it('renders step statuses during outline generation', async () => {
     await renderCard(
       makeRun({

@@ -77,7 +77,7 @@ export function Stepper({ run }: { run: KnowledgeDocRun }) {
           </span>
           <span
             className={cn(
-              'text-muted-foreground px-1 text-center text-meta text-balance',
+              'text-muted-foreground text-center text-caption text-balance @min-[501px]:px-1 @min-[501px]:text-meta @max-[346px]:w-[2em]',
               index === active && 'text-primary font-medium',
               step.status === 'failed' && 'text-destructive',
             )}

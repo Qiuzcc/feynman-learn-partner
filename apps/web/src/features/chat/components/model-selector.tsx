@@ -13,13 +13,13 @@ import type {
   ReasoningLevel,
 } from '@feynman-learn-partner/contracts'
 
+import { reasoningLabels } from '@/lib/reasoning-labels'
 import {
   defaultContextLimit,
   defaultReasoningLevel,
   formatContextWindow,
   getAvailableContextLimits,
   normalizeModelConfig,
-  reasoningLabels,
   supportsReasoning,
 } from '@/features/settings/models/model-options'
 import { cn } from '@/lib/utils'
