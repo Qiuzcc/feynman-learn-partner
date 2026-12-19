@@ -53,6 +53,7 @@ function track(root: HTMLElement | Window, listener: Listener) {
 export function watchVisibility(
   target: HTMLElement,
   notify: (zone: Zone, scrolling: boolean) => void,
+  overscanPx = 300,
 ) {
   let root = target.parentElement
   while (root && !/auto|scroll/.test(getComputedStyle(root).overflowY))
@@ -78,13 +79,13 @@ export function watchVisibility(
         else visible = last.isIntersecting
         publish()
       },
-      { root, rootMargin: margin + 'px' },
+      { root, rootMargin: margin + 'px 0px' },
     )
     observer.observe(target)
     return observer
   }
   const inside = observe(0),
-    close = observe(300)
+    close = observe(overscanPx)
   return () => {
     stopped = true
     inside?.disconnect()

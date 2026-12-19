@@ -12,6 +12,9 @@ import {
 
 import type { MessageMinimapController } from './message-rail'
 
+const estimatedMessageHeight = 160
+const overscan = 6
+
 type MessageComponents = ComponentProps<
   typeof ThreadPrimitive.MessageByIndex
 >['components']
@@ -66,10 +69,16 @@ export function VirtualMessageList({
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollElement,
-    estimateSize: () => 160,
+    estimateSize: () => estimatedMessageHeight,
     getItemKey: index => ids[index] ?? index,
-    overscan: 6,
+    overscan,
   })
+  // Keep the observer margin stable as messages are measured during scrolling.
+  const scrolling = virtualizer.isScrolling
+  const diagramScroll = useMemo(
+    () => ({ scrolling, overscanPx: estimatedMessageHeight * overscan }),
+    [scrolling],
+  )
   const virtualItems = virtualizer.getVirtualItems()
   const totalSize = virtualizer.getTotalSize()
   const rangeEndIndex = virtualizer.range?.endIndex ?? -1
@@ -158,7 +167,7 @@ export function VirtualMessageList({
   ])
 
   return (
-    <DiagramScrollContext.Provider value={virtualizer.isScrolling}>
+    <DiagramScrollContext.Provider value={diagramScroll}>
       <div
         className={
           count > 0 || isLoadingEarlier || error !== null

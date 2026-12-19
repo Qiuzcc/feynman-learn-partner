@@ -28,6 +28,7 @@ export type ThreadComponents = {
     source: string
     complete: boolean
     scrolling?: boolean
+    overscanPx?: number
   }>
   AssistantMessage?: ComponentType | undefined
   Welcome?: ComponentType | undefined

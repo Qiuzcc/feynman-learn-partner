@@ -73,8 +73,8 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 ### Mermaid 图表
 
-- 聊天入口由 `Assistant` 注入 `ThreadComponents.Mermaid`。对话 UI 只识别 Mermaid 代码围栏，传递源码、闭合状态与虚拟列表滚动信号。流式输入按原始分块判断闭合，普通代码仍用 Streamdown 默认组件。知识文档通过 [预览 Portal](src/components/markdown/mermaid-preview.tsx) 直接复用 [MermaidBlock](src/components/markdown/mermaid/block.tsx)，保留 250 ms 编辑防抖。缩放、全屏、编辑和错误状态属于当前块，遮罩关闭浮层，预览结果不写入 Markdown。
-- 工作区内的 [MermaidProvider](src/components/markdown/mermaid/provider.tsx) 为每个 Scope 创建一份[运行时](src/components/markdown/mermaid/runtime.ts)。先同步查内存，可见、附近 300 px 或主动查看时再查 IndexedDB。同键请求合并。滚动时允许命中缓存，暂缓普通冷图计算。主动查看优先于静止可见图，附近图等空闲。最后一个消费者离开时取消等待任务。排查延迟先看 [可见性和停滚信号](src/components/markdown/mermaid/visibility.ts)，再看队列和存储。
+- 聊天入口由 `Assistant` 注入 `ThreadComponents.Mermaid`。对话 UI 只识别 Mermaid 代码围栏，传递源码、闭合状态、虚拟列表滚动信号及估算的观察距离。流式输入按原始分块判断闭合，普通代码仍用 Streamdown 默认组件。知识文档通过 [预览 Portal](src/components/markdown/mermaid-preview.tsx) 直接复用 [MermaidBlock](src/components/markdown/mermaid/block.tsx)，保留 250 ms 编辑防抖。缩放、全屏、编辑和错误状态属于当前块，遮罩关闭浮层，预览结果不写入 Markdown。
+- 工作区内的 [MermaidProvider](src/components/markdown/mermaid/provider.tsx) 为每个 Scope 创建一份[运行时](src/components/markdown/mermaid/runtime.ts)。先同步查内存，可见、附近或主动查看时再查 IndexedDB。附近范围在聊天里按列表 `overscan` 与预估消息高度的乘积计算，当前上下各 960 px，知识文档上下各 300 px。同键请求合并。滚动时允许命中缓存，暂缓普通冷图计算。主动查看优先于静止可见图，附近图等空闲。最后一个消费者离开时取消等待任务。排查延迟先看 [可见性和停滚信号](src/components/markdown/mermaid/visibility.ts)，再看队列和存储。
 - 所有账号共用已生成的图表，按服务 origin、规范化源码、实际主题、引擎和配置版本区分。深浅主题按需生成。页面内存合计上限 16 MiB，[IndexedDB](src/lib/storage/mermaid-store.ts) 的 `feynman-mermaid` 库合计上限 256 MiB。v2 升级时重建旧缓存，主键为 `[origin, key]`，不保存账号标识。两层按字节核算，超限后按最近使用时间淘汰至 80%。
 - 退出和切换账号保留两级缓存，关窗保留持久缓存。SVG 可能包含图表文字。Scope 失效时仅取消所属任务、订阅和未完成的读写并关闭连接，旧任务不得修改共享结果。认证层不依赖图表存储。存储不可用时仍可渲染。
 - 仅实际计算时动态导入 [Mermaid 引擎](src/components/markdown/mermaid/engine.ts)，初始化和绘制全局串行。生成和读回的 SVG 均经[校验与净化](src/components/markdown/mermaid/svg.ts)，用独立 Blob URL 展示和导出，替换或卸载时回收。升级引擎或变更主题、布局、净化规则时同步更新 [缓存版本](src/components/markdown/mermaid/cache.ts)。运行 `pnpm --filter web test mermaid` 和 `pnpm --filter web exec node scripts/mermaid-store.browser.mjs`，并按[验收记录](../../docs/superpowers/plans/2026-12-19-mermaid-rendering.md#执行与验收记录)复测回看和滚动。

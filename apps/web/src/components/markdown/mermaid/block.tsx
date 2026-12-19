@@ -6,8 +6,13 @@ import type { Diagram, Theme } from './cache'
 import { watchVisibility } from './visibility'
 import { DiagramViewer } from './viewer'
 
-type Props = { source: string; complete: boolean; scrolling?: boolean }
-export function MermaidBlock({ source, complete, scrolling }: Props) {
+type Props = {
+  source: string
+  complete: boolean
+  scrolling?: boolean
+  overscanPx?: number
+}
+export function MermaidBlock({ source, complete, ...scroll }: Props) {
   const { resolvedTheme } = useTheme()
   if (!source.trim() && complete)
     return <div role="status">请输入 Mermaid 源码</div>
@@ -22,7 +27,7 @@ export function MermaidBlock({ source, complete, scrolling }: Props) {
       key={JSON.stringify([source, resolvedTheme])}
       source={source}
       theme={resolvedTheme}
-      scrolling={scrolling}
+      {...scroll}
     />
   )
 }
@@ -31,11 +36,8 @@ function Preview({
   source,
   theme,
   scrolling,
-}: {
-  source: string
-  theme: Theme
-  scrolling?: boolean
-}) {
+  overscanPx,
+}: Omit<Props, 'complete'> & { theme: Theme }) {
   const runtime = useContext(DiagramContext)
   const masked = useWorkspaceMasked()
   const ref = useRef<HTMLDivElement>(null)
@@ -59,20 +61,24 @@ function Preview({
       forced = moving
       send()
     }
-    const stop = watchVisibility(el, (d, m) => {
-      zone = d
-      local = m
-      send()
-    })
+    const stop = watchVisibility(
+      el,
+      (d, m) => {
+        zone = d
+        local = m
+        send()
+      },
+      overscanPx,
+    )
     return () => {
       motion.current = null
       stop()
       subscription.release()
     }
-  }, [runtime, masked, source, theme, output, active])
+  }, [runtime, masked, source, theme, output, active, overscanPx])
   useLayoutEffect(() => {
     motion.current?.(scrolling)
-  }, [scrolling, runtime, masked, source, theme, output, active])
+  }, [scrolling, runtime, masked, source, theme, output, active, overscanPx])
 
   if (!runtime) return <pre>{source}</pre>
   return (

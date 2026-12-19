@@ -40,7 +40,7 @@ function DiagramCode({
   end?: number
 }) {
   const { Mermaid } = useContext(ThreadComponentsContext)
-  const scrolling = useContext(DiagramScrollContext)
+  const diagramScroll = useContext(DiagramScrollContext)
   const { isAnimating } = useContext(StreamdownContext)
   const incomplete = useIsCodeFenceIncomplete()
   const raw = useContext(BlockSource).slice(start, end).trimEnd()
@@ -67,7 +67,7 @@ function DiagramCode({
     <Mermaid
       source={source}
       complete={closed && !incomplete}
-      scrolling={scrolling}
+      {...diagramScroll}
     />
   ) : null
 }

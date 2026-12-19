@@ -27,3 +27,36 @@ it('keeps scroll state local and releases the listener', () => {
     vi.useRealTimers()
   }
 })
+
+it('prefetches a nearby list diagram without expanding the document range', () => {
+  const target = document.createElement('div')
+  const list = vi.fn()
+  const documentPreview = vi.fn()
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(
+        private callback: (entries: { isIntersecting: boolean }[]) => void,
+        private options: IntersectionObserverInit,
+      ) {}
+      observe() {
+        // The target is below the viewport, outside the document's default range.
+        const distance = 600
+        const isIntersecting =
+          parseFloat(this.options.rootMargin ?? '0') >= distance
+        this.callback([{ isIntersecting }])
+      }
+      disconnect() {}
+    },
+  )
+  const stopList = watchVisibility(target, list, 900)
+  const stopDocument = watchVisibility(target, documentPreview)
+  try {
+    expect(list).toHaveBeenLastCalledWith('near', false)
+    expect(documentPreview).toHaveBeenLastCalledWith('none', false)
+  } finally {
+    stopList()
+    stopDocument()
+    vi.unstubAllGlobals()
+  }
+})

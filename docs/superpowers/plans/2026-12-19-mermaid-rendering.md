@@ -15,7 +15,7 @@
 - 仓库根目录运行命令。实施前读 `apps/web/AGENTS.md`、`apps/web/ARCHITECTURE.md`、本规格和问题记录。路径简写 `W = apps/web/src`、`M = apps/web/src/components/markdown/mermaid`、`U = apps/web/src/components/assistant-ui/elements`。不新建 worktree、不派发子代理、不改生成路由、后端或依赖白名单。
 - 执行前先从完整计划读取 Task 8 步骤 1，采集同机基线，再改产品代码。每项先看到真实断言失败或缺少预期的新入口，后实现，跑绿目标测试、`pnpm --filter web typecheck` 和 `pnpm --filter web check:deps`。提交前只暂存本项列明的文件及计划勾选，核对 `git diff --cached --check` 和 `git diff --cached --stat`。首次实施前核对关联文档的跟踪状态，保留已有修改，勿混入其他改动。
 - 直接使用 Mermaid。同一服务的所有账号复用图表，退出时保留两级缓存。工程选型沿用已有层次。assistant-ui 生产代码只依赖自身、第三方、components/ui 和 lib/utils 的 cn，不能导入 M、Scope 或其他功能。app 负责组装，features/chat 只注入插槽，lib/storage 不依赖组件。不授权新增白名单、替换 Markdown 引擎或修改第三方包。
-- 16 MiB 内存、256 MiB 持久层，按字节 LRU 超限回收至 80%。两个实际主题共享上限，禁止预生成未用主题。Scope 终止即停写，退出保留已完成的图表，关闭保留持久缓存。300 px 观察余量、150 ms 停滚兜底、500 ms 空闲超时、引擎并发 1、编辑防抖 250 ms。禁止将固定 300 ms 等待带回命中路径。
+- 16 MiB 内存、256 MiB 持久层，按字节 LRU 超限回收至 80%。两个实际主题共享上限，禁止预生成未用主题。Scope 终止即停写，退出保留已完成的图表，关闭保留持久缓存。聊天上下各预留 `overscan × 预估消息高度`（当前 960 px），文档上下各预留 300 px。150 ms 停滚兜底、500 ms 空闲超时、引擎并发 1、编辑防抖 250 ms。禁止将固定 300 ms 等待带回命中路径。
 - 下列类型由 `M/cache.ts` 导出。`Theme = 'light' | 'dark'`，`Request = { source: string; theme: Theme }`，`Diagram = { svg: string; width: number; height: number }`。`Scope` 从 `W/lib/workspace.ts` 导入，仅应用和共享图表侧使用。测试以行为和数据为准，不锁定 CSS 类名、内部节点数量、图标或像素截图。
 
 ## 审查重点
@@ -87,7 +87,7 @@ expect(validateSvg('<svg onload="alert(1)"><script/></svg>')).toBeNull()
 
 **文件**　新增 `M/engine.ts`、`M/runtime.ts`、`M/visibility.ts` 和同名 `.test.ts` 文件。修改 `apps/web/package.json`、`pnpm-lock.yaml`。
 
-**接口**　`renderDiagram(input: Request): Promise<Diagram>`。`Demand = 'none' | 'near' | 'visible' | 'active'`。`watchVisibility(target: HTMLElement, notify: (zone: 'none' | 'near' | 'visible', scrolling: boolean) => void): () => void`。`createDiagramRuntime(scope: Scope)` 返回 `peek(input: Request): Diagram | undefined`、`subscribe(input: Request, notify: (result: Diagram | Error) => void)`、`invalidate(input: Request): void` 和 `dispose(): void`。每个订阅提供 `update(demand: Demand, scrolling: boolean): void` 与 `release(): void`。使用 Task 1 键、内存和净化入口及 Task 2 的 openMermaidStore，读回一律重新验证。
+**接口**　`renderDiagram(input: Request): Promise<Diagram>`。`Demand = 'none' | 'near' | 'visible' | 'active'`。`watchVisibility(target: HTMLElement, notify: (zone: 'none' | 'near' | 'visible', scrolling: boolean) => void, overscanPx?: number): () => void`。`createDiagramRuntime(scope: Scope)` 返回 `peek(input: Request): Diagram | undefined`、`subscribe(input: Request, notify: (result: Diagram | Error) => void)`、`invalidate(input: Request): void` 和 `dispose(): void`。每个订阅提供 `update(demand: Demand, scrolling: boolean): void` 与 `release(): void`。使用 Task 1 键、内存和净化入口及 Task 2 的 openMermaidStore，读回一律重新验证。
 
 - [x] **1. 先写可控时钟与延迟 Promise 测试。** `skips idle and engine on hit` 验证内存命中不查盘，磁盘命中不加载引擎。`drops passing charts and promotes visible work` 检查冷图滚动时不启动、离开取消、折返重入、主动操作提升、附近空闲超时后仍复查。`keeps a second subscriber alive` 与 `ignores stale completions` 涵盖同键双订阅、旧结果、StrictMode 重新挂载、异常重试和身份失效。
 
@@ -101,14 +101,14 @@ expect(firstNotify).not.toHaveBeenCalled()
 - [x] **2. 运行** `pnpm --filter web test mermaid/runtime mermaid/engine mermaid/visibility`，确认缺少实现。另写两个独立 Scope 同时切换主题的测试，记录初始化与 render 顺序和最大并发。
 - [x] **3. 实现引擎。** `pnpm --filter web add --save-exact mermaid@11.17.2`，暂留旧插件。仅在实际执行时 `import('mermaid')`。每个任务在全页串行执行范围内设置 default 或 dark、strict、startOnLoad=false、suppressErrorRendering=true、根级 htmlLabels=false，锁住安全配置。每次用新 ID，调用 validateSvg，失败抛出可重试错误。页面共享串行执行权与有界的 L1，不共享工作区订阅。任务之间让出主线程，拒绝后继续下一项，验证同一时间至多一个引擎调用。
 - [x] **4. 实现调度。** 每个 Scope 一个在途 Map，磁盘连接仅传服务来源和取消信号。订阅先 peek，远处无操作，near 及以上才算摘要并合并查盘。invalidate 移除内存和磁盘中的同键结果并废弃旧代次。损坏条目删除后按未命中处理。按有效订阅取最高可执行优先级，active > visible > near，普通滚动阻止新计算。near 先申请空闲回调，不能占住执行位，无该 API 时用可取消定时任务。执行前与每次异步返回复查 signal、代次和订阅。先回填 L1 并通知，再异步写 L2。释放最后一个订阅时取消排队、清理回调，已运行同键仍去重，零消费者的结果丢弃。
-- [x] **5. 实现容器感知。** 两个观察范围分别为 0 和 300 px，选择最近滚动祖先或窗口，临近区域用 500 ms 空闲超时。按滚动容器共享监听器，最后一个观察者释放后解绑。优先使用 scrollend，缺失时以最后一次 scroll 后 150 ms 判停。无 IntersectionObserver 时确保仍可显示。验证两个容器互不阻塞，149 ms 仍在滚动，第 150 ms 恢复。
+- [x] **5. 实现容器感知。** 可见观察器不扩展范围，附近观察器只向上下扩展。优先用列表传入的估算距离，未传时默认 300 px。选择最近滚动祖先或窗口，临近区域用 500 ms 空闲超时。按滚动容器共享监听器，最后一个观察者释放后解绑。优先使用 scrollend，缺失时以最后一次 scroll 后 150 ms 判停。无 IntersectionObserver 时确保仍可显示。验证两个容器互不阻塞，149 ms 仍在滚动，第 150 ms 恢复。
 - [x] **6. 验证并提交。** 重跑步骤 2 和 Task 1 测试。确认等待中的 idle 不阻塞主动图，渲染异常不缓存，主题反复切换不乱序，导入依赖没有第二份引擎。全局检查后执行 `git commit -m "feat(web): 按可见性调度并复用 Mermaid 渲染任务"`。
 
 ### Task 5：接入工作区运行时，完成查看、复制和导出
 
 **文件**　新增 `M/context.ts`、`M/provider.tsx`、`M/block.tsx`、`M/viewer.tsx`、`M/export.ts`、`M/block.test.tsx`、`M/viewer.test.tsx`、`M/export.test.ts`。修改 `W/app/providers/workspace-providers.tsx`。
 
-**接口**　`MermaidProvider({ scope, children }: { scope: Scope; children: ReactNode })`，`MermaidBlock({ source, complete, scrolling }: { source: string; complete: boolean; scrolling?: boolean })`，`DiagramViewer({ source, diagram, onActivate }: { source: string; diagram?: Diagram; onActivate: () => void })`，`downloadDiagram(format: 'mmd' | 'svg' | 'png', source: string, diagram?: Diagram): Promise<void>`。使用 `createDiagramRuntime(scope)` 的 peek、subscribe、dispose 和 `watchVisibility(target, notify)`，不导入 chat。
+**接口**　`MermaidProvider({ scope, children }: { scope: Scope; children: ReactNode })`，`MermaidBlock({ source, complete, scrolling, overscanPx }: { source: string; complete: boolean; scrolling?: boolean; overscanPx?: number })`，`DiagramViewer({ source, diagram, onActivate }: { source: string; diagram?: Diagram; onActivate: () => void })`，`downloadDiagram(format: 'mmd' | 'svg' | 'png', source: string, diagram?: Diagram): Promise<void>`。使用 `createDiagramRuntime(scope)` 的 peek、subscribe、dispose 和 `watchVisibility(target, notify)`，不导入 chat。
 
 - [x] **1. 编写组件与导出测试。** `reuses the same scope across remounts` 同时挂两块、卸载重挂并模拟刷新。`only renders the resolved theme on demand` 覆盖未解析、跟随系统、空闲、浅深浅和乱序返回。`keeps inline wheel native and releases overlays` 验证焦点、Esc、遮罩恢复、卸载和 URL 释放。`exports displayed bytes without rerender` 检查 MMD 原文、SVG 内容、PNG 类型和尺寸，失败可恢复。
 
@@ -121,14 +121,14 @@ expect(renderDiagram).toHaveBeenCalledTimes(1)
 - [x] **2. 运行** `pnpm --filter web test mermaid/block mermaid/viewer mermaid/export`，确认新入口缺失。对下载与全屏场景先记录基线调用数，操作后断言增量为零。
 - [x] **3. 挂载运行时。** MermaidProvider 放在 WorkspaceScopeProvider 内、ConversationsProvider 外。按 Scope 身份创建，不能跟随 threadId、主题或 masked 重建。构造阶段不注册外部监听，effect 清理可应对 StrictMode 重挂。遮罩时暂停新需求、关闭 Dialog 和菜单，保留内联尺寸。失效或卸载 dispose，仅释放工作区资源，保留页面 L1 与磁盘结果。测试使用真实 Provider 和可控 Scope。
 - [x] **4. 实现块。** 从 next-themes 读取 resolvedTheme。同步 peek 决定首轮展示，按键注册订阅，结合视口与滚动状态更新需求，有显式 scrolling 时优先采用它。源码、主题、身份变化时在渲染阶段防止串图。仅同源码主题切换允许保留带原背景的旧图，暂禁旧图导出。未闭合不订阅，失败清理在途项后可重试。仅首次未命中保留稳定占位，以缓存宽高设置比例并限制最大尺寸。损坏图片解码失败通过 runtime.invalidate 剔除对应条目、至多自动重试一次，避免无限循环。
-- [x] **5. 实现查看器与下载。** 复用 `W/components/ui/dialog.tsx`。工具栏提供复制、下载和放大。图像以各自 Blob URL 装载，内联滚轮不 preventDefault，显式按钮缩放、拖动、复位，在弹窗中启用滚轮缩放、适应窗口、实际大小与 Esc 返回。主动请求提升为 active。SVG 只用已净化内容，PNG 在图像解码后按真实比例绘制到有像素上限的 canvas，再用 toBlob 导出，MMD 和复制直接用源码。释放对象 URL、指针捕获和全局监听。检查窄屏、复制拒绝、下载异常与同图双实例。
+- [x] **5. 实现查看器与下载。** 复用 `W/components/ui/dialog.tsx`。工具栏提供复制、下载和放大。图像以各自 Blob URL 装载，内联滚轮不 preventDefault，支持拖动。内联和弹窗左下角均纵向排列放大、缩小和适应窗口按钮，单独留出控件空间。弹窗支持滚轮缩放与 Esc 返回。主动请求提升为 active。SVG 只用已净化内容，PNG 在图像解码后按真实比例绘制到有像素上限的 canvas，再用 toBlob 导出，MMD 和复制直接用源码。释放对象 URL、指针捕获和全局监听。检查窄屏、复制拒绝、下载异常与同图双实例。
 - [x] **6. 验证并提交。** 重跑步骤 2 和运行时测试，确保热命中首次同步查询可找到图片，无空闲主题任务、无额外引擎调用。全局检查后执行 `git commit -m "feat(web): 提供工作区共享的 Mermaid 查看与导出组件"`。
 
 ### Task 6：通过对话插槽接管完整的 Mermaid 围栏
 
 **文件**　修改 `U/thread-components-context.ts`、`U/markdown-text.tsx`、`U/virtual-message-list.tsx`、`U/markdown-text.test.tsx`、`U/virtual-message-list.test.ts` 和 `W/features/chat/components/assistant.tsx`。新增 `U/diagram-scroll.ts`、`W/features/chat/components/assistant.mermaid.test.tsx`。复用 `U/test/thread-harness.tsx` 现有 components 参数。
 
-**接口**　`ThreadComponents` 增加 `Mermaid?: ComponentType<{ source: string; complete: boolean; scrolling?: boolean }>`。`DiagramScrollContext = createContext<boolean | undefined>(undefined)` 定义在 U 内。上层的 Assistant 提供 `Mermaid: MermaidBlock`。测试用插槽桩验证 UI 契约，功能集成测试注入 Task 5 的真实 Provider 与组件。
+**接口**　`ThreadComponents` 增加 `Mermaid?: ComponentType<{ source: string; complete: boolean; scrolling?: boolean; overscanPx?: number }>`。`DiagramScrollContext = createContext<{ scrolling: boolean; overscanPx: number } | undefined>(undefined)` 定义在 U 内。上层的 Assistant 提供 `Mermaid: MermaidBlock`。测试用插槽桩验证 UI 契约，功能集成测试注入 Task 5 的真实 Provider 与组件。
 
 - [x] **1. 先写流式与回归测试。** `waits for the real closing fence` 从原始消息逐段喂入两种围栏、四反引号内含三反引号、两个同源块、未闭合后中止、只有闭合符变化、推理块与随后正文。`preserves the default renderer for other code` 覆盖无插槽、内联、普通语言、未知语言、复制与 Shiki。现有 MarkdownText 测试对内联 SVG 结构和英文错误文案的断言改为用户可观察行为，保留错误仅影响单块、CJK、公式、GFM、原生滚轮和代码高亮的覆盖。
 
@@ -139,7 +139,7 @@ await waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(1))
 ```
 
 - [x] **2. 运行** `pnpm --filter web test markdown-text virtual-message-list assistant.mermaid`，确认未注入时插槽没有收到闭合事件，现有普通代码用例构成对照。不能仅使用静态消息或对 Streamdown 整体 mock。
-- [x] **3. 接通插槽。** 在 VirtualMessageList 为消息子树传递 virtualizer.isScrolling，不改 overscan、测量或历史分页。只在 Mermaid 子组件读取滚动上下文。由 Assistant 的现有 components useMemo 注入稳定组件。U 内不引用 M。正文与推理原有 MarkdownText 入口均走同一适配。移除聊天端旧插件与只针对旧 DOM 的 wheel 拦截，不触碰其他插件。
+- [x] **3. 接通插槽。** 在 VirtualMessageList 为消息子树传递 `virtualizer.isScrolling` 和按 `6 × 160 px` 估算的单侧观察距离。与虚拟列表复用同一组配置，避免随单条消息测量值重建观察器。不改 overscan、测量或历史分页。只在 Mermaid 子组件读取滚动上下文。由 Assistant 的现有 components useMemo 注入稳定组件。U 内不引用 M。正文与推理原有 MarkdownText 入口均走同一适配。移除聊天端旧插件与只针对旧 DOM 的 wheel 拦截，不触碰其他插件。
 - [x] **4. 只接管 Mermaid。** 在 markdown-text.tsx 用模块级稳定的 components.code，检查 data-block、语言和文本子节点，除 Mermaid 外一律交回 streamdown 的 defaultComponents.code。保留 defer、streaming、主题和安全处理。显式传 `parseMarkdownIntoBlocksFn={parseMarkdownIntoBlocks}` 避开适配层预修复，并用 `useIsCodeFenceIncomplete()` 读取块状态。测试必须证明自动补齐不能触发计算。若流结束时钩子无法区分未闭合，使用消息原文最后一个分块的开闭围栏信息校验该尾块，不能按源码字符串全局匹配、影响前面的同源块或对所有正文禁用修复。终止且未闭合时只展示源码提示。
 - [x] **5. 验证并提交。** 重跑步骤 2 和 `pnpm --filter web test assistant.slash chat-runtime-integration`。验证真实组件复制、无默认防抖、滚动中冷图不执行、热图可显示，普通代码工具栏和行内样式保持。全局检查后执行 `git commit -m "feat(chat): 通过消息插槽复用 Mermaid 图表并识别流式围栏"`。
 
@@ -240,3 +240,11 @@ assert.ok(candidate.medianLongGaps <= baseline.medianLongGaps)
 B 在原页面直接命中内存，新增图表读取 0 次。刷新后从 IndexedDB 读取 3 次。独立浏览器脚本验证了跨页共享、服务隔离、取消后拒绝写入、重开、LRU、额度重试和 v1 升级。未重复测试 Electron 的账号切换或使用真实账号。
 
 调整后 `pnpm test` 通过，Agent 195 项、Web 724 项、Desktop 19 项。删除两项旧退出清理回调用例，增加一项跨账号复用与失效回调测试。Web 类型、依赖边界、lint、Web 构建及桌面前端构建均通过，桌面构建使用本机回环服务地址。
+
+### 缩放控件与聊天观察范围复测
+
+使用 Web 生产构建、模拟消息和 Chromium 160，视口 1280 × 900。调整前为 `4fd5b8d`，调整后同时应用左下角竖排控件和 960 px 观察距离。聊天内联图、放大视图和 680 px 宽的文档窗口均验证了放大、缩小和适应窗口，默认状态下工具栏未遮挡图表。未单独复测 Electron 窗口。
+
+- 同一页面连续六条消息的样本总高分别为 516 px（短文本）、1,422 px（10 节点图与提问交替）和 972 px（31 节点图与提问交替）。聊天观察距离取列表的稳定估值 `6 × 160 px`，不改变额外挂载的消息数。文档沿用 300 px。
+- 在一条长回复中，让尚未生成的图表停在视口下方 600 px 处 900 ms，再滚入视口。三次对照中，原版都要等到进入视口后才就绪，从发起第二次滚动到图片解码完成的中位时间为 238 ms。调整后三次均在进入视口前就绪。此处测量图片解码，不含屏幕实际绘制。
+- 按原有长会话滚动方法各跑三次。两版在 1.5 秒快速扫动期间均未启动新计算，也未观察到超过 33.5 ms 的帧间隔。计入停滚后的 850 ms，10 节点组的冷图调用中位数从 3 增到 4，31 节点组从 3 增到 6。热滚动两组均无新增计算。扩大观察距离需要在停留时多计算附近图表，直接跳到未缓存的远处仍需等待。

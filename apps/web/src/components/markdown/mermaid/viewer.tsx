@@ -7,7 +7,6 @@ import {
   Minus,
   Plus,
   Scan,
-  Ratio,
 } from 'lucide-react'
 import {
   Dialog,
@@ -67,30 +66,16 @@ function Picture({
     </button>
   )
   return (
-    <div className="relative min-h-0 pb-10">
-      <div className="absolute end-1 bottom-1 z-10 flex gap-0.5 rounded-lg border bg-background/90 p-0.5">
-        {control('缩小', <Minus />, () => zoom(0.8))}
+    <div className="flex min-h-0 gap-2">
+      <div className="mb-1 ml-1 flex shrink-0 flex-col self-end gap-0.5 rounded-lg border bg-background/90 p-0.5">
         {control('放大', <Plus />, () => zoom(1.25))}
+        {control('缩小', <Minus />, () => zoom(0.8))}
         {control('适应窗口', <Scan />, () => setView(initial))}
-        <button
-          type="button"
-          className={action}
-          aria-label="实际大小"
-          title="实际大小"
-          onClick={() =>
-            setView({
-              ...initial,
-              zoom: diagram.width / (ref.current?.clientWidth || diagram.width),
-            })
-          }
-        >
-          <Ratio />
-        </button>
       </div>
       <div
         ref={surface}
         className={
-          'flex items-center justify-center overflow-hidden ' +
+          'flex min-w-0 flex-1 items-center justify-center overflow-hidden ' +
           (full ? 'h-full touch-none' : 'min-h-32 touch-pan-y')
         }
         style={{ cursor: 'grab' }}
