@@ -128,7 +128,7 @@ expect(firstNotify).not.toHaveBeenCalled()
 
 **接口**　`MermaidProvider({ scope, children }: { scope: Scope; children: ReactNode })`，`MermaidBlock({ source, complete, scrolling }: { source: string; complete: boolean; scrolling?: boolean })`，`DiagramViewer({ source, diagram, onActivate }: { source: string; diagram?: Diagram; onActivate: () => void })`，`downloadDiagram(format: 'mmd' | 'svg' | 'png', source: string, diagram?: Diagram): Promise<void>`。使用 `createDiagramRuntime(scope)` 的 peek、subscribe、dispose 和 `watchVisibility(target, notify)`，不导入 chat。
 
-- [ ] **1. 编写组件与导出测试。** `reuses the same scope across remounts` 同时挂两块、卸载重挂并模拟刷新。`only renders the resolved theme on demand` 覆盖未解析、跟随系统、空闲、浅深浅和乱序返回。`keeps inline wheel native and releases overlays` 验证焦点、Esc、遮罩恢复、卸载和 URL 释放。`exports displayed bytes without rerender` 检查 MMD 原文、SVG 内容、PNG 类型和尺寸，失败可恢复。
+- [x] **1. 编写组件与导出测试。** `reuses the same scope across remounts` 同时挂两块、卸载重挂并模拟刷新。`only renders the resolved theme on demand` 覆盖未解析、跟随系统、空闲、浅深浅和乱序返回。`keeps inline wheel native and releases overlays` 验证焦点、Esc、遮罩恢复、卸载和 URL 释放。`exports displayed bytes without rerender` 检查 MMD 原文、SVG 内容、PNG 类型和尺寸，失败可恢复。
 
 ```ts
 expect(screen.getByRole('img')).toBeVisible()
@@ -136,11 +136,11 @@ expect(screen.queryByRole('status')).toBeNull()
 expect(renderDiagram).toHaveBeenCalledTimes(1)
 ```
 
-- [ ] **2. 运行** `pnpm --filter web test mermaid/block mermaid/viewer mermaid/export`，确认新入口缺失。对下载与全屏场景先记录基线调用数，操作后断言增量为零。
-- [ ] **3. 挂载运行时。** MermaidProvider 放在 WorkspaceScopeProvider 内、ConversationsProvider 外。按 Scope 身份创建，不能跟随 threadId、主题或 masked 重建。构造阶段不注册外部监听，effect 清理可应对 StrictMode 重挂。遮罩时暂停新需求、关闭 Dialog 和菜单，保留内联尺寸。失效或卸载 dispose，不清磁盘。测试使用真实 Provider 和可控 Scope，不创建匿名全局缓存。
-- [ ] **4. 实现块。** 从 next-themes 读取 resolvedTheme。同步 peek 决定首轮展示，按键注册订阅，结合视口与滚动状态更新需求，有显式 scrolling 时优先采用它。源码、主题、身份变化时在渲染阶段防止串图。仅同源码主题切换允许保留带原背景的旧图，暂禁旧图导出。未闭合不订阅，失败清理在途项后可重试。仅首次未命中保留稳定占位，以缓存宽高设置比例并限制最大尺寸。损坏图片解码失败通过 runtime.invalidate 剔除对应条目、至多自动重试一次，避免无限循环。
-- [ ] **5. 实现查看器与下载。** 复用 `W/components/ui/dialog.tsx`。工具栏提供复制、下载和放大。图像以各自 Blob URL 装载，内联滚轮不 preventDefault，显式按钮缩放、拖动、复位，在弹窗中启用滚轮缩放、适应窗口、实际大小与 Esc 返回。主动请求提升为 active。SVG 只用已净化内容，PNG 在图像解码后按真实比例绘制到有像素上限的 canvas，再用 toBlob 导出，MMD 和复制直接用源码。释放对象 URL、指针捕获和全局监听。检查窄屏、复制拒绝、下载异常与同图双实例。
-- [ ] **6. 验证并提交。** 重跑步骤 2 和运行时测试，确保热命中首次同步查询可找到图片，无空闲主题任务、无额外引擎调用。全局检查后执行 `git commit -m "feat(web): 提供工作区共享的 Mermaid 查看与导出组件"`。
+- [x] **2. 运行** `pnpm --filter web test mermaid/block mermaid/viewer mermaid/export`，确认新入口缺失。对下载与全屏场景先记录基线调用数，操作后断言增量为零。
+- [x] **3. 挂载运行时。** MermaidProvider 放在 WorkspaceScopeProvider 内、ConversationsProvider 外。按 Scope 身份创建，不能跟随 threadId、主题或 masked 重建。构造阶段不注册外部监听，effect 清理可应对 StrictMode 重挂。遮罩时暂停新需求、关闭 Dialog 和菜单，保留内联尺寸。失效或卸载 dispose，不清磁盘。测试使用真实 Provider 和可控 Scope，不创建匿名全局缓存。
+- [x] **4. 实现块。** 从 next-themes 读取 resolvedTheme。同步 peek 决定首轮展示，按键注册订阅，结合视口与滚动状态更新需求，有显式 scrolling 时优先采用它。源码、主题、身份变化时在渲染阶段防止串图。仅同源码主题切换允许保留带原背景的旧图，暂禁旧图导出。未闭合不订阅，失败清理在途项后可重试。仅首次未命中保留稳定占位，以缓存宽高设置比例并限制最大尺寸。损坏图片解码失败通过 runtime.invalidate 剔除对应条目、至多自动重试一次，避免无限循环。
+- [x] **5. 实现查看器与下载。** 复用 `W/components/ui/dialog.tsx`。工具栏提供复制、下载和放大。图像以各自 Blob URL 装载，内联滚轮不 preventDefault，显式按钮缩放、拖动、复位，在弹窗中启用滚轮缩放、适应窗口、实际大小与 Esc 返回。主动请求提升为 active。SVG 只用已净化内容，PNG 在图像解码后按真实比例绘制到有像素上限的 canvas，再用 toBlob 导出，MMD 和复制直接用源码。释放对象 URL、指针捕获和全局监听。检查窄屏、复制拒绝、下载异常与同图双实例。
+- [x] **6. 验证并提交。** 重跑步骤 2 和运行时测试，确保热命中首次同步查询可找到图片，无空闲主题任务、无额外引擎调用。全局检查后执行 `git commit -m "feat(web): 提供工作区共享的 Mermaid 查看与导出组件"`。
 
 ### Task 6：通过对话插槽接管完整的 Mermaid 围栏
 
