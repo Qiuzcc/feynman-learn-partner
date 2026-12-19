@@ -65,7 +65,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
   const createModel = async (modelId: string, apiKey: string) => {
     const settings = await mutateSettings(clientA, firstUrl, 'POST', '/settings/models', {
       providerId: 'local', providerName: 'Local', baseUrl: providers.url, apiKey,
-      models: [{ modelId, contextWindow: 200000, reasoningLevels: ['standard'] }],
+      models: [{ modelId, contextWindow: 200000, reasoningLevels: ['standard', 'deep'] }],
     })
     return settings.models.find((model: { modelId: string }) => model.modelId === modelId)
   }
@@ -142,6 +142,17 @@ test('暂停后重启只允许本人恢复一次', async () => {
     assert.equal((await request(clientA, firstUrl, 'POST', '/knowledge-docs/runs', { threadId: a1.id, resourceId: clientA.email })).status, 400)
     assert.equal((await request(clientB, secondUrl, 'GET', `/knowledge-docs/runs/${randomUUID()}`)).status, 404)
 
+    const planner = await createModel('workflow-planner', 'workflow-key-planner')
+    const writer = await createModel('workflow-writer', 'workflow-key-writer')
+    const workflowPath = '/settings/workflow-models'
+    await mutateSettings(clientA, firstUrl, 'PUT', workflowPath, {
+      mode: 'custom',
+      outline: { modelEntryId: planner.id, reasoningLevel: 'deep' },
+      document: { modelEntryId: writer.id, reasoningLevel: 'standard' },
+    })
+    const lastGeneration = () => providers.calls.findLast(call =>
+      call.path === '/v1/chat/completions' && !call.body.stream,
+    )!.body
     const startGate = deferred()
     releaseGate = startGate.resolve
     providers.setChatGate(startGate.promise)
@@ -158,9 +169,13 @@ test('暂停后重启只允许本人恢复一次', async () => {
     assert.equal(suspended.anchorMessageId, lastReply.id)
     assert.equal(suspended.hasAnchor, true)
     assert.equal(suspended.draft, null)
-    assert.equal(suspended.outline.includes('workflow-model-a'), true)
+    assert.equal(suspended.outline.includes('workflow-planner'), true)
     assert.equal(JSON.stringify(suspended).includes('workflow-key-a'), false)
 
+    assert.equal(lastGeneration().reasoning_effort, 'high')
+    await mutateSettings(clientA, firstUrl, 'PUT', workflowPath, { mode: 'follow' })
+    await first.close()
+    first = await startBackend({ ...options, baseURL: firstUrl, origins: [firstUrl] })
     await assertLocked(a1.id)
     await assertUnlocked(a2.id)
     const draft = await request(clientA, firstUrl, 'PATCH', `/knowledge-docs/runs/${runId}/draft`, { content: '用户审定大纲' })
@@ -179,6 +194,8 @@ test('暂停后重启只允许本人恢复一次', async () => {
     providers.setChatGate()
     await waitRun(runId, run => run.status === 'suspended' && run.stage === 'document')
     await assertLocked(a1.id)
+    assert.equal(lastGeneration().model, 'workflow-writer')
+    assert.equal(lastGeneration().reasoning_effort, 'medium')
     const documentResume = await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { document: '用户审定正文' })
     await assertStatus(documentResume, 202)
     await waitRun(runId, run => run.status === 'success' && run.stage === 'saved')
@@ -196,6 +213,8 @@ test('暂停后重启只允许本人恢复一次', async () => {
     const cancelledId = (await concurrent.find(r => r.status === 201)!.json()).runId
     assert.equal((await (await request(clientA, firstUrl, 'GET', `/knowledge-docs/runs?threadId=${a2.id}`)).json()).runs.length, 1)
     await waitRun(cancelledId, run => run.status === 'suspended')
+    assert.equal(lastGeneration().model, 'workflow-model-a')
+    assert.equal(lastGeneration().reasoning_effort, 'medium')
     const anchor = (await getRun(cancelledId)).anchorMessageId
     const path = `/knowledge-docs/runs/${cancelledId}`
     await assertStatus(await cancel(cancelledId, true, clientB), 404)
@@ -229,6 +248,8 @@ test('暂停后重启只允许本人恢复一次', async () => {
     assert.equal((await getRun(stoppedId)).result, null)
     const interrupted = await start(a2.id)
     await waitRun(interrupted, run => run.status === 'suspended')
+    // 等待后台任务完成清理，否则它会立即处理模拟的取消请求，无法覆盖重启恢复。
+    await waitFor(async () => !(await first.workflows.getRunOwnership({ runId: a2.id }))?.live, 'suspended execution released')
     await pools.db.update(knowledgeRuns).set({ status: 'cancelling' }).where(eq(knowledgeRuns.id, interrupted))
 
     const snapshot = await first.workflows.getWorkflowRunById({ runId, workflowName: 'knowledge-doc' })
@@ -266,8 +287,27 @@ test('暂停后重启只允许本人恢复一次', async () => {
     await waitRun(emptyRunId, run => run.status === 'failed')
     assert.equal((await getRun(emptyRunId)).anchorMessageId, null)
 
+    const legacy = await start(a3.id)
+    await waitRun(legacy, run => run.status === 'suspended')
+    await waitFor(async () => !(await first.workflows.getRunOwnership({ runId: a3.id }))?.live, 'legacy execution released')
+    await pools.db.update(knowledgeRuns).set({
+      documentModelEntryId: null, documentConnectionId: null, documentReasoningLevel: null, outlineReasoningLevel: null,
+    }).where(eq(knowledgeRuns.id, legacy))
+    await assertStatus(await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${legacy}/resume`, { outline: '旧任务' }), 202)
+    await waitRun(legacy, run => run.stage === 'document' && run.status === 'suspended')
+    assert.equal(lastGeneration().model, 'workflow-model-a')
+    assert.equal(lastGeneration().reasoning_effort, undefined)
+    await waitFor(async () => !(await first.workflows.getRunOwnership({ runId: a3.id }))?.live, 'legacy document released')
+    await assertStatus(await cancel(legacy, true), 200)
+
+    await mutateSettings(clientA, firstUrl, 'PUT', workflowPath, {
+      mode: 'custom',
+      outline: { modelEntryId: planner.id, reasoningLevel: 'standard' },
+      document: { modelEntryId: modelA.id, reasoningLevel: 'deep' },
+    })
     const invalidRunId = await start(a3.id)
     await waitRun(invalidRunId, run => run.status === 'suspended')
+    await mutateSettings(clientA, firstUrl, 'PUT', workflowPath, { mode: 'follow' })
     const activeGate = deferred()
     releaseGate = activeGate.resolve
     providers.setChatGate(activeGate.promise)

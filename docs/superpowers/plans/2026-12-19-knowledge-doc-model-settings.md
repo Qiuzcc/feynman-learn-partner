@@ -37,10 +37,10 @@
 
 **文件与接口**　`apps/agent/src/runtime/runtime.ts` 提供 `bindWorkflowModels(owner, threadId)` 返回 outline、document 两个 Binding。更新 `apps/agent/src/services/document/{documents,workflow}.ts`、`apps/agent/src/services/settings/settings.ts`、`apps/agent/src/db/schema.ts` 和迁移以保存与校验引用。由 `apps/agent/src/runtime/mastra.ts` 注入 `apps/agent/src/mastra/workflows/knowledge-doc-generator.ts` 的请求选项。
 
-- [ ] 扩展 `apps/agent/tests/integration/api/workflow.integration.ts`，断言 `assert.equal(call.body.reasoning_effort, 'high')` 及第二阶段使用指定模型与 medium，覆盖切换配置和恢复。
-- [ ] 运行 `pnpm --filter agent exec node --import tsx --test tests/integration/api/workflow.integration.ts` 确认请求未传递强度。
-- [ ] 在登记时固定两步引用，兼容旧任务，处理任一步模型失效。复用会话参数映射，运行上述测试及类型检查至通过。
-- [ ] 提交 `feat(agent): 按任务保存并应用大纲和正文的模型与思考强度`。
+- [x] 扩展 `apps/agent/tests/integration/api/workflow.integration.ts`，断言 `assert.equal(call.body.reasoning_effort, 'high')` 及第二阶段使用指定模型与 medium，覆盖切换配置和恢复。
+- [x] 运行 `pnpm --filter agent exec node --import tsx --test tests/integration/api/workflow.integration.ts` 确认请求未传递强度。
+- [x] 在登记时固定两步引用，兼容旧任务，处理任一步模型失效。复用会话参数映射，运行上述测试及类型检查至通过。
+- [x] 提交 `feat(agent): 按任务保存并应用大纲和正文的模型与思考强度`。
 
 ### Task 3：工作流设置页
 

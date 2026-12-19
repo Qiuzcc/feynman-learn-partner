@@ -1,7 +1,7 @@
 import {
   boolean, bigint, check, foreignKey, index, integer, jsonb, pgSchema, text, timestamp, unique,
 } from 'drizzle-orm/pg-core'
-import type { WorkflowModels } from '@feynman-learn-partner/contracts'
+import type { ReasoningLevel, WorkflowModels } from '@feynman-learn-partner/contracts'
 import { sql } from 'drizzle-orm'
 
 export const app = pgSchema('app')
@@ -147,12 +147,19 @@ export const knowledgeRuns = app.table('knowledge_runs', {
   anchorMessageId: text('anchor_message_id'),
   modelEntryId: text('model_entry_id'),
   connectionId: text('connection_id'),
+  outlineReasoningLevel: text('outline_reasoning_level').$type<ReasoningLevel>(),
+  documentModelEntryId: text('document_model_entry_id'),
+  documentConnectionId: text('document_connection_id'),
+  documentReasoningLevel: text('document_reasoning_level').$type<ReasoningLevel>(),
   status: text('status').notNull(),
   savedAt: timestamp('saved_at', { withTimezone: true }),
   suspendedStep: text('suspended_step'),
   ...dates(),
 }, t => [
   unique('knowledge_runs_id_owner_thread_unique').on(t.id, t.userId, t.threadId),
+  foreignKey({ columns: [t.documentModelEntryId, t.userId], foreignColumns: [modelEntries.id, modelEntries.userId], name: 'knowledge_runs_document_model_owner_fk' }),
+  foreignKey({ columns: [t.documentConnectionId, t.userId], foreignColumns: [modelConnections.id, modelConnections.userId], name: 'knowledge_runs_document_connection_owner_fk' }),
+  check('knowledge_runs_document_binding_check', sql`(${t.documentModelEntryId} is null) = (${t.documentConnectionId} is null)`),
   index('knowledge_runs_owner_thread_idx').on(t.userId, t.threadId),
   foreignKey({ columns: [t.modelEntryId, t.userId], foreignColumns: [modelEntries.id, modelEntries.userId], name: 'knowledge_runs_model_owner_fk' }),
   foreignKey({ columns: [t.connectionId, t.userId], foreignColumns: [modelConnections.id, modelConnections.userId], name: 'knowledge_runs_connection_owner_fk' }),

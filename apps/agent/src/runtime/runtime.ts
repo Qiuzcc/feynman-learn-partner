@@ -3,7 +3,7 @@ import { RequestContext } from '@mastra/core/request-context'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import type { Memory } from '@mastra/memory'
 import { and, eq } from 'drizzle-orm'
-import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
+import type { ReasoningLevel, WorkflowStageModel } from '@feynman-learn-partner/contracts'
 import { modelEntries, threadExecutions, userSettings } from '../db/schema'
 import { createRuntimeModel, toMemoryOptions, toReasoningProviderOptions } from '../mastra/models/model-registry'
 import { createDeepSeekClient, type DeepSeekSearchResult } from '../mastra/tools/deepseek-client'
@@ -84,6 +84,24 @@ export function runtimeFor(deps: RuntimeDeps) {
     })
   }
 
+  async function bindWorkflowModels(owner: Owner, threadId: string) {
+    const [settings] = await deps.db.select({ models: userSettings.workflowModels })
+      .from(userSettings).where(eq(userSettings.userId, owner.userId)).limit(1)
+    const models = settings?.models
+    if (!models) {
+      const binding = await bindModel(owner, threadId)
+      await resolveModel(owner, binding)
+      return { outline: binding, document: binding }
+    }
+    async function bindStage(stage: WorkflowStageModel) {
+      const binding = await bindModel(owner, threadId, stage.modelEntryId, stage)
+      await resolveModel(owner, binding)
+      return binding
+    }
+    const [outline, document] = await Promise.all([bindStage(models.outline), bindStage(models.document)])
+    return { outline, document }
+  }
+
   function requestContext(input: RuntimeRequest): RequestContext {
     const requestContext = new RequestContext()
     requestContext.set(BACKEND_RUNTIME_CONTEXT_KEY, input)
@@ -110,10 +128,18 @@ export function runtimeFor(deps: RuntimeDeps) {
     return createRuntimeModel(config, apiKey) as LanguageModel
   }
 
-  async function resolveRequestModel(requestContext: RequestContext): Promise<MastraModelConfig> {
+  async function resolveGeneration(requestContext: RequestContext) {
     const request = await assertRequest(requestContext)
     const { config, apiKey } = await settingsFor(request.owner, { db: deps.db, credentials: deps.credentials }).runtimeModel(request.binding)
-    return createRuntimeModel(config, apiKey)
+    const { reasoningLevel } = request.binding
+    return {
+      model: createRuntimeModel(config, apiKey),
+      providerOptions: toReasoningProviderOptions({ providerId: config.providerId, ...(reasoningLevel && { reasoningLevel }) }),
+    }
+  }
+
+  async function resolveRequestModel(requestContext: RequestContext): Promise<MastraModelConfig> {
+    return (await resolveGeneration(requestContext)).model
   }
 
   async function search(owner: Owner, query: string): Promise<{ results: DeepSeekSearchResult[] }> {
@@ -156,8 +182,10 @@ export function runtimeFor(deps: RuntimeDeps) {
 
   return {
     bindModel,
+    bindWorkflowModels,
     resolveModel,
     resolveRequestModel,
+    resolveGeneration,
     requestContext,
     assertRequest,
     search,

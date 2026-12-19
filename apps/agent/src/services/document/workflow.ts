@@ -270,8 +270,6 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
 
   async function start(threadId: string): Promise<{ runId: string }> {
     await scoped.ownedThread(owner, threadId)
-    const initialBinding = await deps.runtime.bindModel(owner, threadId)
-    await deps.runtime.resolveModel(owner, initialBinding)
     const ready = deferred<{ runId: string }>()
     let responded = false
     let runId: string | undefined
@@ -281,11 +279,10 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
         await scoped.assertNoActiveKnowledgeRun(owner, threadId)
         const { messages } = await deps.memory.recall({ threadId, perPage: false, orderBy: { field: 'createdAt', direction: 'ASC' } })
         const anchorMessageId = lastVisibleMessageId(messages)
-        const binding = await deps.runtime.bindModel(owner, threadId)
-        await deps.runtime.resolveModel(owner, binding)
+        const models = await deps.runtime.bindWorkflowModels(owner, threadId)
         runId = randomUUID()
-        await store.register({ runId, threadId, anchorMessageId, modelEntryId: binding.modelEntryId, connectionId: binding.connectionId }, execution.generation)
-        const requestContext = deps.runtime.requestContext({ owner, binding, threadId, generation: execution.generation })
+        await store.register({ runId, threadId, anchorMessageId, ...models }, execution.generation)
+        const requestContext = deps.runtime.requestContext({ owner, binding: models.outline, threadId, generation: execution.generation })
         ready.resolve({ runId })
         responded = true
         await executeRun(runId, threadId, execution, async run => run.start({
@@ -323,15 +320,22 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
           await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
           throw new KnowledgeWorkflowError(409, 'Model reference is no longer valid')
         }
+        // 旧任务只有一组引用。新任务在确认大纲后使用启动时固定的正文配置。
+        const binding = {
+          modelEntryId: run.documentModelEntryId ?? run.modelEntryId,
+          connectionId: run.documentConnectionId ?? run.connectionId,
+          ...(run.documentReasoningLevel && { reasoningLevel: run.documentReasoningLevel }),
+          contextUsageLimit: null,
+        }
         try {
-          await deps.runtime.resolveModel(owner, { modelEntryId: run.modelEntryId, connectionId: run.connectionId })
+          await deps.runtime.resolveModel(owner, binding)
         } catch {
           await store.updateRun(runId, { status: 'failed', suspendedStep: null, updatedAt: new Date() }, execution.generation)
           throw new KnowledgeWorkflowError(409, 'Model reference is no longer valid')
         }
         await store.updateRun(runId, { status: 'running', suspendedStep: null, updatedAt: new Date() }, execution.generation)
         await clearDraft(run.threadId, runId)
-        const requestContext = deps.runtime.requestContext({ owner, binding: { modelEntryId: run.modelEntryId, connectionId: run.connectionId, contextUsageLimit: null }, threadId: run.threadId, generation: execution.generation })
+        const requestContext = deps.runtime.requestContext({ owner, binding, threadId: run.threadId, generation: execution.generation })
         ready.resolve({ runId })
         responded = true
         await executeRun(runId, run.threadId, execution, async workflowRun => workflowRun.resume({

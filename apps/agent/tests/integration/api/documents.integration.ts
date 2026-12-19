@@ -10,7 +10,7 @@ import { modelConnections, modelEntries } from '../../../src/db/schema'
 
 test('同一运行只保存一次且删除不复活', async () => {
   const pools = await prepareBackendDatabase()
-  const url = 'http://127.0.0.1:4198'
+  const url = 'http://127.0.0.1:4298'
   const server = await startBackend({ pools, baseURL: url, origins: [url], secret: 'backend-test-secret-at-least-32-characters', encryptionKey: randomBytes(32).toString('base64'), registrationOpen: true })
   const suffix = randomUUID()
   const clients = [await registerClient(url, `${suffix}-a`), await registerClient(url, `${suffix}-b`)]
@@ -20,7 +20,7 @@ test('同一运行只保存一次且删除不复活', async () => {
   const modelEntryId = randomUUID()
   await pools.db.insert(modelConnections).values({ id: connectionId, userId: first.owner.userId, providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1/v1', encryptedApiKey: 'sealed', nonce: 'nonce' })
   await pools.db.insert(modelEntries).values({ id: modelEntryId, userId: first.owner.userId, connectionId, providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1/v1', modelId: 'model' })
-  const run = { runId: randomUUID(), threadId: randomUUID(), anchorMessageId: null, modelEntryId, connectionId }
+  const run = { runId: randomUUID(), threadId: randomUUID(), anchorMessageId: null, outline: { modelEntryId, connectionId }, document: { modelEntryId, connectionId } }
   try {
     await server.execution.withExecution(first.owner, run.threadId, async execution => {
       await first.register(run, execution.generation)

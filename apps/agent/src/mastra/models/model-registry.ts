@@ -46,8 +46,8 @@ export async function resolveRuntimeModel({
 }
 
 export function toReasoningProviderOptions(
-  config: ConversationRuntimeConfig,
-): Record<string, unknown> | undefined {
+  config: Pick<ConversationRuntimeConfig, 'providerId' | 'reasoningLevel'>,
+) {
   if (config.providerId === 'custom') {
     return undefined
   }

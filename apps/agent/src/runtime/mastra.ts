@@ -62,7 +62,7 @@ export async function createBackendStorage(
     generator: createKnowledgeDocGenerator({
       createModel: async (_config, context) => {
         if (!runtime || !context?.requestContext) throw new Error('Workflow request runtime is missing')
-        return runtime.resolveRequestModel(context.requestContext)
+        return runtime.resolveGeneration(context.requestContext)
       },
     }),
     saveDocument: async (input, context) => {

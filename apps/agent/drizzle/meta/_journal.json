@@ -64,6 +64,13 @@
       "when": 1797650063157,
       "tag": "0008_workflow_models",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797650221068,
+      "tag": "0009_workflow_stage_bindings",
+      "breakpoints": true
     }
   ]
 }

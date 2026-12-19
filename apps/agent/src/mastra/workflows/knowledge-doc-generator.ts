@@ -2,6 +2,7 @@ import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import type { RequestContext } from '@mastra/core/request-context'
 
+import type { toReasoningProviderOptions } from '../models/model-registry'
 import type { ConversationRuntimeConfig } from '../../services/settings/settings-types'
 
 const KNOWLEDGE_DOC_GENERATOR_INSTRUCTIONS = `你是知识提炼 AI，负责从给定的文本中，提炼总结有效知识。
@@ -33,34 +34,43 @@ export type KnowledgeDocGenerator = {
   ): Promise<string>
 }
 
+type Generation = {
+  model: MastraModelConfig
+  providerOptions?: ReturnType<typeof toReasoningProviderOptions>
+}
+
 export function createKnowledgeDocGenerator({
   createModel,
 }: {
   createModel: (
-    config: ConversationRuntimeConfig,
-    context?: KnowledgeDocGeneratorContext,
-  ) => MastraModelConfig | Promise<MastraModelConfig>
-}): KnowledgeDocGenerator {
-  const createAgent = async (
     config: ConversationRuntimeConfig | undefined,
     context?: KnowledgeDocGeneratorContext,
-  ) => {
-    let model: MastraModelConfig
-    if (context)
-      model = await createModel(config as ConversationRuntimeConfig, context)
-    else model = await createModel(config as ConversationRuntimeConfig)
-    return new Agent({
+  ) => Generation | Promise<Generation>
+}): KnowledgeDocGenerator {
+  async function generate(
+    config: ConversationRuntimeConfig | undefined,
+    context: KnowledgeDocGeneratorContext | undefined,
+    prompt: string,
+  ) {
+    const { model, providerOptions } = await createModel(config, context)
+    const agent = new Agent({
       id: 'knowledge-doc-writer',
       name: 'Knowledge Doc Writer',
       instructions: KNOWLEDGE_DOC_GENERATOR_INSTRUCTIONS,
       model,
     })
+    const result = await agent.generate(prompt, {
+      abortSignal: context?.abortSignal,
+      ...(providerOptions && { providerOptions }),
+    })
+    return result.text
   }
 
   return {
     async generateOutline({ transcript, runtimeConfig }, context) {
-      const agent = await createAgent(runtimeConfig, context)
-      const result = await agent.generate(
+      return generate(
+        runtimeConfig,
+        context,
         `基于以下内容提炼归纳内容大纲。
 输出结构：
 - 一个大纲标题（only one）
@@ -73,14 +83,13 @@ export function createKnowledgeDocGenerator({
 【会话记录 start】：
 ${transcript}
 【会话记录 end】`,
-        { abortSignal: context?.abortSignal },
       )
-      return result.text
     },
 
     async generateDocument({ transcript, outline, runtimeConfig }, context) {
-      const agent = await createAgent(runtimeConfig, context)
-      const result = await agent.generate(
+      return generate(
+        runtimeConfig,
+        context,
         `基于【会话记录】，按【内容大纲】的结构输出一份完整的知识文档。
 
 【内容大纲 start】：
@@ -90,9 +99,7 @@ ${outline}
 【会话记录 start】：
 ${transcript}
 【会话记录 end】`,
-        { abortSignal: context?.abortSignal },
       )
-      return result.text
     },
   }
 }

@@ -37,14 +37,17 @@ function createGenerator() {
   const fetchImpl = vi
     .fn<typeof fetch>()
     .mockImplementation(() => Promise.resolve(completionResponse('ok')))
-  const createModel = vi.fn((config: ConversationRuntimeConfig) =>
-    createOpenAICompatibleModel({
-      baseURL: config.baseUrl,
-      modelId: config.modelId,
-      providerName: config.providerName,
-      fetchImpl,
-    }),
-  )
+  const createModel = vi.fn((config?: ConversationRuntimeConfig) => {
+    if (!config) throw new Error('Missing runtime configuration')
+    return {
+      model: createOpenAICompatibleModel({
+        baseURL: config.baseUrl,
+        modelId: config.modelId,
+        providerName: config.providerName,
+        fetchImpl,
+      }),
+    }
+  })
   return {
     generator: createKnowledgeDocGenerator({ createModel }),
     createModel,
@@ -67,7 +70,7 @@ describe('createKnowledgeDocGenerator', () => {
         await generator.generateDocument({ ...input, outline: 'test' })
       }
 
-      expect(createModel).toHaveBeenCalledWith(RUNTIME_CONFIG)
+      expect(createModel).toHaveBeenCalledWith(RUNTIME_CONFIG, undefined)
       const [, init] = fetchImpl.mock.calls[0]!
       const request = JSON.parse(String(init?.body))
       expect(request.model).toBe(RUNTIME_CONFIG.modelId)
