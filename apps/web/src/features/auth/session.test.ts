@@ -369,3 +369,43 @@ it('distinguishes local storage denial from service failure and recovers only af
   await retry
   expect(ready(session).account.id).toBe('A')
 })
+
+it('clears only explicit logout targets after abort, even if cleanup fails', async () => {
+  backend()
+  const clear = vi.fn(() => {
+    throw Error('storage')
+  })
+  const session = new Session(clear)
+  await session.verify()
+  await session.verify()
+  if (session.state.kind !== 'ready') throw Error('expected account')
+  const { scope } = session.state
+  expect(clear).not.toHaveBeenCalled()
+  await session.signOut()
+  expect(scope.signal.aborted).toBe(true)
+  expect(clear).toHaveBeenCalledExactlyOnceWith({
+    origin: scope.origin,
+    userId: 'A',
+  })
+  expect(session.state.kind).toBe('guest')
+})
+it('handles another tab logging out only once and keeps ordinary disposal separate', async () => {
+  backend()
+  const clear = vi.fn()
+  const session = new Session(clear)
+  const stop = session.mount()
+  try {
+    await vi.waitFor(() => expect(session.state.kind).toBe('ready'))
+    session.dispose()
+    expect(clear).not.toHaveBeenCalled()
+    await session.verify()
+    localStorage.setItem(pendingKey, 'A')
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: pendingKey, newValue: 'A' }),
+    )
+    await session.verify()
+    expect(clear).toHaveBeenCalledTimes(1)
+  } finally {
+    stop()
+  }
+})

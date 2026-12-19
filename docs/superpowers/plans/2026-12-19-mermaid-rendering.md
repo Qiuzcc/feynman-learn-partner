@@ -87,7 +87,7 @@ assert.equal(afterLateWrite, null)
 
 **接口**　`Session` 接受可选构造参数 `onSignOutTarget?: (owner: Pick<Scope, 'origin' | 'userId'>) => void`。`SessionProvider` 同名可选属性只在创建会话时注入。应用入口传稳定回调，调用 Task 2 的 `clearMermaidOwner(owner): Promise<void>`。认证模块不引用图表组件或存储实现。
 
-- [ ] **1. 编写回归测试。** `clears the pending owner only on explicit logout` 断言本地退出、重试与跨窗口 pendingKey 事件均锁定目标身份。`preserves disk cache on ordinary release` 覆盖 dispose、短时身份复核、服务不可用、普通关闭。模拟清理失败，退出与登录重试仍可完成。
+- [x] **1. 编写回归测试。** `clears the pending owner only on explicit logout` 断言本地退出、重试与跨窗口 pendingKey 事件均锁定目标身份。`preserves disk cache on ordinary release` 覆盖 dispose、短时身份复核、服务不可用、普通关闭。模拟清理失败，退出与登录重试仍可完成。
 
 ```ts
 expect(onSignOutTarget).toHaveBeenCalledWith({
@@ -97,9 +97,9 @@ expect(onSignOutTarget).toHaveBeenCalledWith({
 expect(scope.signal.aborted).toBe(true)
 ```
 
-- [ ] **2. 运行** `pnpm --filter web test features/auth/session`，确认退出目标尚未上报，原有会话用例可作为对照。
-- [ ] **3. 接线。** 复用 Session 的 signOut、pendingKey 和 storage 事件路径。先使对应旧 Scope 失效再触发清理。处理首轮 pendingStorage 异常、恢复未完成退出和同一身份重登。不得把删除放到通用 release、组件卸载或 verify。重复通知按同一次退出去重，迟到通知不得针对新身份清理。回调隔离异常，不 await 持久层，不改变现有网络顺序。
-- [ ] **4. 验证并提交。** 重跑步骤 2 和 Task 2 浏览器脚本，确认跨窗口旧写入被拒、正常关闭数据仍在。全局检查后执行 `git commit -m "feat(web): 明确退出时清理对应用户的图表缓存"`。
+- [x] **2. 运行** `pnpm --filter web test features/auth/session`，确认退出目标尚未上报，原有会话用例可作为对照。
+- [x] **3. 接线。** 复用 Session 的 signOut、pendingKey 和 storage 事件路径。先使对应旧 Scope 失效再触发清理。处理首轮 pendingStorage 异常、恢复未完成退出和同一身份重登。不得把删除放到通用 release、组件卸载或 verify。重复通知按同一次退出去重，迟到通知不得针对新身份清理。回调隔离异常，不 await 持久层，不改变现有网络顺序。
+- [x] **4. 验证并提交。** 重跑步骤 2 和 Task 2 浏览器脚本，确认跨窗口旧写入被拒、正常关闭数据仍在。全局检查后执行 `git commit -m "feat(web): 明确退出时清理对应用户的图表缓存"`。
 
 ### Task 4：实现去重、优先级与滚动保护
 

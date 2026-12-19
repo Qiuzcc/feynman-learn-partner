@@ -83,6 +83,25 @@ export class Session {
   private pending: string | null = null
   private unsaved: string | null = null
 
+  private notifiedTarget?: string
+
+  constructor(
+    private readonly onSignOutTarget?: (
+      owner: Pick<Scope, 'origin' | 'userId'>,
+    ) => void,
+  ) {}
+
+  private releaseForSignOut(userId: string) {
+    this.release()
+    if (this.notifiedTarget === userId) return
+    this.notifiedTarget = userId
+    try {
+      this.onSignOutTarget?.({ origin: MASTRA_URL, userId })
+    } catch {
+      /* Local cleanup cannot prevent sign-out. */
+    }
+  }
+
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
     return () => {
@@ -160,6 +179,7 @@ export class Session {
       return this.publish({ kind: 'guest', expired })
     }
     if (this.workspace?.scope.userId !== account.id) this.release()
+    this.notifiedTarget = undefined
     if (!this.workspace) {
       const controller = new AbortController()
       const scope: Scope = {
@@ -210,7 +230,7 @@ export class Session {
           pendingStorage(store => store.setItem(pendingKey, id))
           this.unsaved = null
         }
-        this.release()
+        this.releaseForSignOut(id)
         this.publish({ kind: 'signingOut', retry: false })
         const same =
           (initial && !stored) || (await readSession(signal))?.id === id
@@ -277,7 +297,7 @@ export class Session {
         this.release()
       }
       this.pending ??= this.unsaved
-      if (this.pending) this.release()
+      if (this.pending) this.releaseForSignOut(this.pending)
       const reason =
         error instanceof StorageUnavailable
           ? { reason: 'storage' as const }
