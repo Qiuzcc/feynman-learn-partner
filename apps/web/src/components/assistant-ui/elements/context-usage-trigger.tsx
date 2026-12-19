@@ -1,3 +1,4 @@
+import { formatUsagePercent } from './context-breakdown.aui'
 import { CircleGauge } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
@@ -19,10 +20,22 @@ const usageTone = (percent: number): Tone => {
 
 export function ContextUsageTrigger({
   percent,
+  estimated,
+  loading,
   ...props
-}: ComponentProps<'button'> & { percent: number }) {
-  const tone = usageTone(percent)
-  const label = `上下文用量：${percent}%`
+}: ComponentProps<'button'> & {
+  percent: number | null
+  estimated?: boolean
+  loading?: boolean
+}) {
+  const tone = usageTone(percent ?? 0)
+  const value =
+    percent === null
+      ? loading
+        ? '估算中'
+        : '暂不可用'
+      : (estimated ? '约 ' : '') + formatUsagePercent(percent)
+  const label = `上下文用量：${value}`
   return (
     <button
       type="button"
@@ -54,7 +67,7 @@ export function ContextUsageTrigger({
           fill="none"
           strokeWidth={2.5}
           strokeLinecap="round"
-          strokeDasharray={`${(percent / 100) * RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
+          strokeDasharray={`${((percent ?? 0) / 100) * RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
           className="stroke-current"
         />
       </svg>

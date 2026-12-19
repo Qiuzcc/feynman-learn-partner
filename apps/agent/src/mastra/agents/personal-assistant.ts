@@ -42,6 +42,26 @@ export function createPersonalAssistant({
     name: 'Personal Assistant',
     instructions: PERSONAL_ASSISTANT_INSTRUCTIONS,
     model,
+    outputProcessors: [
+      {
+        id: 'persist-context-usage',
+        processOutputResult({ messages, messageList, result }) {
+          // 流式响应的 messageMetadata 不会自动保存。仅保留最后一次调用的计数。
+          const reply = messages.findLast(
+            message => message.role === 'assistant',
+          )
+          const usage = result.steps.at(-1)?.usage
+          if (reply && usage) {
+            const { inputTokens, outputTokens } = usage
+            reply.content.metadata = {
+              ...reply.content.metadata,
+              steps: [{ usage: { inputTokens, outputTokens } }],
+            }
+          }
+          return messageList
+        },
+      },
+    ],
     tools: {
       webSearchTool: createWebSearchTool({
         getApiKey: getWebSearchApiKey,

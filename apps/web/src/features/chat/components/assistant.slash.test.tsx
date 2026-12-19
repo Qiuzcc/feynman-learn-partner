@@ -28,7 +28,11 @@ vi.mock('@tanstack/react-virtual', () => ({
   }),
 }))
 
-const apiMocks = vi.hoisted(() => ({ getConversationMessages: vi.fn() }))
+const apiMocks = vi.hoisted(() => ({
+  getConversationMessages: vi.fn(),
+  getContextUsage: vi.fn(),
+  compactContext: vi.fn(),
+}))
 
 const kdMocks = vi.hoisted(() => ({
   listKnowledgeDocRuns: vi.fn(),
@@ -49,6 +53,12 @@ vi.mock('@/features/chat/conversations/api', async importOriginal => ({
 }))
 
 beforeEach(() => {
+  apiMocks.getContextUsage.mockReset().mockResolvedValue({
+    messageTokens: 24_000,
+    observationTokens: 8_000,
+    canCompact: true,
+  })
+  apiMocks.compactContext.mockReset()
   apiMocks.getConversationMessages.mockReset()
   apiMocks.getConversationMessages.mockResolvedValue({
     messages: [],
@@ -126,6 +136,48 @@ function renderAssistant(
     </WorkspaceScopeProvider>,
   )
 }
+
+describe('Assistant context usage', () => {
+  const reply = {
+    id: 'a',
+    role: 'assistant',
+    parts: [{ type: 'text', text: 'Reply' }],
+  } satisfies UIMessage
+
+  it('uses the server estimate for legacy history', async () => {
+    renderAssistant([reply])
+    await userEvent.click(screen.getByRole('button', { name: /上下文用量/ }))
+    await waitFor(() =>
+      expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '25'),
+    )
+    expect(apiMocks.getContextUsage).toHaveBeenCalledOnce()
+  })
+
+  it('restores official usage and switches to the returned estimate after manual compaction', async () => {
+    apiMocks.compactContext.mockResolvedValue({
+      observed: true,
+      reflected: false,
+      usage: { messageTokens: 10_000, observationTokens: 2_800 },
+    })
+    renderAssistant([
+      {
+        ...reply,
+        metadata: {
+          steps: [{ usage: { inputTokens: 60_000, outputTokens: 4_000 } }],
+        },
+      },
+    ])
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /上下文用量/ }))
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '50')
+    expect(apiMocks.getContextUsage).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '整理上下文' }))
+    await waitFor(() =>
+      expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '10'),
+    )
+    expect(apiMocks.getContextUsage).toHaveBeenCalledOnce()
+  })
+})
 
 describe('Assistant slash command', () => {
   const turn: UIMessage[] = [

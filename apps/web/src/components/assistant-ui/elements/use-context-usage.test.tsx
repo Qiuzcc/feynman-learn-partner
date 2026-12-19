@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useContextUsage } from './use-context-usage'
@@ -56,6 +56,99 @@ describe('useContextUsage', () => {
     expect(result.current).toEqual({ used: 110, messageId: 'assistant-2' })
   })
 
+  it('retains the last reading while a new turn streams and prefers the fresh step on completion', () => {
+    const previous = {
+      id: 'a',
+      role: 'assistant',
+      metadata: { steps: [{ usage: { inputTokens: 30, outputTokens: 10 } }] },
+    }
+    const user = { id: 'u', role: 'user' }
+    const reply = { id: 'b', role: 'assistant' }
+    const load = vi.fn()
+    setMessages([previous, user, reply])
+    const { result, rerender } = renderHook(
+      running => useContextUsage(running, load),
+      { initialProps: true },
+    )
+    expect(result.current).toMatchObject({ used: 40, messageId: 'a' })
+    setMessages([
+      previous,
+      user,
+      {
+        ...reply,
+        metadata: { steps: [{ usage: { inputTokens: 75, outputTokens: 5 } }] },
+      },
+    ])
+    rerender(false)
+    expect(result.current).toMatchObject({ used: 80, messageId: 'b' })
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('uses the updated estimate in a compacted stream instead of stale steps', () => {
+    setMessages([
+      {
+        id: 'a',
+        role: 'assistant',
+        metadata: {
+          steps: [{ usage: { inputTokens: 75, outputTokens: 5 } }],
+          custom: { contextEstimate: 25 },
+        },
+      },
+    ])
+    const load = vi.fn()
+    const { result } = renderHook(() => useContextUsage(false, load))
+    expect(result.current).toMatchObject({ used: 25, estimated: true })
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('cancels stale work when another thread uses the same message id', async () => {
+    setMessages([{ id: 'shared-id', role: 'assistant' }])
+    const first = vi.fn((_signal: AbortSignal) => new Promise<number>(() => {}))
+    const second = vi.fn().mockResolvedValue(33)
+    const { result, rerender } = renderHook(
+      load => useContextUsage(false, load),
+      { initialProps: first },
+    )
+    rerender(second)
+    expect(first.mock.calls[0]![0].aborted).toBe(true)
+    await waitFor(() => expect(result.current.used).toBe(33))
+  })
+
+  it('does not request an estimate for a draft', () => {
+    setMessages([])
+    const load = vi.fn()
+    const { result } = renderHook(() => useContextUsage(false, load))
+    expect(result.current.used).toBe(0)
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('ignores a late estimate after a newer reply arrives', async () => {
+    const pending = Promise.withResolvers<number>()
+    const load = vi.fn(() => pending.promise)
+    setMessages([{ id: 'a', role: 'assistant' }])
+    const { result, rerender } = renderHook(() => useContextUsage(false, load))
+    expect(load).toHaveBeenCalledOnce()
+    setMessages([
+      {
+        id: 'b',
+        role: 'assistant',
+        metadata: { steps: [{ usage: { inputTokens: 75, outputTokens: 5 } }] },
+      },
+    ])
+    rerender()
+    await act(async () => pending.resolve(500))
+    expect(result.current).toMatchObject({ used: 80, messageId: 'b' })
+  })
+
+  it('never converts a failed lookup into a measured zero', async () => {
+    setMessages([{ id: 'a', role: 'assistant' }])
+    const load = vi.fn().mockRejectedValue(new Error('offline'))
+    const { result } = renderHook(() => useContextUsage(false, load))
+    await waitFor(() =>
+      expect(result.current).toMatchObject({ used: null, loading: false }),
+    )
+  })
+
   it.each([
     ['missing metadata', { id: 'assistant-1', role: 'assistant' }],
     ['missing steps', { id: 'assistant-1', role: 'assistant', metadata: {} }],
@@ -92,11 +185,18 @@ describe('useContextUsage', () => {
         },
       },
     ],
-  ])('returns zero for %s', (_label, message) => {
+  ])('estimates usage for %s', async (_label, message) => {
     setMessages([message])
 
-    const { result } = renderHook(() => useContextUsage())
-
-    expect(result.current).toEqual({ used: 0, messageId: '' })
+    const load = vi.fn().mockResolvedValue(500)
+    const { result } = renderHook(() => useContextUsage(false, load))
+    await waitFor(() =>
+      expect(result.current).toMatchObject({
+        used: 500,
+        messageId: 'assistant-1',
+        estimated: true,
+      }),
+    )
+    expect(load).toHaveBeenCalledOnce()
   })
 })

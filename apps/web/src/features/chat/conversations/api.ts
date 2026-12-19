@@ -186,11 +186,12 @@ export async function getContextUsage(
   scope: Scope,
   threadId: string,
   fetchImpl?: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<ContextUsage> {
   return chatRequest<ContextUsage>(
     scope,
     `/context/usage?${new URLSearchParams({ threadId })}`,
-    { method: 'GET' },
+    { method: 'GET', signal },
     fetchImpl,
   )
 }

@@ -11,7 +11,9 @@ import {
 } from 'ai'
 import {
   DEFAULT_CONTEXT_USAGE_LIMIT,
+  estimateContextTokens,
   getConversationTitlePreview,
+  type ContextUsage,
 } from '@feynman-learn-partner/contracts'
 import {
   ContextService,
@@ -200,34 +202,45 @@ export function withAwaitedProactiveCompaction(
   options: {
     threshold: number
     shouldCompact: () => Promise<boolean>
-    compact: () => Promise<unknown>
+    compact: () => Promise<void | {
+      observed: boolean
+      reflected: boolean
+      usage: Pick<ContextUsage, 'messageTokens' | 'observationTokens'>
+    }>
   },
 ): ReadableStream<UIMessageChunk> {
   let checked = false
-  let pending: Promise<void> | undefined
   return stream.pipeThrough(
     new TransformStream<UIMessageChunk, UIMessageChunk>({
-      transform(chunk, controller) {
-        controller.enqueue(chunk)
-        if (checked || chunk.type !== 'finish') return
+      async transform(chunk, controller) {
+        if (checked || chunk.type !== 'finish') {
+          controller.enqueue(chunk)
+          return
+        }
         checked = true
         const used = latestStepTokens(chunk.messageMetadata)
         if (
-          used === undefined ||
-          options.threshold <= 0 ||
-          used < options.threshold
-        )
-          return
-        pending = (async () => {
+          used !== undefined &&
+          options.threshold > 0 &&
+          used >= options.threshold
+        ) {
           try {
-            if (await options.shouldCompact()) await options.compact()
+            const result =
+              (await options.shouldCompact()) && (await options.compact())
+            if (result && (result.observed || result.reflected)) {
+              chunk = {
+                ...chunk,
+                messageMetadata: {
+                  ...asRecord(chunk.messageMetadata),
+                  contextEstimate: estimateContextTokens(result.usage),
+                },
+              }
+            }
           } catch {
-            return
+            // 主动整理失败时仍交付本轮回复和原始用量。
           }
-        })()
-      },
-      async flush() {
-        await pending
+        }
+        controller.enqueue(chunk)
       },
     }),
   )

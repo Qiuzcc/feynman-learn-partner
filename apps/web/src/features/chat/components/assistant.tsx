@@ -1,12 +1,15 @@
 import { MermaidBlock } from '@/components/markdown/mermaid/block'
 import type { Scope } from '@/lib/workspace'
 import { KNOWLEDGE_DOC_COMMAND } from '@/lib/slash-commands'
-import { useMemo, type FC } from 'react'
+import { useCallback, useMemo, type FC } from 'react'
 import { useAuiState } from '@assistant-ui/react'
+import { useAISDKChat } from '@assistant-ui/ai-sdk'
+import type { UIMessage } from 'ai'
 
-import type {
-  ConversationModelConfig,
-  ConversationModelConfigInput,
+import {
+  estimateContextTokens,
+  type ConversationModelConfig,
+  type ConversationModelConfigInput,
 } from '@feynman-learn-partner/contracts'
 
 import { ContextUsageIndicator } from '@/components/assistant-ui/elements/context-usage.aui'
@@ -22,6 +25,7 @@ import { invalidateModelOptions } from '@/features/settings/models/use-model-opt
 import { WelcomeHero } from '@/components/welcome-hero'
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { compactThreadContext } from '../conversations/compact-thread-context'
+import { getContextUsage } from '../conversations/api'
 import type { HistoryPage } from '../messages/history-page'
 import { useHistoryPaging } from './history-paging'
 import { ModelSelector } from './model-selector'
@@ -50,10 +54,31 @@ const ContextUsageSlot: FC<{
   disabled: boolean
 }> = ({ scope, threadId, contextUsageLimit, disabled }) => {
   const isRunning = useAuiState(state => state.thread.isRunning)
+  const chat = useAISDKChat<UIMessage<Record<string, unknown>>>()
+  const loadEstimate = useCallback(
+    async (signal: AbortSignal) => {
+      const usage = await getContextUsage(scope, threadId, undefined, signal)
+      return estimateContextTokens(usage)
+    },
+    [scope, threadId],
+  )
+  function onCompact(messageId: string) {
+    return compactThreadContext(scope, threadId, contextEstimate => {
+      // 与自动整理共用消息上的估算值，切换会话后仍可从运行时恢复。
+      chat?.setMessages(messages =>
+        messages.map(message =>
+          message.id === messageId
+            ? { ...message, metadata: { ...message.metadata, contextEstimate } }
+            : message,
+        ),
+      )
+    })
+  }
   return (
     <ContextUsageIndicator
       signal={scope.signal}
-      onCompact={() => compactThreadContext(scope, threadId)}
+      loadEstimate={loadEstimate}
+      onCompact={onCompact}
       contextUsageLimit={contextUsageLimit}
       isRunning={isRunning}
       triggerDisabled={disabled}

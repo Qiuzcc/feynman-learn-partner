@@ -1,4 +1,6 @@
 import { InMemoryStore } from '@mastra/core/storage'
+import { toAISdkMessages } from '@mastra/ai-sdk/ui'
+import { MockLanguageModelV4, convertArrayToReadableStream } from 'ai/test'
 import { RequestContext } from '@mastra/core/request-context'
 import { describe, expect, it } from 'vitest'
 
@@ -12,6 +14,56 @@ import {
 import { createPersonalAssistant } from './personal-assistant'
 
 describe('personal assistant', () => {
+  it('restores model token counts from saved history after a streamed turn', async () => {
+    const storage = new InMemoryStore({ id: 'usage-test' })
+    const model = new MockLanguageModelV4({
+      doStream: {
+        stream: convertArrayToReadableStream([
+          { type: 'text-start', id: '1' },
+          { type: 'text-delta', id: '1', delta: 'hello' },
+          { type: 'text-end', id: '1' },
+          {
+            type: 'finish',
+            finishReason: { unified: 'stop', raw: 'stop' },
+            usage: {
+              inputTokens: {
+                total: 5000,
+                noCache: 5000,
+                cacheRead: 0,
+                cacheWrite: 0,
+              },
+              outputTokens: { total: 100, text: 100, reasoning: 0 },
+            },
+          },
+        ]),
+      },
+    })
+    const memory = createAgentMemory(storage, model)
+    const agent = createPersonalAssistant({
+      memory,
+      model,
+      getWebSearchApiKey: async () => null,
+    })
+    const ids = { threadId: 'thread', resourceId: 'resource' }
+    try {
+      await memory.createThread({ ...ids, title: 'Test' })
+      const response = await agent.stream('Hi', {
+        memory: { thread: ids.threadId, resource: ids.resourceId },
+      })
+      await response.consumeStream()
+      await memory.settled(ids)
+      const history = await createAgentMemory(storage, model).recall(ids)
+      const messages = toAISdkMessages(history.messages, { version: 'v7' })
+      expect(
+        messages.find(m => m.role === 'assistant')?.metadata,
+      ).toMatchObject({
+        steps: [{ usage: { inputTokens: 5000, outputTokens: 100 } }],
+      })
+    } finally {
+      await storage.close()
+    }
+  })
+
   it('registers both DeepSeek tools with resource-scoped memory', async () => {
     const storage = new InMemoryStore({ id: 'agent-storage' })
     const memory = createAgentMemory(storage, resolveRuntimeModel)
