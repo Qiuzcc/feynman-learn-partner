@@ -27,14 +27,17 @@ export async function readSession(
 
 export async function readAccount(
   signal: AbortSignal,
+  onSessionUser?: (id: string) => void,
 ): Promise<Account | null> {
   const account = await readSession(signal)
   if (!account) return null
+  signal.throwIfAborted()
+  onSessionUser?.(account.id)
   const owner = await request<{ userId: string }>('/identity', {
     signal,
     cache: 'no-store',
   })
-  if (owner.userId !== account.id) throw new Error('Identity mismatch')
+  if (owner?.userId !== account.id) throw new Error('Identity mismatch')
   return account
 }
 

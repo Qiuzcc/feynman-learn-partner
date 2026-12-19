@@ -71,7 +71,10 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 [Session](src/features/auth/session.ts) 管理身份验证和工作区的 [Scope](src/lib/workspace.ts)。Scope 包含服务来源、用户、工作区代次和取消信号。释放工作区会中止旧信号，新工作区按 `epoch` 重新挂载，避免跨用户复用内存状态。
 
-[工作区生命周期](src/app/workspace/use-workspace-lifecycle.ts) 协调登录意图、游客草稿、重定向和挂载。身份复核期间可保留已验证的工作区并暂时遮罩，退出或身份变化时释放旧工作区。遮罩只控制可见性和交互，异步请求仍需遵守取消信号。
+[工作区生命周期](src/app/workspace/use-workspace-lifecycle.ts) 协调登录意图、游客草稿、重定向和挂载。阻塞式身份复核期间遮蔽已验证的工作区并禁用交互，保留布局尺寸以免虚拟列表卸载消息。退出或身份变化时释放旧工作区，异步请求仍需遵守取消信号。
+
+- Web 页面重新可见时立即遮罩复核。桌面端从窗口失焦或页面隐藏开始计时，连续离开满 60 分钟后，在窗口可见且获得焦点时静默复核。核验期间允许继续查看和操作已有工作区，网络暂时异常时每分钟重试，确认过期或换户后释放旧作用域。
+- 启动、页面恢复（`pageshow`）、跨窗口身份通知、受保护请求返回 401 或 `409 identity_changed` 时仍执行阻塞式核验，优先于静默复核。
 
 - 受身份约束的请求使用 [workspaceFetch](src/lib/http/workspace-fetch.ts) 等工作区感知的请求路径，保留来源校验、用户标识及调用方取消信号。异步结果写回前确认所属工作区仍有效。
 - [位置存储](src/lib/storage/workspace-storage.ts) 按来源、用户和用途隔离会话与设置位置。会话位置使用 localStorage，设置位置使用 sessionStorage，失效的 Scope 不再写入。
