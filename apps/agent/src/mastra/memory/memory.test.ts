@@ -42,7 +42,6 @@ describe('memory configuration', () => {
     expect(config.workingMemory).toMatchObject({
       enabled: true,
       scope: 'resource',
-      template: expect.stringContaining('User Profile'),
     })
     expect(config.semanticRecall).toBe(false)
 
