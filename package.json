@@ -3,6 +3,7 @@
   "private": true,
   "packageManager": "pnpm@11.28.5",
   "scripts": {
+    "prepare": "husky",
     "env:init": "node scripts/env-init.mjs",
     "db:generate": "pnpm --filter agent db:generate",
     "db:migrate": "dotenv -e .env -- pnpm --filter agent db:migrate",
@@ -31,9 +32,14 @@
     "format:check": "prettier --check .",
     "dev:backend": "dotenv -e \"${DEV_ENV_FILE:-.env}\" -- pnpm --filter agent dev"
   },
+  "lint-staged": {
+    "*": "prettier --write --ignore-unknown"
+  },
   "devDependencies": {
     "concurrently": "^10.1.0",
     "dotenv-cli": "latest",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0",
     "prettier": "3.10.2",
     "wait-on": "^9.5.1"
   }
