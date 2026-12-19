@@ -68,7 +68,7 @@ expect(validateSvg('<svg onload="alert(1)"><script/></svg>')).toBeNull()
 
 **接口**　由存储层声明 `Owner = { origin: string; userId: string }`、`StoredDiagram = { svg: string; width: number; height: number }`，不导入组件类型。`openMermaidStore(owner: Owner, signal: AbortSignal, limit?: number)` 返回 `read(key: string): Promise<StoredDiagram | null>`、`write(key: string, value: StoredDiagram): Promise<void>`、`remove(key: string): Promise<void>`、`close(): void`。另导出 `clearMermaidOwner(owner: Owner): Promise<void>`。会话期故障按未命中或放弃写入处理。
 
-- [ ] **1. 用真实存储编写失败测试。** 通过 `pnpm --filter web add -D --save-exact playwright@1.66.0` 声明仓库已有版本，仅供测试。脚本用 Vite 的 `createServer({ configFile: false, ... })` 绑定回环随机端口，提供空白同源页并导入实际存储模块，关闭时释放浏览器和服务。`survives reopen but isolates owners` 覆盖同名键、换来源、关闭重开。`serializes cleanup and stale writes` 用同一浏览器上下文的两页交错写入和清理，旧实例晚写必须失效，新实例可写。示例断言在浏览器脚本中用 node:assert/strict 核验回传结果。
+- [x] **1. 用真实存储编写失败测试。** 通过 `pnpm --filter web add -D --save-exact playwright@1.66.0` 声明仓库已有版本，仅供测试。脚本用 Vite 的 `createServer({ configFile: false, ... })` 绑定回环随机端口，提供空白同源页并导入实际存储模块，关闭时释放浏览器和服务。`survives reopen but isolates owners` 覆盖同名键、换来源、关闭重开。`serializes cleanup and stale writes` 用同一浏览器上下文的两页交错写入和清理，旧实例晚写必须失效，新实例可写。示例断言在浏览器脚本中用 node:assert/strict 核验回传结果。
 
 ```js
 assert.equal(afterReopen.svg, original.svg)
@@ -76,10 +76,10 @@ assert.equal(otherOwner, null)
 assert.equal(afterLateWrite, null)
 ```
 
-- [ ] **2. 运行** `pnpm --filter web exec node scripts/mermaid-store.browser.mjs`，确认因存储入口缺失失败。另在 Vitest 中模拟无 IndexedDB、请求阻塞、事务失败与配额不足，运行 `pnpm --filter web test mermaid-store` 看到失败。
-- [ ] **3. 建库。** 使用原生 IndexedDB，库名 `feynman-mermaid`，版本 1。entries 主键为 [origin, userId, key]，索引为 [origin, userId] 与 lastAccessedAt。meta 保存全库总字节与各分区清理代次。实例绑定创建时取得的代次，读写事务内比对，清理事务提升代次并仅删除对应分区。先检查 signal，取消时中止未完成事务，跨窗口已失效的实例拒绝后续读写。处理 versionchange、blocked 和打开超时，迟到连接主动关闭。
-- [ ] **4. 实现容量管理。** 同一读写事务内更新短键元数据与 SVG 字节总量，按主键覆盖扣旧，读取时更新访问时间。超过 256 MiB 从最旧开始清到 80% 以内，单个超过上限不写。配额错误先回收再重试一次，失败降级。小额度测试验证跨分区总量、淘汰顺序、更新大小、删除和中途 abort，无需写满真实磁盘。
-- [ ] **5. 验证并提交。** 两条命令均退出 0，脚本断言真实重开、分区隔离与淘汰，Vitest 断言重试次数不超过 1。完成全局检查后执行 `git commit -m "feat(web): 按用户持久化 Mermaid 图表并限制容量"`。
+- [x] **2. 运行** `pnpm --filter web exec node scripts/mermaid-store.browser.mjs`，确认因存储入口缺失失败。另在 Vitest 中模拟无 IndexedDB、请求阻塞、事务失败与配额不足，运行 `pnpm --filter web test mermaid-store` 看到失败。
+- [x] **3. 建库。** 使用原生 IndexedDB，库名 `feynman-mermaid`，版本 1。entries 主键为 [origin, userId, key]，索引为 [origin, userId] 与 lastAccessedAt。meta 保存全库总字节与各分区清理代次。实例绑定创建时取得的代次，读写事务内比对，清理事务提升代次并仅删除对应分区。先检查 signal，取消时中止未完成事务，跨窗口已失效的实例拒绝后续读写。处理 versionchange、blocked 和打开超时，迟到连接主动关闭。
+- [x] **4. 实现容量管理。** 同一读写事务内更新短键元数据与 SVG 字节总量，按主键覆盖扣旧，读取时更新访问时间。超过 256 MiB 从最旧开始清到 80% 以内，单个超过上限不写。配额错误先回收再重试一次，失败降级。小额度测试验证跨分区总量、淘汰顺序、更新大小、删除和中途 abort，无需写满真实磁盘。
+- [x] **5. 验证并提交。** 两条命令均退出 0，脚本断言真实重开、分区隔离与淘汰，Vitest 断言重试次数不超过 1。完成全局检查后执行 `git commit -m "feat(web): 按用户持久化 Mermaid 图表并限制容量"`。
 
 ### Task 3：将持久层清理绑定到明确退出
 

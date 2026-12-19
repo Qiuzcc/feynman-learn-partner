@@ -277,6 +277,9 @@ importers:
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1(@noble/hashes@2.5.0)
+      playwright:
+        specifier: 1.66.0
+        version: 1.66.0
       tailwindcss:
         specifier: 4.3.3
         version: 4.3.3
