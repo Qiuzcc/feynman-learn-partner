@@ -6,6 +6,7 @@ const VALID_SETTINGS_ROUTES = [
   '/settings/models',
   '/settings/web-search',
   '/settings/conversation',
+  '/settings/workflow',
   '/settings/appearance',
 ] as const
 

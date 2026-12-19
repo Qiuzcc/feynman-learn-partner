@@ -124,8 +124,15 @@ export function ModelSettings() {
     return runAction(model.id, version => api.deleteModel(version, model.id))
   }
 
-  const isDefault = (id: string) =>
-    settings?.conversationDefaults.modelEntryId === id
+  function deletionHint(id: string) {
+    if (settings?.conversationDefaults.modelEntryId === id)
+      return '默认模型不可删除，请先在会话配置中更换'
+    const workflow = settings?.workflowModels
+    if (workflow?.mode === 'custom' &&
+        (workflow.outline.modelEntryId === id || workflow.document.modelEntryId === id))
+      return '工作流正在使用此模型，请先在工作流设置中更换'
+    return null
+  }
 
   return (
     <section className="mx-auto max-w-[880px]">
@@ -188,9 +195,9 @@ export function ModelSettings() {
                       ? ` · ${formatContextWindow(model.contextWindow)}`
                       : ''}
                   </p>
-                  {isDefault(model.id) && (
+                  {deletionHint(model.id) && (
                     <p className="text-caption text-muted-foreground">
-                      默认模型不可删除，请先在会话配置中更换
+                      {deletionHint(model.id)}
                     </p>
                   )}
                 </div>
@@ -220,18 +227,14 @@ export function ModelSettings() {
                     <Pencil />
                   </Button>
                   <span
-                    title={
-                      isDefault(model.id)
-                        ? '默认模型不可删除，请先在会话配置中更换'
-                        : '删除'
-                    }
-                    className={isDefault(model.id) ? 'cursor-not-allowed' : ''}
+                    title={deletionHint(model.id) ?? '删除'}
+                    className={deletionHint(model.id) ? 'cursor-not-allowed' : ''}
                   >
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      disabled={busyId !== null || isDefault(model.id)}
+                      disabled={busyId !== null || !!deletionHint(model.id)}
                       aria-label={`删除 ${model.modelId}`}
                       title="删除"
                       onClick={() => {

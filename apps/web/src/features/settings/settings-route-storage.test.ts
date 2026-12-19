@@ -20,6 +20,7 @@ describe('settings route storage', () => {
     '/settings/models',
     '/settings/web-search',
     '/settings/conversation',
+    '/settings/workflow',
     '/settings/appearance',
   ])('returns the valid cached route %s', pathname => {
     window.sessionStorage.setItem(JSON.stringify([location.origin, 'test', 'settings']), pathname)

@@ -46,7 +46,7 @@
 
 **文件与接口**　增加 `apps/web/src/routes/settings/workflow.tsx`、`apps/web/src/features/settings/workflow-settings.tsx`，更新同目录的 api、settings-tabs、settings-route-storage、models/model-settings，接入 `apps/web/src/app/workspace/use-auth-navigation.ts` 和生成的路由树。使用 `saveWorkflowModels(version, input)` 和 useSettingsForm。
 
-- [ ] 新增 `apps/web/src/features/settings/workflow-settings.test.tsx`，验证 `expect(save).toBeDisabled()`、分阶段选择、取消、恢复跟随及模型能力。补充路由及删除保护测试。
-- [ ] 运行 `pnpm --filter web exec vitest run src/features/settings` 确认缺失页面，再实现已确认的原型。
-- [ ] 重跑测试，执行 `pnpm typecheck` 和 `pnpm test` 并核对浏览器布局和交互。
-- [ ] 提交 `feat(web): 增加知识文档工作流模型设置页`。
+- [x] 新增 `apps/web/src/features/settings/workflow-settings.test.tsx`，验证 `expect(save).toBeDisabled()`、分阶段选择、取消、恢复跟随及模型能力。补充路由及删除保护测试。
+- [x] 运行 `pnpm --filter web exec vitest run src/features/settings` 确认缺失页面，再实现已确认的原型。
+- [x] 重跑测试，执行 `pnpm typecheck` 和 `pnpm test` 并核对浏览器布局和交互。
+- [x] 提交 `feat(web): 增加知识文档工作流模型设置页`。

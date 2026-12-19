@@ -7,6 +7,7 @@ import type {
   SaveWebSearchInput,
   SettingsResponse,
   UpdateModelInput,
+  WorkflowModels,
 } from '@feynman-learn-partner/contracts'
 
 export type SettingsView = SettingsResponse & { version: number }
@@ -33,6 +34,8 @@ export function settingsApi(scope: Scope) {
       send(`/models/${encodeURIComponent(id)}`, 'DELETE', version),
     saveWebSearch: (version: number, input: SaveWebSearchInput) =>
       send('/web-search', 'PUT', version, input),
+    saveWorkflowModels: (version: number, input: WorkflowModels) =>
+      send('/workflow-models', 'PUT', version, input),
     saveConversationDefaults: (version: number, input: SaveConversationDefaultsInput) =>
       send('/conversation-defaults', 'PUT', version, input),
   }

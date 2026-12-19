@@ -324,6 +324,19 @@ describe('ModelSettings', () => {
     expect(await screen.findByText('还没有添加模型')).toBeInTheDocument()
   })
 
+  it('protects a model referenced by workflow settings', async () => {
+    apiMocks.getSettings.mockResolvedValue({
+      ...snapshot,
+      workflowModels: {
+        mode: 'custom',
+        outline: { modelEntryId: 'other', reasoningLevel: 'deep' },
+        document: { modelEntryId: 'model-1', reasoningLevel: 'standard' },
+      },
+    })
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
+    expect(await screen.findByRole('button', { name: '删除 gpt-5' })).toBeDisabled()
+  })
+
   it('prevents deleting the default model', async () => {
     apiMocks.getSettings.mockResolvedValue({
       ...snapshot,
