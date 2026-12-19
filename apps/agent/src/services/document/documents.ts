@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, ilike, or } from 'drizzle-orm'
+import { and, desc, eq, ilike, inArray, or } from 'drizzle-orm'
 import type {
+  KnowledgeDocRun,
   ReasoningLevel,
   KnowledgeDocumentDetail,
   KnowledgeDocumentListOptions,
@@ -9,6 +10,7 @@ import type {
 import {
   knowledgeDocuments,
   knowledgeRuns,
+  modelEntries,
   threadExecutions,
 } from '../../db/schema'
 import { firstHeadingTitle } from '../../mastra/workflows/knowledge-doc-transcript'
@@ -101,6 +103,48 @@ export class DocumentStore {
       )
       .limit(1)
     return rows[0] ?? null
+  }
+  async generationModels(run: RunRecord) {
+    const result: NonNullable<KnowledgeDocRun['generationModels']> = {}
+    const ids = [run.modelEntryId, run.documentModelEntryId].filter(
+      id => id !== null,
+    )
+    if (!ids.length) return result
+    const models = await this.db
+      .select({
+        id: modelEntries.id,
+        connectionId: modelEntries.connectionId,
+        displayName: modelEntries.displayName,
+        modelId: modelEntries.modelId,
+      })
+      .from(modelEntries)
+      .where(
+        and(
+          eq(modelEntries.userId, this.owner.userId),
+          inArray(modelEntries.id, ids),
+        ),
+      )
+
+    for (const model of models) {
+      const name = model.displayName?.trim() || model.modelId
+      if (
+        model.id === run.modelEntryId &&
+        model.connectionId === run.connectionId
+      ) {
+        // 旧任务只保存了一组模型引用，两个阶段都没有记录思考强度。
+        if (!run.documentModelEntryId) {
+          return { outline: { name }, document: { name } }
+        }
+        result.outline = { name, reasoningLevel: run.outlineReasoningLevel }
+      }
+      if (
+        model.id === run.documentModelEntryId &&
+        model.connectionId === run.documentConnectionId
+      ) {
+        result.document = { name, reasoningLevel: run.documentReasoningLevel }
+      }
+    }
+    return result
   }
   async listRuns(threadId: string): Promise<RunRecord[]> {
     return this.db
