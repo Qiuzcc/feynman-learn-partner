@@ -69,6 +69,7 @@ const snapshot: SettingsResponse & { version: number } = {
     apiKeyConfigured: false,
     status: 'untested',
   },
+  workflowModels: { mode: 'follow' },
   conversationDefaults: {
     modelEntryId: 'reasoning',
     reasoningLevel: 'standard',

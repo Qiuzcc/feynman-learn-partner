@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, isNull, notInArray } from 'drizzle-orm'
-import type { CreateModelsInput, ModelEntry, ModelTestResult, ReasoningLevel, SaveConversationDefaultsInput, SettingsResponse, SettingsSnapshot, UpdateModelInput } from '@feynman-learn-partner/contracts'
+import type { CreateModelsInput, ModelEntry, ModelTestResult, ReasoningLevel, SaveConversationDefaultsInput, SettingsResponse, SettingsSnapshot, UpdateModelInput, WorkflowModels } from '@feynman-learn-partner/contracts'
 import { modelConnections, modelEntries, knowledgeRuns, userSettings } from '../../db/schema'
 import { PROVIDER_PRESETS } from './provider-presets'
 import { testModelConnections, testWebSearchConnection, type ModelTestInput } from './model-connection-tester'
@@ -32,6 +32,10 @@ function initialDefaults(entry: ModelEntry) {
   }
 }
 
+function supportsLevel(levels: ReasoningLevel[], level?: ReasoningLevel) {
+  return level ? levels.includes(level) : levels.length === 0
+}
+
 function normalizeUrl(url: string) { return new URL(url).href.replace(/\/$/, '') }
 function model(row: typeof modelEntries.$inferSelect): ModelEntry {
   return {
@@ -56,6 +60,7 @@ export class SettingsStore {
     const models = await tx.select().from(modelEntries).where(eq(modelEntries.userId, this.owner.userId)).orderBy(modelEntries.createdAt, modelEntries.id)
     const connections = await tx.select().from(modelConnections).where(eq(modelConnections.userId, this.owner.userId)).orderBy(modelConnections.createdAt, modelConnections.id)
     const snapshot: SettingsSnapshot = {
+      workflowModels: s?.workflowModels ?? { mode: 'follow' },
       models: models.map(row => model(row)),
       connections: connections.map(row => ({ id: row.id, providerId: row.providerId, providerName: row.providerName, baseUrl: row.baseUrl, apiKeyConfigured: true })),
       webSearch: { provider: 'deepseek', apiKeyConfigured: Boolean(s?.webSearchEncryptedApiKey), status: (s?.webSearchStatus ?? 'untested') as SettingsSnapshot['webSearch']['status'], ...(s?.webSearchLastTestedAt && { lastTestedAt: s.webSearchLastTestedAt.toISOString() }), ...(s?.webSearchLastError && { lastError: s.webSearchLastError }) },
@@ -169,6 +174,13 @@ export class SettingsStore {
     if (!target) throw new SettingsError(404, 'Model not found')
     if (target.providerId === 'custom' && input.reasoningLevels?.length)
       throw new SettingsError(400, 'Custom models do not support reasoning levels')
+    const workflow = current.workflowModels
+    const levels = input.reasoningLevels
+    if (levels && workflow.mode === 'custom' && [workflow.outline, workflow.document].some(
+      stage => stage.modelEntryId === id && !supportsLevel(levels, stage.reasoningLevel),
+    )) {
+      throw new SettingsError(400, '请先在工作流设置中调整该模型的思考强度')
+    }
     const { key } = await this.secret(target.connectionId)
     const apiKey = input.apiKey?.trim() ? input.apiKey : key
     await this.test(apiKey, { apiKey, models: current.models.filter(model => model.connectionId === target.connectionId).map(model => ({ modelId: model.modelId, baseUrl: target.baseUrl })) })
@@ -183,6 +195,10 @@ export class SettingsStore {
     const current = await this.getSettings()
     if (!current.models.some(model => model.id === id)) throw new SettingsError(404, 'Model not found')
     if (current.conversationDefaults.modelEntryId === id) throw new SettingsError(409, 'Cannot delete the default model')
+    const workflow = current.workflowModels
+    if (workflow.mode === 'custom' && [workflow.outline, workflow.document].some(stage => stage.modelEntryId === id)) {
+      throw new SettingsError(409, '请先在工作流设置中更换该模型')
+    }
     const connectionId = current.models.find(model => model.id === id)!.connectionId
     return this.transaction(version, async tx => {
       const left = await tx.select({ id: modelEntries.id }).from(modelEntries).where(and(eq(modelEntries.connectionId, connectionId), eq(modelEntries.userId, this.owner.userId)))
@@ -203,6 +219,25 @@ export class SettingsStore {
     const sealed = this.deps.credentials.seal(this.scope(this.owner.userId, 'search'), key)
     return this.transaction(version, async tx => {
       await tx.update(userSettings).set({ webSearchEncryptedApiKey: sealed, webSearchNonce: JSON.parse(sealed).nonce, webSearchStatus: 'connected', webSearchLastTestedAt: new Date(), webSearchLastError: null }).where(eq(userSettings.userId, this.owner.userId))
+    })
+  }
+  async saveWorkflowModels(version: number, input: WorkflowModels): Promise<View> {
+    return this.transaction(version, async tx => {
+      if (input.mode === 'custom') {
+        const { models } = await this.snapshot(tx)
+        for (const stage of [input.outline, input.document]) {
+          const entry = models.find(item => item.id === stage.modelEntryId)
+          if (!entry) throw new SettingsError(404, '模型不存在，请重新选择')
+          if (entry.status !== 'connected') throw new SettingsError(400, '请选择已连接的模型')
+          const levels = entry.providerId === 'custom' ? [] : entry.reasoningLevels
+          if (!supportsLevel(levels, stage.reasoningLevel)) {
+            throw new SettingsError(400, '请检查所选模型支持的思考强度')
+          }
+        }
+      }
+      await tx.update(userSettings)
+        .set({ workflowModels: input.mode === 'custom' ? input : null })
+        .where(eq(userSettings.userId, this.owner.userId))
     })
   }
   async saveConversationDefaults(version: number, input: SaveConversationDefaultsInput): Promise<View> {

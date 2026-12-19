@@ -12,6 +12,7 @@ const snapshot: SettingsView = {
   models: [{ id: 'm', connectionId: 'c', providerId: 'custom', providerName: 'Custom',
     baseUrl: 'https://example.org', modelId: 'first', status: 'connected', reasoningLevels: [] }],
   webSearch: { provider: 'deepseek', apiKeyConfigured: true, status: 'connected' },
+  workflowModels: { mode: 'follow' },
   conversationDefaults: { modelEntryId: null, reasoningLevel: 'standard', contextUsageLimit: null },
 }
 const transport = vi.fn<typeof fetch>()

@@ -24,6 +24,7 @@ const snapshot: SettingsResponse = {
   ],
   connections: [],
   webSearch: { provider: 'deepseek', apiKeyConfigured: false, status: 'untested' },
+  workflowModels: { mode: 'follow' },
   conversationDefaults: { modelEntryId: 'connected', reasoningLevel: 'standard', contextUsageLimit: 200_000 },
   providerPresets: [],
 }

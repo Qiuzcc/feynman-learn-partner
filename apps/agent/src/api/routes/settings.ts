@@ -5,6 +5,16 @@ import type { CreateModelsInput, SaveConversationDefaultsInput, UpdateModelInput
 import { settingsFor, SettingsError, type SettingsDeps } from '../../services/settings/settings'
 
 const optionalText = z.string().trim().min(1).max(256)
+const stageModel = z.strictObject({
+  modelEntryId: z.string().trim().min(1).max(256),
+  reasoningLevel: z.enum(['off', 'standard', 'deep']).optional(),
+}).transform(({ modelEntryId, reasoningLevel }) => ({
+  modelEntryId, ...(reasoningLevel && { reasoningLevel }),
+}))
+const workflowModels = z.discriminatedUnion('mode', [
+  z.strictObject({ mode: z.literal('follow') }),
+  z.strictObject({ mode: z.literal('custom'), outline: stageModel, document: stageModel }),
+])
 const createSchema = z.object({
   providerId: z.string().trim().min(1).max(128), providerName: z.string().trim().min(1).max(128),
   baseUrl: z.url().max(2048), apiKey: z.string().max(4096).optional(),
@@ -53,6 +63,9 @@ export function mountSettings(app: Hono, requireOwner: (headers: Headers) => Pro
   }))
   routes.delete('/models/:id', handler(async (c, store) => c.json(await store.deleteModel(version(c), c.req.param('id')!))))
   routes.put('/web-search', handler(async (c, store) => c.json(await store.saveWebSearch(version(c), parse(z.object({ apiKey: z.string().max(4096) }), await c.req.json()).apiKey))))
+  routes.put('/workflow-models', handler(async (c, store) =>
+    c.json(await store.saveWorkflowModels(version(c), parse(workflowModels, await c.req.json()))),
+  ))
   routes.put('/conversation-defaults', handler(async (c, store) => {
     const body = parse(z.object({ modelEntryId: z.string().min(1), reasoningLevel: z.enum(['off', 'standard', 'deep']).optional(), contextUsageLimit: z.union([z.literal(null), z.literal(200000), z.literal(400000), z.literal(1024000)]).optional() }), await c.req.json())
     const input: SaveConversationDefaultsInput = { modelEntryId: body.modelEntryId, ...(body.reasoningLevel !== undefined && { reasoningLevel: body.reasoningLevel }), ...(body.contextUsageLimit !== undefined && { contextUsageLimit: body.contextUsageLimit }) }

@@ -1,6 +1,7 @@
 import {
-  boolean, bigint, check, foreignKey, index, integer, pgSchema, text, timestamp, unique,
+  boolean, bigint, check, foreignKey, index, integer, jsonb, pgSchema, text, timestamp, unique,
 } from 'drizzle-orm/pg-core'
+import type { WorkflowModels } from '@feynman-learn-partner/contracts'
 import { sql } from 'drizzle-orm'
 
 export const app = pgSchema('app')
@@ -122,6 +123,7 @@ export const modelEntries = app.table('model_entries', {
 
 export const userSettings = app.table('user_settings', {
   userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  workflowModels: jsonb('workflow_models').$type<Extract<WorkflowModels, { mode: 'custom' }>>(),
   defaultModelEntryId: text('default_model_entry_id'),
   defaultReasoningLevel: text('default_reasoning_level').default('standard').notNull(),
   contextUsageLimit: integer('context_usage_limit').default(200000),

@@ -47,7 +47,17 @@ export type ModelConnectionSummary = {
   apiKeyConfigured: boolean
 }
 
+export type WorkflowStageModel = {
+  modelEntryId: string
+  reasoningLevel?: ReasoningLevel
+}
+
+export type WorkflowModels =
+  | { mode: 'follow' }
+  | { mode: 'custom'; outline: WorkflowStageModel; document: WorkflowStageModel }
+
 export type SettingsSnapshot = {
+  workflowModels: WorkflowModels
   models: ModelEntry[]
   connections: ModelConnectionSummary[]
   webSearch: {
