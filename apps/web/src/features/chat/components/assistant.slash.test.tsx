@@ -76,7 +76,7 @@ function makeRun(anchorMessageId: string | null) {
     anchorMessageId,
     hasAnchor: true,
     steps: [],
-    stats: { messageCount: null, sourceCount: 0 },
+    stats: { messageCount: null },
   }
 }
 

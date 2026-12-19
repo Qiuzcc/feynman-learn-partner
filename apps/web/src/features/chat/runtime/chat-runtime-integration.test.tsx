@@ -152,7 +152,7 @@ describe('persistent runtime view integration', () => {
     const user = userEvent.setup()
     const run = {
       runId: 'run', threadId: conversation.id, status: 'running', stage: 'outline',
-      steps: [], stats: { messageCount: 1, sourceCount: 0 },
+      steps: [], stats: { messageCount: 1 },
       anchorMessageId: 'message-a', hasAnchor: true,
     }
     docApi.listKnowledgeDocRuns.mockResolvedValue([run])

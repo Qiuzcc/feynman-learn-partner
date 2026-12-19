@@ -83,8 +83,6 @@ export function KnowledgeDocPanel() {
                 '[&_.milkdown>.ProseMirror]:px-[32px]! [&_.milkdown>.ProseMirror]:py-[16px]!',
                 // 只隐藏块操作按钮，保留 BlockEdit 提供的斜杠菜单。
                 '[&_.milkdown-block-handle]:hidden!',
-                // 光标占位元素可能排在第一段内容之前。
-                '[&_.ProseMirror>:nth-child(1_of_:not(.ProseMirror-widget))]:mt-0!',
               ]
             : 'p-4',
         )}

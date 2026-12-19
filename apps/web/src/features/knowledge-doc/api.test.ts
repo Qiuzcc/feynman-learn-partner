@@ -32,7 +32,7 @@ const run: KnowledgeDocRun = {
   anchorMessageId: 'm1',
   hasAnchor: true,
   steps: [{ id: 'review-outline', status: 'waiting_user' }],
-  stats: { messageCount: 1, sourceCount: 0 },
+  stats: { messageCount: 1 },
 }
 
 function jsonResponse(body: unknown, status = 200): Response {

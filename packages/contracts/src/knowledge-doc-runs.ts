@@ -27,7 +27,7 @@ export type KnowledgeDocRun = {
   // false 表示该 run 早于锚点方案创建（payload 中没有 anchor 字段），对话区不应渲染。
   hasAnchor: boolean
   steps: KnowledgeDocStep[]
-  stats: { messageCount: number | null; sourceCount: number }
+  stats: { messageCount: number | null }
 }
 
 export type KnowledgeDocResumePayload = {

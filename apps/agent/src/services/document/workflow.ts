@@ -72,7 +72,7 @@ function failedView(run: RunRecord): KnowledgeDocRun {
     anchorMessageId: run.anchorMessageId,
     hasAnchor: true,
     steps: [],
-    stats: { messageCount: null, sourceCount: 0 },
+    stats: { messageCount: null },
   }
 }
 
@@ -91,7 +91,7 @@ function runningView(run: RunRecord): KnowledgeDocRun {
     anchorMessageId: run.anchorMessageId,
     hasAnchor: true,
     steps: [],
-    stats: { messageCount: null, sourceCount: 0 },
+    stats: { messageCount: null },
   }
 }
 
@@ -117,7 +117,7 @@ function savedView(run: RunRecord, document: { id: string; title: string }): Kno
       { id: 'review-document', status: 'done' },
       { id: 'save-document', status: 'done' },
     ],
-    stats: { messageCount: null, sourceCount: 0 },
+    stats: { messageCount: null },
   }
 }
 

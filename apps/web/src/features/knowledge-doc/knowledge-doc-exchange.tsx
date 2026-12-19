@@ -39,25 +39,16 @@ export type KnowledgeDocExchangeProps = {
   onRetry: () => Promise<void>
 }
 
-function statsClause(run: KnowledgeDocRun): string {
-  const parts: string[] = []
-  if (run.stats.messageCount !== null) {
-    parts.push(`${run.stats.messageCount} 条消息`)
-  }
-  if (run.stats.sourceCount > 0) {
-    parts.push(`${run.stats.sourceCount} 个引用来源`)
-  }
-  return parts.join('、')
-}
-
 function describeRun(run: KnowledgeDocRun, content: string): string {
   const stepId = currentStepId(run)
   switch (stepId) {
     case 'extract-history':
       return '正在整理本会话的内容…'
     case 'generate-outline': {
-      const clause = statsClause(run)
-      return clause ? `正在基于 ${clause}生成大纲…` : '正在生成大纲…'
+      const { messageCount } = run.stats
+      return messageCount === null
+        ? '正在生成大纲…'
+        : `正在基于 ${messageCount} 条消息生成大纲…`
     }
     case 'review-outline':
       return '大纲已生成，请在右侧面板中查看和编辑大纲。确认后将继续生成正文。'
@@ -177,8 +168,6 @@ export function KnowledgeDocExchange({
           </p>
           <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 text-meta">
             <span>{formatCount(countCharacters(content))} 字</span>
-            <span className="text-border">·</span>
-            <span>{run.stats.sourceCount} 个引用来源</span>
             <span className="text-border">·</span>
             <span>6 / 6 步完成</span>
           </p>
@@ -324,7 +313,7 @@ export function KnowledgeDocExchangeSlot({
   const latestId = knowledgeDoc.run?.runId
 
   return (
-    <div className={cn('px-2 pt-2', messageId === null && 'pb-4')}>
+    <div className={cn('space-y-6 px-2 pt-2', messageId === null && 'pb-4')}>
       {anchored.map(run => {
         const latest = run.runId === latestId
         return (

@@ -62,7 +62,7 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
     anchorMessageId: 'm1',
     hasAnchor: true,
     steps: [],
-    stats: { messageCount: 1, sourceCount: 0 },
+    stats: { messageCount: 1 },
     ...overrides,
   }
 }

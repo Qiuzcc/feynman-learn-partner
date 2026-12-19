@@ -322,7 +322,6 @@ export class KnowledgeDocService {
 
     const threadId = String(state.payload?.threadId ?? '')
     const extracted = reader.getStepOutput<{
-      sources?: unknown[]
       messageCount?: number
     }>('extract-history')
     const singleExtracted = Array.isArray(extracted)
@@ -333,9 +332,6 @@ export class KnowledgeDocService {
         typeof singleExtracted?.messageCount === 'number'
           ? singleExtracted.messageCount
           : null,
-      sourceCount: Array.isArray(singleExtracted?.sources)
-        ? singleExtracted.sources.length
-        : 0,
     }
     const anchorMessageId =
       typeof state.payload?.anchorMessageId === 'string'

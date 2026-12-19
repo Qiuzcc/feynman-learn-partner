@@ -59,11 +59,10 @@ describe('createKnowledgeDocGenerator', () => {
       const { generator, createModel, fetchImpl } = createGenerator()
       const input = {
         transcript: 'test',
-        sources: [],
         runtimeConfig: RUNTIME_CONFIG,
       }
       if (method === 'generateOutline') {
-        await generator.generateOutline({ ...input, threadTitle: 'test' })
+        await generator.generateOutline(input)
       } else {
         await generator.generateDocument({ ...input, outline: 'test' })
       }

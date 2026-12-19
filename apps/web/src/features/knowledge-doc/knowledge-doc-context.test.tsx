@@ -47,7 +47,7 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
       { id: 'review-document', status: 'pending' },
       { id: 'save-document', status: 'pending' },
     ],
-    stats: { messageCount: 1, sourceCount: 0 },
+    stats: { messageCount: 1 },
     ...overrides,
   }
 }
