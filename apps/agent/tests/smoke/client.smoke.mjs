@@ -1,10 +1,29 @@
-import { chromiumExecutable, waitFor, api, identity, login, register, configure, streamText, createMessages, accountTab, signOut } from '../helpers/client-helpers.mjs'
+import {
+  chromiumExecutable,
+  waitFor,
+  api,
+  identity,
+  login,
+  register,
+  configure,
+  streamText,
+  createMessages,
+  accountTab,
+  signOut,
+} from '../helpers/client-helpers.mjs'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { existsSync, realpathSync } from 'node:fs'
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { createServer as createListener } from 'node:net'
 import { createRequire } from 'node:module'
@@ -24,11 +43,18 @@ const desktopRoot = resolve(root, 'apps/desktop')
 const work = await mkdtemp(join(tmpdir(), 'client-smoke-'))
 const profile = join(work, 'userData')
 let bundle
-const runs = resolve(root, '.superpowers/sdd/2026-12-17-phase-7-postgres-cutover/client-smoke')
+const runs = resolve(
+  root,
+  '.superpowers/sdd/2026-12-17-phase-7-postgres-cutover/client-smoke',
+)
 await mkdir(runs, { recursive: true })
 const artifacts = await mkdtemp(join(runs, 'run-'))
 console.log('Client smoke evidence', artifacts)
-const evidence = { startedAt: new Date().toISOString(), versions: {}, scenarios: {} }
+const evidence = {
+  startedAt: new Date().toISOString(),
+  versions: {},
+  scenarios: {},
+}
 const shell = 'app://mastra-shell'
 const databases = []
 const serviceEmail = 'client-' + randomUUID() + '@example.com'
@@ -51,11 +77,19 @@ function log(scenario, result) {
 
 function command(bin, args, options = {}) {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(bin, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], ...options })
+    const child = spawn(bin, args, {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      ...options,
+    })
     children.add(child)
     let output = ''
-    child.stdout.on('data', chunk => { output = (output + chunk).slice(-65536) })
-    child.stderr.on('data', chunk => { output = (output + chunk).slice(-65536) })
+    child.stdout.on('data', chunk => {
+      output = (output + chunk).slice(-65536)
+    })
+    child.stderr.on('data', chunk => {
+      output = (output + chunk).slice(-65536)
+    })
     child.once('error', reject)
     child.once('exit', code => {
       children.delete(child)
@@ -68,20 +102,31 @@ function command(bin, args, options = {}) {
 async function serve(directory, host, port, backend) {
   const server = createServer(async (request, response) => {
     try {
-      const pathname = decodeURIComponent(new URL(request.url, 'http://local').pathname)
+      const pathname = decodeURIComponent(
+        new URL(request.url, 'http://local').pathname,
+      )
       if (pathname === '/favicon.ico') {
         response.writeHead(204)
         response.end()
         return
       }
-      if (backend && /^\/(auth|identity|settings|knowledge-docs|knowledge-workflow|conversations|chat|context|suggestions)(\/|$)/.test(pathname)) {
+      if (
+        backend &&
+        /^\/(auth|identity|settings|knowledge-docs|knowledge-workflow|conversations|chat|context|suggestions)(\/|$)/.test(
+          pathname,
+        )
+      ) {
         const controller = new AbortController()
         request.on('aborted', () => controller.abort())
-        response.on('close', () => { if (!response.writableEnded) controller.abort() })
+        response.on('close', () => {
+          if (!response.writableEnded) controller.abort()
+        })
         const upstream = await fetch(backend + request.url, {
           method: request.method,
           headers: { ...request.headers, host: new URL(backend).host },
-          body: ['GET', 'HEAD'].includes(request.method) ? undefined : Readable.toWeb(request),
+          body: ['GET', 'HEAD'].includes(request.method)
+            ? undefined
+            : Readable.toWeb(request),
           duplex: 'half',
           redirect: 'manual',
           signal: controller.signal,
@@ -90,18 +135,33 @@ async function serve(directory, host, port, backend) {
         delete headers['content-length']
         delete headers['content-encoding']
         delete headers['set-cookie']
-        for (const cookie of upstream.headers.getSetCookie()) response.appendHeader('set-cookie', cookie)
+        for (const cookie of upstream.headers.getSetCookie())
+          response.appendHeader('set-cookie', cookie)
         response.writeHead(upstream.status, headers)
         if (upstream.body) {
           response.flushHeaders()
-          await pipeline(Readable.fromWeb(upstream.body), response, { signal: controller.signal })
+          await pipeline(Readable.fromWeb(upstream.body), response, {
+            signal: controller.signal,
+          })
         } else response.end()
         return
       }
       const relative = pathname.replace(/^\/+/, '') || 'index.html'
       const file = resolve(directory, relative)
-      if (!file.startsWith(resolve(directory) + '/') && file !== resolve(directory, 'index.html')) throw new Error('path')
-      const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' }
+      if (
+        !file.startsWith(resolve(directory) + '/') &&
+        file !== resolve(directory, 'index.html')
+      )
+        throw new Error('path')
+      const types = {
+        '.html': 'text/html',
+        '.js': 'text/javascript',
+        '.css': 'text/css',
+        '.json': 'application/json',
+        '.svg': 'image/svg+xml',
+        '.woff2': 'font/woff2',
+        '.png': 'image/png',
+      }
       let body
       try {
         body = await readFile(file)
@@ -110,12 +170,20 @@ async function serve(directory, host, port, backend) {
         body = await readFile(resolve(directory, 'index.html'))
         response.setHeader('content-type', 'text/html')
       }
-      const payload = file.endsWith('.html') || !extname(file) ? body.toString().replaceAll('./assets/', '/assets/') : body
-      response.writeHead(200, { 'content-type': types[file.slice(file.lastIndexOf('.'))] ?? 'text/html' })
+      const payload =
+        file.endsWith('.html') || !extname(file)
+          ? body.toString().replaceAll('./assets/', '/assets/')
+          : body
+      response.writeHead(200, {
+        'content-type': types[file.slice(file.lastIndexOf('.'))] ?? 'text/html',
+      })
       response.end(payload)
     } catch (error) {
       if (error.name !== 'AbortError') console.error('Proxy', error.name)
-      if (response.headersSent) { response.end(); return }
+      if (response.headersSent) {
+        response.end()
+        return
+      }
       response.writeHead(404)
       response.end('Not found')
     }
@@ -130,38 +198,63 @@ async function freePort() {
   const listener = createListener().listen(0, '127.0.0.1')
   await once(listener, 'listening')
   const port = listener.address().port
-  await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()))
+  await new Promise((resolve, reject) =>
+    listener.close(error => (error ? reject(error) : resolve())),
+  )
   return port
 }
 
 // 只在经 testContainer 核对的 5433 测试实例中创建本次运行独占的数据库。
 async function createService(stage) {
   const name = 'client_' + randomBytes(10).toString('hex')
-  await command('docker', ['exec', container, 'createdb', '-U', 'postgres', '-O', 'feynman_app', name])
+  await command('docker', [
+    'exec',
+    container,
+    'createdb',
+    '-U',
+    'postgres',
+    '-O',
+    'feynman_app',
+    name,
+  ])
   databases.push(name)
   const url = new URL(databaseEnv.DATABASE_URL)
   url.pathname = '/' + name
   const dbEnv = { ...databaseEnv, DATABASE_URL: url.href }
   const pools = createDatabasePools(dbEnv)
   try {
-    await migrate(pools.db, { migrationsFolder: join(root, 'apps/agent/drizzle') })
+    await migrate(pools.db, {
+      migrationsFolder: join(root, 'apps/agent/drizzle'),
+    })
   } finally {
     await pools.close()
   }
-  const base = 'http://127.0.0.1:' + await freePort()
+  const base = 'http://127.0.0.1:' + (await freePort())
   const webHost = stage === 'S1' ? '127.0.0.1' : 'localhost'
   const port = stage === 'S1' ? 3101 : 3102
   const webBase = 'http://' + webHost + ':' + port
-  const env = { ...process.env, ...dbEnv, NODE_ENV: 'test',
-    BACKEND_BASE_URL: base, BACKEND_ORIGINS: [base, webBase, shell].join(','),
-    BACKEND_SECRET: randomBytes(32).toString('hex'), BACKEND_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
-    BACKEND_REGISTRATION_OPEN: 'true', BACKEND_DEEPSEEK_BASE_URL: new URL(providers.url).origin,
+  const env = {
+    ...process.env,
+    ...dbEnv,
+    NODE_ENV: 'test',
+    BACKEND_BASE_URL: base,
+    BACKEND_ORIGINS: [base, webBase, shell].join(','),
+    BACKEND_SECRET: randomBytes(32).toString('hex'),
+    BACKEND_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    BACKEND_REGISTRATION_OPEN: 'true',
+    BACKEND_DEEPSEEK_BASE_URL: new URL(providers.url).origin,
   }
   const requests = []
   async function start() {
-    const child = spawn(process.execPath, ['--import', 'tsx', 'tests/helpers/client-smoke-server.mjs'], {
-      cwd: resolve(root, 'apps/agent'), env, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    })
+    const child = spawn(
+      process.execPath,
+      ['--import', 'tsx', 'tests/helpers/client-smoke-server.mjs'],
+      {
+        cwd: resolve(root, 'apps/agent'),
+        env,
+        stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      },
+    )
     children.add(child)
     child.on('message', event => {
       if (event.blocked) blocked.push('backend')
@@ -169,7 +262,11 @@ async function createService(stage) {
     })
     await waitFor(async () => {
       if (child.exitCode !== null) assert.fail(stage + ' 后端退出')
-      try { return (await fetch(base + '/identity')).status === 401 } catch { return false }
+      try {
+        return (await fetch(base + '/identity')).status === 401
+      } catch {
+        return false
+      }
     }, stage + ' 后端就绪')
     return child
   }
@@ -181,23 +278,52 @@ async function stop(child) {
     const ended = once(child, 'exit')
     child.kill('SIGTERM')
     const timer = setTimeout(() => child.kill('SIGKILL'), 10000)
-    try { await ended } finally { clearTimeout(timer) }
+    try {
+      await ended
+    } finally {
+      clearTimeout(timer)
+    }
   }
   children.delete(child)
 }
 
 async function buildClients(service, stage) {
   const env = { ...process.env, VITE_BACKEND_BASE_URL: service.base }
-  await command(process.execPath, ['apps/desktop/scripts/package-resources.mjs'], { env })
+  await command(
+    process.execPath,
+    ['apps/desktop/scripts/package-resources.mjs'],
+    { env },
+  )
   await command('pnpm', ['--filter', 'desktop', 'build:main'], { env })
   const output = join(work, stage)
-  await command('pnpm', ['--filter', 'desktop', 'exec', 'electron-builder', '--mac', stage === 'S2' ? 'dmg' : 'dir', '--publish', 'never',
-    '--config.electronDist=' + realpathSync(join(desktopRoot, 'node_modules/electron/dist')),
-    '--config.directories.output=' + output], { env })
+  await command(
+    'pnpm',
+    [
+      '--filter',
+      'desktop',
+      'exec',
+      'electron-builder',
+      '--mac',
+      stage === 'S2' ? 'dmg' : 'dir',
+      '--publish',
+      'never',
+      '--config.electronDist=' +
+        realpathSync(join(desktopRoot, 'node_modules/electron/dist')),
+      '--config.directories.output=' + output,
+    ],
+    { env },
+  )
   bundle = join(output, 'mac-arm64/Feynman Learn Partner.app')
   assert.ok(existsSync(join(bundle, 'Contents/Resources/app.asar')))
-  await command('pnpm', ['--filter', 'web', 'build'], { env: { ...process.env, VITE_BACKEND_BASE_URL: service.webBase } })
-  await serve(join(root, 'apps/web/out'), service.webHost, service.port, service.base)
+  await command('pnpm', ['--filter', 'web', 'build'], {
+    env: { ...process.env, VITE_BACKEND_BASE_URL: service.webBase },
+  })
+  await serve(
+    join(root, 'apps/web/out'),
+    service.webHost,
+    service.port,
+    service.base,
+  )
 }
 
 function monitorPage(page, base) {
@@ -209,7 +335,10 @@ function monitorPage(page, base) {
     const url = new URL(request.url())
     if (['data:', 'blob:', 'about:'].includes(url.protocol)) return
     if (url.protocol === 'app:' && url.hostname === 'mastra-shell') return
-    if (url.origin !== base || /^\/(api|knowledge-workflow)(\/|$)/.test(url.pathname)) {
+    if (
+      url.origin !== base ||
+      /^\/(api|knowledge-workflow)(\/|$)/.test(url.pathname)
+    ) {
       blocked.push('browser')
       void page.close().catch(() => {})
     }
@@ -218,7 +347,10 @@ function monitorPage(page, base) {
 }
 
 async function position(page, base, userId) {
-  return page.evaluate(key => localStorage.getItem(key), JSON.stringify([base, userId, 'thread']))
+  return page.evaluate(
+    key => localStorage.getItem(key),
+    JSON.stringify([base, userId, 'thread']),
+  )
 }
 
 async function assertGuest(page, base) {
@@ -226,7 +358,12 @@ async function assertGuest(page, base) {
   await page.waitForLoadState('networkidle')
   assert.equal(await identity(page, base), null)
   assert.equal(await page.getByRole('dialog').count(), 0)
-  assert.equal(await page.evaluate(() => Object.keys(localStorage).some(key => key.endsWith(',"thread"]'))), false)
+  assert.equal(
+    await page.evaluate(() =>
+      Object.keys(localStorage).some(key => key.endsWith(',"thread"]')),
+    ),
+    false,
+  )
 }
 async function visibleMessages(page) {
   return page.locator('[data-slot="aui_thread-content"]').innerText()
@@ -242,10 +379,16 @@ async function desktopLaunch(base) {
     timeout: 30000,
   })
   const page = await desktop.firstWindow({ timeout: 30000 })
-  const versions = await desktop.evaluate(() => ({ electron: process.versions.electron, node: process.versions.node, chrome: process.versions.chrome }))
+  const versions = await desktop.evaluate(() => ({
+    electron: process.versions.electron,
+    node: process.versions.node,
+    chrome: process.versions.chrome,
+  }))
   evidence.versions.electron = versions.electron
   evidence.versions.electronNode = versions.node
-  evidence.versions.macOS = spawnSync('sw_vers', ['-productVersion'], { encoding: 'utf8' }).stdout.trim()
+  evidence.versions.macOS = spawnSync('sw_vers', ['-productVersion'], {
+    encoding: 'utf8',
+  }).stdout.trim()
   evidence.versions.arch = process.arch
   console.log(`ELECTRON ${JSON.stringify({ ...versions, packaged: true })}`)
   assert.equal(await desktop.evaluate(({ app }) => app.isPackaged), true)
@@ -257,13 +400,18 @@ async function desktopLaunch(base) {
 
 async function visual(page, name) {
   await page.screenshot({ path: join(artifacts, `${name}.png`), scale: 'css' })
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth >
+      document.documentElement.clientWidth,
+  )
   assert.equal(overflow, false, `${name} 页面横向溢出`)
 }
 
 async function guest(client, service, stage, registerAccount) {
   const { page, base, kind } = client
-  const traffic = () => service.requests.filter(r => r.desktop === (kind === 'Desktop'))
+  const traffic = () =>
+    service.requests.filter(r => r.desktop === (kind === 'Desktop'))
   await assertGuest(page, base)
   const draft = stage + '-' + kind + '-draft'
   const box = page.getByLabel('消息输入框')
@@ -277,10 +425,20 @@ async function guest(client, service, stage, registerAccount) {
     await page.getByRole('button', { name: '切换到浅色主题' }).click()
     await visual(page, stage + '-guest-light')
     await page.setViewportSize({ width: 960, height: 640 })
-    if (!await page.evaluate(() => document.documentElement.classList.contains('dark'))) {
-      await page.getByTestId('sidebar-bottom').getByRole('button').nth(1).click()
+    if (
+      !(await page.evaluate(() =>
+        document.documentElement.classList.contains('dark'),
+      ))
+    ) {
+      await page
+        .getByTestId('sidebar-bottom')
+        .getByRole('button')
+        .nth(1)
+        .click()
     }
-    await page.waitForFunction(() => document.documentElement.classList.contains('dark'))
+    await page.waitForFunction(() =>
+      document.documentElement.classList.contains('dark'),
+    )
     await visual(page, stage + '-guest-dark-narrow')
     await page.getByRole('button', { name: '收起会话栏' }).click()
     await page.getByRole('button', { name: '展开会话栏' }).waitFor()
@@ -290,10 +448,18 @@ async function guest(client, service, stage, registerAccount) {
   }
   assert.equal(traffic().length, 0, kind + ' 游客不得发起私人请求')
   const before = providers.calls.length
-  const account = await register(page, base, servicePassword, registerAccount ? serviceEmail : undefined)
+  const account = await register(
+    page,
+    base,
+    servicePassword,
+    registerAccount ? serviceEmail : undefined,
+  )
   const user = await identity(page, base)
   assert.ok(user)
-  await waitFor(async () => await box.inputValue() === draft, kind + ' 登录后保留草稿')
+  await waitFor(
+    async () => (await box.inputValue()) === draft,
+    kind + ' 登录后保留草稿',
+  )
   await waitFor(() => traffic().length > 0, kind + ' 首次私人请求')
   const owners = traffic().map(r => r.owner)
   const expected = negativeMode ? 'isolated-negative-owner' : user
@@ -303,10 +469,17 @@ async function guest(client, service, stage, registerAccount) {
   await page.getByRole('button', { name: account.name, exact: true }).waitFor()
   const footer = page.getByTestId('sidebar-bottom')
   for (const name of [account.name, /切换到.*主题/, '设置']) {
-    await footer.getByRole('button', { name, exact: true }).click({ trial: true })
+    await footer
+      .getByRole('button', { name, exact: true })
+      .click({ trial: true })
   }
   await visual(page, stage + '-' + kind + '-long-name')
-  log(stage + '-V1-' + kind, { guestRequests: 0, firstOwnerVerified: true, draftPreserved: true, loginDidNotSend: true })
+  log(stage + '-V1-' + kind, {
+    guestRequests: 0,
+    firstOwnerVerified: true,
+    draftPreserved: true,
+    loginDidNotSend: true,
+  })
   return { ...account, user }
 }
 
@@ -319,8 +492,12 @@ async function changeAccount(client, account, stage) {
   await page.getByRole('button', { name, exact: true }).waitFor()
   await page.getByRole('button', { name: '修改密码' }).click()
   await page.getByLabel('当前密码', { exact: true }).fill(account.password)
-  await page.getByLabel('新密码', { exact: true }).fill(account.password + '-new')
-  await page.getByLabel('确认新密码', { exact: true }).fill(account.password + '-new')
+  await page
+    .getByLabel('新密码', { exact: true })
+    .fill(account.password + '-new')
+  await page
+    .getByLabel('确认新密码', { exact: true })
+    .fill(account.password + '-new')
   await page.getByRole('button', { name: '确认修改' }).click()
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
   account.password += '-new'
@@ -339,7 +516,10 @@ async function verifyRevocation(client, account) {
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await page.getByLabel('邮箱').fill(account.email)
   await page.getByLabel('密码', { exact: true }).fill('wrong-password')
-  await page.getByRole('dialog').getByRole('button', { name: '登录', exact: true }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: '登录', exact: true })
+    .click()
   await page.getByRole('dialog').getByRole('alert').waitFor()
   assert.equal(await identity(page, base), null)
   await page.keyboard.press('Escape')
@@ -351,17 +531,31 @@ async function settingsConflict(winner, stale, name) {
   for (const { page, home } of [winner, stale]) {
     await page.goto(home + '/#/settings/models')
     await page.getByRole('button', { name: '编辑 smoke-model' }).click()
-    assert.equal(await page.getByLabel('API Key', { exact: true }).inputValue(), '')
-    assert.ok(!(await page.locator('body').innerText()).includes('smoke-secret-not-exported'))
+    assert.equal(
+      await page.getByLabel('API Key', { exact: true }).inputValue(),
+      '',
+    )
+    assert.ok(
+      !(await page.locator('body').innerText()).includes(
+        'smoke-secret-not-exported',
+      ),
+    )
   }
   for (const { page } of [winner, stale]) {
-    await page.getByLabel('模型名称').fill(page === winner.page ? name : 'stale')
-    const response = page.waitForResponse(res => res.url().includes('/settings/models/') && res.request().method() === 'PUT')
+    await page
+      .getByLabel('模型名称')
+      .fill(page === winner.page ? name : 'stale')
+    const response = page.waitForResponse(
+      res =>
+        res.url().includes('/settings/models/') &&
+        res.request().method() === 'PUT',
+    )
     await page.getByRole('button', { name: '保存', exact: true }).click()
     const result = await response
     assert.match(result.request().headers()['if-match'], /^"\d+"$/)
     assert.equal(result.status(), page === winner.page ? 200 : 409)
-    if (page === winner.page) await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    if (page === winner.page)
+      await page.getByRole('dialog').waitFor({ state: 'hidden' })
   }
   await stale.page.getByRole('alert').waitFor()
   await stale.page.getByRole('button', { name: '重新加载' }).click()
@@ -377,11 +571,21 @@ async function restart(client) {
 
 async function assertSelected(client, user, id, title) {
   const { page, base } = client
-  await waitFor(async () => await position(page, base, user) === id, '当前主体选中位置')
+  await waitFor(
+    async () => (await position(page, base, user)) === id,
+    '当前主体选中位置',
+  )
   const nav = page.getByRole('navigation', { name: '会话列表' })
   const selected = nav.locator('[aria-current="page"]')
-  await waitFor(async () => await selected.count() === 1 && await selected.innerText() === title, '选中会话标题')
-  await waitFor(async () => (await visibleMessages(page)).includes(title), '选中会话消息归属')
+  await waitFor(
+    async () =>
+      (await selected.count()) === 1 && (await selected.innerText()) === title,
+    '选中会话标题',
+  )
+  await waitFor(
+    async () => (await visibleMessages(page)).includes(title),
+    '选中会话消息归属',
+  )
   assert.equal(new URL(page.url()).hash, '#/chat/' + id)
 }
 
@@ -390,13 +594,24 @@ async function realChat(client, marker) {
   const before = providers.searchCalls
   const box = page.getByLabel('消息输入框')
   await box.fill(marker + '-joint-search')
-  const finished = page.waitForResponse(r => r.url().endsWith('/chat/personalAssistant') && r.request().method() === 'POST')
+  const finished = page.waitForResponse(
+    r =>
+      r.url().endsWith('/chat/personalAssistant') &&
+      r.request().method() === 'POST',
+  )
   await page.getByRole('button', { name: '发送消息' }).click()
   const response = await finished
   assert.equal(response.status(), 200)
   assert.ok(streamText(await response.text()).includes('reply:smoke-model'))
   assert.ok(providers.searchCalls > before, '本轮搜索替身调用')
-  await waitFor(async () => (await visibleMessages(page)).split(marker + '-joint-search').at(1)?.includes('reply:smoke-model'), '本轮搜索回复')
+  await waitFor(
+    async () =>
+      (await visibleMessages(page))
+        .split(marker + '-joint-search')
+        .at(1)
+        ?.includes('reply:smoke-model'),
+    '本轮搜索回复',
+  )
 }
 
 async function interruptStream(client, logout) {
@@ -409,7 +624,11 @@ async function interruptStream(client, logout) {
     await page.getByLabel('消息输入框').fill(marker)
     await page.getByRole('button', { name: '发送消息' }).click()
     await waitFor(() => providers.streamCalls > started, '上游收到本轮请求')
-    await waitFor(async () => (await visibleMessages(page)).split(marker).at(1)?.includes('reply:'), '流结束前看到增量')
+    await waitFor(
+      async () =>
+        (await visibleMessages(page)).split(marker).at(1)?.includes('reply:'),
+      '流结束前看到增量',
+    )
     assert.ok(providers.active > 0)
     if (logout) await signOut(page, base, home)
     else await page.getByRole('button', { name: /停止生成|取消发送/ }).click()
@@ -426,10 +645,23 @@ async function documentFlow(client, user, id) {
   await page.getByRole('option', { name: /^生成知识文档/ }).click()
   const confirm = page.getByRole('button', { name: '确认并继续' })
   await confirm.waitFor({ timeout: 30000 })
-  const runs = async () => (await api(page, base, '/knowledge-docs/runs?threadId=' + id, { expectedUser: user })).body.runs
+  const runs = async () =>
+    (
+      await api(page, base, '/knowledge-docs/runs?threadId=' + id, {
+        expectedUser: user,
+      })
+    ).body.runs
   const [run] = await runs()
-  const history = await api(page, base, '/conversations/' + id + '/messages?limit=50', { expectedUser: user })
-  assert.ok(run.hasAnchor && history.body.messages.some(m => m.id === run.anchorMessageId))
+  const history = await api(
+    page,
+    base,
+    '/conversations/' + id + '/messages?limit=50',
+    { expectedUser: user },
+  )
+  assert.ok(
+    run.hasAnchor &&
+      history.body.messages.some(m => m.id === run.anchorMessageId),
+  )
   const box = page.getByLabel('消息输入框')
   assert.ok(await box.isEditable())
   await box.fill('/')
@@ -441,12 +673,17 @@ async function documentFlow(client, user, id) {
   await box.clear()
   await page.getByRole('button', { name: '打开大纲' }).click()
   await confirm.click({ trial: true })
-  assert.deepEqual((await runs()).map(item => item.runId), [run.runId])
+  assert.deepEqual(
+    (await runs()).map(item => item.runId),
+    [run.runId],
+  )
   await page.reload()
   await confirm.waitFor()
   assert.equal((await runs())[0].runId, run.runId)
   await confirm.click()
-  await page.getByRole('button', { name: '保存到知识库' }).click({ timeout: 30000 })
+  await page
+    .getByRole('button', { name: '保存到知识库' })
+    .click({ timeout: 30000 })
   await page.getByRole('link', { name: '在知识库中打开' }).first().waitFor()
   const saved = await runs()
   assert.equal(saved.length, 1)
@@ -464,17 +701,30 @@ async function cancelDocumentFlow(client, user, id) {
   for (const edited of [false, true]) {
     await box.fill('/')
     await page.getByRole('option', { name: /^生成知识文档/ }).click()
-    await card.getByRole('button', { name: '确认并继续' }).waitFor({ timeout: 30000 })
+    await card
+      .getByRole('button', { name: '确认并继续' })
+      .waitFor({ timeout: 30000 })
     if (edited) {
       const editor = page.locator('aside .ProseMirror[contenteditable="true"]')
       await editor.click()
-      assert.equal(await page.locator('aside').getByRole('button', { name: '放弃生成' }).count(), 0)
+      assert.equal(
+        await page
+          .locator('aside')
+          .getByRole('button', { name: '放弃生成' })
+          .count(),
+        0,
+      )
       await page.keyboard.insertText('补充大纲')
       // 不等自动保存，立即在卡片上放弃也需要确认。
       await discard.click()
       await page.getByRole('button', { name: '继续编辑' }).click()
       await waitFor(async () => {
-        const result = await api(page, base, '/knowledge-docs/runs?threadId=' + id, { expectedUser: user })
+        const result = await api(
+          page,
+          base,
+          '/knowledge-docs/runs?threadId=' + id,
+          { expectedUser: user },
+        )
         return result.body.runs[0].draft?.includes('补充大纲')
       }, '文档编辑已保存')
     }
@@ -484,16 +734,26 @@ async function cancelDocumentFlow(client, user, id) {
     if (edited) {
       await page.getByRole('button', { name: '继续编辑' }).click()
       await discard.click()
-      await page.getByRole('dialog').getByRole('button', { name: '放弃生成' }).click()
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: '放弃生成' })
+        .click()
     }
     await waitFor(() => send.isEnabled(), '放弃后恢复发送')
     assert.equal(await box.inputValue(), '待发送的草稿')
-    const response = page.waitForResponse(r => r.url().endsWith('/chat/personalAssistant') && r.request().method() === 'POST')
+    const response = page.waitForResponse(
+      r =>
+        r.url().endsWith('/chat/personalAssistant') &&
+        r.request().method() === 'POST',
+    )
     await send.click()
     assert.equal((await response).status(), 200)
     await (await response).finished()
     await page.reload()
-    await page.getByText(/知识文档 · 已放弃/).first().waitFor()
+    await page
+      .getByText(/知识文档 · 已放弃/)
+      .first()
+      .waitFor()
   }
 }
 
@@ -505,27 +765,41 @@ async function delayedTab(web, a) {
     window.BroadcastChannel = class extends Native {
       constructor(name) {
         super(name)
-        if (name.startsWith('identity:')) this.addEventListener('message', event => {
-          window.delayed = (window.delayed || 0) + 1
-          event.stopImmediatePropagation()
-        })
+        if (name.startsWith('identity:'))
+          this.addEventListener('message', event => {
+            window.delayed = (window.delayed || 0) + 1
+            event.stopImmediatePropagation()
+          })
       }
     }
-    window.addEventListener('storage', e => { if (e.key?.startsWith('pending-sign-out:')) e.stopImmediatePropagation() }, true)
-    document.addEventListener('visibilitychange', e => e.stopImmediatePropagation(), true)
+    window.addEventListener(
+      'storage',
+      e => {
+        if (e.key?.startsWith('pending-sign-out:')) e.stopImmediatePropagation()
+      },
+      true,
+    )
+    document.addEventListener(
+      'visibilitychange',
+      e => e.stopImmediatePropagation(),
+      true,
+    )
   })
   await tab.goto(web.home + '/#/settings/account')
   await tab.getByLabel('昵称', { exact: true }).fill('stale-write')
   assert.equal(await identity(tab, web.base), a.user)
   return async b => {
     await tab.waitForFunction(() => window.delayed > 0)
-    const snapshot = async () => (await api(web.page, web.base, '/auth/get-session')).body.user
+    const snapshot = async () =>
+      (await api(web.page, web.base, '/auth/get-session')).body.user
     const before = await snapshot()
     assert.equal(before.id, b.user)
     const read = await api(tab, web.base, '/settings', { expectedUser: a.user })
     assert.equal(read.status, 409)
     assert.equal(read.body.error, 'identity_changed')
-    const response = tab.waitForResponse(r => r.url().endsWith('/auth/update-user'))
+    const response = tab.waitForResponse(r =>
+      r.url().endsWith('/auth/update-user'),
+    )
     await tab.getByRole('button', { name: '保存', exact: true }).click()
     const conflict = await response
     assert.equal(conflict.request().headers()['x-expected-user-id'], a.user)
@@ -545,17 +819,32 @@ async function switchUsers(client, a, b, id, title, runId) {
   const release = Promise.withResolvers()
   const done = Promise.withResolvers()
   const pattern = /\/knowledge-docs(?:\?|$)/
-  await page.route(pattern, async route => {
-    const response = await route.fetch()
-    held.resolve(response)
-    await release.promise
-    try { await route.fulfill({ response }) } finally { done.resolve() }
-  }, { times: 1 })
+  await page.route(
+    pattern,
+    async route => {
+      const response = await route.fetch()
+      held.resolve(response)
+      await release.promise
+      try {
+        await route.fulfill({ response })
+      } finally {
+        done.resolve()
+      }
+    },
+    { times: 1 },
+  )
   let cancelled = false
-  const onFailure = request => { if (pattern.test(request.url())) cancelled = true }
+  const onFailure = request => {
+    if (pattern.test(request.url())) cancelled = true
+  }
   page.on('requestfailed', onFailure)
   await page.goto(home + '/#/knowledge')
-  const list = await Promise.race([held.promise, new Promise((_, reject) => setTimeout(() => reject(new Error('等待文档请求超时')), 7000).unref())])
+  const list = await Promise.race([
+    held.promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('等待文档请求超时')), 7000).unref(),
+    ),
+  ])
   assert.equal(list.status(), 200)
   assert.ok((await list.json()).documents.length)
   await signOut(page, base, home)
@@ -592,8 +881,14 @@ async function deletePair(client, user, ids, marker) {
     const title = marker + (i === 0 ? '-甲' : '-乙')
     await assertSelected(client, user, id, title)
     page.once('dialog', dialog => dialog.accept())
-    const deleted = page.waitForResponse(r => r.request().method() === 'DELETE' && r.url().endsWith('/conversations/' + id))
-    await page.getByRole('button', { name: '删除 ' + title, exact: true }).click()
+    const deleted = page.waitForResponse(
+      r =>
+        r.request().method() === 'DELETE' &&
+        r.url().endsWith('/conversations/' + id),
+    )
+    await page
+      .getByRole('button', { name: '删除 ' + title, exact: true })
+      .click()
     assert.equal((await deleted).status(), 204)
     if (i === 0) await assertSelected(client, user, ids[1], marker + '-乙')
   }
@@ -610,7 +905,10 @@ async function verifyOldService(client, a) {
   assert.deepEqual((await read('/settings')).body.models, [])
   assert.deepEqual((await read('/knowledge-docs')).body.documents, [])
   assert.deepEqual((await read('/conversations')).body.conversations, [])
-  assert.equal((await read('/conversations/' + firstService.id + '/messages')).status, 404)
+  assert.equal(
+    (await read('/conversations/' + firstService.id + '/messages')).status,
+    404,
+  )
   await page.goto(home + '/#/chat/' + firstService.id)
   await page.reload()
   await page.waitForURL('**/#/chat/new')
@@ -620,18 +918,27 @@ async function verifyOldService(client, a) {
 
 async function pendingLogout(client, account, b) {
   const { page, base, home, kind } = client
-  const peer = kind === 'Web' ? monitorPage(await browser.newPage(), base) : null
+  const peer =
+    kind === 'Web' ? monitorPage(await browser.newPage(), base) : null
   if (peer) {
     await peer.goto(home + '/')
-    await peer.getByRole('button', { name: account.name, exact: true }).waitFor()
+    await peer
+      .getByRole('button', { name: account.name, exact: true })
+      .waitFor()
   }
   await accountTab(page, base, home)
   await page.context().setOffline(true)
   await page.getByRole('button', { name: '退出登录' }).click()
   const locked = async p => {
     await p.getByRole('button', { name: '重试退出' }).waitFor()
-    assert.equal(await p.getByRole('button', { name: account.name, exact: true }).count(), 0)
-    assert.equal(await p.getByRole('navigation', { name: '会话列表' }).count(), 0)
+    assert.equal(
+      await p.getByRole('button', { name: account.name, exact: true }).count(),
+      0,
+    )
+    assert.equal(
+      await p.getByRole('navigation', { name: '会话列表' }).count(),
+      0,
+    )
   }
   await locked(page)
   if (peer) await locked(peer)
@@ -640,70 +947,161 @@ async function pendingLogout(client, account, b) {
   else await restart(client)
   await locked(client.page)
   if (peer) {
-    const replacement = await api(peer, base, '/auth/sign-in/email', { method: 'POST', body: { email: b.email, password: b.password } })
+    const replacement = await api(peer, base, '/auth/sign-in/email', {
+      method: 'POST',
+      body: { email: b.email, password: b.password },
+    })
     assert.equal(replacement.status, 200)
     assert.equal(await identity(peer, base), b.user)
   }
-  const posted = !peer && client.page.waitForResponse(r => r.url().endsWith('/auth/sign-out') && r.request().method() === 'POST')
+  const posted =
+    !peer &&
+    client.page.waitForResponse(
+      r =>
+        r.url().endsWith('/auth/sign-out') && r.request().method() === 'POST',
+    )
   await client.page.getByRole('button', { name: '重试退出' }).click()
   if (posted) assert.ok((await posted).ok())
   if (peer) {
-    await client.page.getByRole('button', { name: b.name, exact: true }).waitFor()
+    await client.page
+      .getByRole('button', { name: b.name, exact: true })
+      .waitFor()
     assert.equal(await identity(client.page, base), b.user)
     await peer.close()
     await signOut(client.page, base, home)
   }
   await client.page.getByRole('button', { name: '登录', exact: true }).waitFor()
-  await waitFor(async () => await identity(client.page, base) === null, '退出重试后服务端会话失效')
-  await client.page.getByRole('status').filter({ hasText: '正在退出' }).waitFor({ state: 'hidden' })
+  await waitFor(
+    async () => (await identity(client.page, base)) === null,
+    '退出重试后服务端会话失效',
+  )
+  await client.page
+    .getByRole('status')
+    .filter({ hasText: '正在退出' })
+    .waitFor({ state: 'hidden' })
   await login(client.page, base, account.email, account.password)
 }
 
 async function inspectDesktopProcesses(base) {
   const pid = desktop.process().pid
-  const result = spawnSync('ps', ['-Ao', 'pid=,ppid=,comm='], { encoding: 'utf8' })
+  const result = spawnSync('ps', ['-Ao', 'pid=,ppid=,comm='], {
+    encoding: 'utf8',
+  })
   assert.equal(result.status, 0)
   const rows = result.stdout.split('\n').flatMap(line => {
     const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)
-    return match ? [{ pid: Number(match[1]), parent: Number(match[2]), executable: match[3] }] : []
+    return match
+      ? [
+          {
+            pid: Number(match[1]),
+            parent: Number(match[2]),
+            executable: match[3],
+          },
+        ]
+      : []
   })
   assert.ok(rows.some(row => row.pid === pid))
   const tree = new Set([pid])
-  for (const parent of tree) for (const row of rows) if (row.parent === parent) tree.add(row.pid)
+  for (const parent of tree)
+    for (const row of rows) if (row.parent === parent) tree.add(row.pid)
   assert.ok(tree.size > 1, '未捕获 Electron 子进程')
   const descendants = rows.filter(row => row.pid !== pid && tree.has(row.pid))
-  assert.equal(descendants.filter(row => /(^|\/)(node|agent|mastra)(\s|$)/i.test(row.executable)).length, 0)
-  const ports = spawnSync('lsof', ['-nP', '-a', '-p', [...tree].join(','), '-iTCP', '-sTCP:LISTEN', '-Fpn'], { encoding: 'utf8' })
+  assert.equal(
+    descendants.filter(row =>
+      /(^|\/)(node|agent|mastra)(\s|$)/i.test(row.executable),
+    ).length,
+    0,
+  )
+  const ports = spawnSync(
+    'lsof',
+    ['-nP', '-a', '-p', [...tree].join(','), '-iTCP', '-sTCP:LISTEN', '-Fpn'],
+    { encoding: 'utf8' },
+  )
   assert.ok(ports.status === 0 || (ports.status === 1 && !ports.stderr))
   const records = ports.stdout.trim().split('\n').filter(Boolean)
   const listeners = records.filter(value => value.startsWith('n'))
-  assert.ok(records.filter(value => value.startsWith('p')).every(value => value === 'p' + pid))
-  assert.ok(listeners.length <= 2 && listeners.every(line => /^n127\.0\.0\.1:\d+$/.test(line) && !line.endsWith(':' + new URL(base).port)))
-  return { descendants: descendants.length, agentChildren: 0, mainLoopbackListeners: listeners.length }
+  assert.ok(
+    records
+      .filter(value => value.startsWith('p'))
+      .every(value => value === 'p' + pid),
+  )
+  assert.ok(
+    listeners.length <= 2 &&
+      listeners.every(
+        line =>
+          /^n127\.0\.0\.1:\d+$/.test(line) &&
+          !line.endsWith(':' + new URL(base).port),
+      ),
+  )
+  return {
+    descendants: descendants.length,
+    agentChildren: 0,
+    mainLoopbackListeners: listeners.length,
+  }
 }
 
 async function verifyPackage() {
   const resources = 'Contents/Resources/'
-  const builder = createRequire(realpathSync(join(desktopRoot, 'node_modules/electron-builder/package.json')))
-  const asar = createRequire(builder.resolve('app-builder-lib'))('@electron/asar')
-  const images = (await readdir(join(work, 'S2'))).filter(name => name.endsWith('.dmg'))
+  const builder = createRequire(
+    realpathSync(
+      join(desktopRoot, 'node_modules/electron-builder/package.json'),
+    ),
+  )
+  const asar = createRequire(builder.resolve('app-builder-lib'))(
+    '@electron/asar',
+  )
+  const images = (await readdir(join(work, 'S2'))).filter(name =>
+    name.endsWith('.dmg'),
+  )
   assert.equal(images.length, 1)
   const dmg = join(work, 'S2', images[0])
   const volume = join(work, 'volume')
-  await command('hdiutil', ['attach', '-nobrowse', '-readonly', '-mountpoint', volume, dmg])
+  await command('hdiutil', [
+    'attach',
+    '-nobrowse',
+    '-readonly',
+    '-mountpoint',
+    volume,
+    dmg,
+  ])
   const installed = join(volume, 'Feynman Learn Partner.app')
   try {
-    const digest = async path => createHash('sha256').update(await readFile(path)).digest('hex')
-    const webFiles = await readdir(join(bundle, resources, 'web'), { recursive: true, withFileTypes: true })
-    const files = ['Contents/MacOS/Feynman Learn Partner', resources + 'app.asar', ...webFiles.filter(f => f.isFile()).map(f => join(f.parentPath, f.name).slice(bundle.length + 1))]
+    const digest = async path =>
+      createHash('sha256')
+        .update(await readFile(path))
+        .digest('hex')
+    const webFiles = await readdir(join(bundle, resources, 'web'), {
+      recursive: true,
+      withFileTypes: true,
+    })
+    const files = [
+      'Contents/MacOS/Feynman Learn Partner',
+      resources + 'app.asar',
+      ...webFiles
+        .filter(f => f.isFile())
+        .map(f => join(f.parentPath, f.name).slice(bundle.length + 1)),
+    ]
     assert.ok(files.includes(resources + 'web/index.html'))
-    for (const file of files) assert.equal(await digest(join(installed, file)), await digest(join(bundle, file)))
+    for (const file of files)
+      assert.equal(
+        await digest(join(installed, file)),
+        await digest(join(bundle, file)),
+      )
     const entries = asar.listPackage(join(installed, resources, 'app.asar'))
     assert.ok(entries.includes('/dist/main.cjs'))
     assert.ok(entries.every(e => /^\/(dist(\/|$)|package\.json$)/.test(e)))
     const extras = await readdir(join(installed, resources))
-    assert.ok(!extras.some(file => /agent|mastra|postgres|libsql|\.db$|node_modules/i.test(file)))
-    log('V6-package', { dmgHash: await digest(dmg), compared: files.length, archiveEntries: entries.length, agentBundled: false })
+    assert.ok(
+      !extras.some(file =>
+        /agent|mastra|postgres|libsql|\.db$|node_modules/i.test(file),
+      ),
+    )
+    log('V6-package', {
+      dmgHash: await digest(dmg),
+      compared: files.length,
+      archiveEntries: entries.length,
+      agentBundled: false,
+    })
   } finally {
     await command('hdiutil', ['detach', volume])
   }
@@ -736,13 +1134,27 @@ async function runStage(stage) {
   await buildClients(service, stage)
   const backend = await service.start()
   if (!browser) {
-    browser = await chromium.launchPersistentContext(join(work, 'webProfile'), { headless: false, executablePath: await chromiumExecutable(), viewport: { width: 1200, height: 800 } })
+    browser = await chromium.launchPersistentContext(join(work, 'webProfile'), {
+      headless: false,
+      executablePath: await chromiumExecutable(),
+      viewport: { width: 1200, height: 800 },
+    })
     evidence.versions.chromium = browser.browser()?.version()
   }
-  const web = { kind: 'Web', home: webBase, base: webBase, page: monitorPage(await browser.newPage(), webBase) }
+  const web = {
+    kind: 'Web',
+    home: webBase,
+    base: webBase,
+    page: monitorPage(await browser.newPage(), webBase),
+  }
   await web.page.goto(webBase)
   const a = await guest(web, service, stage, true)
-  const desk = { kind: 'Desktop', home: shell, base, page: await desktopLaunch(base) }
+  const desk = {
+    kind: 'Desktop',
+    home: shell,
+    base,
+    page: await desktopLaunch(base),
+  }
   const b = await guest(desk, service, stage, false)
   assert.notEqual(a.user, b.user)
   await signOut(desk.page, base, shell)
@@ -751,20 +1163,27 @@ async function runStage(stage) {
   await verifyRevocation(desk, a)
   await changeAccount(desk, a, stage)
   await verifyRevocation(web, a)
-  log(stage + '-V2', { bothClients: true, wrongPasswordRejected: true, revokeOther: true })
-  if (stage === 'S2') for (const client of [web, desk]) await verifyOldService(client, a)
+  log(stage + '-V2', {
+    bothClients: true,
+    wrongPasswordRejected: true,
+    revokeOther: true,
+  })
+  if (stage === 'S2')
+    for (const client of [web, desk]) await verifyOldService(client, a)
   await configure(web.page, webBase, a.user, providers.url)
   await settingsConflict(web, desk, stage + '-web-model')
   await settingsConflict(desk, web, stage + '-desktop-model')
 
-  log(stage + '-settings', { conflictReload: ['Web','Desktop'] })
+  log(stage + '-settings', { conflictReload: ['Web', 'Desktop'] })
   for (const client of [web, desk]) {
     const { home, kind } = client
     const marker = stage + '-' + kind
     const ids = await createMessages(client.page, client.base, a.user, marker)
     await client.page.goto(home + '/')
     await client.page.reload()
-    const options = client.page.getByRole('navigation', { name: '会话列表' }).getByRole('button', { name: /^打开 / })
+    const options = client.page
+      .getByRole('navigation', { name: '会话列表' })
+      .getByRole('button', { name: /^打开 / })
     await options.nth(1).waitFor()
     const title = marker + '-甲'
     assert.equal(await options.nth(1).innerText(), title, '必须选择非首项')
@@ -783,13 +1202,19 @@ async function runStage(stage) {
     await client.page.goBack()
     await assertSelected(client, a.user, ids[0], title)
     console.log(marker, 'V4 refresh, root, back OK')
-    await client.page.getByRole('button', { name: '打开 ' + marker + '-乙', exact: true }).click()
+    await client.page
+      .getByRole('button', { name: '打开 ' + marker + '-乙', exact: true })
+      .click()
     await assertSelected(client, a.user, ids[1], marker + '-乙')
     await realChat(client, marker)
     await realChat(client, marker + '-repeat')
     await interruptStream(client, false)
     const runId = await documentFlow(client, a.user, ids[1])
-    log(marker + '-V5', { incrementalStop: true, search: true, restoredAndSaved: true })
+    log(marker + '-V5', {
+      incrementalStop: true,
+      search: true,
+      restoredAndSaved: true,
+    })
     await client.page.goto(home + '/#/chat/' + ids[0])
     await client.page.reload()
     await assertSelected(client, a.user, ids[0], title)
@@ -799,7 +1224,16 @@ async function runStage(stage) {
     await interruptStream(client, true)
     await login(client.page, client.base, a.email, a.password)
     await deletePair(client, a.user, ids, marker)
-    log(marker + '-V3-V4', { selectedNonFirst: true, restored: ['refresh','root','back','ABA'], restarted: kind === 'Desktop', staleTab: kind === 'Web', lateRequestCancelled: true, streamExit: true, deleteFallback: true, emptyDraft: true })
+    log(marker + '-V3-V4', {
+      selectedNonFirst: true,
+      restored: ['refresh', 'root', 'back', 'ABA'],
+      restarted: kind === 'Desktop',
+      staleTab: kind === 'Web',
+      lateRequestCancelled: true,
+      streamExit: true,
+      deleteFallback: true,
+      emptyDraft: true,
+    })
   }
 
   if (stage === 'S1') {
@@ -813,17 +1247,43 @@ async function runStage(stage) {
   } else {
     const old = createDatabasePools(firstService.dbEnv)
     try {
-      const retained = await old.appPool.query('SELECT id FROM mastra.mastra_threads WHERE id = $1', [firstService.id])
+      const retained = await old.appPool.query(
+        'SELECT id FROM mastra.mastra_threads WHERE id = $1',
+        [firstService.id],
+      )
       assert.equal(retained.rowCount, 1)
-    } finally { await old.close() }
-    log('S2-isolation', { sameEmail: true, distinctUsers: true, retainedS1: true, oldDeepLinkRejected: true })
+    } finally {
+      await old.close()
+    }
+    log('S2-isolation', {
+      sameEmail: true,
+      distinctUsers: true,
+      retainedS1: true,
+      oldDeepLinkRejected: true,
+    })
     for (const client of [web, desk]) {
       await pendingLogout(client, a, b)
-      log('S2-lock-' + client.kind, { lockedAcrossReopen: true, retry: client.kind === 'Web' ? 'preserved-other-user' : 'signed-out-original-user' })
+      log('S2-lock-' + client.kind, {
+        lockedAcrossReopen: true,
+        retry:
+          client.kind === 'Web'
+            ? 'preserved-other-user'
+            : 'signed-out-original-user',
+      })
     }
     await verifyDelivery(desk, service, backend, a)
   }
-  log(stage + '-network', { web: webBase, desktop: shell, backend: base, provider: providers.url, streams: providers.streamCalls, aborted: providers.abortedStreams, searches: providers.searchCalls, blocked: blocked.length, unexpected: providers.fallbackCalls })
+  log(stage + '-network', {
+    web: webBase,
+    desktop: shell,
+    backend: base,
+    provider: providers.url,
+    streams: providers.streamCalls,
+    aborted: providers.abortedStreams,
+    searches: providers.searchCalls,
+    blocked: blocked.length,
+    unexpected: providers.fallbackCalls,
+  })
 
   await desktop?.close()
   desktop = undefined
@@ -841,16 +1301,32 @@ try {
   assert.match(databaseEnv.DATABASE_URL, /127\.0\.0\.1:5433\/feynman_app$/)
   providers = await startProviders()
   evidence.versions.node = process.version
-  for (const stage of ['S1','S2']) await runStage(stage)
+  for (const stage of ['S1', 'S2']) await runStage(stage)
   evidence.completedAt = new Date().toISOString()
   evidence.status = 'passed'
   console.log('V1–V6 passed (loopback only)')
 } catch (error) {
-  const frame = error.stack?.split('\n').filter(line => line.includes('client.smoke.mjs:')).map(line => line.split('client.smoke.mjs:')[1])
+  const frame = error.stack
+    ?.split('\n')
+    .filter(line => line.includes('client.smoke.mjs:'))
+    .map(line => line.split('client.smoke.mjs:')[1])
   evidence.error = { name: error.name, frame }
-  console.error('FAIL', error.name, frame, error instanceof assert.AssertionError && !error.generatedMessage ? error.message.split('\n')[0] : '')
+  console.error(
+    'FAIL',
+    error.name,
+    frame,
+    error instanceof assert.AssertionError && !error.generatedMessage
+      ? error.message.split('\n')[0]
+      : '',
+  )
   for (const [index, page] of [...pages].entries()) {
-    if (!page.isClosed()) await page.screenshot({ path: join(artifacts, 'failure-' + index + '.png'), timeout: 3000 }).catch(() => {})
+    if (!page.isClosed())
+      await page
+        .screenshot({
+          path: join(artifacts, 'failure-' + index + '.png'),
+          timeout: 3000,
+        })
+        .catch(() => {})
   }
   process.exitCode = 1
 } finally {
@@ -859,7 +1335,11 @@ try {
   for (const child of children) await stop(child)
   for (const server of servers) server.close()
   await providers?.close()
-  for (const db of databases) await command('docker', ['exec', container, 'dropdb', '-U', 'postgres', db])
+  for (const db of databases)
+    await command('docker', ['exec', container, 'dropdb', '-U', 'postgres', db])
   await rm(work, { recursive: true, force: true })
-  await writeFile(join(artifacts, negativeMode ? 'negative-result.json' : 'result.json'), JSON.stringify(evidence, null, 2))
+  await writeFile(
+    join(artifacts, negativeMode ? 'negative-result.json' : 'result.json'),
+    JSON.stringify(evidence, null, 2),
+  )
 }

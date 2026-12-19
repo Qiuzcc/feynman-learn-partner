@@ -2,10 +2,18 @@ import { withWorkspaceScope } from '@/test/workspace-scope'
 import { act, render, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DocumentPage } from '../knowledge-base/document-page'
-import { KnowledgeDocProvider, useKnowledgeDocContext } from './knowledge-doc-context'
+import {
+  KnowledgeDocProvider,
+  useKnowledgeDocContext,
+} from './knowledge-doc-context'
 
 let controller: AbortController
-let scope: { origin: string; userId: string; epoch: number; signal: AbortSignal }
+let scope: {
+  origin: string
+  userId: string
+  epoch: number
+  signal: AbortSignal
+}
 const navigate = vi.fn()
 const visibleDocuments: unknown[] = []
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
@@ -19,7 +27,12 @@ vi.mock('../knowledge-base/document-editor', () => ({
 beforeEach(() => {
   vi.useFakeTimers()
   controller = new AbortController()
-  scope = { origin: location.origin, userId: 'A', epoch: 1, signal: controller.signal }
+  scope = {
+    origin: location.origin,
+    userId: 'A',
+    epoch: 1,
+    signal: controller.signal,
+  }
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -30,12 +43,18 @@ const run = { runId: 'r', threadId: 't', stage: 'outline', status: 'running' }
 function mount(onOpenPanel = vi.fn()) {
   return renderHook(useKnowledgeDocContext, {
     wrapper: ({ children }) => (
-      <TestWorkspace><KnowledgeDocProvider threadId="t" onOpenPanel={onOpenPanel}>{children}</KnowledgeDocProvider></TestWorkspace>
+      <TestWorkspace>
+        <KnowledgeDocProvider threadId="t" onOpenPanel={onOpenPanel}>
+          {children}
+        </KnowledgeDocProvider>
+      </TestWorkspace>
     ),
   })
 }
 async function advance(ms = 0) {
-  await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
 }
 
 it('recovers by reading existing runs, stops polling on exit and never recreates a deleted run', async () => {
@@ -64,17 +83,29 @@ it('recovers by reading existing runs, stops polling on exit and never recreates
   await advance()
   expect(restored.result.current.runs).toEqual([])
   expect(createRun).not.toHaveBeenCalled()
-  expect(transport.mock.calls[0][0]).toBe(`${location.origin}/knowledge-docs/runs?threadId=t`)
-  expect(new Headers(transport.mock.calls[0][1].headers).get('X-Expected-User-Id')).toBe('A')
+  expect(transport.mock.calls[0][0]).toBe(
+    `${location.origin}/knowledge-docs/runs?threadId=t`,
+  )
+  expect(
+    new Headers(transport.mock.calls[0][1].headers).get('X-Expected-User-Id'),
+  ).toBe('A')
 })
 
 it('ignores a late empty refresh after exit instead of starting or opening a run', async () => {
   const open = vi.fn()
   const createRun = vi.fn()
   let finish!: (response: Response) => void
-  const pending = new Promise<Response>(resolve => { finish = resolve })
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ runs: [run] }))
-    .mockReturnValueOnce(pending).mockImplementation(createRun))
+  const pending = new Promise<Response>(resolve => {
+    finish = resolve
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ runs: [run] }))
+      .mockReturnValueOnce(pending)
+      .mockImplementation(createRun),
+  )
   const { result } = mount(open)
   await advance()
   await act(async () => {
@@ -104,16 +135,30 @@ it('does not flush a pending draft after workspace exit', async () => {
 
 it('replaces an inaccessible deep link without revealing the previously visited document', async () => {
   const documentA = { id: 'a', content: 'private' }
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ document: documentA }))
-    .mockResolvedValueOnce(new Response(null, { status: 404 })))
-  const page = <DocumentPage documentId="a" sidebarCollapsed onToggleSidebar={vi.fn()} />
-  const view = render(page, {wrapper: TestWorkspace})
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ document: documentA }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 })),
+  )
+  const page = (
+    <DocumentPage documentId="a" sidebarCollapsed onToggleSidebar={vi.fn()} />
+  )
+  const view = render(page, { wrapper: TestWorkspace })
   await advance()
   expect(visibleDocuments).toContainEqual(documentA)
   visibleDocuments.length = 0
   controller.abort()
-  scope = { ...scope, userId: 'B', epoch: 2, signal: new AbortController().signal }
-  view.rerender(<DocumentPage documentId="a" sidebarCollapsed onToggleSidebar={vi.fn()} />)
+  scope = {
+    ...scope,
+    userId: 'B',
+    epoch: 2,
+    signal: new AbortController().signal,
+  }
+  view.rerender(
+    <DocumentPage documentId="a" sidebarCollapsed onToggleSidebar={vi.fn()} />,
+  )
   await advance()
   expect(visibleDocuments).not.toContainEqual(documentA)
   expect(navigate).toHaveBeenCalledWith({ to: '/knowledge', replace: true })

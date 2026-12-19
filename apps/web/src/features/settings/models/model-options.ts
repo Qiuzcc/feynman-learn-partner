@@ -1,4 +1,8 @@
-import { CONTEXT_LIMIT_TIERS, type ModelEntry, type ReasoningLevel } from '@feynman-learn-partner/contracts'
+import {
+  CONTEXT_LIMIT_TIERS,
+  type ModelEntry,
+  type ReasoningLevel,
+} from '@feynman-learn-partner/contracts'
 
 export const reasoningLabels: Record<ReasoningLevel, string> = {
   none: '关闭',
@@ -27,9 +31,12 @@ export function supportsReasoning(model: ModelEntry): boolean {
   return model.providerId !== 'custom' && model.reasoningLevels.length > 0
 }
 
-export function defaultReasoningLevel(model: ModelEntry): ReasoningLevel | undefined {
+export function defaultReasoningLevel(
+  model: ModelEntry,
+): ReasoningLevel | undefined {
   if (!supportsReasoning(model)) return undefined
-  return model.defaultReasoningLevel && model.reasoningLevels.includes(model.defaultReasoningLevel)
+  return model.defaultReasoningLevel &&
+    model.reasoningLevels.includes(model.defaultReasoningLevel)
     ? model.defaultReasoningLevel
     : model.reasoningLevels[0]
 }
@@ -41,15 +48,21 @@ export function defaultContextLimit(model: ModelEntry): number | null {
 
 export function normalizeModelConfig(
   model: ModelEntry,
-  config: { reasoningLevel: ReasoningLevel | null; contextUsageLimit: number | null },
+  config: {
+    reasoningLevel: ReasoningLevel | null
+    contextUsageLimit: number | null
+  },
 ): { reasoningLevel: ReasoningLevel | null; contextUsageLimit: number | null } {
   const reasoningLevel =
-    supportsReasoning(model) && config.reasoningLevel && model.reasoningLevels.includes(config.reasoningLevel)
+    supportsReasoning(model) &&
+    config.reasoningLevel &&
+    model.reasoningLevels.includes(config.reasoningLevel)
       ? config.reasoningLevel
       : (defaultReasoningLevel(model) ?? null)
   const limits = getAvailableContextLimits(model.contextWindow ?? null)
   const contextUsageLimit =
-    config.contextUsageLimit !== null && limits.includes(config.contextUsageLimit)
+    config.contextUsageLimit !== null &&
+    limits.includes(config.contextUsageLimit)
       ? config.contextUsageLimit
       : defaultContextLimit(model)
   return { reasoningLevel, contextUsageLimit }

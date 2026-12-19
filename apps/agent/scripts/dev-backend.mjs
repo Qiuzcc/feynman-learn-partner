@@ -30,13 +30,9 @@ process.once('SIGINT', stop)
 try {
   do {
     restarting = false
-    child = spawn(
-      process.execPath,
-      ['--import', 'tsx', 'src/main.ts'],
-      {
-        stdio: 'inherit',
-      },
-    )
+    child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
+      stdio: 'inherit',
+    })
     const [code] = await once(child, 'exit')
     clearTimeout(timer)
     if (!stopping && !restarting) process.exitCode = code ?? 1

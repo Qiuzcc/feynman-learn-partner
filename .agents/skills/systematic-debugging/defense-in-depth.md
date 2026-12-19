@@ -21,49 +21,52 @@
 ## 四个层级
 
 ### 第 1 层：入口点验证
+
 **目的：** 在 API 边界拒绝明显无效的输入
 
 ```typescript
 function createProject(name: string, workingDirectory: string) {
   if (!workingDirectory || workingDirectory.trim() === '') {
-    throw new Error('workingDirectory cannot be empty');
+    throw new Error('workingDirectory cannot be empty')
   }
   if (!existsSync(workingDirectory)) {
-    throw new Error(`workingDirectory does not exist: ${workingDirectory}`);
+    throw new Error(`workingDirectory does not exist: ${workingDirectory}`)
   }
   if (!statSync(workingDirectory).isDirectory()) {
-    throw new Error(`workingDirectory is not a directory: ${workingDirectory}`);
+    throw new Error(`workingDirectory is not a directory: ${workingDirectory}`)
   }
   // ... 继续执行
 }
 ```
 
 ### 第 2 层：业务逻辑验证
+
 **目的：** 确保数据对当前操作有意义
 
 ```typescript
 function initializeWorkspace(projectDir: string, sessionId: string) {
   if (!projectDir) {
-    throw new Error('projectDir required for workspace initialization');
+    throw new Error('projectDir required for workspace initialization')
   }
   // ... 继续执行
 }
 ```
 
 ### 第 3 层：环境防护
+
 **目的：** 防止在特定上下文中执行危险操作
 
 ```typescript
 async function gitInit(directory: string) {
   // 在测试中，拒绝在临时目录之外执行 git init
   if (process.env.NODE_ENV === 'test') {
-    const normalized = normalize(resolve(directory));
-    const tmpDir = normalize(resolve(tmpdir()));
+    const normalized = normalize(resolve(directory))
+    const tmpDir = normalize(resolve(tmpdir()))
 
     if (!normalized.startsWith(tmpDir)) {
       throw new Error(
-        `Refusing git init outside temp dir during tests: ${directory}`
-      );
+        `Refusing git init outside temp dir during tests: ${directory}`,
+      )
     }
   }
   // ... 继续执行
@@ -71,16 +74,17 @@ async function gitInit(directory: string) {
 ```
 
 ### 第 4 层：调试 instrumentation
+
 **目的：** 捕获用于取证分析的上下文
 
 ```typescript
 async function gitInit(directory: string) {
-  const stack = new Error().stack;
+  const stack = new Error().stack
   logger.debug('About to git init', {
     directory,
     cwd: process.cwd(),
     stack,
-  });
+  })
   // ... 继续执行
 }
 ```

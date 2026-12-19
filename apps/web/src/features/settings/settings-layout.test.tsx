@@ -49,7 +49,10 @@ describe('settings routes and layout', () => {
   })
 
   it('falls back to models for an invalid cached route', async () => {
-    window.sessionStorage.setItem(JSON.stringify([location.origin, 'test', 'settings']), '/settings')
+    window.sessionStorage.setItem(
+      JSON.stringify([location.origin, 'test', 'settings']),
+      '/settings',
+    )
     const view = await renderWithRouter({ initialEntries: ['/settings'] })
 
     await waitFor(() =>
@@ -65,9 +68,11 @@ describe('settings routes and layout', () => {
     await waitFor(() =>
       expect(view.router.state.location.pathname).toBe('/settings/web-search'),
     )
-    expect(window.sessionStorage.getItem(JSON.stringify([location.origin, 'test', 'settings']))).toBe(
-      '/settings/web-search',
-    )
+    expect(
+      window.sessionStorage.getItem(
+        JSON.stringify([location.origin, 'test', 'settings']),
+      ),
+    ).toBe('/settings/web-search')
   })
 
   it('falls back to models when sessionStorage is unavailable', async () => {

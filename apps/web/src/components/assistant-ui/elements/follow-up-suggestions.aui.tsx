@@ -68,7 +68,9 @@ const FollowupSuggestionsRow: FC<{ canSend: boolean }> = ({ canSend }) => {
   )
 }
 
-export const ThreadFollowupSuggestions: FC<{ canSend: boolean }> = ({ canSend }) => (
+export const ThreadFollowupSuggestions: FC<{ canSend: boolean }> = ({
+  canSend,
+}) => (
   <AuiIf
     condition={s =>
       !s.thread.isEmpty &&

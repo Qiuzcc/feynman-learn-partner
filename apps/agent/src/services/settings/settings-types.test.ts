@@ -1,5 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { CONTEXT_LIMIT_TIERS, type ReasoningLevel } from '@feynman-learn-partner/contracts'
+import {
+  CONTEXT_LIMIT_TIERS,
+  type ReasoningLevel,
+} from '@feynman-learn-partner/contracts'
 import { PROVIDER_PRESETS } from './provider-presets'
 import {
   DEFAULT_CONTEXT_LIMIT,

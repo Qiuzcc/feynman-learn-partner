@@ -17,7 +17,11 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ['CMD-SHELL', 'PGPASSWORD="$${APP_DB_PASSWORD}" psql -h postgres -U feynman_app -d feynman_app -c "SELECT 1"']
+      test:
+        [
+          'CMD-SHELL',
+          'PGPASSWORD="$${APP_DB_PASSWORD}" psql -h postgres -U feynman_app -d feynman_app -c "SELECT 1"',
+        ]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -58,7 +62,13 @@ services:
       BACKEND_REGISTRATION_OPEN: ${BACKEND_REGISTRATION_OPEN-true}
       BACKEND_OBSERVABILITY_ENABLED: ${BACKEND_OBSERVABILITY_ENABLED-false}
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4111/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4111/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 5s
       timeout: 4s
       retries: 10

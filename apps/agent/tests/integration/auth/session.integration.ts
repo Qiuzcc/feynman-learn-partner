@@ -11,11 +11,19 @@ test('重启后恢复原用户，重复邮箱不新增用户，退出与过期�
   const b = await f.client()
   const signup = await a.post('sign-up/email', input)
   assert.equal(signup.status(), 200)
-  const cookie = signup.headersArray().find(header =>
-    header.name.toLowerCase() === 'set-cookie' && header.value.split('=')[0]?.endsWith('session_token'),
-  )
+  const cookie = signup
+    .headersArray()
+    .find(
+      header =>
+        header.name.toLowerCase() === 'set-cookie' &&
+        header.value.split('=')[0]?.endsWith('session_token'),
+    )
   assert.ok(cookie)
-  const attributes = cookie.value.toLowerCase().split(';').slice(1).map(value => value.trim())
+  const attributes = cookie.value
+    .toLowerCase()
+    .split(';')
+    .slice(1)
+    .map(value => value.trim())
   for (const attribute of ['httponly', 'secure', 'samesite=none'])
     assert.ok(attributes.includes(attribute), attribute)
   const id = (await signup.json()).user.id

@@ -332,7 +332,9 @@ describe('ModelSettings', () => {
       },
     })
     render(<ModelSettings />, { wrapper: withWorkspaceScope() })
-    expect(await screen.findByRole('button', { name: '删除 gpt-5' })).toBeDisabled()
+    expect(
+      await screen.findByRole('button', { name: '删除 gpt-5' }),
+    ).toBeDisabled()
   })
 
   it('prevents deleting the default model', async () => {

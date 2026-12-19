@@ -12,7 +12,11 @@ import { useContext, type FC } from 'react'
 
 export const EditComposer: FC = () => {
   const messageId = useAuiState(s => s.message.id)
-  const { onEditSubmit, onEditCancel, canSend: allowed = true } = useContext(ThreadActionsContext)
+  const {
+    onEditSubmit,
+    onEditCancel,
+    canSend: allowed = true,
+  } = useContext(ThreadActionsContext)
   const canSend = useAuiState(s => s.composer.canSend) && allowed
 
   return (

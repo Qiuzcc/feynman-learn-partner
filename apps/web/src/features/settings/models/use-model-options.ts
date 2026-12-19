@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import type { ModelEntry, SettingsResponse } from '@feynman-learn-partner/contracts'
+import type {
+  ModelEntry,
+  SettingsResponse,
+} from '@feynman-learn-partner/contracts'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { ConversationApiError } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'
@@ -35,22 +38,28 @@ function createStore(scope: Scope) {
 
   function load() {
     const current = ++generation
-    settingsApi(scope).getSettings().then(view => {
-      if (current === generation) accept(view)
-    }).catch(() => {
-      if (current === generation && !scope.signal.aborted) {
-        publish({ models: [], defaults: null, status: 'error' })
-      }
-    })
+    settingsApi(scope)
+      .getSettings()
+      .then(view => {
+        if (current === generation) accept(view)
+      })
+      .catch(() => {
+        if (current === generation && !scope.signal.aborted) {
+          publish({ models: [], defaults: null, status: 'error' })
+        }
+      })
   }
 
   return {
-    accept, load,
+    accept,
+    load,
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
       listeners.add(listener)
       if (!generation) load()
-      return () => { listeners.delete(listener) }
+      return () => {
+        listeners.delete(listener)
+      }
     },
   }
 }
@@ -68,7 +77,11 @@ function storeFor(scope: Scope) {
 export function useModelOptions(): ModelOptions {
   const scope = useWorkspaceScope()
   const store = storeFor(scope)
-  return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+  return useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getSnapshot,
+  )
 }
 
 export function invalidateModelOptions(scope: Scope) {
@@ -87,14 +100,22 @@ export function useSettingsForm(initial?: SettingsView, open = true) {
   useEffect(() => {
     if (!open || (initial && !revision)) return
     let active = true
-    void api.getSettings().then(next => {
-      if (!active) return
-      setSettings(next)
-      storeFor(scope).accept(next)
-    }).catch(reason => {
-      if (active) setLoadError(reason instanceof Error ? reason.message : '加载设置失败')
-    })
-    return () => { active = false }
+    void api
+      .getSettings()
+      .then(next => {
+        if (!active) return
+        setSettings(next)
+        storeFor(scope).accept(next)
+      })
+      .catch(reason => {
+        if (active)
+          setLoadError(
+            reason instanceof Error ? reason.message : '加载设置失败',
+          )
+      })
+    return () => {
+      active = false
+    }
   }, [api, initial, open, revision, scope])
 
   function reload() {
@@ -113,7 +134,11 @@ export function useSettingsForm(initial?: SettingsView, open = true) {
       setConflict(false)
       return next
     } catch (reason) {
-      if (reason instanceof ConversationApiError && reason.status === 409 && reason.code !== 'identity_changed') {
+      if (
+        reason instanceof ConversationApiError &&
+        reason.status === 409 &&
+        reason.code !== 'identity_changed'
+      ) {
         setConflict(true)
         throw new Error('设置已在其他位置更改，请重新加载。', { cause: reason })
       }
@@ -121,5 +146,14 @@ export function useSettingsForm(initial?: SettingsView, open = true) {
     }
   }
 
-  return { api, settings, setSettings, loading: !settings && !loadError, loadError, conflict, reload, save }
+  return {
+    api,
+    settings,
+    setSettings,
+    loading: !settings && !loadError,
+    loadError,
+    conflict,
+    reload,
+    save,
+  }
 }

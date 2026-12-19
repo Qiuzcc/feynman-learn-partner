@@ -2,21 +2,21 @@
 
 技能使用动作来描述操作（“派发子代理”“创建待办”“读取文件”）。在 Muse 中，这些动作对应以下工具。
 
-| 技能要求的动作 | Muse 对应工具 |
-|----------------------|----------------|
-| 读取文件 | `read_file` |
-| 读取多个文件 | 多次调用 `read_file`，或使用 `search` |
-| 创建新文件 | `write_file` |
-| 编辑文件 | `edit_file` |
-| 运行 shell 命令 | `bash` |
-| 搜索文件内容 | `search` |
-| 按名称查找文件 | 使用 `search` 并指定 `glob` |
-| 获取 URL 内容 | `web_fetch` |
-| 搜索网页 | `web_search` |
-| 调用技能 | 用 `read_file` 读取 `skills/<name>/SKILL.md`，或调用 `read_skill` |
-| 派发子代理（`Subagent (general-purpose):` 模板） | 填充提示词后使用 `subagent_spawn` |
-| 任务跟踪（“创建待办”“标记完成”） | `write_todos` 或使用 `bash` 操作任务文件 |
-| 向用户提问 | `request_user_input` |
+| 技能要求的动作                                   | Muse 对应工具                                                     |
+| ------------------------------------------------ | ----------------------------------------------------------------- |
+| 读取文件                                         | `read_file`                                                       |
+| 读取多个文件                                     | 多次调用 `read_file`，或使用 `search`                             |
+| 创建新文件                                       | `write_file`                                                      |
+| 编辑文件                                         | `edit_file`                                                       |
+| 运行 shell 命令                                  | `bash`                                                            |
+| 搜索文件内容                                     | `search`                                                          |
+| 按名称查找文件                                   | 使用 `search` 并指定 `glob`                                       |
+| 获取 URL 内容                                    | `web_fetch`                                                       |
+| 搜索网页                                         | `web_search`                                                      |
+| 调用技能                                         | 用 `read_file` 读取 `skills/<name>/SKILL.md`，或调用 `read_skill` |
+| 派发子代理（`Subagent (general-purpose):` 模板） | 填充提示词后使用 `subagent_spawn`                                 |
+| 任务跟踪（“创建待办”“标记完成”）                 | `write_todos` 或使用 `bash` 操作任务文件                          |
+| 向用户提问                                       | `request_user_input`                                              |
 
 ## 指令文件
 

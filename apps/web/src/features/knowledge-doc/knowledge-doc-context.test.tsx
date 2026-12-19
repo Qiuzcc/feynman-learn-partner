@@ -67,12 +67,11 @@ function renderProvider(onOpenPanel = vi.fn()) {
   }
 
   render(
-    <TestWorkspace><KnowledgeDocProvider
-      threadId={THREAD_A}
-      onOpenPanel={onOpenPanel}
-    >
-      <Probe />
-    </KnowledgeDocProvider></TestWorkspace>,
+    <TestWorkspace>
+      <KnowledgeDocProvider threadId={THREAD_A} onOpenPanel={onOpenPanel}>
+        <Probe />
+      </KnowledgeDocProvider>
+    </TestWorkspace>,
   )
 
   return {
@@ -146,10 +145,9 @@ describe('KnowledgeDocProvider', () => {
       'run-1',
       '# 编辑后大纲',
     )
-    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
-      'run-1',
-      { outline: '# 编辑后大纲' },
-    )
+    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith('run-1', {
+      outline: '# 编辑后大纲',
+    })
   })
 
   it('falls back to the run outline when nothing was edited', async () => {
@@ -164,10 +162,9 @@ describe('KnowledgeDocProvider', () => {
     await flush()
     await act(() => harness.value.confirm())
 
-    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
-      'run-1',
-      { outline: '# 生成大纲' },
-    )
+    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith('run-1', {
+      outline: '# 生成大纲',
+    })
   })
 
   it('confirms the persisted draft when nothing was edited', async () => {
@@ -188,10 +185,9 @@ describe('KnowledgeDocProvider', () => {
       'run-1',
       '# 草稿大纲',
     )
-    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith(
-      'run-1',
-      { outline: '# 草稿大纲' },
-    )
+    expect(apiMocks.resumeKnowledgeDocRun).toHaveBeenCalledWith('run-1', {
+      outline: '# 草稿大纲',
+    })
   })
 
   it('cancels the pending draft save when confirming', async () => {
@@ -228,9 +224,7 @@ describe('KnowledgeDocProvider', () => {
     await flush()
     await act(() => harness.value.startOrOpen())
 
-    expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledWith(
-      THREAD_A,
-    )
+    expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledWith(THREAD_A)
     expect(harness.onOpenPanel).toHaveBeenCalled()
   })
 
@@ -277,47 +271,68 @@ describe('KnowledgeDocProvider', () => {
   })
 })
 
-it.each([true, false])('keeps the live anchor on reopen (refresh fails: %s)', async fails => {
-  apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
-  apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
-  apiMocks.getKnowledgeDocRun.mockResolvedValue(makeRun())
-  const harness = renderProvider()
-  await flush()
-  await act(() => harness.value.startOrOpen('live'))
-  if (fails) apiMocks.listKnowledgeDocRuns.mockRejectedValueOnce(new Error('offline'))
-  else apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-  await act(() => harness.value.startOrOpen('another'))
-  expect(harness.value.clientAnchorMessageId).toBe('live')
-  expect(harness.value.clientAnchorRunId).toBe('run-1')
-  expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledTimes(1)
-})
+it.each([true, false])(
+  'keeps the live anchor on reopen (refresh fails: %s)',
+  async fails => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
+    apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(makeRun())
+    const harness = renderProvider()
+    await flush()
+    await act(() => harness.value.startOrOpen('live'))
+    if (fails)
+      apiMocks.listKnowledgeDocRuns.mockRejectedValueOnce(new Error('offline'))
+    else apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    await act(() => harness.value.startOrOpen('another'))
+    expect(harness.value.clientAnchorMessageId).toBe('live')
+    expect(harness.value.clientAnchorRunId).toBe('run-1')
+    expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledTimes(1)
+  },
+)
 
 const TestWorkspace = withWorkspaceScope(testScope)
 
-it.each(['', '尚未自动保存'])('protects a local draft %s and resumes autosave on dismissal', async content => {
-  apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-  const h = renderProvider()
-  await flush()
-  act(() => h.value.setEditorContent(content))
-  act(() => h.value.requestCancel())
-  expect(screen.getByRole('dialog')).toBeInTheDocument()
-  expect(apiMocks.cancelKnowledgeDocRun).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: '继续编辑' }))
-  await act(() => vi.advanceTimersByTimeAsync(900))
-  expect(h.value.editorDraft?.content).toBe(content)
-  if (content) expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith('run-1', content)
-  act(() => h.value.requestCancel())
-  apiMocks.cancelKnowledgeDocRun.mockResolvedValue(makeRun({ status: 'cancelled', stage: null }))
-  fireEvent.click(screen.getByRole('button', { name: '放弃生成' }))
-  await flush()
-  expect(apiMocks.cancelKnowledgeDocRun).toHaveBeenCalledWith('run-1', true)
-  expect(h.value.blocksSend).toBe(false)
-  expect(h.value.editorDraft).toBeNull()
-})
+it.each(['', '尚未自动保存'])(
+  'protects a local draft %s and resumes autosave on dismissal',
+  async content => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    const h = renderProvider()
+    await flush()
+    act(() => h.value.setEditorContent(content))
+    act(() => h.value.requestCancel())
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(apiMocks.cancelKnowledgeDocRun).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '继续编辑' }))
+    await act(() => vi.advanceTimersByTimeAsync(900))
+    expect(h.value.editorDraft?.content).toBe(content)
+    if (content)
+      expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith(
+        'run-1',
+        content,
+      )
+    act(() => h.value.requestCancel())
+    apiMocks.cancelKnowledgeDocRun.mockResolvedValue(
+      makeRun({ status: 'cancelled', stage: null }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: '放弃生成' }))
+    await flush()
+    expect(apiMocks.cancelKnowledgeDocRun).toHaveBeenCalledWith('run-1', true)
+    expect(h.value.blocksSend).toBe(false)
+    expect(h.value.editorDraft).toBeNull()
+  },
+)
 
 it('asks about a remote draft and keeps edits when cancellation fails', async () => {
   apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-  apiMocks.cancelKnowledgeDocRun.mockRejectedValueOnce(new ConversationApiError('draft', 409, null, 'DRAFT_CONFIRMATION_REQUIRED'))
+  apiMocks.cancelKnowledgeDocRun
+    .mockRejectedValueOnce(
+      new ConversationApiError(
+        'draft',
+        409,
+        null,
+        'DRAFT_CONFIRMATION_REQUIRED',
+      ),
+    )
     .mockRejectedValueOnce(new Error('offline'))
   const h = renderProvider()
   await flush()
@@ -341,7 +356,10 @@ it('serializes command preflight and blocks sending immediately', async () => {
   apiMocks.getKnowledgeDocRun.mockResolvedValue(makeRun())
   const h = renderProvider()
   await flush()
-  act(() => { void h.value.startOrOpen(); void h.value.startOrOpen() })
+  act(() => {
+    void h.value.startOrOpen()
+    void h.value.startOrOpen()
+  })
   expect(h.value.blocksSend).toBe(true)
   await flush()
   expect(apiMocks.startKnowledgeDocRun).toHaveBeenCalledTimes(1)
@@ -349,9 +367,12 @@ it('serializes command preflight and blocks sending immediately', async () => {
 })
 
 it('does not start over an earlier unfinished run found during preflight', async () => {
-  apiMocks.listKnowledgeDocRuns.mockResolvedValueOnce([]).mockResolvedValue([
-    makeRun({ runId: 'latest', status: 'failed' }), makeRun(),
-  ])
+  apiMocks.listKnowledgeDocRuns
+    .mockResolvedValueOnce([])
+    .mockResolvedValue([
+      makeRun({ runId: 'latest', status: 'failed' }),
+      makeRun(),
+    ])
   const h = renderProvider()
   await flush()
   await act(() => h.value.startOrOpen())
@@ -363,8 +384,14 @@ it('does not start over an earlier unfinished run found during preflight', async
 it('waits for the in-flight draft save and prevents delayed writes after discard', async () => {
   let finish!: () => void
   apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-  apiMocks.saveKnowledgeDocDraft.mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
-  apiMocks.cancelKnowledgeDocRun.mockResolvedValue(makeRun({ status: 'cancelled', stage: null }))
+  apiMocks.saveKnowledgeDocDraft.mockReturnValue(
+    new Promise<void>(resolve => {
+      finish = resolve
+    }),
+  )
+  apiMocks.cancelKnowledgeDocRun.mockResolvedValue(
+    makeRun({ status: 'cancelled', stage: null }),
+  )
   const h = renderProvider()
   await flush()
   act(() => h.value.setEditorContent('第一次编辑'))

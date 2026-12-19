@@ -39,10 +39,11 @@ Error: git init failed in ~/project/packages/core
 ```
 
 ### 2. 找到直接原因
+
 **什么代码直接导致了这个问题？**
 
 ```typescript
-await execFileAsync('git', ['init'], { cwd: projectDir });
+await execFileAsync('git', ['init'], { cwd: projectDir })
 ```
 
 ### 3. 追问：谁调用了它？
@@ -55,6 +56,7 @@ WorktreeManager.createSessionWorktree(projectDir, sessionId)
 ```
 
 ### 4. 持续向上追踪
+
 **传入的是什么值？**
 
 - `projectDir = ''`（空字符串！）
@@ -62,11 +64,12 @@ WorktreeManager.createSessionWorktree(projectDir, sessionId)
 - 那就是源码目录！
 
 ### 5. 找到最初触发点
+
 **空字符串来自哪里？**
 
 ```typescript
-const context = setupCoreTest(); // 返回 { tempDir: '' }
-Project.create('name', context.tempDir); // 在 beforeEach 之前访问！
+const context = setupCoreTest() // 返回 { tempDir: '' }
+Project.create('name', context.tempDir) // 在 beforeEach 之前访问！
 ```
 
 ## 添加堆栈跟踪
@@ -76,15 +79,15 @@ Project.create('name', context.tempDir); // 在 beforeEach 之前访问！
 ```typescript
 // 在问题操作之前
 async function gitInit(directory: string) {
-  const stack = new Error().stack;
+  const stack = new Error().stack
   console.error('DEBUG git init:', {
     directory,
     cwd: process.cwd(),
     nodeEnv: process.env.NODE_ENV,
     stack,
-  });
+  })
 
-  await execFileAsync('git', ['init'], { cwd: directory });
+  await execFileAsync('git', ['init'], { cwd: directory })
 }
 ```
 

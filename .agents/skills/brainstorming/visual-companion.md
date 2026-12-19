@@ -125,7 +125,9 @@ bash scripts/start-server.sh \
 
    ```html
    <!-- 文件名：waiting.html（或 waiting-2.html 等） -->
-   <div style="display:flex;align-items:center;justify-content:center;min-height:60vh">
+   <div
+     style="display:flex;align-items:center;justify-content:center;min-height:60vh"
+   >
      <p class="subtitle">继续在终端中进行……</p>
    </div>
    ```
@@ -226,8 +228,18 @@ bash scripts/start-server.sh \
 
 ```html
 <div class="pros-cons">
-  <div class="pros"><h4>优点</h4><ul><li>收益</li></ul></div>
-  <div class="cons"><h4>缺点</h4><ul><li>代价</li></ul></div>
+  <div class="pros">
+    <h4>优点</h4>
+    <ul>
+      <li>收益</li>
+    </ul>
+  </div>
+  <div class="cons">
+    <h4>缺点</h4>
+    <ul>
+      <li>代价</li>
+    </ul>
+  </div>
 </div>
 ```
 
@@ -240,7 +252,7 @@ bash scripts/start-server.sh \
   <div class="mock-content">主内容区域</div>
 </div>
 <button class="mock-button">操作按钮</button>
-<input class="mock-input" placeholder="输入框">
+<input class="mock-input" placeholder="输入框" />
 <div class="placeholder">占位区域</div>
 ```
 

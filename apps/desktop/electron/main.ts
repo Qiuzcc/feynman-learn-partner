@@ -58,7 +58,10 @@ function createWindow(allowedOrigins: string[], session: Session): void {
   })
 }
 
-async function loadReactDevTools(session: Session, path: string): Promise<void> {
+async function loadReactDevTools(
+  session: Session,
+  path: string,
+): Promise<void> {
   const extension = await session.extensions.loadExtension(path)
   // React DevTools 8 registers the hook asynchronously in its service worker.
   // Query the scripting API from an extension page before navigating to React.

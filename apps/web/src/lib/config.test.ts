@@ -9,7 +9,9 @@ afterEach(() => {
 
 it('defaults to the web origin', () => {
   expect(MASTRA_URL).toBe(location.origin)
-  expect(resolveServiceOrigin(undefined, false, 'https://learn.test')).toBe('https://learn.test')
+  expect(resolveServiceOrigin(undefined, false, 'https://learn.test')).toBe(
+    'https://learn.test',
+  )
 })
 
 it('uses only the normalized build address on desktop', async () => {
@@ -21,14 +23,32 @@ it('uses only the normalized build address on desktop', async () => {
   expect(config.MASTRA_URL).toBe('https://api.test')
 })
 
-it.each([undefined, '', '  ', 'ftp://localhost', 'http://learn.test', 'http://127.example.org',
-  'https://u:p@api.test', 'https://api.test/path', 'https://api.test/..',
-  'https://api.test?', 'https://api.test#', 'https://api.test?q=1', 'https://api.test/#fragment',
+it.each([
+  undefined,
+  '',
+  '  ',
+  'ftp://localhost',
+  'http://learn.test',
+  'http://127.example.org',
+  'https://u:p@api.test',
+  'https://api.test/path',
+  'https://api.test/..',
+  'https://api.test?',
+  'https://api.test#',
+  'https://api.test?q=1',
+  'https://api.test/#fragment',
 ])('rejects missing or invalid desktop origin %s', value => {
-  expect(() => resolveServiceOrigin(value, true, 'app://mastra-shell')).toThrow()
+  expect(() =>
+    resolveServiceOrigin(value, true, 'app://mastra-shell'),
+  ).toThrow()
 })
 
-it.each(['localhost', '127.0.0.1', '[::1]'])('allows loopback HTTP on %s', host => {
-  const origin = `http://${host}:3001`
-  expect(resolveServiceOrigin(`${origin}/`, false, 'https://learn.test')).toBe(origin)
-})
+it.each(['localhost', '127.0.0.1', '[::1]'])(
+  'allows loopback HTTP on %s',
+  host => {
+    const origin = `http://${host}:3001`
+    expect(
+      resolveServiceOrigin(`${origin}/`, false, 'https://learn.test'),
+    ).toBe(origin)
+  },
+)

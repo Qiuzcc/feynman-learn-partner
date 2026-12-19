@@ -43,7 +43,9 @@ export const Composer: FC<{
   return (
     <ComposerPrimitive.Root
       render={<ComposerForm />}
-      onSubmit={event => { if (!canSend) event.preventDefault() }}
+      onSubmit={event => {
+        if (!canSend) event.preventDefault()
+      }}
     >
       <ComposerPrimitive.TriggerPopoverRoot>
         {slashCommand ? <SlashCommand {...slashCommand} /> : null}
@@ -85,7 +87,10 @@ export const Composer: FC<{
   )
 }
 
-const ComposerControls: FC<{ canSend: boolean; hint?: string }> = ({ canSend, hint }) => {
+const ComposerControls: FC<{ canSend: boolean; hint?: string }> = ({
+  canSend,
+  hint,
+}) => {
   // The stop control only cancels the send while no run it could stop is going.
   const isSending = useAuiState(
     s =>
@@ -140,7 +145,10 @@ const ComposerControls: FC<{ canSend: boolean; hint?: string }> = ({ canSend, hi
         }
       >
         <span className="inline-flex" title={hint}>
-          <ComposerPrimitive.Send disabled={!canSend} render={<SendButton aria-description={hint} />} />
+          <ComposerPrimitive.Send
+            disabled={!canSend}
+            render={<SendButton aria-description={hint} />}
+          />
         </span>
       </AuiIf>
       <AuiIf condition={shouldShowComposerResume}>

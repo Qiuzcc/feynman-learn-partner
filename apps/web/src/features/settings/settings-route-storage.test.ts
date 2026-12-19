@@ -23,13 +23,19 @@ describe('settings route storage', () => {
     '/settings/workflow',
     '/settings/appearance',
   ])('returns the valid cached route %s', pathname => {
-    window.sessionStorage.setItem(JSON.stringify([location.origin, 'test', 'settings']), pathname)
+    window.sessionStorage.setItem(
+      JSON.stringify([location.origin, 'test', 'settings']),
+      pathname,
+    )
 
     expect(getCachedSettingsRoute(testScope)).toBe(pathname)
   })
 
   it('ignores an invalid cached route', () => {
-    window.sessionStorage.setItem(JSON.stringify([location.origin, 'test', 'settings']), '/settings')
+    window.sessionStorage.setItem(
+      JSON.stringify([location.origin, 'test', 'settings']),
+      '/settings',
+    )
 
     expect(getCachedSettingsRoute(testScope)).toBeNull()
   })
@@ -38,9 +44,11 @@ describe('settings route storage', () => {
     rememberSettingsRoute(testScope, '/settings/appearance')
     rememberSettingsRoute(testScope, '/settings')
 
-    expect(window.sessionStorage.getItem(JSON.stringify([location.origin, 'test', 'settings']))).toBe(
-      '/settings/appearance',
-    )
+    expect(
+      window.sessionStorage.getItem(
+        JSON.stringify([location.origin, 'test', 'settings']),
+      ),
+    ).toBe('/settings/appearance')
   })
 
   it('returns null when reading storage throws', () => {
@@ -56,6 +64,8 @@ describe('settings route storage', () => {
       throw new Error('storage unavailable')
     })
 
-    expect(() => rememberSettingsRoute(testScope, '/settings/models')).not.toThrow()
+    expect(() =>
+      rememberSettingsRoute(testScope, '/settings/models'),
+    ).not.toThrow()
   })
 })

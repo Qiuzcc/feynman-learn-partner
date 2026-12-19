@@ -19,7 +19,7 @@ function conversation(
     title,
     titleKind: 'generated',
     contextUsageLimit: 128_000,
-  modelConfig: null,
+    modelConfig: null,
     createdAt: updatedAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
   }

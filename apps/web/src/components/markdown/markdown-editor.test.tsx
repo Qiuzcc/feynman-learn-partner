@@ -102,7 +102,9 @@ function latest() {
 describe('MarkdownEditor', () => {
   it('reports pending edits on blur before the user can discard the draft', () => {
     const onChange = vi.fn()
-    render(<MarkdownEditor defaultValue="大纲" onChange={onChange} flushOnBlur />)
+    render(
+      <MarkdownEditor defaultValue="大纲" onChange={onChange} flushOnBlur />,
+    )
     const editor = latest()
     editor.pending = ''
     editor.blurListener?.()

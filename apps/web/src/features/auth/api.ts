@@ -5,26 +5,49 @@ import { workspaceFetch } from '@/lib/http/workspace-fetch'
 
 export type Account = { id: string; name: string; email: string }
 
-export async function readSession(signal: AbortSignal): Promise<Account | null> {
-  const session = await request<{ user: Account } | null>('/auth/get-session', { signal, cache: 'no-store' })
+export async function readSession(
+  signal: AbortSignal,
+): Promise<Account | null> {
+  const session = await request<{ user: Account } | null>('/auth/get-session', {
+    signal,
+    cache: 'no-store',
+  })
   if (session === null) return null
   const user = session?.user
-  if (!user?.id || typeof user.id !== 'string' || typeof user.name !== 'string' || typeof user.email !== 'string') {
+  if (
+    !user?.id ||
+    typeof user.id !== 'string' ||
+    typeof user.name !== 'string' ||
+    typeof user.email !== 'string'
+  ) {
     throw new Error('Invalid session')
   }
   return { id: user.id, name: user.name, email: user.email }
 }
 
-export async function readAccount(signal: AbortSignal): Promise<Account | null> {
+export async function readAccount(
+  signal: AbortSignal,
+): Promise<Account | null> {
   const account = await readSession(signal)
   if (!account) return null
-  const owner = await request<{ userId: string }>('/identity', { signal, cache: 'no-store' })
+  const owner = await request<{ userId: string }>('/identity', {
+    signal,
+    cache: 'no-store',
+  })
   if (owner.userId !== account.id) throw new Error('Identity mismatch')
   return account
 }
 
-export async function signIn(email: string, password: string, signal: AbortSignal): Promise<void> {
-  await request('/auth/sign-in/email', { method: 'POST', signal, body: JSON.stringify({ email, password }) })
+export async function signIn(
+  email: string,
+  password: string,
+  signal: AbortSignal,
+): Promise<void> {
+  await request('/auth/sign-in/email', {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({ email, password }),
+  })
 }
 
 export async function registrationOpen(signal: AbortSignal): Promise<boolean> {
@@ -32,26 +55,55 @@ export async function registrationOpen(signal: AbortSignal): Promise<boolean> {
     signal,
     cache: 'no-store',
   })
-  if (typeof status?.open !== 'boolean') throw new Error('Invalid registration status')
+  if (typeof status?.open !== 'boolean')
+    throw new Error('Invalid registration status')
   return status.open
 }
 
-export async function signUp(name: string, email: string, password: string, signal: AbortSignal): Promise<void> {
-  await request('/auth/sign-up/email', { method: 'POST', signal, body: JSON.stringify({ name, email, password }) })
+export async function signUp(
+  name: string,
+  email: string,
+  password: string,
+  signal: AbortSignal,
+): Promise<void> {
+  await request('/auth/sign-up/email', {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({ name, email, password }),
+  })
 }
 
 export async function updateName(scope: Scope, name: string): Promise<void> {
-  await request('/auth/update-user', { method: 'POST', body: JSON.stringify({ name }) }, workspaceFetch(scope))
+  await request(
+    '/auth/update-user',
+    { method: 'POST', body: JSON.stringify({ name }) },
+    workspaceFetch(scope),
+  )
 }
 
-export async function changePassword(scope: Scope, currentPassword: string, newPassword: string): Promise<void> {
-  await request('/auth/change-password', {
-    method: 'POST',
-    body: JSON.stringify({ currentPassword, newPassword, revokeOtherSessions: true }),
-  }, workspaceFetch(scope))
+export async function changePassword(
+  scope: Scope,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  await request(
+    '/auth/change-password',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        currentPassword,
+        newPassword,
+        revokeOtherSessions: true,
+      }),
+    },
+    workspaceFetch(scope),
+  )
 }
 
-export async function postSignOut(userId: string, signal: AbortSignal): Promise<void> {
+export async function postSignOut(
+  userId: string,
+  signal: AbortSignal,
+): Promise<void> {
   const send = workspaceFetch({ origin: MASTRA_URL, userId, epoch: 0, signal })
   await request('/auth/sign-out', { method: 'POST', body: '{}' }, send)
 }

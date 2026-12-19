@@ -75,12 +75,11 @@ async function flush() {
 
 async function renderPanel(threadId = THREAD_A) {
   return renderWithProbeRouter(
-    <TestWorkspace><KnowledgeDocProvider
-      threadId={threadId}
-      onOpenPanel={vi.fn()}
-    >
-      <KnowledgeDocPanel />
-    </KnowledgeDocProvider></TestWorkspace>,
+    <TestWorkspace>
+      <KnowledgeDocProvider threadId={threadId} onOpenPanel={vi.fn()}>
+        <KnowledgeDocPanel />
+      </KnowledgeDocProvider>
+    </TestWorkspace>,
   )
 }
 
@@ -265,7 +264,9 @@ describe('KnowledgeDocPanel', () => {
   })
 
   it('offers discard only on the card and keeps panel edits on Escape', async () => {
-    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun({ draft: '已保存编辑' })])
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([
+      makeRun({ draft: '已保存编辑' }),
+    ])
     await renderWithProbeRouter(
       <TestWorkspace>
         <KnowledgeDocProvider threadId={THREAD_A} onOpenPanel={vi.fn()}>
@@ -289,12 +290,11 @@ describe('KnowledgeDocPanel', () => {
   it('restores the shared edited content when remounted', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
     const view = render(
-      <TestWorkspace><KnowledgeDocProvider
-        threadId={THREAD_A}
-        onOpenPanel={vi.fn()}
-      >
-        <KnowledgeDocPanel />
-      </KnowledgeDocProvider></TestWorkspace>,
+      <TestWorkspace>
+        <KnowledgeDocProvider threadId={THREAD_A} onOpenPanel={vi.fn()}>
+          <KnowledgeDocPanel />
+        </KnowledgeDocProvider>
+      </TestWorkspace>,
     )
     await flush()
 
@@ -303,12 +303,11 @@ describe('KnowledgeDocPanel', () => {
     })
 
     view.rerender(
-      <TestWorkspace><KnowledgeDocProvider
-        threadId={THREAD_A}
-        onOpenPanel={vi.fn()}
-      >
-        <KnowledgeDocPanel key="remount" />
-      </KnowledgeDocProvider></TestWorkspace>,
+      <TestWorkspace>
+        <KnowledgeDocProvider threadId={THREAD_A} onOpenPanel={vi.fn()}>
+          <KnowledgeDocPanel key="remount" />
+        </KnowledgeDocProvider>
+      </TestWorkspace>,
     )
     await flush()
 
@@ -335,12 +334,11 @@ describe('KnowledgeDocPanel', () => {
       makeRun({ runId: 'run-2', threadId: 'thread-b', outline: '# 另一篇' }),
     ])
     rerender(
-      <TestWorkspace><KnowledgeDocProvider
-        threadId="thread-b"
-        onOpenPanel={vi.fn()}
-      >
-        <KnowledgeDocPanel />
-      </KnowledgeDocProvider></TestWorkspace>,
+      <TestWorkspace>
+        <KnowledgeDocProvider threadId="thread-b" onOpenPanel={vi.fn()}>
+          <KnowledgeDocPanel />
+        </KnowledgeDocProvider>
+      </TestWorkspace>,
     )
     await flush()
 

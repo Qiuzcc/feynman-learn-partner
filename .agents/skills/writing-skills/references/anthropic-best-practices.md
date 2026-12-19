@@ -12,10 +12,10 @@
 
 [上下文窗口](https://platform.claude.com/docs/en/build-with-claude/context-windows) 是公共资源。你的技能与代理需要知道的其他所有内容共享上下文窗口，包括：
 
-* 系统提示词
-* 对话历史
-* 其他技能的元数据
-* 你的实际请求
+- 系统提示词
+- 对话历史
+- 其他技能的元数据
+- 你的实际请求
 
 技能中的每个 token 并非都有即时成本。启动时，只预加载所有技能的元数据（名称和描述）。代理只在技能变得相关时阅读 SKILL.md，并且只在需要时阅读其他文件。然而，SKILL.md 中的简洁性仍然重要：一旦代理加载它，每个 token 都会与对话历史和其他上下文竞争。
 
@@ -23,9 +23,9 @@
 
 只添加代理尚不知道的上下文。质疑每条信息：
 
-* “代理真的需要这段解释吗？”
-* “我可以假设代理知道这一点吗？”
-* “这段文字值得消耗这些 token 吗？”
+- “代理真的需要这段解释吗？”
+- “我可以假设代理知道这一点吗？”
+- “这段文字值得消耗这些 token 吗？”
 
 **好示例：简洁**（约 50 个 token）：
 
@@ -63,9 +63,9 @@ pdfplumber，因为它易于使用，并且能很好地处理大多数情况。
 
 适用于：
 
-* 多种有效方法
-* 决策依赖上下文
-* 依靠启发式方法
+- 多种有效方法
+- 决策依赖上下文
+- 依靠启发式方法
 
 示例：
 
@@ -82,9 +82,9 @@ pdfplumber，因为它易于使用，并且能很好地处理大多数情况。
 
 适用于：
 
-* 存在首选模式
-* 可以接受一些变化
-* 配置会影响行为
+- 存在首选模式
+- 可以接受一些变化
+- 配置会影响行为
 
 示例：
 
@@ -105,9 +105,9 @@ def generate_report(data, format="markdown", include_charts=True):
 
 适用于：
 
-* 操作脆弱且容易出错
-* 一致性至关重要
-* 必须遵循特定顺序
+- 操作脆弱且容易出错
+- 一致性至关重要
+- 必须遵循特定顺序
 
 示例：
 
@@ -125,8 +125,8 @@ python scripts/migrate.py --verify --backup
 
 **类比：** 把代理想象成探索路径的机器人：
 
-* **两侧都是悬崖的窄桥：** 只有一条安全前进路线。提供具体护栏和精确指令（低自由度）。例如：必须按精确顺序运行的数据库迁移。
-* **没有危险的旷野：** 许多路径都能成功。给出总体方向，信任代理找到最佳路线（高自由度）。例如：代码审查，最佳方法取决于上下文。
+- **两侧都是悬崖的窄桥：** 只有一条安全前进路线。提供具体护栏和精确指令（低自由度）。例如：必须按精确顺序运行的数据库迁移。
+- **没有危险的旷野：** 许多路径都能成功。给出总体方向，信任代理找到最佳路线（高自由度）。例如：代码审查，最佳方法取决于上下文。
 
 ### 用你计划使用的所有模型测试
 
@@ -134,9 +134,9 @@ python scripts/migrate.py --verify --backup
 
 **按模型考虑测试：**
 
-* **Claude Haiku**（快速、经济）：技能是否提供足够指导？
-* **Claude Sonnet**（均衡）：技能是否清晰高效？
-* **Claude Opus**（强大推理）：技能是否避免过度解释？
+- **Claude Haiku**（快速、经济）：技能是否提供足够指导？
+- **Claude Sonnet**（均衡）：技能是否清晰高效？
+- **Claude Opus**（强大推理）：技能是否避免过度解释？
 
 对 Opus 完美有效的内容，对 Haiku 可能需要更多细节。如果你计划跨多个模型使用技能，目标是指令对所有模型都有效。
 
@@ -145,10 +145,10 @@ python scripts/migrate.py --verify --backup
 <Note>
   **YAML 前置元数据：** SKILL.md 前置元数据需要两个字段：
 
-  * `name`，技能的人类可读名称（最多 64 个字符）
-  * `description`，技能做什么以及何时使用的一句话描述（最多 1024 个字符）
+- `name`，技能的人类可读名称（最多 64 个字符）
+- `description`，技能做什么以及何时使用的一句话描述（最多 1024 个字符）
 
-  完整技能结构细节见 [Skills 概述](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview#skill-structure)。
+完整技能结构细节见 [Skills 概述](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview#skill-structure)。
 </Note>
 
 ### 命名约定
@@ -157,29 +157,29 @@ python scripts/migrate.py --verify --backup
 
 **好的命名示例（动名词形式）：**
 
-* “处理 PDF”
-* “分析电子表格”
-* “管理数据库”
-* “测试代码”
-* “编写文档”
+- “处理 PDF”
+- “分析电子表格”
+- “管理数据库”
+- “测试代码”
+- “编写文档”
 
 **可接受的替代方案：**
 
-* 名词短语：“PDF 处理”“电子表格分析”
-* 行动导向：“处理 PDF”“分析电子表格”
+- 名词短语：“PDF 处理”“电子表格分析”
+- 行动导向：“处理 PDF”“分析电子表格”
 
 **避免：**
 
-* 含糊名称：“助手”“工具”“实用程序”
-* 过于通用：“文档”“数据”“文件”
-* 技能集合内部模式不一致
+- 含糊名称：“助手”“工具”“实用程序”
+- 过于通用：“文档”“数据”“文件”
+- 技能集合内部模式不一致
 
 一致命名有助于：
 
-* 在文档和对话中引用技能
-* 一眼理解技能用途
-* 组织和搜索多个技能
-* 维护专业、统一的技能库
+- 在文档和对话中引用技能
+- 一眼理解技能用途
+- 组织和搜索多个技能
+- 维护专业、统一的技能库
 
 ### 编写有效描述
 
@@ -188,9 +188,9 @@ python scripts/migrate.py --verify --backup
 <Warning>
   **始终使用第三人称。** 描述会注入系统提示词，视角不一致可能导致发现问题。
 
-  * **好：**“处理 Excel 文件并生成报告”
-  * **避免：**“我可以帮你处理 Excel 文件”
-  * **避免：**“你可以用这个处理 Excel 文件”
+- **好：**“处理 Excel 文件并生成报告”
+- **避免：**“我可以帮你处理 Excel 文件”
+- **避免：**“你可以用这个处理 Excel 文件”
 </Warning>
 
 **具体并包含关键词。** 同时包含技能做什么，以及何时使用的具体触发条件或上下文。
@@ -237,9 +237,9 @@ SKILL.md 充当概述，像入门指南的目录一样，按需将代理指向�
 
 **实用指导：**
 
-* 为获得最佳性能，将 SKILL.md 正文控制在 500 行以内
-* 接近此限制时，将内容拆分为独立文件
-* 使用以下模式有效组织指令、代码和资源
+- 为获得最佳性能，将 SKILL.md 正文控制在 500 行以内
+- 接近此限制时，将内容拆分为独立文件
+- 使用以下模式有效组织指令、代码和资源
 
 #### 可视化概述：从简单到复杂
 
@@ -278,6 +278,7 @@ description: 从 PDF 文件提取文本和表格、填写表单、合并文档�
 ## 快速开始
 
 使用 pdfplumber 提取文本：
+
 ```python
 import pdfplumber
 with pdfplumber.open("file.pdf") as pdf:
@@ -359,12 +360,15 @@ grep -i "api usage" reference/product.md
 
 ```markdown theme={null}
 # SKILL.md
+
 见 [advanced.md](advanced.md)……
 
 # advanced.md
+
 见 [details.md](details.md)……
 
 # details.md
+
 实际信息在这里……
 ```
 
@@ -389,6 +393,7 @@ grep -i "api usage" reference/product.md
 # API 参考
 
 ## 目录
+
 - 认证和设置
 - 核心方法（创建、读取、更新、删除）
 - 高级功能（批量操作、webhooks）
@@ -396,6 +401,7 @@ grep -i "api usage" reference/product.md
 - 代码示例
 
 ## 认证和设置
+
 ……
 ```
 
@@ -440,6 +446,7 @@ grep -i "api usage" reference/product.md
 **步骤 4：创建结构化摘要**
 
 按主题组织发现。包括：
+
 - 主要声明
 - 来源中的支持证据
 - 冲突观点（如果有）
@@ -579,15 +586,15 @@ v1 API 使用：`api.example.com/v1/messages`
 
 **好，一致：**
 
-* 始终使用“API 端点”
-* 始终使用“字段”
-* 始终使用“提取”
+- 始终使用“API 端点”
+- 始终使用“字段”
+- 始终使用“提取”
 
 **坏，不一致：**
 
-* 混用“API 端点”“URL”“API 路由”“路径”
-* 混用“字段”“框”“元素”“控件”
-* 混用“提取”“拉取”“获取”“检索”
+- 混用“API 端点”“URL”“API 路由”“路径”
+- 混用“字段”“框”“元素”“控件”
+- 混用“提取”“拉取”“获取”“检索”
 
 一致性有助于代理理解和遵循指令。
 
@@ -608,14 +615,17 @@ v1 API 使用：`api.example.com/v1/messages`
 # [分析标题]
 
 ## 执行摘要
+
 [关键发现的一段概述]
 
 ## 关键发现
+
 - 发现 1 及支持数据
 - 发现 2 及支持数据
 - 发现 3 及支持数据
 
 ## 建议
+
 1. 具体可执行建议
 2. 具体可执行建议
 ```
@@ -632,12 +642,15 @@ v1 API 使用：`api.example.com/v1/messages`
 # [分析标题]
 
 ## 执行摘要
+
 [概述]
 
 ## 关键发现
+
 [根据发现调整章节]
 
 ## 建议
+
 [针对具体上下文定制]
 ```
 
@@ -656,6 +669,7 @@ v1 API 使用：`api.example.com/v1/messages`
 **示例 1：**
 输入：添加基于 JWT 令牌的用户认证
 输出：
+
 ```
 feat(auth): implement JWT-based authentication
 
@@ -665,6 +679,7 @@ Add login endpoint and token validation middleware
 **示例 2：**
 输入：修复报告中日期显示错误的 bug
 输出：
+
 ```
 fix(reports): correct date formatting in timezone conversion
 
@@ -674,6 +689,7 @@ Use UTC timestamps consistently across report generation
 **示例 3：**
 输入：更新依赖并重构错误处理
 输出：
+
 ```
 chore: update dependencies and refactor error handling
 
@@ -779,9 +795,9 @@ chore: update dependencies and refactor error handling
 
 改进技能时，继续使用相同的分层模式。你在以下两者之间交替：
 
-* **与代理 A 合作**（帮助改进技能的专家）
-* **与代理 B 测试**（使用技能执行真实工作的代理）
-* **观察代理 B 的行为**，并把洞察带回代理 A
+- **与代理 A 合作**（帮助改进技能的专家）
+- **与代理 B 测试**（使用技能执行真实工作的代理）
+- **观察代理 B 的行为**，并把洞察带回代理 A
 
 1. **在真实工作流中使用技能：** 给代理 B（加载技能）真实任务，而不是测试场景
 
@@ -809,10 +825,10 @@ chore: update dependencies and refactor error handling
 
 迭代技能时，注意代理实际如何使用它们。关注：
 
-* **意外探索路径：** 代理是否按你未预料的顺序阅读文件？这可能表明结构没有你想象的直观
-* **遗漏关联：** 代理是否没有遵循重要文件的引用？链接可能需要更明确或更突出
-* **过度依赖某些章节：** 如果代理反复阅读同一文件，考虑该内容是否应放入主 SKILL.md
-* **忽略内容：** 如果代理从不访问随附文件，它可能不必要，或主指令没有清楚提示
+- **意外探索路径：** 代理是否按你未预料的顺序阅读文件？这可能表明结构没有你想象的直观
+- **遗漏关联：** 代理是否没有遵循重要文件的引用？链接可能需要更明确或更突出
+- **过度依赖某些章节：** 如果代理反复阅读同一文件，考虑该内容是否应放入主 SKILL.md
+- **忽略内容：** 如果代理从不访问随附文件，它可能不必要，或主指令没有清楚提示
 
 根据这些观察迭代，而不是假设。技能元数据中的 `name` 和 `description` 尤其关键。代理用它们决定是否针对当前任务触发技能。确保它们清楚描述技能做什么以及何时使用。
 
@@ -822,8 +838,8 @@ chore: update dependencies and refactor error handling
 
 即使在 Windows 上，文件路径也始终使用正斜杠：
 
-* ✓ **好：** `scripts/helper.py`、`reference/guide.md`
-* ✗ **避免：** `scripts\helper.py`、`reference\guide.md`
+- ✓ **好：** `scripts/helper.py`、`reference/guide.md`
+- ✗ **避免：** `scripts\helper.py`、`reference\guide.md`
 
 Unix 风格路径跨平台有效，而 Windows 风格路径在 Unix 系统上会导致错误。
 
@@ -837,6 +853,7 @@ Unix 风格路径跨平台有效，而 Windows 风格路径在 Unix 系统上会
 
 **好示例：提供默认值**（带逃生通道）：
 “使用 pdfplumber 提取文本：
+
 ```python
 import pdfplumber
 ```
@@ -907,10 +924,10 @@ RETRIES = 5   # 为什么是 5？
 
 **实用脚本的优势：**
 
-* 比生成的代码更可靠
-* 节省 token（无需把代码放入上下文）
-* 节省时间（无需生成代码）
-* 确保多次使用的一致性
+- 比生成的代码更可靠
+- 节省 token（无需把代码放入上下文）
+- 节省时间（无需生成代码）
+- 确保多次使用的一致性
 
 <img src="https://mintcdn.com/anthropic-claude-docs/4Bny2bjzuGBK7o00/images/agent-skills-executable-scripts.png?fit=max&auto=format&n=4Bny2bjzuGBK7o00&q=85&s=4bbc45f2c2e0bee9f2f0d5da669bad00" alt="将可执行脚本与指令文件一起打包" data-og-width="2048" width="2048" data-og-height="1154" height="1154" data-path="images/agent-skills-executable-scripts.png" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/anthropic-claude-docs/4Bny2bjzuGBK7o00/images/agent-skills-executable-scripts.png?w=280&fit=max&auto=format&n=4Bny2bjzuGBK7o00&q=85&s=9a04e6535a8467bfeea492e517de389f 280w, https://mintcdn.com/anthropic-claude-docs/4Bny2bjzuGBK7o00/images/agent-skills-executable-scripts.png?w=560&fit=max&auto=format&n=4Bny2bjzuGBK7o00&q=85&s=e49333ad90141af17c0d7651cca7216b 560w, https://mintcdn.com/anthropic-claude-docs/4Bny2bjzuGBK7o00/images/agent-skills-executable-scripts.png?w=840&fit=max&auto=format&n=4Bny2bjzuGBK7o00&q=85&s=954265a5df52223d6572b6214168c428 840w, https://mintcdn.com/anthropic-claude-docs/4Bny2bjzuGBK7o00/images/agent-skills-executable-scripts.png?w=1100&fit=max&auto=format&n=4Bny2bjzuGBK7o00&q=85&s=2ff7a2d8f2a83ee8af132b29f10150fd 1100w, https://mintcdn.com/anthropic-claude-docs/4Bny2bjzuGBK7o00/images/agent-skills-executable-scripts.png?w=1650&fit=max&auto=format&n=4Bny2bjzuGBK7o00&q=85&s=48ab96245e04077f4d15e9170e081cfb 1650w, https://mintcdn.com/anthropic-claude-docs/4Bny2bjzuGBK7o00/images/agent-skills-executable-scripts.png?w=2500&fit=max&auto=format&n=4Bny2bjzuGBK7o00&q=85&s=0301a6c8b3ee879497cc5b5483177c90 2500w" />
 
@@ -918,8 +935,8 @@ RETRIES = 5   # 为什么是 5？
 
 **重要区别：** 在指令中明确代理应该：
 
-* **执行脚本**（最常见）：“运行 `analyze_form.py` 提取字段”
-* **将其作为参考阅读**（用于复杂逻辑）：“字段提取算法见 `analyze_form.py`”
+- **执行脚本**（最常见）：“运行 `analyze_form.py` 提取字段”
+- **将其作为参考阅读**（用于复杂逻辑）：“字段提取算法见 `analyze_form.py`”
 
 对于大多数实用脚本，优先执行，因为它更可靠、更高效。脚本执行工作原理见下文 [运行时环境](#运行时环境)。
 
@@ -935,10 +952,11 @@ python scripts/analyze_form.py input.pdf > fields.json
 ```
 
 输出格式：
+
 ```json
 {
-  "field_name": {"type": "text", "x": 100, "y": 200},
-  "signature": {"type": "sig", "x": 150, "y": 500}
+  "field_name": { "type": "text", "x": 100, "y": 200 },
+  "signature": { "type": "sig", "x": 150, "y": 500 }
 }
 ```
 
@@ -964,6 +982,7 @@ python scripts/fill_form.py input.pdf fields.json output.pdf
 ## 表单布局分析
 
 1. 将 PDF 转换为图像：
+
    ```bash
    python scripts/pdf_to_images.py form.pdf
    ```
@@ -988,10 +1007,10 @@ python scripts/fill_form.py input.pdf fields.json output.pdf
 
 **为什么此模式有效：**
 
-* **及早捕获错误：** 验证在应用变更之前发现问题
-* **机器可验证：** 脚本提供客观验证
-* **规划可逆：** 代理可以迭代计划而不触碰原始文件
-* **调试清晰：** 错误消息指出具体问题
+- **及早捕获错误：** 验证在应用变更之前发现问题
+- **机器可验证：** 脚本提供客观验证
+- **规划可逆：** 代理可以迭代计划而不触碰原始文件
+- **调试清晰：** 错误消息指出具体问题
 
 **何时使用：** 批量操作、破坏性变更、复杂验证规则、高风险操作。
 
@@ -1001,8 +1020,8 @@ python scripts/fill_form.py input.pdf fields.json output.pdf
 
 技能在具有平台特定限制的代码执行环境中运行：
 
-* **claude.ai：** 可以从 npm 和 PyPI 安装包，并从 GitHub 仓库拉取
-* **Anthropic API：** 没有网络访问，也没有运行时包安装
+- **claude.ai：** 可以从 npm 和 PyPI 安装包，并从 GitHub 仓库拉取
+- **Anthropic API：** 没有网络访问，也没有运行时包安装
 
 在 SKILL.md 中列出必需包，并验证它们在[代码执行工具文档](https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool)中可用。
 
@@ -1019,17 +1038,17 @@ python scripts/fill_form.py input.pdf fields.json output.pdf
 3. **脚本高效执行：** 实用脚本可以通过 bash 执行，无需将完整内容加载到上下文。只有脚本输出消耗 token
 4. **大文件无上下文惩罚：** 参考文件、数据或文档在实际阅读前不消耗上下文 token
 
-* **文件路径很重要：** 代理像浏览文件系统一样浏览技能目录。使用正斜杠（`reference/guide.md`），不要使用反斜杠
-* **描述性命名文件：** 使用表明内容的名称，如 `form_validation_rules.md`，而不是 `doc2.md`
-* **为发现而组织：** 按领域或功能组织目录
-  * 好：`reference/finance.md`、`reference/sales.md`
-  * 坏：`docs/file1.md`、`docs/file2.md`
-* **打包全面资源：** 包含完整 API 文档、大量示例、大型数据集；访问前不消耗上下文
-* **确定性操作优先脚本：** 编写 `validate_form.py`，而不是让代理生成验证代码
-* **明确执行意图：**
-  * “运行 `analyze_form.py` 提取字段”（执行）
-  * “提取算法见 `analyze_form.py`”（作为参考阅读）
-* **测试文件访问模式：** 用真实请求验证代理能浏览你的目录结构
+- **文件路径很重要：** 代理像浏览文件系统一样浏览技能目录。使用正斜杠（`reference/guide.md`），不要使用反斜杠
+- **描述性命名文件：** 使用表明内容的名称，如 `form_validation_rules.md`，而不是 `doc2.md`
+- **为发现而组织：** 按领域或功能组织目录
+  - 好：`reference/finance.md`、`reference/sales.md`
+  - 坏：`docs/file1.md`、`docs/file2.md`
+- **打包全面资源：** 包含完整 API 文档、大量示例、大型数据集；访问前不消耗上下文
+- **确定性操作优先脚本：** 编写 `validate_form.py`，而不是让代理生成验证代码
+- **明确执行意图：**
+  - “运行 `analyze_form.py` 提取字段”（执行）
+  - “提取算法见 `analyze_form.py`”（作为参考阅读）
+- **测试文件访问模式：** 用真实请求验证代理能浏览你的目录结构
 
 **示例：**
 
@@ -1061,8 +1080,8 @@ bigquery-skill/
 
 其中：
 
-* `BigQuery` 和 `GitHub` 是 MCP 服务器名称
-* `bigquery_schema` 和 `create_issue` 是这些服务器中的工具名称
+- `BigQuery` 和 `GitHub` 是 MCP 服务器名称
+- `bigquery_schema` 和 `create_issue` 是这些服务器中的工具名称
 
 没有服务器前缀时，代理可能无法定位工具，尤其是在有多个 MCP 服务器时。
 
@@ -1070,7 +1089,7 @@ bigquery-skill/
 
 不要假设包可用：
 
-````markdown theme={null}
+`````markdown theme={null}
 **坏示例：假设已安装：**
 “使用 pdf 库处理文件。”
 
@@ -1078,11 +1097,13 @@ bigquery-skill/
 “安装必需包：`pip install pypdf`
 
 然后使用：
-```python
+
+````python
 from pypdf import PdfReader
 reader = PdfReader("file.pdf")
 ```”
 ````
+`````
 
 ## 技术说明
 
@@ -1100,34 +1121,34 @@ SKILL.md 前置元数据需要 `name`（最多 64 个字符）和 `description`�
 
 ### 核心质量
 
-* [ ] 描述具体并包含关键词
-* [ ] 描述同时包含技能做什么和何时使用
-* [ ] SKILL.md 正文少于 500 行
-* [ ] 额外细节位于独立文件（如需要）
-* [ ] 没有时间敏感信息（或位于“旧模式”章节）
-* [ ] 全文术语一致
-* [ ] 示例具体，不抽象
-* [ ] 文件引用保持一层深度
-* [ ] 适当使用渐进披露
-* [ ] 工作流步骤清晰
+- [ ] 描述具体并包含关键词
+- [ ] 描述同时包含技能做什么和何时使用
+- [ ] SKILL.md 正文少于 500 行
+- [ ] 额外细节位于独立文件（如需要）
+- [ ] 没有时间敏感信息（或位于“旧模式”章节）
+- [ ] 全文术语一致
+- [ ] 示例具体，不抽象
+- [ ] 文件引用保持一层深度
+- [ ] 适当使用渐进披露
+- [ ] 工作流步骤清晰
 
 ### 代码和脚本
 
-* [ ] 脚本解决问题，而不是甩锅给代理
-* [ ] 错误处理明确且有帮助
-* [ ] 没有“巫术常量”（所有值都有理由）
-* [ ] 必需包列在指令中，并验证可用
-* [ ] 脚本有清晰文档
-* [ ] 没有 Windows 风格路径（全部使用正斜杠）
-* [ ] 关键操作有验证步骤
-* [ ] 质量关键任务包含反馈循环
+- [ ] 脚本解决问题，而不是甩锅给代理
+- [ ] 错误处理明确且有帮助
+- [ ] 没有“巫术常量”（所有值都有理由）
+- [ ] 必需包列在指令中，并验证可用
+- [ ] 脚本有清晰文档
+- [ ] 没有 Windows 风格路径（全部使用正斜杠）
+- [ ] 关键操作有验证步骤
+- [ ] 质量关键任务包含反馈循环
 
 ### 测试
 
-* [ ] 至少创建三个评估
-* [ ] 使用 Haiku、Sonnet 和 Opus 测试
-* [ ] 使用真实场景测试
-* [ ] 纳入团队反馈（如适用）
+- [ ] 至少创建三个评估
+- [ ] 使用 Haiku、Sonnet 和 Opus 测试
+- [ ] 使用真实场景测试
+- [ ] 纳入团队反馈（如适用）
 
 ## 下一步
 

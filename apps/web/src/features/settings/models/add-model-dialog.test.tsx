@@ -5,7 +5,10 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AddModelDialog } from './add-model-dialog'
-import type { ModelEntry, SettingsResponse } from '@feynman-learn-partner/contracts'
+import type {
+  ModelEntry,
+  SettingsResponse,
+} from '@feynman-learn-partner/contracts'
 
 const apiMocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
@@ -68,7 +71,9 @@ function renderDialog(settings: Partial<SettingsResponse> = {}) {
     onSaved: vi.fn(),
     initial: { ...snapshot, ...settings },
   }
-  const view = render(<AddModelDialog {...props} />, { wrapper: withWorkspaceScope() })
+  const view = render(<AddModelDialog {...props} />, {
+    wrapper: withWorkspaceScope(),
+  })
   return { ...view, props }
 }
 
@@ -230,7 +235,9 @@ describe('AddModelDialog', () => {
       ...snapshot,
       models: [existingModel('deepseek-chat')],
     })
-    render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />, { wrapper: withWorkspaceScope() })
+    render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />, {
+      wrapper: withWorkspaceScope(),
+    })
 
     await user.selectOptions(
       await screen.findByRole('combobox', { name: '供应商' }),
@@ -249,7 +256,9 @@ describe('AddModelDialog', () => {
     apiMocks.getSettings
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(snapshot)
-    render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />, { wrapper: withWorkspaceScope() })
+    render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />, {
+      wrapper: withWorkspaceScope(),
+    })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('offline')
     await user.click(screen.getByRole('button', { name: '重试' }))

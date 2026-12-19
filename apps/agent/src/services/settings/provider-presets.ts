@@ -1,4 +1,7 @@
-import type { ProviderPreset, ReasoningLevel } from '@feynman-learn-partner/contracts'
+import type {
+  ProviderPreset,
+  ReasoningLevel,
+} from '@feynman-learn-partner/contracts'
 
 // Keep provider endpoints and capabilities here so the UI never duplicates them.
 // Calibrated against the official API documentation on 2026-12-19.
@@ -98,12 +101,21 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
 ]
 
-export function modelReasoning(providerId: string, modelId: string, stored: ReasoningLevel[]) {
+export function modelReasoning(
+  providerId: string,
+  modelId: string,
+  stored: ReasoningLevel[],
+) {
   if (providerId === 'custom') return { reasoningLevels: [] }
-  const preset = PROVIDER_PRESETS.find(provider => provider.id === providerId)
-    ?.models.find(model => model.id === modelId)
+  const preset = PROVIDER_PRESETS.find(
+    provider => provider.id === providerId,
+  )?.models.find(model => model.id === modelId)
   // Models no longer in the catalog retain their saved capabilities.
   const reasoningLevels = preset?.reasoningLevels ?? stored
-  const defaultReasoningLevel = preset?.defaultReasoningLevel ?? reasoningLevels[0]
-  return { reasoningLevels, ...(defaultReasoningLevel && { defaultReasoningLevel }) }
+  const defaultReasoningLevel =
+    preset?.defaultReasoningLevel ?? reasoningLevels[0]
+  return {
+    reasoningLevels,
+    ...(defaultReasoningLevel && { defaultReasoningLevel }),
+  }
 }

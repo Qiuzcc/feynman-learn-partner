@@ -435,7 +435,9 @@ describe('ChatRoute', () => {
     ])
     await renderRoute(createValue())
 
-    expect(await screen.findByRole('button', { name: '展开知识文档面板' })).toBeEnabled()
+    expect(
+      await screen.findByRole('button', { name: '展开知识文档面板' }),
+    ).toBeEnabled()
   })
 
   it('shows the toggle when the runtime already has messages', async () => {

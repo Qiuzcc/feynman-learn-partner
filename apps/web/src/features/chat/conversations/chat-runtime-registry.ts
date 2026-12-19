@@ -38,7 +38,9 @@ export type ChatRuntimeRegistry = {
   releaseRun: (runtimeKey: string) => void
 }
 
-export function useChatRuntimeRegistry(signal?: AbortSignal): ChatRuntimeRegistry {
+export function useChatRuntimeRegistry(
+  signal?: AbortSignal,
+): ChatRuntimeRegistry {
   const [records, setRecords] = useState<ChatRuntimeRecord[]>([])
   const [activeRuntimeKey, setActiveRuntimeKeyState] = useState<string | null>(
     null,

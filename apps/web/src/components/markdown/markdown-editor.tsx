@@ -96,6 +96,9 @@ export function MarkdownEditor({
   }, [readOnly])
 
   return (
-    <div ref={rootRef} className={scrollable ? 'h-full overflow-y-auto' : undefined} />
+    <div
+      ref={rootRef}
+      className={scrollable ? 'h-full overflow-y-auto' : undefined}
+    />
   )
 }

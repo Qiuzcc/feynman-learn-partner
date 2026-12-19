@@ -4,31 +4,62 @@ import { handleChatStream, type ChatStreamHandlerParams } from '@mastra/ai-sdk'
 import type { Mastra } from '@mastra/core/mastra'
 import type { MemoryConfigInternal } from '@mastra/core/memory'
 import type { Memory } from '@mastra/memory'
-import { createUIMessageStreamResponse, type UIMessage, type UIMessageChunk } from 'ai'
-import { DEFAULT_CONTEXT_USAGE_LIMIT, getConversationTitlePreview } from '@feynman-learn-partner/contracts'
-import { ContextService, ContextUnavailableError } from '../../services/context/context-service'
-import { LatestUserEditError, replaceLatestUserMessage } from '../../services/conversation/latest-user-edit'
+import {
+  createUIMessageStreamResponse,
+  type UIMessage,
+  type UIMessageChunk,
+} from 'ai'
+import {
+  DEFAULT_CONTEXT_USAGE_LIMIT,
+  getConversationTitlePreview,
+} from '@feynman-learn-partner/contracts'
+import {
+  ContextService,
+  ContextUnavailableError,
+} from '../../services/context/context-service'
+import {
+  LatestUserEditError,
+  replaceLatestUserMessage,
+} from '../../services/conversation/latest-user-edit'
 import type { Owner } from '../../auth/identity'
-import { ExecutionError, withExecutionFence, type executionFor } from '../../services/execution/execution'
+import {
+  ExecutionError,
+  withExecutionFence,
+  type executionFor,
+} from '../../services/execution/execution'
 import { MemoryError, memoryFor } from '../../services/conversation/memory'
 import { RuntimeError, type BackendRuntime } from '../../runtime/runtime'
 import { SettingsError } from '../../services/settings/settings'
 import type { BackendPools } from '../../db/pools'
 
-const requestSchema = z.object({
-  messages: z.array(z.object({
-    id: z.string(),
-    role: z.enum(['system', 'user', 'assistant']),
-    parts: z.array(z.record(z.string(), z.unknown())),
-  }).passthrough()).min(1),
-  memory: z.object({
-    thread: z.string().min(1),
-    options: z.record(z.string(), z.unknown()).optional(),
-  }).strict(),
-  replaceFromMessageId: z.string().min(1).optional(),
-}).strict()
-const compactSchema = z.object({ threadId: z.string().trim().min(1).max(128) }).strict()
-const suggestionsSchema = z.object({ threadId: z.string().trim().min(1).max(128).optional() }).strict()
+const requestSchema = z
+  .object({
+    messages: z
+      .array(
+        z
+          .object({
+            id: z.string(),
+            role: z.enum(['system', 'user', 'assistant']),
+            parts: z.array(z.record(z.string(), z.unknown())),
+          })
+          .passthrough(),
+      )
+      .min(1),
+    memory: z
+      .object({
+        thread: z.string().min(1),
+        options: z.record(z.string(), z.unknown()).optional(),
+      })
+      .strict(),
+    replaceFromMessageId: z.string().min(1).optional(),
+  })
+  .strict()
+const compactSchema = z
+  .object({ threadId: z.string().trim().min(1).max(128) })
+  .strict()
+const suggestionsSchema = z
+  .object({ threadId: z.string().trim().min(1).max(128).optional() })
+  .strict()
 
 type Env = { Variables: { owner: Owner } }
 export type ChatDeps = {
@@ -40,7 +71,12 @@ export type ChatDeps = {
 }
 
 class ChatError extends Error {
-  constructor(readonly status: number, message: string) { super(message) }
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
 }
 
 function parseWith<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -50,18 +86,29 @@ function parseWith<T>(schema: z.ZodType<T>, value: unknown): T {
 }
 
 async function parseJson(request: Request): Promise<unknown> {
-  try { return await request.json() } catch { throw new ChatError(400, 'Invalid JSON body') }
+  try {
+    return await request.json()
+  } catch {
+    throw new ChatError(400, 'Invalid JSON body')
+  }
 }
 
 function rejectClientIdentity(request: Request) {
   const url = new URL(request.url)
-  if (url.searchParams.has('userId') || url.searchParams.has('resourceId')) throw new ChatError(400, 'Client identity is not accepted')
+  if (url.searchParams.has('userId') || url.searchParams.has('resourceId'))
+    throw new ChatError(400, 'Client identity is not accepted')
 }
 
-function firstUserText(messages: z.infer<typeof requestSchema>['messages']): string | null {
+function firstUserText(
+  messages: z.infer<typeof requestSchema>['messages'],
+): string | null {
   for (const message of messages) {
     if (message.role !== 'user') continue
-    const text = message.parts.filter(part => part.type === 'text' && typeof part.text === 'string').map(part => part.text).join('').trim()
+    const text = message.parts
+      .filter(part => part.type === 'text' && typeof part.text === 'string')
+      .map(part => part.text)
+      .join('')
+      .trim()
     if (text) return text
   }
   return null
@@ -77,7 +124,11 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-function withLifecycle<T>(source: ReadableStream<T>, signal: AbortSignal, onFinally: () => Promise<void>): ReadableStream<T> {
+function withLifecycle<T>(
+  source: ReadableStream<T>,
+  signal: AbortSignal,
+  onFinally: () => Promise<void>,
+): ReadableStream<T> {
   const reader = source.getReader()
   let finalized = false
   let cancellation: Promise<void> | undefined
@@ -89,7 +140,11 @@ function withLifecycle<T>(source: ReadableStream<T>, signal: AbortSignal, onFina
   }
   const cancel = () => {
     cancellation ??= (async () => {
-      try { await reader.cancel() } finally { await finalize() }
+      try {
+        await reader.cancel()
+      } finally {
+        await finalize()
+      }
     })()
     void cancellation.catch(() => {})
     return cancellation
@@ -111,16 +166,22 @@ function withLifecycle<T>(source: ReadableStream<T>, signal: AbortSignal, onFina
         controller.error(error)
       }
     },
-    async cancel() { await cancel() },
+    async cancel() {
+      await cancel()
+    },
   })
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined
 }
 
 function tokenCount(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? value
+    : undefined
 }
 
 function latestStepTokens(metadata: unknown): number | undefined {
@@ -129,43 +190,75 @@ function latestStepTokens(metadata: unknown): number | undefined {
   const usage = asRecord(asRecord(steps.at(-1))?.usage)
   const input = tokenCount(usage?.inputTokens)
   const output = tokenCount(usage?.outputTokens)
-  return input === undefined || output === undefined ? undefined : input + output
+  return input === undefined || output === undefined
+    ? undefined
+    : input + output
 }
 
-export function withAwaitedProactiveCompaction(stream: ReadableStream<UIMessageChunk>, options: {
-  threshold: number
-  shouldCompact: () => Promise<boolean>
-  compact: () => Promise<unknown>
-}): ReadableStream<UIMessageChunk> {
+export function withAwaitedProactiveCompaction(
+  stream: ReadableStream<UIMessageChunk>,
+  options: {
+    threshold: number
+    shouldCompact: () => Promise<boolean>
+    compact: () => Promise<unknown>
+  },
+): ReadableStream<UIMessageChunk> {
   let checked = false
   let pending: Promise<void> | undefined
-  return stream.pipeThrough(new TransformStream<UIMessageChunk, UIMessageChunk>({
-    transform(chunk, controller) {
-      controller.enqueue(chunk)
-      if (checked || chunk.type !== 'finish') return
-      checked = true
-      const used = latestStepTokens(chunk.messageMetadata)
-      if (used === undefined || options.threshold <= 0 || used < options.threshold) return
-      pending = (async () => {
-        try {
-          if (await options.shouldCompact()) await options.compact()
-        } catch {
+  return stream.pipeThrough(
+    new TransformStream<UIMessageChunk, UIMessageChunk>({
+      transform(chunk, controller) {
+        controller.enqueue(chunk)
+        if (checked || chunk.type !== 'finish') return
+        checked = true
+        const used = latestStepTokens(chunk.messageMetadata)
+        if (
+          used === undefined ||
+          options.threshold <= 0 ||
+          used < options.threshold
+        )
           return
-        }
-      })()
-    },
-    async flush() { await pending },
-  }))
+        pending = (async () => {
+          try {
+            if (await options.shouldCompact()) await options.compact()
+          } catch {
+            return
+          }
+        })()
+      },
+      async flush() {
+        await pending
+      },
+    }),
+  )
 }
 
 function errorResponse(error: unknown): Response {
-  if (error && typeof error === 'object' && 'status' in error && [401, 503].includes(Number(error.status))) return new Response(null, { status: Number(error.status) as 401 | 503 })
-  if (error instanceof ChatError || error instanceof MemoryError || error instanceof RuntimeError || error instanceof SettingsError || error instanceof ExecutionError) {
+  if (
+    error &&
+    typeof error === 'object' &&
+    'status' in error &&
+    [401, 503].includes(Number(error.status))
+  )
+    return new Response(null, { status: Number(error.status) as 401 | 503 })
+  if (
+    error instanceof ChatError ||
+    error instanceof MemoryError ||
+    error instanceof RuntimeError ||
+    error instanceof SettingsError ||
+    error instanceof ExecutionError
+  ) {
     return Response.json({ error: error.message }, { status: error.status })
   }
-  if (error instanceof LatestUserEditError) return Response.json({ error: error.message, code: error.code }, { status: 409 })
-  if (error instanceof ContextUnavailableError) return Response.json({ error: error.message }, { status: 503 })
-  if (error instanceof SyntaxError || error instanceof z.ZodError) return Response.json({ error: 'Invalid request' }, { status: 400 })
+  if (error instanceof LatestUserEditError)
+    return Response.json(
+      { error: error.message, code: error.code },
+      { status: 409 },
+    )
+  if (error instanceof ContextUnavailableError)
+    return Response.json({ error: error.message }, { status: 503 })
+  if (error instanceof SyntaxError || error instanceof z.ZodError)
+    return Response.json({ error: 'Invalid request' }, { status: 400 })
   return Response.json({ error: 'Internal server error' }, { status: 500 })
 }
 
@@ -182,101 +275,160 @@ export function chatFor(deps: ChatDeps) {
 
     const ready = deferred<Response>()
     const completion = deferred<void>()
-    const work = deps.execution.withExecution(owner, thread.id, async execution => {
-      let lifecycleError: unknown
-      try {
-        await scoped.assertNoActiveKnowledgeRun(owner, thread.id)
-        const requestContext = deps.runtime.requestContext({ owner, binding, threadId: thread.id, generation: execution.generation })
-        const abortSignal = AbortSignal.any([request.signal, execution.signal])
-        if (body.replaceFromMessageId) {
-          const newMessage = body.messages.at(-1)
-          if (!newMessage || newMessage.role !== 'user') throw new ChatError(400, 'Edited message must be a user message')
-          await withExecutionFence(execution, () => replaceLatestUserMessage({
-            memory: deps.memory,
-            resourceId: owner.resourceId,
+    const work = deps.execution.withExecution(
+      owner,
+      thread.id,
+      async execution => {
+        let lifecycleError: unknown
+        try {
+          await scoped.assertNoActiveKnowledgeRun(owner, thread.id)
+          const requestContext = deps.runtime.requestContext({
+            owner,
+            binding,
             threadId: thread.id,
-            replaceFromMessageId: body.replaceFromMessageId!,
-            newMessage: newMessage as unknown as UIMessage,
-            requestContext,
-          }))
-        }
-
-        let currentThread = thread
-        if (!currentThread.title && currentThread.metadata?.titleSource !== 'manual' && !currentThread.metadata?.fallbackTitle) {
-          const preview = getConversationTitlePreview(firstUserText(body.messages) ?? '')
-          if (preview) {
-            currentThread = await withExecutionFence(execution, () => deps.memory.updateThread({
-              id: thread.id,
-              metadata: { ...currentThread.metadata, fallbackTitle: preview },
-            }))
+            generation: execution.generation,
+          })
+          const abortSignal = AbortSignal.any([
+            request.signal,
+            execution.signal,
+          ])
+          if (body.replaceFromMessageId) {
+            const newMessage = body.messages.at(-1)
+            if (!newMessage || newMessage.role !== 'user')
+              throw new ChatError(400, 'Edited message must be a user message')
+            await withExecutionFence(execution, () =>
+              replaceLatestUserMessage({
+                memory: deps.memory,
+                resourceId: owner.resourceId,
+                threadId: thread.id,
+                replaceFromMessageId: body.replaceFromMessageId!,
+                newMessage: newMessage as unknown as UIMessage,
+                requestContext,
+              }),
+            )
           }
-        }
 
-        const providerOptions = await deps.runtime.reasoningProviderOptions(requestContext)
-        const steps: Array<{ usage: unknown; modelId?: string }> = []
-        const stream = await handleChatStream({
-          mastra: deps.mastra,
-          agentId: 'personalAssistant',
-          version: 'v7',
-          params: {
-            messages: body.messages as unknown as ChatStreamHandlerParams['messages'],
-            requestContext,
-            abortSignal,
-            memory: {
-              thread: thread.id,
-              resource: owner.resourceId,
-              options: {
-                ...body.memory.options,
-                ...deps.runtime.memoryOptions(requestContext),
-              } as unknown as MemoryConfigInternal,
+          let currentThread = thread
+          if (
+            !currentThread.title &&
+            currentThread.metadata?.titleSource !== 'manual' &&
+            !currentThread.metadata?.fallbackTitle
+          ) {
+            const preview = getConversationTitlePreview(
+              firstUserText(body.messages) ?? '',
+            )
+            if (preview) {
+              currentThread = await withExecutionFence(execution, () =>
+                deps.memory.updateThread({
+                  id: thread.id,
+                  metadata: {
+                    ...currentThread.metadata,
+                    fallbackTitle: preview,
+                  },
+                }),
+              )
+            }
+          }
+
+          const providerOptions =
+            await deps.runtime.reasoningProviderOptions(requestContext)
+          const steps: Array<{ usage: unknown; modelId?: string }> = []
+          const stream = await handleChatStream({
+            mastra: deps.mastra,
+            agentId: 'personalAssistant',
+            version: 'v7',
+            params: {
+              messages:
+                body.messages as unknown as ChatStreamHandlerParams['messages'],
+              requestContext,
+              abortSignal,
+              memory: {
+                thread: thread.id,
+                resource: owner.resourceId,
+                options: {
+                  ...body.memory.options,
+                  ...deps.runtime.memoryOptions(requestContext),
+                } as unknown as MemoryConfigInternal,
+              },
+              ...(providerOptions
+                ? {
+                    providerOptions: providerOptions as NonNullable<
+                      ChatStreamHandlerParams['providerOptions']
+                    >,
+                  }
+                : {}),
             },
-            ...(providerOptions ? { providerOptions: providerOptions as NonNullable<ChatStreamHandlerParams['providerOptions']> } : {}),
-          },
-          messageMetadata: ({ part }) => {
-            if (part.type === 'start') return { createdAt: new Date().toISOString() }
-            if (part.type === 'finish-step') {
-              steps.push({ usage: part.usage, ...(part.response.modelId ? { modelId: part.response.modelId } : {}) })
+            messageMetadata: ({ part }) => {
+              if (part.type === 'start')
+                return { createdAt: new Date().toISOString() }
+              if (part.type === 'finish-step') {
+                steps.push({
+                  usage: part.usage,
+                  ...(part.response.modelId
+                    ? { modelId: part.response.modelId }
+                    : {}),
+                })
+                return undefined
+              }
+              if (part.type === 'finish')
+                return { usage: part.totalUsage, steps: [...steps] }
               return undefined
-            }
-            if (part.type === 'finish') return { usage: part.totalUsage, steps: [...steps] }
-            return undefined
-          },
-          onError: () => 'Chat generation failed',
-        })
-        const compacted = withAwaitedProactiveCompaction(stream, {
-          threshold: binding.contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT,
-          shouldCompact: async () => {
-            const usage = await contextService.usage(owner.resourceId, thread.id)
-            return !usage.isCompacting && usage.canCompact
-          },
-          compact: () => withExecutionFence(execution, () => contextService.compact(owner.resourceId, thread.id, requestContext)),
-        })
-        const response = createUIMessageStreamResponse({
-          stream: withLifecycle(compacted, abortSignal, async () => {
-            try {
-              await withExecutionFence(execution, () => deps.memory.settled({ threadId: thread.id, resourceId: owner.resourceId }))
-            } catch (error) {
-              lifecycleError = error
-            } finally {
-              completion.resolve()
-            }
-          }),
-        })
-        ready.resolve(response)
-        await completion.promise
-        if (lifecycleError) throw lifecycleError
-        return response
-      } catch (error) {
-        ready.reject(error)
-        completion.resolve()
-        throw error
-      }
-    })
+            },
+            onError: () => 'Chat generation failed',
+          })
+          const compacted = withAwaitedProactiveCompaction(stream, {
+            threshold: binding.contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT,
+            shouldCompact: async () => {
+              const usage = await contextService.usage(
+                owner.resourceId,
+                thread.id,
+              )
+              return !usage.isCompacting && usage.canCompact
+            },
+            compact: () =>
+              withExecutionFence(execution, () =>
+                contextService.compact(
+                  owner.resourceId,
+                  thread.id,
+                  requestContext,
+                ),
+              ),
+          })
+          const response = createUIMessageStreamResponse({
+            stream: withLifecycle(compacted, abortSignal, async () => {
+              try {
+                await withExecutionFence(execution, () =>
+                  deps.memory.settled({
+                    threadId: thread.id,
+                    resourceId: owner.resourceId,
+                  }),
+                )
+              } catch (error) {
+                lifecycleError = error
+              } finally {
+                completion.resolve()
+              }
+            }),
+          })
+          ready.resolve(response)
+          await completion.promise
+          if (lifecycleError) throw lifecycleError
+          return response
+        } catch (error) {
+          ready.reject(error)
+          completion.resolve()
+          throw error
+        }
+      },
+    )
     void work.catch(error => ready.reject(error))
     return ready.promise
   }
 
-  async function contextUsage(owner: Owner, request: Request): Promise<Response> {
+  async function contextUsage(
+    owner: Owner,
+    request: Request,
+  ): Promise<Response> {
     rejectClientIdentity(request)
     const threadId = new URL(request.url).searchParams.get('threadId')
     if (!threadId) throw new ChatError(400, 'threadId is required')
@@ -284,19 +436,42 @@ export function chatFor(deps: ChatDeps) {
     return Response.json(await contextService.usage(owner.resourceId, threadId))
   }
 
-  async function compactContext(owner: Owner, request: Request): Promise<Response> {
+  async function compactContext(
+    owner: Owner,
+    request: Request,
+  ): Promise<Response> {
     rejectClientIdentity(request)
     const body = parseWith(compactSchema, await parseJson(request))
     await scoped.ownedThread(owner, body.threadId)
     const binding = await deps.runtime.bindModel(owner, body.threadId)
     await deps.runtime.resolveModel(owner, binding)
-    return deps.execution.withExecution(owner, body.threadId, async execution => {
-      const requestContext = deps.runtime.requestContext({ owner, binding, threadId: body.threadId, generation: execution.generation })
-      return Response.json(await withExecutionFence(execution, () => contextService.compact(owner.resourceId, body.threadId, requestContext)))
-    })
+    return deps.execution.withExecution(
+      owner,
+      body.threadId,
+      async execution => {
+        const requestContext = deps.runtime.requestContext({
+          owner,
+          binding,
+          threadId: body.threadId,
+          generation: execution.generation,
+        })
+        return Response.json(
+          await withExecutionFence(execution, () =>
+            contextService.compact(
+              owner.resourceId,
+              body.threadId,
+              requestContext,
+            ),
+          ),
+        )
+      },
+    )
   }
 
-  async function welcomeSuggestions(owner: Owner, request: Request): Promise<Response> {
+  async function welcomeSuggestions(
+    owner: Owner,
+    request: Request,
+  ): Promise<Response> {
     rejectClientIdentity(request)
     const body = parseWith(suggestionsSchema, await parseJson(request))
     if (body.threadId) await scoped.ownedThread(owner, body.threadId)
@@ -304,8 +479,20 @@ export function chatFor(deps: ChatDeps) {
     const binding = await deps.runtime.bindModel(owner, threadId)
     await deps.runtime.resolveModel(owner, binding)
     return deps.execution.withExecution(owner, threadId, async execution => {
-      const requestContext = deps.runtime.requestContext({ owner, binding, threadId, generation: execution.generation })
-      const suggestions = await deps.runtime.generateSuggestions(requestContext, AbortSignal.any([request.signal, execution.signal, AbortSignal.timeout(10000)]))
+      const requestContext = deps.runtime.requestContext({
+        owner,
+        binding,
+        threadId,
+        generation: execution.generation,
+      })
+      const suggestions = await deps.runtime.generateSuggestions(
+        requestContext,
+        AbortSignal.any([
+          request.signal,
+          execution.signal,
+          AbortSignal.timeout(10000),
+        ]),
+      )
       return Response.json({ suggestions })
     })
   }
@@ -315,21 +502,42 @@ export function chatFor(deps: ChatDeps) {
 
 export type BackendChat = ReturnType<typeof chatFor>
 
-export function mountChat(app: Hono, requireOwner: (headers: Headers) => Promise<Owner>, deps: ChatDeps) {
+export function mountChat(
+  app: Hono,
+  requireOwner: (headers: Headers) => Promise<Owner>,
+  deps: ChatDeps,
+) {
   const chat = chatFor(deps)
   const routes = new Hono<Env>()
-  const handler = (operation: (c: Context<Env>, owner: Owner) => Promise<Response>) => async (c: Context<Env>) => {
-    try {
-      const owner = await requireOwner(c.req.raw.headers)
-      return await operation(c, owner)
-    } catch (error) { return errorResponse(error) }
-  }
-  routes.post('/chat/:agentId', handler(async (c, owner) => {
-    if (c.req.param('agentId') !== 'personalAssistant') return c.body(null, 404)
-    return chat.streamChat(owner, c.req.raw)
-  }))
-  routes.get('/context/usage', handler((c, owner) => chat.contextUsage(owner, c.req.raw)))
-  routes.post('/context/compact', handler((c, owner) => chat.compactContext(owner, c.req.raw)))
-  routes.post('/suggestions/welcome', handler((c, owner) => chat.welcomeSuggestions(owner, c.req.raw)))
+  const handler =
+    (operation: (c: Context<Env>, owner: Owner) => Promise<Response>) =>
+    async (c: Context<Env>) => {
+      try {
+        const owner = await requireOwner(c.req.raw.headers)
+        return await operation(c, owner)
+      } catch (error) {
+        return errorResponse(error)
+      }
+    }
+  routes.post(
+    '/chat/:agentId',
+    handler(async (c, owner) => {
+      if (c.req.param('agentId') !== 'personalAssistant')
+        return c.body(null, 404)
+      return chat.streamChat(owner, c.req.raw)
+    }),
+  )
+  routes.get(
+    '/context/usage',
+    handler((c, owner) => chat.contextUsage(owner, c.req.raw)),
+  )
+  routes.post(
+    '/context/compact',
+    handler((c, owner) => chat.compactContext(owner, c.req.raw)),
+  )
+  routes.post(
+    '/suggestions/welcome',
+    handler((c, owner) => chat.welcomeSuggestions(owner, c.req.raw)),
+  )
   app.route('/', routes)
 }

@@ -75,12 +75,14 @@ describe('replaceLatestUserMessage', () => {
 
     expect(calls).toEqual(['save', 'delete'])
     expect(memory.saveMessages).toHaveBeenCalledWith({
-      messages: [expect.objectContaining({
-        id: 'new-u2',
-        threadId: 'thread-a',
-        resourceId: 'resource-a',
-        createdAt: new Date('2026-01-01T00:00:05.000Z'),
-      })],
+      messages: [
+        expect.objectContaining({
+          id: 'new-u2',
+          threadId: 'thread-a',
+          resourceId: 'resource-a',
+          createdAt: new Date('2026-01-01T00:00:05.000Z'),
+        }),
+      ],
     })
     expect(memory.deleteMessages).toHaveBeenCalledWith(['u2', 'a2'])
     expect(result.savedMessage.id).toBe('new-u2')
@@ -102,13 +104,15 @@ describe('replaceLatestUserMessage', () => {
         calls.push('rollback')
       })
 
-    await expect(replaceLatestUserMessage({
-      memory,
-      resourceId: 'resource-a',
-      threadId: 'thread-a',
-      replaceFromMessageId: 'u2',
-      newMessage: newMessage(),
-    })).rejects.toThrow('delete failed')
+    await expect(
+      replaceLatestUserMessage({
+        memory,
+        resourceId: 'resource-a',
+        threadId: 'thread-a',
+        replaceFromMessageId: 'u2',
+        newMessage: newMessage(),
+      }),
+    ).rejects.toThrow('delete failed')
 
     expect(calls).toEqual(['save', 'delete-failed', 'rollback'])
     expect(memory.deleteMessages).toHaveBeenLastCalledWith(['new-u2'])
@@ -123,13 +127,15 @@ describe('replaceLatestUserMessage', () => {
       dbMessage('u3', 'user', 4),
     ])
 
-    await expect(replaceLatestUserMessage({
-      memory,
-      resourceId: 'resource-a',
-      threadId: 'thread-a',
-      replaceFromMessageId: 'u2',
-      newMessage: newMessage(),
-    })).rejects.toMatchObject({ status: 409 })
+    await expect(
+      replaceLatestUserMessage({
+        memory,
+        resourceId: 'resource-a',
+        threadId: 'thread-a',
+        replaceFromMessageId: 'u2',
+        newMessage: newMessage(),
+      }),
+    ).rejects.toMatchObject({ status: 409 })
 
     expect(calls).toEqual([])
   })
@@ -158,13 +164,15 @@ describe('replaceLatestUserMessage', () => {
       dbMessage('a1', 'assistant', 1),
     ])
 
-    await expect(replaceLatestUserMessage({
-      memory,
-      resourceId: 'resource-a',
-      threadId: 'thread-a',
-      replaceFromMessageId: 'missing',
-      newMessage: newMessage(),
-    })).rejects.toMatchObject({ status: 409 })
+    await expect(
+      replaceLatestUserMessage({
+        memory,
+        resourceId: 'resource-a',
+        threadId: 'thread-a',
+        replaceFromMessageId: 'missing',
+        newMessage: newMessage(),
+      }),
+    ).rejects.toMatchObject({ status: 409 })
 
     expect(calls).toEqual([])
   })

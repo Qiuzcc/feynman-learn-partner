@@ -11,7 +11,10 @@ import {
   reasoningLabels,
   supportsReasoning,
 } from './models/model-options'
-import type { ReasoningLevel, SettingsResponse } from '@feynman-learn-partner/contracts'
+import type {
+  ReasoningLevel,
+  SettingsResponse,
+} from '@feynman-learn-partner/contracts'
 
 type Draft = {
   modelEntryId: string
@@ -23,9 +26,14 @@ export function ConversationSettings() {
   const form = useSettingsForm()
   const { settings, loading, loadError } = form
   const [changes, setDraft] = useState<Draft | null>(null)
-  const draft: Draft = changes ?? (settings ? draftFromSettings(settings) : {
-    modelEntryId: '', contextUsageLimit: null,
-  })
+  const draft: Draft =
+    changes ??
+    (settings
+      ? draftFromSettings(settings)
+      : {
+          modelEntryId: '',
+          contextUsageLimit: null,
+        })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
@@ -65,13 +73,15 @@ export function ConversationSettings() {
     setError(null)
     setSuccess(null)
     try {
-      await form.save(version => form.api.saveConversationDefaults(version, {
-        modelEntryId: draft.modelEntryId,
-        ...(showReasoning ? { reasoningLevel: draft.reasoningLevel } : {}),
-        contextUsageLimit: contextLimits.length
-          ? draft.contextUsageLimit
-          : null,
-      }))
+      await form.save(version =>
+        form.api.saveConversationDefaults(version, {
+          modelEntryId: draft.modelEntryId,
+          ...(showReasoning ? { reasoningLevel: draft.reasoningLevel } : {}),
+          contextUsageLimit: contextLimits.length
+            ? draft.contextUsageLimit
+            : null,
+        }),
+      )
       setDraft(null)
       setSuccess('会话配置已保存')
     } catch (reason) {
@@ -97,11 +107,7 @@ export function ConversationSettings() {
         ) : loadError ? (
           <div role="alert" className="grid gap-3 py-6 text-meta">
             <p className="text-destructive">{loadError}</p>
-            <Button
-              className="w-fit"
-              variant="outline"
-              onClick={reload}
-            >
+            <Button className="w-fit" variant="outline" onClick={reload}>
               重试
             </Button>
           </div>
@@ -171,7 +177,8 @@ export function ConversationSettings() {
                   </select>
                 </label>
                 <p className="text-meta text-muted-foreground">
-                  当前模型窗口 {formatContextWindow(selectedModel!.contextWindow!)}
+                  当前模型窗口{' '}
+                  {formatContextWindow(selectedModel!.contextWindow!)}
                   ，已选择{' '}
                   {formatContextWindow(
                     draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT,
@@ -185,7 +192,11 @@ export function ConversationSettings() {
                 暂无已连接的模型，请先在模型管理中配置。
               </p>
             )}
-            {form.conflict && <Button disabled={saving} onClick={reload}>重新加载</Button>}
+            {form.conflict && (
+              <Button disabled={saving} onClick={reload}>
+                重新加载
+              </Button>
+            )}
             {error && (
               <p role="alert" className="text-meta text-destructive">
                 {error}
@@ -232,7 +243,8 @@ function draftFromSettings(settings: SettingsResponse): Draft {
     connectedModels[0]
   if (!model) return { modelEntryId: '', contextUsageLimit: null }
   const { reasoningLevel, contextUsageLimit } = normalizeModelConfig(model, {
-    reasoningLevel: model.id === defaults.modelEntryId ? defaults.reasoningLevel : null,
+    reasoningLevel:
+      model.id === defaults.modelEntryId ? defaults.reasoningLevel : null,
     contextUsageLimit: defaults.contextUsageLimit,
   })
   return {

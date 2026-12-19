@@ -11,7 +11,9 @@ import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { ConversationApiError } from '@/lib/http/request'
 
 function unavailable(cause: unknown) {
-  return cause instanceof ConversationApiError && [403, 404].includes(cause.status)
+  return (
+    cause instanceof ConversationApiError && [403, 404].includes(cause.status)
+  )
 }
 
 export type DocumentPageProps = {
@@ -39,7 +41,12 @@ export function DocumentPage({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const requestKey = JSON.stringify([scope.origin, scope.userId, scope.epoch, documentId])
+  const requestKey = JSON.stringify([
+    scope.origin,
+    scope.userId,
+    scope.epoch,
+    documentId,
+  ])
   const currentRequestKey = useRef<string | null>(null)
 
   useLayoutEffect(() => {
@@ -53,7 +60,8 @@ export function DocumentPage({
     if (scope.signal.aborted || !documentId) return
     let active = true
 
-    void knowledgeApi(scope).visitKnowledgeDocument(documentId)
+    void knowledgeApi(scope)
+      .visitKnowledgeDocument(documentId)
       .then(loaded => {
         if (!active || scope.signal.aborted) return
         // A new document/resource always starts in the safe readonly state.
@@ -71,7 +79,8 @@ export function DocumentPage({
         setConfirmOpen(false)
         setDocument(null)
         setDraft('')
-        if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
+        if (unavailable(cause))
+          void navigate({ to: '/knowledge', replace: true })
         else setError(errorMessage(cause))
       })
       .finally(() => {
@@ -83,7 +92,8 @@ export function DocumentPage({
     }
   }, [documentId, requestKey, scope, navigate])
 
-  const isCurrent = () => !scope.signal.aborted && currentRequestKey.current === requestKey
+  const isCurrent = () =>
+    !scope.signal.aborted && currentRequestKey.current === requestKey
   const dirty = document !== null && draft !== document.content
 
   const save = async (returnAfter: boolean) => {
@@ -93,7 +103,10 @@ export function DocumentPage({
     setSaving(true)
     setError(null)
     try {
-      const updated = await knowledgeApi(scope).updateKnowledgeDocument(id, content)
+      const updated = await knowledgeApi(scope).updateKnowledgeDocument(
+        id,
+        content,
+      )
       if (!isCurrent()) return
       setDocument(updated)
       setDraft(updated.content)

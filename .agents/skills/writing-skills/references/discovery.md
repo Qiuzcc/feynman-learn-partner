@@ -24,28 +24,35 @@ description: Use when [具体触发条件和症状]
 # 技能名称
 
 ## 概述
+
 这是什么？用 1-2 句话说明核心原则。
 
 ## 何时使用
+
 [只有在决策不明显时才使用小型内联流程图]
 
 包含症状和用例的项目符号列表
 何时不要使用
 
 ## 核心模式（适用于技术 / 模式）
+
 前后代码对比
 
 ## 快速参考
+
 用于快速浏览常见操作的表格或项目符号
 
 ## 实现
+
 简单模式内联代码
 重型参考或可复用工具链接到文件
 
 ## 常见错误
+
 哪里会出错，以及如何修复
 
 ## 实际影响（可选）
+
 具体结果
 ```
 
@@ -86,7 +93,7 @@ description: Use when implementing any feature or bugfix, before writing impleme
 **内容：**
 
 - 使用具体触发条件、症状和情况，表明技能适用
-- 描述 *问题*（竞态条件、行为不一致），而不是 *语言特定症状*（setTimeout、sleep）
+- 描述 _问题_（竞态条件、行为不一致），而不是 _语言特定症状_（setTimeout、sleep）
 - 除非技能本身与特定技术相关，否则保持触发条件与技术无关
 - 如果技能与特定技术相关，在触发条件中明确说明
 - 使用第三人称（注入系统提示词）
@@ -151,10 +158,12 @@ search-conversations supports multiple modes and filters. Run --help for details
 
 ```markdown
 # ❌ 不好：重复工作流细节
+
 When searching, dispatch subagent with template...
 [重复 20 行指令]
 
 # ✅ 好：引用其他技能
+
 Always use subagents (50-100x context savings). REQUIRED: Use [other-skill-name] for workflow.
 ```
 
@@ -162,11 +171,13 @@ Always use subagents (50-100x context savings). REQUIRED: Use [other-skill-name]
 
 ```markdown
 # ❌ 不好：冗长示例（42 词）
+
 用户：“我们以前如何处理 React Router 认证错误？”
 你：我会搜索过去的对话，查找 React Router 认证模式。
 [派发子代理，搜索查询：“React Router authentication error handling 401”]
 
 # ✅ 好：最小示例（20 词）
+
 用户：“我们以前如何处理 React Router 认证错误？”
 你：搜索中……
 [派发子代理 → 综合]

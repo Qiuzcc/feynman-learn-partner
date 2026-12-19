@@ -142,10 +142,10 @@ export function AppShell({
             {offline ? (
               <OfflinePage />
             ) : guest &&
-            (protectedPath ||
-              (route !== '/' &&
-                route !== '/settings/' &&
-                route !== '/settings/appearance')) ? (
+              (protectedPath ||
+                (route !== '/' &&
+                  route !== '/settings/' &&
+                  route !== '/settings/appearance')) ? (
               <GuestHome />
             ) : (
               <Outlet />
