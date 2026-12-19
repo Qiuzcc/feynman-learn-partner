@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
+import { CONTEXT_LIMIT_TIERS, REASONING_LEVELS } from '@feynman-learn-partner/contracts'
 import type { ConversationDTO, ConversationMessagesPage, ForkConversationResponse } from '@feynman-learn-partner/contracts'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import type { StorageThreadType } from '@mastra/core/memory'
@@ -15,8 +16,8 @@ const DEFAULT_CONTEXT_USAGE_LIMIT = 200000
 const NEW_CONVERSATION_TITLE = '新会话'
 const modelConfigSchema = z.object({
   modelEntryId: z.string().min(1),
-  reasoningLevel: z.enum(['off', 'standard', 'deep']).optional(),
-  contextUsageLimit: z.union([z.literal(null), z.literal(200000), z.literal(400000), z.literal(1024000)]),
+  reasoningLevel: z.enum(REASONING_LEVELS).optional(),
+  contextUsageLimit: z.literal(CONTEXT_LIMIT_TIERS).nullable(),
 }).strict()
 const createSchema = z.object({ modelConfig: modelConfigSchema.optional() }).strict()
 const renameSchema = z.object({ title: z.string() }).strict()

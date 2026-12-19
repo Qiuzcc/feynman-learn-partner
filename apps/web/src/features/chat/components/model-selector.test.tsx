@@ -12,17 +12,17 @@ vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
 const gpt: ModelEntry = {
   id: 'gpt', connectionId: 'c', providerId: 'openai', providerName: 'OpenAI',
   baseUrl: 'https://example.com', modelId: 'gpt', contextWindow: 400_000,
-  reasoningLevels: ['off', 'standard', 'deep'], status: 'connected',
+  defaultReasoningLevel: 'high', reasoningLevels: ['none', 'high', 'max'], status: 'connected',
 }
 const claude: ModelEntry = {
-  ...gpt, id: 'claude', providerName: 'Anthropic', modelId: 'claude', contextWindow: 200_000,
+  ...gpt, id: 'claude', providerName: 'Anthropic', modelId: 'claude', reasoningLevels: ['low', 'medium', 'high', 'xhigh', 'max'], defaultReasoningLevel: 'max', contextWindow: 200_000,
 }
 const custom: ModelEntry = {
   id: 'custom', connectionId: 'c', providerId: 'custom', providerName: '自定义',
   baseUrl: 'https://example.com', modelId: 'local',
   reasoningLevels: [], status: 'connected',
 }
-const config = { modelEntryId: 'gpt', reasoningLevel: 'standard' as const, contextUsageLimit: 200_000 }
+const config = { modelEntryId: 'gpt', reasoningLevel: 'high' as const, contextUsageLimit: 200_000 }
 
 function props(overrides: Partial<Parameters<typeof ModelSelector>[0]> = {}) {
   return {
@@ -41,6 +41,15 @@ beforeEach(() => {
 })
 
 describe('ModelSelector', () => {
+  it('saves the 1M tier for a model with exactly one million tokens', async () => {
+    const user = userEvent.setup()
+    const value = props({ models: [{ ...gpt, contextWindow: 1_000_000 }] })
+    render(<ModelSelector {...value} />)
+    await user.click(screen.getByRole('button', { name: /gpt/i }))
+    await user.click(screen.getByRole('radio', { name: '1M' }))
+    expect(value.onChange).toHaveBeenCalledWith({ ...config, contextUsageLimit: 1_000_000 })
+  })
+
   it('opens the current model settings', async () => {
     const user = userEvent.setup()
     render(<ModelSelector {...props()} />)
@@ -55,14 +64,25 @@ describe('ModelSelector', () => {
     render(<ModelSelector {...value} />)
     await user.click(screen.getByRole('button', { name: /gpt/i }))
     await user.click(screen.getByRole('radio', { name: /claude/i }))
-    expect(value.onChange).toHaveBeenCalledWith({ modelEntryId: 'claude', reasoningLevel: 'standard', contextUsageLimit: 200_000 })
+    expect(value.onChange).toHaveBeenCalledWith({ modelEntryId: 'claude', reasoningLevel: 'max', contextUsageLimit: 200_000 })
+  })
+
+  it('only offers supported levels and saves the selected native effort', async () => {
+    const user = userEvent.setup()
+    const value = props({ modelConfig: { ...config, modelEntryId: 'claude' } })
+    render(<ModelSelector {...value} />)
+    await user.click(screen.getByRole('button', { name: /claude/i }))
+    const group = within(screen.getByRole('radiogroup', { name: '思考强度' }))
+    expect(group.queryByRole('radio', { name: '关闭' })).not.toBeInTheDocument()
+    await user.click(group.getByRole('radio', { name: '极高' }))
+    expect(value.onChange).toHaveBeenCalledWith({ ...config, modelEntryId: 'claude', reasoningLevel: 'xhigh' })
   })
 
   it('hides unsupported sections', async () => {
     const user = userEvent.setup()
     render(<ModelSelector {...props({ modelConfig: { ...config, modelEntryId: 'custom', reasoningLevel: null, contextUsageLimit: null } })} />)
     await user.click(screen.getByRole('button', { name: /local/i }))
-    expect(screen.queryByRole('radio', { name: '深度' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: '最高' })).not.toBeInTheDocument()
     expect(screen.queryByRole('radio', { name: '400K' })).not.toBeInTheDocument()
   })
 
@@ -75,10 +95,10 @@ describe('ModelSelector', () => {
 
   it('normalizes a stale snapshot for display without writing', async () => {
     const user = userEvent.setup()
-    const value = props({ models: [{ ...gpt, reasoningLevels: ['off', 'standard'] }] })
-    render(<ModelSelector {...value} modelConfig={{ ...config, reasoningLevel: 'deep', contextUsageLimit: 1_024_000 }} />)
+    const value = props({ models: [{ ...gpt, defaultReasoningLevel: 'high', reasoningLevels: ['none', 'high'] }] })
+    render(<ModelSelector {...value} modelConfig={{ ...config, reasoningLevel: 'max', contextUsageLimit: 1_000_000 }} />)
     await user.click(screen.getByRole('button', { name: /gpt/i }))
-    expect(screen.getByRole('radio', { name: '标准' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: '高' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('radio', { name: '200K' })).toHaveAttribute('aria-checked', 'true')
     expect(value.onChange).not.toHaveBeenCalled()
   })

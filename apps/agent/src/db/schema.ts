@@ -125,7 +125,7 @@ export const userSettings = app.table('user_settings', {
   userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
   workflowModels: jsonb('workflow_models').$type<Extract<WorkflowModels, { mode: 'custom' }>>(),
   defaultModelEntryId: text('default_model_entry_id'),
-  defaultReasoningLevel: text('default_reasoning_level').default('standard').notNull(),
+  defaultReasoningLevel: text('default_reasoning_level').$type<ReasoningLevel>(),
   contextUsageLimit: integer('context_usage_limit').default(200000),
   webSearchEncryptedApiKey: text('web_search_encrypted_api_key'),
   webSearchNonce: text('web_search_nonce'),
@@ -136,8 +136,8 @@ export const userSettings = app.table('user_settings', {
   ...dates(),
 }, t => [
   foreignKey({ columns: [t.defaultModelEntryId, t.userId], foreignColumns: [modelEntries.id, modelEntries.userId], name: 'user_settings_default_owner_fk' }),
-  check('user_settings_reasoning_check', sql`${t.defaultReasoningLevel} in ('off','standard','deep')`),
-  check('user_settings_context_check', sql`${t.contextUsageLimit} in (200000,400000,1024000)`),
+  check('user_settings_reasoning_check', sql`${t.defaultReasoningLevel} in ('none','low','medium','high','xhigh','max')`),
+  check('user_settings_context_check', sql`${t.contextUsageLimit} in (200000,400000,1000000)`),
 ])
 
 export const knowledgeRuns = app.table('knowledge_runs', {

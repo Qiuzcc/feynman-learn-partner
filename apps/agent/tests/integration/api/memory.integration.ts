@@ -43,7 +43,7 @@ test('跨线程工作记忆合并但观察记忆独立', async () => {
       const connectionId = randomUUID()
       const modelEntryId = randomUUID()
       await pools.db.insert(modelConnections).values({ id: connectionId, userId: owner.userId, providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1', encryptedApiKey: 'sealed', nonce: 'nonce' })
-      await pools.db.insert(modelEntries).values({ id: modelEntryId, userId: owner.userId, connectionId, providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'model-a', contextWindow: 200000, reasoningLevels: '["standard"]' })
+      await pools.db.insert(modelEntries).values({ id: modelEntryId, userId: owner.userId, connectionId, providerId: 'local', providerName: 'Local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'model-a', contextWindow: 200000, reasoningLevels: '["high"]' })
       await pools.db.insert(userSettings).values({ userId: owner.userId, defaultModelEntryId: modelEntryId })
       return { connectionId, modelEntryId }
     }
@@ -84,10 +84,10 @@ test('跨线程工作记忆合并但观察记忆独立', async () => {
 
     const defaultConversation = await createConversation(clientA, firstUrl)
     assert.equal(defaultConversation.modelConfig.modelEntryId, modelEntryId)
-    const bound = await request(clientA, firstUrl, 'PUT', `/conversations/${a1.id}/model-config`, { modelEntryId, reasoningLevel: 'standard', contextUsageLimit: 200000 })
+    const bound = await request(clientA, firstUrl, 'PUT', `/conversations/${a1.id}/model-config`, { modelEntryId, reasoningLevel: 'high', contextUsageLimit: 200000 })
     if (bound.status !== 200) assert.fail(await bound.text())
     const boundConversation = (await bound.json()).conversation
-    assert.deepEqual(boundConversation.modelConfig, { modelEntryId, reasoningLevel: 'standard', contextUsageLimit: 200000 })
+    assert.deepEqual(boundConversation.modelConfig, { modelEntryId, reasoningLevel: 'high', contextUsageLimit: 200000 })
     assert.equal(JSON.stringify(boundConversation).includes('baseUrl'), false)
     assert.equal((await request(clientB, secondUrl, 'PUT', `/conversations/${a1.id}/model-config`, { modelEntryId, contextUsageLimit: 200000 })).status, 404)
 

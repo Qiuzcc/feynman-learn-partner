@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, eq, isNull, notInArray, or } from 'drizzle-orm'
 import type { CreateModelsInput, ModelEntry, ModelTestResult, ReasoningLevel, SaveConversationDefaultsInput, SettingsResponse, SettingsSnapshot, UpdateModelInput, WorkflowModels } from '@feynman-learn-partner/contracts'
 import { modelConnections, modelEntries, knowledgeRuns, userSettings } from '../../db/schema'
-import { PROVIDER_PRESETS } from './provider-presets'
+import { modelReasoning, PROVIDER_PRESETS } from './provider-presets'
 import { testModelConnections, testWebSearchConnection, type ModelTestInput } from './model-connection-tester'
 import type { BackendPools } from '../../db/pools'
 import { createCredentials, type Scope } from './credentials'
@@ -23,11 +23,10 @@ export class SettingsError extends Error {
 }
 
 function initialDefaults(entry: ModelEntry) {
-  const levels = entry.reasoningLevels
   const limits = getAvailableContextLimits(entry.contextWindow ?? null)
   return {
     defaultModelEntryId: entry.id,
-    defaultReasoningLevel: levels.includes('standard') ? 'standard' : levels[0] ?? 'standard',
+    defaultReasoningLevel: entry.defaultReasoningLevel ?? null,
     contextUsageLimit: limits.includes(DEFAULT_CONTEXT_LIMIT) ? DEFAULT_CONTEXT_LIMIT : null,
   }
 }
@@ -44,7 +43,7 @@ function model(row: typeof modelEntries.$inferSelect): ModelEntry {
     baseUrl: row.baseUrl, modelId: row.modelId,
     ...(row.displayName && { displayName: row.displayName }),
     ...(row.contextWindow !== null && { contextWindow: row.contextWindow }),
-    reasoningLevels: JSON.parse(row.reasoningLevels ?? '[]'),
+    ...modelReasoning(row.providerId, row.modelId, JSON.parse(row.reasoningLevels)),
     status: row.status as ModelEntry['status'],
     ...(row.lastTestedAt && { lastTestedAt: row.lastTestedAt.toISOString() }),
     ...(row.lastError && { lastError: row.lastError }),
@@ -64,7 +63,7 @@ export class SettingsStore {
       models: models.map(row => model(row)),
       connections: connections.map(row => ({ id: row.id, providerId: row.providerId, providerName: row.providerName, baseUrl: row.baseUrl, apiKeyConfigured: true })),
       webSearch: { provider: 'deepseek', apiKeyConfigured: Boolean(s?.webSearchEncryptedApiKey), status: (s?.webSearchStatus ?? 'untested') as SettingsSnapshot['webSearch']['status'], ...(s?.webSearchLastTestedAt && { lastTestedAt: s.webSearchLastTestedAt.toISOString() }), ...(s?.webSearchLastError && { lastError: s.webSearchLastError }) },
-      conversationDefaults: { modelEntryId: s?.defaultModelEntryId ?? null, reasoningLevel: (s?.defaultReasoningLevel ?? 'standard') as ReasoningLevel, contextUsageLimit: s?.contextUsageLimit ?? null },
+      conversationDefaults: { modelEntryId: s?.defaultModelEntryId ?? null, reasoningLevel: s?.defaultReasoningLevel ?? null, contextUsageLimit: s?.contextUsageLimit ?? null },
     }
     return { ...snapshot, providerPresets: PROVIDER_PRESETS, version: s?.version ?? 0 }
   }
@@ -161,7 +160,7 @@ export class SettingsStore {
           id: randomUUID(), userId: this.owner.userId, connectionId,
           providerId: input.providerId, providerName: input.providerName, baseUrl: normalizeUrl(input.baseUrl),
           modelId: item.modelId, displayName: item.displayName, contextWindow: item.contextWindow,
-          reasoningLevels: JSON.stringify(item.reasoningLevels ?? []), status: 'connected', lastTestedAt: new Date(),
+          reasoningLevels: JSON.stringify(modelReasoning(input.providerId, item.modelId, item.reasoningLevels ?? []).reasoningLevels), status: 'connected', lastTestedAt: new Date(),
         }).onConflictDoNothing().returning()
         if (added && !firstAdded) firstAdded = model(added)
       }
@@ -175,22 +174,13 @@ export class SettingsStore {
     const current = await this.getSettings()
     const target = current.models.find(model => model.id === id)
     if (!target) throw new SettingsError(404, 'Model not found')
-    if (target.providerId === 'custom' && input.reasoningLevels?.length)
-      throw new SettingsError(400, 'Custom models do not support reasoning levels')
-    const workflow = current.workflowModels
-    const levels = input.reasoningLevels
-    if (levels && workflow.mode === 'custom' && [workflow.outline, workflow.document].some(
-      stage => stage.modelEntryId === id && !supportsLevel(levels, stage.reasoningLevel),
-    )) {
-      throw new SettingsError(400, '请先在工作流设置中调整该模型的思考强度')
-    }
     const { key } = await this.secret(target.connectionId)
     const apiKey = input.apiKey?.trim() ? input.apiKey : key
     await this.test(apiKey, { apiKey, models: current.models.filter(model => model.connectionId === target.connectionId).map(model => ({ modelId: model.modelId, baseUrl: target.baseUrl })) })
     return this.transaction(version, async tx => {
       const sealed = this.deps.credentials.seal(this.scope(target.connectionId), apiKey)
       await tx.update(modelConnections).set({ encryptedApiKey: sealed, nonce: JSON.parse(sealed).nonce }).where(and(eq(modelConnections.id, target.connectionId), eq(modelConnections.userId, this.owner.userId)))
-      await tx.update(modelEntries).set({ displayName: input.displayName, contextWindow: input.contextWindow, reasoningLevels: input.reasoningLevels ? JSON.stringify(input.reasoningLevels) : undefined, status: 'connected', lastTestedAt: new Date(), lastError: null }).where(and(eq(modelEntries.id, id), eq(modelEntries.userId, this.owner.userId)))
+      await tx.update(modelEntries).set({ displayName: input.displayName, contextWindow: input.contextWindow, status: 'connected', lastTestedAt: new Date(), lastError: null }).where(and(eq(modelEntries.id, id), eq(modelEntries.userId, this.owner.userId)))
       await tx.update(modelEntries).set({ status: 'connected', lastTestedAt: new Date() }).where(and(eq(modelEntries.connectionId, target.connectionId), eq(modelEntries.userId, this.owner.userId)))
     })
   }
@@ -249,10 +239,13 @@ export class SettingsStore {
   }
   async saveConversationDefaults(version: number, input: SaveConversationDefaultsInput): Promise<View> {
     const current = await this.getSettings()
-    if (!current.models.some(model => model.id === input.modelEntryId)) throw new SettingsError(404, 'Model not found')
-    if (input.contextUsageLimit != null && ![200000, 400000, 1024000].includes(input.contextUsageLimit)) throw new SettingsError(400, 'Unsupported context usage limit')
+    const selected = current.models.find(model => model.id === input.modelEntryId)
+    if (!selected) throw new SettingsError(404, 'Model not found')
+    const level = input.reasoningLevel ?? selected.defaultReasoningLevel
+    if (!supportsLevel(selected.reasoningLevels, level)) throw new SettingsError(400, 'Invalid reasoning level')
+    if (input.contextUsageLimit != null && !getAvailableContextLimits(selected.contextWindow ?? null).includes(input.contextUsageLimit)) throw new SettingsError(400, 'Unsupported context usage limit')
     return this.transaction(version, async tx => {
-      await tx.update(userSettings).set({ defaultModelEntryId: input.modelEntryId, defaultReasoningLevel: input.reasoningLevel, contextUsageLimit: input.contextUsageLimit }).where(eq(userSettings.userId, this.owner.userId))
+      await tx.update(userSettings).set({ defaultModelEntryId: input.modelEntryId, defaultReasoningLevel: level ?? null, contextUsageLimit: input.contextUsageLimit }).where(eq(userSettings.userId, this.owner.userId))
     })
   }
 }

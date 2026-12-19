@@ -24,8 +24,8 @@ const settings: SettingsView = {
   connections: [],
   providerPresets: [],
   models: [
-    { ...base, id: 'a', modelId: 'A', reasoningLevels: ['standard', 'deep'] },
-    { ...base, id: 'b', modelId: 'B', reasoningLevels: ['off', 'standard'] },
+    { ...base, id: 'a', modelId: 'A', reasoningLevels: ['high', 'max'] },
+    { ...base, id: 'b', modelId: 'B', defaultReasoningLevel: 'high', reasoningLevels: ['none', 'high'] },
     {
       ...base,
       id: 'c',
@@ -42,15 +42,15 @@ const settings: SettingsView = {
   },
   conversationDefaults: {
     modelEntryId: 'a',
-    reasoningLevel: 'standard',
+    reasoningLevel: 'high',
     contextUsageLimit: null,
   },
   workflowModels: { mode: 'follow' },
 }
 const custom: WorkflowModels = {
   mode: 'custom',
-  outline: { modelEntryId: 'a', reasoningLevel: 'deep' },
-  document: { modelEntryId: 'b', reasoningLevel: 'standard' },
+  outline: { modelEntryId: 'a', reasoningLevel: 'max' },
+  document: { modelEntryId: 'b', reasoningLevel: 'high' },
 }
 
 beforeEach(() => {
@@ -78,17 +78,17 @@ it('requires both stages and clears custom settings only on save', async () => {
   expect(save()).toBeDisabled()
   expect(within(combo('生成大纲模型')).getAllByRole('option')).toHaveLength(4)
   await user.selectOptions(combo('生成大纲模型'), 'a')
-  await user.selectOptions(combo('生成大纲思考强度'), 'deep')
+  await user.selectOptions(combo('生成大纲思考强度'), 'max')
   expect(save()).toBeDisabled()
   await user.selectOptions(combo('生成正文模型'), 'b')
-  expect(combo('生成正文思考强度')).toHaveValue('standard')
+  expect(combo('生成正文思考强度')).toHaveValue('high')
   await user.click(save())
   await waitFor(() =>
     expect(api.saveWorkflowModels).toHaveBeenCalledWith(7, custom),
   )
   await user.click(await changeMode('跟随会话'))
   await user.click(screen.getByRole('button', { name: '取消更改' }))
-  expect(combo('生成大纲思考强度')).toHaveValue('deep')
+  expect(combo('生成大纲思考强度')).toHaveValue('max')
   await user.click(await changeMode('跟随会话'))
   await user.click(save())
   await waitFor(() =>
@@ -104,9 +104,9 @@ it('resets changed model levels, permits the same model twice and omits unsuppor
   render(<WorkflowSettings />, { wrapper: withWorkspaceScope() })
   expect(await changeMode('单独设置')).toBeChecked()
   await user.selectOptions(combo('生成大纲模型'), 'b')
-  expect(combo('生成大纲思考强度')).toHaveValue('standard')
+  expect(combo('生成大纲思考强度')).toHaveValue('high')
   expect(save()).toBeEnabled()
-  await user.selectOptions(combo('生成正文思考强度'), 'off')
+  await user.selectOptions(combo('生成正文思考强度'), 'none')
   await user.selectOptions(combo('生成大纲模型'), 'c')
   expect(
     screen.queryByRole('combobox', { name: '生成大纲思考强度' }),
@@ -115,6 +115,6 @@ it('resets changed model levels, permits the same model twice and omits unsuppor
   expect(api.saveWorkflowModels).toHaveBeenCalledWith(7, {
     mode: 'custom',
     outline: { modelEntryId: 'c' },
-    document: { modelEntryId: 'b', reasoningLevel: 'off' },
+    document: { modelEntryId: 'b', reasoningLevel: 'none' },
   })
 })

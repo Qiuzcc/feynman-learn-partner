@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
   defaultReasoningLevel,
+  reasoningLabels,
   supportsReasoning,
 } from './models/model-options'
 import { useSettingsForm } from './models/use-model-options'
@@ -23,7 +24,6 @@ const stages = [
   ['outline', '生成大纲', ListTree],
   ['document', '生成正文', FileText],
 ] as const
-const labels = { off: '关闭', standard: '标准', deep: '深度' }
 const grid =
   'grid gap-3 @min-[430px]:grid-cols-[minmax(0,1.6fr)_minmax(130px,1fr)] @min-[620px]:grid-cols-[150px_minmax(0,1.6fr)_minmax(130px,1fr)] @min-[620px]:items-center @min-[620px]:gap-[18px]'
 const selectStyle =
@@ -129,7 +129,7 @@ function StageRow({
             {!model && <option value="">请先选择模型</option>}
             {model?.reasoningLevels.map(level => (
               <option key={level} value={level}>
-                {labels[level]}
+                {reasoningLabels[level]}
               </option>
             ))}
           </select>

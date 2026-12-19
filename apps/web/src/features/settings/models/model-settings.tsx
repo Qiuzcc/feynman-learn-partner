@@ -11,12 +11,9 @@ import {
 } from '@/components/ui/dialog'
 import { AddModelDialog } from './add-model-dialog'
 import type { SettingsView } from '../api'
+import { formatContextWindow } from './model-options'
 import { useSettingsForm } from './use-model-options'
 import type { ModelEntry } from '@feynman-learn-partner/contracts'
-
-function formatContextWindow(value?: number) {
-  return value ? `${Math.round(value / 1000)}K 上下文` : ''
-}
 
 export function ModelSettings() {
   const { api, settings, setSettings, loading, loadError: error, conflict, reload, save } = useSettingsForm()
@@ -24,9 +21,6 @@ export function ModelSettings() {
   const [editing, setEditing] = useState<ModelEntry | null>(null)
   const [editName, setEditName] = useState('')
   const [editContext, setEditContext] = useState('')
-  const [editReasoning, setEditReasoning] = useState<
-    ModelEntry['reasoningLevels']
-  >([])
   const [editKey, setEditKey] = useState('')
   const [showEditKey, setShowEditKey] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -75,7 +69,6 @@ export function ModelSettings() {
         api.updateModel(version, model.id, {
           displayName: model.displayName,
           contextWindow: model.contextWindow,
-          reasoningLevels: model.reasoningLevels,
         }),
       `${model.modelId} 连接测试成功`,
     )
@@ -85,7 +78,6 @@ export function ModelSettings() {
     setEditing(model)
     setEditName(model.displayName ?? model.modelId)
     setEditContext(model.contextWindow?.toString() ?? '')
-    setEditReasoning(model.reasoningLevels)
     setEditKey('')
     setShowEditKey(false)
     setActionError(null)
@@ -100,8 +92,6 @@ export function ModelSettings() {
     (editName.trim() !== (editing.displayName ?? editing.modelId) ||
       (editContext ? Number(editContext) : null) !==
         (editing.contextWindow ?? null) ||
-      [...editReasoning].sort().join(',') !==
-        [...editing.reasoningLevels].sort().join(',') ||
       editKey.trim() !== '')
 
   function requestEditClose() {
@@ -115,7 +105,6 @@ export function ModelSettings() {
     await runAction(editing.id, version => api.updateModel(version, editing.id, {
       displayName: editName.trim(),
       contextWindow: editContext ? Number(editContext) : null,
-      ...(editing.providerId === 'custom' ? {} : { reasoningLevels: editReasoning }),
       ...(editKey.trim() ? { apiKey: editKey } : {}),
     }))
   }
@@ -192,7 +181,7 @@ export function ModelSettings() {
                     {model.providerName}
                     {model.displayName ? ` · ${model.displayName}` : ''}
                     {model.contextWindow
-                      ? ` · ${formatContextWindow(model.contextWindow)}`
+                      ? ` · ${formatContextWindow(model.contextWindow)} 上下文`
                       : ''}
                   </p>
                   {deletionHint(model.id) && (
@@ -309,56 +298,6 @@ export function ModelSettings() {
                   onChange={event => setEditContext(event.target.value)}
                 />
               </label>
-              {editing.providerId !== 'custom' && (
-                <fieldset className="grid gap-2">
-                  <legend className="text-body font-medium">模型能力</legend>
-                  <label className="flex items-center gap-2 text-body">
-                    <input
-                      type="checkbox"
-                      checked={editReasoning.includes('off')}
-                      disabled={Boolean(busyId)}
-                      onChange={event =>
-                        setEditReasoning(current =>
-                          event.target.checked
-                            ? [...current, 'off']
-                            : current.filter(level => level !== 'off'),
-                        )
-                      }
-                    />
-                    关闭
-                  </label>
-                  <label className="flex items-center gap-2 text-body">
-                    <input
-                      type="checkbox"
-                      checked={editReasoning.includes('standard')}
-                      disabled={Boolean(busyId)}
-                      onChange={event =>
-                        setEditReasoning(current =>
-                          event.target.checked
-                            ? [...current, 'standard']
-                            : current.filter(level => level !== 'standard'),
-                        )
-                      }
-                    />
-                    标准
-                  </label>
-                  <label className="flex items-center gap-2 text-body">
-                    <input
-                      type="checkbox"
-                      checked={editReasoning.includes('deep')}
-                      disabled={Boolean(busyId)}
-                      onChange={event =>
-                        setEditReasoning(current =>
-                          event.target.checked
-                            ? [...current, 'deep']
-                            : current.filter(level => level !== 'deep'),
-                        )
-                      }
-                    />
-                    深度
-                  </label>
-                </fieldset>
-              )}
               <label className="grid gap-1.5 text-body font-medium">
                 API Key
                 <div className="relative">

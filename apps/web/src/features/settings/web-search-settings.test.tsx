@@ -25,7 +25,7 @@ const snapshot: SettingsResponse & { version: number } = {
   workflowModels: { mode: 'follow' },
   conversationDefaults: {
     modelEntryId: null,
-    reasoningLevel: 'standard',
+    reasoningLevel: 'high',
     contextUsageLimit: null,
   },
   providerPresets: [],

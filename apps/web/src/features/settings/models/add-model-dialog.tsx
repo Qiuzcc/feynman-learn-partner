@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { ConversationApiError } from '@/lib/http/request'
 import type { SettingsView } from '../api'
+import { formatContextWindow } from './model-options'
 import { useSettingsForm } from './use-model-options'
 import type { ModelTestResult } from '@feynman-learn-partner/contracts'
 
@@ -23,10 +24,6 @@ export type AddModelDialogProps = {
 }
 
 type Mode = 'provider' | 'custom'
-
-function formatContextWindow(value?: number) {
-  return value ? `${Math.round(value / 1000)}K` : ''
-}
 
 export function AddModelDialog({
   open,
@@ -300,7 +297,7 @@ export function AddModelDialog({
                       <span className="text-muted-foreground">已添加</span>
                     )}
                     <span className="ml-auto text-muted-foreground">
-                      {formatContextWindow(model.contextWindow)}
+                      {model.contextWindow ? formatContextWindow(model.contextWindow) : ''}
                     </span>
                   </label>
                 ))}

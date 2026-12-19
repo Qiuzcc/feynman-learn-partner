@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test from 'node:test'
 import { eq, inArray } from 'drizzle-orm'
-import { knowledgeRuns, user } from '../../../src/db/schema'
+import { knowledgeRuns, modelEntries, user } from '../../../src/db/schema'
 import type { ModelTestInput } from '../../../src/services/settings/model-connection-tester'
 import { prepareBackendDatabase, registerClient } from '../../helpers/backend'
 import { startProviders } from '../../helpers/providers'
@@ -65,11 +65,11 @@ test('暂停后重启只允许本人恢复一次', async () => {
   const createModel = async (modelId: string, apiKey: string) => {
     const settings = await mutateSettings(clientA, firstUrl, 'POST', '/settings/models', {
       providerId: 'local', providerName: 'Local', baseUrl: providers.url, apiKey,
-      models: [{ modelId, contextWindow: 200000, reasoningLevels: ['standard', 'deep'] }],
+      models: [{ modelId, contextWindow: 200000, reasoningLevels: ['none', 'high', 'xhigh', 'max'] }],
     })
     return settings.models.find((model: { modelId: string }) => model.modelId === modelId)
   }
-  const setDefault = (modelEntryId: string) => mutateSettings(clientA, firstUrl, 'PUT', '/settings/conversation-defaults', { modelEntryId, reasoningLevel: 'standard', contextUsageLimit: 200000 })
+  const setDefault = (modelEntryId: string) => mutateSettings(clientA, firstUrl, 'PUT', '/settings/conversation-defaults', { modelEntryId, reasoningLevel: 'high', contextUsageLimit: 200000 })
   const createConversation = async (withMessage = true) => {
     const response = await request(clientA, firstUrl, 'POST', '/conversations', {})
     await assertStatus(response, 201)
@@ -147,8 +147,8 @@ test('暂停后重启只允许本人恢复一次', async () => {
     const workflowPath = '/settings/workflow-models'
     await mutateSettings(clientA, firstUrl, 'PUT', workflowPath, {
       mode: 'custom',
-      outline: { modelEntryId: planner.id, reasoningLevel: 'deep' },
-      document: { modelEntryId: writer.id, reasoningLevel: 'standard' },
+      outline: { modelEntryId: planner.id, reasoningLevel: 'max' },
+      document: { modelEntryId: writer.id, reasoningLevel: 'xhigh' },
     })
     const lastGeneration = () => providers.calls.findLast(call =>
       call.path === '/v1/chat/completions' && !call.body.stream,
@@ -172,7 +172,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     assert.equal(suspended.outline.includes('workflow-planner'), true)
     assert.equal(JSON.stringify(suspended).includes('workflow-key-a'), false)
 
-    assert.equal(lastGeneration().reasoning_effort, 'high')
+    assert.equal(lastGeneration().reasoning_effort, 'max')
     await mutateSettings(clientA, firstUrl, 'PUT', workflowPath, { mode: 'follow' })
     await first.close()
     first = await startBackend({ ...options, baseURL: firstUrl, origins: [firstUrl] })
@@ -195,7 +195,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     await waitRun(runId, run => run.status === 'suspended' && run.stage === 'document')
     await assertLocked(a1.id)
     assert.equal(lastGeneration().model, 'workflow-writer')
-    assert.equal(lastGeneration().reasoning_effort, 'medium')
+    assert.equal(lastGeneration().reasoning_effort, 'xhigh')
     const documentResume = await request(clientA, firstUrl, 'POST', `/knowledge-docs/runs/${runId}/resume`, { document: '用户审定正文' })
     await assertStatus(documentResume, 202)
     await waitRun(runId, run => run.status === 'success' && run.stage === 'saved')
@@ -211,7 +211,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     // 已有会话的模型和强度都与新会话默认值不同。
     await setDefault(writer.id)
     await assertStatus(await request(clientA, firstUrl, 'PUT', `/conversations/${a2.id}/model-config`, {
-      modelEntryId: modelA.id, reasoningLevel: 'deep', contextUsageLimit: 200000,
+      modelEntryId: modelA.id, reasoningLevel: 'max', contextUsageLimit: 200000,
     }), 200)
     const concurrent = await Promise.all([create(a2.id), create(a2.id, secondUrl)])
     assert.deepEqual(concurrent.map(r => r.status).sort(), [201, 409])
@@ -219,7 +219,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     assert.equal((await (await request(clientA, firstUrl, 'GET', `/knowledge-docs/runs?threadId=${a2.id}`)).json()).runs.length, 1)
     await waitRun(cancelledId, run => run.status === 'suspended')
     assert.equal(lastGeneration().model, 'workflow-model-a')
-    assert.equal(lastGeneration().reasoning_effort, 'high')
+    assert.equal(lastGeneration().reasoning_effort, 'max')
     const anchor = (await getRun(cancelledId)).anchorMessageId
     const path = `/knowledge-docs/runs/${cancelledId}`
     await assertStatus(await cancel(cancelledId, true, clientB), 404)
@@ -307,8 +307,8 @@ test('暂停后重启只允许本人恢复一次', async () => {
 
     await mutateSettings(clientA, firstUrl, 'PUT', workflowPath, {
       mode: 'custom',
-      outline: { modelEntryId: planner.id, reasoningLevel: 'standard' },
-      document: { modelEntryId: modelA.id, reasoningLevel: 'deep' },
+      outline: { modelEntryId: planner.id, reasoningLevel: 'high' },
+      document: { modelEntryId: modelA.id, reasoningLevel: 'max' },
     })
     const invalidRunId = await start(a3.id)
     await waitRun(invalidRunId, run => run.status === 'suspended')
@@ -340,9 +340,10 @@ test('暂停后重启只允许本人恢复一次', async () => {
     const invalid = await invalidResume.json()
 
     await assertStatus(await request(clientA, firstUrl, 'PUT', `/conversations/${a2.id}/model-config`, {
-      modelEntryId: writer.id, reasoningLevel: 'deep', contextUsageLimit: 200000,
+      modelEntryId: writer.id, reasoningLevel: 'max', contextUsageLimit: 200000,
     }), 200)
-    await mutateSettings(clientA, firstUrl, 'PUT', '/settings/models/' + writer.id, { reasoningLevels: ['standard'] })
+    // Simulate a provider withdrawing a capability after the conversation was saved.
+    await pools.db.update(modelEntries).set({ reasoningLevels: '["high"]' }).where(eq(modelEntries.id, writer.id))
     const staleLevel = await create(a2.id)
     assert.equal(invalid.code, 'MODEL_REFERENCE_INVALID')
     await assertStatus(staleLevel, 409)

@@ -129,7 +129,7 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     const createModel = async (client: Client, baseURL: string, modelId: string) => {
       const settings = await mutateSettings(client, baseURL, 'POST', '/settings/models', {
         providerId: 'local', providerName: 'Local', baseUrl: providers.url, apiKey: secretMarker,
-        models: [{ modelId, contextWindow: 200000, reasoningLevels: ['standard'] }],
+        models: [{ modelId, contextWindow: 200000, reasoningLevels: ['high'] }],
       })
       return settings.models.find((model: { modelId: string }) => model.modelId === modelId)
     }
@@ -150,8 +150,8 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
 
     const modelA = await createModel(clientA, firstUrl, 'joint-model-a')
     const modelB = await createModel(clientB, secondUrl, 'joint-model-b')
-    await mutateSettings(clientA, firstUrl, 'PUT', '/settings/conversation-defaults', { modelEntryId: modelA.id, reasoningLevel: 'standard', contextUsageLimit: 200000 })
-    await mutateSettings(clientB, secondUrl, 'PUT', '/settings/conversation-defaults', { modelEntryId: modelB.id, reasoningLevel: 'standard', contextUsageLimit: 200000 })
+    await mutateSettings(clientA, firstUrl, 'PUT', '/settings/conversation-defaults', { modelEntryId: modelA.id, reasoningLevel: 'high', contextUsageLimit: 200000 })
+    await mutateSettings(clientB, secondUrl, 'PUT', '/settings/conversation-defaults', { modelEntryId: modelB.id, reasoningLevel: 'high', contextUsageLimit: 200000 })
     await mutateSettings(clientA, firstUrl, 'PUT', '/settings/web-search', { apiKey: secretMarker })
     const a1 = await createConversation(clientA, firstUrl)
     const a2 = await createConversation(clientA, firstUrl)

@@ -25,7 +25,7 @@ const runtimeConfig: ConversationRuntimeConfig = {
   providerName: 'OpenAI',
   baseUrl: 'https://api.openai.com/v1',
   modelId: 'gpt-4o-mini',
-  reasoningLevel: 'standard',
+  reasoningLevel: 'high',
   contextUsageLimit: 200_000,
 }
 

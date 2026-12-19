@@ -1,13 +1,14 @@
 import type { Owner } from '../../auth/identity'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
+import { CONTEXT_LIMIT_TIERS, REASONING_LEVELS } from '@feynman-learn-partner/contracts'
 import type { CreateModelsInput, SaveConversationDefaultsInput, UpdateModelInput } from '@feynman-learn-partner/contracts'
 import { settingsFor, SettingsError, type SettingsDeps } from '../../services/settings/settings'
 
 const optionalText = z.string().trim().min(1).max(256)
 const stageModel = z.strictObject({
   modelEntryId: z.string().trim().min(1).max(256),
-  reasoningLevel: z.enum(['off', 'standard', 'deep']).optional(),
+  reasoningLevel: z.enum(REASONING_LEVELS).optional(),
 }).transform(({ modelEntryId, reasoningLevel }) => ({
   modelEntryId, ...(reasoningLevel && { reasoningLevel }),
 }))
@@ -18,9 +19,9 @@ const workflowModels = z.discriminatedUnion('mode', [
 const createSchema = z.object({
   providerId: z.string().trim().min(1).max(128), providerName: z.string().trim().min(1).max(128),
   baseUrl: z.url().max(2048), apiKey: z.string().max(4096).optional(),
-  models: z.array(z.object({ modelId: z.string().trim().min(1).max(256), displayName: optionalText.optional(), contextWindow: z.number().int().positive().optional(), reasoningLevels: z.array(z.enum(['off', 'standard', 'deep'])).max(3).optional() })).min(1).max(50),
+  models: z.array(z.object({ modelId: z.string().trim().min(1).max(256), displayName: optionalText.optional(), contextWindow: z.number().int().positive().optional(), reasoningLevels: z.array(z.enum(REASONING_LEVELS)).max(REASONING_LEVELS.length).optional() })).min(1).max(50),
 })
-const updateSchema = z.object({ displayName: optionalText.optional(), contextWindow: z.number().int().positive().nullable().optional(), reasoningLevels: z.array(z.enum(['off', 'standard', 'deep'])).max(3).optional(), apiKey: z.string().max(4096).optional() })
+const updateSchema = z.strictObject({ displayName: optionalText.optional(), contextWindow: z.number().int().positive().nullable().optional(), apiKey: z.string().max(4096).optional() })
 
 type Env = { Variables: { owner: Owner } }
 export function mountSettings(app: Hono, requireOwner: (headers: Headers) => Promise<Owner>, deps: SettingsDeps) {
@@ -58,7 +59,7 @@ export function mountSettings(app: Hono, requireOwner: (headers: Headers) => Pro
   }))
   routes.put('/models/:id', handler(async (c, store) => {
     const body = parse(updateSchema, await c.req.json())
-    const input: UpdateModelInput = { ...(body.displayName !== undefined && { displayName: body.displayName }), ...(body.contextWindow !== undefined && { contextWindow: body.contextWindow }), ...(body.reasoningLevels !== undefined && { reasoningLevels: body.reasoningLevels }), ...(body.apiKey !== undefined && { apiKey: body.apiKey }) }
+    const input: UpdateModelInput = { ...(body.displayName !== undefined && { displayName: body.displayName }), ...(body.contextWindow !== undefined && { contextWindow: body.contextWindow }), ...(body.apiKey !== undefined && { apiKey: body.apiKey }) }
     return c.json(await store.updateModel(version(c), c.req.param('id')!, input))
   }))
   routes.delete('/models/:id', handler(async (c, store) => c.json(await store.deleteModel(version(c), c.req.param('id')!))))
@@ -67,7 +68,7 @@ export function mountSettings(app: Hono, requireOwner: (headers: Headers) => Pro
     c.json(await store.saveWorkflowModels(version(c), parse(workflowModels, await c.req.json()))),
   ))
   routes.put('/conversation-defaults', handler(async (c, store) => {
-    const body = parse(z.object({ modelEntryId: z.string().min(1), reasoningLevel: z.enum(['off', 'standard', 'deep']).optional(), contextUsageLimit: z.union([z.literal(null), z.literal(200000), z.literal(400000), z.literal(1024000)]).optional() }), await c.req.json())
+    const body = parse(z.object({ modelEntryId: z.string().min(1), reasoningLevel: z.enum(REASONING_LEVELS).optional(), contextUsageLimit: z.literal(CONTEXT_LIMIT_TIERS).nullable().optional() }), await c.req.json())
     const input: SaveConversationDefaultsInput = { modelEntryId: body.modelEntryId, ...(body.reasoningLevel !== undefined && { reasoningLevel: body.reasoningLevel }), ...(body.contextUsageLimit !== undefined && { contextUsageLimit: body.contextUsageLimit }) }
     return c.json(await store.saveConversationDefaults(version(c), input))
   }))

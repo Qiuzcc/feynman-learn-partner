@@ -71,6 +71,20 @@
       "when": 1797650221068,
       "tag": "0009_workflow_stage_bindings",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797652305746,
+      "tag": "0010_model_context_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797653057605,
+      "tag": "0011_native_reasoning_levels",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
-export type ReasoningLevel = 'off' | 'standard' | 'deep'
+export const REASONING_LEVELS = ['none', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+export type ReasoningLevel = (typeof REASONING_LEVELS)[number]
 
 export type ModelStatus = 'connected' | 'untested' | 'error'
 
@@ -34,6 +35,7 @@ export type ModelEntry = {
   displayName?: string
   contextWindow?: number
   reasoningLevels: ReasoningLevel[]
+  defaultReasoningLevel?: ReasoningLevel
   status: ModelStatus
   lastTestedAt?: string
   lastError?: string
@@ -69,7 +71,7 @@ export type SettingsSnapshot = {
   }
   conversationDefaults: {
     modelEntryId: string | null
-    reasoningLevel: ReasoningLevel
+    reasoningLevel: ReasoningLevel | null
     contextUsageLimit: number | null
   }
 }
@@ -96,7 +98,6 @@ export type CreateModelsInput = {
 export type UpdateModelInput = {
   displayName?: string
   contextWindow?: number | null
-  reasoningLevels?: ReasoningLevel[]
   apiKey?: string
 }
 

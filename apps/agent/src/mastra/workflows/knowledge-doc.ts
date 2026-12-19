@@ -1,3 +1,4 @@
+import { REASONING_LEVELS } from '@feynman-learn-partner/contracts'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import { z } from 'zod'
@@ -23,7 +24,7 @@ const runtimeConfigSchema = z
     providerName: z.string(),
     baseUrl: z.string(),
     modelId: z.string(),
-    reasoningLevel: z.enum(['off', 'standard', 'deep']).optional(),
+    reasoningLevel: z.enum(REASONING_LEVELS).optional(),
     contextUsageLimit: z.number().nullable(),
   })
   .transform(config => config as ConversationRuntimeConfig)

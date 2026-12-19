@@ -27,7 +27,7 @@ const snapshot: SettingsResponse & { version: number } = {
       modelId: 'gpt-5',
       displayName: 'GPT-5',
       contextWindow: 400000,
-      reasoningLevels: ['standard', 'deep'],
+      reasoningLevels: ['high', 'max'],
       status: 'connected',
     },
   ],
@@ -48,7 +48,7 @@ const snapshot: SettingsResponse & { version: number } = {
   workflowModels: { mode: 'follow' },
   conversationDefaults: {
     modelEntryId: null,
-    reasoningLevel: 'standard',
+    reasoningLevel: 'high',
     contextUsageLimit: null,
   },
   providerPresets: [
@@ -186,7 +186,6 @@ describe('ModelSettings', () => {
       expect(apiMocks.updateModel).toHaveBeenCalledWith(7, 'model-1', {
         displayName: 'GPT-5',
         contextWindow: 400000,
-        reasoningLevels: ['standard', 'deep'],
       }),
     )
     expect(apiMocks.createModels).not.toHaveBeenCalled()
@@ -251,7 +250,7 @@ describe('ModelSettings', () => {
     confirm.mockRestore()
   })
 
-  it('edits capabilities and rotates a masked shared key', async () => {
+  it('keeps capabilities read-only and rotates a masked shared key', async () => {
     const user = userEvent.setup()
     render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
@@ -260,7 +259,7 @@ describe('ModelSettings', () => {
     expect(key).toHaveAccessibleName('API Key')
     expect(key).toHaveAttribute('type', 'password')
     expect(key).toHaveValue('')
-    await user.click(screen.getByRole('checkbox', { name: '关闭' }))
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     await user.type(key, 'rotated-key')
     expect(
       screen.getByText(/轮换密钥会影响此连接下的所有模型/),
@@ -272,7 +271,6 @@ describe('ModelSettings', () => {
       expect(apiMocks.updateModel).toHaveBeenCalledWith(7, 'model-1', {
         displayName: 'GPT-5',
         contextWindow: 400000,
-        reasoningLevels: ['standard', 'deep', 'off'],
         apiKey: 'rotated-key',
       }),
     )
@@ -329,8 +327,8 @@ describe('ModelSettings', () => {
       ...snapshot,
       workflowModels: {
         mode: 'custom',
-        outline: { modelEntryId: 'other', reasoningLevel: 'deep' },
-        document: { modelEntryId: 'model-1', reasoningLevel: 'standard' },
+        outline: { modelEntryId: 'other', reasoningLevel: 'max' },
+        document: { modelEntryId: 'model-1', reasoningLevel: 'high' },
       },
     })
     render(<ModelSettings />, { wrapper: withWorkspaceScope() })

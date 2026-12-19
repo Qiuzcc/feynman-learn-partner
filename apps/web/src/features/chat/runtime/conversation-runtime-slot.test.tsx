@@ -171,7 +171,7 @@ beforeEach(() => {
     models: [],
     defaults: {
       modelEntryId: 'default-model',
-      reasoningLevel: 'standard',
+      reasoningLevel: 'high',
       contextUsageLimit: 200_000,
     },
     status: 'ready',
@@ -373,7 +373,7 @@ describe('ConversationRuntimeSlot', () => {
       expect.objectContaining({
         modelConfig: {
           modelEntryId: 'default-model',
-          reasoningLevel: 'standard',
+          reasoningLevel: 'high',
           contextUsageLimit: 200_000,
         },
       }),

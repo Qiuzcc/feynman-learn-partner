@@ -5,21 +5,13 @@ import {
   DEFAULT_CONTEXT_LIMIT,
   defaultContextLimit,
   defaultReasoningLevel,
+  formatContextWindow,
   getAvailableContextLimits,
+  normalizeModelConfig,
+  reasoningLabels,
   supportsReasoning,
 } from './models/model-options'
 import type { ReasoningLevel, SettingsResponse } from '@feynman-learn-partner/contracts'
-
-const reasoningLabels: Record<ReasoningLevel, string> = {
-  off: '关闭',
-  standard: '标准',
-  deep: '深度',
-}
-
-function contextLabel(limit: number) {
-  if (limit === 1_024_000) return '1M'
-  return `${limit / 1000}K`
-}
 
 type Draft = {
   modelEntryId: string
@@ -139,7 +131,7 @@ export function ConversationSettings() {
                 思考强度
                 <select
                   className="h-9 rounded-md border bg-background px-2"
-                  value={draft.reasoningLevel ?? 'standard'}
+                  value={draft.reasoningLevel ?? ''}
                   disabled={saving}
                   onChange={event =>
                     setDraft(current => ({
@@ -173,15 +165,15 @@ export function ConversationSettings() {
                   >
                     {contextLimits.map(limit => (
                       <option key={limit} value={limit}>
-                        {contextLabel(limit)}
+                        {formatContextWindow(limit)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <p className="text-meta text-muted-foreground">
-                  当前模型窗口 {contextLabel(selectedModel!.contextWindow!)}
+                  当前模型窗口 {formatContextWindow(selectedModel!.contextWindow!)}
                   ，已选择{' '}
-                  {contextLabel(
+                  {formatContextWindow(
                     draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT,
                   )}{' '}
                   作为历史上限
@@ -238,20 +230,14 @@ function draftFromSettings(settings: SettingsResponse): Draft {
   const model =
     connectedModels.find(item => item.id === defaults.modelEntryId) ??
     connectedModels[0]
-  const limits = getAvailableContextLimits(model?.contextWindow ?? null)
-  const supportsReasoning =
-    model && model.providerId !== 'custom' && model.reasoningLevels.length > 0
+  if (!model) return { modelEntryId: '', contextUsageLimit: null }
+  const { reasoningLevel, contextUsageLimit } = normalizeModelConfig(model, {
+    reasoningLevel: model.id === defaults.modelEntryId ? defaults.reasoningLevel : null,
+    contextUsageLimit: defaults.contextUsageLimit,
+  })
   return {
-    modelEntryId: model?.id ?? '',
-    reasoningLevel: supportsReasoning
-      ? model.reasoningLevels.includes(defaults.reasoningLevel)
-        ? defaults.reasoningLevel
-        : 'standard'
-      : undefined,
-    contextUsageLimit: limits.includes(defaults.contextUsageLimit ?? 0)
-      ? defaults.contextUsageLimit
-      : limits.includes(DEFAULT_CONTEXT_LIMIT)
-        ? DEFAULT_CONTEXT_LIMIT
-        : null,
+    modelEntryId: model.id,
+    ...(reasoningLevel && { reasoningLevel }),
+    contextUsageLimit,
   }
 }

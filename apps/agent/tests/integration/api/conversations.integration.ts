@@ -67,7 +67,7 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
         {
           modelId: 'local',
           contextWindow: 200000,
-          reasoningLevels: ['standard'],
+          reasoningLevels: ['high'],
         },
       ],
     },
@@ -78,7 +78,7 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
   const created = await request('/conversations', 'POST', {
     modelConfig: {
       modelEntryId,
-      reasoningLevel: 'standard',
+      reasoningLevel: 'high',
       contextUsageLimit: 200000,
     },
   })

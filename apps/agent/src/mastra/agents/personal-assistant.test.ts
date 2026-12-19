@@ -49,7 +49,7 @@ describe('personal assistant', () => {
       providerName: 'DeepSeek',
       baseUrl: 'https://api.deepseek.com/v1',
       modelId: 'deepseek-reasoner',
-      reasoningLevel: 'deep',
+      reasoningLevel: 'max',
       contextUsageLimit: 400_000,
     }
     const requestContext = new RequestContext()

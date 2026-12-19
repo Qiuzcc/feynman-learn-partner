@@ -150,7 +150,7 @@ function Probe() {
         onClick={() =>
           void conversations.updateModelConfig('thread-a', {
             modelEntryId: 'model-c',
-            contextUsageLimit: 1_024_000,
+            contextUsageLimit: 1_000_000,
           })
         }
       >
@@ -584,7 +584,7 @@ describe('ConversationsProvider', () => {
         modelConfig: {
           modelEntryId: 'model-c',
           reasoningLevel: null,
-          contextUsageLimit: 1_024_000,
+          contextUsageLimit: 1_000_000,
         },
       })
     await renderProvider()
@@ -611,7 +611,7 @@ describe('ConversationsProvider', () => {
       2,
       testScope,
       'thread-a',
-      { modelEntryId: 'model-c', contextUsageLimit: 1_024_000 },
+      { modelEntryId: 'model-c', contextUsageLimit: 1_000_000 },
     )
     expect(screen.getByTestId('model-config').textContent).toContain('model-c')
   })

@@ -24,7 +24,7 @@ const RUNTIME_CONFIG: ConversationRuntimeConfig = {
   providerName: 'DeepSeek',
   baseUrl: 'https://api.deepseek.com/v1',
   modelId: 'deepseek-chat',
-  reasoningLevel: 'standard',
+  reasoningLevel: 'high',
   contextUsageLimit: 400_000,
 }
 

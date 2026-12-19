@@ -36,6 +36,7 @@ test('双用户并行解析各自模型及搜索', async t => {
   const clientA = await registerClient(url, `${suffix}-a`)
   const clientB = await registerClient(url, `${suffix}-b`)
   const clientC = await registerClient(url, `${suffix}-c`)
+  const clientD = await registerClient(url, `${suffix}-d`)
   const request = async (client: typeof clientA, method: string, path: string, body?: unknown, version?: string) => fetch(`${url}${path}`, {
     method,
     headers: { cookie: client.cookie, 'X-Expected-User-Id': client.userId, origin: url, 'content-type': 'application/json', ...(version ? { 'if-match': `"${version}"` } : {}) },
@@ -51,17 +52,31 @@ test('双用户并行解析各自模型及搜索', async t => {
   const createModel = async (client: typeof clientA, modelId: string, apiKey: string) => {
     const settings = await mutateSettings(client, 'POST', '/settings/models', {
       providerId: 'local', providerName: 'Local', baseUrl: providers.url, apiKey,
-      models: [{ modelId, contextWindow: 200000, reasoningLevels: ['standard'] }],
+      models: [{ modelId, contextWindow: 200000, reasoningLevels: ['high'] }],
     })
     return settings.models.find((model: { modelId: string }) => model.modelId === modelId)
   }
-  const setDefault = async (client: typeof clientA, modelEntryId: string) => mutateSettings(client, 'PUT', '/settings/conversation-defaults', { modelEntryId, reasoningLevel: 'standard', contextUsageLimit: 200000 })
+  const setDefault = async (client: typeof clientA, modelEntryId: string) => mutateSettings(client, 'PUT', '/settings/conversation-defaults', { modelEntryId, reasoningLevel: 'high', contextUsageLimit: 200000 })
   const createConversation = async (client: typeof clientA) => {
     const response = await request(client, 'POST', '/conversations', {})
     if (response.status !== 201) assert.fail(await response.text())
     return (await response.json()).conversation
   }
   try {
+    const added = await mutateSettings(clientD, 'POST', '/settings/models', {
+      providerId: 'glm', providerName: 'GLM', baseUrl: providers.url, apiKey: 'fake-key',
+      models: [{ modelId: 'glm-5.4', reasoningLevels: ['none'] }],
+    })
+    const [glm] = added.models
+    assert.deepEqual(glm.reasoningLevels, ['low', 'high', 'max'])
+    assert.equal(glm.defaultReasoningLevel, 'max')
+    assert.equal(added.conversationDefaults.reasoningLevel, 'max')
+    assert.equal((await createConversation(clientD)).modelConfig.reasoningLevel, 'max')
+    const unsupported = { modelEntryId: glm.id, reasoningLevel: 'medium', contextUsageLimit: null }
+    const rejected = await request(clientD, 'PUT', '/settings/conversation-defaults', unsupported, String(added.version))
+    assert.equal(rejected.status, 400)
+    assert.equal((await request(clientD, 'POST', '/conversations', { modelConfig: unsupported })).status, 400)
+
     const beforeEmpty = providers.calls.length
     const empty = await request(clientC, 'POST', '/conversations', {})
     assert.equal(empty.status, 409)
@@ -92,8 +107,8 @@ test('双用户并行解析各自模型及搜索', async t => {
     assert.equal(providers.calls.length, beforeMissing)
     const boundA = await runtime.bindModel(ownerA, a1.id)
     const boundB = await runtime.bindModel(ownerB, b1.id)
-    assert.deepEqual(boundA, { modelEntryId: modelA.id, connectionId: modelA.connectionId, reasoningLevel: 'standard', contextUsageLimit: 200000 })
-    assert.deepEqual(boundB, { modelEntryId: modelB.id, connectionId: modelB.connectionId, reasoningLevel: 'standard', contextUsageLimit: 200000 })
+    assert.deepEqual(boundA, { modelEntryId: modelA.id, connectionId: modelA.connectionId, reasoningLevel: 'high', contextUsageLimit: 200000 })
+    assert.deepEqual(boundB, { modelEntryId: modelB.id, connectionId: modelB.connectionId, reasoningLevel: 'high', contextUsageLimit: 200000 })
     assert.equal((await runtime.bindModel(ownerA, a1.id, modelA2.id)).modelEntryId, modelA2.id)
     await assert.rejects(runtime.bindModel(ownerC, randomUUID()), error => (error as { status?: number }).status === 409)
 
@@ -165,18 +180,22 @@ test('双用户并行解析各自模型及搜索', async t => {
     const batch = await mutateSettings(clientC, 'POST', '/settings/models', {
       providerId: 'local', providerName: 'Local', baseUrl: providers.url, apiKey: 'model-key-c',
       models: [
-        { modelId: 'first', reasoningLevels: ['deep'], contextWindow: 128000 },
-        { modelId: 'second', reasoningLevels: ['standard'], contextWindow: 400000 },
+        { modelId: 'first', reasoningLevels: ['max'], contextWindow: 128000 },
+        { modelId: 'second', reasoningLevels: ['high'], contextWindow: 1_000_000 },
       ],
     })
     const first = batch.models.find((model: { modelId: string }) => model.modelId === 'first')
     const second = batch.models.find((model: { modelId: string }) => model.modelId === 'second')
     assert.deepEqual((await createConversation(clientC)).modelConfig, {
-      modelEntryId: first.id, reasoningLevel: 'deep', contextUsageLimit: null,
+      modelEntryId: first.id, reasoningLevel: 'max', contextUsageLimit: null,
     })
-    await setDefault(clientC, second.id)
+    const config = { modelEntryId: second.id, reasoningLevel: 'high', contextUsageLimit: 1_000_000 }
+    await mutateSettings(clientC, 'PUT', '/settings/conversation-defaults', config)
     await createModel(clientC, 'third', 'model-key-c')
-    assert.equal((await createConversation(clientC)).modelConfig.modelEntryId, second.id)
+    assert.deepEqual((await createConversation(clientC)).modelConfig, config)
+    const explicit = await request(clientC, 'POST', '/conversations', { modelConfig: config })
+    assert.equal(explicit.status, 201)
+    assert.deepEqual((await explicit.json()).conversation.modelConfig, config)
 
     // 旧版添加模型后没有保存默认值。
     await pools.db.update(userSettings).set({ defaultModelEntryId: null }).where(eq(userSettings.userId, clientB.userId))
@@ -185,7 +204,7 @@ test('双用户并行解析各自模型及搜索', async t => {
   } finally {
     await server.close()
     await providers.close()
-    await pools.db.delete(user).where(inArray(user.email, [clientA.email, clientB.email, clientC.email]))
+    await pools.db.delete(user).where(inArray(user.email, [clientA.email, clientB.email, clientC.email, clientD.email]))
     await pools.close()
   }
 })

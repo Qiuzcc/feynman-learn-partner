@@ -7,6 +7,7 @@ import type { ReasoningLevel, WorkflowStageModel } from '@feynman-learn-partner/
 import { modelEntries, threadExecutions, userSettings } from '../db/schema'
 import { createRuntimeModel, toMemoryOptions, toReasoningProviderOptions } from '../mastra/models/model-registry'
 import { createDeepSeekClient, type DeepSeekSearchResult } from '../mastra/tools/deepseek-client'
+import { modelReasoning } from '../services/settings/provider-presets'
 import { getAvailableContextLimits } from '../services/settings/settings-types'
 import type { ConversationRuntimeConfig } from '../services/settings/settings-types'
 import { generateWelcomeSuggestions } from '../services/conversation/suggestions-service'
@@ -35,20 +36,16 @@ export class RuntimeError extends Error {
   constructor(readonly status: number, message: string) { super(message) }
 }
 
-function reasoningLevels(value: string): ReasoningLevel[] {
-  const parsed: unknown = JSON.parse(value)
-  return Array.isArray(parsed) ? parsed.filter((level): level is ReasoningLevel => level === 'off' || level === 'standard' || level === 'deep') : []
-}
-
 export function runtimeFor(deps: RuntimeDeps) {
   function bindingFromEntry(row: typeof modelEntries.$inferSelect, input: BindingInput = {}): Binding {
-    const levels = reasoningLevels(row.reasoningLevels)
-    if (input.reasoningLevel !== undefined && !levels.includes(input.reasoningLevel)) throw new RuntimeError(400, 'Invalid reasoning level')
+    const { reasoningLevels, defaultReasoningLevel } = modelReasoning(row.providerId, row.modelId, JSON.parse(row.reasoningLevels))
+    const reasoningLevel = input.reasoningLevel ?? defaultReasoningLevel
+    if (reasoningLevel !== undefined && !reasoningLevels.includes(reasoningLevel)) throw new RuntimeError(400, 'Invalid reasoning level')
     if (input.contextUsageLimit !== undefined && input.contextUsageLimit !== null && !getAvailableContextLimits(row.contextWindow).includes(input.contextUsageLimit)) throw new RuntimeError(400, 'Unsupported context usage limit')
     return {
       modelEntryId: row.id,
       connectionId: row.connectionId,
-      ...(input.reasoningLevel !== undefined ? { reasoningLevel: input.reasoningLevel } : {}),
+      ...(reasoningLevel && { reasoningLevel }),
       contextUsageLimit: input.contextUsageLimit ?? null,
     }
   }
@@ -77,9 +74,8 @@ export function runtimeFor(deps: RuntimeDeps) {
     const rows = await deps.db.select().from(modelEntries).where(and(eq(modelEntries.id, defaults.modelEntryId), eq(modelEntries.userId, owner.userId))).limit(1)
     const row = rows[0]
     if (!row) throw new RuntimeError(409, 'Default model is no longer valid')
-    const levels = reasoningLevels(row.reasoningLevels)
     return bindingFromEntry(row, {
-      ...(levels.length > 0 ? { reasoningLevel: defaults.reasoningLevel as ReasoningLevel } : {}),
+      ...(defaults.reasoningLevel && { reasoningLevel: defaults.reasoningLevel }),
       contextUsageLimit: defaults.contextUsageLimit,
     })
   }
@@ -131,7 +127,7 @@ export function runtimeFor(deps: RuntimeDeps) {
 
   async function resolveGeneration(requestContext: RequestContext) {
     const request = await assertRequest(requestContext)
-    const { config, apiKey } = await settingsFor(request.owner, { db: deps.db, credentials: deps.credentials }).runtimeModel(request.binding)
+    const { config, apiKey } = await settingsFor(request.owner, { db: deps.db, credentials: deps.credentials }).runtimeModel(request.binding, request.binding.reasoningLevel)
     const { reasoningLevel } = request.binding
     return {
       model: createRuntimeModel(config, apiKey),
@@ -163,7 +159,8 @@ export function runtimeFor(deps: RuntimeDeps) {
       eq(modelEntries.userId, request.owner.userId),
     )).limit(1)
     if (!rows[0]) throw new RuntimeError(409, 'Model reference is no longer valid')
-    return toReasoningProviderOptions({ providerId: rows[0].providerId, reasoningLevel: request.binding.reasoningLevel } as ConversationRuntimeConfig)
+    const { reasoningLevel } = request.binding
+    return toReasoningProviderOptions({ providerId: rows[0].providerId, ...(reasoningLevel && { reasoningLevel }) })
   }
 
   async function generateSuggestions(requestContext: RequestContext, signal?: AbortSignal): Promise<string[]> {

@@ -48,11 +48,11 @@ test('迟到的连接结果不覆盖新设置', async () => {
     const version = String(after.version + 1)
     await assertStatus(await request(clients[1]!, 'PUT', path, String(otherVersion), custom), 404)
     await assertStatus(await request(clients[0]!, 'PUT', path, version, { mode: 'custom', outline: stage }), 400)
-    await assertStatus(await request(clients[0]!, 'PUT', path, version, { ...custom, document: { ...stage, reasoningLevel: 'deep' } }), 400)
+    await assertStatus(await request(clients[0]!, 'PUT', path, version, { ...custom, document: { ...stage, reasoningLevel: 'max' } }), 400)
     await assertStatus(await request(clients[0]!, 'PUT', path, version, custom), 200)
     assert.deepEqual((await get(clients[0]!)).workflowModels, custom)
     await assertStatus(await request(clients[0]!, 'PUT', '/settings/models/' + stage.modelEntryId,
-      String(after.version + 2), { reasoningLevels: ['standard'] }), 400)
+      String(after.version + 2), { reasoningLevels: ['high'] }), 400)
     await assertStatus(await request(clients[0]!, 'PUT', path, version, follow), 409)
     const reset = await request(clients[0]!, 'PUT', path, String(after.version + 2), follow)
     await assertStatus(reset, 200)
@@ -105,7 +105,7 @@ test('空密钥沿用只测试本次模型，轮换密钥才测试同连接旧�
     assert.equal(created.conversationDefaults.modelEntryId, firstId)
     const modelPath = path + '/' + firstId
     const before = calls
-    const invalid = { reasoningLevels: ['deep'] }
+    const invalid = { reasoningLevels: ['max'] }
     const create = await mutate('POST', path, { ...base, models: [{ modelId: 'invalid', ...invalid }] })
     const update = await mutate('PUT', modelPath, invalid)
     assert.deepEqual([create.status, update.status, calls - before], [400, 400, 0])
