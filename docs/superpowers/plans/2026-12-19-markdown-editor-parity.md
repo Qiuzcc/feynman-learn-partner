@@ -65,11 +65,11 @@
 
 **文件与接口**　扩展 src/components/markdown/markdown-editor.css。复用 Crepe ListItem、Table、ImageBlock、Latex 的现有节点和事件，不引入业务参数。回归使用 src/components/markdown/markdown-editor.test.tsx 和 src/components/assistant-ui/elements/markdown-text.test.tsx。
 
-- [ ] **1. 复核现状**　在 Task 1 样本中检查列表项是否叠加段距、表格是否撑开页面、图片与公式是否裁切。记录窄面板、只读和编辑态差异。
-- [ ] **2. 列表与表格**　对齐标记和首行基线，每级约 1.25rem、项间 0.25rem。单元格左右 0.75rem、上下 0.375rem。保留列对齐、任务点击、表格拖动和选区。只给内容滚动层设置横向溢出，避免裁掉操作菜单。
-- [ ] **3. 图片与公式**　对照实际对话图片和公式，适配行内及块图片的宽度、比例、圆角、间距和错误占位。保留用户尺寸与调整手柄。保持 KaTeX 专用字形，长公式块内滚动，行内公式随文字基线排列。
-- [ ] **4. 验证 A2**　运行 `pnpm --filter web test markdown-editor.test.tsx markdown-text.test.tsx knowledge-doc-panel.test.tsx`。在浏览器验证多级列表回车、Tab、复选框、表格增删行列、图片改宽、公式编辑和撤销；检查普通正文滚动条与选择范围。
-- [ ] **5. 提交**　`style(web): 统一文档列表表格图片与公式的阅读样式`。
+- [x] **1. 复核现状**　在 Task 1 样本中检查列表项是否叠加段距、表格是否撑开页面、图片与公式是否裁切。记录窄面板、只读和编辑态差异。
+- [x] **2. 列表与表格**　对齐标记和首行基线，每级约 1.25rem、项间 0.25rem。单元格左右 0.75rem、上下 0.375rem。保留列对齐、任务点击、表格拖动和选区。只给内容滚动层设置横向溢出，避免裁掉操作菜单。
+- [x] **3. 图片与公式**　对照实际对话图片和公式，适配行内及块图片的宽度、比例、圆角、间距和错误占位。保留用户尺寸与调整手柄。保持 KaTeX 专用字形，长公式块内滚动，行内公式随文字基线排列。
+- [x] **4. 验证 A2**　运行 `pnpm --filter web test markdown-editor.test.tsx markdown-text.test.tsx knowledge-doc-panel.test.tsx`。在浏览器验证多级列表回车、Tab、复选框、表格增删行列、图片改宽、公式编辑和撤销；检查普通正文滚动条与选择范围。
+- [x] **5. 提交**　`style(web): 统一文档列表表格图片与公式的阅读样式`。
 
 ### Task 3：普通代码块与高亮主题
 
