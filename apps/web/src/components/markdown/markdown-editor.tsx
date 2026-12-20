@@ -9,6 +9,8 @@ import {
 import { createPortal } from 'react-dom'
 
 import { createCodeConfig, setEditorReadOnly } from './markdown-code'
+import { observeHeadings, type MarkdownHeading } from './markdown-outline'
+export type { MarkdownHeading } from './markdown-outline'
 import { observeReading } from './markdown-reading'
 import { observeMermaidHosts, type MermaidHost } from './mermaid-host'
 import { MermaidPreview } from './mermaid-preview'
@@ -20,6 +22,7 @@ import './markdown-editor.css'
 export type MarkdownEditorHandle = { flush: () => void }
 export type MarkdownEditorProps = {
   ref?: Ref<MarkdownEditorHandle>
+  onHeadingsChange?: (items: MarkdownHeading[]) => void
   readingTitle?: string
   onTitleMatch?: (matches: boolean) => void
   density?: 'comfortable' | 'compact'
@@ -34,6 +37,7 @@ export type MarkdownEditorProps = {
 
 export function MarkdownEditor({
   ref,
+  onHeadingsChange,
   readingTitle,
   onTitleMatch,
   density = 'comfortable',
@@ -156,6 +160,12 @@ export function MarkdownEditor({
     if (root && readingTitle !== undefined && readOnly)
       return observeReading(root, readingTitle, onTitleMatch)
   }, [readingTitle, readOnly, onTitleMatch])
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (root && onHeadingsChange)
+      return observeHeadings(root, onHeadingsChange, readingTitle)
+  }, [onHeadingsChange, readingTitle])
 
   return (
     <>

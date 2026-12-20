@@ -1,11 +1,13 @@
 import { CalendarDays, Clock3, Pencil, Star } from 'lucide-react'
 import { useState } from 'react'
 import { DocumentToolbar, type DocumentNavigation } from './document-toolbar'
+import { useDocumentOutline } from './document-outline'
 import './document.css'
 
 import {
   MarkdownEditor,
   type MarkdownEditorHandle,
+  type MarkdownHeading,
 } from '@/components/markdown/markdown-editor'
 import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
 import { ConfirmDialog } from './confirm-dialog'
@@ -107,6 +109,9 @@ export function DocumentEditor({
   onConfirmSave,
 }: DocumentEditorProps) {
   const [titleMatch, setTitleMatch] = useState(false)
+  const [headings, setHeadings] = useState<MarkdownHeading[]>([])
+  const { viewport, article, sidebar, toggle, progress, expanded, crumb } =
+    useDocumentOutline(document.title, headings)
   const favoriteLabel = document.favorite ? '取消收藏' : '收藏文档'
   return (
     <section
@@ -114,6 +119,7 @@ export function DocumentEditor({
       aria-label="知识库文档编辑器"
     >
       <DocumentToolbar
+        title={crumb}
         navigation={navigation}
         onBack={onBack}
         disabled={saving}
@@ -135,6 +141,8 @@ export function DocumentEditor({
             />
           </button>
         )}
+        {toggle}
+        {progress}
         {isEditing && (
           <>
             <span
@@ -172,27 +180,31 @@ export function DocumentEditor({
           {error}
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-28 @max-[601px]:px-5">
-        <article className="mx-auto min-h-full max-w-[752px] [--editor-gutter:0px]">
-          <DocumentIntro
-            document={document}
-            editing={isEditing}
-            hideTitle={isEditing && titleMatch}
-          />
-          <MarkdownEditor
-            readingTitle={isEditing ? undefined : document.title}
-            onTitleMatch={setTitleMatch}
-            density="comfortable"
-            ref={editorRef}
-            key={editorSession}
-            defaultValue={draft}
-            onChange={onChange}
-            readOnly={!isEditing || saving}
-            scrollable={false}
-            flushOnBlur
-            minimal
-          />
-        </article>
+      <div ref={viewport} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="document-layout" data-pinned={expanded || undefined}>
+          <article ref={article} className="min-w-0 [--editor-gutter:0px]">
+            <DocumentIntro
+              document={document}
+              editing={isEditing}
+              hideTitle={isEditing && titleMatch}
+            />
+            <MarkdownEditor
+              onHeadingsChange={setHeadings}
+              readingTitle={document.title}
+              onTitleMatch={setTitleMatch}
+              density="comfortable"
+              ref={editorRef}
+              key={editorSession}
+              defaultValue={draft}
+              onChange={onChange}
+              readOnly={!isEditing || saving}
+              scrollable={false}
+              flushOnBlur
+              minimal
+            />
+          </article>
+          {sidebar}
+        </div>
       </div>
       <ConfirmDialog
         open={confirmOpen}
