@@ -3,7 +3,7 @@ import { CheckIcon, TriangleAlertIcon } from 'lucide-react'
 import type {
   KnowledgeDocRun,
   KnowledgeDocStepStatus,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 
 import {
   STEP_LABELS,

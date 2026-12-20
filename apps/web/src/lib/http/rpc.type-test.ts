@@ -13,3 +13,9 @@ void client.identity.$post
 const settings = client.settings
 // @ts-expect-error 模型 ID 必须是字符串
 void settings.models.$post({ json: { models: [{ modelId: 1 }] } })
+const docs = client['knowledge-docs']
+void docs[':id'].favorite.$patch({
+  param: { id: 'x' },
+  // @ts-expect-error 收藏标记必须是布尔值
+  json: { favorite: 'true' },
+})

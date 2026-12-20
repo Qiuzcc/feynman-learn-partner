@@ -34,3 +34,25 @@ export type SaveWebSearchInput = Input<Settings['web-search']['$put']>['json']
 export type SaveConversationDefaultsInput = Input<
   Settings['conversation-defaults']['$put']
 >['json']
+type Docs = Client['knowledge-docs']
+export type KnowledgeDocumentDetail = Result<
+  Docs['import']['$post'],
+  200
+>['document']
+export type KnowledgeDocumentSummary = Result<
+  Docs['$get'],
+  200
+>['documents'][number]
+export type ImportMarkdownInput = Input<Docs['import']['$post']>['json']
+type Filters = Required<Input<Docs['$get']>['query']>
+export type KnowledgeDocumentListOptions = Omit<Filters, 'q'> & {
+  query: Filters['q']
+}
+type Run = Docs['runs'][':runId']
+export type KnowledgeDocRun = Result<Run['$get'], 200>['run']
+export type KnowledgeDocGenerationModel = NonNullable<
+  NonNullable<KnowledgeDocRun['generationModels']>['outline']
+>
+export type KnowledgeDocStep = KnowledgeDocRun['steps'][number]
+export type KnowledgeDocStepStatus = KnowledgeDocStep['status']
+export type KnowledgeDocResumePayload = Input<Run['resume']['$post']>['json']

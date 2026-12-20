@@ -13,7 +13,7 @@ import {
 import type {
   KnowledgeDocumentListOptions,
   KnowledgeDocumentSummary,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 
 export type DocumentListProps = {
   documents: KnowledgeDocumentSummary[]

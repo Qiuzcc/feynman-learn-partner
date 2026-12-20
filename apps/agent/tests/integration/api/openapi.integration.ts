@@ -77,6 +77,16 @@ test('开发后端从完整注册表提供 OpenAPI，非回环监听不注册文
     const { valid, errors } = await validate(spec)
     assert.equal(valid, true, JSON.stringify(errors))
     assert.equal(spec.openapi, '3.1.0')
+    assert.ok(
+      spec.paths['/knowledge-docs/runs/{runId}/cancel'].post.responses[202],
+    )
+    assert.ok(
+      spec.paths['/knowledge-docs/runs/{runId}/cancel'].post.responses[200],
+    )
+    assert.equal(
+      spec.paths['/knowledge-docs/{id}'].delete.responses[204].content,
+      undefined,
+    )
     const settings = Object.entries(spec.paths)
       .filter(([path]) => path.startsWith('/settings'))
       .flatMap(([, group]) =>

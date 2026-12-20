@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { KnowledgeDocumentSummary } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocumentSummary } from '@/lib/http/rpc-types'
 import { DocumentList } from './document-list'
 
 const document: KnowledgeDocumentSummary = {

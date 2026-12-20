@@ -1,3 +1,4 @@
+import { createMiddleware } from 'hono/factory'
 import { z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
 
@@ -115,3 +116,26 @@ export function output<S extends z.ZodType>(
     200,
   )
 }
+export function statusOutput<N extends number, S extends z.ZodType>(
+  route: {
+    operationId: string
+    responses: Record<
+      NoInfer<N>,
+      { content: { 'application/json': { schema: S } } }
+    >
+  },
+  status: N,
+  data: z.input<S>,
+) {
+  return parseOutput(
+    route.responses[status].content['application/json'].schema,
+    data,
+    route.operationId,
+    status,
+  )
+}
+// 旧客户端可能不发 Content-Type，旧路由仍按 JSON 解析。在受保护的 JSON 操作内兼容此行为。
+export const acceptJson = createMiddleware(async (c, next) => {
+  c.req.raw.headers.set('content-type', 'application/json')
+  await next()
+})

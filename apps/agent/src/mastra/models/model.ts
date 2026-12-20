@@ -16,7 +16,9 @@ export function createOpenAICompatibleModel({
   providerName = DEFAULT_PROVIDER_NAME,
   apiKey,
   fetchImpl,
-}: OpenAICompatibleModelOptions) {
+}: OpenAICompatibleModelOptions): ReturnType<
+  ReturnType<typeof createOpenAICompatible>['chatModel']
+> {
   const provider = createOpenAICompatible({
     name: providerName,
     baseURL,

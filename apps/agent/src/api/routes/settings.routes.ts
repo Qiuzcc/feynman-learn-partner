@@ -1,3 +1,4 @@
+import { acceptJson } from '../openapi'
 import { createRoute, z } from '@hono/zod-openapi'
 import * as schema from '../../schemas/settings'
 import {
@@ -37,6 +38,7 @@ export const saveSpeech = createRoute({
   ...operation('设置', 'saveSpeech', '保存语音配置', true),
   method: 'put',
   path: '/settings/speech',
+  middleware: acceptJson,
   request: { body: body(schema.speechInput) },
   responses: {
     ...write,
@@ -49,6 +51,7 @@ export const create = createRoute({
   ...operation('设置', 'createModels', '添加模型', true),
   method: 'post',
   path: '/settings/models',
+  middleware: acceptJson,
   request: { body: body(schema.createSchema) },
   responses: { ...write, 200: settings },
 })
@@ -56,6 +59,7 @@ export const update = createRoute({
   ...operation('设置', 'updateModel', '更新模型', true),
   method: 'put',
   path: '/settings/models/{id}',
+  middleware: acceptJson,
   request: { params, body: body(schema.updateSchema) },
   responses: { ...write, 200: settings },
 })
@@ -70,6 +74,7 @@ export const search = createRoute({
   ...operation('设置', 'saveSearch', '配置联网搜索', true),
   method: 'put',
   path: '/settings/web-search',
+  middleware: acceptJson,
   request: { body: body(schema.searchInput) },
   responses: { ...write, 200: settings },
 })
@@ -77,6 +82,7 @@ export const workflow = createRoute({
   ...operation('设置', 'saveWorkflowModels', '配置工作流模型', true),
   method: 'put',
   path: '/settings/workflow-models',
+  middleware: acceptJson,
   request: { body: body(schema.workflowModels) },
   responses: { ...write, 200: settings },
 })
@@ -84,6 +90,7 @@ export const defaults = createRoute({
   ...operation('设置', 'saveDefaults', '设置会话默认值', true),
   method: 'put',
   path: '/settings/conversation-defaults',
+  middleware: acceptJson,
   request: { body: body(schema.defaultsInput) },
   responses: { ...write, 200: settings },
 })

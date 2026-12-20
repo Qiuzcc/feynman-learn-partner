@@ -1,3 +1,5 @@
+import type { workflowRoutes } from './routes/workflows'
+import type { documentRoutes } from './routes/documents'
 import type { settingsRoutes } from './routes/settings'
 import type { Hono } from 'hono'
 import type { ExtractSchema } from 'hono/types'
@@ -11,5 +13,7 @@ export type AppType = Hono<
   {},
   Routes<typeof publicRoutes> &
     Routes<typeof identityRoutes> &
-    Routes<typeof settingsRoutes>
+    Routes<typeof settingsRoutes> &
+    Routes<typeof documentRoutes> &
+    Routes<typeof workflowRoutes>
 >

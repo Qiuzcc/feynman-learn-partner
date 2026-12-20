@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
-import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocRun } from '@/lib/http/rpc-types'
 import { KnowledgeDocProvider } from './knowledge-doc-context'
 import { KnowledgeDocExchangeSlot } from './knowledge-doc-exchange'
 import { KnowledgeDocPanel } from './knowledge-doc-panel'

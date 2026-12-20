@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { and, desc, eq, ilike, inArray, or } from 'drizzle-orm'
+import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocRun } from '../../schemas/workflows'
 import type {
   ImportMarkdownInput,
-  KnowledgeDocRun,
-  ReasoningLevel,
   KnowledgeDocumentDetail,
   KnowledgeDocumentListOptions,
   KnowledgeDocumentSummary,
-} from '@feynman-learn-partner/contracts'
+} from '../../schemas/documents'
 import {
   knowledgeDocuments,
   knowledgeRuns,

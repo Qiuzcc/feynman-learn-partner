@@ -29,3 +29,7 @@ export async function readJson<T>(
     throw new Error('Mastra returned an invalid response')
   }
 }
+export async function readEmpty(response: Response, signal?: AbortSignal) {
+  if (!response.ok) return throwApiError(response)
+  signal?.throwIfAborted()
+}

@@ -9,10 +9,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProbeRouter } from '@/test/router'
 import type { AssistantProps } from '@/features/chat/components/assistant'
 import { useKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
-import type {
-  ConversationDTO,
-  KnowledgeDocRun,
-} from '@feynman-learn-partner/contracts'
+import type { ConversationDTO } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocRun } from '@/lib/http/rpc-types'
 import { ChatPage } from './chat-page'
 import { ChatRuntimeHost } from '../runtime/chat-runtime-host'
 import { ChatRuntimeViewProvider } from '../runtime/chat-runtime-view-context'

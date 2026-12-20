@@ -8,11 +8,11 @@ import {
 
 import { Link } from '@tanstack/react-router'
 
+import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
 import type {
   KnowledgeDocGenerationModel,
   KnowledgeDocRun,
-  ReasoningLevel,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 import { reasoningLabels } from '@/lib/reasoning-labels'
 import {
   countCharacters,

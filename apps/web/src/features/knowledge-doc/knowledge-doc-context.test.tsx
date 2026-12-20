@@ -5,7 +5,7 @@ import { useLayoutEffect } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocRun } from '@/lib/http/rpc-types'
 import {
   KnowledgeDocProvider,
   useKnowledgeDocContext,

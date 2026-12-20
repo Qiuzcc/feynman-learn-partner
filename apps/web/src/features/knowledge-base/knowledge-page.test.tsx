@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
-import type { KnowledgeDocumentSummary } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocumentSummary } from '@/lib/http/rpc-types'
 import { KnowledgePage } from './knowledge-page'
 
 const apiMocks = vi.hoisted(() => ({

@@ -3,7 +3,7 @@ import { testScope } from '@/test/scope'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocRun } from '@/lib/http/rpc-types'
 import { useKnowledgeDocRun } from './use-knowledge-doc-run'
 import { currentStepId } from './knowledge-doc-steps'
 

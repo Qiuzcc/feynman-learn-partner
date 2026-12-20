@@ -1,98 +1,71 @@
 import type {
   ImportMarkdownInput,
-  KnowledgeDocumentDetail,
   KnowledgeDocumentListOptions,
-  KnowledgeDocumentSummary,
-} from '@feynman-learn-partner/contracts'
-
-import { request } from '@/lib/http/request'
+} from '@/lib/http/rpc-types'
 import type { Scope } from '@/lib/workspace'
-import { workspaceFetch } from '@/lib/http/workspace-fetch'
-
-function documentPath(documentId: string): string {
-  return `/knowledge-docs/${encodeURIComponent(documentId)}`
-}
-
+import { workspaceClient, readEmpty, readJson } from '@/lib/http/rpc'
 export function knowledgeApi(scope: Scope) {
-  async function detail(
-    path: string,
-    init: RequestInit,
-    fetchImpl?: typeof fetch,
-  ) {
-    const result = await request<{ document: KnowledgeDocumentDetail }>(
-      path,
-      init,
-      workspaceFetch(scope, fetchImpl),
-      scope.origin,
-    )
-    return result.document
-  }
-
+  const api = (fetchImpl?: typeof fetch) =>
+    workspaceClient(scope, fetchImpl)['knowledge-docs']
+  const param = (id: string) => ({ id: encodeURIComponent(id) })
   return {
-    importMarkdown(input: ImportMarkdownInput, fetchImpl?: typeof fetch) {
-      return detail(
-        '/knowledge-docs/import',
-        { method: 'POST', body: JSON.stringify(input) },
-        fetchImpl,
-      )
+    async importMarkdown(input: ImportMarkdownInput, f?: typeof fetch) {
+      return (
+        await readJson(await api(f).import.$post({ json: input }), scope.signal)
+      ).document
     },
     async listKnowledgeDocuments(
-      options: KnowledgeDocumentListOptions,
-      fetchImpl?: typeof fetch,
+      { tab, query, sort }: KnowledgeDocumentListOptions,
+      f?: typeof fetch,
     ) {
-      const params = new URLSearchParams()
-      if (options.tab !== 'recent') params.set('tab', options.tab)
-      params.set('q', options.query)
-      params.set('sort', options.sort)
-      const result = await request<{ documents: KnowledgeDocumentSummary[] }>(
-        `/knowledge-docs?${params}`,
-        { method: 'GET' },
-        workspaceFetch(scope, fetchImpl),
-        scope.origin,
-      )
-      return result.documents
+      return (
+        await readJson(
+          await api(f).$get({
+            query: { ...(tab !== 'recent' ? { tab } : {}), q: query, sort },
+          }),
+          scope.signal,
+        )
+      ).documents
     },
-    visitKnowledgeDocument(documentId: string, fetchImpl?: typeof fetch) {
-      return detail(
-        `${documentPath(documentId)}/visit`,
-        { method: 'POST' },
-        fetchImpl,
-      )
+    async visitKnowledgeDocument(id: string, f?: typeof fetch) {
+      return (
+        await readJson(
+          await api(f)[':id'].visit.$post({ param: param(id) }),
+          scope.signal,
+        )
+      ).document
     },
-    updateKnowledgeDocument(
-      documentId: string,
+    async updateKnowledgeDocument(
+      id: string,
       content: string,
-      fetchImpl?: typeof fetch,
+      f?: typeof fetch,
     ) {
-      return detail(
-        documentPath(documentId),
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ content }),
-        },
-        fetchImpl,
-      )
+      return (
+        await readJson(
+          await api(f)[':id'].$patch({ param: param(id), json: { content } }),
+          scope.signal,
+        )
+      ).document
     },
-    setKnowledgeDocumentFavorite(
-      documentId: string,
+    async setKnowledgeDocumentFavorite(
+      id: string,
       favorite: boolean,
-      fetchImpl?: typeof fetch,
+      f?: typeof fetch,
     ) {
-      return detail(
-        `${documentPath(documentId)}/favorite`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ favorite }),
-        },
-        fetchImpl,
-      )
+      return (
+        await readJson(
+          await api(f)[':id'].favorite.$patch({
+            param: param(id),
+            json: { favorite },
+          }),
+          scope.signal,
+        )
+      ).document
     },
-    deleteKnowledgeDocument(documentId: string, fetchImpl?: typeof fetch) {
-      return request<void>(
-        documentPath(documentId),
-        { method: 'DELETE' },
-        workspaceFetch(scope, fetchImpl),
-        scope.origin,
+    async deleteKnowledgeDocument(id: string, f?: typeof fetch) {
+      return readEmpty(
+        await api(f)[':id'].$delete({ param: param(id) }),
+        scope.signal,
       )
     },
   }

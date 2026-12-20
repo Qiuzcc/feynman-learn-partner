@@ -6,7 +6,7 @@ import type {
   KnowledgeDocRun,
   KnowledgeDocStep,
   KnowledgeDocStepStatus,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 import { KnowledgeDocContext } from './knowledge-doc-context'
 import {
   KnowledgeDocExchange,
