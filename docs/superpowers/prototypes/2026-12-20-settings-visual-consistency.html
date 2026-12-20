@@ -1,0 +1,1727 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"
+    />
+    <title>设置 · 视觉统一交互原型</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fff;
+        --card: #fff;
+        --ink: #20222b;
+        --muted: #686d7a;
+        --line: #e4e6eb;
+        --accent: #1d4ed8;
+        --soft: #e9edff;
+        --on: #fff;
+        --wash: #eef0f8;
+        --ok: #047857;
+        --red: #c82938;
+        --canvas: #f5f6fb;
+      }
+      :root.dark {
+        color-scheme: dark;
+        --bg: #191b20;
+        --card: #202229;
+        --ink: #f1f2f6;
+        --muted: #a0a5b2;
+        --line: #343843;
+        --accent: #a5b4fc;
+        --soft: #292d49;
+        --on: #171a2c;
+        --wash: #282b33;
+        --ok: #6ee7b7;
+        --red: #ff808b;
+        --canvas: #121318;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      body {
+        background: var(--canvas);
+        color: var(--ink);
+        font:
+          1rem/1.5 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          system-ui,
+          sans-serif;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        min-width: 0;
+      }
+      button,
+      select,
+      input[type='radio'],
+      .choice,
+      .provider {
+        cursor: pointer;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        flex: none;
+        white-space: nowrap;
+        font-weight: 500;
+        padding: 0 0.75rem;
+        height: 2.25rem;
+        border: 1px solid var(--line);
+        border-radius: 0.625rem;
+        background: var(--card);
+        transition:
+          background 0.15s,
+          color 0.15s;
+      }
+      button:hover:not(:disabled) {
+        background: var(--wash);
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: transparent;
+        color: var(--on);
+      }
+      button.primary:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--accent) 86%, var(--ink));
+      }
+      button.danger {
+        color: var(--red);
+        border-color: transparent;
+        background: color-mix(in srgb, var(--red) 9%, transparent);
+      }
+      button.danger:hover {
+        background: color-mix(in srgb, var(--red) 15%, transparent);
+      }
+      button:disabled,
+      select:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      button.icon,
+      button.link,
+      button.tool {
+        background: transparent;
+        color: var(--muted);
+        border: none;
+        font-size: 0.875rem;
+      }
+      button.icon {
+        width: 2rem;
+        height: 2rem;
+        padding: 0;
+        border-radius: 0.5rem;
+      }
+      button.icon:hover {
+        color: var(--ink);
+      }
+      button.link {
+        padding: 0;
+        height: auto;
+        color: var(--accent);
+      }
+      button.link:hover:not(:disabled) {
+        background: none;
+        text-decoration: underline;
+      }
+      svg {
+        width: 1.0625rem;
+        height: 1.0625rem;
+        flex: none;
+        stroke-width: 1.8;
+      }
+      :focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--accent) 32%, transparent);
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #app {
+        margin: auto;
+        max-width: 100%;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+        container: viewport / inline-size;
+      }
+      #app.narrow {
+        width: 396px;
+        box-shadow: 0 0 0 1px var(--line);
+      }
+      header,
+      nav {
+        display: flex;
+        align-items: center;
+        flex: none;
+        border-bottom: 1px solid var(--line);
+      }
+      header {
+        height: 60px;
+        justify-content: space-between;
+        padding: 0 1rem;
+        position: relative;
+      }
+      header strong {
+        font-size: 1.125rem;
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        font-weight: 600;
+      }
+      button.tool {
+        height: 2rem;
+        padding: 0 0.5rem;
+      }
+      nav {
+        padding: 0 42px;
+        gap: 1.5rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      nav button {
+        padding: 0.75rem 0.25rem;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        height: auto;
+        border-radius: 0;
+        background: none;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      nav button:hover:not(:disabled) {
+        background: none;
+        color: var(--ink);
+      }
+      nav button[aria-selected='true'] {
+        border-color: var(--accent);
+        font-weight: 500;
+        color: var(--ink);
+      }
+      nav button:focus-visible {
+        outline-offset: -4px;
+      }
+      main {
+        padding: 34px 42px;
+        overflow-y: auto;
+        flex: 1;
+      }
+      #page {
+        max-width: 880px;
+        margin: auto;
+        container: page / inline-size;
+      }
+      @container viewport (width < 768px) {
+        main {
+          padding: 28px;
+        }
+        nav {
+          padding: 0 1rem;
+        }
+        header {
+          padding: 0 0.5rem;
+        }
+      }
+      @container viewport (width < 365px) {
+        .tool span {
+          display: none;
+        }
+      }
+      .heading {
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      .heading > div {
+        flex: 1;
+        min-width: min(100%, 17rem);
+      }
+      .heading > button {
+        margin-left: auto;
+      }
+      h1 {
+        font-size: 1.125rem;
+        line-height: 1.75rem;
+        font-weight: 500;
+      }
+      p,
+      .meta,
+      small,
+      .feedback {
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+      .heading p {
+        margin-top: 0.25rem;
+      }
+      h2,
+      h3,
+      .row,
+      .inline,
+      .actions,
+      .feedback,
+      .between {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      h2,
+      h3 {
+        font-weight: 600;
+        font-size: 1rem;
+      }
+      h2 {
+        gap: 0.625rem;
+      }
+      h3 {
+        font-weight: 500;
+      }
+      .emblem {
+        background: var(--soft);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+        width: 2rem;
+        height: 2rem;
+        border-radius: 0.5rem;
+        flex: none;
+      }
+      .emblem svg {
+        width: 1.125rem;
+        height: 1.125rem;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 0.875rem;
+        background: var(--card);
+        padding: var(--pad);
+        min-width: 0;
+      }
+      .stack,
+      .fields,
+      .field,
+      .options,
+      .stages {
+        display: grid;
+        min-width: 0;
+        gap: 1rem;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .stack {
+        --pad: 1rem;
+      }
+      .field {
+        gap: 0.375rem;
+      }
+      label,
+      .field > b,
+      .label {
+        font-weight: 500;
+      }
+      input:not([type='radio']),
+      select {
+        height: 2.25rem;
+        width: 100%;
+        background: var(--bg);
+        border-radius: 0.5rem;
+        border: 1px solid var(--line);
+        padding: 0 0.75rem;
+        text-overflow: ellipsis;
+      }
+      input[readonly] {
+        color: var(--muted);
+        background: color-mix(in srgb, var(--wash) 45%, var(--card));
+      }
+      input::placeholder {
+        color: var(--muted);
+        opacity: 0.85;
+      }
+      input:focus,
+      select:focus {
+        border-color: var(--accent);
+      }
+      input[type='radio'] {
+        accent-color: var(--accent);
+        width: 1.125rem;
+        height: 1.125rem;
+        margin: 0;
+        flex: none;
+      }
+      select {
+        appearance: none;
+        padding-right: 2.25rem;
+      }
+      .control {
+        position: relative;
+        min-width: 0;
+      }
+      .control > svg,
+      .control > button {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        right: 0.625rem;
+        color: var(--muted);
+      }
+      .control > svg {
+        pointer-events: none;
+      }
+      .control > button {
+        right: 0.25rem;
+        height: 1.75rem;
+        width: 1.75rem;
+      }
+      .control input {
+        padding-right: 2.5rem;
+      }
+      footer {
+        margin-top: 1.5rem;
+        border-top: 1px solid var(--line);
+        padding-top: 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+      .feedback {
+        flex: 1 1 auto;
+        min-width: 0;
+        gap: 0.375rem;
+        margin-right: auto;
+      }
+      .feedback:empty {
+        display: none;
+      }
+      .feedback.good,
+      .accent {
+        color: var(--accent);
+      }
+      .feedback.error,
+      .error {
+        color: var(--red);
+      }
+      .actions {
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        margin-left: auto;
+      }
+      .row,
+      .between {
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .row {
+        padding: 1rem 0;
+        gap: 0.75rem;
+      }
+      .row:last-child {
+        padding-bottom: 0;
+      }
+      .row + .row {
+        border-top: 1px solid var(--line);
+      }
+      .row > .summary {
+        min-width: min(11rem, 100%);
+        flex: 1;
+        overflow-wrap: anywhere;
+      }
+      .row .summary p {
+        margin-top: 0.25rem;
+      }
+      .row .actions {
+        gap: 0.25rem;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        white-space: nowrap;
+        border-radius: 2rem;
+        background: var(--wash);
+        color: var(--muted);
+        padding: 0.125rem 0.625rem;
+        flex: none;
+      }
+      .badge.ok,
+      .badge.bad {
+        color: var(--ok);
+        background: color-mix(in srgb, var(--ok) 10%, transparent);
+      }
+      .badge.bad {
+        color: var(--red);
+        background: color-mix(in srgb, var(--red) 10%, transparent);
+      }
+      .badge:not(.neutral):before {
+        content: '';
+        width: 0.375rem;
+        height: 0.375rem;
+        background: currentColor;
+        border-radius: 50%;
+      }
+      .choice {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.625rem;
+        border: 1px solid var(--line);
+        border-radius: 0.625rem;
+        padding: 1rem;
+      }
+      .choice input {
+        margin-top: 0.1875rem;
+      }
+      .choice p {
+        margin-top: 0.25rem;
+        font-weight: 400;
+      }
+      .choice:hover,
+      .provider:hover {
+        border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+      }
+      .choice:has(:checked),
+      .size:has(:checked) {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: color-mix(in srgb, var(--soft) 45%, var(--card));
+      }
+      .card.provider {
+        padding: 0;
+        cursor: default;
+      }
+      .provider.selected {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+      .provider > label {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: center;
+        gap: 0.125rem 0.75rem;
+        padding: var(--pad);
+        cursor: pointer;
+      }
+      .provider input[type='radio'] {
+        grid-row: span 2;
+      }
+      .provider label p {
+        grid-column: 2;
+        font-weight: 400;
+      }
+      .provider .badge {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+      }
+      .provider section {
+        border-top: 1px solid var(--line);
+        padding: var(--pad);
+      }
+      .options {
+        gap: 0.75rem;
+      }
+      .stage,
+      .columnHeads {
+        display: grid;
+        gap: 0.75rem;
+        align-items: center;
+      }
+      .stage h3 svg {
+        color: var(--muted);
+      }
+      .columnHeads {
+        display: none;
+      }
+      .stage .field label {
+        font-size: 0.875rem;
+        color: var(--muted);
+        font-weight: 400;
+      }
+      @container page (min-width:430px) {
+        .stage {
+          grid-template-columns: minmax(0, 1.6fr) minmax(130px, 1fr);
+        }
+        .stage h3 {
+          grid-column: span 2;
+        }
+      }
+      @container page (min-width:620px) {
+        .stack {
+          --pad: 1.5rem;
+        }
+        .options,
+        .pair {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 1rem;
+        }
+        .stage,
+        .columnHeads {
+          display: grid;
+          grid-template-columns: 150px minmax(0, 1.6fr) minmax(130px, 1fr);
+          gap: 1.125rem;
+        }
+        .stage h3 {
+          grid-column: auto;
+        }
+        .stage .field .between {
+          display: none;
+        }
+      }
+      @container page (width < 430px) {
+        .feedback {
+          flex-basis: 100%;
+        }
+        .provider .badge {
+          grid-row: 1;
+        }
+        .provider label p {
+          grid-column: 2 / span 2;
+        }
+        .row .summary {
+          flex-basis: 100%;
+        }
+      }
+      .sizes {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+      .size {
+        position: relative;
+        display: grid;
+        place-items: center;
+        height: 2.5rem;
+        min-width: 5rem;
+        border: 1px solid var(--line);
+        border-radius: 0.625rem;
+        cursor: pointer;
+      }
+      .size input {
+        position: absolute;
+        opacity: 0;
+      }
+      .size:focus-within {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      dialog {
+        background: var(--card);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 1rem;
+        padding: 1.5rem;
+        width: min(460px, calc(100% - 2rem));
+        box-shadow: 0 16px 60px #10142f25;
+        max-height: 90dvh;
+      }
+      dialog::backdrop {
+        background: #10162a55;
+      }
+      dialog footer {
+        margin: 1.5rem -1.5rem -1.5rem;
+        padding: 1rem 1.5rem;
+        background: color-mix(in srgb, var(--wash) 45%, var(--card));
+      }
+      #app.narrow + dialog {
+        max-width: min(364px, calc(100% - 2rem));
+      }
+      #app.narrow + dialog footer {
+        flex-direction: column-reverse;
+        align-items: stretch;
+      }
+      @media (max-width: 540px) {
+        dialog footer {
+          flex-direction: column-reverse;
+          align-items: stretch;
+        }
+      }
+      #toast {
+        position: fixed;
+        bottom: 1.5rem;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--ink);
+        color: var(--bg);
+        border-radius: 0.75rem;
+        padding: 0.625rem 1rem;
+        font-size: 0.875rem;
+        width: max-content;
+        max-width: 90%;
+        z-index: 2;
+      }
+    </style>
+    <!--
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <button class="tool" data-do="preview" aria-label="原型选项"></button
+        ><strong>设置</strong>
+        <div class="inline" id="tools"></div>
+      </header>
+      <nav role="tablist" aria-label="设置分类"></nav>
+      <main><div id="page" role="tabpanel"></div></main>
+    </div>
+    <dialog aria-labelledby="dialogTitle"></dialog>
+    <div id="toast" role="status" hidden></div>
+    <script>
+      const icons = {
+        SlidersHorizontal:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg>',
+        Monitor:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-monitor" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"></rect><line x1="8" x2="16" y1="21" y2="21"></line><line x1="12" x2="12" y1="17" y2="21"></line></svg>',
+        Smartphone:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-smartphone" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg>',
+        Sun: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>',
+        Moon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></svg>',
+        ChevronDown:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>',
+        CircleCheck:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-check lucide-check-circle-2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m16 9-5.5 5.5L8 12"></path></svg>',
+        CircleAlert:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-exclamation-point lucide-alert-circle lucide-circle-alert" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>',
+        UserRound:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-round lucide-user-2" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg>',
+        ShieldCheck:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-check" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg>',
+        Eye: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>',
+        EyeOff:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-off" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49"></path><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path><path d="m2 2 20 20"></path></svg>',
+        RefreshCw:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-refresh-cw" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>',
+        Pencil:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pencil" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg>',
+        Trash2:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash lucide-trash-2" aria-hidden="true"><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>',
+        Plus: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>',
+        FileText:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg>',
+        ExternalLink:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-external-link" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg>',
+        ListTree:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list-tree" aria-hidden="true"><path d="M8 5h13"></path><path d="M13 12h8"></path><path d="M13 19h8"></path><path d="M3 10a2 2 0 0 0 2 2h3"></path><path d="M3 5v12a2 2 0 0 0 2 2h3"></path></svg>',
+        X: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>',
+        RotateCcw:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rotate-ccw" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>',
+        LoaderCircle:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-loader-circle lucide-loader-2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>',
+      }
+      const $ = s => document.querySelector(s),
+        icon = name => icons[name] || ''
+      const esc = v =>
+        String(v ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+      const pages = [
+        '账户设置',
+        '模型管理',
+        'Web Search',
+        '语音识别',
+        '会话配置',
+        '工作流',
+        '外观',
+      ]
+      const routes = [
+        'account',
+        'models',
+        'web-search',
+        'speech',
+        'conversation',
+        'workflow',
+        'appearance',
+      ]
+      const descriptions = [
+        '管理个人资料与账户安全。',
+        '管理模型供应商与可用模型，添加后自动测试连接，测试通过才会保存。',
+        '使用 DeepSeek 联网搜索，保存时自动测试连接。',
+        '',
+        '设置仅应用于新建会话，不改变已有会话。',
+        '设置仅对新任务生效，不影响进行中的任务。',
+        '调整整个应用的显示比例，设置会自动保存。',
+      ]
+      const providers = ['阿里云百炼', '火山引擎']
+      const modelCatalog = [
+        ['DeepSeek', 'deepseek-v4-pro'],
+        ['智谱 GLM', 'glm-5.4'],
+        ['MiniMax', 'MiniMax-M4'],
+        ['DeepSeek', 'deepseek-flash'],
+        ['Moonshot Kimi', 'kimi-k3.1-pro'],
+      ]
+      let models = modelCatalog.slice(0, 3).map(([vendor, name], id) => ({
+        id,
+        vendor,
+        name,
+        state: ['连接正常', '连接正常', '未测试'][id],
+      }))
+      const saved = [
+        { name: '林知远' },
+        null,
+        { key: '' },
+        null,
+        { model: '0', level: '高', limit: '200K' },
+        {
+          mode: 'custom',
+          outline: '1',
+          outlineLevel: '最高',
+          body: '0',
+          bodyLevel: '高',
+        },
+        { size: '标准' },
+      ]
+      let tab = Math.max(0, routes.indexOf(location.hash.slice(1))),
+        draft,
+        active = 0,
+        selected = 0,
+        workspace = 'learning-lab',
+        speech = [],
+        lastTest = '2026/12/20 10:32:06',
+        message = '',
+        tone = '',
+        busy = false,
+        simulation = 'normal',
+        conflict = false,
+        toastTimer,
+        modalAction
+      const app = $('#app'),
+        dlg = $('dialog')
+      function btn(label, action, cls = '', disabled = false) {
+        return (
+          '<button type="button" class="' +
+          cls +
+          '" data-do="' +
+          action +
+          '" ' +
+          (disabled ? 'disabled' : '') +
+          '>' +
+          label +
+          '</button>'
+        )
+      }
+      function tool(symbol, title, action, disabled = false) {
+        return (
+          '<button type="button" class="icon" aria-label="' +
+          title +
+          '" title="' +
+          title +
+          '" data-do="' +
+          action +
+          '" ' +
+          (disabled ? 'disabled' : '') +
+          '>' +
+          icon(symbol) +
+          '</button>'
+        )
+      }
+      function title(symbol, text) {
+        return (
+          '<h2><span class="emblem">' +
+          icon(symbol) +
+          '</span>' +
+          text +
+          '</h2>'
+        )
+      }
+      function badge(label) {
+        return (
+          '<span class="badge ' +
+          (['当前使用', '连接正常'].includes(label)
+            ? 'ok'
+            : label === '连接失败'
+              ? 'bad'
+              : 'neutral') +
+          '">' +
+          label +
+          '</span>'
+        )
+      }
+      function field(id, label, content, hint = '', link = '') {
+        return (
+          '<div class="field"><div class="between"><label for="' +
+          id +
+          '">' +
+          label +
+          '</label>' +
+          link +
+          '</div>' +
+          content +
+          (hint ? '<p>' + hint + '</p>' : '') +
+          '</div>'
+        )
+      }
+      function input(id, label, value = '', placeholder = '', attr = '') {
+        return field(
+          id,
+          label,
+          '<input autocomplete="off" id="' +
+            id +
+            '" value="' +
+            esc(value) +
+            '" placeholder="' +
+            esc(placeholder) +
+            '" ' +
+            attr +
+            '>',
+        )
+      }
+      function secret(
+        id,
+        label,
+        value = '',
+        placeholder = '请输入模拟密钥',
+        link = '',
+      ) {
+        return field(
+          id,
+          label,
+          '<div class="control"><input id="' +
+            id +
+            '" type="password" autocomplete="new-password" placeholder="' +
+            esc(placeholder) +
+            '" value="' +
+            esc(value) +
+            '">' +
+            tool('Eye', '显示' + label, 'eye:' + id) +
+            '</div>',
+          '',
+          link,
+        )
+      }
+      function select(id, label, options, value, hint = '') {
+        return field(
+          id,
+          label,
+          '<div class="control"><select id="' +
+            id +
+            '" aria-label="' +
+            label +
+            '">' +
+            options
+              .map(item => {
+                const [v, t] = Array.isArray(item) ? item : [item, item]
+                return (
+                  '<option value="' +
+                  esc(v) +
+                  '" ' +
+                  (String(value) === String(v) ? 'selected' : '') +
+                  '>' +
+                  esc(t) +
+                  '</option>'
+                )
+              })
+              .join('') +
+            '</select>' +
+            icon('ChevronDown') +
+            '</div>',
+          hint,
+        )
+      }
+      function modelOptions() {
+        return models
+          .filter(m => m.state === '连接正常')
+          .map(m => [m.id, m.vendor + ' · ' + m.name])
+      }
+      function levels(id) {
+        return ['DeepSeek', '智谱 GLM', 'MiniMax', 'Moonshot Kimi'].includes(
+          models.find(m => m.id == id)?.vendor,
+        )
+          ? {
+              DeepSeek: ['关闭', '低', '高', '最高'],
+              '智谱 GLM': ['低', '高', '最高'],
+              MiniMax: ['低', '中', '高', '极高', '最高'],
+              'Moonshot Kimi': ['低', '中', '高', '最高'],
+            }[models.find(m => m.id == id).vendor]
+          : ['高']
+      }
+      function resetDraft() {
+        message = tone = ''
+        conflict = false
+        selected = active
+        speech = [{ key: '', workspace }, { key: '' }]
+        draft = tab === 3 ? speech[selected] : { ...saved[tab] }
+      }
+      function flash(text) {
+        clearTimeout(toastTimer)
+        $('#toast').textContent = text
+        $('#toast').hidden = false
+        toastTimer = setTimeout(() => ($('#toast').hidden = true), 2200)
+      }
+      function head() {
+        $('.tool').innerHTML =
+          icon('SlidersHorizontal') + '<span>原型选项</span>'
+        $('#tools').innerHTML =
+          tool(
+            app.classList.contains('narrow') ? 'Monitor' : 'Smartphone',
+            app.classList.contains('narrow') ? '桌面预览' : '窄屏预览',
+            'width',
+          ) +
+          tool(
+            document.documentElement.classList.contains('dark')
+              ? 'Sun'
+              : 'Moon',
+            '切换明暗主题',
+            'theme',
+          )
+        $('nav').innerHTML = pages
+          .map(
+            (p, i) =>
+              '<button id="tab' +
+              i +
+              '" role="tab" aria-controls="page" aria-selected="' +
+              (tab === i) +
+              '" tabindex="' +
+              (tab === i ? 0 : -1) +
+              '" data-do="tab:' +
+              i +
+              '">' +
+              p +
+              '</button>',
+          )
+          .join('')
+        $('#page').setAttribute('aria-labelledby', 'tab' + tab)
+        $('#tab' + tab).scrollIntoView({ block: 'nearest', inline: 'center' })
+      }
+      function feedback(text, type = '') {
+        return (
+          '<div class="feedback ' +
+          type +
+          '" role="' +
+          (type === 'error' ? 'alert' : 'status') +
+          '">' +
+          (text
+            ? (type === 'good'
+                ? icon('CircleCheck')
+                : type === 'error'
+                  ? icon('CircleAlert')
+                  : '') +
+              '<span>' +
+              esc(text) +
+              '</span>'
+            : '') +
+          '</div>'
+        )
+      }
+      function footer() {
+        let dirty = JSON.stringify(saved[tab]) !== JSON.stringify(draft),
+          cancel = dirty,
+          allow = dirty,
+          label = '保存设置',
+          tip = ''
+        if (tab === 0)
+          allow = !!draft.name.trim() && draft.name.trim() !== saved[0].name
+        if (tab === 2) {
+          allow = true
+          if (!draft.key.trim()) tip = '留空将使用已有密钥重新测试连接'
+        }
+        if (tab === 3) {
+          dirty =
+            !!draft.key.trim() ||
+            (!selected && draft.workspace.trim() !== workspace)
+          cancel = selected !== active
+          allow = (dirty || cancel) && (selected || !!draft.workspace.trim())
+          label = cancel ? (dirty ? '保存并使用' : '切换使用') : '保存修改'
+        }
+        if (tab === 5) {
+          if (draft.mode === 'follow') {
+            dirty = cancel = allow = saved[5].mode !== 'follow'
+            if (dirty) tip = '保存后将清除大纲和正文的单独设置。'
+          } else if (!draft.outline || !draft.body) {
+            allow = false
+            tip = '请为大纲和正文都选择模型。'
+          }
+        }
+        if (!tip && dirty) tip = '有未保存的更改'
+        return (
+          feedback(busy ? '' : message || tip, tone) +
+          '<div class="actions">' +
+          (conflict
+            ? btn('重新加载', 'cancel')
+            : cancel
+              ? btn('取消更改', 'cancel', '', busy)
+              : '') +
+          btn(
+            busy ? (tab === 3 ? '验证中…' : '保存中…') : label,
+            'save',
+            'primary',
+            busy || !allow || conflict,
+          ) +
+          '</div>'
+        )
+      }
+      function form(content) {
+        return (
+          '<div class="card"><div class="fields">' +
+          content +
+          '</div><footer>' +
+          footer() +
+          '</footer></div>'
+        )
+      }
+      function account() {
+        return (
+          form(
+            title('UserRound', '个人资料') +
+              input(
+                'name',
+                '昵称',
+                draft.name,
+                '请输入昵称',
+                'maxlength="24"',
+              ) +
+              input('email', '邮箱', 'lin@example.com', '', 'readonly'),
+          ) +
+          '<div class="card">' +
+          title('ShieldCheck', '账户安全') +
+          '<div class="row">登录密码' +
+          btn('修改密码', 'password') +
+          '</div><div class="row">退出当前账户' +
+          btn('退出登录', 'logout', 'danger') +
+          '</div></div>'
+        )
+      }
+      function list() {
+        return (
+          '<div class="card"><div class="between"><h2>已添加的模型</h2><span class="meta">' +
+          models.length +
+          ' 个模型</span></div>' +
+          models
+            .map(m => {
+              const locked =
+                String(m.id) === saved[4].model
+                  ? '默认模型不可删除'
+                  : saved[5].mode === 'custom' &&
+                      [saved[5].outline, saved[5].body].includes(String(m.id))
+                    ? '工作流使用中，不可删除'
+                    : ''
+              return (
+                '<div class="row"><div class="summary"><b class="label">' +
+                esc(m.name) +
+                '</b><p>' +
+                esc(m.vendor) +
+                ' · 1M 上下文</p></div>' +
+                badge(m.state) +
+                '<div class="actions">' +
+                tool('RefreshCw', '测试连接', 'test:' + m.id) +
+                tool('Pencil', '编辑模型', 'edit:' + m.id) +
+                tool(
+                  'Trash2',
+                  locked || '删除模型',
+                  'delete:' + m.id,
+                  !!locked,
+                ) +
+                '</div></div>'
+              )
+            })
+            .join('') +
+          feedback(message, tone) +
+          '</div>'
+        )
+      }
+      function search() {
+        return form(
+          '<h2>DeepSeek</h2>' +
+            secret('key', 'API Key', draft.key, '已配置，留空则不修改') +
+            '<div class="field"><div class="inline meta">最近状态 ' +
+            badge('连接正常') +
+            '</div><p>最近测试：' +
+            lastTest +
+            '</p></div>',
+        )
+      }
+      function voice() {
+        return providers
+          .map((name, i) => {
+            const on = i === selected,
+              link = btn('获取 API Key ' + icon('ExternalLink'), 'help', 'link')
+            return (
+              '<div class="card provider ' +
+              (on ? 'selected' : '') +
+              '"><label><input type="radio" name="provider" value="' +
+              i +
+              '" ' +
+              (on ? 'checked' : '') +
+              '><span class="' +
+              (on ? 'accent' : '') +
+              '">' +
+              name +
+              '</span><p>' +
+              (i
+                ? '豆包流式语音识别 2.0（小时版）'
+                : 'Fun-ASR-Realtime（北京）') +
+              '</p>' +
+              badge(active === i ? '当前使用' : '已配置') +
+              '</label>' +
+              (on
+                ? '<section><div class="fields pair">' +
+                  secret(
+                    'key',
+                    'API Key',
+                    draft.key,
+                    '已配置，留空则不修改',
+                    link,
+                  ) +
+                  (i
+                    ? '<div class="field" style="align-content:end;justify-items:start">' +
+                      btn(
+                        '开通语音识别 ' + icon('ExternalLink'),
+                        'help',
+                        'link',
+                      ) +
+                      '</div>'
+                    : input('workspace', '工作空间 ID', draft.workspace)) +
+                  '</div>' +
+                  (!i
+                    ? '<p style="margin-top:.75rem">在百炼控制台选择「华北2（北京）」，复制与 API Key 对应的工作空间 ID。</p>'
+                    : '') +
+                  '<footer>' +
+                  footer() +
+                  '</footer></section>'
+                : '') +
+              '</div>'
+            )
+          })
+          .join('')
+      }
+      function conversation() {
+        return form(
+          select('model', '默认模型', modelOptions(), draft.model) +
+            select('level', '思考强度', levels(draft.model), draft.level) +
+            select(
+              'limit',
+              '上下文窗口用量上限',
+              ['200K', '400K', '1M'],
+              draft.limit,
+              '当前模型窗口 1M，已选择 ' + draft.limit + ' 作为历史上限',
+            ),
+        )
+      }
+      function workflow() {
+        const modes = [
+          ['follow', '跟随会话', '沿用当前会话的模型和思考强度。'],
+          ['custom', '单独设置', '分别为大纲和正文选择模型和思考强度。'],
+        ]
+        return form(
+          title('FileText', '知识文档生成') +
+            '<div class="options">' +
+            modes
+              .map(
+                ([value, label, tip]) =>
+                  '<label class="choice"><input type="radio" name="mode" value="' +
+                  value +
+                  '" ' +
+                  (draft.mode === value ? 'checked' : '') +
+                  '><div>' +
+                  label +
+                  '<p>' +
+                  tip +
+                  '</p></div></label>',
+              )
+              .join('') +
+            '</div>' +
+            (draft.mode === 'custom'
+              ? '<div class="stages"><div class="columnHeads meta"><span></span><span>模型</span><span>思考强度</span></div>' +
+                [
+                  ['outline', 'ListTree', '生成大纲'],
+                  ['body', 'FileText', '生成正文'],
+                ]
+                  .map(
+                    ([id, symbol, text]) =>
+                      '<div class="stage"><h3>' +
+                      icon(symbol) +
+                      text +
+                      '</h3>' +
+                      select(
+                        id,
+                        text + '模型',
+                        [['', '请选择模型'], ...modelOptions()],
+                        draft[id],
+                      ) +
+                      (draft[id]
+                        ? select(
+                            id + 'Level',
+                            text + '思考强度',
+                            levels(draft[id]),
+                            draft[id + 'Level'],
+                          )
+                        : '<p>请先选择模型</p>') +
+                      '</div>',
+                  )
+                  .join('') +
+                '</div>'
+              : ''),
+        )
+      }
+      function appearance() {
+        return (
+          '<div class="card fields"><h2 id="fontLabel">字号</h2><div class="sizes" role="group" aria-labelledby="fontLabel">' +
+          ['小', '标准', '大']
+            .map(
+              label =>
+                '<label class="size"><input type="radio" name="size" value="' +
+                label +
+                '" ' +
+                (draft.size === label ? 'checked' : '') +
+                '>' +
+                label +
+                '</label>',
+            )
+            .join('') +
+          '</div>' +
+          feedback(message, tone) +
+          '</div>'
+        )
+      }
+      function render(focus) {
+        const desc =
+          tab === 3
+            ? active === selected
+              ? '切换服务商会保留原有配置。'
+              : '切换前仍使用' + providers[active] + '，原配置会保留。'
+            : descriptions[tab]
+        $('#page').innerHTML =
+          '<div class="heading"><div><h1>' +
+          pages[tab] +
+          '</h1><p>' +
+          desc +
+          '</p></div>' +
+          (tab === 1 ? btn(icon('Plus') + '添加模型', 'add', 'primary') : '') +
+          '</div><div class="stack">' +
+          [account, list, search, voice, conversation, workflow, appearance][
+            tab
+          ]() +
+          '</div>'
+        if (focus) $(focus)?.focus({ preventScroll: true })
+      }
+      function navigate(i) {
+        if (busy) return
+        if (i !== tab) {
+          tab = i
+          resetDraft()
+          render()
+          $('main').scrollTop = 0
+          head()
+          location.hash = routes[i]
+        }
+        $('#tab' + tab).focus({ preventScroll: true })
+      }
+      function modal(heading, content, ok, action, danger = false) {
+        modalAction = action
+        dlg.innerHTML =
+          '<div class="fields"><div class="between"><h2 id="dialogTitle">' +
+          heading +
+          '</h2>' +
+          tool('X', '关闭', 'close') +
+          '</div>' +
+          content +
+          '<p id="dialogError" class="error" role="alert" hidden></p></div><footer>' +
+          btn('取消', 'close') +
+          btn(ok, 'confirm', danger ? 'danger' : 'primary') +
+          '</footer>'
+        dlg.showModal()
+      }
+      function close() {
+        dlg.close()
+        dlg.innerHTML = ''
+        modalAction = null
+      }
+      function editModel(model) {
+        const options = modelCatalog.map(([vendor, name], i) => [
+          i,
+          vendor + ' · ' + name,
+        ])
+        modal(
+          model ? '编辑模型' : '添加模型',
+          '<p>仅作界面演示，请勿输入真实密钥。</p>' +
+            (model
+              ? input('modelName', '模型名称', model.name) +
+                input('vendor', '供应商', model.vendor, '', 'readonly')
+              : select('catalog', '模型', options, 3)) +
+            secret(
+              'dialogKey',
+              'API Key',
+              '',
+              model ? '留空则不修改' : '输入任意模拟密钥',
+            ),
+          model ? '保存' : '保存模型',
+          () => {
+            if (model) {
+              const name = $('#modelName').value.trim()
+              if (!name) return '请输入模型名称'
+              model.name = name
+              model.state = '连接正常'
+            } else {
+              if (!$('#dialogKey').value.trim()) return '请输入模拟密钥'
+              const [vendor, name] = modelCatalog[$('#catalog').value]
+              if (models.some(m => m.name === name))
+                return '已添加这个模型，请选择其他模型'
+              models.push({
+                vendor,
+                name,
+                id: Math.max(...models.map(m => m.id)) + 1,
+                state: '连接正常',
+              })
+            }
+            message = '连接验证通过，模型已保存'
+            tone = 'good'
+            render()
+          },
+        )
+      }
+      function save() {
+        if (busy || conflict || $('[data-do="save"]')?.disabled) return
+        busy = true
+        $('footer').innerHTML = footer()
+        app.inert = true
+        setTimeout(() => {
+          app.inert = false
+          busy = false
+          const mode = simulation
+          simulation = 'normal'
+          tone = 'good'
+          if (mode === 'error') {
+            message =
+              tab === 3 || tab === 2
+                ? '连接验证失败，请检查配置后重试。'
+                : '保存失败，请检查网络连接后重试。'
+            tone = 'error'
+          } else if (mode === 'conflict' && [2, 3, 4, 5].includes(tab)) {
+            if (tab === 3) {
+              resetDraft()
+              message = '设置已在其他位置更改，已重新加载，请核对后再保存。'
+            } else {
+              conflict = true
+              message = '设置已在其他位置更改，请重新加载。'
+            }
+            tone = 'error'
+          } else {
+            if (tab === 0) {
+              saved[0].name = draft.name.trim()
+              message = '昵称已保存'
+            }
+            if (tab === 2) {
+              lastTest = new Date().toLocaleString('zh-CN')
+              message = '连接验证通过，设置已保存'
+            }
+            if (tab === 3) {
+              active = selected
+              if (active === 0) workspace = draft.workspace.trim()
+              speech[active] = { ...draft, key: '' }
+              if (!active) speech[0].workspace = workspace
+              message = '连接验证通过，语音识别设置已保存。'
+            }
+            if (tab === 4) {
+              saved[4] = { ...draft }
+              message = '会话配置已保存'
+            }
+            if (tab === 5) {
+              saved[5] =
+                draft.mode === 'follow'
+                  ? {
+                      mode: 'follow',
+                      outline: '',
+                      outlineLevel: '',
+                      body: '',
+                      bodyLevel: '',
+                    }
+                  : { ...draft }
+              message = '工作流设置已保存'
+            }
+            draft = tab === 3 ? speech[active] : { ...saved[tab] }
+          }
+          render()
+        }, 650)
+      }
+      document.addEventListener('input', e => {
+        if (
+          e.target.matches('main input:not([type=radio])') &&
+          !e.target.readOnly
+        ) {
+          draft[e.target.id] = e.target.value
+          if (!conflict) message = tone = ''
+          $('footer').innerHTML = footer()
+        }
+      })
+      document.addEventListener('change', e => {
+        const el = e.target
+        if (!el.closest('main')) return
+        if (!conflict) message = tone = ''
+        if (el.name === 'provider') {
+          selected = Number(el.value)
+          draft = speech[selected]
+        } else if (el.name === 'size') {
+          draft.size = saved[6].size = el.value
+          document.documentElement.style.fontSize = {
+            小: '90%',
+            标准: '100%',
+            大: '110%',
+          }[el.value]
+          message = '已切换为' + el.value + '字号'
+          tone = 'good'
+        } else if (el.name === 'mode') draft.mode = el.value
+        else if (el.matches('select')) {
+          draft[el.id] = el.value
+          if (['model', 'outline', 'body'].includes(el.id)) {
+            draft[el.id === 'model' ? 'level' : el.id + 'Level'] = el.value
+              ? levels(el.value).at(-1)
+              : ''
+            if (el.id === 'model') {
+              draft.limit = '200K'
+              if (levels(el.value).includes('关闭')) draft.level = '高'
+            }
+          }
+        } else return
+        render(el.id ? '#' + el.id : 'input[name="' + el.name + '"]:checked')
+      })
+      document.addEventListener('keydown', e => {
+        if (
+          e.target.closest('nav') &&
+          ['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)
+        ) {
+          e.preventDefault()
+          navigate(
+            e.key === 'Home'
+              ? 0
+              : e.key === 'End'
+                ? 6
+                : (tab + (e.key === 'ArrowRight' ? 1 : 6)) % 7,
+          )
+        }
+        if (e.key === 'Enter' && e.target.matches('input:not([type=radio])')) {
+          if (dlg.open) $('[data-do="confirm"]').click()
+          else save()
+        }
+      })
+      dlg.addEventListener('cancel', e => {
+        e.preventDefault()
+        close()
+      })
+      document.addEventListener('click', e => {
+        const b = e.target.closest('button[data-do]')
+        if (!b || busy) return
+        const [action, arg] = b.dataset.do.split(':'),
+          m = models.find(x => x.id == arg)
+        switch (action) {
+          case 'tab':
+            navigate(+arg)
+            break
+          case 'width':
+            app.classList.toggle('narrow')
+            head()
+            break
+          case 'theme':
+            document.documentElement.classList.toggle('dark')
+            head()
+            break
+          case 'preview':
+            modal(
+              '原型选项',
+              '<p>七个页面均使用本地示例数据。刷新可还原，任何操作都不会发送请求。请勿输入真实密码或密钥。</p>' +
+                select(
+                  'sim',
+                  '下一次表单保存',
+                  [
+                    ['normal', '保存成功'],
+                    ['error', '保存失败'],
+                    ['conflict', '版本冲突（搜索、语音、会话、工作流）'],
+                  ],
+                  simulation,
+                ) +
+                btn(icon('RotateCcw') + '还原全部示例', 'reset'),
+              '应用',
+              () => {
+                simulation = $('#sim').value
+                flash('已设置下一次保存结果')
+              },
+            )
+            break
+          case 'reset':
+            location.hash = 'account'
+            location.reload()
+            break
+          case 'save':
+            save()
+            break
+          case 'cancel':
+            if (tab === 3) {
+              speech[selected] = {
+                key: '',
+                ...(!selected ? { workspace } : {}),
+              }
+              selected = active
+              draft = speech[active]
+              message = tone = ''
+              render('[name="provider"]:checked')
+            } else {
+              resetDraft()
+              render()
+            }
+            break
+          case 'eye': {
+            const input = $('#' + arg)
+            input.type = input.type === 'text' ? 'password' : 'text'
+            const text =
+              (input.type === 'text' ? '隐藏' : '显示') +
+              $('label[for="' + arg + '"]').textContent
+            b.setAttribute('aria-label', text)
+            b.title = text
+            b.innerHTML = icon(input.type === 'text' ? 'EyeOff' : 'Eye')
+            break
+          }
+          case 'help':
+            flash('原型演示，不打开外部服务')
+            break
+          case 'close':
+            close()
+            break
+          case 'confirm': {
+            const err = modalAction()
+            if (err) {
+              $('#dialogError').hidden = false
+              $('#dialogError').textContent = err
+            } else close()
+            break
+          }
+          case 'logout':
+            modal(
+              '退出登录',
+              '<p>确定要退出当前账户吗？此操作仅演示退出流程。</p>',
+              '退出登录',
+              () => {
+                resetDraft()
+                render()
+                flash('已模拟退出登录')
+              },
+              true,
+            )
+            break
+          case 'password':
+            modal(
+              '修改密码',
+              '<p>仅作演示，请使用模拟密码。</p>' +
+                secret('oldPass', '当前密码', '', '输入模拟密码') +
+                secret('newPass', '新密码', '', '输入模拟密码') +
+                secret('checkPass', '确认新密码', '', '再次输入模拟密码'),
+              '确认修改',
+              () => {
+                if (!$('#oldPass').value || !$('#newPass').value)
+                  return '请填写当前密码与新密码'
+                if ($('#newPass').value !== $('#checkPass').value)
+                  return '两次输入的新密码不一致'
+                flash('已模拟修改密码')
+              },
+            )
+            break
+          case 'test':
+            busy = true
+            app.inert = true
+            b.innerHTML = icon('LoaderCircle')
+            setTimeout(() => {
+              busy = false
+              app.inert = false
+              m.state = '连接正常'
+              message = m.name + ' 连接测试成功'
+              tone = 'good'
+              render()
+            }, 550)
+            break
+          case 'edit':
+            editModel(m)
+            break
+          case 'add':
+            editModel()
+            break
+          case 'delete':
+            modal(
+              '删除模型',
+              '<p>确定删除模型 ' + esc(m.name) + '？</p>',
+              '删除',
+              () => {
+                models = models.filter(x => x !== m)
+                message = '模型已删除'
+                tone = 'good'
+                render()
+              },
+              true,
+            )
+            break
+        }
+      })
+      window.addEventListener('hashchange', () => {
+        if (dlg.open) close()
+        navigate(Math.max(0, routes.indexOf(location.hash.slice(1))))
+      })
+      resetDraft()
+      if (tab === 0) draft.name = '林知远 Zoe'
+      head()
+      render()
+    </script>
+  </body>
+</html>
