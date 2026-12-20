@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';form-action 'none'"
+    />
+    <title>组件拆分原则 · 知识库详情交互原型</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #fff;
+        --ink: #20222b;
+        --body: #303340;
+        --sub: #676e80;
+        --line: #e5e8f0;
+        --faint: #f5f7fb;
+        --primary: #1d4ed8;
+        --tint: #edf2ff;
+        --accent: #107b73;
+        --mint: #effaf7;
+        --inverse: white;
+        --rail: #dce1ed;
+        --shadow: 0 8px 32px #2132521a;
+        --size: 16px;
+      }
+      html.dark {
+        color-scheme: dark;
+        --paper: #191b20;
+        --ink: #f1f2f6;
+        --body: #e0e2eb;
+        --sub: #a6adbf;
+        --line: #333844;
+        --rail: #3f4653;
+        --faint: #22252f;
+        --primary: #a5b4fc;
+        --inverse: #191b20;
+        --tint: #292d49;
+        --accent: #72d5bf;
+        --mint: #172f30;
+        --shadow: 0 12px 45px #0006;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          14px/1.55 'Geist Variable',
+          -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft Yahei',
+          system-ui,
+          sans-serif;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        border-radius: 9px;
+        white-space: nowrap;
+        transition:
+          background 0.15s,
+          color 0.15s;
+      }
+      button:hover {
+        background: var(--faint);
+        color: var(--ink);
+      }
+      button:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.44;
+        cursor: default;
+      }
+      svg {
+        width: 17px;
+        height: 17px;
+        flex: none;
+        vertical-align: middle;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--paper);
+        height: 60px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 24px 0 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      header button,
+      dialog button {
+        height: 34px;
+        padding: 0 11px;
+        font-weight: 500;
+      }
+      .icon {
+        width: 34px;
+        color: var(--sub);
+        padding: 0;
+      }
+      .icon svg {
+        width: 18px;
+        height: 18px;
+      }
+      .divider {
+        height: 17px;
+        width: 1px;
+        background: var(--line);
+        margin: 0 4px;
+      }
+      .back {
+        padding: 0 7px;
+        color: var(--sub);
+      }
+      .crumb {
+        min-width: 0;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        opacity: 0;
+        transition: opacity 0.18s;
+      }
+      .crumb.show {
+        opacity: 1;
+      }
+      .crumb span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-weight: 550;
+      }
+      .crumb svg {
+        color: var(--sub);
+        width: 14px;
+      }
+      .space {
+        flex: 1;
+      }
+      .primary {
+        background: var(--primary);
+        color: var(--inverse);
+        padding-inline: 15px;
+        font-weight: 600;
+      }
+      .primary:hover:enabled {
+        background: color-mix(in srgb, var(--primary) 88%, var(--ink));
+        color: var(--inverse);
+      }
+      .primary:disabled:hover {
+        background: var(--primary);
+        color: var(--inverse);
+      }
+      .primary svg {
+        width: 15px;
+      }
+      #fav[aria-pressed='true'] svg {
+        stroke: #d98b15;
+        fill: #ffc445;
+      }
+      #outline {
+        color: var(--sub);
+      }
+      #outline[aria-expanded='true'] {
+        color: var(--primary);
+        background: var(--tint);
+      }
+      #progress {
+        width: 0;
+        position: absolute;
+        bottom: -1px;
+        left: 0;
+        height: 2px;
+        background: var(--primary);
+      }
+      main {
+        max-width: 1104px;
+        display: grid;
+        grid-template-columns: minmax(0, 752px) 200px;
+        gap: clamp(48px, 6.3vw, 104px);
+        padding: 0 32px 120px;
+        margin: 0 auto;
+        justify-content: center;
+      }
+      article {
+        min-width: 0;
+        font-size: var(--size);
+        line-height: 1.85;
+        color: var(--body);
+        overflow-wrap: anywhere;
+      }
+      .intro {
+        padding: 48px 0 25px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 26px;
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        color: var(--ink);
+        line-height: 1.4;
+        font-weight: 650;
+        scroll-margin-top: 92px;
+        letter-spacing: -0.025em;
+      }
+      h1 {
+        font-size: 2em;
+        font-weight: 720;
+      }
+      h2 {
+        font-size: 1.45em;
+        margin: 2em 0 0.7em;
+      }
+      h3 {
+        font-size: 1.16em;
+        margin: 1.8em 0 0.6em;
+      }
+      .meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px 18px;
+        color: var(--sub);
+        margin-top: 13px;
+        font-size: 13px;
+      }
+      .meta span {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .meta svg {
+        width: 14px;
+        height: 14px;
+      }
+      p {
+        margin: 0 0 1em;
+      }
+      ul,
+      ol {
+        padding-inline-start: 1.45em;
+        margin: 0 0 1.2em;
+      }
+      li {
+        padding-left: 0.25em;
+      }
+      li + li {
+        margin-top: 0.5em;
+      }
+      li::marker {
+        color: var(--primary);
+        font-weight: 550;
+        font-size: 0.92em;
+        font-variant-numeric: tabular-nums;
+      }
+      ul li::marker {
+        font-size: 0.82em;
+      }
+      strong {
+        font-weight: 640;
+        color: var(--ink);
+      }
+      blockquote {
+        border-left: 3px solid #50bca7;
+        background: var(--mint);
+        padding: 12px 18px;
+        margin: 22px 0 26px;
+        border-radius: 0 9px 9px 0;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      blockquote svg {
+        color: var(--accent);
+        margin-top: 6px;
+        width: 18px;
+        height: 18px;
+      }
+      aside {
+        align-self: start;
+        position: sticky;
+        top: 112px;
+        margin-top: 55px;
+        max-height: calc(100dvh - 135px);
+        overflow: auto;
+        padding: 2px 0 10px;
+      }
+      .toc-label {
+        color: var(--ink);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        margin-bottom: 16px;
+      }
+      .toc-label svg {
+        color: var(--sub);
+        height: 16px;
+      }
+      nav button {
+        color: var(--sub);
+        border-left: 2px solid var(--line);
+        border-radius: 0 7px 7px 0;
+        justify-content: start;
+        text-align: left;
+        padding: 8px 14px;
+        min-height: 36px;
+        width: 100%;
+        font-size: 14px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      nav button.sub {
+        font-size: 13px;
+        padding-left: 29px;
+      }
+      nav button.active {
+        color: var(--primary);
+        border-color: var(--primary);
+        font-weight: 600;
+        background: linear-gradient(90deg, var(--tint), transparent);
+      }
+      main.plain {
+        grid-template-columns: minmax(0, 752px);
+      }
+      main.plain aside {
+        display: none;
+      }
+      details {
+        background: var(--faint);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 14px;
+        color: var(--sub);
+        margin: 0 0 20px;
+      }
+      summary {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        list-style: none;
+        cursor: pointer;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary svg:last-child {
+        margin-left: auto;
+      }
+      details[open] summary svg:last-child {
+        transform: rotate(180deg);
+      }
+      details p {
+        margin: 10px 0 0;
+        border-top: 1px solid var(--line);
+        padding-top: 10px;
+      }
+      code,
+      pre,
+      .raw {
+        font:
+          0.875em/1.7 ui-monospace,
+          SFMono-Regular,
+          Consolas,
+          monospace;
+      }
+      code {
+        color: var(--primary);
+        background: var(--tint);
+        border-radius: 5px;
+        padding: 2px 5px;
+      }
+      figure {
+        background: var(--faint);
+        border-radius: 13px;
+        border: 1px solid var(--line);
+        overflow: hidden;
+        margin: 20px 0 28px;
+      }
+      figcaption {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+        height: 40px;
+        padding: 0 16px;
+        color: var(--sub);
+        font-size: 13px;
+      }
+      figcaption button {
+        padding: 4px 6px;
+      }
+      figcaption svg {
+        width: 14px;
+      }
+      pre {
+        padding: 18px 20px;
+        overflow: auto;
+        margin: 0;
+      }
+      .tag {
+        color: var(--primary);
+      }
+      .str {
+        color: var(--accent);
+      }
+      #state {
+        color: var(--sub);
+        font-size: 13px;
+        margin-right: 6px;
+        white-space: nowrap;
+      }
+      .editing [data-write] {
+        outline: none;
+        cursor: text;
+        border-radius: 4px;
+      }
+      .editing [data-write]:focus {
+        box-shadow: 0 0 0 4px var(--tint);
+        background: var(--tint);
+      }
+      .raw {
+        display: none;
+        color: var(--sub);
+        white-space: pre-wrap;
+        padding: 12px;
+        background: var(--faint);
+      }
+      .editing .raw {
+        display: block;
+      }
+      .editing .read {
+        display: none;
+      }
+      .editing .intro {
+        border-color: var(--primary);
+      }
+      #veil {
+        position: fixed;
+        inset: 60px 0 0;
+        z-index: 6;
+        background: #16223a29;
+        display: none;
+      }
+      dialog {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 24px;
+        color: var(--ink);
+        background: var(--paper);
+        box-shadow: var(--shadow);
+        max-width: min(410px, 92vw);
+        width: 100%;
+      }
+      dialog::backdrop {
+        background: #17233a45;
+      }
+      dialog h2 {
+        font-size: 19px;
+        margin: 0 0 15px;
+      }
+      dialog p {
+        color: var(--sub);
+      }
+      .actions {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        margin-top: 20px;
+      }
+      .actions #discard {
+        color: #d24747;
+      }
+      #library {
+        margin-left: 0;
+        margin-top: 0;
+        height: 100dvh;
+        max-height: none;
+        width: min(288px, 92vw);
+        border-radius: 0;
+        background: var(--faint);
+        padding: 22px 14px;
+      }
+      #library h2 {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding-left: 8px;
+        margin-bottom: 26px;
+      }
+      #library h2 button {
+        margin-left: auto;
+      }
+      #library h2 > svg {
+        color: var(--primary);
+        width: 21px;
+        height: 21px;
+      }
+      #library p {
+        padding: 0 10px;
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+      #library .row {
+        display: flex;
+        width: 100%;
+        justify-content: flex-start;
+        color: var(--primary);
+        background: var(--tint);
+        height: 42px;
+        gap: 10px;
+      }
+      #library .bottom {
+        position: absolute;
+        bottom: 20px;
+        left: 14px;
+        right: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      #library small {
+        color: var(--sub);
+      }
+      #toast {
+        position: fixed;
+        bottom: 26px;
+        left: 50%;
+        transform: translateX(-50%);
+        border-radius: 10px;
+        padding: 10px 16px;
+        background: var(--ink);
+        color: var(--paper);
+        font-size: 14px;
+        box-shadow: var(--shadow);
+        z-index: 8;
+        max-width: 92vw;
+        width: max-content;
+      }
+      @media (max-width: 979px) {
+        main {
+          grid-template-columns: minmax(0, 752px);
+          padding-inline: 24px;
+        }
+        aside {
+          position: fixed;
+          top: 69px;
+          right: 12px;
+          max-height: calc(100dvh - 88px);
+          margin: 0;
+          padding: 18px;
+          border: 1px solid var(--line);
+          background: var(--paper);
+          border-radius: 14px;
+          box-shadow: var(--shadow);
+          width: min(280px, 92vw);
+          z-index: 7;
+        }
+        #veil.shown {
+          display: block;
+        }
+        .intro {
+          padding-top: 34px;
+        }
+      }
+      @media (max-width: 600px) {
+        header {
+          height: 56px;
+          padding-inline: 10px;
+          gap: 5px;
+        }
+        header .divider,
+        .crumb,
+        #outline span,
+        #state {
+          display: none;
+        }
+        #outline {
+          width: 34px;
+          padding: 0;
+        }
+        main {
+          padding-inline: 19px;
+        }
+        .meta {
+          font-size: 12px;
+          gap: 6px 13px;
+        }
+        .intro {
+          padding: 24px 0 18px;
+          margin-bottom: 20px;
+        }
+        h1 {
+          font-size: 1.65em;
+        }
+        h2 {
+          font-size: 1.3em;
+        }
+        article {
+          line-height: 1.8;
+        }
+        .primary {
+          padding-inline: 11px;
+        }
+        blockquote {
+          padding: 10px 12px;
+        }
+        #veil {
+          top: 56px;
+        }
+        #theme {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
+    </style>
+  </head>
+  <!-- ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+—-
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ -->
+  <body>
+    <header>
+      <button class="icon" id="panel" aria-label="展开会话栏" title="展开侧栏">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <rect width="18" height="18" x="3" y="3" rx="2" />
+          <path d="M9 3v18" />
+        </svg>
+      </button>
+      <i class="divider"></i>
+      <button class="back" id="back">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m12 19-7-7 7-7" />
+          <path d="M19 12H5" />
+        </svg>
+        知识库
+      </button>
+      <div class="crumb" aria-hidden="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m9 18 6-6-6-6" /></svg
+        ><span>组件拆分原则</span>
+      </div>
+      <span class="space"></span>
+      <button
+        id="theme"
+        class="icon"
+        title="切换深浅色"
+        aria-label="切换深浅色"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+          />
+        </svg>
+      </button>
+      <button
+        class="icon"
+        id="fav"
+        aria-label="收藏文档"
+        title="收藏文档"
+        aria-pressed="false"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"
+          />
+        </svg>
+      </button>
+      <button
+        id="outline"
+        aria-controls="toc"
+        aria-expanded="true"
+        aria-label="目录"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 5h.01" />
+          <path d="M3 12h.01" />
+          <path d="M3 19h.01" />
+          <path d="M8 5h13" />
+          <path d="M8 12h13" />
+          <path d="M8 19h13" /></svg
+        ><span>目录</span>
+      </button>
+      <span id="state" hidden>编辑中</span
+      ><button id="cancel" hidden>取消</button>
+      <button id="edit" class="primary">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+          />
+          <path d="m15 5 4 4" />
+        </svg>
+        编辑</button
+      ><button id="save" class="primary" hidden disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+        保存
+      </button>
+      <div id="progress"></div>
+    </header>
+    <main>
+      <article>
+        <div class="intro">
+          <h1 id="start">组件拆分原则</h1>
+          <div class="meta">
+            <span
+              ><svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M8 2v3" />
+                <path d="M16 2v3" />
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <path d="M3 9h18" />
+                <path d="M8 13h.01" />
+                <path d="M12 13h.01" />
+                <path d="M16 13h.01" />
+                <path d="M8 17h.01" />
+                <path d="M12 17h.01" />
+                <path d="M16 17h.01" />
+              </svg>
+              <time>更新于 2026 年 12 月 20 日</time></span
+            ><span
+              ><svg aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 6v6h4" />
+              </svg>
+              约 3 分钟读完</span
+            >
+          </div>
+        </div>
+        <p data-write>可以通过三个问题去判断一个组件是否要拆分。</p>
+        <ul>
+          <li data-write>这部分逻辑是否可以独立描述、独立变化？</li>
+          <li data-write>这部分内容是否会在其他地方复用？</li>
+          <li data-write>留在当前组件里是否会让组件职责变得混乱？</li>
+        </ul>
+        <blockquote>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"
+            />
+            <path d="M9 18h6" />
+            <path d="M10 22h4" /></svg
+          ><span data-write>只要有一个“是”，就可以考虑拆分。</span>
+        </blockquote>
+        <h2 id="rules">六条拆分原则</h2>
+        <ol>
+          <li>
+            <strong>单一职责原则。</strong
+            ><span data-write>一个组件只负责一个独立的业务或 UI 功能。</span>
+          </li>
+          <li>
+            <strong>复用性优先原则。</strong
+            ><span data-write
+              >重复出现的 UI 结构或交互逻辑抽取为独立组件。</span
+            >
+          </li>
+          <li>
+            <strong>复杂度分层原则。</strong
+            ><span data-write
+              >一个经典的分层模型是原子层（按钮、输入框）、分子层（搜索框）、组织层（表单组）、页面层（完整页面）。</span
+            >
+          </li>
+          <li>
+            <strong>关注点分离原则。</strong
+            ><span data-write
+              >常见的分离维度有视图与逻辑分离、渲染与副作用分离。</span
+            >
+          </li>
+          <li>
+            <strong>性能导向拆分原则。</strong
+            ><span data-write
+              >针对渲染性能瓶颈，通过拆分组件隔离更新范围，减少不必要的重渲染。</span
+            >
+          </li>
+          <li>
+            <strong>业务语义化原则。</strong
+            ><span data-write
+              >组件拆分贴合业务语义，组件名称能清晰表达其业务含义。按业务模块划分组件目录，例如将订单相关组件放在同一目录，方便一起维护。</span
+            >
+          </li>
+        </ol>
+        <h2 id="compound">复合组件模式</h2>
+        <p data-write>什么是复合组件模式？适用于什么场景？</p>
+        <details class="read">
+          <summary>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+              <circle cx="9" cy="9" r="2" />
+              <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+            </svg>
+            图片识别文字
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <p>
+            复合组件模式。父组件通过 Context
+            共享状态，负责协调子组件。Tabs.Panel 读取 activeId，Tabs.List
+            容纳标签，Tabs.Tab 根据 activeId 高亮。使用者在 JSX
+            中自由嵌套这些子组件。
+          </p>
+        </details>
+        <p class="raw">
+          &lt;!-- 这是一张图片，ocr 内容为 复合组件模式。父组件通过 Context
+          共享状态，负责协调子组件。Tabs.Panel 读取 activeId，Tabs.List
+          容纳标签，Tabs.Tab 根据 activeId 高亮。使用者在 JSX
+          中自由嵌套这些子组件。 --&gt;
+        </p>
+        <p class="read">
+          复合组件模式把一组配套使用的组件打包成一个整体。父组件负责<strong>内部状态与渲染</strong>，子组件负责<strong>各自呈现</strong>。使用者通过嵌套
+          JSX 自由组合这些组件。
+        </p>
+        <p class="raw">
+          复合组件模式&lt;font
+          style="color:#DF2A3F;"&gt;把一组配套使用的组件打包成一个整体&lt;/font&gt;。父组件负责内部状态与渲染，子组件负责各自呈现。使用者通过嵌套
+          JSX 自由组合这些组件。
+        </p>
+        <p>
+          它很像原生 HTML 里的 <code>&lt;select&gt;</code> 和
+          <code>&lt;option&gt;</code>
+          标签，两者天然配套，子项能从父级取得当前的选择状态。
+        </p>
+        <h3 id="example">以 Tabs 为例</h3>
+        <p data-write>
+          例如，一个项目页有“概览”和“成员”两个标签。把标签和内容面板分别放在合适的位置，选中状态由
+          Tabs 统一管理。
+        </p>
+        <figure>
+          <figcaption>
+            JSX<button id="copy">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                <path
+                  d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+                />
+              </svg>
+              复制
+            </button>
+          </figcaption>
+          <pre><span class="tag">&lt;Tabs</span> defaultValue=<span class="str">"overview"</span><span class="tag">&gt;</span>
+  <span class="tag">&lt;Tabs.List&gt;</span>
+    <span class="tag">&lt;Tabs.Tab</span> value=<span class="str">"overview"</span><span class="tag">&gt;</span>概览<span class="tag">&lt;/Tabs.Tab&gt;</span>
+    <span class="tag">&lt;Tabs.Tab</span> value=<span class="str">"members"</span><span class="tag">&gt;</span>成员<span class="tag">&lt;/Tabs.Tab&gt;</span>
+  <span class="tag">&lt;/Tabs.List&gt;</span>
+  <span class="tag">&lt;Tabs.Panel</span> value=<span class="str">"overview"</span><span class="tag">&gt;</span>项目概览<span class="tag">&lt;/Tabs.Panel&gt;</span>
+  <span class="tag">&lt;Tabs.Panel</span> value=<span class="str">"members"</span><span class="tag">&gt;</span>成员列表<span class="tag">&lt;/Tabs.Panel&gt;</span>
+<span class="tag">&lt;/Tabs&gt;</span></pre>
+        </figure>
+        <h3 id="scope">适用场景</h3>
+        <p data-write>
+          当多个子组件需要共享状态，而布局又经常随场景变化时，可以考虑复合组件。例如，选项卡可以横排或竖排，内容面板也可以与标签列表分开放置。
+        </p>
+        <h2 id="limits">什么时候可以先不拆？</h2>
+        <p data-write>
+          如果一段代码只用在一个地方，变化也总是和周围逻辑一起发生，先保留在原组件里通常更好。等它的职责可以被清楚地描述出来，再决定是否提取。
+        </p>
+        <p data-write>
+          以订单页为例，筛选条件和表格可能独立变化，适合分开维护。一行只在本页出现的提示语，留在原处即可。
+        </p>
+      </article>
+      <aside id="toc">
+        <div class="toc-label">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M3 5h.01" />
+            <path d="M3 12h.01" />
+            <path d="M3 19h.01" />
+            <path d="M8 5h13" />
+            <path d="M8 12h13" />
+            <path d="M8 19h13" />
+          </svg>
+          本文目录
+        </div>
+        <nav></nav>
+      </aside>
+    </main>
+    <div id="veil"></div>
+    <dialog id="library">
+      <h2>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M12 5v16" />
+          <path
+            d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"
+          />
+        </svg>
+        知识库<button class="icon" aria-label="关闭侧栏">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </h2>
+      <p>我的文档</p>
+      <button class="row">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+          />
+          <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+          <path d="M10 9H8" />
+          <path d="M16 13H8" />
+          <path d="M16 17H8" />
+        </svg>
+        组件拆分原则
+      </button>
+      <div class="bottom">
+        <small>详情页原型 · 示例文档</small
+        ><button id="mobileTheme">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+            />
+          </svg>
+          切换外观
+        </button>
+      </div>
+    </dialog>
+    <dialog id="confirm" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle">有未保存的更改</h2>
+      <p>要保存刚才对正文的修改吗？</p>
+      <div class="actions">
+        <button id="cancelLeave">继续编辑</button
+        ><button id="discard">放弃更改</button
+        ><button id="saveLeave" class="primary">保存更改</button>
+      </div>
+    </dialog>
+    <div role="status" id="toast" hidden></div>
+    <script>
+      const $ = selector => document.querySelector(selector),
+        all = selector => Array.from(document.querySelectorAll(selector))
+      const toc = $('#outline'),
+        narrow = matchMedia('(max-width:979px)'),
+        heads = all('article :is(h1,h2,h3)'),
+        fields = all('[data-write]')
+      let timer,
+        editing = false,
+        dirty = false,
+        original = [],
+        leaveAction,
+        wideToc = true
+      function toast(label) {
+        clearTimeout(timer)
+        $('#toast').textContent = label
+        $('#toast').hidden = false
+        timer = setTimeout(() => ($('#toast').hidden = true), 2400)
+      }
+      function outline(open) {
+        if (!narrow.matches) wideToc = open
+        $('main').classList.toggle('plain', !open)
+        $('#veil').classList.toggle('shown', open && narrow.matches)
+        toc.setAttribute('aria-expanded', String(open))
+        scrollInfo()
+      }
+      const links = heads.map(heading => {
+        const button = document.createElement('button')
+        button.textContent =
+          heading.id === 'start' ? '如何判断是否拆分' : heading.innerText
+        if (heading.tagName === 'H3') button.className = 'sub'
+        button.onclick = () => {
+          if (narrow.matches) outline(false)
+          heading.scrollIntoView()
+        }
+        $('nav').append(button)
+        return button
+      })
+      function scrollInfo() {
+        const max = document.documentElement.scrollHeight - innerHeight
+        $('#progress').style.width =
+          Math.max(0, Math.min(100, (scrollY / Math.max(max, 1)) * 100)) + '%'
+        $('.crumb').classList.toggle(
+          'show',
+          $('#start').getBoundingClientRect().bottom < 60,
+        )
+        const current =
+          scrollY >= max - 1
+            ? heads.at(-1)
+            : heads.filter(h => h.getBoundingClientRect().top <= 110).at(-1) ||
+              heads[0]
+        links.forEach((b, i) => {
+          b.classList.toggle('active', heads[i] === current)
+          if (heads[i] === current) b.setAttribute('aria-current', 'location')
+          else b.removeAttribute('aria-current')
+        })
+      }
+      addEventListener('scroll', scrollInfo, { passive: true })
+      addEventListener('resize', scrollInfo)
+      narrow.addEventListener('change', () =>
+        outline(!narrow.matches && wideToc),
+      )
+      toc.onclick = () => outline(toc.getAttribute('aria-expanded') !== 'true')
+      $('#veil').onclick = () => outline(false)
+      outline(!narrow.matches)
+      $('#fav').onclick = () => {
+        const selected = $('#fav').getAttribute('aria-pressed') === 'true'
+        $('#fav').setAttribute('aria-pressed', String(!selected))
+        $('#fav').title = selected ? '收藏文档' : '取消收藏'
+        $('#fav').setAttribute('aria-label', $('#fav').title)
+        toast(selected ? '已取消收藏' : '已加入收藏')
+      }
+      $('#theme').onclick = $('#mobileTheme').onclick = () =>
+        document.documentElement.classList.toggle('dark')
+      function mode(value) {
+        editing = value
+        dirty = false
+        document.body.classList.toggle('editing', value)
+        for (const id of ['#state', '#save', '#cancel']) $(id).hidden = !value
+        for (const id of ['#theme', '#fav', '#edit']) $(id).hidden = value
+        $('#state').textContent = '编辑中'
+        $('#save').disabled = true
+        if (value) original = fields.map(f => f.innerText)
+        for (const f of fields)
+          f.contentEditable = value ? 'plaintext-only' : 'false'
+        if (value) {
+          const target = fields.find(
+            f =>
+              f.getBoundingClientRect().top > 85 &&
+              f.getBoundingClientRect().top < innerHeight - 65,
+          )
+          target?.focus({ preventScroll: true })
+          toast('原型可试改段落和列表文字，刷新后重置')
+        }
+        scrollInfo()
+      }
+      $('article').oninput = () => {
+        if (!editing) return
+        dirty = fields.some((f, i) => f.innerText !== original[i])
+        $('#state').textContent = dirty ? '未保存' : '编辑中'
+        $('#save').disabled = !dirty
+      }
+      function save() {
+        mode(false)
+        $('time').textContent = '刚刚更新'
+        toast('已在本次预览中保存')
+      }
+      function leave(action) {
+        if (!dirty) {
+          mode(false)
+          action()
+          return
+        }
+        leaveAction = action
+        $('#confirm').showModal()
+      }
+      $('#cancelLeave').onclick = () => $('#confirm').close()
+      $('#discard').onclick = () => {
+        fields.forEach((f, i) => (f.innerText = original[i]))
+        $('#confirm').close()
+        mode(false)
+        leaveAction()
+      }
+      $('#saveLeave').onclick = () => {
+        $('#confirm').close()
+        save()
+        leaveAction()
+      }
+      $('#edit').onclick = () => mode(true)
+      $('#save').onclick = save
+      $('#cancel').onclick = () => leave(() => {})
+      $('#back').onclick = () => leave(() => $('#library').showModal())
+      $('#panel').onclick = () => $('#library').showModal()
+      $('#library h2 button').onclick = () => $('#library').close()
+      $('#library .row').onclick = () => {
+        $('#library').close()
+        $('#start').scrollIntoView()
+      }
+      $('#library').onclick = e => {
+        if (e.clientX > $('#library').getBoundingClientRect().right)
+          $('#library').close()
+      }
+      $('#copy').onclick = async () => {
+        try {
+          await navigator.clipboard.writeText($('pre').innerText)
+          toast('代码已复制')
+        } catch {
+          const range = document.createRange()
+          range.selectNodeContents($('pre'))
+          getSelection().removeAllRanges()
+          getSelection().addRange(range)
+          toast('已选中代码，可手动复制')
+        }
+      }
+      document.addEventListener('keydown', e => {
+        if ($('dialog[open]')) return
+        if (
+          e.key === 'Escape' &&
+          narrow.matches &&
+          toc.getAttribute('aria-expanded') === 'true'
+        )
+          outline(false)
+        if ((e.metaKey || e.ctrlKey) && e.key === 's' && editing) {
+          e.preventDefault()
+          if (dirty) save()
+        }
+      })
+    </script>
+  </body>
+</html>
