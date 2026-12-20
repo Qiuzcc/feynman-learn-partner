@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ContextCompactResult } from '@feynman-learn-partner/contracts'
+import type { ContextCompactResult } from '@/lib/http/rpc-types'
 
 import { compactThreadContext } from '../conversations/compact-thread-context'
 import { ContextUsageIndicator } from '@/components/assistant-ui/elements/context-usage.aui'

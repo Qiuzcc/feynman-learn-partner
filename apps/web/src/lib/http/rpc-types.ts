@@ -79,3 +79,8 @@ export type ConversationMessagesOptions = Omit<
   'limit'
 > & { limit?: number }
 export type ForkConversationResponse = Result<Thread['forks']['$post'], 200>
+export type ContextUsage = Result<Client['context']['usage']['$get'], 200>
+export type ContextCompactResult = Result<
+  Client['context']['compact']['$post'],
+  200
+>

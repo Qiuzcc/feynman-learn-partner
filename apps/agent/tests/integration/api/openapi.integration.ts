@@ -77,6 +77,13 @@ test('开发后端从完整注册表提供 OpenAPI，非回环监听不注册文
     const { valid, errors } = await validate(spec)
     assert.equal(valid, true, JSON.stringify(errors))
     assert.equal(spec.openapi, '3.1.0')
+    assert.ok(spec.paths['/context/usage'].get)
+    assert.ok(spec.paths['/context/compact'].post)
+    assert.ok(spec.paths['/suggestions/welcome'].post)
+    assert.equal(
+      Object.keys(spec.paths).some(p => p.startsWith('/chat/')),
+      false,
+    )
     assert.ok(spec.paths['/conversations'].post.responses[201])
     assert.ok(spec.paths['/conversations/{threadId}/messages'].get)
     assert.ok(spec.paths['/retellings/{id}/reports'].post)

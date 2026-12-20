@@ -1,8 +1,5 @@
 import type { RequestContext } from '@mastra/core/request-context'
-import type {
-  ContextCompactResult,
-  ContextUsage,
-} from '@feynman-learn-partner/contracts'
+import type { ContextCompactResult, ContextUsage } from '../../schemas/context'
 
 import { ConversationNotFoundError } from '../conversation/conversation-service'
 

@@ -1,8 +1,5 @@
 import { workspaceClient, readJson, readEmpty } from '@/lib/http/rpc'
-import type {
-  ContextCompactResult,
-  ContextUsage,
-} from '@feynman-learn-partner/contracts'
+import type { ContextCompactResult, ContextUsage } from '@/lib/http/rpc-types'
 import type {
   ConversationDTO,
   ConversationModelConfigInput,
@@ -11,29 +8,11 @@ import type {
   ForkConversationResponse,
 } from '@/lib/http/rpc-types'
 
-import { request } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'
-import { workspaceFetch } from '@/lib/http/workspace-fetch'
 
 export { ConversationApiError, request } from '@/lib/http/request'
 
 export const CONVERSATION_MESSAGES_PAGE_SIZE = 50
-
-async function chatRequest<T>(
-  scope: Scope,
-  path: string,
-  init: RequestInit,
-  fetchImpl?: typeof fetch,
-): Promise<T> {
-  const result = await request<T>(
-    path,
-    init,
-    workspaceFetch(scope, fetchImpl),
-    scope.origin,
-  )
-  scope.signal.throwIfAborted()
-  return result
-}
 
 export type WelcomeSuggestionsOptions = {
   threadId?: string
@@ -45,17 +24,12 @@ export async function getWelcomeSuggestions(
   scope: Scope,
   options: WelcomeSuggestionsOptions = {},
 ): Promise<string[]> {
-  const result = await chatRequest<{ suggestions: unknown }>(
-    scope,
-    '/suggestions/welcome',
-    {
-      method: 'POST',
-      body: JSON.stringify(
-        options.threadId ? { threadId: options.threadId } : {},
-      ),
-      ...(options.signal ? { signal: options.signal } : {}),
-    },
-    options.fetchImpl,
+  const result = await readJson(
+    await workspaceClient(scope, options.fetchImpl).suggestions.welcome.$post(
+      { json: options.threadId ? { threadId: options.threadId } : {} },
+      { init: options.signal ? { signal: options.signal } : {} },
+    ),
+    scope.signal,
   )
   if (
     !Array.isArray(result.suggestions) ||
@@ -186,11 +160,12 @@ export async function getContextUsage(
   fetchImpl?: typeof fetch,
   signal?: AbortSignal,
 ): Promise<ContextUsage> {
-  return chatRequest<ContextUsage>(
-    scope,
-    `/context/usage?${new URLSearchParams({ threadId })}`,
-    { method: 'GET', signal },
-    fetchImpl,
+  return readJson(
+    await workspaceClient(scope, fetchImpl).context.usage.$get(
+      { query: { threadId } },
+      { init: signal ? { signal } : {} },
+    ),
+    scope.signal,
   )
 }
 
@@ -199,10 +174,10 @@ export async function compactContext(
   threadId: string,
   fetchImpl?: typeof fetch,
 ): Promise<ContextCompactResult> {
-  return chatRequest<ContextCompactResult>(
-    scope,
-    '/context/compact',
-    { method: 'POST', body: JSON.stringify({ threadId }) },
-    fetchImpl,
+  return readJson(
+    await workspaceClient(scope, fetchImpl).context.compact.$post({
+      json: { threadId },
+    }),
+    scope.signal,
   )
 }

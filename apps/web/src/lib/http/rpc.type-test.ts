@@ -29,3 +29,8 @@ void thread.forks.$post({
   // @ts-expect-error 归属只能由服务端提供
   json: { ...forkInput, resourceId: 'forged' },
 })
+void client.context.usage.$get({ query: { threadId: 't' } })
+void client.context.compact.$post({ json: { threadId: 't' } })
+void client.suggestions.welcome.$post({ json: {} })
+// @ts-expect-error 不能误把聊天流注册成 RPC
+void client.chat

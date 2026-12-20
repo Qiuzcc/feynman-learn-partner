@@ -285,6 +285,14 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
     await waitFor(() => providers.active === 2, 'overlapping provider requests')
     assert.equal(providers.maxActive, 2)
 
+    assert.equal(
+      (await request(clientA, firstUrl, 'GET', '/context/usage')).status,
+      400,
+    )
+    assert.equal(
+      (await request(clientA, firstUrl, 'POST', '/context/compact', {})).status,
+      400,
+    )
     const usageDuringChat = await request(
       clientA,
       firstUrl,

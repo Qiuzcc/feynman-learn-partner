@@ -1,3 +1,8 @@
+import { OpenAPIHono } from '@hono/zod-openapi'
+import { HTTPException } from 'hono/http-exception'
+import { createMiddleware } from 'hono/factory'
+import * as spec from './context.routes'
+import { output, apiError, parseOutput, internalError } from '../openapi'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import { handleChatStream, type ChatStreamHandlerParams } from '@mastra/ai-sdk'
@@ -13,8 +18,8 @@ import {
   DEFAULT_CONTEXT_USAGE_LIMIT,
   estimateContextTokens,
   getConversationTitlePreview,
-  type ContextUsage,
 } from '@feynman-learn-partner/contracts'
+import type { ContextUsage } from '../../schemas/context'
 import {
   ContextService,
   ContextUnavailableError,
@@ -56,13 +61,6 @@ const requestSchema = z
     replaceFromMessageId: z.string().min(1).optional(),
   })
   .strict()
-const compactSchema = z
-  .object({ threadId: z.string().trim().min(1).max(128) })
-  .strict()
-const suggestionsSchema = z
-  .object({ threadId: z.string().trim().min(1).max(128).optional() })
-  .strict()
-
 type Env = { Variables: { owner: Owner } }
 export type ChatDeps = {
   mastra: Mastra
@@ -438,23 +436,15 @@ export function chatFor(deps: ChatDeps) {
     return ready.promise
   }
 
-  async function contextUsage(
-    owner: Owner,
-    request: Request,
-  ): Promise<Response> {
-    rejectClientIdentity(request)
-    const threadId = new URL(request.url).searchParams.get('threadId')
-    if (!threadId) throw new ChatError(400, 'threadId is required')
+  async function contextUsage(owner: Owner, threadId: string) {
     await scoped.ownedThread(owner, threadId)
-    return Response.json(await contextService.usage(owner.resourceId, threadId))
+    return contextService.usage(owner.resourceId, threadId)
   }
 
   async function compactContext(
     owner: Owner,
-    request: Request,
-  ): Promise<Response> {
-    rejectClientIdentity(request)
-    const body = parseWith(compactSchema, await parseJson(request))
+    body: z.output<typeof spec.compactSchema>,
+  ) {
     await scoped.ownedThread(owner, body.threadId)
     const binding = await deps.runtime.bindModel(owner, body.threadId)
     await deps.runtime.resolveModel(owner, binding)
@@ -468,13 +458,11 @@ export function chatFor(deps: ChatDeps) {
           threadId: body.threadId,
           generation: execution.generation,
         })
-        return Response.json(
-          await withExecutionFence(execution, () =>
-            contextService.compact(
-              owner.resourceId,
-              body.threadId,
-              requestContext,
-            ),
+        return withExecutionFence(execution, () =>
+          contextService.compact(
+            owner.resourceId,
+            body.threadId,
+            requestContext,
           ),
         )
       },
@@ -483,10 +471,9 @@ export function chatFor(deps: ChatDeps) {
 
   async function welcomeSuggestions(
     owner: Owner,
-    request: Request,
-  ): Promise<Response> {
-    rejectClientIdentity(request)
-    const body = parseWith(suggestionsSchema, await parseJson(request))
+    body: z.output<typeof spec.suggestionsSchema>,
+    signal: AbortSignal,
+  ) {
     if (body.threadId) await scoped.ownedThread(owner, body.threadId)
     const threadId = body.threadId ?? `welcome-suggestions:${owner.userId}`
     const binding = await deps.runtime.bindModel(owner, threadId)
@@ -500,13 +487,9 @@ export function chatFor(deps: ChatDeps) {
       })
       const suggestions = await deps.runtime.generateSuggestions(
         requestContext,
-        AbortSignal.any([
-          request.signal,
-          execution.signal,
-          AbortSignal.timeout(10000),
-        ]),
+        AbortSignal.any([signal, execution.signal, AbortSignal.timeout(10000)]),
       )
-      return Response.json({ suggestions })
+      return { suggestions }
     })
   }
 
@@ -540,17 +523,93 @@ export function mountChat(
       return chat.streamChat(owner, c.req.raw)
     }),
   )
-  routes.get(
-    '/context/usage',
-    handler((c, owner) => chat.contextUsage(owner, c.req.raw)),
-  )
-  routes.post(
-    '/context/compact',
-    handler((c, owner) => chat.compactContext(owner, c.req.raw)),
-  )
-  routes.post(
-    '/suggestions/welcome',
-    handler((c, owner) => chat.welcomeSuggestions(owner, c.req.raw)),
-  )
   app.route('/', routes)
+  app.route('/', contextRoutes(requireOwner, chat))
+}
+
+export function contextRoutes(
+  requireOwner: (headers: Headers) => Promise<Owner>,
+  chat: BackendChat,
+) {
+  const routes = new OpenAPIHono<Env>({
+    defaultHook: (result, c) => {
+      if (!result.success)
+        return c.json(
+          {
+            error:
+              result.target === 'query'
+                ? 'threadId is required'
+                : 'Invalid request',
+          },
+          400,
+        )
+    },
+  })
+  const identify = createMiddleware<Env>(async (c, next) => {
+    c.set('owner', await requireOwner(c.req.raw.headers))
+    rejectClientIdentity(c.req.raw)
+    await next()
+  })
+  routes.use('/context/*', identify)
+  routes.use('/suggestions/*', identify)
+  routes.onError((error, c) => {
+    if (error instanceof HTTPException && error.status === 400)
+      return c.json({ error: 'Invalid JSON body' }, 400)
+    if (
+      error instanceof ChatError ||
+      error instanceof MemoryError ||
+      error instanceof RuntimeError ||
+      error instanceof SettingsError ||
+      error instanceof ExecutionError
+    ) {
+      if (error.status === 401 || error.status === 503)
+        return c.body(null, error.status)
+      return c.json(
+        parseOutput(
+          apiError,
+          { error: error.message },
+          'context',
+          error.status,
+        ),
+        error.status as 400 | 404 | 409 | 500,
+      )
+    }
+    if (error instanceof ContextUnavailableError) return c.body(null, 503)
+    return internalError(c)
+  })
+  return routes
+    .openapi(spec.contextUsage, async c =>
+      c.json(
+        output(
+          spec.contextUsage,
+          await chat.contextUsage(
+            c.get('owner'),
+            c.req.valid('query').threadId,
+          ),
+        ),
+        200,
+      ),
+    )
+    .openapi(spec.compactContext, async c =>
+      c.json(
+        output(
+          spec.compactContext,
+          await chat.compactContext(c.get('owner'), c.req.valid('json')),
+        ),
+        200,
+      ),
+    )
+    .openapi(spec.welcomeSuggestions, async c =>
+      c.json(
+        output(
+          spec.welcomeSuggestions,
+          await chat.welcomeSuggestions(
+            c.get('owner'),
+            c.req.valid('json'),
+            c.req.raw.signal,
+          ),
+        ),
+        200,
+      ),
+    )
 }
