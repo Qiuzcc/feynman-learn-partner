@@ -13,6 +13,8 @@ import type {
 } from '@feynman-learn-partner/contracts'
 import { testScope } from '@/test/scope'
 import { withWorkspaceScope } from '@/test/workspace-scope'
+import { useState } from 'react'
+import { AssessmentProvider } from './assessment-provider'
 import { OverviewPage } from './overview-page'
 import { RoomPage } from './room-page'
 import { useRetelling } from './use-retelling'
@@ -93,6 +95,7 @@ async function setup(initial: Partial<SessionDetail> = {}) {
       memoryStatus: session.memoryStatus,
     })
   })
+  let assessmentSignal: AbortSignal | null | undefined
   const assess = vi.fn(async (version: number) => {
     const next = report(session.reports.length + 1, version)
     session.reports.push(next)
@@ -100,8 +103,10 @@ async function setup(initial: Partial<SessionDetail> = {}) {
   })
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname
-    if (path === '/retellings/s/reports')
+    if (path === '/retellings/s/reports') {
+      assessmentSignal = init.signal
       return assess(JSON.parse(String(init.body)).transcriptVersion)
+    }
     if (path === '/retellings/s/finish')
       return finish(JSON.parse(String(init.body)))
     if (path === '/retellings/s') {
@@ -151,14 +156,35 @@ async function setup(initial: Partial<SessionDetail> = {}) {
     interrupted: new Promise(() => {}),
   })
   const leave = vi.fn()
-  function TestRoom() {
-    return <RoomPage room={useRetelling('s')} onBack={leave} />
+  function TestRoom({ exit }: { exit: () => void }) {
+    return (
+      <RoomPage
+        room={useRetelling('s')}
+        onBack={() => {
+          leave()
+          exit()
+        }}
+      />
+    )
   }
-  const room = render(<TestRoom />, { wrapper })
-  await screen.findByText('TCP')
+  function Workspace() {
+    const [inRoom, setInRoom] = useState(true)
+    return (
+      <AssessmentProvider onOpen={id => setInRoom(id === session.id)}>
+        {inRoom ? (
+          <TestRoom exit={() => setInRoom(false)} />
+        ) : (
+          <button onClick={() => setInRoom(true)}>打开草稿</button>
+        )}
+      </AssessmentProvider>
+    )
+  }
+  const room = render(<Workspace />, { wrapper })
+  await screen.findByRole('heading', { name: 'TCP', level: 1 })
   return {
     session,
     controller,
+    signal: () => assessmentSignal,
     assess,
     finish,
     stop,
@@ -377,4 +403,123 @@ it('评估时尾句未确认则引导补讲，不重试旧转写', async () => {
   expect(await dialog.findByRole('alert')).toHaveTextContent(/补讲/)
   expect(dialog.queryByRole('button', { name: '重新评估' })).toBeNull()
   expect(assess).not.toHaveBeenCalled()
+})
+
+it('后台复用原请求，离开后通知可打开指定轮次，不自动跳转或再次提交', async () => {
+  const { assess, session, signal } = await setup({ reports: [report(1)] })
+  const pending = Promise.withResolvers<Response>()
+  assess.mockReturnValueOnce(pending.promise)
+  click('提交评估')
+  fireEvent.click(await dialogButton('转到后台'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByText('TCP')).toBeVisible()
+  expect(button('后台评估中')).toBeDisabled()
+  click('保存并返回')
+  fireEvent.click(await dialogButton('保存并返回'))
+  expect(button('打开草稿')).toBeEnabled()
+  expect(signal()?.aborted).toBe(false)
+  session.reports.push(report(2), report(3))
+  session.transcriptVersion = 3
+  await act(async () => pending.resolve(Response.json(report(2))))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(await screen.findByRole('button', { name: /查看报告/ }))
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(await dialog.findByText('反馈2')).toBeVisible()
+  expect(dialog.getByRole('combobox')).toHaveValue('r2')
+  expect(assess).toHaveBeenCalledOnce()
+})
+
+it('评估中重新进入不能重复提交或改写转写，失败后可返回重试', async () => {
+  const { assess } = await setup({ reports: [] })
+  const pending = Promise.withResolvers<Response>()
+  assess.mockReturnValueOnce(pending.promise)
+  click('提交评估')
+  fireEvent.click(await dialogButton('转到后台'))
+  click('保存并返回')
+  fireEvent.click(await dialogButton('保存并返回'))
+  click('打开草稿')
+  await screen.findByRole('heading', { name: 'TCP', level: 1 })
+  expect(button('继续录音')).toBeDisabled()
+  expect(button('修正转写')).toBeDisabled()
+  expect(button('后台评估中')).toBeDisabled()
+  await act(async () =>
+    pending.resolve(
+      Response.json({ error: 'private-detail' }, { status: 502 }),
+    ),
+  )
+  expect(await screen.findByRole('alert')).not.toHaveTextContent(
+    'private-detail',
+  )
+  fireEvent.click(screen.getByRole('button', { name: /返回复述/ }))
+  const retry = await screen.findByRole('button', { name: '提交评估' })
+  await waitFor(() => expect(retry).toBeEnabled())
+  fireEvent.click(retry)
+  await screen.findByText('反馈1')
+  expect(assess).toHaveBeenCalledTimes(2)
+})
+
+it('退出工作区中止后台请求，不投递迟到通知', async () => {
+  const { assess, controller, signal } = await setup({ reports: [] })
+  const pending = Promise.withResolvers<Response>()
+  assess.mockReturnValueOnce(pending.promise)
+  click('提交评估')
+  fireEvent.click(await dialogButton('转到后台'))
+  controller.abort()
+  expect(signal()?.aborted).toBe(true)
+  await act(async () => pending.resolve(Response.json(report(1))))
+  expect(screen.queryByRole('button', { name: /查看报告/ })).toBeNull()
+})
+
+it('追问各自成项，完整保留上一轮的问题', async () => {
+  const questions = ['第一个问题', '第二个问题', '第三个问题']
+  await setup({ reports: [{ ...report(1), followUpQuestions: questions }] })
+  const list = within(screen.getByLabelText('AI 搭档')).getByRole('list')
+  expect(
+    within(list)
+      .getAllByRole('listitem')
+      .map(item => item.textContent),
+  ).toEqual(questions)
+})
+
+it('转到后台保留原文阅读位置，在当前房间点击通知才打开报告', async () => {
+  const { assess, session, leave } = await setup({
+    reports: [],
+    mode: 'reference',
+  })
+  const reference = screen.getByLabelText('参考文档')
+  const pending = Promise.withResolvers<Response>()
+  assess.mockReturnValueOnce(pending.promise)
+  click('提交评估')
+  fireEvent.click(await dialogButton('转到后台'))
+  expect(leave).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('参考文档')).toBe(reference)
+  const next = report(1, session.transcriptVersion)
+  session.reports.push(next)
+  await act(async () => pending.resolve(Response.json(next)))
+  expect(screen.getByLabelText('参考文档')).toBe(reference)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(button('查看评估')).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: /查看报告/ }))
+  await screen.findByText('反馈1')
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByText('反馈1')).toBeVisible()
+  expect(dialog.getByRole('button', { name: '继续复述' })).toBeEnabled()
+  expect(assess).toHaveBeenCalledOnce()
+})
+
+it('直接从复述页查看本轮报告后清除对应通知', async () => {
+  const { assess, session } = await setup({ reports: [] })
+  const pending = Promise.withResolvers<Response>()
+  assess.mockReturnValueOnce(pending.promise)
+  click('提交评估')
+  fireEvent.click(await dialogButton('转到后台'))
+  const next = report(1, session.transcriptVersion)
+  session.reports.push(next)
+  await act(async () => pending.resolve(Response.json(next)))
+  expect(button('关闭评估通知')).toBeEnabled()
+  click('查看评估')
+  await screen.findByText('反馈1')
+  click('Close')
+  expect(screen.queryByRole('button', { name: '关闭评估通知' })).toBeNull()
+  expect(assess).toHaveBeenCalledOnce()
 })

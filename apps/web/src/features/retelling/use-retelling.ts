@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import type {
   AccessMode,
   PatchRetellingInput,
+  Report,
   SessionView,
   StreamEvent,
 } from '@feynman-learn-partner/contracts'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
-import { ConversationApiError } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'
+import { AssessmentContext } from './assessment-provider'
+import { reviewFailure, type ReviewFailure } from './assessment-errors'
 import { retellingApi } from './api'
 import { startCapture } from './audio/capture'
 import { connectStream } from './stream'
@@ -21,27 +23,18 @@ type Phase =
   | 'segmented'
   | 'error'
 type Intent = 'assess' | 'history' | 'finish'
-type ReviewFailure =
-  'tooLong' | 'model' | 'busy' | 'unconfirmed' | 'conflict' | 'retry'
-
-function reviewFailure(error: unknown): ReviewFailure {
-  if (error instanceof ConversationApiError) {
-    if (error.status === 413) return 'tooLong'
-    if (error.status === 409) {
-      if (error.code === 'assessment_busy') return 'busy'
-      if (error.code === 'model_not_configured') return 'model'
-      if (error.code === 'empty_transcript') return 'unconfirmed'
-      return 'conflict'
-    }
-  }
-  return 'retry'
-}
-
 type State = {
   session?: SessionView
   review?:
-    | { intent: Intent; phase: 'loading' | 'ready' }
-    | { intent: Intent; phase: 'failed'; failure: ReviewFailure }
+    | { intent: Intent; phase: 'loading' }
+    | { intent: 'assess'; phase: 'assessing' }
+    | { intent: Intent; phase: 'ready'; reportId?: string }
+    | {
+        intent: Intent
+        phase: 'failed'
+        failure: ReviewFailure
+        reportId?: string
+      }
   phase: Phase
   mode?: AccessMode
   partial: string
@@ -70,14 +63,19 @@ const interrupted = '录音中断，未识别的部分需要补讲。'
 const conflict = '草稿可能已在别处更新，请重新加载后再试。'
 
 // 每次挂载独占一个控制器。异步回调用当前录音对象判代，不能触及下一次录音。
-function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
-  const { signal } = scope
+function createRoom(
+  scope: Scope,
+  signal: AbortSignal,
+  id: string,
+  notify: (state: State) => void,
+) {
   let state = initial
   let active: Recording | undefined
   let draining: Promise<SessionView> | undefined
   let saving: Promise<void> | undefined
   let editing: Promise<boolean> | undefined
   let reviewing: AbortController | undefined
+  let assessment: Promise<Report> | undefined
   let loading = false
   function update(changes: Partial<State>) {
     if (signal.aborted) return
@@ -91,7 +89,14 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
     recording?.controller.abort()
     recording?.stream?.abort()
   }
-  signal.addEventListener('abort', release, { once: true })
+  signal.addEventListener(
+    'abort',
+    () => {
+      release()
+      reviewing?.abort()
+    },
+    { once: true },
+  )
   function api() {
     return retellingApi({
       ...scope,
@@ -309,20 +314,41 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
   function closeReview() {
     reviewing?.abort()
     reviewing = undefined
+    assessment = undefined
     update({ review: undefined })
   }
-  async function review(intent: Intent) {
+  function detachAssessment() {
+    if (!assessment || signal.aborted) return
+    const pending = assessment
+    // 后台继续使用同一份请求，卸载房间只取消仍由房间持有的请求。
+    reviewing = undefined
+    assessment = undefined
+    update({ review: undefined })
+    return pending
+  }
+  function receiveReport(report: Report) {
+    const session = state.session
+    if (
+      !session ||
+      session.status !== 'draft' ||
+      session.transcriptVersion !== report.transcriptVersion ||
+      session.reports.some(r => r.id === report.id)
+    )
+      return
+    update({ session: { ...session, reports: [...session.reports, report] } })
+  }
+  async function review(intent: Intent, reportId?: string) {
     if (reviewing || signal.aborted || !state.session) return
     const request = new AbortController()
     reviewing = request
-    const local = AbortSignal.any([signal, request.signal])
+    const local = AbortSignal.any([scope.signal, request.signal])
     const client = retellingApi({
       ...scope,
       signal: AbortSignal.any([local, AbortSignal.timeout(180_000)]),
     })
     function fail(failure: ReviewFailure) {
-      if (!local.aborted)
-        update({ review: { intent, phase: 'failed', failure } })
+      if (!local.aborted && reviewing === request)
+        update({ review: { intent, phase: 'failed', failure, reportId } })
     }
     update({ review: { intent, phase: 'loading' } })
     try {
@@ -339,8 +365,13 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
       ) {
         if (saved.status !== 'draft') return fail('conflict')
         if (!saved.segments.some(s => s.text.trim())) return fail('unconfirmed')
-        expected = await client.assess(id, transcriptVersion)
+        assessment = client.assess(id, transcriptVersion)
+        update({ review: { intent, phase: 'assessing' } })
+        expected = await assessment
+        if (reviewing !== request) return
         local.throwIfAborted()
+        assessment = undefined
+        update({ review: { intent, phase: 'loading' } })
       }
       // 封段和纠错只返回报告摘要。阅读旧轮次时使用当时保存的转写。
       if (expected !== latest || reports.some(r => !('transcript' in r))) {
@@ -354,11 +385,16 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
           return fail('conflict')
         restore(detail, state.error)
       }
-      update({ review: { intent, phase: 'ready' } })
+      if (reportId && !state.session?.reports.some(r => r.id === reportId))
+        return fail('conflict')
+      update({ review: { intent, phase: 'ready', reportId } })
     } catch (error) {
       fail(state.error === conflict ? 'conflict' : reviewFailure(error))
     } finally {
-      if (reviewing === request) reviewing = undefined
+      if (reviewing === request) {
+        reviewing = undefined
+        assessment = undefined
+      }
     }
   }
   async function saveModes() {
@@ -429,6 +465,8 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
   return {
     start,
     reviewSession: review,
+    detachAssessment,
+    receiveReport,
     closeReview,
     pause: () => drain().catch(() => {}),
     endSegment: () => drain('segment').catch(() => {}),
@@ -455,7 +493,7 @@ export function useRetelling(id: string) {
   useEffect(() => {
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, scope.signal])
-    const room = createRoom({ ...scope, signal }, id, state =>
+    const room = createRoom(scope, signal, id, state =>
       setCurrent({ scope, id, state, room }),
     )
     void room.reload()
@@ -463,8 +501,41 @@ export function useRetelling(id: string) {
   }, [scope, id])
   const result =
     current?.scope === scope && current.id === id ? current : undefined
+  const assessments = useContext(AssessmentContext)
+  const job = assessments?.jobs.find(j => j.id === id)
+  const room = result?.room
+  const session = result?.state.session
+  const review = result?.state.review
+  const saving = result?.state.saving
+  useEffect(() => {
+    if (!room || !session || !job || !assessments) return
+    if (job.phase === 'failed' && review?.phase === 'assessing') {
+      assessments.dismiss(id)
+      return
+    }
+    if (job.phase !== 'done') return
+    room.receiveReport(job.report)
+    if (
+      review?.phase === 'ready' &&
+      session.reports.at(-1)?.id === job.report.id
+    ) {
+      assessments.dismiss(id)
+    } else if (job.opening && !review && !saving) {
+      assessments.dismiss(id)
+      void room.reviewSession('history', job.report.id)
+    }
+  }, [job, id, room, session, review, saving, assessments])
+
   return {
     ...(result?.state ?? initial),
+    assessing: job?.phase === 'pending',
+    background:
+      assessments && session && room
+        ? () => {
+            const pending = room.detachAssessment()
+            if (pending) assessments.track(session, pending)
+          }
+        : undefined,
     ...result?.room,
     drain:
       result?.room.drain ??

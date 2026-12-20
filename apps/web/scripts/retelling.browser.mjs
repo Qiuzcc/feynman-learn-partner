@@ -154,9 +154,38 @@ async function exercise(page, home, { base, accounts, modelUrl }) {
     await go('retellings')
     await button('继续复述').first().click()
     await page.getByText(correction).waitFor()
-    step = '首轮评估'
+    step = '转到后台停留在复述页，主动离开后从通知打开首轮报告'
+    const releaseReport = Promise.withResolvers()
+    await page.route(
+      '**/retellings/*/reports',
+      async route => {
+        const upstream = await route.fetch()
+        await releaseReport.promise
+        await route.fulfill({ response: upstream })
+      },
+      { times: 1 },
+    )
     await button('提交评估').click()
+    await button('转到后台', dialog).click()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(new URL(page.url()).hash.slice(1), sessionPath)
+    assert.ok(await button('后台评估中').isDisabled())
+    await button('自由查阅').click()
+    await reference.getByText(/客户端/).waitFor()
+    await button('保存并返回').click()
+    await button('保存并返回', dialog).click()
+    await button('继续复述').first().waitFor()
+    await go('knowledge')
+    await page.getByText('网络基础', { exact: true }).first().waitFor()
+    releaseReport.resolve()
+    const notification = page.getByRole('button', {
+      name: /评估已完成.*查看报告/,
+    })
+    await notification.waitFor()
+    assert.equal(new URL(page.url()).hash, '#/knowledge')
+    await notification.click()
     await dialog.getByText('首轮反馈').waitFor()
+    assert.equal(new URL(page.url()).hash.slice(1), sessionPath)
     await page.setViewportSize({ width: 960, height: 640 })
     await page.emulateMedia({ colorScheme: 'dark' })
     step = '火山补讲'

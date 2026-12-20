@@ -77,8 +77,8 @@ export function Transcript({
         <div className="flex gap-3.5">
           {canEdit && (
             <button
-              disabled={saving}
-              className="text-primary"
+              disabled={saving || room.assessing}
+              className="text-primary disabled:opacity-50"
               onClick={() => onEditingChange(true)}
             >
               <SquarePen />

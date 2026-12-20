@@ -1,23 +1,14 @@
 import { useState } from 'react'
-import { Mic } from 'lucide-react'
+import { LoaderCircle, Mic, PanelsTopLeft } from 'lucide-react'
 import type { SessionView } from '@feynman-learn-partner/contracts'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { failureMessages } from './assessment-errors'
 import { FinishDialog } from './finish-dialog'
 import { ReportView } from './report-view'
 import type { useRetelling } from './use-retelling'
 
 type Room = ReturnType<typeof useRetelling>
-
-const failureMessages = {
-  tooLong:
-    '原文和转写等内容超出模型的上下文容量。请先在设置中选择上下文更大的默认模型，再提交评估。',
-  model: '请先在设置中配置可用的默认模型，再提交评估。',
-  busy: '本轮正在评估，请稍后重新加载查看结果。',
-  unconfirmed: '有文字尚未确认，请返回复述，补讲未保存的部分。',
-  conflict: '复述内容已变化或仍在录音，请重新加载后再操作。',
-  retry: '请检查网络和默认模型设置后重试。',
-}
 
 export function AssessmentDialog({
   room,
@@ -57,7 +48,26 @@ export function AssessmentDialog({
         if (!open) closeReview()
       }}
     >
-      {phase === 'loading' ? (
+      {phase === 'assessing' ? (
+        <DialogContent className="gap-3 p-5">
+          <DialogTitle className="flex items-center gap-2 pr-6">
+            <LoaderCircle
+              className="size-5 text-primary motion-safe:animate-spin"
+              aria-hidden
+            />
+            正在生成评估报告
+          </DialogTitle>
+          <p role="status" className="leading-relaxed text-muted-foreground">
+            转到后台后可以继续查阅原文或前往其他页面，评估完成时会在应用内通知你。
+          </p>
+          <div className="mt-1 flex justify-end">
+            <Button onClick={room.background}>
+              <PanelsTopLeft />
+              转到后台
+            </Button>
+          </div>
+        </DialogContent>
+      ) : phase === 'loading' ? (
         <DialogContent>
           <DialogTitle>
             {intent === 'assess' ? '正在准备评估报告' : '正在读取复述记录'}
@@ -87,7 +97,9 @@ export function AssessmentDialog({
               </Button>
             )}
             {review.failure === 'retry' && room.phase !== 'error' && (
-              <Button onClick={() => void reviewSession(intent)}>
+              <Button
+                onClick={() => void reviewSession(intent, review.reportId)}
+              >
                 {intent === 'assess' ? '重新评估' : '重试'}
               </Button>
             )}
@@ -112,6 +124,7 @@ export function AssessmentDialog({
       ) : (
         <Rounds
           session={session}
+          reportId={review.reportId}
           close={closeReview}
           onAssess={assess}
           onFinish={() => void reviewSession('finish')}
@@ -127,19 +140,23 @@ export function AssessmentDialog({
 
 function Rounds({
   session,
+  reportId,
   close,
   onAssess,
   onFinish,
   onContinue,
 }: {
   session: SessionView
+  reportId?: string
   close: () => void
   onAssess: () => void
   onFinish: () => void
   onContinue: () => void
 }) {
   const { reports, transcriptVersion } = session
-  const [index, setIndex] = useState(reports.length - 1)
+  const [index, setIndex] = useState(() =>
+    reportId ? reports.findIndex(r => r.id === reportId) : reports.length - 1,
+  )
   const report = reports[index]!
   const current = reports.at(-1)?.transcriptVersion === transcriptVersion
   const old = !current || index !== reports.length - 1

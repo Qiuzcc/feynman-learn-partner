@@ -60,11 +60,13 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 [复述概览](src/features/retelling/overview-page.tsx) 按本地日期、时区读取工作区文档、草稿和完成记录。筛选仅作用于文档列表。准备面板按需读取语音服务和默认模型配置，设置写入仍由设置页负责。恢复已有草稿直接打开会话。历史弹窗按会话读取逐轮报告和对应的转写快照，概览仅使用最终报告摘要与状态计数。请求随 Scope 或视图释放取消，路由负责组装侧栏开关、桌面边距和会话跳转。
 
-[独立复述页](src/features/retelling/room-page.tsx) 由已登录工作区的 `/retellings/$sessionId` 路由组装，保留工作区遮罩和桌面标题栏边距，外壳只在此处隐藏侧栏。路由在离开前等待 [useRetelling](src/features/retelling/use-retelling.ts) 完成 `drain()`。每个会话和 Scope 独占录音控制器，恢复草稿只读取服务端快照。用户主动开始后，[转写连接](src/features/retelling/stream.ts) 依据 Scope 来源与身份握手，收到 ready 后才采集。暂停和封段先冲刷残帧，再等待 stopped。断线后清除临时字幕并重读草稿，卸载或 Scope 失效立即中止请求、连接和采集。
+[独立复述页](src/features/retelling/room-page.tsx) 由已登录工作区的 `/retellings/$sessionId` 路由组装，保留工作区遮罩和桌面标题栏边距，外壳只在此处隐藏侧栏。路由在离开前等待 [useRetelling](src/features/retelling/use-retelling.ts) 完成 `drain()`。每个会话和 Scope 独占录音控制器，恢复草稿只读取服务端快照。用户主动开始后，[转写连接](src/features/retelling/stream.ts) 依据 Scope 来源与身份握手，收到 ready 后才采集。暂停和封段先冲刷残帧，再等待 stopped。断线后清除临时字幕并重读草稿，卸载或 Scope 失效立即中止复述页持有的请求、连接和采集。
 
 [字幕与纠错](src/features/retelling/transcript.tsx) 区分临时文字和服务端已确认的整段转写。控制器按转写版本合并确认事件，按会话版本提交纠错与查阅偏好。连续切换查阅方式时串行保存最新选择，阅读面板独立维护滚动位置。原文使用静态 Markdown 渲染，禁用原始 HTML、外部图片加载与链接跳转，大纲从 Markdown 标题节点提取。
 
-复述页在纠错弹窗打开时禁用评估和结束。控制器先等待录音封存，再按转写版本复用或请求报告，按需补读历轮转写快照。关闭[评估弹窗](src/features/retelling/assessment-dialog.tsx)会取消本次查询，保留草稿。用户主动继续复述时新增录音片段，沿用上一轮报告的追问。[结束弹窗](src/features/retelling/finish-dialog.tsx)只允许确认最新转写对应的最终报告，完成后返回概览重新读取统计。记忆待同步时，历史弹窗只用原最终报告和转写版本重试。
+复述页在纠错弹窗打开时禁用评估和结束。控制器先等待录音封存，再按转写版本复用或请求报告，按需补读历轮转写快照。关闭[评估弹窗](src/features/retelling/assessment-dialog.tsx)会停止前台等待，保留草稿。选择「转到后台」时，弹窗关闭，页面和原文滚动位置保留。用户主动继续复述时新增录音片段，沿用上一轮报告的追问。[结束弹窗](src/features/retelling/finish-dialog.tsx)只允许确认最新转写对应的最终报告，完成后返回概览重新读取统计。记忆待同步时，历史弹窗只用原最终报告和转写版本重试。
+
+[后台评估](src/features/retelling/assessment-provider.tsx) 挂在已登录工作区内，由应用层注入会话导航。录音封存完成后，用户可将正在进行的评估请求交给工作区，离开复述页后仍能收到结果。任务按会话区分，等待期间只限制该会话的录音、纠错、评估与结束操作。工作区保留应用内通知，点击后按会话和报告 ID 打开对应轮次。在原页面只合并相同转写版本的报告，避免覆盖阅读状态。请求和通知受当前 Scope 限制，刷新后不恢复通知，报告仍以服务端记录为准。
 
 复述功能内的 [audio](src/features/retelling/audio/capture.ts) 在用户主动录音时获取麦克风，使用本地 AudioWorklet 输出单声道 16 kHz PCM16LE。调用方在正常暂停时等待 `stop()` 交付残帧，在取消或工作区释放时通过 `AbortSignal` 立即丢弃待发帧。采集模块负责关闭音频上下文和所有轨道，设备断开或处理器异常通过 `interrupted` 通知调用方。音频不落盘，模块不持有转写连接与复述记录。
 

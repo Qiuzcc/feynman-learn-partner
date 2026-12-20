@@ -161,7 +161,10 @@ function Dock({ room, children }: { room: Room; children?: ReactNode }) {
       !!room.session?.reports.length &&
       room.session.reports.at(-1)?.transcriptVersion ===
         room.session.transcriptVersion)
-  const canStart = ['idle', 'paused', 'segmented'].includes(phase) && !saving
+  const canStart =
+    ['idle', 'paused', 'segmented'].includes(phase) &&
+    !saving &&
+    !room.assessing
   const Icon = next ? Plus : Play
   return (
     <footer className="border-t bg-background">
@@ -255,9 +258,14 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
   const finished = session?.status === 'finished'
   const last = session?.reports.at(-1)
   const current = last && last.transcriptVersion === session?.transcriptVersion
-  const questions = !finished && last?.followUpQuestions.join(' ')
+  const followUp = !finished && last?.followUpQuestions.length ? last : null
   const blocked =
-    editing || busy || room.saving || phase === 'error' || !!room.review
+    editing ||
+    busy ||
+    room.saving ||
+    room.assessing ||
+    phase === 'error' ||
+    !!room.review
   const empty =
     !room.partial.trim() && !session?.segments.some(s => s.text.trim())
   const round =
@@ -366,6 +374,8 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
                 '复述已结束'
               ) : error ? (
                 ''
+              ) : room.assessing ? (
+                <span role="status">正在后台评估，可离开此页面</span>
               ) : busy || room.saving ? (
                 '处理中…'
               ) : room.partial ? (
@@ -406,7 +416,7 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
                 aria-hidden="true"
                 className={cn(
                   'relative isolate grid shrink-0 place-items-center rounded-full border border-teal-300/30 bg-teal-200/10 shadow-[0_0_60px_#5eead433] before:absolute before:-inset-[11%] before:rounded-full before:border before:border-teal-300/20',
-                  expanded
+                  expanded || followUp
                     ? 'my-3 size-[clamp(60px,10vh,110px)]'
                     : support
                       ? 'my-4 size-[clamp(74px,14vh,140px)]'
@@ -415,30 +425,49 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
               >
                 <Listener className="w-[93%] drop-shadow-[0_12px_10px_#149d8826]" />
               </div>
-              <div className="mt-1 text-meta font-semibold tracking-wide text-teal-600 dark:text-teal-300">
-                {questions ? '上轮追问' : '倾听者'} · 第 {round} 轮
-              </div>
-              <h2
-                className={cn(
-                  'mt-2 max-w-[min(100%,24em)] font-semibold tracking-wide text-balance wrap-anywhere text-[#192849] dark:text-foreground',
-                  support || expanded
-                    ? 'text-title'
-                    : 'text-title sm:[font-size:clamp(1.45rem,2.36vw,2.15rem)] sm:leading-[1.52]',
-                )}
-              >
-                {questions ||
-                  (finished
-                    ? '这次复述已结束。'
-                    : live
-                      ? '我在听，按你的节奏慢慢讲。'
-                      : phase === 'idle'
-                        ? '准备好就开始讲吧。'
-                        : phase === 'segmented'
-                          ? '这一段讲完了。'
-                          : busy
-                            ? labels[phase]
-                            : '休息一下，准备好再继续。')}
-              </h2>
+              {followUp ? (
+                <div
+                  key={followUp.id}
+                  className="mt-2 w-full max-w-[42rem] shrink-0"
+                >
+                  <h2 className="text-meta font-semibold text-teal-700 dark:text-teal-300">
+                    上轮追问 · 第 {followUp.round} 轮
+                  </h2>
+                  <ol className="mt-3 list-decimal space-y-3 pr-2 pl-7 text-left text-body leading-[1.8] wrap-anywhere whitespace-pre-wrap text-[#253555] marker:font-medium marker:text-teal-600 dark:text-foreground dark:marker:text-teal-300">
+                    {followUp.followUpQuestions.map((question, i) => (
+                      <li key={i} className="pl-1">
+                        {question}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : (
+                <>
+                  <div className="mt-1 text-meta font-semibold tracking-wide text-teal-600 dark:text-teal-300">
+                    倾听者 · 第 {round} 轮
+                  </div>
+                  <h2
+                    className={cn(
+                      'mt-2 max-w-[min(100%,24em)] font-semibold tracking-wide text-balance wrap-anywhere text-[#192849] dark:text-foreground',
+                      support || expanded
+                        ? 'text-title'
+                        : 'text-title sm:[font-size:clamp(1.45rem,2.36vw,2.15rem)] sm:leading-[1.52]',
+                    )}
+                  >
+                    {finished
+                      ? '这次复述已结束。'
+                      : live
+                        ? '我在听，按你的节奏慢慢讲。'
+                        : phase === 'idle'
+                          ? '准备好就开始讲吧。'
+                          : phase === 'segmented'
+                            ? '这一段讲完了。'
+                            : busy
+                              ? labels[phase]
+                              : '休息一下，准备好再继续。'}
+                  </h2>
+                </>
+              )}
               {live && !last && (
                 <p className="mt-3 text-meta text-muted-foreground">
                   提交评估后，我会给你反馈和追问。
@@ -460,7 +489,11 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
                 onClick={() => void room.reviewSession?.('assess')}
               >
                 <ClipboardCheck />
-                {current && !live ? '查看评估' : '提交评估'}
+                {room.assessing
+                  ? '后台评估中'
+                  : current && !live
+                    ? '查看评估'
+                    : '提交评估'}
               </Button>
             </Dock>
           )}
