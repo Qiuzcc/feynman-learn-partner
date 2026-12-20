@@ -176,3 +176,18 @@ it('prevents test helpers from becoming a production dependency', () => {
     }),
   ).toContain('禁止引用测试')
 })
+it('只允许 HTTP 层从 Agent 的声明入口导入类型', () => {
+  expect(
+    scan({ 'lib/http/rpc.ts': "import type { AppType } from '@agent-rpc'" }),
+  ).toBe('')
+  for (const [path, code] of [
+    ['lib/http/rpc.ts', "import { server } from '@agent-rpc'"],
+    ['features/chat/api.ts', "import type { AppType } from '@agent-rpc'"],
+    [
+      'lib/http/api.ts',
+      "import type { Owner } from '../../../../agent/src/auth/identity'",
+    ],
+    ['lib/http/api.ts', "void import('agent/src/api/server')"],
+  ] as const)
+    expect(scan({ [path]: code })).toContain('Agent')
+})

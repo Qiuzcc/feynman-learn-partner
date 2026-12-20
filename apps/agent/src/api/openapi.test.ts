@@ -1,3 +1,4 @@
+import { identityRoutes } from './routes/system.routes'
 import { it, expect, vi } from 'vitest'
 import { z } from 'zod'
 import { parseOutput } from './openapi'
@@ -12,4 +13,22 @@ it('rejects unexpected credentials without exposing them', () => {
     ),
   ).toThrow('Internal server error')
   expect(JSON.stringify(log.mock.calls)).not.toContain('fake-sensitive-value')
+  log.mockRestore()
+})
+
+it('身份响应含额外凭据时只能返回固定的 500', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const app = identityRoutes(async () => ({
+      userId: 'demo',
+      resourceId: 'demo',
+      apiKey: 'private',
+    }))
+    const response = await app.request('/identity')
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ error: 'Internal server error' })
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private')
+  } finally {
+    log.mockRestore()
+  }
 })

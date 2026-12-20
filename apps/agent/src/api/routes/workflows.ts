@@ -10,7 +10,6 @@ import {
   workflowFor,
 } from '../../services/document/workflow'
 
-type WorkflowRouteDeps = Parameters<typeof workflowFor>[1]
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { HTTPException } from 'hono/http-exception'
 import {
@@ -21,6 +20,8 @@ import {
   statusOutput,
 } from '../openapi'
 import * as spec from './workflows.routes'
+
+type WorkflowRouteDeps = Parameters<typeof workflowFor>[1]
 function rejectClientIdentity(c: Context<Env>) {
   if (
     c.req.query('userId') !== undefined ||

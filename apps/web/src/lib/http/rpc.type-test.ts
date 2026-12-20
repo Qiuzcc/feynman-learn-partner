@@ -34,3 +34,14 @@ void client.context.compact.$post({ json: { threadId: 't' } })
 void client.suggestions.welcome.$post({ json: {} })
 // @ts-expect-error 不能误把聊天流注册成 RPC
 void client.chat
+// @ts-expect-error 纯 HTTP 类型不得回流共享协议包
+import type { ConversationDTO } from '@feynman-learn-partner/contracts'
+export type RemovedContractProbe = ConversationDTO
+// @ts-expect-error 不存在的路径不应通过类型检查
+void client.missing
+const detail = await thread.$get({ param: { threadId: 'test' } })
+if (detail.status === 409) {
+  const result = await detail.json()
+  // @ts-expect-error 冲突响应不能按成功体消费
+  void result.conversation
+}

@@ -19,7 +19,7 @@ const page = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>费曼学习伙伴 API</title></head><body>
 <div id="reference"></div><script src="/docs/scalar.js"></script>
-<script>Scalar.createApiReference('#reference',{url:'/openapi.json',withDefaultFonts:false,telemetry:false,persistAuth:false})</script>
+<script>Scalar.createApiReference('#reference',{url:'/openapi.json',withDefaultFonts:false,telemetry:false,persistAuth:false,agent:{disabled:true},showDeveloperTools:'never',hideOpenInAiLinks:true,defaultOpenAllTags:true})</script>
 </body></html>`
 
 export function mountApiDocs(app: OpenAPIHono<{}>, baseURL: string) {

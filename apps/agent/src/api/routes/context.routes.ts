@@ -1,8 +1,26 @@
+import {
+  commonResponses,
+  notFound,
+  operation,
+  json,
+  body,
+  acceptJson,
+} from '../openapi'
 import { createRoute, z } from '@hono/zod-openapi'
-import { commonResponses, notFound, operation, json, body } from '../openapi'
 import { usage, compactResult } from '../../schemas/context'
-import { acceptJson } from '../openapi'
 const threadId = z.string().trim().min(1).max(128)
+const sample = {
+  enabled: true,
+  messageTokens: 100,
+  messageThreshold: 30000,
+  observationTokens: 0,
+  observationThreshold: 40000,
+  isCompacting: false,
+  canCompact: true,
+  lastObservedAt: null,
+  generationCount: 0,
+}
+
 export const compactSchema = z.strictObject({ threadId })
 export const suggestionsSchema = compactSchema.partial()
 export const contextUsage = createRoute({
@@ -13,7 +31,7 @@ export const contextUsage = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    200: json(usage, '用量和观察状态'),
+    200: json(usage, '用量和观察状态', sample),
   },
 })
 export const compactContext = createRoute({
@@ -24,7 +42,11 @@ export const compactContext = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    200: json(compactResult, '压缩后的用量'),
+    200: json(compactResult, '压缩后的用量', {
+      usage: sample,
+      observed: true,
+      reflected: false,
+    }),
   },
   middleware: acceptJson,
 })
@@ -36,7 +58,11 @@ export const welcomeSuggestions = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    200: json(z.strictObject({ suggestions: z.array(z.string()) }), '建议列表'),
+    200: json(
+      z.strictObject({ suggestions: z.array(z.string()) }),
+      '建议列表',
+      { suggestions: ['怎样解释边际效用？'] },
+    ),
   },
   middleware: acceptJson,
 })

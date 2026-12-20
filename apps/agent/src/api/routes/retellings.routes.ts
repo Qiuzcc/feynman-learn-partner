@@ -1,12 +1,37 @@
+import {
+  commonResponses,
+  notFound,
+  operation,
+  body,
+  json,
+  acceptJson,
+  apiError,
+} from '../openapi'
 import { createRoute, z } from '@hono/zod-openapi'
-import { commonResponses, notFound, operation, body, json } from '../openapi'
 import {
   SessionViewSchema,
   ReportSchema,
 } from '@feynman-learn-partner/contracts'
 import * as schema from '../../schemas/retellings'
-import { acceptJson, apiError } from '../openapi'
 const params = z.object({ id: z.uuid() })
+const sample: z.output<typeof SessionViewSchema> = {
+  id: 'd01170b1-4f62-4236-b686-443224ba5ad1',
+  documentId: '8c69023b-babc-45a6-8deb-ead761ccff4f',
+  title: '笔记',
+  markdown: '# 笔记',
+  contentVersion: '1',
+  mode: 'closed',
+  revision: 0,
+  transcriptVersion: 0,
+  streamState: 'idle',
+  segments: [],
+  reports: [],
+  status: 'draft',
+  finalReportId: null,
+  finishedAt: null,
+  memoryStatus: null,
+}
+
 export const createRetelling = createRoute({
   ...operation('复述', 'createRetelling', '创建复述会话'),
   method: 'post',
@@ -15,9 +40,7 @@ export const createRetelling = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    413: json(apiError, '文本过长'),
-    502: json(apiError, '评估失败'),
-    200: json(SessionViewSchema, '复述快照'),
+    200: json(SessionViewSchema, '复述快照', sample),
   },
   middleware: acceptJson,
 })
@@ -29,9 +52,11 @@ export const retellingOverview = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    413: json(apiError, '文本过长'),
-    502: json(apiError, '评估失败'),
-    200: json(schema.overview, '按日汇总'),
+    200: json(schema.overview, '按日汇总', {
+      documents: [],
+      completedDocumentCount: 0,
+      days: [],
+    }),
   },
 })
 export const retellingHistory = createRoute({
@@ -42,9 +67,7 @@ export const retellingHistory = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    413: json(apiError, '文本过长'),
-    502: json(apiError, '评估失败'),
-    200: json(z.array(schema.summary), '已完成的复述'),
+    200: json(z.array(schema.summary), '已完成的复述', []),
   },
 })
 export const getRetelling = createRoute({
@@ -55,22 +78,22 @@ export const getRetelling = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    413: json(apiError, '文本过长'),
-    502: json(apiError, '评估失败'),
-    200: json(schema.detail, '含逐段原文'),
+    200: json(schema.detail, '含逐段原文', { ...sample, reports: [] }),
   },
 })
 export const patchRetelling = createRoute({
-  ...operation('复述', 'patchRetelling', '更新模式或修订文本'),
+  ...operation(
+    '复述',
+    'patchRetelling',
+    '更新模式或修订文本（mode 和 edits 至少提供一项）',
+  ),
   method: 'patch',
   path: '/retellings/{id}',
   request: { body: body(schema.patchSchema), params },
   responses: {
     ...commonResponses,
     404: notFound,
-    413: json(apiError, '文本过长'),
-    502: json(apiError, '评估失败'),
-    200: json(SessionViewSchema, '复述快照'),
+    200: json(SessionViewSchema, '复述快照', sample),
   },
   middleware: acceptJson,
 })
@@ -82,9 +105,10 @@ export const finishRetelling = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    413: json(apiError, '文本过长'),
-    502: json(apiError, '评估失败'),
-    200: json(schema.finishResult, '结束及记忆状态'),
+    200: json(schema.finishResult, '结束及记忆状态', {
+      status: 'finished',
+      memoryStatus: 'pending',
+    }),
   },
   middleware: acceptJson,
 })
@@ -98,7 +122,21 @@ export const saveReport = createRoute({
     404: notFound,
     413: json(apiError, '文本过长'),
     502: json(apiError, '评估失败'),
-    200: json(ReportSchema, '评估报告'),
+    200: json(ReportSchema, '评估报告', {
+      id: 'report-1',
+      sessionId: sample.id,
+      documentId: sample.documentId,
+      contentVersion: '1',
+      transcriptVersion: 1,
+      round: 1,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      summary: '练习结束',
+      changes: '',
+      followUpQuestions: [],
+      knowledgePoints: [],
+      mastered: 0,
+      total: 0,
+    }),
   },
   middleware: acceptJson,
 })

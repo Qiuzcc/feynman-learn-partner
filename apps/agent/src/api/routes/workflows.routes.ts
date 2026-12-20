@@ -1,11 +1,34 @@
-import { acceptJson } from '../openapi'
+import {
+  acceptJson,
+  commonResponses,
+  notFound,
+  operation,
+  body,
+  json,
+} from '../openapi'
 import { createRoute, z } from '@hono/zod-openapi'
-import { commonResponses, notFound, operation, body, json } from '../openapi'
 import { run, resumeSchema, contentSchema } from '../../schemas/workflows'
 const params = z.object({ runId: z.string() })
 const accepted = z.strictObject({ runId: z.string() })
 const result = z.strictObject({ run })
 const threadId = z.string().min(1).max(128)
+const sample: z.output<typeof run> = {
+  runId: 'run-1',
+  threadId: 'thread-1',
+  status: 'running',
+  stage: null,
+  outline: null,
+  document: null,
+  title: null,
+  draft: null,
+  result: null,
+  error: null,
+  anchorMessageId: null,
+  hasAnchor: false,
+  steps: [],
+  stats: { messageCount: 2 },
+}
+
 export const start = createRoute({
   ...operation('知识工作流', 'start', '启动工作流'),
   method: 'post',
@@ -17,7 +40,7 @@ export const start = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    201: json(accepted, '工作流已创建'),
+    201: json(accepted, '工作流已创建', { runId: 'run-1' }),
   },
 })
 export const listRuns = createRoute({
@@ -28,7 +51,9 @@ export const listRuns = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    200: json(z.strictObject({ runs: z.array(run) }), '运行记录'),
+    200: json(z.strictObject({ runs: z.array(run) }), '运行记录', {
+      runs: [sample],
+    }),
   },
 })
 export const getRun = createRoute({
@@ -39,7 +64,7 @@ export const getRun = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    200: json(result, '运行详情'),
+    200: json(result, '运行详情', { run: sample }),
   },
 })
 export const cancel = createRoute({
@@ -54,8 +79,8 @@ export const cancel = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    200: json(result, '已取消'),
-    202: json(result, '正在取消'),
+    200: json(result, '已取消', { run: { ...sample, status: 'cancelled' } }),
+    202: json(result, '正在取消', { run: { ...sample, status: 'cancelling' } }),
   },
 })
 export const resume = createRoute({
@@ -67,11 +92,15 @@ export const resume = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    202: json(accepted, '已接受恢复请求'),
+    202: json(accepted, '已接受恢复请求', { runId: 'run-1' }),
   },
 })
 export const draft = createRoute({
-  ...operation('知识工作流', 'draft', '保存草稿'),
+  ...operation(
+    '知识工作流',
+    'draft',
+    '保存草稿（1 至 200000 个 Unicode 码点）',
+  ),
   method: 'patch',
   path: '/knowledge-docs/runs/{runId}/draft',
   middleware: acceptJson,

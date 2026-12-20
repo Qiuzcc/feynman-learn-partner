@@ -31,8 +31,20 @@ export function parseOutput<S extends z.ZodType>(
   return result.data
 }
 
-export function json<S extends z.ZodType>(schema: S, description: string) {
-  return { description, content: { 'application/json': { schema } } }
+export function json<S extends z.ZodType>(
+  schema: S,
+  description: string,
+  example?: NoInfer<z.input<S>>,
+) {
+  return {
+    description,
+    content: {
+      'application/json': {
+        schema,
+        ...(example === undefined ? {} : { example }),
+      },
+    },
+  }
 }
 
 export const forbidden = {

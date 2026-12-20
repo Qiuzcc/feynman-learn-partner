@@ -1,6 +1,12 @@
-import { acceptJson } from '../openapi'
+import {
+  acceptJson,
+  commonResponses,
+  notFound,
+  operation,
+  json,
+  body,
+} from '../openapi'
 import { createRoute, z } from '@hono/zod-openapi'
-import { commonResponses, notFound, operation, json, body } from '../openapi'
 import { isUtf8 } from 'node:buffer'
 import { createMiddleware } from 'hono/factory'
 import { markdown, summary, detail, filters } from '../../schemas/documents'
@@ -12,6 +18,19 @@ const checkEncoding = createMiddleware(async (c, next) => {
     return c.json({ error: 'Invalid UTF-8' }, 400)
   await next()
 })
+const date = '2026-01-01T00:00:00.000Z'
+const example = {
+  document: {
+    id: 'doc-1',
+    title: '笔记',
+    content: '# 笔记',
+    favorite: false,
+    createdAt: date,
+    updatedAt: date,
+    lastAccessedAt: date,
+  },
+}
+
 export const listDocuments = createRoute({
   ...operation('知识文档', 'listDocuments', '搜索知识文档'),
   method: 'get',
@@ -19,8 +38,9 @@ export const listDocuments = createRoute({
   request: { query: filters },
   responses: {
     ...commonResponses,
-    404: notFound,
-    200: json(z.strictObject({ documents: z.array(summary) }), '文档摘要'),
+    200: json(z.strictObject({ documents: z.array(summary) }), '文档摘要', {
+      documents: [],
+    }),
   },
 })
 export const importMarkdown = createRoute({
@@ -31,8 +51,7 @@ export const importMarkdown = createRoute({
   request: { body: body(markdown) },
   responses: {
     ...commonResponses,
-    404: notFound,
-    200: json(documentResult, '已导入的文档'),
+    200: json(documentResult, '已导入的文档', example),
   },
 })
 export const visit = createRoute({
@@ -43,7 +62,7 @@ export const visit = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    200: json(documentResult, '文档详情'),
+    200: json(documentResult, '文档详情', example),
   },
 })
 export const update = createRoute({
@@ -55,7 +74,7 @@ export const update = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    200: json(documentResult, '已更新文档'),
+    200: json(documentResult, '已更新文档', example),
   },
 })
 export const favorite = createRoute({
@@ -67,7 +86,7 @@ export const favorite = createRoute({
   responses: {
     ...commonResponses,
     404: notFound,
-    200: json(documentResult, '已更新的收藏状态'),
+    200: json(documentResult, '已更新的收藏状态', example),
   },
 })
 export const remove = createRoute({

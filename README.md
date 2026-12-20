@@ -33,7 +33,7 @@ flowchart TD
 | [apps/web](apps/web)                     | 页面路由、登录、聊天、知识库和设置界面                                                | [React 入口](apps/web/src/main.tsx)、[功能模块](apps/web/src/features)                                                |
 | [apps/desktop](apps/desktop)             | 管理 Electron 窗口、导航和会话。开发时加载 Vite 页面，打包后加载随应用分发的 Web 资源 | [主进程](apps/desktop/electron/main.ts)                                                                               |
 | [apps/agent](apps/agent)                 | 读取配置、启动 HTTP 服务、校验身份，组织业务逻辑和 AI 调用                            | [启动入口](apps/agent/src/main.ts)、[API 路由注册](apps/agent/src/api/server.ts)、[业务服务](apps/agent/src/services) |
-| [packages/contracts](packages/contracts) | 定义前后端共用的对话、上下文、知识文档和设置数据结构                                  | [公共导出](packages/contracts/src/index.ts)                                                                           |
+| [packages/contracts](packages/contracts) | 共享跨端运行时常量、标题与上下文函数、复述 WebSocket 的 Zod 消息协议                  | [公共导出](packages/contracts/src/index.ts)                                                                           |
 
 ### Web 源码导航
 
@@ -99,6 +99,27 @@ pnpm dev
 如果更新代码后有新的数据库迁移，在启动 `pnpm dev` 前执行 `pnpm db:migrate`。
 
 按 `Ctrl+C` 停止前后端。执行 `pnpm db:down` 停止并移除数据库容器，保留数据卷。
+
+### 查看和试调 HTTP API
+
+运行 `pnpm dev` 或 `pnpm dev:backend` 后，在本机打开 [Scalar 文档](http://127.0.0.1:4111/docs) 或 [OpenAPI 3.1 JSON](http://127.0.0.1:4111/openapi.json)。默认端口为 4111。文档由实际挂载的 42 个普通 HTTP 操作生成，涵盖服务与身份、设置、会话、上下文与建议、知识文档、工作流和复述。
+
+文档可匿名查阅，示例使用虚构数据。**试调会发送真实请求，写操作会修改数据，调用模型可能产生费用。** 建议使用测试账号。
+
+1. 在同一浏览器的 [Web 应用](http://127.0.0.1:3000) 登录。前后端使用相同的主机名，避免混用 `localhost` 和 `127.0.0.1`。
+2. 在文档中打开 `GET /identity`，选择 **Test Request** 并发送。浏览器自动携带会话 Cookie。将返回的 `userId` 填入受保护操作的 `X-Expected-User-Id` 请求头。`GET /readyz` 与 `GET /auth/registration-status` 无需登录。
+3. 设置写操作还需先查询 `GET /settings` 或 `GET /settings/speech`，将对应版本填入 `If-Match`，例如 `"3"`，保留双引号。收到 409 时检查错误内容，`identity_changed` 表示需要重新确认账户，版本冲突则重新读取配置后再决定是否提交。收到 500 时先核对写入结果，避免重复操作。
+
+三个文档地址（包括 `/docs/scalar.js`）仅由本地开发入口提供。监听地址须为 `127.0.0.1`，`BACKEND_BASE_URL` 必须使用同端口的本机 HTTP 地址。保留同源配置和 Host 检查。普通后端、生产构建、自托管与监听 `0.0.0.0` 时均不提供文档，请勿转发开发端口。
+
+#### 接口维护
+
+1. 在 [Agent 路由](apps/agent/src/api/routes) 的 `*.routes.ts` 中用 `createRoute` 声明方法、路径、输入、状态码、输出和脱敏示例。使用唯一的 `operationId`。服务也会用到的 Zod 定义放在 [schemas](apps/agent/src/schemas)。
+2. 用 `.openapi()` 链式注册，读取 `c.req.valid()`，在返回 JSON 前用对应响应 Schema 校验。对 204 等空响应不读取 JSON。将实际路由工厂挂到服务，并在 [RPC 类型出口](apps/agent/src/api/rpc.ts) 组合其推导类型。
+3. Web 通过 [RPC 客户端](apps/web/src/lib/http/rpc.ts) 调用。添加 [类型探针](apps/web/src/lib/http/rpc.type-test.ts)，同步 [独立覆盖清单](apps/agent/tests/integration/api/openapi.integration.ts)，运行 `pnpm typecheck` 和对应测试。`pnpm dev` 自动生成并监听声明。单独生成执行 `pnpm --filter agent rpc:types`。独立部署时请让 Web 构建所用声明与后端版本匹配，RPC 只在编译期约束 Web。
+4. 保留 Better Auth 托管路由、Mastra 内部接口和 `POST /chat/personalAssistant` 的原生调用。聊天 SSE 不进入 OpenAPI 或 RPC。
+
+复述连接单独使用 `GET /retellings/:id/stream` 升级，路径使用小写 UUID，无查询串。浏览器携带 Origin 和 Cookie，先发 `start`（含 `expectedUserId`、`revision` 和 `action`），收到 `ready` 后发 16 kHz 单声道 PCM16 音频。单帧非空、偶数字节且最多 3200 字节，客户端最多积压 64000 字节。接收 `partial` 和 `confirmed`，发送 `stop` 后等待 `stopped` 会话快照，失败时接收 `error`。见[共享消息契约](packages/contracts/src/retelling-stream.ts)。
 
 ### 使用 Mastra Studio 查看本地数据
 
