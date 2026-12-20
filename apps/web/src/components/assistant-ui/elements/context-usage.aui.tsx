@@ -1,10 +1,16 @@
 import { Popover } from '@base-ui/react/popover'
-import { ContextUsageTrigger } from './context-usage-trigger'
+import { ChevronRight, Loader2, Sparkles } from 'lucide-react'
 import { useCallback, useContext, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 
-import { ContextBreakdown, usagePercent } from './context-breakdown.aui'
+import { ComposerPopover } from './composer-popover'
+import { ContextUsageTrigger } from './context-usage-trigger'
+import {
+  ContextBreakdown,
+  usagePercent,
+  usageTone,
+} from './context-breakdown.aui'
 import { ThreadOverlaysDisabledContext } from './thread-overlays-context'
 import { useContextUsage } from './use-context-usage'
 
@@ -49,12 +55,9 @@ export function ContextUsageIndicator({
     estimated,
     loading,
   }
-  const disabled =
-    !messageId ||
-    !used ||
-    status === 'compacting' ||
-    status === 'empty' ||
-    isRunning
+  const empty = used === 0 || status === 'empty'
+  const emphasize = usageTone(trigger.percent ?? 0) !== 'normal'
+  const disabled = !messageId || status === 'compacting' || isRunning
 
   const compact = useCallback(async () => {
     if (!messageId || !used || status === 'compacting' || isRunning) return
@@ -79,41 +82,73 @@ export function ContextUsageIndicator({
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger render={<ContextUsageTrigger {...trigger} />} />
-      <Popover.Portal>
-        <Popover.Positioner side="top" align="end" sideOffset={8}>
-          <Popover.Popup
-            data-slot="context-usage-panel"
-            className="bg-popover text-popover-foreground w-[240px] rounded-2xl p-3 text-xs shadow-md ring-1 ring-foreground/10 outline-none"
-          >
-            {used === null ? (
-              <p role="status">
-                {loading ? '正在估算上下文用量…' : '上下文用量暂不可用'}
-              </p>
-            ) : (
-              <ContextBreakdown
-                used={used}
-                limit={limit}
-                estimated={estimated}
-              />
-            )}
-            {compactError === null ? null : (
-              <p role="alert" className="text-destructive mt-2">
+      <ComposerPopover
+        align="end"
+        aria-label="上下文用量"
+        data-slot="context-usage-panel"
+        className="w-[260px] p-3.5 text-caption"
+      >
+        {used === null ? (
+          <p role="status" className="text-muted-foreground">
+            {loading ? '正在估算上下文用量…' : '上下文用量暂不可用'}
+          </p>
+        ) : (
+          <>
+            <ContextBreakdown used={used} limit={limit} estimated={estimated} />
+            {compactError !== null && (
+              <p role="alert" className="mt-2 wrap-anywhere text-destructive">
                 {compactError}
               </p>
             )}
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="mt-3 w-full"
-              disabled={disabled}
-              onClick={() => void compact()}
-            >
-              {status === 'compacting' ? '正在整理…' : '整理上下文'}
-            </Button>
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
+            {empty ? (
+              <p
+                role="status"
+                className="mt-3 flex items-center gap-2 border-t border-border/70 pt-3 text-muted-foreground"
+              >
+                <Sparkles aria-hidden className="size-3.5" />
+                暂无需要整理的内容
+              </p>
+            ) : (
+              <div
+                className={
+                  emphasize
+                    ? 'mt-3'
+                    : 'mt-3 -mx-1.5 -mb-1.5 border-t border-border/70 pt-1.5'
+                }
+              >
+                <Button
+                  type="button"
+                  variant={emphasize ? 'default' : 'ghost'}
+                  size="sm"
+                  className={
+                    emphasize
+                      ? 'h-8 w-full gap-2'
+                      : 'h-8 w-full justify-start gap-2 px-1.5 hover:bg-primary-soft hover:text-primary'
+                  }
+                  disabled={disabled}
+                  onClick={() => void compact()}
+                >
+                  {status === 'compacting' ? (
+                    <Loader2
+                      aria-hidden
+                      className="size-4 motion-safe:animate-spin"
+                    />
+                  ) : (
+                    <Sparkles aria-hidden className="size-4" />
+                  )}
+                  {status === 'compacting' ? '正在整理…' : '整理上下文'}
+                  {!emphasize && (
+                    <ChevronRight
+                      aria-hidden
+                      className="ml-auto size-4 text-muted-foreground"
+                    />
+                  )}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </ComposerPopover>
     </Popover.Root>
   )
 }

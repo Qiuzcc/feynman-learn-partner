@@ -1,21 +1,14 @@
-import { formatUsagePercent } from './context-breakdown.aui'
+import { formatUsagePercent, usageTone } from './context-breakdown.aui'
 import { CircleGauge } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
 const RING_RADIUS = 11
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
-type Tone = 'normal' | 'warning' | 'critical'
-const toneClass = (tone: Tone): string => {
-  if (tone === 'critical') return 'text-destructive'
-  if (tone === 'warning') return 'text-amber-500 dark:text-amber-400'
-  return 'text-muted-foreground'
-}
-
-const usageTone = (percent: number): Tone => {
-  if (percent >= 100) return 'critical'
-  if (percent >= 80) return 'warning'
-  return 'normal'
+const toneClass = {
+  normal: 'text-muted-foreground',
+  warning: 'text-amber-500 dark:text-amber-400',
+  critical: 'text-destructive',
 }
 
 export function ContextUsageTrigger({
@@ -44,7 +37,7 @@ export function ContextUsageTrigger({
       aria-label={label}
       title={props.disabled ? undefined : label}
       {...props}
-      className={`relative inline-flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 focus-visible:ring-3 outline-none transition-colors disabled:pointer-events-none disabled:opacity-50 ${toneClass(tone)}`}
+      className={`relative inline-flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 focus-visible:ring-3 outline-none transition-colors disabled:pointer-events-none disabled:opacity-50 ${toneClass[tone]}`}
     >
       <svg
         data-slot="context-usage-ring"
