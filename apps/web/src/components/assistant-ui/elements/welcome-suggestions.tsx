@@ -1,13 +1,18 @@
 import { ArrowUpRight } from 'lucide-react'
-import type { ComponentProps, ReactNode } from 'react'
+import { useContext, type ComponentProps, type ReactNode } from 'react'
+import { HasTextBeforeComposition } from './thread-layout'
 
 export function WelcomeSuggestions({
-  hidden,
+  hasText,
+  hasAttachments = false,
   children,
 }: {
-  hidden: boolean
+  hasText: boolean
+  hasAttachments?: boolean
   children: ReactNode
 }) {
+  const hadText = useContext(HasTextBeforeComposition)
+  const hidden = hasAttachments || (hadText ?? hasText)
   return (
     <div
       role="group"

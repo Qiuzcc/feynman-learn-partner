@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import { createContext, useState, type ComponentProps } from 'react'
 import { ScrollViewport } from '@/components/ui/scroll-viewport'
 
 type FrameProps = ComponentProps<'div'>
@@ -35,16 +35,31 @@ export function ThreadContent({
   )
 }
 
+export const HasTextBeforeComposition = createContext<boolean | null>(null)
+
 export function ThreadFooter({
   docked,
   ...props
 }: FrameProps & { docked?: boolean }) {
+  const [hadText, setHadText] = useState<boolean | null>(null)
   return (
     <div
       {...props}
+      onCompositionStartCapture={event => {
+        // 输入法会把候选文字写进 textarea，选字期间沿用开始时的可见性。
+        if (!docked && event.target instanceof HTMLTextAreaElement) {
+          setHadText(!!event.target.value.trim())
+        }
+      }}
+      onCompositionEndCapture={() => setHadText(null)}
+      onBlurCapture={() => setHadText(null)}
       data-slot="aui_thread-viewport-footer"
       data-welcome={!docked || undefined}
       className={`aui-thread-viewport-footer bg-background flex shrink-0 flex-col gap-4 overflow-visible pb-4 md:pb-6${docked ? ' sticky bottom-0 mt-auto rounded-t-(--composer-radius)' : ''}`}
-    />
+    >
+      <HasTextBeforeComposition.Provider value={hadText}>
+        {props.children}
+      </HasTextBeforeComposition.Provider>
+    </div>
   )
 }

@@ -107,7 +107,7 @@ function GuestComposer() {
           }
         />
       </ComposerForm>
-      <WelcomeSuggestions hidden={!isEmpty}>
+      <WelcomeSuggestions hasText={!isEmpty}>
         {guestSuggestions.map(prompt => (
           <SuggestionButton
             key={prompt}
