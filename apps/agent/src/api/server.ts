@@ -12,6 +12,7 @@ import { createBackendStorage } from '../runtime/mastra'
 import { createCredentials } from '../services/settings/credentials'
 import { mountSettings } from './routes/settings'
 import { mountRetellingReports, mountRetellings } from './routes/retellings'
+import { createWriteProgress } from '../services/retelling/progress'
 import { mountDocuments } from './routes/documents'
 import { mountConversations } from './routes/conversations'
 import { mountChat } from './routes/chat'
@@ -108,6 +109,7 @@ export async function startBackend(options: BackendOptions) {
     requireOwner,
     options.pools.db,
     backend.runtime.resolveDefaultGeneration,
+    createWriteProgress(options.pools.db, backend.memoryStore),
   )
   mountConversations(app, requireOwner, {
     db: options.pools.db,

@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from 'drizzle-orm'
 import type {
   CreateRetellingInput,
   PatchRetellingInput,
+  SessionDetail,
   SessionView,
   Report,
 } from '@feynman-learn-partner/contracts'
@@ -77,13 +78,8 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
       .orderBy(segments.number)
   }
 
-  async function view(tx: Tx, row: Session): Promise<SessionView> {
+  async function contents(tx: Tx, row: Session) {
     const items = await readSegments(tx, row.id)
-    const history = await tx
-      .select(reportColumns)
-      .from(reports)
-      .where(and(eq(reports.userId, userId), eq(reports.sessionId, row.id)))
-      .orderBy(reports.round)
     return {
       id: row.id,
       documentId: row.documentId,
@@ -95,12 +91,23 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
       transcriptVersion: row.transcriptVersion,
       streamState: row.streamState,
       segments: items,
-      reports: history.map(reportView),
       status: row.status,
       finalReportId: row.finalReportId,
       finishedAt: row.finishedAt?.toISOString() ?? null,
       memoryStatus: row.memoryStatus,
     }
+  }
+
+  const inReportHistory = (id: string) =>
+    and(eq(reports.userId, userId), eq(reports.sessionId, id))
+
+  async function view(tx: Tx, row: Session): Promise<SessionView> {
+    const history = await tx
+      .select(reportColumns)
+      .from(reports)
+      .where(inReportHistory(row.id))
+      .orderBy(reports.round)
+    return { ...(await contents(tx, row)), reports: history.map(reportView) }
   }
 
   // 所有片段写入首先锁定所属会话，读视图也在同一事务中取片段。
@@ -165,6 +172,24 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
 
     get(id: string) {
       return db.transaction(async tx => view(tx, await load(tx, id, 'share')))
+    },
+
+    detail(id: string): Promise<SessionDetail> {
+      return db.transaction(async tx => {
+        const row = await load(tx, id, 'share')
+        const history = await tx
+          .select({ ...reportColumns, transcript: reports.transcript })
+          .from(reports)
+          .where(inReportHistory(id))
+          .orderBy(reports.round)
+        return {
+          ...(await contents(tx, row)),
+          reports: history.map(({ transcript, ...report }) => ({
+            ...reportView(report),
+            transcript,
+          })),
+        }
+      })
     },
 
     latestDraft() {

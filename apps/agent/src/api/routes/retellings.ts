@@ -6,6 +6,9 @@ import { DocumentError } from '../../services/document/documents'
 import { RetellingError, sessionsFor } from '../../services/retelling/sessions'
 import type { BackendRuntime } from '../../runtime/runtime'
 import { createSaveReport } from '../../services/retelling/reports'
+import { createFinish } from '../../services/retelling/finish'
+import { overviewFor } from '../../services/retelling/overview'
+import type { createWriteProgress } from '../../services/retelling/progress'
 import { HttpError } from '../middleware/access'
 
 const mode = z.enum(['closed', 'outline', 'reference'])
@@ -59,15 +62,30 @@ const path = '/retellings/:id{[0-9a-f-]+}'
 const submitSchema = z.strictObject({
   transcriptVersion: z.int().nonnegative(),
 })
+const finishSchema = submitSchema.extend({ reportId: z.uuid() })
+const overviewSchema = z.strictObject({
+  date: z.iso.date(),
+  timeZone: z.string().min(1).max(100),
+})
+const historySchema = z.strictObject({ documentId: z.uuid() })
 
 export function mountRetellingReports(
   app: Hono,
   requireOwner: (headers: Headers) => Promise<Owner>,
   db: BackendPools['db'],
   resolveModel: BackendRuntime['resolveDefaultGeneration'],
+  writeProgress: ReturnType<typeof createWriteProgress>,
 ) {
   const handler = retellingHandler(requireOwner, db)
   const saveReport = createSaveReport(db, resolveModel)
+  const finish = createFinish(db, writeProgress)
+  app.post(
+    path + '/finish',
+    handler(async (c, _store, owner) => {
+      const input = finishSchema.parse(await c.req.json())
+      return c.json(await finish(owner, c.req.param('id')!, input))
+    }),
+  )
   app.post(
     path + '/reports',
     handler(async (c, _store, owner) => {
@@ -92,8 +110,22 @@ export function mountRetellings(
     ),
   )
   app.get(
+    '/retellings/overview',
+    handler(async (c, _store, owner) => {
+      const { date, timeZone } = overviewSchema.parse(c.req.query())
+      return c.json(await overviewFor(owner, db).overview(date, timeZone))
+    }),
+  )
+  app.get(
+    '/retellings/history',
+    handler(async (c, _store, owner) => {
+      const { documentId } = historySchema.parse(c.req.query())
+      return c.json(await overviewFor(owner, db).history(documentId))
+    }),
+  )
+  app.get(
     path,
-    handler(async (c, store) => c.json(await store.get(c.req.param('id')!))),
+    handler(async (c, store) => c.json(await store.detail(c.req.param('id')!))),
   )
   app.patch(
     path,

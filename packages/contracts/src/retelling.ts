@@ -57,3 +57,49 @@ export type PatchRetellingInput = {
   mode?: AccessMode
   edits?: { segmentId: string; text: string }[]
 }
+
+export type SessionDetail = Omit<SessionView, 'reports'> & {
+  reports: (Report & { transcript: string[] })[]
+}
+
+export type FinishInput = {
+  reportId: string
+  transcriptVersion: number
+}
+
+export type FinishResult = {
+  status: 'finished'
+  memoryStatus: 'pending' | 'synced'
+}
+
+export type SessionSummary = Pick<
+  Report,
+  | 'documentId'
+  | 'transcriptVersion'
+  | 'round'
+  | 'summary'
+  | 'mastered'
+  | 'total'
+  | 'followUpQuestions'
+> & {
+  id: string
+  title: string
+  deleted: boolean
+  finishedAt: string
+  finalReportId: string
+  memoryStatus: FinishResult['memoryStatus']
+}
+
+export type Overview = {
+  documents: {
+    documentId: string
+    title: string
+    deleted: boolean
+    draftId: string | null
+    draftUpdatedAt: string | null
+    completedCount: number
+    latest: SessionSummary | null
+  }[]
+  completedDocumentCount: number
+  days: { date: string; count: number; sessions: SessionSummary[] }[]
+}

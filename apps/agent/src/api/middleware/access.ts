@@ -29,6 +29,8 @@ export function mountAccessControl(app: Hono, auth: Auth) {
     'POST /auth/change-password',
     'GET /identity',
     'POST /retellings',
+    'GET /retellings/overview',
+    'GET /retellings/history',
   ])
   app.use('*', async (c, next) => {
     if (c.req.method === 'OPTIONS') return next()
@@ -39,7 +41,7 @@ export function mountAccessControl(app: Hono, auth: Auth) {
           c.req.path,
         )) ||
       (c.req.method === 'POST' &&
-        /^\/retellings\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\/reports$/.test(
+        /^\/retellings\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\/(?:reports|finish)$/.test(
           c.req.path,
         )) ||
       c.req.path.startsWith('/settings') ||
