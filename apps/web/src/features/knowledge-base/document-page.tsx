@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffectEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
 import { DocumentToolbar } from './document-toolbar'
@@ -8,6 +15,11 @@ import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
 import { knowledgeApi } from '@/features/knowledge-base/api'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { ConversationApiError } from '@/lib/http/request'
+
+import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
+import type { MarkdownEditorHandle } from '@/components/markdown/markdown-editor'
+
+type LeaveIntent = 'back' | 'cancel'
 
 function unavailable(cause: unknown) {
   return (
@@ -34,13 +46,22 @@ export function DocumentPage({
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const scope = useWorkspaceScope()
   const [document, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
-  const [draft, setDraft] = useState('')
+  const masked = useWorkspaceMasked()
+  const editorRef = useRef<MarkdownEditorHandle>(null)
+  const [editorSession, setEditorSession] = useState(0)
+  const [draft, setDraftState] = useState('')
+  // A shortcut can flush and submit before React commits the new draft.
+  const latest = useRef('')
+  const setDraft = useCallback((value: string) => {
+    latest.current = value
+    setDraftState(value)
+  }, [])
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
   const [favoritePending, setFavoritePending] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [intent, setIntent] = useState<LeaveIntent | null>(null)
   const requestKey = JSON.stringify([
     scope.origin,
     scope.userId,
@@ -68,7 +89,7 @@ export function DocumentPage({
         setIsEditing(false)
         setSaving(false)
         setFavoritePending(false)
-        setConfirmOpen(false)
+        setIntent(null)
         setDocument(loaded)
         setDraft(loaded.content)
         setError(null)
@@ -78,7 +99,7 @@ export function DocumentPage({
         setIsEditing(false)
         setSaving(false)
         setFavoritePending(false)
-        setConfirmOpen(false)
+        setIntent(null)
         setDocument(null)
         setDraft('')
         if (unavailable(cause))
@@ -92,7 +113,7 @@ export function DocumentPage({
     return () => {
       active = false
     }
-  }, [documentId, requestKey, scope, navigate])
+  }, [documentId, requestKey, scope, navigate, setDraft])
 
   const isCurrent = () =>
     !scope.signal.aborted && currentRequestKey.current === requestKey
@@ -119,9 +140,12 @@ export function DocumentPage({
   }
 
   const save = async (returnAfter: boolean) => {
-    if (scope.signal.aborted || !document || !dirty || saving) return
+    if (!isCurrent() || !document || !isEditing || saving || favoritePending)
+      return
+    editorRef.current?.flush()
+    const content = latest.current
+    if (content === document.content) return
     const id = document.id
-    const content = draft
     setSaving(true)
     setError(null)
     try {
@@ -133,7 +157,7 @@ export function DocumentPage({
       setDocument(updated)
       setDraft(updated.content)
       setIsEditing(false)
-      setConfirmOpen(false)
+      setIntent(null)
       if (returnAfter) navigate({ to: '/knowledge' })
     } catch (cause) {
       if (!isCurrent()) return
@@ -144,11 +168,55 @@ export function DocumentPage({
     }
   }
 
-  const back = () => {
-    if (saving) return
-    if (isEditing && dirty) setConfirmOpen(true)
-    else navigate({ to: '/knowledge' })
+  const requestLeave = (action: LeaveIntent) => {
+    if (saving || !document) return
+    if (isEditing) editorRef.current?.flush()
+    if (isEditing && latest.current !== document.content) {
+      setIntent(action)
+    } else if (action === 'back') {
+      void navigate({ to: '/knowledge' })
+    } else {
+      setIsEditing(false)
+      setError(null)
+    }
   }
+
+  const discard = () => {
+    if (!document || saving) return
+    setIntent(null)
+    if (intent === 'back') {
+      void navigate({ to: '/knowledge' })
+      return
+    }
+    setDraft(document.content)
+    setError(null)
+    setIsEditing(false)
+    // Only an explicit discard drops the abandoned undo stack.
+    setEditorSession(n => n + 1)
+  }
+
+  const shortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      event.shiftKey ||
+      !(event.metaKey || event.ctrlKey) ||
+      event.key.toLowerCase() !== 's' ||
+      window.document.querySelector(
+        'dialog[open], [role="dialog"], [role="alertdialog"]',
+      )
+    )
+      return
+    event.preventDefault()
+    if (!event.repeat) void save(false)
+  })
+  useEffect(() => {
+    if (!isEditing || intent || masked || loadedKey !== requestKey) return
+    const handler = (event: KeyboardEvent) => shortcut(event)
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [isEditing, intent, masked, loadedKey, requestKey])
 
   const loaded = loadedKey === requestKey
   const currentDocument = loaded ? document : null
@@ -178,20 +246,21 @@ export function DocumentPage({
           dirty={dirty}
           saving={saving}
           error={error}
-          confirmOpen={confirmOpen}
+          editorRef={editorRef}
+          editorSession={editorSession}
+          confirmOpen={intent !== null}
+          cancelling={intent === 'cancel'}
+          onCancel={() => requestLeave('cancel')}
           onEdit={() => {
             setError(null)
             setIsEditing(true)
           }}
           onChange={setDraft}
           onUpdate={() => void save(false)}
-          onBack={back}
-          onContinueEditing={() => setConfirmOpen(false)}
-          onDiscard={() => {
-            setConfirmOpen(false)
-            navigate({ to: '/knowledge' })
-          }}
-          onSaveAndReturn={() => void save(true)}
+          onBack={() => requestLeave('back')}
+          onContinueEditing={() => setIntent(null)}
+          onDiscard={discard}
+          onConfirmSave={() => void save(intent === 'back')}
         />
       ) : error ? (
         <div

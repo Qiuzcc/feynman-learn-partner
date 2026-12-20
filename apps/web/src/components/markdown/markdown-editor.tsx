@@ -1,5 +1,11 @@
 import { Crepe } from '@milkdown/crepe'
-import { useEffect, useRef, useState } from 'react'
+import {
+  type Ref,
+  useImperativeHandle,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import { createCodeConfig, setEditorReadOnly } from './markdown-code'
@@ -11,7 +17,9 @@ import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 import './markdown-editor.css'
 
+export type MarkdownEditorHandle = { flush: () => void }
 export type MarkdownEditorProps = {
+  ref?: Ref<MarkdownEditorHandle>
   readingTitle?: string
   onTitleMatch?: (matches: boolean) => void
   density?: 'comfortable' | 'compact'
@@ -25,6 +33,7 @@ export type MarkdownEditorProps = {
 }
 
 export function MarkdownEditor({
+  ref,
   readingTitle,
   onTitleMatch,
   density = 'comfortable',
@@ -41,6 +50,8 @@ export function MarkdownEditor({
   const rootRef = useRef<HTMLDivElement | null>(null)
   const crepeRef = useRef<Crepe | null>(null)
   const syncedReadOnlyRef = useRef(readOnly)
+  const flushRef = useRef<(() => void) | null>(null)
+  useImperativeHandle(ref, () => ({ flush: () => flushRef.current?.() }), [])
   const readyRef = useRef(false)
   const onChangeRef = useRef(onChange)
   const initialValueRef = useRef(defaultValue)
@@ -83,6 +94,7 @@ export function MarkdownEditor({
     crepeRef.current = crepe
     const focusEvents = new AbortController()
     crepe.on(listener => {
+      flushRef.current = () => listener.flush()
       listener.markdownUpdated((_ctx, markdown) => {
         if (!disposed) onChangeRef.current(markdown)
       })
@@ -117,6 +129,7 @@ export function MarkdownEditor({
 
     return () => {
       disposed = true
+      flushRef.current = null
       focusEvents.abort()
       stopObserving()
       window.clearTimeout(copyTimer)

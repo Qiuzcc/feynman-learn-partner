@@ -3,7 +3,10 @@ import { useState } from 'react'
 import { DocumentToolbar, type DocumentNavigation } from './document-toolbar'
 import './document.css'
 
-import { MarkdownEditor } from '@/components/markdown/markdown-editor'
+import {
+  MarkdownEditor,
+  type MarkdownEditorHandle,
+} from '@/components/markdown/markdown-editor'
 import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
 import { ConfirmDialog } from './confirm-dialog'
 
@@ -24,7 +27,11 @@ export type DocumentEditorProps = {
   onBack: () => void
   onContinueEditing: () => void
   onDiscard: () => void
-  onSaveAndReturn: () => void
+  editorRef: React.Ref<MarkdownEditorHandle>
+  editorSession: number
+  cancelling: boolean
+  onCancel: () => void
+  onConfirmSave: () => void
 }
 
 function estimateMinutes(content: string) {
@@ -93,7 +100,11 @@ export function DocumentEditor({
   onBack,
   onContinueEditing,
   onDiscard,
-  onSaveAndReturn,
+  editorRef,
+  editorSession,
+  cancelling,
+  onCancel,
+  onConfirmSave,
 }: DocumentEditorProps) {
   const [titleMatch, setTitleMatch] = useState(false)
   const favoriteLabel = document.favorite ? '取消收藏' : '收藏文档'
@@ -124,6 +135,24 @@ export function DocumentEditor({
             />
           </button>
         )}
+        {isEditing && (
+          <>
+            <span
+              role="status"
+              className="text-meta text-muted-foreground @max-[600px]:sr-only"
+            >
+              {saving ? '保存中' : dirty ? '未保存' : '编辑中'}
+            </span>
+            <button
+              type="button"
+              className="rounded-lg px-3 h-8 text-meta hover:bg-muted disabled:opacity-50"
+              disabled={saving}
+              onClick={onCancel}
+            >
+              取消
+            </button>
+          </>
+        )}
         <button
           type="button"
           className="bg-primary hover:bg-primary-hover text-primary-foreground inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-meta font-medium disabled:opacity-50"
@@ -132,7 +161,7 @@ export function DocumentEditor({
           onClick={isEditing ? onUpdate : onEdit}
         >
           {!isEditing && <Pencil className="size-3.5" aria-hidden="true" />}
-          {isEditing ? '更新' : '编辑'}
+          {isEditing ? '保存' : '编辑'}
         </button>
       </DocumentToolbar>
       {error && !confirmOpen ? (
@@ -154,7 +183,8 @@ export function DocumentEditor({
             readingTitle={isEditing ? undefined : document.title}
             onTitleMatch={setTitleMatch}
             density="comfortable"
-            key={document.id}
+            ref={editorRef}
+            key={editorSession}
             defaultValue={draft}
             onChange={onChange}
             readOnly={!isEditing || saving}
@@ -167,13 +197,17 @@ export function DocumentEditor({
       <ConfirmDialog
         open={confirmOpen}
         title="有未保存的更改"
-        description="返回前要保存这些更改吗？"
+        description={
+          cancelling
+            ? '退出编辑前要保存这些更改吗？'
+            : '返回前要保存这些更改吗？'
+        }
         cancelLabel="继续编辑"
-        secondaryLabel="保存并返回"
+        secondaryLabel={cancelling ? '保存更改' : '保存并返回'}
         disabled={saving}
         busy={saving}
         error={error}
-        onSecondary={onSaveAndReturn}
+        onSecondary={onConfirmSave}
         confirmLabel="放弃更改"
         onConfirm={onDiscard}
         onCancel={onContinueEditing}

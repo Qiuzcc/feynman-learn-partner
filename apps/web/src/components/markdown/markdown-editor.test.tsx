@@ -326,3 +326,13 @@ it('switches density without resetting the pending draft or Crepe', async () => 
   instance.blurListener?.()
   expect(onChange).toHaveBeenCalledWith('edited')
 })
+
+it('flushes the pending editor input on demand without requiring blur', () => {
+  const ref = { current: null } as { current: { flush(): void } | null }
+  const change = vi.fn()
+  render(<MarkdownEditor ref={ref} defaultValue="正文" onChange={change} />)
+  latest().pending = '正在编辑'
+  ref.current!.flush()
+  ref.current!.flush()
+  expect(change).toHaveBeenCalledExactlyOnceWith('正在编辑')
+})

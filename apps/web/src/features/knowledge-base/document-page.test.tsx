@@ -1,6 +1,6 @@
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
-import { act, render, screen, within } from '@testing-library/react'
+import { fireEvent, act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   Outlet,
@@ -28,27 +28,43 @@ const conversationState = { scope: testScope }
 vi.mock('@/features/knowledge-base/api', () => ({
   knowledgeApi: () => apiMocks,
 }))
-vi.mock('@/components/markdown/markdown-editor', () => ({
-  MarkdownEditor: ({
-    defaultValue,
-    onChange,
-    readOnly,
-    minimal,
-  }: {
-    defaultValue: string
-    onChange: (value: string) => void
-    readOnly: boolean
-    minimal: boolean
-  }) => (
-    <textarea
-      aria-label="文档正文"
-      data-minimal={minimal}
-      readOnly={readOnly}
-      value={defaultValue}
-      onChange={event => onChange(event.target.value)}
-    />
-  ),
-}))
+const edits = vi.hoisted(() => ({ pending: undefined as string | undefined }))
+vi.mock('@/components/markdown/markdown-editor', async () => {
+  const { useImperativeHandle } = await import('react')
+  return {
+    MarkdownEditor: ({
+      ref,
+      defaultValue,
+      onChange,
+      readOnly,
+      minimal,
+    }: {
+      ref: React.Ref<{ flush(): void }>
+      defaultValue: string
+      onChange: (value: string) => void
+      readOnly: boolean
+      minimal: boolean
+    }) => {
+      useImperativeHandle(ref, () => ({
+        flush() {
+          if (edits.pending !== undefined) {
+            onChange(edits.pending)
+            edits.pending = undefined
+          }
+        },
+      }))
+      return (
+        <textarea
+          aria-label="文档正文"
+          data-minimal={minimal}
+          readOnly={readOnly}
+          value={defaultValue}
+          onChange={event => onChange(event.target.value)}
+        />
+      )
+    },
+  }
+})
 
 const document: KnowledgeDocumentDetail = {
   id: 'doc-1',
@@ -193,10 +209,10 @@ describe('KnowledgeDocumentRoute', () => {
     await renderRoute()
     const editor = await screen.findByRole('textbox', { name: '文档正文' })
     await user.click(screen.getByRole('button', { name: '编辑' }))
-    expect(screen.getByRole('button', { name: '更新' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
     await user.clear(editor)
     await user.type(editor, '# 新内容')
-    await user.click(screen.getByRole('button', { name: '更新' }))
+    await user.click(screen.getByRole('button', { name: '保存' }))
     expect(apiMocks.updateKnowledgeDocument).toHaveBeenCalledWith(
       'doc-1',
       '# 新内容',
@@ -234,7 +250,7 @@ describe('KnowledgeDocumentRoute', () => {
     expect(
       within(dialog).getByRole('button', { name: '放弃更改' }),
     ).toBeDisabled()
-    expect(screen.getByRole('button', { name: '更新' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: '保存' })).toHaveAttribute(
       'aria-busy',
       'true',
     )
@@ -328,7 +344,7 @@ describe('KnowledgeDocumentRoute', () => {
     await renderRoute()
     await user.click(await screen.findByRole('button', { name: '编辑' }))
     await user.type(screen.getByRole('textbox'), '修改')
-    await user.click(screen.getByRole('button', { name: '更新' }))
+    await user.click(screen.getByRole('button', { name: '保存' }))
     expect(apiMocks.updateKnowledgeDocument).toHaveBeenCalledTimes(1)
     await user.click(screen.getByRole('button', { name: '打开新文档' }))
     expect(await screen.findByRole('textbox')).toHaveValue(next.content)
@@ -414,7 +430,7 @@ it('serializes favorites, ignores the returned body, and recovers from a failed 
   expect(screen.getByRole('button', { name: '取消收藏' })).toBeEnabled()
   await user.click(screen.getByRole('button', { name: '编辑' }))
   expect(screen.getByRole('textbox')).toHaveValue(document.content)
-  expect(screen.getByRole('button', { name: '更新' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
 })
 
 it.each([403, 404])(
@@ -455,3 +471,90 @@ it.each(['identity', 'document'])(
     expect(screen.getByRole('textbox')).toHaveValue('next')
   },
 )
+
+it.each(['ctrlKey', 'metaKey'])(
+  'flushes once on %s+S and ignores composition, clean state and repeat',
+  async mod => {
+    const pending = Promise.withResolvers<KnowledgeDocumentDetail>()
+    apiMocks.updateKnowledgeDocument.mockReturnValue(pending.promise)
+    await renderRoute()
+    await userEvent.click(await screen.findByRole('button', { name: '编辑' }))
+    const key = (extra = {}) =>
+      fireEvent.keyDown(window, { key: 's', [mod]: true, ...extra })
+    key()
+    edits.pending = '最后一次修改'
+    key({ isComposing: true })
+    expect(apiMocks.updateKnowledgeDocument).not.toHaveBeenCalled()
+    key()
+    key({ repeat: true })
+    expect(apiMocks.updateKnowledgeDocument).toHaveBeenCalledExactlyOnceWith(
+      'doc-1',
+      '最后一次修改',
+    )
+    await act(async () =>
+      pending.resolve({ ...document, content: '最后一次修改' }),
+    )
+    expect(screen.getByRole('textbox')).toHaveAttribute('readonly')
+  },
+)
+
+it('cancels without leaving the document, forgets discarded edits and does not save through a dialog', async () => {
+  const user = userEvent.setup()
+  await renderRoute()
+  const original = await screen.findByRole('textbox')
+  const edit = () => user.click(screen.getByRole('button', { name: '编辑' }))
+  const cancel = () => user.click(screen.getByRole('button', { name: '取消' }))
+  await edit()
+  await cancel()
+  expect(original).toHaveAttribute('readonly')
+  await edit()
+  edits.pending = '未提交'
+  await cancel()
+  fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+  await user.click(screen.getByRole('button', { name: '继续编辑' }))
+  expect(original).toHaveValue('未提交')
+  await cancel()
+  await user.click(screen.getByRole('button', { name: '放弃更改' }))
+  await edit()
+  expect(screen.getByRole('textbox')).not.toBe(original)
+  expect(screen.getByRole('textbox')).toHaveValue(document.content)
+  expect(apiMocks.updateKnowledgeDocument).not.toHaveBeenCalled()
+})
+
+it('retries a failed save on cancel and stays on the current document', async () => {
+  apiMocks.updateKnowledgeDocument
+    .mockRejectedValueOnce(new Error('失败'))
+    .mockResolvedValueOnce({ ...document, content: '新正文' })
+  await renderRoute()
+  await userEvent.click(await screen.findByRole('button', { name: '编辑' }))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '新正文' } })
+  await userEvent.click(screen.getByRole('button', { name: '取消' }))
+  const dialog = screen.getByRole('alertdialog')
+  const save = within(dialog).getByRole('button', { name: '保存更改' })
+  await userEvent.click(save)
+  expect(await within(dialog).findByRole('alert')).toBeVisible()
+  await userEvent.click(save)
+  expect(screen.getByRole('textbox')).toHaveValue('新正文')
+  expect(screen.getByRole('textbox')).toHaveAttribute('readonly')
+})
+
+it('ignores a late save after a change of workspace', async () => {
+  const pending = Promise.withResolvers<KnowledgeDocumentDetail>()
+  apiMocks.updateKnowledgeDocument.mockReturnValue(pending.promise)
+  const view = await renderRoute()
+  await userEvent.click(await screen.findByRole('button', { name: '编辑' }))
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '旧工作区' },
+  })
+  fireEvent.keyDown(window, { key: 's', metaKey: true })
+  expect(apiMocks.updateKnowledgeDocument).toHaveBeenCalledTimes(1)
+  conversationState.scope = { ...testScope, userId: 'other', epoch: 2 }
+  apiMocks.visitKnowledgeDocument.mockResolvedValue({
+    ...document,
+    content: '新工作区',
+  })
+  view.refreshScope()
+  await screen.findByDisplayValue('新工作区')
+  await act(async () => pending.resolve({ ...document, content: '旧工作区' }))
+  expect(screen.getByRole('textbox')).toHaveValue('新工作区')
+})
