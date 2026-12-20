@@ -11,6 +11,7 @@ import type {
   ForkConversationResponse,
 } from '@feynman-learn-partner/contracts'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
+import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
 import {
   rebuildClonedThreadObservationalMemory,
@@ -123,6 +124,47 @@ function toDTO(thread: StorageThreadType): ConversationDTO {
     createdAt: new Date(thread.createdAt).toISOString(),
     updatedAt: new Date(thread.updatedAt).toISOString(),
   }
+}
+
+export async function historyMessages(
+  ordered: MastraDBMessage[],
+  readObservation?: () => Promise<
+    | {
+        observedMessageIds?: string[]
+        lastObservedAt?: Date
+      }
+    | null
+    | undefined
+  >,
+) {
+  const latest = ordered.at(-1)
+  let invalidate = false
+  if (
+    readObservation &&
+    latest?.role === 'assistant' &&
+    latest.content.metadata?.steps
+  ) {
+    // 仅检查最新页的压缩边界。读取失败时退回估算，不阻塞历史展示。
+    const record = await readObservation().catch(() => undefined)
+    invalidate =
+      record === undefined ||
+      Boolean(
+        record?.observedMessageIds?.includes(latest.id) ||
+        (record?.lastObservedAt && latest.createdAt <= record.lastObservedAt),
+      )
+  }
+
+  const createdAtById = new Map(
+    ordered.map(message => [message.id, message.createdAt.toISOString()]),
+  )
+  return toAISdkMessages(ordered, { version: 'v7' }).map(message => {
+    const metadata: Record<string, unknown> = {
+      ...(message.metadata as Record<string, unknown> | undefined),
+      createdAt: createdAtById.get(message.id),
+    }
+    if (invalidate && message.id === latest?.id) delete metadata.steps
+    return { ...message, metadata }
+  })
 }
 
 function errorResponse(c: Context, error: unknown): Response {
@@ -272,17 +314,15 @@ export function mountConversations(
         (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
       )
       const oldest = ordered[0]
-      const createdAtById = new Map(
-        ordered.map(message => [message.id, message.createdAt.toISOString()]),
-      )
       const page: ConversationMessagesPage = {
-        messages: toAISdkMessages(ordered, { version: 'v7' }).map(message => ({
-          ...message,
-          metadata: {
-            ...(message.metadata as Record<string, unknown> | undefined),
-            createdAt: createdAtById.get(message.id),
-          },
-        })),
+        messages: await historyMessages(
+          ordered,
+          query.before
+            ? undefined
+            : async () =>
+                (await deps.memory.omEngine)?.getRecord(id, owner.resourceId) ??
+                null,
+        ),
         hasMore,
         nextCursor: hasMore && oldest ? oldest.createdAt.toISOString() : null,
       }
@@ -365,22 +405,16 @@ export function mountConversations(
             left.createdAt.getTime() - right.createdAt.getTime() ||
             left.id.localeCompare(right.id),
         )
-        const createdAtById = new Map(
-          clonedMessages.map(message => [
-            message.id,
-            message.createdAt.toISOString(),
-          ]),
-        )
+        const { thread } = cloned
         const response: ForkConversationResponse = {
-          conversation: toDTO(cloned.thread),
-          messages: toAISdkMessages(clonedMessages, { version: 'v7' }).map(
-            message => ({
-              ...message,
-              metadata: {
-                ...(message.metadata as Record<string, unknown> | undefined),
-                createdAt: createdAtById.get(message.id),
-              },
-            }),
+          conversation: toDTO(thread),
+          messages: await historyMessages(
+            clonedMessages,
+            async () =>
+              (await deps.memory.omEngine)?.getRecord(
+                thread.id,
+                owner.resourceId,
+              ) ?? null,
           ),
         }
         return c.json(response)

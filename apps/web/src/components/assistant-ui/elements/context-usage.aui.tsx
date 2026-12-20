@@ -4,20 +4,18 @@ import { useCallback, useContext, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 
-import { ContextBreakdown } from './context-breakdown.aui'
+import { ContextBreakdown, usagePercent } from './context-breakdown.aui'
 import { ThreadOverlaysDisabledContext } from './thread-overlays-context'
 import { useContextUsage } from './use-context-usage'
 
 type CompactStatus = 'idle' | 'compacting' | 'done' | 'empty'
 
-const usagePercent = (used: number, limit: number): number => {
-  if (limit <= 0) return 0
-  return Math.min(100, Math.round((used / limit) * 100))
-}
-
 export type ContextUsageIndicatorProps = {
   signal: AbortSignal
-  onCompact: () => Promise<Exclude<CompactStatus, 'compacting'>>
+  loadEstimate?: (signal: AbortSignal) => Promise<number>
+  onCompact: (
+    messageId: string,
+  ) => Promise<Exclude<CompactStatus, 'compacting'>>
   contextUsageLimit: number
   isRunning?: boolean
   triggerDisabled?: boolean
@@ -26,11 +24,15 @@ export type ContextUsageIndicatorProps = {
 export function ContextUsageIndicator({
   signal,
   onCompact,
+  loadEstimate,
   contextUsageLimit: limit,
   isRunning = false,
   triggerDisabled = false,
 }: ContextUsageIndicatorProps) {
-  const { used, messageId } = useContextUsage()
+  const { used, messageId, estimated, loading } = useContextUsage(
+    isRunning,
+    loadEstimate,
+  )
   const overlaysDisabled = useContext(ThreadOverlaysDisabledContext)
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<CompactStatus>('idle')
@@ -42,21 +44,25 @@ export function ContextUsageIndicator({
     setStatus('idle')
     setCompactError(null)
   }
-  const percent = usagePercent(used, limit)
+  const trigger = {
+    percent: used === null ? null : usagePercent(used, limit),
+    estimated,
+    loading,
+  }
   const disabled =
     !messageId ||
-    used === 0 ||
+    !used ||
     status === 'compacting' ||
     status === 'empty' ||
     isRunning
 
   const compact = useCallback(async () => {
-    if (!messageId || used === 0 || status === 'compacting' || isRunning) return
+    if (!messageId || !used || status === 'compacting' || isRunning) return
     setStatus('compacting')
     setCompactError(null)
 
     try {
-      const next = await onCompact()
+      const next = await onCompact(messageId)
       if (!signal.aborted) setStatus(next)
     } catch (cause) {
       if (signal.aborted) return
@@ -69,17 +75,27 @@ export function ContextUsageIndicator({
 
   if (triggerDisabled && open) setOpen(false)
   if (overlaysDisabled) return null
-  if (triggerDisabled) return <ContextUsageTrigger percent={percent} disabled />
+  if (triggerDisabled) return <ContextUsageTrigger {...trigger} disabled />
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger render={<ContextUsageTrigger percent={percent} />} />
+      <Popover.Trigger render={<ContextUsageTrigger {...trigger} />} />
       <Popover.Portal>
         <Popover.Positioner side="top" align="end" sideOffset={8}>
           <Popover.Popup
             data-slot="context-usage-panel"
             className="bg-popover text-popover-foreground w-[240px] rounded-2xl p-3 text-xs shadow-md ring-1 ring-foreground/10 outline-none"
           >
-            <ContextBreakdown used={used} limit={limit} />
+            {used === null ? (
+              <p role="status">
+                {loading ? '正在估算上下文用量…' : '上下文用量暂不可用'}
+              </p>
+            ) : (
+              <ContextBreakdown
+                used={used}
+                limit={limit}
+                estimated={estimated}
+              />
+            )}
             {compactError === null ? null : (
               <p role="alert" className="text-destructive mt-2">
                 {compactError}

@@ -15,6 +15,15 @@ describe('ContextBreakdown', () => {
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 
+  it('distinguishes small nonzero usage from an empty window', () => {
+    render(<ContextBreakdown used={10} limit={200_000} />)
+    const value = Number(
+      screen.getByRole('meter').getAttribute('aria-valuenow'),
+    )
+    expect(value).toBeGreaterThan(0)
+    expect(value).toBeLessThan(1)
+  })
+
   it('treats a zero limit as zero usage', () => {
     render(<ContextBreakdown used={10} limit={0} />)
 

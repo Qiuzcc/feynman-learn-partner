@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test from 'node:test'
+import type { KnowledgeDocStep } from '@feynman-learn-partner/contracts'
 import { eq, inArray } from 'drizzle-orm'
 import { knowledgeRuns, modelEntries, user } from '../../../src/db/schema'
 import type { ModelTestInput } from '../../../src/services/settings/model-connection-tester'
@@ -113,7 +114,11 @@ test('暂停后重启只允许本人恢复一次', async () => {
     await assertStatus(response, 200)
     return response.json()
   }
-  const createModel = async (modelId: string, apiKey: string) => {
+  const createModel = async (
+    modelId: string,
+    apiKey: string,
+    displayName?: string,
+  ) => {
     const settings = await mutateSettings(
       clientA,
       firstUrl,
@@ -127,6 +132,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
         models: [
           {
             modelId,
+            displayName,
             contextWindow: 200000,
             reasoningLevels: ['none', 'high', 'xhigh', 'max'],
           },
@@ -301,6 +307,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     const planner = await createModel(
       'workflow-planner',
       'workflow-key-planner',
+      '大纲模型',
     )
     const writer = await createModel('workflow-writer', 'workflow-key-writer')
     const workflowPath = '/settings/workflow-models'
@@ -316,7 +323,24 @@ test('暂停后重启只允许本人恢复一次', async () => {
     const startGate = deferred()
     releaseGate = startGate.resolve
     providers.setChatGate(startGate.promise)
+    const beforeOutline = providers.completionCalls
     const runId = await start(a1.id)
+    await waitFor(
+      () => providers.completionCalls > beforeOutline,
+      'outline generation',
+    )
+    const generatingOutline = await getRun(runId)
+    const generationModels = {
+      outline: { name: '大纲模型', reasoningLevel: 'max' },
+      document: { name: 'workflow-writer', reasoningLevel: 'xhigh' },
+    }
+    assert.equal(
+      generatingOutline.steps.find(
+        (step: KnowledgeDocStep) => step.status === 'running',
+      )?.id,
+      'generate-outline',
+    )
+    assert.deepEqual(generatingOutline.generationModels, generationModels)
     const chatConflict = await request(
       clientA,
       firstUrl,
@@ -341,6 +365,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
       run => run.status === 'suspended' && run.stage === 'outline',
     )
     const suspended = await getRun(runId)
+    assert.deepEqual(suspended.generationModels, generationModels)
     assert.equal(suspended.anchorMessageId, lastReply.id)
     assert.equal(suspended.hasAnchor, true)
     assert.equal(suspended.draft, null)
@@ -384,6 +409,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
     const resumeGate = deferred()
     releaseGate = resumeGate.resolve
     providers.setChatGate(resumeGate.promise)
+    const beforeDocument = providers.completionCalls
     const resumed = await request(
       clientA,
       firstUrl,
@@ -392,6 +418,18 @@ test('暂停后重启只允许本人恢复一次', async () => {
       { outline: '用户审定大纲' },
     )
     await assertStatus(resumed, 202)
+    await waitFor(
+      () => providers.completionCalls > beforeDocument,
+      'document generation',
+    )
+    const generatingDocument = await getRun(runId)
+    assert.equal(
+      generatingDocument.steps.find(
+        (step: KnowledgeDocStep) => step.status === 'running',
+      )?.id,
+      'generate-document',
+    )
+    assert.deepEqual(generatingDocument.generationModels, generationModels)
     const conflict = await request(
       clientA,
       secondUrl,
@@ -520,6 +558,11 @@ test('暂停后重启只允许本人恢复一次', async () => {
       () => providers.completionCalls > beforeStop,
       'model request before cancellation',
     )
+    const followedModel = { name: modelA.modelId, reasoningLevel: 'max' }
+    assert.deepEqual((await getRun(stoppedId)).generationModels, {
+      outline: followedModel,
+      document: followedModel,
+    })
     const stopping = await cancel(stoppedId)
     assert.ok([200, 202].includes(stopping.status))
     await waitRun(stoppedId, run => run.status === 'cancelled')
@@ -661,6 +704,9 @@ test('暂停后重启只允许本人恢复一次', async () => {
         outlineReasoningLevel: null,
       })
       .where(eq(knowledgeRuns.id, legacy))
+    assert.deepEqual((await getRun(legacy)).generationModels?.document, {
+      name: modelA.modelId,
+    })
     await assertStatus(
       await request(
         clientA,

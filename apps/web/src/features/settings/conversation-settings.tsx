@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useSettingsForm } from './models/use-model-options'
+import { reasoningLabels } from '@/lib/reasoning-labels'
 import {
   DEFAULT_CONTEXT_LIMIT,
   defaultContextLimit,
@@ -8,7 +9,6 @@ import {
   formatContextWindow,
   getAvailableContextLimits,
   normalizeModelConfig,
-  reasoningLabels,
   supportsReasoning,
 } from './models/model-options'
 import type {

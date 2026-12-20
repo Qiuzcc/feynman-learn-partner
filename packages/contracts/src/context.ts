@@ -20,3 +20,10 @@ export type ContextCompactResult = {
   observed: boolean
   reflected: boolean
 }
+
+/** 当前记忆的估算值，不包含模型请求中的系统提示词等额外开销。 */
+export function estimateContextTokens(
+  usage: Pick<ContextUsage, 'messageTokens' | 'observationTokens'>,
+): number {
+  return usage.messageTokens + usage.observationTokens
+}

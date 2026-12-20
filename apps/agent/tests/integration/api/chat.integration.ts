@@ -346,6 +346,19 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
     ).json()
     assert.equal(JSON.stringify(messagesA).includes('reply:model-a'), true)
     assert.equal(JSON.stringify(messagesA).includes('reply:model-b'), false)
+    // 在另一实例读取历史，确保用量来自持久化消息。
+    const restored = await request(
+      clientA,
+      secondUrl,
+      'GET',
+      `/conversations/${a1.id}/messages`,
+    )
+    await assertStatus(restored, 200)
+    const { messages } = await restored.json()
+    assert.deepEqual(messages.at(-1).metadata.steps.at(-1).usage, {
+      inputTokens: 1,
+      outputTokens: 1,
+    })
 
     const suggestions = await request(
       clientA,

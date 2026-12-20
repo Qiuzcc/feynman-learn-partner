@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import {
   STEP_LABELS,
-  activeStepIndex,
+  currentStepId,
   stageKey,
 } from '@/features/knowledge-doc/knowledge-doc-steps'
 import { useKnowledgeDocContext } from './knowledge-doc-context'
@@ -15,9 +15,7 @@ import { useKnowledgeDocContext } from './knowledge-doc-context'
 function badgeLabel(run: KnowledgeDocRun | null): string | null {
   if (!run) return null
   if (run.status === 'running') {
-    const step = run.steps[activeStepIndex(run)]
-    if (step) return `${STEP_LABELS[step.id]}中`
-    return run.stage === 'document' ? '生成正文中' : '生成大纲中'
+    return `${STEP_LABELS[currentStepId(run)]}中`
   }
   if (run.status === 'suspended') {
     return run.stage === 'document' ? '等待确认正文' : '等待确认大纲'
@@ -108,7 +106,7 @@ export function KnowledgeDocPanel() {
         ) : run.status === 'running' ? (
           <div className="flex h-full flex-col items-center justify-center gap-3">
             <p aria-busy="true" className="text-muted-foreground text-meta">
-              {run.stage === 'document' ? '正在生成文档…' : '正在生成大纲…'}
+              正在{STEP_LABELS[currentStepId(run)]}…
             </p>
             {stale ? (
               <p className="text-destructive text-meta">

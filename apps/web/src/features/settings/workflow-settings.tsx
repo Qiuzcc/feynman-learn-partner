@@ -9,9 +9,9 @@ import type {
 } from '@feynman-learn-partner/contracts'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { reasoningLabels } from '@/lib/reasoning-labels'
 import {
   defaultReasoningLevel,
-  reasoningLabels,
   supportsReasoning,
 } from './models/model-options'
 import { useSettingsForm } from './models/use-model-options'

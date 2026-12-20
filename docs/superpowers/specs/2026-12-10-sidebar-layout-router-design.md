@@ -1,6 +1,6 @@
 # 左侧边栏三区布局 + 右侧整块路由区域 设计
 
-原型：[`docs/prototypes/sidebar-layout-router.html`](../../prototypes/sidebar-layout-router.html)（已确认版，提交 `03692fe`）
+原型：[`docs/superpowers/prototypes/sidebar-layout-router.html`](../prototypes/sidebar-layout-router.html)（已确认版，提交 `03692fe`）
 
 ## 意图
 

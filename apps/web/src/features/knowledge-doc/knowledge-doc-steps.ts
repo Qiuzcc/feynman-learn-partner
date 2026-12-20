@@ -43,40 +43,38 @@ const STEP_IDS: KnowledgeDocStep['id'][] = [
   'save-document',
 ]
 
-function fallbackSteps(run: KnowledgeDocRun): KnowledgeDocStep[] {
-  const done = (count: number): KnowledgeDocStep[] =>
-    STEP_IDS.map((id, index) => ({
-      id,
-      status: index < count ? 'done' : 'pending',
-    }))
-
-  if (run.status === 'success') {
-    return STEP_IDS.map(id => ({ id, status: 'done' }))
-  }
-  if (run.status === 'failed') {
-    return STEP_IDS.map((id, index) => ({
-      id,
-      status: index === 0 ? 'failed' : 'pending',
-    }))
-  }
-  if (run.status === 'suspended') {
-    const steps = done(run.stage === 'document' ? 4 : 2)
-    steps[run.stage === 'document' ? 4 : 2] = {
-      id: STEP_IDS[run.stage === 'document' ? 4 : 2],
-      status: 'waiting_user',
-    }
-    return steps
-  }
-  const running = done(run.stage === 'document' ? 3 : 1)
-  running[run.stage === 'document' ? 3 : 1] = {
-    id: STEP_IDS[run.stage === 'document' ? 3 : 1],
-    status: 'running',
-  }
-  return running
+function stepsAt(
+  activeId: KnowledgeDocStep['id'],
+  status: KnowledgeDocStepStatus,
+): KnowledgeDocStep[] {
+  const active = STEP_IDS.indexOf(activeId)
+  return STEP_IDS.map((id, index) => ({
+    id,
+    status: index < active ? 'done' : index === active ? status : 'pending',
+  }))
 }
 
 export function resolvedSteps(run: KnowledgeDocRun): KnowledgeDocStep[] {
-  return run.steps.length > 0 ? run.steps : fallbackSteps(run)
+  if (run.steps.length > 0) return run.steps
+  if (run.status === 'success') return stepsAt('save-document', 'done')
+  if (run.status === 'failed') return stepsAt('extract-history', 'failed')
+  const document = run.stage === 'document'
+  if (run.status === 'suspended') {
+    return stepsAt(
+      document ? 'review-document' : 'review-outline',
+      'waiting_user',
+    )
+  }
+  return stepsAt(document ? 'generate-document' : 'generate-outline', 'running')
+}
+
+export function stepsAfterConfirmation(
+  run: KnowledgeDocRun,
+): KnowledgeDocStep[] {
+  return stepsAt(
+    run.stage === 'outline' ? 'generate-document' : 'save-document',
+    'running',
+  )
 }
 
 export function activeStatus(run: KnowledgeDocRun): KnowledgeDocStepStatus {

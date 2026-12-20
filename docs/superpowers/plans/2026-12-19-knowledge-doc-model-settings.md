@@ -8,7 +8,7 @@
 
 **技术栈**　TypeScript、React、TanStack Router、Hono、Drizzle、PostgreSQL、Mastra。
 
-**规格**　[设计](../specs/2026-12-19-knowledge-doc-model-settings-design.md) 和[已确认的原型](../../prototypes/knowledge-doc-workflow-settings.html)。
+**规格**　[设计](../specs/2026-12-19-knowledge-doc-model-settings-design.md) 和[已确认的原型](../prototypes/knowledge-doc-workflow-settings.html)。
 
 ## 全局约束
 

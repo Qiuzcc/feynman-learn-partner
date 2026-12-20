@@ -27,7 +27,7 @@
 
 - 不改 props 形状、不改默认副标题文案 `内容由大模型生成，请注意甄别`、不改样式与布局。
 - 不把文件移出 `components/workspace/`（该目录定位即"跨页面共享的布局部件"）。
-- 不改 `docs/superpowers/plans|specs` 里的历史存档引用，也不改 `docs/prototypes/sidebar-layout-router.html` 的 `.chat-header` CSS（独立原型，与组件无关）。
+- 不改 `docs/superpowers/plans|specs` 里的历史存档引用，也不改 `docs/superpowers/prototypes/sidebar-layout-router.html` 的 `.chat-header` CSS（独立原型，与组件无关）。
 
 ## 方案选择
 

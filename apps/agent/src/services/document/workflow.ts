@@ -651,7 +651,15 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     const payload = state.payload as { threadId?: unknown } | undefined
     if (payload?.threadId === undefined && run.status === 'running')
       return runningView(run)
-    return legacy.get(owner.resourceId, runId)
+    const view = await legacy.get(owner.resourceId, runId)
+    // 确认大纲后，卡片会在下次轮询前切换到正文生成。
+    if (
+      view.status === 'running' ||
+      (view.status === 'suspended' && view.stage === 'outline')
+    ) {
+      view.generationModels = await store.generationModels(run)
+    }
+    return view
   }
 
   async function list(threadId: string): Promise<KnowledgeDocRun[]> {

@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>知识文档生成卡片 · 交互原型</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #f6f7fa;
+        --card: #fff;
+        --ink: #20222b;
+        --muted: #686d7a;
+        --line: #e4e6eb;
+        --soft: #eef0f8;
+        --primary: #1d4ed8;
+        --tint: #e9edff;
+        --on-primary: #fff;
+        --danger: #c32732;
+        --info: #f5f7fc;
+        --track: #c6ccda;
+        --shadow: 0 1px 2px #20222b06, 0 4px 12px #20222b03;
+      }
+      :root.dark {
+        color-scheme: dark;
+        --page: #191b20;
+        --card: #202229;
+        --ink: #f1f2f6;
+        --muted: #a0a5b2;
+        --line: #343843;
+        --soft: #2b2e39;
+        --primary: #a5b4fc;
+        --tint: #292d49;
+        --on-primary: #171a2c;
+        --danger: #ff9191;
+        --info: #292d39;
+        --track: #535b70;
+        --shadow: none;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink);
+        font:
+          14px/20px 'Geist Variable',
+          -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          system-ui,
+          sans-serif;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+      }
+      button {
+        padding: 0;
+        border-radius: 8px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      button:hover,
+      select:hover {
+        background-color: var(--soft);
+      }
+      button:focus-visible,
+      select:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 3px;
+      }
+      svg {
+        display: block;
+        flex: none;
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      p,
+      h1,
+      h2,
+      ol,
+      dl,
+      dd {
+        margin: 0;
+        padding: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      header,
+      .toolbar,
+      .card-head,
+      footer,
+      .panel-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      main {
+        width: min(736px, calc(100% - 40px));
+        margin: clamp(28px, 7vh, 78px) auto 48px;
+      }
+      header {
+        gap: 10px;
+        margin-bottom: 26px;
+      }
+      h1 {
+        font-size: 21px;
+        line-height: 30px;
+        font-weight: 650;
+        letter-spacing: -0.4px;
+      }
+      header > svg {
+        width: 23px;
+        height: 23px;
+        color: var(--primary);
+      }
+      .prototype {
+        font-size: 12px;
+        color: var(--muted);
+        border: 1px solid var(--line);
+        padding: 1px 7px;
+        border-radius: 6px;
+      }
+      .tools {
+        margin-left: auto;
+        display: flex;
+        gap: 4px;
+      }
+      .tools button,
+      .close {
+        width: 34px;
+        height: 34px;
+        color: var(--muted);
+      }
+      .tools svg,
+      .close svg {
+        width: 18px;
+        height: 18px;
+      }
+      .tools button[aria-pressed='true'] {
+        color: var(--primary);
+        background: var(--tint);
+      }
+      .toolbar {
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 17px;
+      }
+      .tabs {
+        display: flex;
+        padding: 3px;
+        gap: 2px;
+        background: color-mix(in srgb, var(--ink) 5%, transparent);
+        border-radius: 10px;
+      }
+      .tabs button {
+        border-radius: 7px;
+        padding: 5px 13px;
+        color: var(--muted);
+      }
+      .tabs button[aria-pressed='true'] {
+        background: var(--card);
+        color: var(--ink);
+        box-shadow: 0 1px 3px #10172c15;
+        font-weight: 600;
+      }
+      .scenario {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .select-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .select-wrap svg {
+        position: absolute;
+        right: 9px;
+        pointer-events: none;
+      }
+      select {
+        appearance: none;
+        -webkit-appearance: none;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 30px 6px 11px;
+        color: var(--ink);
+        font-size: 14px;
+        line-height: 20px;
+      }
+      #cards {
+        display: grid;
+        gap: 20px;
+        margin: auto;
+        container-type: inline-size;
+      }
+      #cards.narrow {
+        max-width: 358px;
+      }
+      .card {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px;
+        background: var(--card);
+        box-shadow: var(--shadow);
+      }
+      .card-head h2 {
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+      }
+      .icon {
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        background: var(--tint);
+        color: var(--primary);
+        border-radius: 6px;
+      }
+      .counter,
+      .status,
+      .steps,
+      .description,
+      dt {
+        color: var(--muted);
+      }
+      .counter {
+        margin-left: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .status {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        border-radius: 100px;
+        background: var(--soft);
+        padding: 2px 10px;
+        margin-left: auto;
+        font-weight: 500;
+      }
+      .status:before {
+        content: '';
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: currentColor;
+        animation: pulse 1.8s ease-in-out infinite;
+      }
+      .steps {
+        margin-top: 12px;
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        list-style: none;
+      }
+      .steps li {
+        position: relative;
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+        gap: 6px;
+        text-align: center;
+        text-wrap: balance;
+        min-width: 0;
+      }
+      .steps li:not(:last-child):before {
+        content: '';
+        position: absolute;
+        top: 9.5px;
+        left: 50%;
+        width: 100%;
+        height: 1px;
+        background: color-mix(in srgb, var(--muted) 25%, transparent);
+      }
+      .steps li.done:before {
+        background: color-mix(in srgb, var(--primary) 50%, transparent);
+      }
+      .dot {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+        background: var(--card);
+      }
+      .done .dot {
+        border-color: var(--primary);
+        background: var(--primary);
+        color: var(--on-primary);
+      }
+      .dot svg {
+        width: 12px;
+        height: 12px;
+        stroke-width: 2.4;
+      }
+      [aria-current='step'] {
+        font-weight: 500;
+        color: var(--primary);
+      }
+      [aria-current='step'] .dot {
+        background: var(--tint);
+        border-color: var(--primary);
+      }
+      [aria-current='step'] .dot:before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border: 1.5px solid;
+        border-top-color: transparent;
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+      }
+      .description {
+        margin: 12px 0 9px;
+      }
+      .model-info {
+        background: var(--info);
+        border-radius: 8px;
+        padding: 9px 12px;
+      }
+      .details {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        font-size: 14px;
+      }
+      .current-model {
+        color: var(--primary);
+        font-weight: 500;
+      }
+      .settings-note {
+        margin-top: 5px;
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--muted);
+      }
+      .settings-note span {
+        display: inline-block;
+      }
+      .details > div {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+      }
+      .details > div + div {
+        flex: none;
+        position: relative;
+        padding-left: 17px;
+      }
+      .details > div + div:before {
+        content: '';
+        position: absolute;
+        width: 1px;
+        height: 14px;
+        left: 0;
+        background: var(--track);
+      }
+      dt {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      dt svg {
+        color: var(--primary);
+      }
+      dd {
+        font-weight: 550;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .bars {
+        display: flex;
+        height: 14px;
+        width: 16px;
+        gap: 2px;
+        align-items: end;
+        padding: 0 1px 1px;
+      }
+      .bars i {
+        width: 2px;
+        background: var(--track);
+        border-radius: 2px;
+        height: 4px;
+      }
+      .bars i:nth-child(2) {
+        height: 7px;
+      }
+      .bars i:nth-child(3) {
+        height: 10px;
+      }
+      .bars i:nth-child(4) {
+        height: 13px;
+      }
+      .bars .lit {
+        background: var(--primary);
+      }
+      footer {
+        margin-top: 12px;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      footer button,
+      .action {
+        padding: 0 10px;
+        height: 32px;
+        font-size: 16px;
+      }
+      .danger {
+        color: var(--danger);
+        background: color-mix(in srgb, var(--danger) 9%, transparent);
+        border: 1px solid color-mix(in srgb, var(--danger) 26%, transparent);
+      }
+      .danger:hover {
+        background: color-mix(in srgb, var(--danger) 16%, transparent);
+      }
+      .cancelled {
+        display: flex;
+        align-items: center;
+        color: var(--muted);
+        gap: 8px;
+      }
+      .cancelled button {
+        margin-left: auto;
+        color: var(--primary);
+        padding: 4px 8px;
+      }
+      dialog {
+        width: min(440px, calc(100% - 32px));
+        background: var(--card);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        padding: 20px;
+        border-radius: 16px;
+        box-shadow: 0 12px 50px #10172c1a;
+      }
+      dialog::backdrop {
+        background: rgb(10 15 30 / 0.3);
+      }
+      .panel-head {
+        justify-content: space-between;
+        margin-bottom: 16px;
+      }
+      .panel-head h2 {
+        font-size: 18px;
+        line-height: 26px;
+      }
+      dialog p {
+        margin: 0 0 16px;
+        color: var(--muted);
+      }
+      dialog footer {
+        justify-content: flex-end;
+        margin-top: 20px;
+      }
+      #progress {
+        display: grid;
+        gap: 12px;
+        list-style: none;
+      }
+      #progress li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      #progress small {
+        margin-left: auto;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.35;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *:before {
+          animation: none !important;
+        }
+      }
+      @container (max-width:500px) {
+        .details {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 5px;
+        }
+        .details > div {
+          display: grid;
+          grid-template-columns: 94px minmax(0, 1fr);
+          align-items: start;
+        }
+        .details > div + div {
+          padding-left: 0;
+        }
+        .details > div + div:before {
+          display: none;
+        }
+        .steps {
+          font-size: 12px;
+          line-height: 17px;
+        }
+        .card {
+          padding: 12px;
+        }
+        .counter,
+        .status {
+          font-size: 13px;
+        }
+      }
+      @container (max-width:345px) {
+        .steps .name {
+          width: 2em;
+        }
+        .card-head {
+          gap: 5px;
+        }
+        .counter {
+          margin-left: 0;
+        }
+      }
+      @media (max-width: 560px) {
+        main {
+          width: calc(100% - 24px);
+          margin: 22px auto;
+        }
+        header {
+          gap: 7px;
+          margin-bottom: 17px;
+        }
+        h1 {
+          font-size: 18px;
+        }
+        #size,
+        .prototype {
+          display: none;
+        }
+        .tabs {
+          width: 100%;
+        }
+        .tabs button {
+          flex: 1;
+          padding: 6px 2px;
+        }
+        .scenario {
+          margin-left: auto;
+        }
+        #cards {
+          gap: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      style="display: none"
+      aria-hidden="true"
+    >
+      <symbol id="workflow" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="8" height="8" rx="2" />
+        <path d="M7 11v4a2 2 0 0 0 2 2h4" />
+        <rect x="13" y="13" width="8" height="8" rx="2" />
+      </symbol>
+      <symbol id="doc" viewBox="0 0 24 24">
+        <path
+          d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6 M8 13h8 M8 17h6 M8 9h2"
+        />
+      </symbol>
+      <symbol id="cube" viewBox="0 0 24 24">
+        <path
+          d="m12 2 9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5"
+        />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24">
+        <path d="m5 12 4 4L19 6" />
+      </symbol>
+      <symbol id="moon" viewBox="0 0 24 24">
+        <path d="M20.8 13A9 9 0 1 1 11 3a7.5 7.5 0 0 0 9.8 10Z" />
+      </symbol>
+      <symbol id="sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path
+          d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+        />
+      </symbol>
+      <symbol id="phone" viewBox="0 0 24 24">
+        <rect x="5" y="2" width="14" height="20" rx="2.5" />
+        <path d="M11 18h2" />
+      </symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="x" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </symbol>
+    </svg>
+    <main>
+      <header>
+        <svg aria-hidden="true"><use href="#workflow" /></svg>
+        <h1>知识文档生成卡片</h1>
+        <span class="prototype">交互原型</span>
+        <div class="tools">
+          <button
+            id="size"
+            aria-label="窄屏预览"
+            title="窄屏预览"
+            aria-pressed="false"
+          >
+            <svg aria-hidden="true"><use href="#phone" /></svg>
+          </button>
+          <button
+            id="theme"
+            aria-label="深色模式"
+            title="切换明暗模式"
+            aria-pressed="false"
+          >
+            <svg aria-hidden="true"><use href="#moon" /></svg>
+          </button>
+        </div>
+      </header>
+      <div class="toolbar">
+        <div role="group" aria-label="预览阶段" class="tabs">
+          <button data-view="both" aria-pressed="true">阶段对照</button>
+          <button data-view="outline" aria-pressed="false">生成大纲</button>
+          <button data-view="document" aria-pressed="false">生成正文</button>
+        </div>
+        <label class="scenario"
+          >示例配置<span class="select-wrap">
+            <select id="mode">
+              <option value="custom">单独设置</option>
+              <option value="follow">跟随会话</option>
+              <option value="off">关闭思考</option>
+              <option value="fixed">不支持调节</option>
+              <option value="long">长模型名</option>
+            </select>
+            <svg aria-hidden="true"><use href="#down" /></svg> </span
+        ></label>
+      </div>
+      <section
+        id="cards"
+        aria-label="工作流卡片预览"
+        aria-live="polite"
+      ></section>
+    </main>
+    <template id="card">
+      <article class="card">
+        <div class="card-head">
+          <span class="icon"
+            ><svg aria-hidden="true"><use href="#doc" /></svg
+          ></span>
+          <h2>知识文档</h2>
+          <span class="counter"></span><span class="status">进行中</span>
+        </div>
+        <ol class="steps" aria-label="工作流进度"></ol>
+        <p class="description"></p>
+        <div class="model-info">
+          <dl class="details">
+            <div>
+              <dt class="current-model">
+                <svg aria-hidden="true"><use href="#cube" /></svg>使用中模型
+              </dt>
+              <dd class="model"></dd>
+            </div>
+            <div>
+              <dt><span class="bars" aria-hidden="true"></span>思考强度</dt>
+              <dd class="level"></dd>
+            </div>
+          </dl>
+          <p class="settings-note">
+            可在「设置 → 工作流」中调整，<span>仅对新任务生效。</span>
+          </p>
+        </div>
+        <footer>
+          <button class="danger" data-action="cancel">放弃生成</button
+          ><button data-action="progress">查看进度</button>
+        </footer>
+      </article>
+    </template>
+    <dialog aria-labelledby="title" id="dialog">
+      <div class="panel-head">
+        <h2 id="title"></h2>
+        <button class="close" aria-label="关闭">
+          <svg aria-hidden="true"><use href="#x" /></svg>
+        </button>
+      </div>
+      <p id="hint"></p>
+      <ol id="progress"></ol>
+      <footer>
+        <button id="back">返回</button
+        ><button class="danger" id="confirm">放弃生成</button>
+      </footer>
+    </dialog>
+    <script>
+      // 仅演示界面，两个阶段的示例相互独立，不读写应用或用户设置。
+      const $ = selector => document.querySelector(selector)
+      const steps = [
+        '提取会话',
+        '生成大纲',
+        '确认大纲',
+        '生成正文',
+        '确认正文',
+        '保存文档',
+      ]
+      const phases = [
+        { id: 'outline', index: 1, description: '正在基于 28 条消息生成大纲…' },
+        {
+          id: 'document',
+          index: 3,
+          description: '正在按确认后的大纲生成正文…',
+        },
+      ]
+      const demo = {
+        custom: [
+          ['DeepSeek Flash', '低'],
+          ['DeepSeek V4 Pro', '最高'],
+        ],
+        follow: [
+          ['DeepSeek V4 Pro', '高'],
+          ['DeepSeek V4 Pro', '高'],
+        ],
+        off: [
+          ['DeepSeek Flash', '关闭'],
+          ['DeepSeek V4 Pro', '关闭'],
+        ],
+        fixed: [
+          ['自定义模型', '不支持调节'],
+          ['自定义模型', '不支持调节'],
+        ],
+        long: [
+          ['Qwen3-235B-A22B-Instruct-2507 · 团队推理服务（上海）', '高'],
+          [
+            'DeepSeek-V4-Pro-Long-Context-128K-2026-12-Preview · 文档专用',
+            '最高',
+          ],
+        ],
+      }
+      const cancelled = new Set()
+      let view = 'both'
+      const modal = $('#dialog')
+      const cards = $('#cards')
+      function stepList(index, showState = false) {
+        return steps
+          .map((step, i) => {
+            const state =
+              i < index ? '已完成' : i === index ? '进行中' : '待开始'
+            const check =
+              i < index
+                ? '<svg aria-hidden="true"><use href="#check"/></svg>'
+                : ''
+            return `<li class="${i < index ? 'done' : ''}" ${i === index ? 'aria-current="step"' : ''}><span class="dot">${check}</span><span class="name">${step}</span>${showState ? '<small>' + state + '</small>' : ''}</li>`
+          })
+          .join('')
+      }
+      function draw() {
+        cards.replaceChildren()
+        phases.forEach(({ id, index, description }, n) => {
+          if (view !== 'both' && view !== id) return
+          const article = $('#card').content.firstElementChild.cloneNode(true)
+          article.dataset.stage = id
+          article.setAttribute('aria-label', steps[index])
+          if (cancelled.has(id)) {
+            article.classList.add('cancelled')
+            article.innerHTML =
+              '<svg aria-hidden="true"><use href="#doc"/></svg>知识文档 · 已放弃<button data-action="restart">重新演示</button>'
+          } else {
+            const [model, level] = demo[$('#mode').value][n]
+            article.querySelector('.counter').textContent =
+              `步骤 ${index + 1} / 6`
+            article.querySelector('.steps').innerHTML = stepList(index)
+            article.querySelector('.description').textContent = description
+            article.querySelector('.model').textContent = model
+            article.querySelector('.level').textContent = level
+            const count = { 关闭: 0, 低: 1, 中: 2, 高: 3, 最高: 4 }[level] ?? 0
+            article.querySelector('.bars').innerHTML = Array.from(
+              { length: 4 },
+              (_, i) => `<i class="${i < count ? 'lit' : ''}"></i>`,
+            ).join('')
+          }
+          cards.append(article)
+        })
+      }
+      document.querySelectorAll('[data-view]').forEach(button => {
+        button.onclick = () => {
+          view = button.dataset.view
+          document
+            .querySelectorAll('[data-view]')
+            .forEach(item => item.setAttribute('aria-pressed', item === button))
+          draw()
+        }
+      })
+      $('#mode').onchange = () => {
+        cancelled.clear()
+        draw()
+      }
+      $('#size').onclick = event =>
+        event.currentTarget.setAttribute(
+          'aria-pressed',
+          cards.classList.toggle('narrow'),
+        )
+      function theme(dark) {
+        document.documentElement.classList.toggle('dark', dark)
+        $('#theme').setAttribute('aria-pressed', dark)
+        $('#theme use').setAttribute('href', dark ? '#sun' : '#moon')
+      }
+      $('#theme').onclick = () =>
+        theme(!document.documentElement.classList.contains('dark'))
+      theme(matchMedia('(prefers-color-scheme: dark)').matches)
+      cards.onclick = event => {
+        const button = event.target.closest('button')
+        if (!button) return
+        const stage = button.closest('article').dataset.stage
+        const phase = phases.find(item => item.id === stage)
+        const action = button.dataset.action
+        if (action === 'restart') {
+          cancelled.delete(stage)
+          draw()
+          return
+        }
+        const stop = action === 'cancel'
+        $('#title').textContent = stop ? '放弃生成？' : '知识文档进度'
+        $('#hint').textContent = stop
+          ? '仅停止这张卡片的演示，随时可以重新开始。'
+          : phase.description
+        $('#confirm').hidden = !stop
+        $('#back').textContent = stop ? '继续生成' : '返回'
+        $('#progress').hidden = stop
+        $('#progress').innerHTML = stepList(phase.index, true)
+        $('#confirm').onclick = () => {
+          modal.close()
+          cancelled.add(stage)
+          draw()
+        }
+        modal.showModal()
+      }
+      $('.close').onclick = $('#back').onclick = () => modal.close()
+      draw()
+    </script>
+  </body>
+</html>

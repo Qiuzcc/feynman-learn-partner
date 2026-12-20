@@ -7,6 +7,7 @@ import type {
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { runApi } from '@/features/knowledge-doc/api'
 import { ConversationApiError } from '@/lib/http/request'
+import { stepsAfterConfirmation } from './knowledge-doc-steps'
 
 const DEFAULT_POLL_INTERVAL_MS = 1_500
 const DEFAULT_STALE_AFTER_MS = 120_000
@@ -293,7 +294,12 @@ export function useKnowledgeDocRun({
           stale: false,
           runs: old.runs.map(item =>
             item.runId === runId
-              ? { ...item, status: 'running', draft: null }
+              ? {
+                  ...item,
+                  status: 'running',
+                  draft: null,
+                  steps: stepsAfterConfirmation(item),
+                }
               : item,
           ),
         }))

@@ -10,19 +10,31 @@ export function formatTokenCount(value: number): string {
   return String(value)
 }
 
+export function usagePercent(used: number, limit: number) {
+  if (limit <= 0) return 0
+  const percent = (used / limit) * 100
+  return percent < 1 ? percent : Math.min(100, Math.round(percent))
+}
+
+export function formatUsagePercent(percent: number) {
+  return percent > 0 && percent < 1 ? '<1%' : `${percent}%`
+}
+
 export type ContextBreakdownProps = {
   used: number
   limit: number
+  estimated?: boolean
   className?: string
 }
 
 export function ContextBreakdown({
   used,
   limit,
+  estimated,
   className,
 }: ContextBreakdownProps) {
-  const percent =
-    limit <= 0 ? 0 : Math.min(100, Math.round((used / limit) * 100))
+  const percent = usagePercent(used, limit)
+  const prefix = estimated ? '约 ' : ''
   const tone =
     percent >= 100 ? 'critical' : percent >= 80 ? 'warning' : 'normal'
   const remaining = Math.max(0, limit - used)
@@ -39,7 +51,8 @@ export function ContextBreakdown({
             tone === 'warning' && 'text-amber-500 dark:text-amber-400',
           )}
         >
-          {percent}%
+          {prefix}
+          {formatUsagePercent(percent)}
         </span>
       </div>
       <div className="text-muted-foreground mt-[7px] flex items-baseline justify-between gap-2 text-caption tabular-nums">
@@ -58,7 +71,7 @@ export function ContextBreakdown({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
-          aria-valuetext={`${formatTokenCount(used)} / ${formatTokenCount(limit)}`}
+          aria-valuetext={`${prefix}${formatTokenCount(used)} / ${formatTokenCount(limit)}`}
           className={cn(
             'h-full rounded-full transition-[width] duration-150',
             tone === 'critical' && 'bg-destructive',

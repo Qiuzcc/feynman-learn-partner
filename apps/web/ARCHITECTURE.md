@@ -53,6 +53,8 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 知识文档上下文按工作区身份和会话管理生成、确认、放弃及草稿，提供 `blocksSend`。右侧面板负责预览和编辑，确认、保存和放弃生成等工作流操作集中在对话卡片。聊天层仅对匹配的会话限制发送与对应 slash 命令。通用对话组件分别接收 `canEditInput` 和 `canSend`，工作流期间仍可编辑聊天草稿。按钮、键盘、建议和编辑提交共用发送限制，工作流结束后由用户主动发送。
 
+知识文档卡片按当前生成步骤读取运行记录中的 `generationModels`。服务端在任务启动时绑定大纲和正文的模型与思考强度，卡片无需读取工作流设置。卡片、设置和会话模型选择器共用 [思考强度标签](src/lib/reasoning-labels.ts)。
+
 ## 对话 UI 与欢迎页复用
 
 对话区与知识文档面板共用 [ScrollViewport](src/components/ui/scroll-viewport.tsx)，各自管理滚动条的显隐。面板提供滚动容器，内嵌的 Markdown 编辑器关闭自身滚动，避免出现双滚动条。
@@ -62,7 +64,8 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 - [GuestHome](src/features/auth/guest-home.tsx) 和登录态的聊天界面共用 [PureComposer](src/components/assistant-ui/elements/pure-composer.tsx)、布局和建议控件。游客通过认证上下文编辑草稿，无需启动聊天运行时。登录态的 [Composer](src/components/assistant-ui/elements/composer.aui.tsx) 连接运行时，[ThreadSuggestions](src/components/assistant-ui/elements/thread-suggestions.aui.tsx) 读取建议并触发发送。产品欢迎标题由 `components/welcome-hero.tsx` 提供。
 - [Assistant](src/features/chat/components/assistant.tsx) 负责组装。通过 `ThreadComponents` 提供欢迎区、模型选择和用量等插槽，通过 `ThreadActions` 提供编辑、分叉和斜杠命令。命令定义在 Web 的 `lib/slash-commands.ts`，对话 UI 无需知道知识文档的业务流程。
 - 知识文档命令和卡片一起显示在执行命令时的最后一条可见消息之后。聊天层的 `KnowledgeDocTail` 优先使用服务端锚点，实时回复的 ID 尚未与历史记录对齐时回退到该次运行的客户端锚点。旧记录若指向用户提问，且同轮有回复，则显示在该轮最后一条回复之后。编辑操作仍只针对最后一条用户消息。
-- [ConversationRuntimeSlot](src/features/chat/runtime/conversation-runtime-slot.tsx) 解析上下文上限。草稿优先采用已选模型配置，其次使用模型默认配置。已有会话读取自身上限。缺失时统一使用契约默认值。用量组件只接收数值。
+- [ConversationRuntimeSlot](src/features/chat/runtime/conversation-runtime-slot.tsx) 解析上下文上限。草稿优先采用已选模型配置，其次使用模型默认配置。已有会话读取自身上限。缺失时统一使用契约默认值。
+- [上下文用量](src/components/assistant-ui/elements/use-context-usage.ts) 读取最新回复最后一步的输入和输出 token，生成中保留上一轮读数。服务端随消息保存这两个计数，重载时若回复已被整理则从历史响应中移除过期计数。缺少有效计数时，组件通过 `Assistant` 注入的回调请求 `/context/usage`，按未整理消息和观察笔记的 token 总数估算。切换会话或收到新回复时取消旧请求。手动和自动整理成功后用返回的估算值更新运行时消息的 `contextEstimate`，直到新回复提供新的用量。
 - `Assistant` 将工作区遮罩映射为 `Thread.overlaysDisabled`。图片预览和上下文用量面板在模块内读取该值，避免通过 Portal 显示在被遮罩的工作区之外。
 
 ## Markdown 阅读与编辑

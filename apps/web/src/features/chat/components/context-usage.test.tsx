@@ -10,6 +10,7 @@ import { ContextUsageIndicator } from '@/components/assistant-ui/elements/contex
 
 const mocks = vi.hoisted(() => ({
   useContextUsage: vi.fn(),
+  onCompacted: vi.fn(),
   compactContext: vi.fn(),
   getContextUsage: vi.fn(),
 }))
@@ -27,7 +28,9 @@ function renderIndicator(contextUsageLimit: number, isRunning = false) {
   return render(
     <ContextUsageIndicator
       signal={testScope.signal}
-      onCompact={() => compactThreadContext(testScope, 'thread-a')}
+      onCompact={() =>
+        compactThreadContext(testScope, 'thread-a', mocks.onCompacted)
+      }
       contextUsageLimit={contextUsageLimit}
       isRunning={isRunning}
     />,
@@ -45,6 +48,7 @@ beforeEach(() => {
     used: 3_420,
     messageId: 'assistant-a',
   })
+  mocks.onCompacted.mockReset()
   mocks.compactContext.mockReset()
   mocks.getContextUsage.mockReset().mockResolvedValue({ canCompact: true })
 })
@@ -103,7 +107,7 @@ describe('ContextUsageIndicator', () => {
     expect(mocks.compactContext).not.toHaveBeenCalled()
   })
 
-  it('disables compaction while running and keeps the official numbers', async () => {
+  it('disables duplicate compaction and delivers the updated estimate', async () => {
     const user = userEvent.setup()
     let resolveCompact: ((value: ContextCompactResult) => void) | undefined
     mocks.compactContext.mockReturnValue(
@@ -139,7 +143,7 @@ describe('ContextUsageIndicator', () => {
       })
     })
 
-    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '57')
+    expect(mocks.onCompacted).toHaveBeenCalledWith(800)
     expect(button).toBeEnabled()
   })
 

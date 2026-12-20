@@ -37,6 +37,33 @@ function finishChunk(): UIMessageChunk {
 }
 
 describe('withAwaitedProactiveCompaction', () => {
+  it('reports the new estimate after compaction without losing the model steps', async () => {
+    const finish = finishChunk()
+    const chunks = await collect(
+      withAwaitedProactiveCompaction(streamOf([finish]), {
+        threshold: 100,
+        shouldCompact: async () => true,
+        compact: async () => ({
+          observed: true,
+          reflected: false,
+          usage: { messageTokens: 5, observationTokens: 20 },
+        }),
+      }),
+    )
+    expect(chunks).toMatchObject([
+      {
+        type: 'finish',
+        messageMetadata: {
+          contextEstimate: 25,
+          steps: [
+            { usage: { inputTokens: 60 } },
+            { usage: { inputTokens: 80 } },
+          ],
+        },
+      },
+    ])
+  })
+
   it('compacts once when the latest step exceeds the threshold', async () => {
     const compact = vi.fn(async () => undefined)
     const shouldCompact = vi.fn(async () => true)

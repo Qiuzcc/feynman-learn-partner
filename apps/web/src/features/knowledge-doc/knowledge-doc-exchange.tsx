@@ -1,4 +1,5 @@
 import {
+  BoxIcon,
   CheckIcon,
   FileTextIcon,
   RotateCwIcon,
@@ -7,7 +8,12 @@ import {
 
 import { Link } from '@tanstack/react-router'
 
-import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
+import type {
+  KnowledgeDocGenerationModel,
+  KnowledgeDocRun,
+  ReasoningLevel,
+} from '@feynman-learn-partner/contracts'
+import { reasoningLabels } from '@/lib/reasoning-labels'
 import {
   countCharacters,
   documentTitle,
@@ -79,6 +85,68 @@ const PILL_CLASS: Record<'primary' | 'danger' | 'muted', string> = {
   muted: 'bg-muted text-muted-foreground',
 }
 
+const reasoningBars: Record<ReasoningLevel, number> = {
+  none: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  xhigh: 4,
+  max: 4,
+}
+
+function GenerationModelInfo({
+  model,
+}: {
+  model: KnowledgeDocGenerationModel
+}) {
+  const { name, reasoningLevel } = model
+  const bars = reasoningLevel ? reasoningBars[reasoningLevel] : 0
+  const levelLabel =
+    reasoningLevel === undefined
+      ? '未指定'
+      : reasoningLevel === null
+        ? '不支持调节'
+        : reasoningLabels[reasoningLevel]
+  return (
+    <div className="bg-muted/60 dark:bg-muted mt-2 rounded-lg px-3 py-2.5">
+      <dl className="flex flex-col gap-1.5 text-meta @min-[501px]:flex-row @min-[501px]:items-center @min-[501px]:gap-4">
+        <div className="flex min-w-0 items-start gap-2.5 @min-[501px]:items-center">
+          <dt className="text-primary flex w-[94px] shrink-0 items-center gap-1.5 font-medium whitespace-nowrap @min-[501px]:w-auto">
+            <BoxIcon className="size-4" aria-hidden />
+            使用中模型
+          </dt>
+          <dd className="min-w-0 font-semibold wrap-anywhere">{name}</dd>
+        </div>
+        <div className="flex shrink-0 items-center gap-2.5 @min-[501px]:before:mr-1.5 @min-[501px]:before:h-3.5 @min-[501px]:before:w-px @min-[501px]:before:bg-muted-foreground/30">
+          <dt className="text-muted-foreground flex w-[94px] items-center gap-1.5 @min-[501px]:w-auto">
+            <span
+              aria-hidden
+              className="flex w-4 items-end justify-center gap-0.5"
+            >
+              {['h-1', 'h-[7px]', 'h-2.5', 'h-[13px]'].map((height, index) => (
+                <span
+                  key={height}
+                  className={cn(
+                    'w-0.5 rounded-full',
+                    height,
+                    index < bars ? 'bg-primary' : 'bg-muted-foreground/30',
+                  )}
+                />
+              ))}
+            </span>
+            思考强度
+          </dt>
+          <dd className="font-semibold">{levelLabel}</dd>
+        </div>
+      </dl>
+      <p className="text-muted-foreground mt-1 text-caption">
+        可在「设置 → 工作流」中调整，
+        <span className="inline-block">仅对新任务生效。</span>
+      </p>
+    </div>
+  )
+}
+
 export function KnowledgeDocExchange({
   run,
   latest,
@@ -104,6 +172,13 @@ export function KnowledgeDocExchange({
   }
   const steps = resolvedSteps(run)
   const active = activeStepIndex({ ...run, steps })
+  const step = steps[active]
+  const model =
+    step?.id === 'generate-outline'
+      ? run.generationModels?.outline
+      : step?.id === 'generate-document'
+        ? run.generationModels?.document
+        : undefined
   const editedContent =
     editorDraft && editorDraft.key === stageKey(run)
       ? editorDraft.content
@@ -119,7 +194,7 @@ export function KnowledgeDocExchange({
   return (
     <div
       data-slot="knowledge-doc-exchange"
-      className="bg-card text-card-foreground fade-in slide-in-from-bottom-1 animate-in rounded-xl border p-3.5 duration-150"
+      className="bg-card text-card-foreground fade-in slide-in-from-bottom-1 @container animate-in rounded-xl border p-3.5 duration-150"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span
@@ -189,6 +264,13 @@ export function KnowledgeDocExchange({
               : describeRun(run, content)}
         </p>
       )}
+
+      {!stale &&
+      run.status === 'running' &&
+      step.status === 'running' &&
+      model ? (
+        <GenerationModelInfo model={model} />
+      ) : null}
 
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         {latest && (run.status === 'running' || run.status === 'suspended') ? (
