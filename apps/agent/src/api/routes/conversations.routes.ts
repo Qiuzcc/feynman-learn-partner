@@ -18,6 +18,10 @@ const checkThread = createMiddleware<{
   await next()
 })
 const params = z.object({ threadId: z.string().min(1) })
+const closing = json(
+  apiError,
+  '身份服务不可用时为空响应，执行服务关闭时返回 JSON 错误',
+)
 const result = z.strictObject({ conversation: schema.conversation })
 const date = '2026-01-01T00:00:00.000Z'
 const sample: schema.ConversationDTO = {
@@ -90,6 +94,7 @@ export const fork = createRoute({
   request: { body: body(schema.forkSchema), params },
   responses: {
     ...commonResponses,
+    503: closing,
     404: notFound,
     500: json(apiError, '服务错误或分支记忆重建失败'),
     200: json(schema.forkResult, '新会话及历史消息', {
@@ -106,6 +111,7 @@ export const updateModel = createRoute({
   request: { body: body(schema.modelConfigSchema), params },
   responses: {
     ...commonResponses,
+    503: closing,
     404: notFound,
     200: json(result, '更新后的会话', { conversation: sample }),
   },
@@ -134,6 +140,7 @@ export const deleteConversation = createRoute({
   request: { params },
   responses: {
     ...commonResponses,
+    503: closing,
     404: notFound,
     204: { description: '已删除（空响应）' },
   },

@@ -7,7 +7,7 @@ import type { Owner } from '../../auth/identity'
 
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { HTTPException } from 'hono/http-exception'
-import { internalError, output, apiError, parseOutput } from '../openapi'
+import { internalError, output, businessError } from '../openapi'
 import * as spec from './documents.routes'
 type Env = { Variables: { store: ReturnType<typeof documentsFor> } }
 export function mountDocuments(
@@ -35,15 +35,7 @@ export function documentRoutes(
     if (error instanceof HTTPException && [400, 415].includes(error.status))
       return c.json({ error: 'Invalid request' }, 400)
     if (error instanceof DocumentError)
-      return c.json(
-        parseOutput(
-          apiError,
-          { error: error.message },
-          'documents',
-          error.status,
-        ),
-        error.status as 400 | 404 | 409,
-      )
+      return businessError(c, spec, error.status, { error: error.message })
     return internalError(c)
   })
   return routes

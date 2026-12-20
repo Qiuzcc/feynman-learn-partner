@@ -7,7 +7,7 @@ import {
   SettingsError,
   type SettingsDeps,
 } from '../../services/settings/settings'
-import { internalError, output, parseOutput } from '../openapi'
+import { internalError, output, businessError } from '../openapi'
 import * as spec from './settings.routes'
 
 type Env = { Variables: { store: ReturnType<typeof settingsFor> } }
@@ -33,13 +33,10 @@ export function settingsRoutes(
     if (error instanceof HTTPException && [400, 415].includes(error.status))
       return c.json({ error: 'Invalid request' }, 400)
     if (error instanceof SettingsError) {
-      const data = parseOutput(
-        spec.modelFailure,
-        { error: error.message, results: error.results },
-        'settings',
-        error.status,
-      )
-      return c.json(data, error.status as 400 | 404 | 409 | 422 | 502 | 504)
+      return businessError(c, spec, error.status, {
+        error: error.message,
+        ...(error.results === undefined ? {} : { results: error.results }),
+      })
     }
     return internalError(c)
   })

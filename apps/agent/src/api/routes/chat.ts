@@ -2,7 +2,7 @@ import { OpenAPIHono } from '@hono/zod-openapi'
 import { HTTPException } from 'hono/http-exception'
 import { createMiddleware } from 'hono/factory'
 import * as spec from './context.routes'
-import { output, apiError, parseOutput, internalError } from '../openapi'
+import { output, businessError, internalError } from '../openapi'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import { handleChatStream, type ChatStreamHandlerParams } from '@mastra/ai-sdk'
@@ -564,15 +564,7 @@ export function contextRoutes(
     ) {
       if (error.status === 401 || error.status === 503)
         return c.body(null, error.status)
-      return c.json(
-        parseOutput(
-          apiError,
-          { error: error.message },
-          'context',
-          error.status,
-        ),
-        error.status as 400 | 404 | 409 | 500,
-      )
+      return businessError(c, spec, error.status, { error: error.message })
     }
     if (error instanceof ContextUnavailableError) return c.body(null, 503)
     return internalError(c)

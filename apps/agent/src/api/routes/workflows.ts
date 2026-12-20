@@ -12,13 +12,7 @@ import {
 
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { HTTPException } from 'hono/http-exception'
-import {
-  internalError,
-  output,
-  apiError,
-  parseOutput,
-  statusOutput,
-} from '../openapi'
+import { internalError, output, businessError, statusOutput } from '../openapi'
 import * as spec from './workflows.routes'
 
 type WorkflowRouteDeps = Parameters<typeof workflowFor>[1]
@@ -44,7 +38,17 @@ export function workflowRoutes(
 ) {
   const routes = new OpenAPIHono<Env>({
     defaultHook: (result, c) => {
-      if (!result.success) return c.json({ error: 'Invalid request' }, 400)
+      if (result.success) return
+      if (result.target === 'query')
+        return c.json({ error: 'Invalid threadId' }, 400)
+      if (c.req.routePath === spec.resume.getRoutingPath())
+        return c.json({ error: 'Invalid resume payload' }, 400)
+      if (
+        c.req.routePath === spec.draft.getRoutingPath() &&
+        result.error.issues.every(issue => issue.code === 'custom')
+      )
+        return c.json({ error: 'Invalid draft content' }, 400)
+      return c.json({ error: 'Invalid request' }, 400)
     },
   })
   routes.use('/knowledge-docs/runs/*', async (c, next) => {
@@ -54,7 +58,7 @@ export function workflowRoutes(
   })
   routes.onError((error, c) => {
     if (error instanceof HTTPException && [400, 415].includes(error.status))
-      return c.json({ error: 'Invalid request' }, 400)
+      return c.json({ error: 'Invalid JSON body' }, 400)
     if (
       error instanceof KnowledgeWorkflowError ||
       error instanceof MemoryError ||
@@ -65,15 +69,10 @@ export function workflowRoutes(
       if (error.status === 503) return c.body(null, 503)
       const code =
         error instanceof KnowledgeWorkflowError ? error.code : undefined
-      return c.json(
-        parseOutput(
-          apiError,
-          { error: error.message, code },
-          'workflow',
-          error.status,
-        ),
-        error.status as 400 | 404 | 409 | 500,
-      )
+      return businessError(c, spec, error.status, {
+        error: error.message,
+        code,
+      })
     }
     return internalError(c)
   })

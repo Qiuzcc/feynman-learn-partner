@@ -57,7 +57,9 @@ const identity = createRoute({
 })
 
 export function publicRoutes(probe: () => Promise<200 | 503>, open: boolean) {
-  return new OpenAPIHono()
+  const routes = new OpenAPIHono()
+  routes.onError((_error, c) => internalError(c))
+  return routes
     .openapi(health, async c => c.body(null, await probe()))
     .openapi(registration, c => {
       c.header('Cache-Control', 'no-store')

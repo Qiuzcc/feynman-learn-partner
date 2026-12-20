@@ -44,7 +44,11 @@ export async function request<T>(
   }
 }
 
-export async function throwApiError(response: Response): Promise<never> {
+export async function throwApiError(
+  response: Response,
+  signal?: AbortSignal,
+): Promise<never> {
+  signal?.throwIfAborted()
   let message = `Mastra request failed (${response.status})`
   let results: unknown
   let code: string | undefined
@@ -59,5 +63,6 @@ export async function throwApiError(response: Response): Promise<never> {
   } catch {
     // Keep the status-based message when the error body is not JSON.
   }
+  signal?.throwIfAborted()
   throw new ConversationApiError(message, response.status, results, code)
 }

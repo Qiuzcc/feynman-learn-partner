@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Hono, Context } from 'hono'
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { HTTPException } from 'hono/http-exception'
-import { apiError, output, statusOutput, parseOutput } from '../openapi'
+import { output, statusOutput, businessError } from '../openapi'
 import * as spec from './conversations.routes'
 import type {
   ConversationDTO,
@@ -137,29 +137,16 @@ export async function historyMessages(
 
 function errorResponse(c: Context, error: unknown): Response {
   if (error instanceof ObservationalMemoryRebuildError)
-    return c.json(
-      parseOutput(
-        apiError,
-        { error: error.message, code: error.code },
-        'fork',
-        500,
-      ),
-      500,
-    )
+    return businessError(c, spec, 500, {
+      error: error.message,
+      code: error.code,
+    })
   if (
     error instanceof MemoryError ||
     error instanceof ExecutionError ||
     error instanceof RuntimeError
   )
-    return c.json(
-      parseOutput(
-        apiError,
-        { error: error.message },
-        'conversations',
-        error.status,
-      ),
-      error.status as 400 | 404 | 409 | 500,
-    )
+    return businessError(c, spec, error.status, { error: error.message })
   if (error instanceof HTTPException && error.status === 400)
     return c.json({ error: 'Invalid JSON body' }, 400)
   if (

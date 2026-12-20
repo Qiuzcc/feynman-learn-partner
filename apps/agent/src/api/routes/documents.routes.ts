@@ -9,7 +9,13 @@ import {
 import { createRoute, z } from '@hono/zod-openapi'
 import { isUtf8 } from 'node:buffer'
 import { createMiddleware } from 'hono/factory'
-import { markdown, summary, detail, filters } from '../../schemas/documents'
+import {
+  documentContent,
+  markdown,
+  summary,
+  detail,
+  filters,
+} from '../../schemas/documents'
 const params = z.object({ id: z.string() })
 const documentResult = z.strictObject({ document: detail })
 // Hono 的 JSON 解码会替换损坏的字节，必须先检查原始编码。
@@ -70,7 +76,7 @@ export const update = createRoute({
   method: 'patch',
   path: '/knowledge-docs/{id}',
   middleware: acceptJson,
-  request: { body: body(z.object({ content: z.string() })), params },
+  request: { body: body(z.object({ content: documentContent })), params },
   responses: {
     ...commonResponses,
     404: notFound,

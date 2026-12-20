@@ -1,3 +1,4 @@
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { createMiddleware } from 'hono/factory'
 import { z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
@@ -151,3 +152,47 @@ export const acceptJson = createMiddleware(async (c, next) => {
   c.req.raw.headers.set('content-type', 'application/json')
   await next()
 })
+type ErrorRoute = {
+  method: string
+  getRoutingPath(): string
+  operationId: string
+  responses: Record<
+    number,
+    { content?: { 'application/json'?: { schema: z.ZodType } } }
+  >
+}
+
+// onError 抛出的二次异常会绕过子应用的错误处理。直接用当前操作的响应声明校验并兜底。
+export function businessError(
+  c: Context,
+  group: Record<string, unknown>,
+  status: number,
+  data: unknown,
+) {
+  const route = Object.values(group).find(
+    (item): item is ErrorRoute =>
+      typeof item === 'object' &&
+      item !== null &&
+      'getRoutingPath' in item &&
+      typeof item.getRoutingPath === 'function' &&
+      'method' in item &&
+      item.method === c.req.method.toLowerCase() &&
+      item.getRoutingPath() === c.req.routePath,
+  )
+  // 拒绝客户端身份的中间件先于具体操作执行。
+  const schema =
+    route?.responses[status]?.content?.['application/json']?.schema ??
+    (!route && status === 400 ? apiError : undefined)
+  if (!schema) return internalError(c)
+  try {
+    const result = parseOutput(
+      schema,
+      data,
+      route?.operationId ?? 'request',
+      status,
+    )
+    return c.json(result, status as ContentfulStatusCode)
+  } catch {
+    return internalError(c)
+  }
+}

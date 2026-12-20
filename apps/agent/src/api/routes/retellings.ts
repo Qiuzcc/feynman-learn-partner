@@ -10,7 +10,7 @@ import { createFinish } from '../../services/retelling/finish'
 import { overviewFor } from '../../services/retelling/overview'
 import type { createWriteProgress } from '../../services/retelling/progress'
 import { HTTPException } from 'hono/http-exception'
-import { output, apiError, parseOutput, internalError } from '../openapi'
+import { output, businessError, internalError } from '../openapi'
 import * as spec from './retellings.routes'
 
 type Env = {}
@@ -31,10 +31,7 @@ function group() {
         error: error.message,
         code: error instanceof RetellingError ? error.code : undefined,
       }
-      return c.json(
-        parseOutput(apiError, data, 'retelling', error.status),
-        error.status as 400 | 404 | 409 | 413 | 502,
-      )
+      return businessError(c, spec, error.status, data)
     }
     return internalError(c)
   })

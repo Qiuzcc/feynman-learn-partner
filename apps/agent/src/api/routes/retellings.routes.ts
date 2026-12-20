@@ -13,7 +13,10 @@ import {
   ReportSchema,
 } from '@feynman-learn-partner/contracts'
 import * as schema from '../../schemas/retellings'
-const params = z.object({ id: z.uuid() })
+// 现有快照按小写十六进制路径查找，不限制 UUID 的版本和变体。
+const params = z.object({
+  id: z.string().regex(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/),
+})
 const sample: z.output<typeof SessionViewSchema> = {
   id: 'd01170b1-4f62-4236-b686-443224ba5ad1',
   documentId: '8c69023b-babc-45a6-8deb-ead761ccff4f',

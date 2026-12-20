@@ -19,7 +19,7 @@ export async function readJson<T>(
   response: { ok: true; json(): Promise<T> } | (Response & { ok: false }),
   signal?: AbortSignal,
 ): Promise<T> {
-  if (!response.ok) return throwApiError(response)
+  if (!response.ok) return throwApiError(response, signal)
   try {
     const result = await response.json()
     signal?.throwIfAborted()
@@ -30,7 +30,7 @@ export async function readJson<T>(
   }
 }
 export async function readEmpty(response: Response, signal?: AbortSignal) {
-  if (!response.ok) return throwApiError(response)
+  if (!response.ok) return throwApiError(response, signal)
   signal?.throwIfAborted()
 }
 export const streamClient = (origin: string) => hc<StreamAppType>(origin)
