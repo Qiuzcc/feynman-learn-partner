@@ -454,6 +454,29 @@ describe('KnowledgeRoute', () => {
     expect(screen.queryByText('项目说明')).not.toBeInTheDocument()
   })
 
+  it('删除与旧列表同批完成，后续刷新失败时也不恢复已删除行或过期篇数', async () => {
+    const user = userEvent.setup()
+    const deletion = deferred<void>()
+    const olderList = deferred<KnowledgeDocumentSummary[]>()
+    apiMocks.deleteKnowledgeDocument.mockReturnValueOnce(deletion.promise)
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([document])
+      .mockReturnValueOnce(olderList.promise)
+      .mockRejectedValueOnce(new Error('刷新失败'))
+    await renderRoute()
+    await screen.findByText('项目说明')
+    await user.selectOptions(screen.getByRole('combobox'), 'created')
+    await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
+    await user.click(screen.getByRole('button', { name: '确认删除' }))
+    await act(async () => {
+      deletion.resolve()
+      olderList.resolve([document])
+    })
+    await screen.findByRole('alert')
+    expect(screen.queryByLabelText('文档总数')).not.toBeInTheDocument()
+    expect(screen.queryByText('项目说明')).not.toBeInTheDocument()
+  })
+
   it('disables same-row actions until a delayed favorite response completes', async () => {
     const user = userEvent.setup()
     const favorite = deferred<KnowledgeDocumentSummary>()

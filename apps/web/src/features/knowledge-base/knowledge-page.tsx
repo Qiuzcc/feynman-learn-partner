@@ -62,6 +62,12 @@ export function KnowledgePage({
     sort,
   ])
   const [reloadVersion, setReloadVersion] = useState(0)
+  const latestVersion = useRef(0)
+  const reloadDocuments = useCallback(() => {
+    // A pre-write response can settle before React cleans up the old effect.
+    latestVersion.current += 1
+    setReloadVersion(latestVersion.current)
+  }, [])
   const loadKey = requestKey + ':' + reloadVersion
   const loading = query !== debouncedQuery || completed?.key !== loadKey
   const [error, setError] = useState<string | null>(null)
@@ -87,7 +93,7 @@ export function KnowledgePage({
       await knowledgeApi(scope).importMarkdown(input)
       if (!scope.signal.aborted) {
         setTotal(null)
-        setReloadVersion(version => version + 1)
+        reloadDocuments()
       }
     } catch (cause) {
       if (!scope.signal.aborted)
@@ -118,6 +124,8 @@ export function KnowledgePage({
   useEffect(() => {
     if (scope.signal.aborted) return
     let active = true
+    const isCurrent = () =>
+      active && !scope.signal.aborted && reloadVersion === latestVersion.current
 
     void knowledgeApi(scope)
       .listKnowledgeDocuments({
@@ -126,21 +134,21 @@ export function KnowledgePage({
         sort,
       })
       .then(result => {
-        if (!active || scope.signal.aborted) return
+        if (!isCurrent()) return
         if (tab === 'recent' && !debouncedQuery.trim())
           setTotal({ scope, count: result.length })
         setDocuments(result)
         setCompleted({ key: loadKey, error: null })
       })
       .catch(cause => {
-        if (!active || scope.signal.aborted) return
+        if (!isCurrent()) return
         setCompleted({ key: loadKey, error: errorMessage(cause) })
       })
 
     return () => {
       active = false
     }
-  }, [debouncedQuery, loadKey, scope, sort, tab])
+  }, [debouncedQuery, loadKey, reloadVersion, scope, sort, tab])
 
   const beginMutation = useCallback((id: string) => {
     if (pendingRef.current.has(id)) return false
@@ -170,7 +178,7 @@ export function KnowledgePage({
           setError(null)
           // A list started before this mutation may still be in flight. Reload
           // to make the server's post-mutation state authoritative.
-          setReloadVersion(version => version + 1)
+          reloadDocuments()
         })
         .catch(cause => {
           if (!scope.signal.aborted && currentRequestKey.current === requestKey)
@@ -178,7 +186,7 @@ export function KnowledgePage({
         })
         .finally(() => finishMutation(document.id))
     },
-    [beginMutation, finishMutation, requestKey, scope, tab],
+    [beginMutation, finishMutation, reloadDocuments, requestKey, scope, tab],
   )
 
   const handleDelete = useCallback(() => {
@@ -195,14 +203,21 @@ export function KnowledgePage({
           setDocuments(current => current.filter(item => item.id !== id))
           setError(null)
         }
-        setReloadVersion(version => version + 1)
+        reloadDocuments()
       })
       .catch(cause => {
         if (!scope.signal.aborted && currentRequestKey.current === requestKey)
           setError(errorMessage(cause))
       })
       .finally(() => finishMutation(id))
-  }, [beginMutation, deleteTarget, finishMutation, requestKey, scope])
+  }, [
+    beginMutation,
+    deleteTarget,
+    finishMutation,
+    reloadDocuments,
+    requestKey,
+    scope,
+  ])
 
   return (
     <div className="flex h-full min-w-0 flex-col">
