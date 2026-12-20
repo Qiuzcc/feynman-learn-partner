@@ -314,14 +314,29 @@ describe('KnowledgeDocPanel', () => {
     expect(screen.getByTestId('md-editor')).toHaveValue('# 编辑中')
   })
 
-  it('renders no close button in the header', async () => {
+  it('offers only collapse in the header and leaves the workflow untouched', async () => {
+    const close = vi.fn()
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
-    await renderPanel()
+    const view = (key: string) => (
+      <TestWorkspace>
+        <KnowledgeDocProvider threadId={THREAD_A} onOpenPanel={vi.fn()}>
+          <KnowledgeDocPanel key={key} onClose={close} />
+        </KnowledgeDocProvider>
+      </TestWorkspace>
+    )
+    const { rerender } = render(view('a'))
     await flush()
-
-    expect(
-      screen.queryByRole('button', { name: '关闭知识文档面板' }),
-    ).not.toBeInTheDocument()
+    fireEvent.change(screen.getByTestId('md-editor'), {
+      target: { value: '刚输入的草稿' },
+    })
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '收起面板' }))
+    expect(close).toHaveBeenCalledOnce()
+    expect(apiMocks.cancelKnowledgeDocRun).not.toHaveBeenCalled()
+    expect(apiMocks.resumeKnowledgeDocRun).not.toHaveBeenCalled()
+    rerender(view('b'))
+    await flush()
+    expect(screen.getByTestId('md-editor')).toHaveValue('刚输入的草稿')
   })
 
   it('reloads for a new thread', async () => {

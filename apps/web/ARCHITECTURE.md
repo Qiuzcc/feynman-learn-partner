@@ -50,7 +50,7 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 | `chat → knowledge-doc` | 接入文档 Provider、会话内展示和侧面板          |
 | `settings → auth`      | 读取会话、编辑账户、修改密码及复用密码输入控件 |
 
-其他功能不得导入 chat 内部实现。需要连接两个功能时，先查应用层或现有集成层能否传递数据和操作。例如 [KnowledgeDocBridge](src/features/chat/integrations/knowledge-doc-bridge.tsx) 将当前会话映射为文档上下文，新对话草稿传入 `null`。文档模块通过回调请求打开面板，[ChatPage](src/features/chat/pages/chat-page.tsx) 管理面板的展开状态。
+其他功能不得导入 chat 内部实现。需要连接两个功能时，先查应用层或现有集成层能否传递数据和操作。例如 [KnowledgeDocBridge](src/features/chat/integrations/knowledge-doc-bridge.tsx) 将当前会话映射为文档上下文，新对话草稿传入 `null`。文档模块通过回调请求打开面板，[ChatPage](src/features/chat/pages/chat-page.tsx) 管理面板的展开状态。聊天页和知识文档面板头部共用收起回调。收起只改变分栏，不销毁编辑器或放弃生成。确认、保存和放弃操作由对话卡片提供。
 
 知识文档上下文按工作区身份和会话管理生成、确认、放弃及草稿，提供 `blocksSend`。右侧面板负责预览和编辑，确认、保存和放弃生成等工作流操作集中在对话卡片。聊天层仅对匹配的会话限制发送与对应 slash 命令。通用对话组件分别接收 `canEditInput` 和 `canSend`，工作流期间仍可编辑聊天草稿。按钮、键盘、建议和编辑提交共用发送限制，工作流结束后由用户主动发送。
 
@@ -90,7 +90,7 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 ## Markdown 阅读与编辑
 
 - 对话区用 Streamdown，知识文档生成面板和知识库用 `components/markdown/MarkdownEditor`。两者共享 `globals.css` 的主题变量，彼此不引用。知识库详情使用 `comfortable`，生成面板使用 `compact`。密度只控制编辑器内部的标题、行高和段距等排版，切换时保留同一实例。聊天消息的阅读列和排版独立。编辑器保留 Crepe 的编辑能力，`markdown-editor.css` 只适配编辑器内的 ProseMirror、CodeMirror 和公式等节点。入口决定边距和垂直滚动容器，宽表格、公式和代码在块内横向滚动。
-- 文档身份、草稿、保存和失败恢复由功能入口管理。同一文档切换只读状态时保留编辑器实例，借助 CodeMirror 扩展同步已有代码块的只读状态。两个入口都用 `flushOnBlur`，在正文或嵌套代码编辑器失焦时同步尚未发布的输入。
+- 文档身份、草稿、保存和失败恢复由功能入口管理。知识库详情依据编辑器提供的标题目标管理目录和进度，编辑器内部负责识别首标题和只读标记。快捷保存、取消和返回前通过编辑器句柄同步最新输入，显式放弃修改时重建干净的编辑会话。同一文档切换只读状态时保留编辑器实例，借助 CodeMirror 扩展同步已有代码块的只读状态。两个入口都用 `flushOnBlur`，在正文或嵌套代码编辑器失焦时同步尚未发布的输入。
 - 升级 Crepe 时运行 `pnpm --filter web test markdown-editor mermaid-host mermaid-preview`。验证 PreviewPanel 清洗后仍保留纯文本标记，重新写入预览时不覆盖相邻挂载点，原生预览按钮和源码显隐状态保持同步。另在浏览器检查窄屏、深浅主题、滚轮、全屏和编辑后立即保存。
 
 ### Mermaid 图表

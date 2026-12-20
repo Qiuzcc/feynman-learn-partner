@@ -1,8 +1,10 @@
+import { ArrowUpRight, CircleCheck, FileText, X } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 
 import { Button } from '@/components/ui/button'
 import { ScrollViewport } from '@/components/ui/scroll-viewport'
 import { MarkdownEditor } from '@/components/markdown/markdown-editor'
+import { KNOWLEDGE_DOC_COMMAND } from '@/lib/slash-commands'
 import { cn } from '@/lib/utils'
 import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
 import {
@@ -26,7 +28,7 @@ function badgeLabel(run: KnowledgeDocRun | null): string | null {
   return '失败'
 }
 
-export function KnowledgeDocPanel() {
+export function KnowledgeDocPanel({ onClose }: { onClose?: () => void }) {
   const {
     run,
     loading,
@@ -51,13 +53,43 @@ export function KnowledgeDocPanel() {
 
   return (
     <aside className="bg-background @container flex h-full min-w-0 flex-col">
-      <header className="flex h-[60px] shrink-0 items-center gap-2 border-b px-4">
-        <h2 className="text-title font-semibold">知识文档</h2>
-        {run ? (
-          <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-caption">
-            {badgeLabel(run)}
+      <header className="flex h-[60px] shrink-0 items-center gap-2.5 border-b px-[18px] @max-[381px]:gap-2 @max-[381px]:px-3">
+        <span className="inline-grid size-7 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
+          <FileText className="size-4" aria-hidden="true" />
+        </span>
+        <h2 className="shrink-0 text-title font-semibold">知识文档</h2>
+        {run && (
+          <span
+            role="status"
+            className={cn(
+              'inline-flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-caption font-medium',
+              status === 'suspended' || status === 'success'
+                ? 'bg-teal-50 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200'
+                : status === 'failed'
+                  ? 'bg-destructive/10 text-destructive'
+                  : status === 'running'
+                    ? 'bg-primary-soft text-primary'
+                    : 'bg-muted text-muted-foreground',
+            )}
+          >
+            <span
+              className="size-1.5 shrink-0 rounded-full bg-current"
+              aria-hidden="true"
+            />
+            <span className="truncate">{badgeLabel(run)}</span>
           </span>
-        ) : null}
+        )}
+        {onClose && (
+          <button
+            type="button"
+            aria-label="收起面板"
+            title="收起面板"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground ml-auto inline-grid size-8 shrink-0 place-items-center rounded-lg"
+            onClick={onClose}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        )}
       </header>
 
       {error ? (
@@ -78,7 +110,7 @@ export function KnowledgeDocPanel() {
           'min-h-0 flex-1',
           status === 'suspended'
             ? [
-                '[--editor-gutter:16px] @min-[480px]:[--editor-gutter:32px]',
+                'pt-2 pb-14 [--editor-gutter:16px] @min-[480px]:[--editor-gutter:32px]',
                 // 只隐藏块操作按钮，保留 BlockEdit 提供的斜杠菜单。
                 '[&_.milkdown-block-handle]:hidden!',
               ]
@@ -92,9 +124,11 @@ export function KnowledgeDocPanel() {
         ) : !run ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <p className="text-muted-foreground text-meta">
-              从当前会话生成一篇知识文档：在对话输入框输入
-              <span className="text-foreground font-mono"> / </span>
-              生成知识文档，再用对话区的卡片完成确认与保存。
+              在对话输入框输入{' '}
+              <code className="text-primary bg-primary-soft rounded-md px-1.5 py-0.5 whitespace-nowrap">
+                /{KNOWLEDGE_DOC_COMMAND.label}
+              </code>
+              ，再用对话区的卡片完成确认与保存。
             </p>
           </div>
         ) : run.status === 'cancelled' || run.status === 'cancelling' ? (
@@ -133,14 +167,19 @@ export function KnowledgeDocPanel() {
           />
         ) : run.status === 'success' ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-            <p className="text-body font-medium">文档已保存</p>
+            <CircleCheck
+              className="size-11 text-teal-700 dark:text-teal-300"
+              aria-hidden="true"
+            />
+            <p className="text-title font-semibold">文档已保存</p>
             {run.result ? (
               <Link
                 to="/knowledge/$documentId"
                 params={{ documentId: run.result.documentId }}
-                className="bg-foreground text-background inline-flex h-8 items-center rounded-md px-3 text-body font-medium hover:opacity-90"
+                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-meta font-medium"
               >
-                在知识库中打开
+                在知识库中打开{' '}
+                <ArrowUpRight className="size-4" aria-hidden="true" />
               </Link>
             ) : null}
           </div>
