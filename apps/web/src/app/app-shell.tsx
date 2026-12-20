@@ -80,6 +80,10 @@ export function AppShell({
     [onLayoutChanged],
   )
 
+  if (!guest && !offline && route === '/retellings/$sessionId') {
+    return <Outlet />
+  }
+
   const sidebar = (
     <AppSidebar
       guest={guest}

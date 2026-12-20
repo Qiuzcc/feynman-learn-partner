@@ -23,7 +23,7 @@ let pools: Awaited<ReturnType<typeof prepareBackendDatabase>>
 let server: Awaited<ReturnType<typeof startBackend>> | undefined
 let upstream: WebSocketServer
 let starts = 0
-let mode: 'normal' | 'disconnect' | 'timeout' = 'normal'
+let mode: 'normal' | 'disconnect' | 'timeout' | 'mixed' = 'normal'
 
 function simulate(socket: WebSocket, provider: string) {
   const behavior = mode
@@ -70,13 +70,24 @@ function simulate(socket: WebSocket, provider: string) {
         definite: last,
         text: last ? '尾句' : '临时',
       }
+      const mixed = [
+        { ...utterance, definite: true, text: '甲句' },
+        { start_time: 100, end_time: 150, definite: false, text: '乙句' },
+      ]
       const payload = Buffer.from(
         JSON.stringify(
           data[1] === 0x10
             ? {}
             : {
                 result: {
-                  utterances: last ? [utterance, utterance] : [utterance],
+                  utterances:
+                    behavior === 'mixed'
+                      ? last
+                        ? []
+                        : mixed
+                      : last
+                        ? [utterance, utterance]
+                        : [utterance],
                 },
               },
         ),
@@ -230,6 +241,31 @@ test('提交时尾句先落库再 stopped', async () => {
       [['尾句尾句', 110]],
     )
     assert.equal(saved.transcriptVersion, 2)
+  }
+})
+
+test('同帧确认甲句和临时乙句后立即暂停，按识别顺序发送且仅甲句落库', async () => {
+  mode = 'mixed'
+  try {
+    const c = await draft('volcengine')
+    const { ws, next } = await c.connect()
+    assert.equal((await next()).type, 'ready')
+    ws.send(Buffer.alloc(3200))
+    ws.send(JSON.stringify({ type: 'stop', reason: 'pause' }))
+    const confirmed = await next()
+    assert.equal(confirmed.type, 'confirmed')
+    assert.equal(confirmed.segment.text, '甲句')
+    assert.deepEqual(await next(), { type: 'partial', text: '乙句' })
+    assert.deepEqual(await next(), { type: 'partial', text: '' })
+    const stopped = await next()
+    assert.equal(stopped.type, 'stopped')
+    assert.deepEqual(
+      stopped.session.segments.map(segment => segment.text),
+      ['甲句'],
+    )
+    assert.deepEqual(stopped.session, await c.read())
+  } finally {
+    mode = 'normal'
   }
 })
 

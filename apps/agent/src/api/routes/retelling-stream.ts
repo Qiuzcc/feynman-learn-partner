@@ -128,7 +128,10 @@ function connect(
         phase = 'ready'
         return send({ type: 'ready', epoch: epoch! })
       case 'partial':
-        return send(event)
+        // 同帧可能先确认上一句再给出下一句字幕，不能越过待落库的确认事件。
+        return enqueue(async () => {
+          if (phase !== 'closed') send(event)
+        })
       case 'error':
         return fail(event.code)
       case 'done':

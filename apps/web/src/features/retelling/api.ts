@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type {
   AccessMode,
   Overview,
+  PatchRetellingInput,
   SessionDetail,
   SessionSummary,
   SessionView,
@@ -36,6 +37,11 @@ export function retellingApi(scope: Scope) {
       }),
     get: (id: string) =>
       send<SessionDetail>('/retellings/' + encodeURIComponent(id)),
+    patch: (id: string, input: PatchRetellingInput) =>
+      send<SessionView>('/retellings/' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }),
     async readiness() {
       const [speech, settings] = await Promise.all([
         send<SpeechSettingsResponse>('/settings/speech'),

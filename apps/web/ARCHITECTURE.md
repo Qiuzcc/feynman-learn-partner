@@ -13,7 +13,7 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 | `features/chat/`           | 会话、消息、聊天运行时和聊天页面                                    | 业务组件将模型、文档操作和会话状态接入共享 UI                                |
 | `features/settings/`       | 账户、模型、外观、对话、搜索和语音识别设置                          | 模型选项及其刷新归设置功能管理，聊天负责当前会话的选择                       |
 | `features/knowledge-base/` | Markdown 单文件导入、知识库文档检索、收藏、编辑和删除               | 管理独立知识库页面，导入只提交文件名和 UTF-8 正文                            |
-| `features/retelling/`      | 学习概览、复述准备、历史报告与麦克风采集                            | 路由注入会话导航，采集模块仅通过回调交付内存中的音频帧                       |
+| `features/retelling/`      | 学习概览、复述准备、独立录音页、草稿与历史报告                      | 路由注入会话导航，采集模块仅通过回调交付内存中的音频帧                       |
 | `features/knowledge-doc/`  | 会话关联的知识文档生成、步骤、预览及草稿                            | 由聊天集成层提供会话标识和打开面板的回调                                     |
 | `components/`              | 跨功能界面，包括工作区布局、对话 UI、Markdown、主题、外观和基础控件 | 不导入功能实现或应用入口                                                     |
 | `lib/`                     | HTTP、存储、服务地址、工作区类型及 Web 端共用定义                   | 不持有功能页面状态。跨应用约定由 [contracts](../../packages/contracts/) 维护 |
@@ -59,6 +59,10 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 [语音识别设置](src/features/settings/speech-settings.tsx) 从服务端读取阿里云百炼、火山引擎的预设及当前选择，单独维护表单和设置版本。保存冲突时重新读取服务端配置。密钥输入仅在当前工作区的表单中暂存，保存成功后清空，不进入模型选项缓存或位置存储。
 
 [复述概览](src/features/retelling/overview-page.tsx) 按本地日期、时区读取工作区文档、草稿和完成记录。筛选仅作用于文档列表。准备面板按需读取语音服务和默认模型配置，设置写入仍由设置页负责。恢复已有草稿直接打开会话。历史弹窗按会话读取逐轮报告和对应的转写快照，概览仅使用最终报告摘要与状态计数。请求随 Scope 或视图释放取消，路由负责组装侧栏开关、桌面边距和会话跳转。
+
+[独立复述页](src/features/retelling/room-page.tsx) 由已登录工作区的 `/retellings/$sessionId` 路由组装，保留工作区遮罩和桌面标题栏边距，外壳只在此处隐藏侧栏。路由在离开前等待 [useRetelling](src/features/retelling/use-retelling.ts) 完成 `drain()`。每个会话和 Scope 独占录音控制器，恢复草稿只读取服务端快照。用户主动开始后，[转写连接](src/features/retelling/stream.ts) 依据 Scope 来源与身份握手，收到 ready 后才采集。暂停和封段先冲刷残帧，再等待 stopped。断线后清除临时字幕并重读草稿，卸载或 Scope 失效立即中止请求、连接和采集。
+
+[字幕与纠错](src/features/retelling/transcript.tsx) 区分临时文字和服务端已确认的整段转写。控制器按转写版本合并确认事件，按会话版本提交纠错与查阅偏好。连续切换查阅方式时串行保存最新选择，阅读面板独立维护滚动位置。原文使用静态 Markdown 渲染，禁用原始 HTML、外部图片加载与链接跳转，大纲从 Markdown 标题节点提取。
 
 复述功能内的 [audio](src/features/retelling/audio/capture.ts) 在用户主动录音时获取麦克风，使用本地 AudioWorklet 输出单声道 16 kHz PCM16LE。调用方在正常暂停时等待 `stop()` 交付残帧，在取消或工作区释放时通过 `AbortSignal` 立即丢弃待发帧。采集模块负责关闭音频上下文和所有轨道，设备断开或处理器异常通过 `interrupted` 通知调用方。音频不落盘，模块不持有转写连接与复述记录。
 

@@ -1,9 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { Button } from '@/components/ui/button'
-import { PageHeader } from '@/components/workspace/page-header'
-import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
-import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
-import { loadSession, useRetellingQuery } from '@/features/retelling/api'
+import { createFileRoute, useBlocker } from '@tanstack/react-router'
+import { RoomPage } from '@/features/retelling/room-page'
+import { useRetelling } from '@/features/retelling/use-retelling'
 
 export const Route = createFileRoute('/retellings/$sessionId')({
   component: SessionRoute,
@@ -12,45 +9,28 @@ export const Route = createFileRoute('/retellings/$sessionId')({
 function SessionRoute() {
   const { sessionId } = Route.useParams()
   const navigate = Route.useNavigate()
-  const { sidebarCollapsed } = useWorkspaceLayout()
-  const { data, failed, retry } = useRetellingQuery(loadSession, sessionId)
+  const room = useRetelling(sessionId)
+  const busy =
+    room.phase === 'recording' ||
+    room.phase === 'connecting' ||
+    room.phase === 'draining' ||
+    room.saving
+  useBlocker({
+    disabled: !busy || !room.session,
+    shouldBlockFn: async () => {
+      try {
+        await room.drain()
+        return false
+      } catch {
+        return true
+      }
+    },
+  })
   return (
-    <div className="flex h-full min-w-0 flex-col">
-      <PageHeader
-        title={data?.title ?? '费曼复述'}
-        subtitle=""
-        reserveTrafficLights={useDesktopTrafficLightInset(sidebarCollapsed)}
-        leading={
-          <Button
-            className="[-webkit-app-region:no-drag]"
-            variant="ghost"
-            onClick={() => navigate({ to: '/retellings' })}
-          >
-            返回概览
-          </Button>
-        }
-      />
-      <div className="min-h-0 overflow-auto p-6">
-        {failed ? (
-          <p role="alert">
-            无法加载复述。
-            <Button variant="link" onClick={retry}>
-              重试
-            </Button>
-          </p>
-        ) : !data ? (
-          <p role="status">加载中…</p>
-        ) : (
-          data.segments.map(segment => (
-            <p
-              key={segment.id}
-              className="mb-4 whitespace-pre-wrap wrap-anywhere"
-            >
-              {segment.text}
-            </p>
-          ))
-        )}
-      </div>
-    </div>
+    <RoomPage
+      key={sessionId}
+      room={room}
+      onBack={() => void navigate({ to: '/retellings' })}
+    />
   )
 }

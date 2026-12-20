@@ -359,6 +359,20 @@ beforeEach(() => {
 })
 
 describe('AppShell', () => {
+  it('独立复述页不挂载侧栏，返回概览时恢复', async () => {
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(null, { status: 503 }))
+    try {
+      const view = await renderShell('/retellings/s')
+      expect(screen.queryByTestId('sidebar')).toBeNull()
+      await act(() => view.router.navigate({ to: '/retellings' }))
+      expect(await screen.findByTestId('sidebar')).toBeVisible()
+    } finally {
+      request.mockRestore()
+    }
+  })
+
   it('restores a valid selected conversation and loads its Mastra history', async () => {
     window.localStorage.setItem(
       JSON.stringify([location.origin, 'test', 'thread']),
