@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { SessionProvider, useSession } from '@/features/auth/session-provider'
@@ -84,8 +85,14 @@ it('keeps email read-only and refreshes the shared profile after saving only the
     (screen.getByDisplayValue('a@example.org') as HTMLInputElement).readOnly,
   ).toBe(true)
   input('昵称', nextName)
-  click('保存')
+  click('保存设置')
   await screen.findByText('Server name', { selector: 'output' })
+  expect(screen.getByLabelText('昵称')).toHaveValue('Server name')
+  expect(
+    await within(screen.getByLabelText('昵称').closest('form')!).findByRole(
+      'status',
+    ),
+  ).not.toBeEmptyDOMElement()
   const [path, updateBody, owner] = write.mock.calls[0]
   expect([path, owner]).toEqual(['/auth/update-user', 'A'])
   expect(updateBody).toEqual({ name: nextName })
@@ -94,7 +101,7 @@ it('keeps email read-only and refreshes the shared profile after saving only the
 it('preserves edits when saving fails', async () => {
   await setup(500)
   input('昵称', nextName)
-  click('保存')
+  click('保存设置')
   await screen.findByRole('alert')
   expect(screen.getByDisplayValue(nextName)).toBeTruthy()
 })
@@ -145,4 +152,16 @@ it('signs out once and drops private inputs', async () => {
   await screen.findByText('guest')
   expect(signOut).toHaveBeenCalledTimes(1)
   expect(screen.queryByDisplayValue(nextName)).toBeNull()
+})
+
+it('cancels edits locally and keeps account actions out of the profile form', async () => {
+  const { write } = await setup()
+  expect(
+    screen.getByRole('button', { name: '退出登录' }).closest('form'),
+  ).toBeNull()
+  input('昵称', '   ')
+  expect(screen.getByRole('button', { name: '保存设置' })).toBeDisabled()
+  click('取消更改')
+  expect(screen.getByLabelText('昵称')).toHaveValue('Original')
+  expect(write).not.toHaveBeenCalled()
 })
