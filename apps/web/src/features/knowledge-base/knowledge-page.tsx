@@ -7,6 +7,9 @@ import {
 } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
+import { Upload } from 'lucide-react'
+import type { Scope } from '@/lib/workspace'
+import { ReadingMascot } from './reading-mascot'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
@@ -43,6 +46,9 @@ export function KnowledgePage({
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [documents, setDocuments] = useState<KnowledgeDocumentSummary[]>([])
+  const [total, setTotal] = useState<{ scope: Scope; count: number } | null>(
+    null,
+  )
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const requestKey = JSON.stringify([
     scope.origin,
@@ -75,7 +81,10 @@ export function KnowledgePage({
       const input = await readMarkdown(file)
       if (scope.signal.aborted) return
       await knowledgeApi(scope).importMarkdown(input)
-      if (!scope.signal.aborted) setReloadVersion(version => version + 1)
+      if (!scope.signal.aborted) {
+        setTotal(null)
+        setReloadVersion(version => version + 1)
+      }
     } catch (cause) {
       if (!scope.signal.aborted)
         setError(
@@ -110,6 +119,8 @@ export function KnowledgePage({
       })
       .then(result => {
         if (!active || scope.signal.aborted) return
+        if (tab === 'recent' && !debouncedQuery.trim())
+          setTotal({ scope, count: result.length })
         setDocuments(result)
         setError(null)
       })
@@ -173,10 +184,12 @@ export function KnowledgePage({
     void knowledgeApi(scope)
       .deleteKnowledgeDocument(id)
       .then(() => {
-        if (scope.signal.aborted || currentRequestKey.current !== requestKey)
-          return
-        setDocuments(current => current.filter(item => item.id !== id))
-        setError(null)
+        if (scope.signal.aborted) return
+        setTotal(null)
+        if (currentRequestKey.current === requestKey) {
+          setDocuments(current => current.filter(item => item.id !== id))
+          setError(null)
+        }
         setReloadVersion(version => version + 1)
       })
       .catch(cause => {
@@ -199,8 +212,23 @@ export function KnowledgePage({
             onToggle={onToggleSidebar}
           />
         }
-        trailing={
-          <>
+      />
+      <main className="@container min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[1192px] px-9 pt-8 pb-16 @max-[761px]:px-[18px] @max-[761px]:pt-6 @max-[381px]:px-3">
+          <section className="relative mb-7 flex min-h-[148px] flex-col items-start justify-center gap-[18px] overflow-hidden rounded-2xl border border-blue-100 bg-[radial-gradient(ellipse_at_88%_28%,#dcf7f7,transparent_58%),linear-gradient(115deg,#f3f7ff,#e7f0ff)] px-7 py-6 dark:border-border dark:bg-[radial-gradient(ellipse_at_88%_28%,#184749,transparent_58%),linear-gradient(115deg,#202633,#222c43)] @max-[761px]:min-h-[132px] @max-[761px]:px-[18px] @max-[761px]:py-4">
+            <div className="flex max-w-[70%] flex-wrap items-baseline gap-x-3">
+              <h1 className="text-3xl font-bold tracking-tight @max-[761px]:text-[1.5625rem] @max-[381px]:text-[1.3125rem]">
+                我的文档
+              </h1>
+              {total?.scope === scope && (
+                <span className="text-meta text-muted-foreground">
+                  <span aria-hidden="true">· </span>
+                  <data aria-label="文档总数" value={total.count}>
+                    {total.count} 篇
+                  </data>
+                </span>
+              )}
+            </div>
             <input
               ref={fileInput}
               type="file"
@@ -216,37 +244,37 @@ export function KnowledgePage({
               }}
             />
             <Button
-              variant="outline"
-              className="[-webkit-app-region:no-drag]"
+              type="button"
+              className="min-h-10 gap-2 rounded-[10px] px-4 text-meta font-semibold"
               disabled={importing}
               onClick={() => fileInput.current?.click()}
             >
+              <Upload aria-hidden="true" />
               {importing ? '正在导入…' : '导入 Markdown'}
             </Button>
-          </>
-        }
-      />
-      <main className="min-h-0 flex-1">
-        <DocumentList
-          documents={documents}
-          tab={tab}
-          query={query}
-          sort={sort}
-          loading={loading}
-          error={error}
-          onTabChange={setTab}
-          onQueryChange={setQuery}
-          onSortChange={setSort}
-          onToggleFavorite={handleToggleFavorite}
-          onDelete={setDeleteTarget}
-          pendingDocumentIds={pendingDocumentIds}
-          onOpen={document =>
-            navigate({
-              to: '/knowledge/$documentId',
-              params: { documentId: document.id },
-            })
-          }
-        />
+            <ReadingMascot />
+          </section>
+          <DocumentList
+            documents={documents}
+            tab={tab}
+            query={query}
+            sort={sort}
+            loading={loading}
+            error={error}
+            onTabChange={setTab}
+            onQueryChange={setQuery}
+            onSortChange={setSort}
+            onToggleFavorite={handleToggleFavorite}
+            onDelete={setDeleteTarget}
+            pendingDocumentIds={pendingDocumentIds}
+            onOpen={document =>
+              navigate({
+                to: '/knowledge/$documentId',
+                params: { documentId: document.id },
+              })
+            }
+          />
+        </div>
       </main>
       <ConfirmDialog
         open={deleteTarget !== null}

@@ -43,8 +43,8 @@ export function DocumentList({
   const resultLabel = `${documents.length} 个文档`
 
   return (
-    <section className="flex h-full min-w-0 flex-col" aria-label="知识库文档">
-      <div className="flex flex-wrap items-center gap-3 border-b p-4">
+    <section className="min-w-0" aria-label="知识库文档">
+      <div className="flex flex-wrap items-center gap-3">
         <div role="tablist" aria-label="文档分类" className="flex gap-1">
           {(['recent', 'favorites'] as const).map(value => (
             <button
@@ -92,7 +92,7 @@ export function DocumentList({
         </span>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto p-4">
+      <div className="mt-4">
         {error ? (
           <div
             role="alert"
