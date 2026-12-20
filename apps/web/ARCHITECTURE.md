@@ -64,6 +64,8 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 [字幕与纠错](src/features/retelling/transcript.tsx) 区分临时文字和服务端已确认的整段转写。控制器按转写版本合并确认事件，按会话版本提交纠错与查阅偏好。连续切换查阅方式时串行保存最新选择，阅读面板独立维护滚动位置。原文使用静态 Markdown 渲染，禁用原始 HTML、外部图片加载与链接跳转，大纲从 Markdown 标题节点提取。
 
+复述页在纠错弹窗打开时禁用评估和结束。控制器先等待录音封存，再按转写版本复用或请求报告，按需补读历轮转写快照。关闭[评估弹窗](src/features/retelling/assessment-dialog.tsx)会取消本次查询，保留草稿。用户主动继续复述时新增录音片段，沿用上一轮报告的追问。[结束弹窗](src/features/retelling/finish-dialog.tsx)只允许确认最新转写对应的最终报告，完成后返回概览重新读取统计。记忆待同步时，历史弹窗只用原最终报告和转写版本重试。
+
 复述功能内的 [audio](src/features/retelling/audio/capture.ts) 在用户主动录音时获取麦克风，使用本地 AudioWorklet 输出单声道 16 kHz PCM16LE。调用方在正常暂停时等待 `stop()` 交付残帧，在取消或工作区释放时通过 `AbortSignal` 立即丢弃待发帧。采集模块负责关闭音频上下文和所有轨道，设备断开或处理器异常通过 `interrupted` 通知调用方。音频不落盘，模块不持有转写连接与复述记录。
 
 ## 对话 UI 与欢迎页复用

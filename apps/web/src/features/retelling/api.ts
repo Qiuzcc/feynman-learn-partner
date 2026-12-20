@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import type {
   AccessMode,
+  FinishResult,
   Overview,
   PatchRetellingInput,
+  Report,
   SessionDetail,
   SessionSummary,
   SessionView,
@@ -37,6 +39,16 @@ export function retellingApi(scope: Scope) {
       }),
     get: (id: string) =>
       send<SessionDetail>('/retellings/' + encodeURIComponent(id)),
+    assess: (id: string, transcriptVersion: number) =>
+      send<Report>('/retellings/' + encodeURIComponent(id) + '/reports', {
+        method: 'POST',
+        body: JSON.stringify({ transcriptVersion }),
+      }),
+    finish: (id: string, reportId: string, transcriptVersion: number) =>
+      send<FinishResult>('/retellings/' + encodeURIComponent(id) + '/finish', {
+        method: 'POST',
+        body: JSON.stringify({ reportId, transcriptVersion }),
+      }),
     patch: (id: string, input: PatchRetellingInput) =>
       send<SessionView>('/retellings/' + encodeURIComponent(id), {
         method: 'PATCH',

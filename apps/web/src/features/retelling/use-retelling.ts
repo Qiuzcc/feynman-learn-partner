@@ -19,8 +19,10 @@ type Phase =
   | 'paused'
   | 'segmented'
   | 'error'
+type Intent = 'assess' | 'history' | 'finish'
 type State = {
   session?: SessionView
+  review?: { intent: Intent; phase: 'loading' | 'ready' | 'failed' }
   phase: Phase
   mode?: AccessMode
   partial: string
@@ -56,6 +58,7 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
   let draining: Promise<SessionView> | undefined
   let saving: Promise<void> | undefined
   let editing: Promise<boolean> | undefined
+  let reviewing: AbortController | undefined
   let loading = false
   function update(changes: Partial<State>) {
     if (signal.aborted) return
@@ -277,6 +280,60 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
     })
     return draining
   }
+  function closeReview() {
+    reviewing?.abort()
+    reviewing = undefined
+    update({ review: undefined })
+  }
+  async function review(intent: Intent) {
+    if (reviewing || signal.aborted || !state.session) return
+    const request = new AbortController()
+    reviewing = request
+    const local = AbortSignal.any([signal, request.signal])
+    const client = retellingApi({
+      ...scope,
+      signal: AbortSignal.any([local, AbortSignal.timeout(180_000)]),
+    })
+    update({ review: { intent, phase: 'loading' } })
+    try {
+      const wasRecording = Boolean(active)
+      const saved = await drain()
+      local.throwIfAborted()
+      if (wasRecording && state.error) throw new Error('unconfirmed')
+      const { reports, transcriptVersion } = saved
+      const latest = reports.at(-1)
+      let expected = latest
+      if (
+        intent === 'assess' &&
+        latest?.transcriptVersion !== transcriptVersion
+      ) {
+        if (
+          saved.status !== 'draft' ||
+          !saved.segments.some(s => s.text.trim())
+        )
+          throw new Error('unavailable')
+        expected = await client.assess(id, transcriptVersion)
+        local.throwIfAborted()
+      }
+      // 封段和纠错只返回报告摘要。阅读旧轮次时使用当时保存的转写。
+      if (expected !== latest || reports.some(r => !('transcript' in r))) {
+        const detail = await client.get(id)
+        local.throwIfAborted()
+        if (
+          state.session !== saved ||
+          detail.transcriptVersion !== transcriptVersion ||
+          detail.reports.at(-1)?.id !== expected?.id
+        )
+          throw new Error('stale')
+        restore(detail, state.error)
+      }
+      update({ review: { intent, phase: 'ready' } })
+    } catch {
+      if (!local.aborted) update({ review: { intent, phase: 'failed' } })
+    } finally {
+      if (reviewing === request) reviewing = undefined
+    }
+  }
   async function saveModes() {
     try {
       while (state.session && state.mode !== state.session.mode) {
@@ -344,6 +401,8 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
   }
   return {
     start,
+    reviewSession: review,
+    closeReview,
     pause: () => drain().catch(() => {}),
     endSegment: () => drain('segment').catch(() => {}),
     drain: () => drain(),

@@ -16,14 +16,17 @@ export function Transcript({
   room,
   expanded,
   onExpand,
+  editing,
+  onEditingChange,
 }: {
   room: Room
   expanded: boolean
   onExpand: (value: boolean) => void
+  editing: boolean
+  onEditingChange: (value: boolean) => void
 }) {
   const { session, phase, partial, segment, saving } = room
   const [hidden, setHidden] = useState(false)
-  const [editing, setEditing] = useState(false)
   const [follow, setFollow] = useState(true)
   const scroll = useRef<HTMLDivElement>(null)
   const segments = session?.segments
@@ -76,7 +79,7 @@ export function Transcript({
             <button
               disabled={saving}
               className="text-primary"
-              onClick={() => setEditing(true)}
+              onClick={() => onEditingChange(true)}
             >
               <SquarePen />
               修正转写
@@ -155,7 +158,7 @@ export function Transcript({
           回到最新
         </Button>
       )}
-      {editing && <Editor room={room} close={() => setEditing(false)} />}
+      {editing && <Editor room={room} close={() => onEditingChange(false)} />}
     </section>
   )
 }

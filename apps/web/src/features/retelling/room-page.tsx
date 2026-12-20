@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BookOpen,
   CircleCheck,
+  ClipboardCheck,
   List,
   Mic,
   Pause,
@@ -18,6 +19,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import { cn } from '@/lib/utils'
 import { loadReadiness, useRetellingQuery } from './api'
+import { AssessmentDialog } from './assessment-dialog'
 import { Listener } from './listener'
 import { Transcript } from './transcript'
 import type { useRetelling } from './use-retelling'
@@ -153,7 +155,12 @@ const Wave = memo(function Wave({ live }: { live: boolean }) {
 function Dock({ room, children }: { room: Room; children?: ReactNode }) {
   const { phase, saving } = room
   const live = phase === 'recording'
-  const next = phase === 'segmented'
+  const next =
+    phase === 'segmented' ||
+    (phase === 'paused' &&
+      !!room.session?.reports.length &&
+      room.session.reports.at(-1)?.transcriptVersion ===
+        room.session.transcriptVersion)
   const canStart = ['idle', 'paused', 'segmented'].includes(phase) && !saving
   const Icon = next ? Plus : Play
   return (
@@ -188,7 +195,7 @@ function Dock({ room, children }: { room: Room; children?: ReactNode }) {
           </div>
         </div>
         <Wave live={live} />
-        <div className="flex flex-wrap gap-2.5 sm:[&_button]:h-11 sm:[&_button]:px-4">
+        <div className="flex flex-wrap gap-2 max-sm:justify-end sm:gap-2.5 sm:[&_button]:h-11 sm:[&_button]:px-4">
           {live ? (
             <>
               <Button variant="outline" onClick={room.pause}>
@@ -202,7 +209,11 @@ function Dock({ room, children }: { room: Room; children?: ReactNode }) {
             </>
           ) : (
             <>
-              <Button disabled={!canStart} onClick={() => void room.start?.()}>
+              <Button
+                variant={room.session?.segments.length ? 'outline' : 'default'}
+                disabled={!canStart}
+                onClick={() => void room.start?.(next ? 'new' : 'resume')}
+              >
                 <Icon />
                 {next
                   ? '录制下一段'
@@ -210,16 +221,18 @@ function Dock({ room, children }: { room: Room; children?: ReactNode }) {
                     ? '开始录音'
                     : '继续录音'}
               </Button>
-              {phase === 'paused' && room.session?.segments.length !== 0 && (
-                <Button
-                  variant="outline"
-                  disabled={!canStart}
-                  onClick={() => void room.start?.('new')}
-                >
-                  <Plus />
-                  录制下一段
-                </Button>
-              )}
+              {!next &&
+                phase === 'paused' &&
+                room.session?.segments.length !== 0 && (
+                  <Button
+                    variant="outline"
+                    disabled={!canStart}
+                    onClick={() => void room.start?.('new')}
+                  >
+                    <Plus />
+                    录制下一段
+                  </Button>
+                )}
             </>
           )}
           {children}
@@ -234,12 +247,19 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
   const { data } = useRetellingQuery(loadReadiness)
   const inset = useDesktopTrafficLightInset(true)
   const [expanded, setExpanded] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [exiting, setExiting] = useState(false)
   const live = phase === 'recording'
   const busy = phase === 'draining' || phase === 'connecting'
   const support = mode !== 'closed'
   const finished = session?.status === 'finished'
   const last = session?.reports.at(-1)
+  const current = last && last.transcriptVersion === session?.transcriptVersion
+  const questions = !finished && last?.followUpQuestions.join(' ')
+  const blocked =
+    editing || busy || room.saving || phase === 'error' || !!room.review
+  const empty =
+    !room.partial.trim() && !session?.segments.some(s => s.text.trim())
   const round =
     (session?.reports.length ?? 0) +
     (last && last.transcriptVersion === session?.transcriptVersion ? 0 : 1)
@@ -259,8 +279,8 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
     <div className="flex h-dvh min-h-0 min-w-0 flex-col bg-[radial-gradient(ellipse_55%_58%_at_50%_39%,#eaf2ff70,transparent),linear-gradient(180deg,#fff_10%,#f6f9ff_57%,#fff_97%)] dark:bg-[radial-gradient(ellipse_at_center,#1e2a39,transparent)]">
       <header
         className={cn(
-          'flex h-[62px] shrink-0 items-center gap-3.5 border-b bg-background pr-6 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]',
-          inset ? 'pl-20' : 'pl-6',
+          'flex h-[62px] shrink-0 items-center gap-1.5 border-b bg-background pr-2 [-webkit-app-region:drag] sm:gap-3.5 sm:pr-6 [&_button]:[-webkit-app-region:no-drag]',
+          inset ? 'pl-20' : 'pl-2 sm:pl-6',
         )}
       >
         <Button
@@ -276,6 +296,24 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
         <h1 className="min-w-0 flex-1 truncate text-title font-semibold">
           {session?.title ?? '费曼复述'}
         </h1>
+        {last && (
+          <Button
+            variant="ghost"
+            disabled={blocked}
+            onClick={() => void room.reviewSession?.('history')}
+          >
+            历轮报告
+          </Button>
+        )}
+        {session && !finished && (
+          <Button
+            variant="outline"
+            disabled={blocked}
+            onClick={() => void room.reviewSession?.('finish')}
+          >
+            结束复述
+          </Button>
+        )}
       </header>
       {error && (
         <div
@@ -337,7 +375,11 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
               ) : (
                 <>
                   <CircleCheck className="size-3.5 text-teal-600" />
-                  {live ? '已保存确认的转写' : '草稿已保存'}
+                  {last && !current
+                    ? '转写已更新，请重新评估'
+                    : live
+                      ? '已保存确认的转写'
+                      : '草稿已保存'}
                 </>
               )}
             </div>
@@ -374,37 +416,55 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
                 <Listener className="w-[93%] drop-shadow-[0_12px_10px_#149d8826]" />
               </div>
               <div className="mt-1 text-meta font-semibold tracking-wide text-teal-600 dark:text-teal-300">
-                倾听者 · 第 {round} 轮
+                {questions ? '上轮追问' : '倾听者'} · 第 {round} 轮
               </div>
               <h2
                 className={cn(
-                  'mt-2 max-w-[24em] font-semibold tracking-wide text-balance text-[#192849] dark:text-foreground',
+                  'mt-2 max-w-[min(100%,24em)] font-semibold tracking-wide text-balance wrap-anywhere text-[#192849] dark:text-foreground',
                   support || expanded
                     ? 'text-title'
                     : 'text-title sm:[font-size:clamp(1.45rem,2.36vw,2.15rem)] sm:leading-[1.52]',
                 )}
               >
-                {finished
-                  ? '这次复述已结束。'
-                  : live
-                    ? '我在听，按你的节奏慢慢讲。'
-                    : phase === 'idle'
-                      ? '准备好就开始讲吧。'
-                      : phase === 'segmented'
-                        ? '这一段讲完了。'
-                        : busy
-                          ? labels[phase]
-                          : '休息一下，准备好再继续。'}
+                {questions ||
+                  (finished
+                    ? '这次复述已结束。'
+                    : live
+                      ? '我在听，按你的节奏慢慢讲。'
+                      : phase === 'idle'
+                        ? '准备好就开始讲吧。'
+                        : phase === 'segmented'
+                          ? '这一段讲完了。'
+                          : busy
+                            ? labels[phase]
+                            : '休息一下，准备好再继续。')}
               </h2>
-              {live && (
+              {live && !last && (
                 <p className="mt-3 text-meta text-muted-foreground">
                   提交评估后，我会给你反馈和追问。
                 </p>
               )}
             </section>
           </main>
-          <Transcript room={room} expanded={expanded} onExpand={setExpanded} />
-          {!finished && <Dock room={room} />}
+          <Transcript
+            room={room}
+            expanded={expanded}
+            onExpand={setExpanded}
+            editing={editing}
+            onEditingChange={setEditing}
+          />
+          {!finished && (
+            <Dock room={room}>
+              <Button
+                disabled={empty || blocked}
+                onClick={() => void room.reviewSession?.('assess')}
+              >
+                <ClipboardCheck />
+                {current && !live ? '查看评估' : '提交评估'}
+              </Button>
+            </Dock>
+          )}
+          {room.review && <AssessmentDialog room={room} onBack={onBack} />}
           {exiting && (
             <Dialog open onOpenChange={setExiting}>
               <DialogContent>

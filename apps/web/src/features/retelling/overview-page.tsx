@@ -22,6 +22,7 @@ import {
 import { Listener } from './listener'
 import { PrepareDialog } from './prepare-dialog'
 import { ReportView, StatusBar } from './report-view'
+import { MemoryRetry } from './finish-dialog'
 
 type Doc = Overview['documents'][number]
 type Day = Overview['days'][number]
@@ -314,6 +315,7 @@ function Documents({
 function Rounds({ session }: { session: SessionDetail }) {
   const [roundId, setRoundId] = useState(session.finalReportId)
   const reports = session.reports
+  const finalReport = reports.find(r => r.id === session.finalReportId)
   const index = reports.findIndex(r => r.id === roundId)
   const report = reports[index]
   if (!report) return <p role="alert">找不到本次复述的报告。</p>
@@ -332,6 +334,11 @@ function Rounds({ session }: { session: SessionDetail }) {
         ))}
       </select>
       <div className="min-w-0 sm:col-span-2">
+        {session.memoryStatus === 'pending' && finalReport && (
+          <div hidden={report.id !== finalReport.id}>
+            <MemoryRetry id={session.id} report={finalReport} />
+          </div>
+        )}
         <ReportView report={report} previous={reports[index - 1]} />
       </div>
     </>
