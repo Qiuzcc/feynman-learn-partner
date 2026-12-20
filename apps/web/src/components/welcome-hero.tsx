@@ -14,7 +14,7 @@ export function WelcomeHero() {
       <div className="relative isolate mb-4 w-[100px] before:absolute before:-inset-x-1/3 before:-inset-y-1/4 before:-z-10 before:bg-radial before:from-[#ccf6ee]/70 before:to-transparent before:to-70% dark:before:from-[#154641]/70 @min-[640px]:w-[114px]">
         <ThinkingMascot className="w-full overflow-visible drop-shadow-[0_5px_6px_#167a7921]" />
       </div>
-      <h1 className="text-3xl leading-tight font-bold tracking-tight text-balance [--text-3xl:min(2rem,7.4cqw)]">
+      <h1 className="welcome-heading text-hero font-bold tracking-tight text-balance">
         费曼学习法 · 从问题到理解
       </h1>
       <p className="mt-2.5 text-meta text-balance text-muted-foreground @min-[640px]:text-body">

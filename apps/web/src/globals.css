@@ -277,3 +277,26 @@
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
 
 @custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
+
+/* 自适应标题保留语义类的行高和全局字号缩放。 */
+@layer utilities {
+  .welcome-heading.text-hero {
+    font-size: min(var(--text-hero), 7.4cqw);
+  }
+
+  .library-heading.text-page {
+    @container (width < 761px) {
+      font-size: 1.5625rem;
+    }
+    @container (width < 381px) {
+      font-size: 1.3125rem;
+    }
+  }
+
+  .retelling-prompt.text-title {
+    @variant sm {
+      font-size: clamp(1.45rem, 2.36vw, 2.15rem);
+      line-height: 1.52;
+    }
+  }
+}

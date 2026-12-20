@@ -451,7 +451,7 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
                       'mt-2 max-w-[min(100%,24em)] font-semibold tracking-wide text-balance wrap-anywhere text-[#192849] dark:text-foreground',
                       support || expanded
                         ? 'text-title'
-                        : 'text-title sm:[font-size:clamp(1.45rem,2.36vw,2.15rem)] sm:leading-[1.52]',
+                        : 'retelling-prompt text-title',
                     )}
                   >
                     {finished
