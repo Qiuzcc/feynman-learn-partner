@@ -428,3 +428,35 @@
     }
   }
 }
+
+.markdown-editor .milkdown .ProseMirror {
+  [hidden] {
+    display: none;
+  }
+  span[data-ocr] {
+    display: inline-block;
+    width: 100%;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 0.65rem 1rem;
+    font-size: 0;
+    color: var(--muted-foreground);
+    &::before {
+      content: '▸  图片识别文字';
+      font-size: var(--text-meta);
+    }
+    &[aria-expanded='true']::before {
+      content: '▾  图片识别文字';
+    }
+    &[aria-expanded='true']::after {
+      display: block;
+      content: attr(data-ocr);
+      font-size: var(--text-meta);
+      white-space: pre-wrap;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+    }
+  }
+}

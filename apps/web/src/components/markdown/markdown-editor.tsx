@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { createCodeConfig, setEditorReadOnly } from './markdown-code'
+import { observeReading } from './markdown-reading'
 import { observeMermaidHosts, type MermaidHost } from './mermaid-host'
 import { MermaidPreview } from './mermaid-preview'
 
@@ -11,6 +12,8 @@ import '@milkdown/crepe/theme/frame.css'
 import './markdown-editor.css'
 
 export type MarkdownEditorProps = {
+  readingTitle?: string
+  onTitleMatch?: (matches: boolean) => void
   density?: 'comfortable' | 'compact'
   defaultValue: string
   onChange: (markdown: string) => void
@@ -22,6 +25,8 @@ export type MarkdownEditorProps = {
 }
 
 export function MarkdownEditor({
+  readingTitle,
+  onTitleMatch,
   density = 'comfortable',
   defaultValue,
   onChange,
@@ -132,6 +137,12 @@ export function MarkdownEditor({
       )
     }
   }, [readOnly])
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (root && readingTitle !== undefined && readOnly)
+      return observeReading(root, readingTitle, onTitleMatch)
+  }, [readingTitle, readOnly, onTitleMatch])
 
   return (
     <>

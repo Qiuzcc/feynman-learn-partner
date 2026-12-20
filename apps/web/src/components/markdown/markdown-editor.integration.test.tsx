@@ -189,3 +189,45 @@ it('closes fullscreen on masking and keeps wheel scrolling outside the diagram z
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(onChange).not.toHaveBeenCalled()
 })
+
+it('projects imported markup only while reading without changing the original Crepe document', async () => {
+  const onChange = vi.fn()
+  const match = vi.fn()
+  const ocr = '<!-- 这是一张图片，ocr 内容为：示例 -->'
+  const source = [
+    '## 项目 **说明**',
+    ocr,
+    '前面 <font style="color:red;">重点</font> 后面',
+    '`<font>code</font>`',
+    '## 项目 说明',
+    '<font>不完整',
+    '```html\n' + ocr + '\n```',
+  ].join('\n\n')
+  const editor = (readOnly: boolean) => (
+    <MarkdownEditor
+      defaultValue={source}
+      onChange={onChange}
+      readOnly={readOnly}
+      readingTitle="项目 说明"
+      onTitleMatch={match}
+    />
+  )
+  const { container, rerender } = render(editor(true))
+  const note = await screen.findByRole('button', { name: /图片识别文字/ })
+  expect(note).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(note)
+  expect(note).toHaveAttribute('aria-expanded', 'true')
+  expect(match).toHaveBeenCalledWith(true)
+  expect(screen.getAllByRole('heading')).toHaveLength(1)
+  expect(screen.getByText('<font style="color:red;">')).not.toBeVisible()
+  expect(screen.getByText('<font>code</font>')).toBeVisible()
+  expect(screen.getByText('<font>')).toBeVisible()
+  const root = container.querySelector('.ProseMirror')!
+  const original = root.textContent
+  rerender(editor(false))
+  expect(screen.getAllByRole('heading')).toHaveLength(2)
+  expect(screen.getByText('<font style="color:red;">')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /图片识别文字/ })).toBeNull()
+  expect(root.textContent).toEqual(original)
+  expect(onChange).not.toHaveBeenCalled()
+})
