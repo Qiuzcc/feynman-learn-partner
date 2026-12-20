@@ -214,7 +214,20 @@ export function ModelSelector({
 
   if (useWorkspaceMasked()) return null
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root
+      open={open}
+      onOpenChange={(nextOpen, details) => {
+        if (
+          !nextOpen &&
+          details.reason !== 'outside-press' &&
+          details.reason !== 'trigger-press'
+        ) {
+          details.cancel()
+          return
+        }
+        setOpen(nextOpen)
+      }}
+    >
       <Popover.Trigger
         render={<ModelTrigger loading={status === 'loading' && !modelName} />}
       >

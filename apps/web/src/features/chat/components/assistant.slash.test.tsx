@@ -1,5 +1,6 @@
 import { RUN_LIMIT_MESSAGE } from '@/features/chat/conversations/chat-runtime-registry'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
+import { renderWithProbeRouter } from '@/test/router'
 import { testScope } from '@/test/scope'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -94,10 +95,15 @@ function AssistantHarness({
   initialMessages,
   threadId,
   sendDisabledReason,
+  modelProps,
 }: {
   initialMessages: UIMessage[]
   threadId: string
   sendDisabledReason?: AssistantProps['sendDisabledReason']
+  modelProps?: Pick<
+    AssistantProps,
+    'modelConfig' | 'modelOptions' | 'onModelConfigChange'
+  >
 }) {
   const runtime = useChatRuntime({
     id: threadId,
@@ -112,6 +118,7 @@ function AssistantHarness({
         modelConfig={null}
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}
+        {...modelProps}
         initialPage={{ hasMore: false, nextCursor: null }}
         sendDisabledReason={sendDisabledReason}
       />
@@ -136,6 +143,62 @@ function renderAssistant(
     </WorkspaceScopeProvider>,
   )
 }
+
+it('keeps the model panel open as the conversation accepts consecutive choices', async () => {
+  const user = userEvent.setup()
+  const models: AssistantProps['modelOptions']['models'] = [
+    'first',
+    'second',
+  ].map(id => ({
+    id,
+    modelId: id,
+    providerId: 'deepseek',
+    providerName: 'DeepSeek',
+    connectionId: 'one',
+    baseUrl: 'https://example.com',
+    status: 'connected',
+    reasoningLevels: ['low', 'high'],
+    contextWindow: 400_000,
+  }))
+  const onModelConfigChange = vi
+    .fn<AssistantProps['onModelConfigChange']>()
+    .mockResolvedValue({ ok: true })
+  const view = (modelConfig: AssistantProps['modelConfig']) => (
+    <WorkspaceScopeProvider scope={testScope}>
+      <AssistantHarness
+        initialMessages={[]}
+        threadId="thread-a"
+        modelProps={{
+          modelConfig,
+          modelOptions: { models, status: 'ready' },
+          onModelConfigChange,
+        }}
+      />
+    </WorkspaceScopeProvider>
+  )
+  const { rerenderUi } = await renderWithProbeRouter(
+    view({
+      modelEntryId: 'first',
+      reasoningLevel: 'low',
+      contextUsageLimit: 200_000,
+    }),
+  )
+  await user.click(screen.getByRole('button', { name: 'first' }))
+  const panel = screen.getByRole('dialog')
+  for (const name of [/second/, '高', '400K']) {
+    await user.click(screen.getByRole('radio', { name }))
+    const next = onModelConfigChange.mock.calls.at(-1)![0]
+    rerenderUi(view({ ...next, reasoningLevel: next.reasoningLevel ?? null }))
+    expect(panel).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+  }
+  expect(onModelConfigChange).toHaveBeenCalledTimes(3)
+  await user.click(screen.getByRole('textbox'))
+  expect(panel).not.toBeInTheDocument()
+})
 
 describe('Assistant context usage', () => {
   const reply = {

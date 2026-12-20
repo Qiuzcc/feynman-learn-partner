@@ -162,10 +162,8 @@ describe('Assistant', () => {
         initialPage={{ hasMore: false, nextCursor: null }}
       />,
     )
-    const props = mocks.thread.mock.calls.at(-1)?.[0] as {
-      components?: { ComposerExtra?: unknown; Welcome?: unknown }
-    }
+    const props = mocks.thread.mock.calls.at(-1)?.[0] as ThreadProps
     expect(props.components?.Welcome).toBeTypeOf('function')
-    expect(props.components?.ComposerExtra).toBeTypeOf('function')
+    expect(props.components?.composerExtra).toBeDefined()
   })
 })

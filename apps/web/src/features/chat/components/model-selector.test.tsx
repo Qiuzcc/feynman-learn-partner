@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -63,6 +63,24 @@ beforeEach(() => {
 })
 
 describe('ModelSelector', () => {
+  it('only dismisses on an outside click, not Escape or focus changes', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <ModelSelector {...props()} />
+        <button>outside</button>
+      </>,
+    )
+    await user.click(screen.getByRole('button', { name: /gpt/i }))
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    const outside = screen.getByRole('button', { name: 'outside' })
+    await act(async () => outside.focus())
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await user.click(outside)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('saves the 1M tier for a model with exactly one million tokens', async () => {
     const user = userEvent.setup()
     const value = props({ models: [{ ...gpt, contextWindow: 1_000_000 }] })

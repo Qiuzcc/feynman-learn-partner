@@ -7,6 +7,7 @@ import {
   createContext,
   type ComponentType,
   type PropsWithChildren,
+  type ReactNode,
 } from 'react'
 
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart
@@ -19,7 +20,7 @@ export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart
  * `ToolFallback`. When `TaskGroup` is set, tool calls that carry a nested
  * conversation and have no registered UI render through it instead of the
  * tool group; without it they render like any other tool call.
- * `ComposerExtra` renders in the composer's action row beside the attach
+ * `composerExtra` renders in the composer's action row beside the attach
  * button. `ComposerContextUsage` renders at the end of that row, before the
  * dictation and send controls.
  */
@@ -39,7 +40,7 @@ export type ThreadComponents = {
   ReasoningGroup?:
     ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>> | undefined
   TaskGroup?: ComponentType<{ group: ThreadGroupPart }> | undefined
-  ComposerExtra?: ComponentType | undefined
+  composerExtra?: ReactNode
   ComposerContextUsage?: ComponentType<{ disabled: boolean }> | undefined
   ExchangeTail?: ComponentType<{ messageId: string | null }> | undefined
 }
