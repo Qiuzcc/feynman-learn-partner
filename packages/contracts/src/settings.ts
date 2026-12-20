@@ -135,12 +135,7 @@ type SpeechProviderSummary = {
 export type SpeechProviderSettings = SpeechProviderSummary &
   (
     | { provider: 'bailian'; workspaceId: string | null }
-    | {
-        provider: 'volcengine'
-        resourceOptions: readonly { id: string; label: string }[]
-        defaultResourceId: string
-        resourceId: string | null
-      }
+    | { provider: 'volcengine' }
   )
 
 export type SpeechSettingsResponse = {
@@ -154,11 +149,9 @@ export type SaveSpeechInput =
       provider: 'bailian'
       apiKey?: string
       workspaceId?: string
-      resourceId?: never
     }
   | {
       provider: 'volcengine'
       apiKey?: string
-      resourceId?: string
       workspaceId?: never
     }

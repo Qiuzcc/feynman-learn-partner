@@ -126,7 +126,13 @@ export function mountSettings(
   routes.put(
     '/speech',
     handler(async (c, store) =>
-      c.json(await store.saveSpeech(version(c), await c.req.json())),
+      c.json(
+        await store.saveSpeech(
+          version(c),
+          await c.req.json(),
+          c.req.raw.signal,
+        ),
+      ),
     ),
   )
   routes.post(

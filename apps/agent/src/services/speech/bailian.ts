@@ -5,7 +5,11 @@ import { openSpeechSocket } from './socket'
 import type { SpeechEvent, SpeechStream } from './types'
 
 const envelope = z.object({
-  header: z.object({ task_id: z.string(), event: z.string() }),
+  header: z.object({
+    task_id: z.string(),
+    event: z.string(),
+    error_code: z.unknown().optional(),
+  }),
   payload: z.unknown(),
 })
 const result = z.object({
@@ -77,6 +81,11 @@ export function openBailian(
           case 'task-finished':
             return [{ type: 'done' }]
           case 'task-failed':
+            if (
+              header.error_code === 'InvalidApiKey' ||
+              header.error_code === 'invalid_api_key'
+            )
+              return [{ type: 'error', code: 'auth' }]
             return [{ type: 'error', code: 'provider' }]
           default:
             return [{ type: 'error', code: 'protocol' }]

@@ -1,0 +1,1 @@
+ALTER TABLE "app"."speech_settings" DROP COLUMN "resource_id";

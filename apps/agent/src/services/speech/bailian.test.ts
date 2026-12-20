@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { testSpeechConnection } from './index'
 import { openBailian } from './bailian'
 import type { SpeechEvent } from './types'
 
@@ -23,7 +24,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function setup(controller = new AbortController()) {
+function mockSocket() {
   const socket = Object.assign(new EventEmitter(), {
     send: vi.fn(),
     close: vi.fn(),
@@ -32,6 +33,11 @@ function setup(controller = new AbortController()) {
   connect.mockImplementation(function () {
     return socket
   })
+  return socket
+}
+
+function setup(controller = new AbortController()) {
+  const socket = mockSocket()
   const events: SpeechEvent[] = []
   const stream = openBailian(
     config,
@@ -63,6 +69,51 @@ function setup(controller = new AbortController()) {
   }
   return { stream, socket, controller, events, command, receive, start }
 }
+
+it.each([
+  ['task-started', undefined],
+  ['task-failed', 'auth'],
+  ['timeout', 'timeout'],
+  ['abort', 'network'],
+] as const)(
+  '连接验证等待会话就绪且仅发送启动命令，结束后释放资源 %s',
+  async (outcome, expected) => {
+    const socket = mockSocket()
+    const controller = new AbortController()
+    const pending = testSpeechConnection(config, controller.signal)
+    socket.emit('open')
+    const { header } = JSON.parse(socket.send.mock.calls[0]![0])
+    expect(header.action).toBe('run-task')
+    if (outcome === 'timeout') vi.advanceTimersByTime(10_000)
+    else if (outcome === 'abort') controller.abort()
+    else
+      socket.emit(
+        'message',
+        Buffer.from(
+          JSON.stringify({
+            header: {
+              task_id: header.task_id,
+              event: outcome,
+              error_code: 'InvalidApiKey',
+              error_message: config.apiKey,
+            },
+            payload: {},
+          }),
+        ),
+        false,
+      )
+    expect(await pending).toBe(expected)
+    expect(socket.send).toHaveBeenCalledOnce()
+    expect(socket.terminate).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  },
+)
+
+it('工作空间请求被拒绝时提示用户检查配置', () => {
+  const { socket, events } = setup()
+  socket.emit('unexpected-response', {}, { statusCode: 404 })
+  expect(events).toEqual([{ type: 'error', code: 'provider' }])
+})
 
 async function replayBailian() {
   const { stream, socket, events, receive, command } = setup()

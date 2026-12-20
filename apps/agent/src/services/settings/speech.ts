@@ -18,7 +18,6 @@ const { bailian, volcengine } = SPEECH_PROVIDER_PRESETS
 const workspace = z
   .string()
   .regex(/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/)
-const resource = z.enum(volcengine.resourceOptions.map(option => option.id))
 const apiKey = z
   .string()
   .trim()
@@ -35,7 +34,6 @@ export const speechInput = z.discriminatedUnion('provider', [
   z.strictObject({
     provider: z.literal(volcengine.provider),
     apiKey,
-    resourceId: resource.optional(),
   }),
 ])
 
@@ -65,7 +63,6 @@ export async function readSpeechSettings(
       active: userSettings.activeSpeechProvider,
       provider: speechSettings.provider,
       workspaceId: speechSettings.workspaceId,
-      resourceId: speechSettings.resourceId,
     })
     .from(userSettings)
     .leftJoin(speechSettings, eq(speechSettings.userId, userSettings.userId))
@@ -84,48 +81,91 @@ export async function readSpeechSettings(
       {
         ...summary(volcengine, Boolean(volc)),
         provider: volcengine.provider,
-        resourceOptions: volcengine.resourceOptions,
-        defaultResourceId: volcengine.defaultResourceId,
-        resourceId: volc?.resourceId ?? null,
       },
     ],
   }
 }
 
-export async function writeSpeechSettings(
-  tx: Pick<Database, 'select' | 'insert' | 'update'>,
+function speechConfig(
+  provider: SpeechProvider,
+  apiKey: string,
+  workspaceId: string | null | undefined,
+): SpeechConfig {
+  if (
+    provider === bailian.provider &&
+    workspaceId &&
+    workspace.safeParse(workspaceId).success
+  ) {
+    return {
+      provider,
+      apiKey,
+      workspaceId,
+      model: bailian.model,
+      auth: bailian.auth,
+      endpoint: bailian.endpoint.replace('{workspaceId}', workspaceId),
+    }
+  }
+  if (provider === volcengine.provider) {
+    return {
+      provider,
+      apiKey,
+      resourceId: volcengine.resourceId,
+      model: volcengine.model,
+      auth: volcengine.auth,
+      endpoint: volcengine.endpoint,
+    }
+  }
+  throw new SettingsError(409, 'Invalid speech configuration')
+}
+
+export async function prepareSpeechSettings(
+  db: Pick<Database, 'select'>,
   credentials: Credentials,
   userId: string,
+  version: number,
   input: z.infer<typeof speechInput>,
 ) {
   const { provider } = input
-  const [previous] = await tx
-    .select()
-    .from(speechSettings)
-    .where(
+  const [row] = await db
+    .select({ version: userSettings.version, setting: speechSettings })
+    .from(userSettings)
+    .leftJoin(
+      speechSettings,
       and(
-        eq(speechSettings.userId, userId),
+        eq(speechSettings.userId, userSettings.userId),
         eq(speechSettings.provider, provider),
       ),
     )
-  const encryptedApiKey = input.apiKey
-    ? credentials.seal(scope(userId, provider), input.apiKey)
-    : previous?.encryptedApiKey
-  if (!encryptedApiKey) throw new SettingsError(400, 'API key is required')
-
+    .where(eq(userSettings.userId, userId))
+  if ((row?.version ?? 0) !== version)
+    throw new SettingsError(409, 'Settings version conflict')
+  const previous = row?.setting
+  const key =
+    input.apiKey ||
+    (previous &&
+      credentials.open(scope(userId, provider), previous.encryptedApiKey))
+  if (!key) throw new SettingsError(400, 'API key is required')
   const workspaceId =
-    input.provider === 'bailian'
+    input.provider === bailian.provider
       ? (input.workspaceId ?? previous?.workspaceId)
       : null
-  if (provider === 'bailian' && !workspaceId)
+  if (provider === bailian.provider && !workspaceId)
     throw new SettingsError(400, 'Workspace ID is required')
-  const resourceId =
-    input.provider === 'volcengine'
-      ? (input.resourceId ??
-        previous?.resourceId ??
-        volcengine.defaultResourceId)
-      : null
-  const values = { encryptedApiKey, workspaceId, resourceId }
+  return speechConfig(provider, key, workspaceId)
+}
+
+export async function writeSpeechSettings(
+  tx: Pick<Database, 'insert' | 'update'>,
+  credentials: Credentials,
+  userId: string,
+  config: SpeechConfig,
+) {
+  const { provider } = config
+  const values = {
+    encryptedApiKey: credentials.seal(scope(userId, provider), config.apiKey),
+    workspaceId:
+      config.provider === bailian.provider ? config.workspaceId : null,
+  }
   await tx
     .insert(speechSettings)
     .values({ userId, provider, ...values })
@@ -167,33 +207,6 @@ export function createSpeechResolver({
       scope(userId, setting.provider),
       setting.encryptedApiKey,
     )
-    if (
-      setting.provider === bailian.provider &&
-      workspace.safeParse(setting.workspaceId).success
-    ) {
-      const workspaceId = setting.workspaceId!
-      return {
-        provider: bailian.provider,
-        apiKey: key,
-        workspaceId,
-        model: bailian.model,
-        auth: bailian.auth,
-        endpoint: bailian.endpoint.replace('{workspaceId}', workspaceId),
-      }
-    }
-    if (
-      setting.provider === volcengine.provider &&
-      resource.safeParse(setting.resourceId).success
-    ) {
-      return {
-        provider: volcengine.provider,
-        apiKey: key,
-        resourceId: setting.resourceId!,
-        model: volcengine.model,
-        auth: volcengine.auth,
-        endpoint: volcengine.endpoint,
-      }
-    }
-    throw new SettingsError(409, 'Invalid speech configuration')
+    return speechConfig(setting.provider, key, setting.workspaceId)
   }
 }

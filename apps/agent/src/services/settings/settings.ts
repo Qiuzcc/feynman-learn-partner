@@ -24,7 +24,13 @@ import {
   testWebSearchConnection,
   type ModelTestInput,
 } from './model-connection-tester'
-import { readSpeechSettings, writeSpeechSettings, speechInput } from './speech'
+import { testSpeechConnection, type openSpeech } from '../speech'
+import {
+  prepareSpeechSettings,
+  readSpeechSettings,
+  writeSpeechSettings,
+  speechInput,
+} from './speech'
 import type { BackendPools } from '../../db/pools'
 import { createCredentials, type Scope } from './credentials'
 import {
@@ -42,6 +48,7 @@ export type SettingsDeps = {
   credentials: ReturnType<typeof createCredentials>
   modelTester?:
     ((input: ModelTestInput) => Promise<ModelTestResult[]>) | undefined
+  openSpeech?: typeof openSpeech | undefined
   webSearchTester?: ((key: string) => Promise<void>) | undefined
 }
 export { SettingsError } from './settings-types'
@@ -211,11 +218,34 @@ export class SettingsStore {
   async saveSpeech(
     version: number,
     input: unknown,
+    signal: AbortSignal,
   ): Promise<SpeechSettingsResponse> {
     const parsed = speechInput.parse(input)
     const { userId } = this.owner
+    const { db, credentials, openSpeech } = this.deps
+    const config = await prepareSpeechSettings(
+      db,
+      credentials,
+      userId,
+      version,
+      parsed,
+    )
+    const failure = await testSpeechConnection(config, signal, openSpeech)
+    signal.throwIfAborted()
+    if (failure) {
+      const status = {
+        auth: 422,
+        provider: 422,
+        timeout: 504,
+        network: 502,
+        protocol: 502,
+      }
+      throw new SettingsError(status[failure], `speech_${failure}`)
+    }
+    // 验证期间不持有数据库锁。提交时再次比较版本，仅写入已验证的配置。
     return this.versionedChange(version, async tx => {
-      await writeSpeechSettings(tx, this.deps.credentials, userId, parsed)
+      signal.throwIfAborted()
+      await writeSpeechSettings(tx, credentials, userId, config)
       return readSpeechSettings(tx, userId)
     })
   }

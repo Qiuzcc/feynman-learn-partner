@@ -122,9 +122,11 @@ export function openSpeechSocket(
     if (state === 'starting') write(protocol.start())
   })
   socket.on('message', receive)
-  socket.on('unexpected-response', (_, { statusCode }) =>
-    fail(statusCode === 401 || statusCode === 403 ? 'auth' : 'network'),
-  )
+  socket.on('unexpected-response', (_, { statusCode }) => {
+    if (statusCode === 401 || statusCode === 403) return fail('auth')
+    if (statusCode === 400 || statusCode === 404) return fail('provider')
+    fail('network')
+  })
   socket.on('error', () => fail('network'))
   socket.on('close', () => fail('network'))
   return stream

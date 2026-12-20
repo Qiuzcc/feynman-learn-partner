@@ -6,6 +6,7 @@ import type {
   SpeechSettingsResponse,
   SaveSpeechInput,
 } from '@feynman-learn-partner/contracts'
+import type { SpeechConfig } from '../../../src/services/settings/settings-types'
 import { startBackend } from '../../../src/api/server'
 import { user } from '../../../src/db/schema'
 import { createSpeechResolver } from '../../../src/services/settings/speech'
@@ -21,6 +22,11 @@ const secret = 'synthetic-speech-key'
 const bailian = { provider: 'bailian', workspaceId: 'ws-123', apiKey: secret }
 const volcengine = { provider: 'volcengine', apiKey: 'synthetic-volc-key' }
 
+const probes: SpeechConfig[] = []
+let closed = 0
+let release: (() => void) | undefined
+let started: (() => void) | undefined
+
 before(async () => {
   pools = await prepareBackendDatabase()
   server = await startBackend({
@@ -30,6 +36,36 @@ before(async () => {
     secret: 'backend-test-secret-at-least-32-characters',
     encryptionKey,
     registrationOpen: true,
+    openSpeech(config, emit) {
+      probes.push(config)
+      const code = config.apiKey
+      if (code === 'wait') {
+        release = () => emit({ type: 'ready' })
+        started?.()
+      } else if (
+        code === 'auth' ||
+        code === 'provider' ||
+        code === 'network' ||
+        code === 'timeout' ||
+        code === 'protocol'
+      ) {
+        emit({ type: 'error', code })
+      } else if (
+        config.provider === 'bailian' &&
+        config.workspaceId === 'wrong'
+      ) {
+        emit({ type: 'error', code: 'provider' })
+      } else {
+        queueMicrotask(() => emit({ type: 'ready' }))
+      }
+      return {
+        send: () => assert.fail('验证不应发送音频'),
+        finish: async () => assert.fail('验证不应提交音频'),
+        abort: () => {
+          closed++
+        },
+      }
+    },
   })
 })
 
@@ -99,19 +135,92 @@ test('仅配置一家即可，切换保留另一家密钥', async () => {
   assert.equal(config.apiKey, secret)
   const second = await view(await a.put(volcengine, 1))
   const volc = second.providers.find(p => p.provider === 'volcengine')
-  assert.equal(volc?.resourceId, 'volc.seedasr.sauc.duration')
-  assert.equal(volc?.resourceId, volc?.defaultResourceId)
-  const resourceId = 'volc.seedasr.sauc.concurrent'
-  assert.ok(volc?.resourceOptions.some(option => option.id === resourceId))
-  await view(await a.put({ provider: 'volcengine', resourceId }, 2))
-  const back = await view(await a.put({ provider: 'bailian', apiKey: '  ' }, 3))
+  assert.equal(volc?.configured, true)
+  assert.doesNotMatch(
+    JSON.stringify(volc),
+    /resourceId|resourceOptions|defaultResourceId|volc\.seedasr/,
+  )
+  const back = await view(await a.put({ provider: 'bailian', apiKey: '  ' }, 2))
   assert.equal(back.active, 'bailian')
   assert.deepEqual(await a.resolve(), config)
-  await view(await a.put({ provider: 'volcengine' }, 4))
+  await view(await a.put({ provider: 'volcengine' }, 3))
   const resolved = await a.resolve()
   assert.equal(resolved.provider, 'volcengine')
-  assert.equal(resolved.resourceId, resourceId)
+  assert.equal(resolved.resourceId, 'volc.seedasr.sauc.duration')
   assert.equal(resolved.apiKey, volcengine.apiKey)
+})
+
+test('保存和切换均验证将要生效的配置，未替换密钥时仍检查新的工作空间', async () => {
+  const a = await client()
+  const first = probes.length
+  await view(await a.put(bailian, 0))
+  assert.deepEqual(probes[first], await a.resolve())
+  await view(await a.put(volcengine, 1))
+  assert.deepEqual(probes[first + 1], await a.resolve())
+  const invalid = await a.put({ provider: 'bailian', workspaceId: 'wrong' }, 2)
+  assert.equal(invalid.status, 422)
+  assert.equal(probes[first + 2]?.apiKey, secret)
+  const saved = await view(await a.put({ provider: 'bailian' }, 2))
+  assert.equal(saved.active, 'bailian')
+  assert.deepEqual(probes[first + 3], probes[first])
+  assert.equal(closed, probes.length)
+})
+
+test('验证失败不覆盖密钥、版本或当前服务，API 只返回安全错误码', async () => {
+  const a = await client()
+  const state = await view(await a.put(bailian, 0))
+  const current = await a.resolve()
+  for (const [code, status] of [
+    ['auth', 422],
+    ['provider', 422],
+    ['timeout', 504],
+    ['network', 502],
+    ['protocol', 502],
+  ] as const) {
+    const response = await a.put(
+      { ...(code === 'auth' ? bailian : volcengine), apiKey: code },
+      1,
+    )
+    assert.equal(response.status, status)
+    assert.deepEqual(await response.json(), { error: 'speech_' + code })
+    assert.deepEqual(await view(await a.get()), state)
+    assert.deepEqual(await a.resolve(), current)
+  }
+  assert.equal(closed, probes.length)
+})
+
+test(
+  '验证完成前不写入，等待期间发生并发更新则放弃保存',
+  { timeout: 8000 },
+  async () => {
+    const a = await client()
+    const gate = new Promise<void>(resolve => {
+      started = resolve
+    })
+    const slow = a.put({ ...volcengine, apiKey: 'wait' }, 0)
+    try {
+      await Promise.race([gate, slow.then(() => assert.fail('就绪前提前返回'))])
+      assert.equal((await view(await a.get())).version, 0)
+      await view(await a.put(bailian, 0))
+    } finally {
+      release?.()
+      started = undefined
+      release = undefined
+    }
+    assert.equal((await slow).status, 409)
+    assert.equal((await a.resolve()).apiKey, secret)
+    assert.equal(closed, probes.length)
+  },
+)
+
+test('语音设置表不存储火山引擎的固定资源档位', async () => {
+  const { rows } = await pools.appPool.query(
+    `select column_name from information_schema.columns
+     where table_schema = 'app' and table_name = 'speech_settings'`,
+  )
+  const columns = rows.map(row => row.column_name)
+  assert.ok(columns.includes('workspace_id'))
+  assert.ok(!columns.includes('resource_id'))
 })
 
 test('他人及设置响应不含密钥，凭据绑定用户与厂商', async () => {
@@ -142,7 +251,7 @@ test('他人及设置响应不含密钥，凭据绑定用户与厂商', async ()
   )
 })
 
-test('拒绝自定义厂商、端点、模型、跨厂商字段和未知档位', async () => {
+test('拒绝自定义厂商、端点、模型、跨厂商字段和客户端指定的档位', async () => {
   const a = await client()
   // @ts-expect-error 工作空间只能随百炼设置提交
   const invalidWrite: SaveSpeechInput = {
@@ -156,10 +265,15 @@ test('拒绝自定义厂商、端点、模型、跨厂商字段和未知档位',
     { ...volcengine, model: 'custom' },
     invalidWrite,
     { ...volcengine, resourceId: 'invalid' },
+    { ...volcengine, resourceId: 'volc.seedasr.sauc.duration' },
+    { ...volcengine, resourceId: 'volc.seedasr.sauc.concurrent' },
   ]
   const statuses = []
   for (const input of writes) statuses.push((await a.put(input, 0)).status)
-  assert.deepEqual(statuses, [400, 400, 400, 400, 400])
+  assert.deepEqual(
+    statuses,
+    writes.map(() => 400),
+  )
   const initial = await view(await a.get())
   for (const input of [
     { provider: 'bailian', apiKey: secret },
@@ -185,7 +299,9 @@ test('拒绝自定义厂商、端点、模型、跨厂商字段和未知档位',
 test('旧版本或没有 If-Match 时不覆盖语音设置', async () => {
   const a = await client()
   const saved = await view(await a.put(volcengine, 0))
+  const count = probes.length
   assert.equal((await a.put(bailian, 0)).status, 409)
   assert.equal((await a.put(bailian)).status, 400)
+  assert.equal(probes.length, count)
   assert.deepEqual(await view(await a.get()), saved)
 })

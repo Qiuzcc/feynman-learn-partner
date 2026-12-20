@@ -176,7 +176,6 @@ export const speechSettings = app.table(
     provider: text('provider').$type<SpeechProvider>().notNull(),
     encryptedApiKey: text('encrypted_api_key').notNull(),
     workspaceId: text('workspace_id'),
-    resourceId: text('resource_id'),
     ...dates(),
   },
   t => [primaryKey({ columns: [t.userId, t.provider] })],

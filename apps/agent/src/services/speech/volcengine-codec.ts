@@ -76,7 +76,7 @@ export function decodeFrame(frame: Buffer) {
   const json =
     format === 0x11 ? gunzipSync(payload, { maxOutputLength }) : payload
   const { code, result: raw } = status.parse(JSON.parse(utf8.decode(json)))
-  if (code) return { error: true } as const
+  if (code && code !== 20_000_000) return { error: true } as const
   const parsed = results.parse(raw)
   const items = Array.isArray(parsed) ? parsed : [parsed]
   const utterances = items.flatMap(item => item?.utterances ?? [])

@@ -6,7 +6,7 @@ import { renderWithRouter } from '@/test/router'
 
 function snapshot(
   workspaceId: string | null = null,
-  resourceId: string | null = null,
+  volcConfigured = false,
 ): SpeechSettingsResponse {
   return {
     version: 7,
@@ -27,13 +27,7 @@ function snapshot(
         modelLabel: '流式模型',
         apiKeyUrl: 'https://example.org/volc/key',
         docsUrl: 'https://example.org/volc/docs',
-        configured: !!resourceId,
-        resourceId,
-        defaultResourceId: 'hour',
-        resourceOptions: [
-          { id: 'concurrent', label: '并发版' },
-          { id: 'hour', label: '小时版' },
-        ],
+        configured: volcConfigured,
       },
     ],
   }
@@ -76,12 +70,15 @@ afterEach(() => {
   localStorage.clear()
 })
 
+const aliOption = () => screen.getByRole('radio', { name: /百炼/ })
+const volcOption = () => screen.getByRole('radio', { name: /火山/ })
 const ali = () => screen.getByRole('form', { name: /百炼/ })
 const volc = () => screen.getByRole('form', { name: /火山/ })
 const key = (form: HTMLElement) => within(form).getByLabelText('API Key')
-const save = (form: HTMLElement) => within(form).getByRole('button')
+const save = (form: HTMLElement) =>
+  within(form).getByRole('button', { name: /^(保存|切换使用|验证中)/ })
 const active = () =>
-  screen.getByRole('form', { current: true }).getAttribute('name')
+  screen.getByRole('radio', { current: true }).getAttribute('value')
 
 async function openSettings() {
   const user = userEvent.setup()
@@ -90,13 +87,68 @@ async function openSettings() {
     liveSession: true,
   })
   await user.click(await screen.findByRole('tab', { name: /语音/ }))
-  await screen.findByRole('form', { name: /百炼/ })
+  await screen.findByRole('radio', { name: /百炼/ })
   return user
 }
+
+it('首次进入不预选服务，点击或方向键切换只展开一份表单，草稿隔离并重新遮挡密钥', async () => {
+  const speech = server()
+  const user = await openSettings()
+  expect(screen.queryByRole('radio', { checked: true })).toBeNull()
+  expect(screen.queryByRole('form')).toBeNull()
+  await user.click(screen.getByText(/阿里云百炼/))
+  expect(aliOption()).toBeChecked()
+  fireEvent.change(key(ali()), { target: { value: 'ali-secret' } })
+  fireEvent.change(within(ali()).getByRole('textbox'), {
+    target: { value: 'ws-draft' },
+  })
+  await user.click(within(ali()).getByRole('button', { name: '显示 API Key' }))
+  expect(key(ali())).toHaveAttribute('type', 'text')
+  await user.click(volcOption())
+  expect(screen.getAllByRole('form')).toEqual([volc()])
+  expect(key(volc())).toHaveValue('')
+  fireEvent.change(key(volc()), { target: { value: 'volc-secret' } })
+  await user.click(within(volc()).getByRole('button', { name: '显示 API Key' }))
+  expect(key(volc())).toHaveAttribute('type', 'text')
+  await user.click(within(volc()).getByRole('button', { name: '隐藏 API Key' }))
+  expect(key(volc())).toHaveAttribute('type', 'password')
+  volcOption().focus()
+  await user.keyboard('{ArrowUp}')
+  expect(screen.getAllByRole('form')).toEqual([ali()])
+  expect(key(ali())).toHaveAttribute('type', 'password')
+  expect(key(ali())).toHaveValue('ali-secret')
+  expect(within(ali()).getByRole('textbox')).toHaveValue('ws-draft')
+  await user.click(volcOption())
+  expect(key(volc())).toHaveValue('volc-secret')
+  expect(speech).toHaveBeenCalledTimes(1)
+})
+
+it('默认展开正在使用的服务，查看另一家不切换，取消后只清除另一家的草稿', async () => {
+  const speech = server({ ...snapshot('ws-old', true), active: 'volcengine' })
+  const user = await openSettings()
+  expect(volcOption()).toBeChecked()
+  expect(save(volc())).toBeDisabled()
+  fireEvent.change(key(volc()), { target: { value: 'volc-draft' } })
+  await user.click(aliOption())
+  expect(active()).toBe('volcengine')
+  expect(aliOption()).toBeChecked()
+  fireEvent.change(key(ali()), { target: { value: 'ali-draft' } })
+  fireEvent.change(within(ali()).getByRole('textbox'), {
+    target: { value: 'ws-draft' },
+  })
+  await user.click(within(ali()).getByRole('button', { name: /取消/ }))
+  expect(volcOption()).toBeChecked()
+  expect(key(volc())).toHaveValue('volc-draft')
+  await user.click(aliOption())
+  expect(key(ali())).toHaveValue('')
+  expect(within(ali()).getByRole('textbox')).toHaveValue('ws-old')
+  expect(speech).toHaveBeenCalledTimes(1)
+})
 
 it('百炼配置成功后密钥不回填', async () => {
   const speech = server()
   const user = await openSettings()
+  await user.click(aliOption())
   expect(save(ali())).toBeDisabled()
   fireEvent.change(key(ali()), { target: { value: 'test-key' } })
   expect(save(ali())).toBeDisabled()
@@ -107,9 +159,11 @@ it('百炼配置成功后密钥不回填', async () => {
     Response.json({ ...snapshot('ws-test'), version: 8 }),
   )
   expect(save(ali())).toBeEnabled()
+  await user.click(within(ali()).getByRole('button', { name: '显示 API Key' }))
   await user.click(save(ali()))
   await waitFor(() => expect(active()).toBe('bailian'))
   expect(key(ali())).toHaveValue('')
+  expect(key(ali())).toHaveAttribute('type', 'password')
   const [[get], [put]] = speech.mock.calls
   expect(get.method).toBe('GET')
   expect(put.method).toBe('PUT')
@@ -122,32 +176,64 @@ it('百炼配置成功后密钥不回填', async () => {
   })
 })
 
-it('版本冲突不会假装已切换到火山引擎', async () => {
-  const speech = server(snapshot('ws-old', 'concurrent'))
+it('切换保存失败时保留当前服务和待重试的输入', async () => {
+  const speech = server(snapshot('ws-existing'))
   const user = await openSettings()
-  expect(screen.getByRole('combobox')).toHaveValue('concurrent')
+  await user.click(volcOption())
+  fireEvent.change(key(volc()), { target: { value: 'volc-retry' } })
+  speech.mockResolvedValueOnce(new Response(null, { status: 503 }))
+  await user.click(save(volc()))
+  await screen.findByRole('alert')
+  expect(active()).toBe('bailian')
+  expect(volcOption()).toBeChecked()
+  expect(key(volc())).toHaveValue('volc-retry')
+  expect(save(volc())).toBeEnabled()
+})
+
+it('鉴权不通过时定位密钥输入，修改后清除提示并允许重试', async () => {
+  const speech = server(snapshot('ws-existing'))
+  const user = await openSettings()
+  await user.click(volcOption())
+  fireEvent.change(key(volc()), { target: { value: 'bad-key' } })
+  speech.mockResolvedValueOnce(
+    Response.json({ error: 'speech_auth' }, { status: 422 }),
+  )
+  await user.click(save(volc()))
+  const alert = await screen.findByRole('alert')
+  expect(alert).not.toHaveTextContent('bad-key')
+  expect(key(volc())).toHaveAttribute('aria-invalid', 'true')
+  expect(key(volc())).toHaveValue('bad-key')
+  expect(active()).toBe('bailian')
+  fireEvent.change(key(volc()), { target: { value: 'new-key' } })
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(save(volc())).toBeEnabled()
+})
+
+it('版本冲突不会假装已切换到火山引擎', async () => {
+  const speech = server(snapshot('ws-old', true))
+  const user = await openSettings()
   speech
     .mockResolvedValueOnce(
       Response.json({ error: 'conflict' }, { status: 409 }),
     )
     .mockResolvedValueOnce(
-      Response.json({ ...snapshot('ws-new', 'hour'), version: 8 }),
+      Response.json({ ...snapshot('ws-new', true), version: 8 }),
     )
+  await user.click(volcOption())
   await user.click(save(volc()))
   await screen.findByDisplayValue('ws-new')
   expect(active()).toBe('bailian')
-  expect(screen.getByRole('combobox')).toHaveValue('hour')
   expect(JSON.parse(String(speech.mock.calls[1][0].body))).toEqual({
     provider: 'volcengine',
-    resourceId: 'concurrent',
   })
   speech.mockResolvedValueOnce(
     Response.json({
-      ...snapshot('ws-new', 'hour'),
+      ...snapshot('ws-new', true),
       active: 'volcengine',
       version: 9,
     }),
   )
+  await user.click(volcOption())
   await user.click(save(volc()))
   expect(active()).toBe('volcengine')
   expect(new Headers(speech.mock.calls[3][0].headers).get('If-Match')).toBe(
@@ -157,21 +243,24 @@ it('版本冲突不会假装已切换到火山引擎', async () => {
 
 it('仅显示预设允许的业务字段', async () => {
   server()
-  await openSettings()
+  const user = await openSettings()
+  await user.click(aliOption())
   const fields = (form: HTMLElement) =>
     Array.from(form.querySelectorAll('input, select, textarea'), field =>
       field.getAttribute('name'),
     )
-  expect({ bailian: fields(ali()), volcengine: fields(volc()) }).toEqual({
-    bailian: ['apiKey', 'workspaceId'],
-    volcengine: ['apiKey', 'resourceId'],
-  })
-  expect(screen.getByRole('combobox')).toHaveValue('hour')
+  expect(fields(ali())).toEqual(['apiKey', 'workspaceId'])
   expect(within(ali()).getByRole('link', { name: /API Key/ })).toHaveAttribute(
     'href',
     'https://example.org/bailian/key',
   )
-  expect(within(volc()).getByRole('link', { name: /文档/ })).toHaveAttribute(
+  expect(within(ali()).getByRole('link', { name: /获取步骤/ })).toHaveAttribute(
+    'href',
+    'https://example.org/bailian/docs',
+  )
+  await user.click(volcOption())
+  expect(fields(volc())).toEqual(['apiKey'])
+  expect(within(volc()).getByRole('link', { name: /开通/ })).toHaveAttribute(
     'href',
     'https://example.org/volc/docs',
   )
@@ -180,13 +269,15 @@ it('仅显示预设允许的业务字段', async () => {
 it('保存时禁用重复操作，失败后允许重试且不显示错误详情', async () => {
   const speech = server()
   const user = await openSettings()
+  await user.click(volcOption())
   const pending = Promise.withResolvers<Response>()
   speech.mockReturnValueOnce(pending.promise)
   fireEvent.change(key(volc()), { target: { value: 'test-volc' } })
-  await user.selectOptions(screen.getByRole('combobox'), 'concurrent')
+  expect(save(volc())).toBeEnabled()
   await user.click(save(volc()))
   expect(save(volc())).toBeDisabled()
-  expect(key(ali())).toBeDisabled()
+  expect(save(volc())).toHaveAttribute('aria-busy', 'true')
+  expect(aliOption()).toBeDisabled()
   fireEvent.submit(volc())
   expect(speech).toHaveBeenCalledTimes(2)
   await act(async () =>
@@ -196,7 +287,7 @@ it('保存时禁用重复操作，失败后允许重试且不显示错误详情'
   expect(save(volc())).toBeEnabled()
   speech.mockResolvedValueOnce(
     Response.json({
-      ...snapshot(null, 'concurrent'),
+      ...snapshot(null, true),
       active: 'volcengine',
       version: 8,
     }),
@@ -207,7 +298,6 @@ it('保存时禁用重复操作，失败后允许重试且不显示错误详情'
   expect(JSON.parse(String(speech.mock.calls[2][0].body))).toEqual({
     provider: 'volcengine',
     apiKey: 'test-volc',
-    resourceId: 'concurrent',
   })
 })
 
@@ -238,7 +328,7 @@ it('游客登录后回到语音设置，重新进入只恢复标签页，登出�
   expect(speech).not.toHaveBeenCalled()
   await user.type(dialog.getByLabelText('邮箱'), 'a@example.org')
   await user.type(dialog.getByLabelText('密码'), 'password1{Enter}')
-  await screen.findByRole('form', { name: /火山/ })
+  await user.click(await screen.findByRole('radio', { name: /火山/ }))
   expect(view.router.state.location.pathname).toBe('/settings/speech')
   fireEvent.change(key(volc()), { target: { value: 'unsaved' } })
   view.unmount()
@@ -246,7 +336,7 @@ it('游客登录后回到语音设置，重新进入只恢复标签页，登出�
     initialEntries: ['/settings'],
     liveSession: true,
   })
-  await screen.findByRole('form', { name: /火山/ })
+  await user.click(await screen.findByRole('radio', { name: /火山/ }))
   expect(key(volc())).toHaveValue('')
   fireEvent.change(key(volc()), { target: { value: 'private' } })
   speech.mockReturnValueOnce(new Promise(() => {}))

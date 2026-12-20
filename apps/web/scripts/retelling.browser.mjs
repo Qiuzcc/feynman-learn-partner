@@ -28,10 +28,29 @@ async function exercise(page, home, { base, accounts, modelUrl }) {
   }
   const configureSpeech = async provider => {
     await go('settings/speech')
+    await page
+      .getByRole('radio', { name: provider === 'bailian' ? /百炼/ : /火山/ })
+      .check()
     const form = page.locator('form[name=' + provider + ']')
-    await form.getByLabel('API Key').fill('synthetic')
-    if (provider === 'bailian') await form.getByLabel(/工作空间/).fill('test')
-    else await form.getByLabel('资源档位').selectOption({ index: 1 })
+    assert.equal(await page.getByRole('form').count(), 1)
+    const apiKey = form.getByLabel('API Key', { exact: true })
+    if (provider === 'bailian') {
+      await form.getByLabel(/工作空间/).fill('test')
+      await apiKey.fill('invalid-key')
+      await button('保存并使用', form).click()
+      const alert = form.getByRole('alert')
+      await alert.waitFor()
+      assert.doesNotMatch(
+        await alert.innerText(),
+        /private-provider-detail|invalid-key/,
+      )
+      assert.equal(await apiKey.inputValue(), 'invalid-key')
+      assert.equal(
+        await page.locator('input[type="radio"][aria-current="true"]').count(),
+        0,
+      )
+    } else assert.equal(await form.locator('select').count(), 0)
+    await apiKey.fill('synthetic')
     await button('保存并使用', form).click()
     await page
       .locator('form[name=' + provider + '][aria-current=true]')

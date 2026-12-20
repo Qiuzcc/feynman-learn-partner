@@ -58,13 +58,30 @@ try {
         }
         const { header } = JSON.parse(data.toString())
         task_id = header.task_id
-        if (header.action === 'run-task') return reply('task-started')
+        if (header.action === 'run-task') {
+          if (req.headers.authorization === 'Bearer invalid-key') {
+            socket.send(
+              JSON.stringify({
+                header: {
+                  event: 'task-failed',
+                  task_id,
+                  error_code: 'InvalidApiKey',
+                  error_message: 'private-provider-detail',
+                },
+                payload: {},
+              }),
+            )
+            return
+          }
+          return reply('task-started')
+        }
         if (heard) reply('result-generated', true)
         reply('task-finished')
       })
       return
     }
     assert.equal(req.url, '/volcengine')
+    assert.equal(req.headers['x-api-resource-id'], 'volc.seedasr.sauc.duration')
     socket.on('message', (data: Buffer) => {
       const last = data[1] === 0x22
       if (data[1] === 0x20) {

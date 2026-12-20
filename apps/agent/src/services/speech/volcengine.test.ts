@@ -127,53 +127,57 @@ it('坏帧中止且不切换厂商', async () =>
     fallbacks: 0,
   }))
 
-it.each(['volc.seedasr.sauc.duration', 'volc.seedasr.sauc.concurrent'])(
-  '使用所选资源，等待首包响应再发送 PCM，末包只发送一次 %s',
-  async resourceId => {
-    const { stream, receive, events, socket } = setup({ ...config, resourceId })
-    expect(connect).toHaveBeenCalledWith(
-      config.endpoint,
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          'X-Api-Key': config.apiKey,
-          'X-Api-Resource-Id': resourceId,
-          'X-Api-Connect-Id': expect.any(String),
-          'X-Api-Request-Id': expect.any(String),
-        }),
+it('识别带显式成功码的首包', () => {
+  const { stream, receive, events } = setup()
+  receive(response({ code: 20000000 }))
+  expect(events).toEqual([{ type: 'ready' }])
+  stream.abort()
+})
+
+it('使用小时版，等待首包响应再发送 PCM，末包只发送一次', async () => {
+  const { stream, receive, events, socket } = setup()
+  expect(connect).toHaveBeenCalledWith(
+    config.endpoint,
+    expect.objectContaining({
+      headers: expect.objectContaining({
+        'X-Api-Key': config.apiKey,
+        'X-Api-Resource-Id': 'volc.seedasr.sauc.duration',
+        'X-Api-Connect-Id': expect.any(String),
+        'X-Api-Request-Id': expect.any(String),
       }),
-    )
-    const pcm = new Uint8Array([1, 2, 3, 4])
-    stream.send(pcm)
-    expect(events).toEqual([])
-    expect(socket.send).toHaveBeenCalledOnce()
-    receive(ack)
-    stream.send(pcm)
-    const pending = stream.finish()
-    void stream.finish()
-    stream.send(pcm)
-    expect(socket.send).toHaveBeenCalledTimes(3)
-    function payload(index: number, prefix: string) {
-      const frame: Buffer = socket.send.mock.calls[index]![0]
-      expect(frame.subarray(0, 4).toString('hex')).toBe(prefix)
-      expect(frame.readUInt32BE(4)).toBe(frame.length - 8)
-      return gunzipSync(frame.subarray(8))
-    }
-    expect(JSON.parse(payload(0, '11101100').toString())).toMatchObject({
-      audio: { format: 'pcm', codec: 'raw', rate: 16000, bits: 16, channel: 1 },
-      request: {
-        model_name: 'bigmodel',
-        show_utterances: true,
-        result_type: 'full',
-      },
-    })
-    expect(payload(1, '11200100')).toEqual(Buffer.from(pcm))
-    expect(payload(2, '11220100')).toHaveLength(0)
-    receive(Buffer.from('11921000000000027b7d', 'hex'))
-    await pending
-    expect(events).toEqual([{ type: 'ready' }, { type: 'done' }])
-    expect(vi.getTimerCount()).toBe(0)
-  },
-)
+    }),
+  )
+  const pcm = new Uint8Array([1, 2, 3, 4])
+  stream.send(pcm)
+  expect(events).toEqual([])
+  expect(socket.send).toHaveBeenCalledOnce()
+  receive(ack)
+  stream.send(pcm)
+  const pending = stream.finish()
+  void stream.finish()
+  stream.send(pcm)
+  expect(socket.send).toHaveBeenCalledTimes(3)
+  function payload(index: number, prefix: string) {
+    const frame: Buffer = socket.send.mock.calls[index]![0]
+    expect(frame.subarray(0, 4).toString('hex')).toBe(prefix)
+    expect(frame.readUInt32BE(4)).toBe(frame.length - 8)
+    return gunzipSync(frame.subarray(8))
+  }
+  expect(JSON.parse(payload(0, '11101100').toString())).toMatchObject({
+    audio: { format: 'pcm', codec: 'raw', rate: 16000, bits: 16, channel: 1 },
+    request: {
+      model_name: 'bigmodel',
+      show_utterances: true,
+      result_type: 'full',
+    },
+  })
+  expect(payload(1, '11200100')).toEqual(Buffer.from(pcm))
+  expect(payload(2, '11220100')).toHaveLength(0)
+  receive(Buffer.from('11921000000000027b7d', 'hex'))
+  await pending
+  expect(events).toEqual([{ type: 'ready' }, { type: 'done' }])
+  expect(vi.getTimerCount()).toBe(0)
+})
 
 it('未定尾部整体替换，同文不同时间的分句分别确认', () => {
   const { stream, receive, events } = setup()

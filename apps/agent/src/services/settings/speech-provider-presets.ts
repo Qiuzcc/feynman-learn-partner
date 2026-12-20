@@ -10,22 +10,6 @@ const common = z.object({
   model: z.string().min(1),
 })
 
-const resourceOptions = z
-  .array(
-    z
-      .object({
-        id: z.string().min(1),
-        label: z.string().min(1),
-      })
-      .readonly(),
-  )
-  .nonempty()
-  .readonly()
-  .parse([
-    { id: 'volc.seedasr.sauc.duration', label: '小时版' },
-    { id: 'volc.seedasr.sauc.concurrent', label: '并发版' },
-  ])
-
 export const SPEECH_PROVIDER_PRESETS = Object.freeze({
   bailian: common
     .extend({
@@ -40,15 +24,14 @@ export const SPEECH_PROVIDER_PRESETS = Object.freeze({
       apiKeyUrl:
         'https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key',
       docsUrl:
-        'https://help.aliyun.com/zh/model-studio/fun-asr-realtime-websocket-api',
+        'https://help.aliyun.com/zh/model-studio/obtain-the-app-id-and-workspace-id',
       endpoint:
         'wss://{workspaceId}.cn-beijing.maas.aliyuncs.com/api-ws/v1/inference',
       model: 'fun-asr-realtime',
       auth: 'Bearer',
     }),
   volcengine: Object.freeze({
-    resourceOptions,
-    defaultResourceId: resourceOptions[0]!.id,
+    resourceId: 'volc.seedasr.sauc.duration',
     ...common
       .extend({
         provider: z.literal('volcengine'),
@@ -58,10 +41,11 @@ export const SPEECH_PROVIDER_PRESETS = Object.freeze({
       .parse({
         provider: 'volcengine',
         displayName: '火山引擎',
-        modelLabel: '豆包流式语音识别 2.0',
+        modelLabel: '豆包流式语音识别 2.0（小时版）',
         apiKeyUrl:
           'https://console.volcengine.com/speech/new/setting/apikeys?projectName=default',
-        docsUrl: 'https://www.volcengine.com/docs/6561/1354869',
+        docsUrl:
+          'https://console.volcengine.com/speech/new/setting/activate?projectName=default',
         endpoint: 'wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async',
         model: 'bigmodel',
         auth: 'X-Api-Key',

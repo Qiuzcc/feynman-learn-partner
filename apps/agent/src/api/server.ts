@@ -74,6 +74,7 @@ export function createBackendApp(options: BackendOptions) {
     credentials: createCredentials(options.encryptionKey),
     modelTester: options.modelTester,
     webSearchTester: options.webSearchTester,
+    openSpeech: options.openSpeech,
   })
   mountDocuments(app, requireOwner, options.pools.db)
   mountRetellings(app, requireOwner, options.pools.db)
