@@ -4,20 +4,23 @@
 
 开发前端或后端，请从[本地开发](#本地开发)开始。想用 Docker 运行整套服务，请直接看 [Docker 自托管](#docker-自托管)。
 
+首次使用复述时，先在知识库导入 Markdown，再配置默认模型和语音识别。旧版用户升级前请先阅读[费曼复述使用与部署](docs/operations/retelling.md)，了解工作记忆切换、清理和回退边界。
+
 ## 项目架构
 
-项目用 pnpm 工作区管理三个应用和一个共享包。浏览器和 Electron 桌面端复用同一套 React 界面。两端都通过 HTTP 调用独立运行的 Node.js 后端，由后端访问 PostgreSQL、调用模型和搜索服务。
+项目用 pnpm 工作区管理三个应用和一个共享包。浏览器和 Electron 桌面端复用同一套 React 界面。两端通过 HTTP 调用独立运行的 Node.js 后端，通过 WebSocket 传输实时复述音频和字幕。后端访问 PostgreSQL 并调用语音识别、模型和搜索服务。
 
 ```mermaid
 flowchart TD
   Browser["浏览器"] --> UI["React 界面 · apps/web"]
   Desktop["Electron · apps/desktop"] --> UI
-  UI -->|HTTP 和流式响应| API["Hono API · apps/agent"]
+  UI -->|HTTP 和 WebSocket| API["Hono API · apps/agent"]
   API --> Auth["Better Auth 认证与会话"]
   API --> Services["对话、文档与设置服务"]
   API --> Runtime["Mastra 助手与工作流"]
   Auth --> AppDB[("业务库 feynman_app")]
   Services --> AppDB
+  Services --> Speech["语音识别服务"]
   Runtime -->|记忆和工作流状态| AppDB
   Runtime -->|启用观测时| ObsDB[("观测库 feynman_observability")]
   Runtime --> Providers["模型与搜索服务"]
@@ -166,7 +169,7 @@ Compose 会启动 PostgreSQL、执行迁移，再启动后端和 Web。自托管
 
 | 丢失的配置                                     | 影响与处理                                                                                                                                                                   |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BACKEND_ENCRYPTION_KEY`                       | 原密钥永久丢失后，无法解密已保存的模型和联网搜索 API Key。数据库备份中的密文也无法还原。使用新密钥后，需要重新配置受影响的连接，必要时向供应商申请新的 API Key。             |
+| `BACKEND_ENCRYPTION_KEY`                       | 原密钥永久丢失后，无法解密已保存的模型、语音识别和联网搜索 API Key。数据库备份中的密文也无法还原。使用新密钥后，需要重新配置受影响的连接，必要时向供应商申请新的 API Key。   |
 | `BACKEND_SECRET`                               | 更换后，原有登录 Cookie 的签名无法通过验证，用户需要重新登录。账号和密码不会因此被删除。                                                                                     |
 | `APP_DB_PASSWORD`、`OBSERVABILITY_DB_PASSWORD` | 对应的业务库或观测库连接会因密码不匹配而失败。恢复原密码，或由数据库管理员重置对应账号的密码。本地开发还需同步更新 `DATABASE_URL` 和 `OBSERVABILITY_DATABASE_URL` 中的密码。 |
 | `POSTGRES_PASSWORD`                            | 无法再用原密码登录 PostgreSQL 管理员账号。应用使用独立账号，管理员密码丢失本身不影响已有应用连接。修改 `.env` 不会重置已有数据卷中的密码。                                   |

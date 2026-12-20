@@ -121,6 +121,26 @@ test('同源页面、API 和可取消事件流', t =>
     for (let n = 0; n < 40 && !(await (await get('/chat/status')).json()); n++)
       await delay(100)
     assert.equal(await (await get('/chat/status')).json(), true)
+    function throughProxy() {
+      const socket = new WebSocket(
+        base.replace('http:', 'ws:') +
+          '/retellings/12345678-1234-1234-1234-123456789abc/stream',
+      )
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('未收到确认帧')), 5000)
+        socket.onmessage = event => {
+          clearTimeout(timer)
+          resolve(JSON.parse(event.data).type)
+        }
+        socket.onerror = () => {
+          clearTimeout(timer)
+          reject(Error('WebSocket 升级失败'))
+        }
+      }).finally(() => socket.close())
+    }
+    await t.test('代理可升级并正常收到确认帧', async () =>
+      assert.equal(await throughProxy(), 'confirmed'),
+    )
     compose('stop', 'agent')
     assert.ok((await get('/identity')).status >= 500)
     assert.equal((await get('/')).status, 200)
