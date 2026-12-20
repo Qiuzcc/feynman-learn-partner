@@ -74,6 +74,7 @@ export function DocumentEditor({
       <div className="@container min-h-0 flex-1 overflow-y-auto">
         <div className="markdown-reading-column mx-auto min-h-full [--editor-gutter:1.5rem]">
           <MarkdownEditor
+            density="comfortable"
             key={document.id}
             defaultValue={draft}
             onChange={onChange}

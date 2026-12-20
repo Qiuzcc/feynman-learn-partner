@@ -11,6 +11,7 @@ import '@milkdown/crepe/theme/frame.css'
 import './markdown-editor.css'
 
 export type MarkdownEditorProps = {
+  density?: 'comfortable' | 'compact'
   defaultValue: string
   onChange: (markdown: string) => void
   flushOnBlur?: boolean
@@ -21,6 +22,7 @@ export type MarkdownEditorProps = {
 }
 
 export function MarkdownEditor({
+  density = 'comfortable',
   defaultValue,
   onChange,
   flushOnBlur = false,
@@ -135,6 +137,7 @@ export function MarkdownEditor({
     <>
       <div
         ref={rootRef}
+        data-density={density}
         data-readonly={readOnly || undefined}
         className={
           scrollable

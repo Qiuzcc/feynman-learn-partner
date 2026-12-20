@@ -89,7 +89,7 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 ## Markdown 阅读与编辑
 
-- 对话区用 Streamdown，知识文档生成面板和知识库用 `components/markdown/MarkdownEditor`。两者共享 `globals.css` 的主题变量和阅读列宽，彼此不引用。编辑器保留 Crepe 的编辑能力，`markdown-editor.css` 只适配编辑器内的 ProseMirror、CodeMirror 和公式等节点。入口决定边距和垂直滚动容器，宽表格、公式和代码在块内横向滚动。
+- 对话区用 Streamdown，知识文档生成面板和知识库用 `components/markdown/MarkdownEditor`。两者共享 `globals.css` 的主题变量，彼此不引用。知识库详情使用 `comfortable`，生成面板使用 `compact`。密度只控制编辑器内部的标题、行高和段距等排版，切换时保留同一实例。聊天消息的阅读列和排版独立。编辑器保留 Crepe 的编辑能力，`markdown-editor.css` 只适配编辑器内的 ProseMirror、CodeMirror 和公式等节点。入口决定边距和垂直滚动容器，宽表格、公式和代码在块内横向滚动。
 - 文档身份、草稿、保存和失败恢复由功能入口管理。同一文档切换只读状态时保留编辑器实例，借助 CodeMirror 扩展同步已有代码块的只读状态。两个入口都用 `flushOnBlur`，在正文或嵌套代码编辑器失焦时同步尚未发布的输入。
 - 升级 Crepe 时运行 `pnpm --filter web test markdown-editor mermaid-host mermaid-preview`。验证 PreviewPanel 清洗后仍保留纯文本标记，重新写入预览时不覆盖相邻挂载点，原生预览按钮和源码显隐状态保持同步。另在浏览器检查窄屏、深浅主题、滚轮、全屏和编辑后立即保存。
 

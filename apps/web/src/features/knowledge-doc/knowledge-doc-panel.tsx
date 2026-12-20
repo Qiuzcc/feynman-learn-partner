@@ -123,6 +123,7 @@ export function KnowledgeDocPanel() {
           </div>
         ) : run.status === 'suspended' ? (
           <MarkdownEditor
+            density="compact"
             defaultValue={initialContent}
             onChange={setEditorContent}
             scrollable={false}
