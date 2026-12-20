@@ -11,7 +11,7 @@ import type { BackendPools } from '../db/pools'
 import { createBackendStorage } from '../runtime/mastra'
 import { createCredentials } from '../services/settings/credentials'
 import { mountSettings } from './routes/settings'
-import { mountRetellings } from './routes/retellings'
+import { mountRetellingReports, mountRetellings } from './routes/retellings'
 import { mountDocuments } from './routes/documents'
 import { mountConversations } from './routes/conversations'
 import { mountChat } from './routes/chat'
@@ -103,6 +103,12 @@ export async function startBackend(options: BackendOptions) {
     ...(options.runtimeFetch ? { fetchImpl: options.runtimeFetch } : {}),
   })
   if (!backend.runtime) throw new Error('Backend runtime unavailable')
+  mountRetellingReports(
+    app,
+    requireOwner,
+    options.pools.db,
+    backend.runtime.resolveDefaultGeneration,
+  )
   mountConversations(app, requireOwner, {
     db: options.pools.db,
     memory: backend.memory,

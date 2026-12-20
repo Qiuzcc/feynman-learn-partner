@@ -38,6 +38,10 @@ export function mountAccessControl(app: Hono, auth: Auth) {
         /^\/retellings\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(
           c.req.path,
         )) ||
+      (c.req.method === 'POST' &&
+        /^\/retellings\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\/reports$/.test(
+          c.req.path,
+        )) ||
       c.req.path.startsWith('/settings') ||
       c.req.path.startsWith('/knowledge-docs') ||
       c.req.path.startsWith('/knowledge-workflow') ||

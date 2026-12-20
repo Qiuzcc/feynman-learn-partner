@@ -4,6 +4,8 @@ import type { Owner } from '../../auth/identity'
 import type { BackendPools } from '../../db/pools'
 import { DocumentError } from '../../services/document/documents'
 import { RetellingError, sessionsFor } from '../../services/retelling/sessions'
+import type { BackendRuntime } from '../../runtime/runtime'
+import { createSaveReport } from '../../services/retelling/reports'
 import { HttpError } from '../middleware/access'
 
 const mode = z.enum(['closed', 'outline', 'reference'])
@@ -24,22 +26,21 @@ const patchSchema = z
   })
   .refine(body => body.mode !== undefined || body.edits !== undefined)
 
-export function mountRetellings(
-  app: Hono,
+function retellingHandler(
   requireOwner: (headers: Headers) => Promise<Owner>,
   db: BackendPools['db'],
 ) {
-  const handler =
-    (
+  return (
       operation: (
         c: Context,
         store: ReturnType<typeof sessionsFor>,
+        owner: Owner,
       ) => Promise<Response>,
     ) =>
     async (c: Context) => {
       try {
         const owner = await requireOwner(c.req.raw.headers)
-        return await operation(c, sessionsFor(owner, db))
+        return await operation(c, sessionsFor(owner, db), owner)
       } catch (error) {
         if (error instanceof HttpError)
           return c.json({ error: error.code }, error.status as 401 | 409 | 503)
@@ -52,13 +53,44 @@ export function mountRetellings(
         return c.json({ error: 'Internal server error' }, 500)
       }
     }
+}
+
+const path = '/retellings/:id{[0-9a-f-]+}'
+const submitSchema = z.strictObject({
+  transcriptVersion: z.int().nonnegative(),
+})
+
+export function mountRetellingReports(
+  app: Hono,
+  requireOwner: (headers: Headers) => Promise<Owner>,
+  db: BackendPools['db'],
+  resolveModel: BackendRuntime['resolveDefaultGeneration'],
+) {
+  const handler = retellingHandler(requireOwner, db)
+  const saveReport = createSaveReport(db, resolveModel)
+  app.post(
+    path + '/reports',
+    handler(async (c, _store, owner) => {
+      const { transcriptVersion } = submitSchema.parse(await c.req.json())
+      return c.json(
+        await saveReport(owner, c.req.param('id')!, transcriptVersion),
+      )
+    }),
+  )
+}
+
+export function mountRetellings(
+  app: Hono,
+  requireOwner: (headers: Headers) => Promise<Owner>,
+  db: BackendPools['db'],
+) {
+  const handler = retellingHandler(requireOwner, db)
   app.post(
     '/retellings',
     handler(async (c, store) =>
       c.json(await store.create(createSchema.parse(await c.req.json()))),
     ),
   )
-  const path = '/retellings/:id{[0-9a-f-]+}'
   app.get(
     path,
     handler(async (c, store) => c.json(await store.get(c.req.param('id')!))),

@@ -6,6 +6,29 @@ export type RetellingSegment = {
   durationMs: number
 }
 
+export type KnowledgePoint = {
+  id: string
+  name: string
+  status: 'mastered' | 'partial' | 'misunderstood' | 'unverified'
+  reason: string
+}
+
+export type Report = {
+  id: string
+  sessionId: string
+  documentId: string
+  contentVersion: string
+  transcriptVersion: number
+  round: number
+  createdAt: string
+  summary: string
+  changes: string
+  followUpQuestions: string[]
+  knowledgePoints: KnowledgePoint[]
+  mastered: number
+  total: number
+}
+
 export type SessionView = {
   id: string
   documentId: string
@@ -17,7 +40,7 @@ export type SessionView = {
   transcriptVersion: number
   streamState: 'idle' | 'recording' | 'pause' | 'segment' | 'interrupted'
   segments: RetellingSegment[]
-  reports: never[]
+  reports: Report[]
   status: 'draft' | 'finished'
   finalReportId: string | null
   finishedAt: string | null

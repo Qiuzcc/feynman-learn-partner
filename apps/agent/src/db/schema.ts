@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import type {
   AccessMode,
+  KnowledgePoint,
   ReasoningLevel,
   SessionView,
   SpeechProvider,
@@ -367,6 +368,10 @@ export const retellingSessions = app.table(
       .$type<SessionView['streamState']>()
       .default('idle')
       .notNull(),
+    assessmentToken: text('assessment_token'),
+    assessmentExpiresAt: timestamp('assessment_expires_at', {
+      withTimezone: true,
+    }),
     finalReportId: text('final_report_id'),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     memoryStatus: text('memory_status'),
@@ -403,5 +408,47 @@ export const retellingSegments = app.table(
       foreignColumns: [retellingSessions.id, retellingSessions.userId],
       name: 'retelling_segments_session_owner_fk',
     }).onDelete('cascade'),
+  ],
+)
+
+export const retellingReports = app.table(
+  'retelling_reports',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    sessionId: text('session_id').notNull(),
+    documentId: text('document_id').notNull(),
+    contentVersion: text('content_version').notNull(),
+    transcriptVersion: integer('transcript_version').notNull(),
+    transcript: jsonb('transcript').$type<string[]>().notNull(),
+    round: integer('round').notNull(),
+    summary: text('summary').notNull(),
+    changes: text('changes').notNull(),
+    followUpQuestions: jsonb('follow_up_questions').$type<string[]>().notNull(),
+    knowledgePoints: jsonb('knowledge_points')
+      .$type<KnowledgePoint[]>()
+      .notNull(),
+    mastered: integer('mastered').notNull(),
+    total: integer('total').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    foreignKey({
+      columns: [t.sessionId, t.userId],
+      foreignColumns: [retellingSessions.id, retellingSessions.userId],
+      name: 'retelling_reports_session_owner_fk',
+    }).onDelete('cascade'),
+    unique('retelling_reports_session_version_unique').on(
+      t.sessionId,
+      t.transcriptVersion,
+    ),
+    unique('retelling_reports_session_round_unique').on(t.sessionId, t.round),
+    index('retelling_reports_document_version_idx').on(
+      t.userId,
+      t.documentId,
+      t.contentVersion,
+    ),
   ],
 )

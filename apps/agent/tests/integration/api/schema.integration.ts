@@ -43,6 +43,7 @@ test('重复迁移保留数据且拒绝跨用户引用', async () => {
         'knowledge_runs',
         'model_connections',
         'model_entries',
+        'retelling_reports',
         'retelling_segments',
         'retelling_sessions',
         'speech_settings',

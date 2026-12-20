@@ -4,10 +4,12 @@ import type {
   CreateRetellingInput,
   PatchRetellingInput,
   SessionView,
+  Report,
 } from '@feynman-learn-partner/contracts'
 import type { BackendPools } from '../../db/pools'
 import {
   retellingSessions as sessions,
+  retellingReports as reports,
   retellingSegments as segments,
 } from '../../db/schema'
 import { documentsFor } from '../document/documents'
@@ -18,14 +20,40 @@ type Session = typeof sessions.$inferSelect
 
 export class RetellingError extends Error {
   constructor(
-    readonly status: 400 | 404 | 409,
+    readonly status: 400 | 404 | 409 | 413 | 502,
     message: string,
   ) {
     super(message)
   }
 }
 
-function checkEpoch(row: Session, epoch: number) {
+// 会话历史只读公开结果，避免每次恢复时带出所有轮次的完整转写快照。
+export const reportColumns = {
+  id: reports.id,
+  sessionId: reports.sessionId,
+  documentId: reports.documentId,
+  contentVersion: reports.contentVersion,
+  transcriptVersion: reports.transcriptVersion,
+  round: reports.round,
+  createdAt: reports.createdAt,
+  summary: reports.summary,
+  changes: reports.changes,
+  followUpQuestions: reports.followUpQuestions,
+  knowledgePoints: reports.knowledgePoints,
+  mastered: reports.mastered,
+  total: reports.total,
+}
+
+export function reportView(
+  row: Omit<typeof reports.$inferSelect, 'userId' | 'transcript'>,
+): Report {
+  return { ...row, createdAt: row.createdAt.toISOString() }
+}
+
+function checkEpoch(
+  row: Pick<Session, 'epoch' | 'streamState'>,
+  epoch: number,
+) {
   if (row.streamState !== 'recording' || row.epoch !== epoch)
     throw new RetellingError(409, 'Stream superseded')
 }
@@ -37,16 +65,25 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
   const inSession = (id: string) =>
     and(eq(segments.sessionId, id), eq(segments.userId, userId))
 
-  async function view(tx: Tx, row: Session): Promise<SessionView> {
-    const items = await tx
+  function readSegments(tx: Tx, id: string) {
+    return tx
       .select({
         id: segments.id,
         text: segments.text,
         durationMs: segments.durationMs,
       })
       .from(segments)
-      .where(inSession(row.id))
+      .where(inSession(id))
       .orderBy(segments.number)
+  }
+
+  async function view(tx: Tx, row: Session): Promise<SessionView> {
+    const items = await readSegments(tx, row.id)
+    const history = await tx
+      .select(reportColumns)
+      .from(reports)
+      .where(and(eq(reports.userId, userId), eq(reports.sessionId, row.id)))
+      .orderBy(reports.round)
     return {
       id: row.id,
       documentId: row.documentId,
@@ -58,7 +95,7 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
       transcriptVersion: row.transcriptVersion,
       streamState: row.streamState,
       segments: items,
-      reports: [],
+      reports: history.map(reportView),
       status: row.status,
       finalReportId: row.finalReportId,
       finishedAt: row.finishedAt?.toISOString() ?? null,
@@ -92,7 +129,15 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
   ) {
     const [updated] = await tx
       .update(sessions)
-      .set({ ...changes, updatedAt: sql`clock_timestamp()` })
+      .set({
+        ...changes,
+        ...((changes.transcriptVersion !== undefined ||
+          changes.epoch !== undefined) && {
+          assessmentToken: null,
+          assessmentExpiresAt: null,
+        }),
+        updatedAt: sql`clock_timestamp()`,
+      })
       .where(owned(row.id))
       .returning()
     return view(tx, updated!)
@@ -198,8 +243,29 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
       durationMs: number,
     ) {
       return db.transaction(async tx => {
-        const row = await load(tx, id, 'update')
+        // 确认频率高，只读取流状态与当前转写，不重复加载原文和历轮报告。
+        const [row] = await tx
+          .select({
+            epoch: sessions.epoch,
+            streamState: sessions.streamState,
+            status: sessions.status,
+            revision: sessions.revision,
+            segmentNumber: sessions.segmentNumber,
+            transcriptVersion: sessions.transcriptVersion,
+          })
+          .from(sessions)
+          .where(owned(id))
+          .for('update')
+        if (!row) throw new RetellingError(404, 'Session not found')
+        if (row.status !== 'draft')
+          throw new RetellingError(409, 'Session finished')
         checkEpoch(row, epoch)
+        const confirmation = async (transcriptVersion: number) => ({
+          id,
+          revision: row.revision,
+          transcriptVersion,
+          segments: await readSegments(tx, id),
+        })
         if (
           !Number.isSafeInteger(key) ||
           key < 1 ||
@@ -214,7 +280,7 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
         const [current] = await tx.select().from(segments).where(where)
         const sameEpoch = current?.epoch === epoch
         const lastKey = sameEpoch ? current.lastKey : 0
-        if (key <= lastKey) return view(tx, row)
+        if (key <= lastKey) return confirmation(row.transcriptVersion)
         const previous = sameEpoch ? current.epochDurationMs : 0
         if (key !== lastKey + 1 || durationMs < previous)
           throw new RetellingError(409, 'Out of order confirmation')
@@ -235,7 +301,12 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
             ...values,
           })
         // 追加只推进转写版本，录音中的查阅方式变更仍可使用当前 revision。
-        return save(tx, row, { transcriptVersion: row.transcriptVersion + 1 })
+        const transcriptVersion = row.transcriptVersion + 1
+        await tx
+          .update(sessions)
+          .set({ transcriptVersion, updatedAt: sql`clock_timestamp()` })
+          .where(owned(id))
+        return confirmation(transcriptVersion)
       })
     },
 
