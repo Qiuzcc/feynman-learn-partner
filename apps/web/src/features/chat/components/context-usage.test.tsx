@@ -70,17 +70,16 @@ describe('ContextUsageIndicator', () => {
     expect(screen.getByRole('meter').getAttribute('aria-valuetext')).toContain(
       '200K',
     )
-    expect(screen.getByRole('button', { name: '整理上下文' })).toBeDisabled()
   })
 
-  it('renders a zero state for a new conversation and disables compaction', async () => {
+  it('replaces compaction with a status for a new conversation', async () => {
     mocks.useContextUsage.mockReturnValue({ used: 0, messageId: '' })
     renderIndicator(128_000)
     await openPanel()
 
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0')
-    expect(screen.getByRole('button', { name: '整理上下文' })).toBeDisabled()
-    expect(screen.queryByText('暂无可压缩内容')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '整理上下文' })).toBeNull()
+    expect(screen.getByRole('status')).toBeInTheDocument()
     expect(mocks.getContextUsage).not.toHaveBeenCalled()
   })
 
@@ -189,9 +188,8 @@ describe('ContextUsageIndicator', () => {
 
     await user.click(screen.getByRole('button', { name: '整理上下文' }))
 
-    expect(screen.queryByText('暂无可压缩内容')).not.toBeInTheDocument()
-    expect(screen.queryByText('已整理')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '整理上下文' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: '整理上下文' })).toBeNull()
+    expect(screen.getByRole('status')).toBeInTheDocument()
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '57')
   })
 })

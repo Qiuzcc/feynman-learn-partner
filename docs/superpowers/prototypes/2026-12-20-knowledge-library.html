@@ -1,0 +1,1796 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"
+    />
+    <title>知识库 · 方案 1 与方案 2 交互对比</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #fff;
+        --ink: #20222b;
+        --muted: #686d7a;
+        --line: #e4e6eb;
+        --blue: #1d4ed8;
+        --on: #fff;
+        --soft: #e9edff;
+        --wash: #f7f8fc;
+        --tint: #f1f3f8;
+        --side: #f5f6fb;
+        --red: #c82938;
+      }
+      :root.dark {
+        color-scheme: dark;
+        --paper: #191b20;
+        --ink: #f1f2f6;
+        --muted: #a0a5b2;
+        --line: #343843;
+        --blue: #a5b4fc;
+        --on: #171a2c;
+        --soft: #292d49;
+        --wash: #24272f;
+        --tint: #282b33;
+        --side: #1c1f2b;
+        --red: #ff808b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      body {
+        font:
+          16px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: var(--paper);
+        display: flex;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      svg.lucide {
+        width: 16px;
+        height: 16px;
+        flex: none;
+        stroke-width: 1.8;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: none;
+        padding: 0;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: center;
+        transition:
+          background-color 0.15s,
+          color 0.15s;
+      }
+      button:hover {
+        color: var(--blue);
+      }
+      :focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--blue) 35%, transparent);
+        outline-offset: 1px;
+      }
+      button:disabled {
+        opacity: 0.48;
+        cursor: not-allowed;
+      }
+      .icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        flex: none;
+        color: var(--muted);
+      }
+      .icon:hover {
+        background: var(--tint);
+      }
+      .ellipsis {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      aside {
+        width: 278px;
+        flex: none;
+        background: var(--side);
+        padding: 16px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        border-right: 1px solid var(--line);
+        box-shadow: inset -3px 0 #808aaa0a;
+      }
+      aside .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 4px 4px 16px;
+        font-weight: 600;
+      }
+      .logo,
+      .avatar {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        color: var(--blue);
+        background: var(--soft);
+        border-radius: 10px;
+      }
+      aside .nav {
+        display: flex;
+        align-items: center;
+        height: 36px;
+        gap: 8px;
+        justify-content: start;
+        text-align: left;
+        border-radius: 9px;
+        padding: 0 12px;
+      }
+      aside .active {
+        background: var(--soft);
+        color: var(--blue);
+        font-weight: 500;
+      }
+      aside .section {
+        border-top: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--muted);
+        margin: 12px 2px 0;
+        padding: 18px 10px;
+      }
+      aside .user {
+        margin-top: auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 4px 0;
+        border-top: 1px solid var(--line);
+        font-size: 14px;
+      }
+      .avatar {
+        border-radius: 50%;
+        font-weight: 500;
+      }
+      #app {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        container: app / inline-size;
+      }
+      header {
+        height: 60px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px 0 8px;
+        border-bottom: 1px solid var(--line);
+        flex: none;
+        position: relative;
+      }
+      header strong {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 18px;
+        font-weight: 600;
+        max-width: 40%;
+      }
+      header .controls {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .switch {
+        display: flex;
+        padding: 3px;
+        border-radius: 10px;
+        background: var(--tint);
+        gap: 2px;
+      }
+      .switch button {
+        padding: 0 11px;
+        border-radius: 8px;
+        height: 28px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--muted);
+        gap: 0;
+      }
+      .switch button[aria-pressed='true'] {
+        background: var(--paper);
+        color: var(--blue);
+        box-shadow: 0 1px 4px #0f23451a;
+        font-weight: 600;
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+      }
+
+      #library {
+        margin: 32px auto 64px;
+        padding: 0 36px;
+        max-width: 1192px;
+      }
+      #library svg.lucide {
+        width: 16px;
+        height: 16px;
+        stroke-width: 1.85;
+        flex-shrink: 0;
+      }
+      #library button,
+      #library .line,
+      #library .bar,
+      #library .label,
+      #library .pill,
+      #library .searchbox,
+      #library .title {
+        display: flex;
+        align-items: center;
+      }
+      #library h1 {
+        font-size: 30px;
+        line-height: 36px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+      }
+      #library .title {
+        gap: 10px;
+        align-items: baseline;
+      }
+      #library button {
+        gap: 7px;
+        white-space: nowrap;
+        font-weight: 500;
+      }
+      #library .bar {
+        justify-content: space-between;
+        gap: 10px;
+      }
+      #library .line {
+        gap: 10px;
+      }
+      #library .muted {
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 400;
+        letter-spacing: 0;
+      }
+      #library .primary {
+        height: 40px;
+        border-radius: 10px;
+        padding: 0 16px;
+        background: var(--blue);
+        color: var(--on);
+        font-weight: 600;
+        font-size: 14px;
+      }
+      #library .panel {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        min-width: 0;
+        position: relative;
+        padding: 20px 24px;
+      }
+      #library .top {
+        display: grid;
+        gap: 18px;
+        grid-template-columns: 1.25fr 1fr;
+        margin: 20px 0 32px;
+      }
+      #library .hero {
+        background:
+          radial-gradient(ellipse at 88% 28%, #dcf7f7, transparent 58%),
+          linear-gradient(115deg, #f3f7ff, #e7f0ff);
+        border-color: #dbeafe;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-height: 209px;
+      }
+      #library .label {
+        gap: 8px;
+        color: var(--blue);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      #library .hero h2,
+      #library .quick h2 {
+        font-size: 18px;
+        line-height: 28px;
+        font-weight: 700;
+      }
+      #library .hero h2 {
+        margin: 14px 0 4px;
+        max-width: 69%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #library .hero p {
+        color: #475569;
+        font-size: 14px;
+      }
+      #library .hero .primary {
+        margin-top: auto;
+      }
+      #library .quick {
+        padding-bottom: 12px;
+      }
+      #library .quick .bar {
+        margin-bottom: 8px;
+      }
+      #library .quick .bar button {
+        font-size: 13px;
+        color: var(--blue);
+        gap: 2px;
+      }
+      #library .quick .shortcut {
+        width: 100%;
+        height: 46px;
+        font-size: 14px;
+        gap: 10px;
+        text-align: left;
+      }
+      #library .quick .shortcut + .shortcut {
+        border-top: 1px solid var(--line);
+      }
+      #library .shortcut svg:first-child {
+        color: #eda91b;
+        fill: #ffcb51;
+      }
+      #library .shortcut svg:last-child {
+        margin-left: auto;
+        color: #939bad;
+      }
+      #library .mascot {
+        position: absolute;
+        width: 27%;
+        top: 50%;
+        right: 3%;
+        transform: translateY(-50%);
+        max-width: 154px;
+      }
+      #library .mascot:before,
+      #library .mascot:after {
+        content: '';
+        position: absolute;
+        inset: -6%;
+        border: 1px solid #85cfc85e;
+        border-radius: 50%;
+      }
+      #library .mascot:after {
+        inset: -24%;
+        border-color: #85cfc82f;
+      }
+      #library .mascot svg {
+        position: relative;
+        width: 100%;
+        filter: drop-shadow(0 9px 10px #308c892a);
+      }
+      #library .compact {
+        min-height: 148px;
+        padding: 24px 28px;
+        margin-bottom: 28px;
+      }
+      #library .compact .mascot {
+        max-width: 140px;
+        right: 7%;
+      }
+      #library .compact .title {
+        gap: 12px;
+      }
+      #library .compact .muted {
+        color: #52647c;
+      }
+      #library .compact .heroBody {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        align-items: flex-start;
+      }
+      #library .tabs {
+        border-radius: 10px;
+        display: flex;
+        background: var(--tint);
+        padding: 3px;
+        gap: 3px;
+        font-size: 14px;
+      }
+      #library .tabs button {
+        height: 30px;
+        padding: 0 14px;
+        border-radius: 8px;
+        color: var(--muted);
+      }
+      #library .tabs button[aria-pressed='true'] {
+        background: var(--paper);
+        box-shadow: 0 1px 3px #0f23451c;
+        color: var(--blue);
+        font-weight: 600;
+      }
+      #library .tabs svg {
+        width: 14px;
+        height: 14px;
+      }
+      #library .searchbox,
+      #library .sort {
+        height: 36px;
+        font-size: 14px;
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        gap: 10px;
+      }
+      #library .searchbox {
+        width: 220px;
+        color: #858b98;
+      }
+      #library .sort svg {
+        color: var(--muted);
+      }
+      #library .list {
+        margin-top: 16px;
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        overflow: hidden;
+      }
+      #library .tr {
+        font-size: 14px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 150px 156px 80px;
+        gap: 24px;
+        align-items: center;
+        padding: 0 20px;
+        min-height: 68px;
+        color: var(--muted);
+        border-top: 1px solid var(--line);
+      }
+      #library .tr.th {
+        background: var(--wash);
+        font-size: 12px;
+        min-height: 37px;
+        border-top: none;
+      }
+      #library .tr > span:last-child {
+        text-align: right;
+      }
+      #library .doc {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      #library .doc i {
+        width: 34px;
+        height: 38px;
+        border-radius: 9px;
+        background: #eff6ff;
+        color: #3183ff;
+        display: grid;
+        place-items: center;
+      }
+      #library .doc svg {
+        height: 19px;
+        width: 19px;
+      }
+      #library .actions {
+        justify-content: flex-end;
+        gap: 16px;
+      }
+      #library .actions svg {
+        width: 17px;
+        height: 17px;
+      }
+      #library .actions .starred svg {
+        fill: #ffcb51;
+        stroke: #e7a420;
+      }
+
+      #library .shortcut {
+        justify-content: flex-start;
+      }
+      #library .mascot {
+        pointer-events: none;
+      }
+      #library .hero h2 button {
+        display: block;
+        width: 100%;
+        font: inherit;
+        text-align: left;
+      }
+      #library .compact .heroBody {
+        width: 70%;
+      }
+      #library .compact .heroBody .primary {
+        margin-top: 0;
+      }
+      #library button.primary:hover,
+      .primary:hover {
+        background: color-mix(in srgb, var(--blue) 88%, var(--ink));
+        color: var(--on);
+      }
+      #library .tabs button:hover {
+        color: var(--blue);
+      }
+      #library .toolbar {
+        flex-wrap: wrap;
+      }
+      #library .searchbox {
+        flex: 1;
+        max-width: 220px;
+        min-width: 0;
+      }
+      #library .searchbox:focus-within {
+        border-color: var(--blue);
+      }
+      #library .searchbox input {
+        min-width: 0;
+        outline: none;
+        flex: 1;
+        color: var(--ink);
+      }
+      #library .sort {
+        display: flex;
+        align-items: center;
+        position: relative;
+        padding: 0;
+        color: var(--ink);
+      }
+      #library .sort select {
+        height: 100%;
+        padding: 0 34px 0 10px;
+        appearance: none;
+      }
+      #library .sort option {
+        background: var(--paper);
+      }
+      #library .sort svg {
+        position: absolute;
+        pointer-events: none;
+        right: 10px;
+      }
+      #library .result {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 12px 0 -6px;
+      }
+      #library .doc {
+        min-width: 0;
+        justify-content: start;
+        overflow: hidden;
+        text-align: left;
+      }
+      #library .doc i {
+        flex: none;
+      }
+      #library .doc:hover {
+        color: var(--blue);
+      }
+      #library .actions {
+        gap: 0;
+        margin-right: -8px;
+      }
+      #library .actions button {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+      }
+      #library .actions button:hover {
+        background: var(--tint);
+      }
+      #library .actions [data-action='delete']:hover {
+        color: var(--red);
+      }
+      #library .tr:not(.th):hover {
+        background: var(--wash);
+      }
+      #library .subdate {
+        display: none;
+      }
+      #library .empty {
+        padding: 42px 12px;
+        display: grid;
+        justify-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 14px;
+        text-align: center;
+      }
+      #library .empty > svg {
+        height: 28px;
+        width: 28px;
+        color: var(--blue);
+        opacity: 0.7;
+      }
+      #library .empty button {
+        color: var(--blue);
+      }
+      #library .empty h2 {
+        font-size: 16px;
+        color: var(--ink);
+      }
+      #library .quick .empty {
+        padding: 20px 0;
+      }
+      #library .quick .empty h2 {
+        font-size: 15px;
+      }
+      #library .emptyLibrary {
+        margin-top: 20px;
+        min-height: 220px;
+        justify-content: center;
+        gap: 8px;
+      }
+      #library .emptyLibrary h2 {
+        margin: 0;
+      }
+      .dark #library .hero {
+        background:
+          radial-gradient(ellipse at 88% 28%, #184749, transparent 58%),
+          linear-gradient(115deg, #202633, #222c43);
+        border-color: var(--line);
+      }
+      .dark #library .hero p,
+      .dark #library .hero .muted {
+        color: #cbd5e1;
+      }
+      .dark #library .doc i {
+        background: var(--soft);
+        color: var(--blue);
+      }
+      #reader {
+        max-width: 900px;
+        margin: auto;
+        padding: 24px 36px;
+      }
+      #reader .line,
+      dialog .line {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      #reader article {
+        margin: 36px auto;
+        line-height: 1.9;
+        overflow-wrap: anywhere;
+      }
+      #reader article h1 {
+        font-size: 28px;
+        line-height: 1.4;
+        margin-bottom: 22px;
+      }
+      #reader article h2 {
+        font-size: 21px;
+        margin: 24px 0 10px;
+      }
+      #reader article p {
+        margin: 12px 0;
+        white-space: pre-wrap;
+      }
+      #reader textarea {
+        height: 60vh;
+        width: 100%;
+        resize: vertical;
+        border: 1px solid var(--line);
+        padding: 20px;
+        border-radius: 12px;
+        line-height: 1.8;
+        margin-top: 20px;
+      }
+      .outline,
+      .primary,
+      .danger {
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--line);
+        font-size: 14px;
+        border-radius: 9px;
+        font-weight: 500;
+      }
+      .primary {
+        background: var(--blue);
+        color: var(--on);
+        border-color: transparent;
+      }
+      .danger {
+        background: #c82938;
+        color: white;
+        border: none;
+      }
+      .danger:hover {
+        background: #a52330;
+        color: white;
+      }
+      dialog {
+        max-width: min(450px, calc(100% - 32px));
+        width: 100%;
+        background: var(--paper);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: 0 18px 60px #080f272e;
+        padding: 24px;
+      }
+      dialog::backdrop {
+        background: #0a102850;
+      }
+      dialog h2 {
+        font-size: 19px;
+      }
+      dialog p {
+        margin: 12px 0;
+        font-size: 14px;
+        line-height: 1.7;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+      dialog footer {
+        margin-top: 22px;
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+      }
+      dialog .tools {
+        display: grid;
+        gap: 10px;
+      }
+      dialog .tools button {
+        justify-content: flex-start;
+        height: 42px;
+      }
+      #toast {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--ink);
+        color: var(--paper);
+        font-size: 14px;
+        border-radius: 10px;
+        padding: 10px 18px;
+        max-width: 95%;
+        width: max-content;
+        z-index: 5;
+        box-shadow: 0 4px 20px #0002;
+        overflow-wrap: anywhere;
+      }
+      #shade {
+        display: none;
+      }
+      @media (max-width: 950px) {
+        aside {
+          position: fixed;
+          inset: 0 auto 0 0;
+          z-index: 10;
+          max-width: 85%;
+        }
+        aside:not([hidden]) ~ #shade {
+          display: block;
+          position: fixed;
+          inset: 0;
+          z-index: 9;
+          background: #15193866;
+        }
+      }
+      @container app (max-width:890px) {
+        #library .top {
+          grid-template-columns: 1fr 1fr;
+        }
+        #library .hero h2 {
+          max-width: 67%;
+        }
+        #library .tr {
+          grid-template-columns: minmax(0, 1fr) 115px 124px 68px;
+          gap: 14px;
+        }
+        header strong {
+          position: static;
+          transform: none;
+        }
+      }
+      @container app (max-width:760px) {
+        #library {
+          margin-top: 24px;
+          padding: 0 18px;
+        }
+        #library .top {
+          grid-template-columns: 1fr;
+          gap: 14px;
+          margin-bottom: 24px;
+        }
+        #library .hero:not(.compact) {
+          min-height: 175px;
+        }
+        #library .hero h2 {
+          margin: 10px 0 2px;
+        }
+        #library .tr {
+          grid-template-columns: minmax(0, 1fr) 124px 68px;
+        }
+        #library .created {
+          display: none;
+        }
+        #library .panel {
+          padding: 16px 18px;
+        }
+        #library .compact {
+          min-height: 132px;
+        }
+        #library .compact .mascot {
+          right: 5%;
+        }
+        #library h1 {
+          font-size: 25px;
+        }
+        #library .filter {
+          min-width: 0;
+        }
+      }
+      @container app (max-width:570px) {
+        #library .tr {
+          grid-template-columns: minmax(0, 1fr) 68px;
+          gap: 6px;
+          padding: 0 12px;
+        }
+        #library .visited {
+          display: none;
+        }
+        #library .doc {
+          gap: 8px;
+        }
+        #library .subdate {
+          display: block;
+          color: var(--muted);
+          font-size: 12px;
+          font-weight: 400;
+          margin-top: 2px;
+        }
+        #library .title {
+          gap: 6px;
+        }
+        #library .bar .primary {
+          padding: 0 10px;
+          height: 36px;
+          gap: 5px;
+          font-size: 13px;
+        }
+        #library .filter {
+          flex-basis: 100%;
+        }
+        #library .searchbox {
+          max-width: 100%;
+        }
+        #library .compact .title {
+          gap: 6px;
+        }
+        #library .hero p {
+          max-width: 70%;
+        }
+        #reader {
+          padding: 20px 16px;
+        }
+        header {
+          gap: 4px;
+          padding: 0 6px;
+        }
+        header strong {
+          font-size: 16px;
+        }
+        header .controls {
+          gap: 2px;
+        }
+        .switch button {
+          padding: 0 8px;
+        }
+        .switch button span {
+          display: none;
+        }
+      }
+      @container app (max-width:380px) {
+        #library h1 {
+          font-size: 21px;
+        }
+        #library .title {
+          flex-wrap: wrap;
+          gap: 2px;
+        }
+        #library .bar .primary svg {
+          display: none;
+        }
+        #library .bar .primary {
+          padding: 0 7px;
+        }
+        #library {
+          padding: 0 12px;
+        }
+        #library .hero .mascot {
+          right: 1%;
+        }
+      }
+    </style>
+    <!--
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+  </head>
+  <body>
+    <aside id="sidebar"></aside>
+    <div id="shade" data-action="sidebar"></div>
+    <div id="app">
+      <header></header>
+      <main>
+        <div id="library"></div>
+        <div id="reader" hidden></div>
+      </main>
+    </div>
+    <input hidden type="file" accept=".md,.markdown" id="file" />
+    <dialog aria-labelledby="dialogTitle"></dialog>
+    <div id="toast" role="status" hidden></div>
+    <script>
+      const art = `<div class="mascot"><svg viewBox="0 0 160 154" fill="none" aria-hidden="true">
+<defs>
+<radialGradient id="mint" cx=".4" cy=".24" r=".8"><stop stop-color="#f1fffb"/><stop offset=".48" stop-color="#b7f3e1"/><stop offset=".86" stop-color="#73d9c9"/><stop offset="1" stop-color="#50b5b9"/></radialGradient>
+<linearGradient id="cover" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#709ffc"/><stop offset="1" stop-color="#2855d4"/></linearGradient>
+<linearGradient id="page" x1="0" y1="0" x2="1" y2=".1"><stop stop-color="#eef7ff"/><stop offset=".5" stop-color="white"/><stop offset=".95" stop-color="#d5e6ff"/><stop offset="1" stop-color="#b2cafa"/></linearGradient>
+<g id="half"><path d="M80 104Q60 89 20 88Q14 88 16 95L21 133Q21 137 26 137Q55 136 80 146Z" fill="url(#cover)" stroke="#375dcc" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M80 100Q58 88 23 85L26 132Q54 130 80 141Z" fill="#bed2ff" stroke="white" stroke-width="1.5"/>
+<path d="M80 100Q61 85 27 83L30 128Q56 128 80 140Z" fill="url(#page)" stroke="white" stroke-linejoin="round"/>
+<path d="M40 96q15 2 29 9m-28-1q15 2 28 9m-27-1q15 2 22 6" stroke="#a2bfe8" stroke-linecap="round" stroke-width="2.3"/>
+<ellipse cx="21" cy="115" rx="11" ry="13" transform="rotate(-23 21 115)" fill="url(#mint)" stroke="#65c6b8"/></g></defs>
+<rect x="26" y="16" width="108" height="101" rx="39" fill="url(#mint)" stroke="#fff" stroke-opacity=".8"/>
+<path d="M42 39q7-15 27-15" stroke="white" stroke-width="5" opacity=".77" stroke-linecap="round"/>
+<g stroke="#165b61" stroke-linecap="round"><path d="M52 65q6 9 14 0m28 0q7 9 14 0" stroke-width="4"/><path d="M74 78q6 6 12 0" stroke-width="3"/></g>
+<g fill="#ffa49c" opacity=".65"><ellipse cx="49" cy="77" rx="7" ry="3.8"/><ellipse cx="111" cy="77" rx="7" ry="3.8"/></g>
+<use href="#half"/><use href="#half" transform="translate(160 0) scale(-1 1)"/>
+<path d="M107 87L116 85V107L111 104L107 109Z" fill="#ffb950"/>
+<path d="M143 10q1 9 9 10-8 1-9 10-1-9-9-10 8-1 9-10" fill="#50bbaa"/>
+<path d="M15 40q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8" fill="#87afff"/>
+</svg></div>`
+      const svg = {
+        FileText:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg>',
+        Star: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-star" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"></path></svg>',
+        Trash2:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash lucide-trash-2" aria-hidden="true"><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>',
+        Upload:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-upload" aria-hidden="true"><path d="M12 3v12"></path><path d="m17 8-5-5-5 5"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path></svg>',
+        Clock3:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock-3" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></svg>',
+        ChevronDown:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>',
+        ChevronRight:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>',
+        ArrowRight:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>',
+        Search:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>',
+        BookOpen:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"></path></svg>',
+        ArrowUpRight:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-up-right" aria-hidden="true"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg>',
+        SquarePen:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-square-pen lucide-pen-box lucide-edit lucide-pen-square" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"></path></svg>',
+        Mic: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-mic" aria-hidden="true"><path d="M12 19v3"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><rect x="9" y="2" width="6" height="13" rx="3"></rect></svg>',
+        Sparkles:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sparkles lucide-stars" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></svg>',
+        X: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>',
+        Moon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></svg>',
+        Settings:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg>',
+        Sun: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>',
+        PanelLeft:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panel-left lucide-sidebar" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path></svg>',
+        SlidersHorizontal:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg>',
+        ArrowLeft:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>',
+        Pencil:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pencil" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg>',
+        RotateCcw:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rotate-ccw" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>',
+      }
+      const $ = s => document.querySelector(s)
+      const root = $('#library'),
+        reader = $('#reader'),
+        main = $('main'),
+        dialog = $('dialog')
+      const escapeText = s =>
+        String(s)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+      const titles = [
+        '大语言模型的上下文窗口与记忆机制',
+        '费曼学习法：如何把知识讲清楚',
+        '从零理解 Transformer 的注意力机制',
+        '向量检索与 RAG 的工作原理',
+        '为什么需要数据库索引？',
+        '贝叶斯推断入门',
+        '用第一性原理拆解复杂问题',
+        '理解梯度下降与反向传播',
+        '学习笔记：分布式事务',
+      ]
+      const notes = [
+        [
+          '上下文窗口决定模型在一次生成时能看到多少内容。它更像一张书桌，桌面越大，能同时铺开的资料就越多。',
+          '窗口和记忆有什么区别？',
+          '窗口中的内容只用于当前输入。跨会话记忆通常需要额外的存储和检索，在下一轮将合适的资料放回桌面。',
+          '如果对话越来越长，如何判断哪些信息值得保留？',
+        ],
+        [
+          '试着把今天学到的知识讲给一个刚接触它的人听。你在哪一步停顿，哪里就值得回头检查。',
+          '用一个例子开始',
+          '先合上书，用自己的话讲清主线。遇到只能背出术语的地方，就回到原文，找到推理中缺少的一步。最后换一个生活中的例子重新解释。',
+          '如果不能使用专业术语，你会怎样解释刚才的概念？',
+        ],
+        [
+          '注意力机制让每个词根据上下文，选择其他位置的信息来更新自己的表示。',
+          '从一次检索理解注意力',
+          '查询向量代表当前想找的信息。键向量描述其他位置提供的线索。相关性分数经过归一化后，作为权重对值向量进行加权求和。',
+          '在“它在窗边晒太阳”这句话里，如何从上文判断“它”指什么？',
+        ],
+        [
+          '检索增强生成会先查找与问题相关的资料，再把资料与问题一起交给语言模型。',
+          '一条最小的检索链路',
+          '先切分文档并生成向量，再用问题向量检索相关段落。保留来源信息，便于读者沿着引用回到原文。',
+          '如果检索结果相关但答案仍然错误，你会先检查哪一步？',
+        ],
+        [
+          '给一本厚书加上目录，可以减少查找时需要翻看的页数。数据库索引也为检索提供了额外的访问路径。',
+          '索引的代价',
+          '每一份索引都要占用存储空间。插入和更新数据时，相关的索引也要保持同步。',
+          '如何根据常用查询选择索引列？',
+        ],
+        [
+          '贝叶斯推断用新证据修正原有判断。证据的作用取决于它在不同假设下出现的可能性。',
+          '先验与后验',
+          '从一个初始判断出发，观察数据，在各个假设间重新分配权重。新的后验又可以成为下一次推断的先验。',
+          '当两种解释都能预测同一现象时，这条证据能提供多少信息？',
+        ],
+        [
+          '面对一个复杂问题，先写下目标、可验证的事实和必须遵守的约束。',
+          '从基本条件出发',
+          '把“以前一直这样做”单独列出来，逐项判断其必要性，再从剩余条件重新构造可行的方案。',
+          '如果没有现成流程，最简单的实现会是什么？',
+        ],
+        [
+          '梯度描述函数在局部变化最快的上升方向。沿负梯度走一小步，通常可以降低损失。',
+          '反向传播做了什么？',
+          '从损失函数开始，利用链式法则逐层计算每个参数对结果的影响。优化器根据梯度和学习率更新参数。',
+          '学习率过大时，为什么损失会反复震荡？',
+        ],
+        [
+          '当一次操作跨越多个服务时，需要考虑部分成功、超时和重复请求。',
+          '以订单支付为例',
+          '支付成功后库存扣减超时，系统需要先判断扣减是否已经发生，再决定重试或触发补偿。',
+          '怎样设计一个可以安全重试的库存接口？',
+        ],
+      ]
+      function examples() {
+        const minutes = [0, 240, 1440, 1800, 2880, 4200, 4800, 5700, 7200]
+        return titles.map((title, id) => ({
+          id,
+          title,
+          favorite: [1, 2, 6].includes(id),
+          created: Date.now() - [1, 3, 4, 6, 7, 9, 10, 12, 13][id] * 86400000,
+          visited: Date.now() - minutes[id] * 60000,
+          content: [
+            '# ' + title,
+            notes[id][0],
+            '## ' + notes[id][1],
+            notes[id][2],
+            '## 想一想',
+            notes[id][3],
+          ].join('\n\n'),
+        }))
+      }
+      let docs = examples(),
+        serial = 20,
+        mode = location.hash === '#compact' ? 2 : 1,
+        onlyStars = false,
+        query = '',
+        sort = 'visited',
+        reading = null,
+        editing = false,
+        scroll = 0,
+        toast,
+        returnTo = null
+      const mobile = matchMedia('(max-width:950px)')
+      $('#sidebar').hidden = mobile.matches
+      mobile.addEventListener('change', () => {
+        $('#sidebar').hidden = mobile.matches
+        chromeUI()
+      })
+      function button(action, inner, cls = '', label = '', attrs = '') {
+        return (
+          '<button type="button" data-action="' +
+          action +
+          '" class="' +
+          cls +
+          '" ' +
+          (label
+            ? 'aria-label="' +
+              escapeText(label) +
+              '" title="' +
+              escapeText(label) +
+              '"'
+            : '') +
+          ' ' +
+          attrs +
+          '>' +
+          inner +
+          '</button>'
+        )
+      }
+      const iconButton = (action, icon, label) =>
+        button(action, svg[icon], 'icon', label)
+      function chromeUI() {
+        $('#sidebar').innerHTML =
+          '<div class="brand"><span class="logo">' +
+          svg.Sparkles +
+          '</span>费曼学习搭档</div><div class="nav">' +
+          svg.SquarePen +
+          '新建会话</div>' +
+          button('home', svg.BookOpen + '知识库', 'nav active') +
+          '<div class="nav">' +
+          svg.Mic +
+          '费曼复述</div><div class="section">会话记录</div><div class="user"><span class="avatar">林</span><b style="font-weight:500;margin-right:auto">林知远</b>' +
+          iconButton(
+            'theme',
+            document.documentElement.classList.contains('dark')
+              ? 'Sun'
+              : 'Moon',
+            '切换明暗主题',
+          ) +
+          iconButton('options', 'Settings', '原型选项') +
+          '</div>'
+        $('header').innerHTML =
+          iconButton(
+            'sidebar',
+            'PanelLeft',
+            $('#sidebar').hidden ? '展开会话栏' : '收起会话栏',
+          ) +
+          '<strong class="ellipsis">' +
+          (reading ? escapeText(reading.title) : '知识库') +
+          '</strong><div class="controls">' +
+          (reading
+            ? ''
+            : '<div role="group" class="switch" aria-label="切换原型">' +
+              [1, 2]
+                .map(n =>
+                  button(
+                    'mode:' + n,
+                    '方案 ' +
+                      n +
+                      '<span> · ' +
+                      (n === 1 ? '概览' : '轻量') +
+                      '</span>',
+                    '',
+                    '方案 ' + n + (n === 1 ? '：文档概览' : '：轻量列表'),
+                    'aria-pressed="' + (n === mode) + '"',
+                  ),
+                )
+                .join('') +
+              '</div>' +
+              iconButton('options', 'SlidersHorizontal', '原型选项')) +
+          '</div>'
+      }
+      const upload = button('upload', svg.Upload + '导入 Markdown', 'primary')
+      function stamp(ts) {
+        const d = new Date(ts),
+          now = new Date(),
+          y = new Date()
+        y.setDate(y.getDate() - 1)
+        const day =
+          d.toDateString() === now.toDateString()
+            ? '今天'
+            : d.toDateString() === y.toDateString()
+              ? '昨天'
+              : d.toLocaleDateString('zh-CN', {
+                  month: 'long',
+                  day: 'numeric',
+                  year:
+                    d.getFullYear() === now.getFullYear()
+                      ? undefined
+                      : 'numeric',
+                })
+        return (
+          day +
+          ' ' +
+          d.toLocaleTimeString('zh-CN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          })
+        )
+      }
+      function hero() {
+        const ordered = [...docs].sort((a, b) => b.visited - a.visited)
+        const last = ordered[0],
+          favorites = ordered.filter(d => d.favorite).slice(0, 3)
+        const heading =
+          '<div class="title"><h1>我的文档</h1><span class="muted">· ' +
+          docs.length +
+          ' 篇</span></div>'
+        const full = '<div class="bar">' + heading + upload + '</div>'
+        const compact =
+          '<div class="panel hero compact"><div class="heroBody">' +
+          heading +
+          upload +
+          '</div>' +
+          art +
+          '</div>'
+        if (!last)
+          return mode === 1
+            ? full +
+                '<div class="panel hero emptyLibrary"><h2>开始积累你的第一篇文档</h2><p>导入 Markdown 文件，或从会话中生成知识文档。</p>' +
+                art +
+                '</div>'
+            : compact
+        if (mode === 2) return compact
+        const recent =
+          '<div class="panel hero"><div class="label">' +
+          svg.Clock3 +
+          '最近访问</div><h2>' +
+          button(
+            'open:' + last.id,
+            escapeText(last.title),
+            'ellipsis',
+            last.title,
+          ) +
+          '</h2><p>' +
+          stamp(last.visited) +
+          ' 访问</p>' +
+          button('open:' + last.id, svg.BookOpen + '打开文档', 'primary') +
+          art +
+          '</div>'
+        const links = favorites
+          .map(d =>
+            button(
+              'open:' + d.id,
+              svg.Star +
+                '<span class="ellipsis">' +
+                escapeText(d.title) +
+                '</span>' +
+                svg.ChevronRight,
+              'shortcut',
+              d.title,
+            ),
+          )
+          .join('')
+        return (
+          full +
+          '<div class="top">' +
+          recent +
+          '<div class="panel quick"><div class="bar"><h2>我的收藏</h2>' +
+          (links ? button('allStars', '查看全部' + svg.ChevronRight) : '') +
+          '</div>' +
+          (links ||
+            '<div class="empty">' +
+              svg.Star +
+              '<h2>暂无收藏</h2>点击文档右侧的星标，方便下次打开。</div>') +
+          '</div></div>'
+        )
+      }
+      function render() {
+        chromeUI()
+        root.innerHTML =
+          '<div id="overview">' +
+          hero() +
+          '</div><div class="bar toolbar"><div class="tabs" role="group" aria-label="文档分类">' +
+          button(
+            'all',
+            '全部文档',
+            '',
+            '',
+            'aria-pressed="' + !onlyStars + '"',
+          ) +
+          button(
+            'stars',
+            svg.Star + '收藏',
+            '',
+            '',
+            'aria-pressed="' + onlyStars + '"',
+          ) +
+          '</div><div class="line filter"><div class="sort"><select aria-label="排序方式" id="sort"><option value="visited">按最近访问</option><option value="created">按创建时间</option></select>' +
+          svg.ChevronDown +
+          '</div><label class="searchbox">' +
+          svg.Search +
+          '<input id="query" type="search" autocomplete="off" aria-label="搜索标题或正文" placeholder="搜索标题或正文"></label></div></div><div class="result" aria-live="polite" hidden></div><div class="list"></div>'
+        $('#query').value = query
+        $('#sort').value = sort
+        rows()
+      }
+      function rows() {
+        const keyword = query.trim().toLowerCase()
+        const result = docs
+          .filter(
+            d =>
+              (!onlyStars || d.favorite) &&
+              (!keyword ||
+                (d.title + ' ' + d.content).toLowerCase().includes(keyword)),
+          )
+          .sort((a, b) => b[sort] - a[sort])
+        $('.result').hidden = !(keyword || onlyStars)
+        $('.result').textContent =
+          (keyword ? '找到 ' : '已收藏 ') + result.length + ' 篇文档'
+        const cols =
+          '<div class="tr th"><span>文档名称</span><span class="created">创建时间</span><span class="visited">最近访问</span><span>操作</span></div>'
+        const html = result
+          .map(d => {
+            const name = escapeText(d.title)
+            const date = new Date(d.created).toLocaleDateString('zh-CN', {
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+            })
+            return (
+              '<div class="tr">' +
+              button(
+                'open:' + d.id,
+                '<i>' +
+                  svg.FileText +
+                  '</i><span class="ellipsis">' +
+                  name +
+                  '<span class="subdate">' +
+                  (sort === 'visited'
+                    ? stamp(d.visited) + ' 访问'
+                    : date + ' 创建') +
+                  '</span></span>',
+                'doc',
+                '打开 ' + d.title,
+              ) +
+              '<span class="created">' +
+              date +
+              '</span><span class="visited">' +
+              stamp(d.visited) +
+              '</span><div class="line actions">' +
+              button(
+                'star:' + d.id,
+                svg.Star,
+                d.favorite ? 'starred' : '',
+                (d.favorite ? '取消收藏 ' : '收藏 ') + d.title,
+                'aria-pressed="' + d.favorite + '"',
+              ) +
+              button('delete:' + d.id, svg.Trash2, '', '删除 ' + d.title) +
+              '</div></div>'
+            )
+          })
+          .join('')
+        const empty = keyword
+          ? svg.Search +
+            '<h2>没有找到匹配的文档</h2>' +
+            button('clear', '清空搜索')
+          : onlyStars
+            ? svg.Star + '<h2>暂无收藏</h2>' + button('all', '查看全部文档')
+            : svg.BookOpen +
+              '<h2>知识库暂无文档</h2><span>支持导入 .md 或 .markdown 文件</span>' +
+              (previousDocs
+                ? button('undoEmpty', '返回已有文档')
+                : button('restore', '载入示例文档'))
+        $('.list').innerHTML =
+          cols + (html || '<div class="empty">' + empty + '</div>')
+      }
+      function flash(text) {
+        clearTimeout(toast)
+        $('#toast').textContent = text
+        $('#toast').hidden = false
+        toast = setTimeout(() => ($('#toast').hidden = true), 2400)
+      }
+      function modal(title, text, actions, tools = '') {
+        dialog.innerHTML =
+          '<div class="line"><h2 id="dialogTitle">' +
+          title +
+          '</h2>' +
+          iconButton('close', 'X', '关闭') +
+          '</div><p>' +
+          escapeText(text) +
+          '</p>' +
+          tools +
+          (actions ? '<footer>' + actions + '</footer>' : '')
+        dialog.showModal()
+      }
+      function displayReader(edit = false) {
+        editing = edit
+        reader.hidden = false
+        root.hidden = true
+        chromeUI()
+        const content = reading.content
+          .split(/\r?\n/)
+          .map(line => {
+            const m = line.match(/^(#{1,3})\s+(.+)$/)
+            return m
+              ? '<h' +
+                  m[1].length +
+                  '>' +
+                  escapeText(m[2]) +
+                  '</h' +
+                  m[1].length +
+                  '>'
+              : line.trim()
+                ? '<p>' + escapeText(line) + '</p>'
+                : ''
+          })
+          .join('')
+        reader.innerHTML =
+          '<div class="line">' +
+          button('back', svg.ArrowLeft + '返回列表', 'outline') +
+          (edit
+            ? button('update', '更新', 'primary', '', 'disabled')
+            : button('edit', svg.Pencil + '编辑', 'outline')) +
+          '</div>' +
+          (edit
+            ? '<textarea id="draft" aria-label="编辑文档" spellcheck="false"></textarea>'
+            : '<article>' + content + '</article>')
+        main.scrollTop = 0
+        if (edit) {
+          $('#draft').value = reading.content
+          $('#draft').focus()
+        }
+      }
+      function exitReader() {
+        reading = null
+        editing = false
+        reader.hidden = true
+        reader.innerHTML = ''
+        root.hidden = false
+        render()
+        main.scrollTop = scroll
+        const button = root.querySelector(
+          '[data-action="open:' + returnTo + '"].doc',
+        )
+        button?.focus({ preventScroll: true })
+      }
+      function back() {
+        if (editing && $('#draft').value !== reading.content) {
+          modal(
+            '更改尚未保存',
+            '返回列表前，是否保存这次编辑？',
+            button('close', '继续编辑', 'outline') +
+              button('discard', '放弃更改', 'outline') +
+              button('saveBack', '保存并返回', 'primary'),
+          )
+        } else exitReader()
+      }
+      function docTitle(text, fallback) {
+        return text.match(/^#\s+([^\r\n]+)/m)?.[1].trim() || fallback
+      }
+      function save(andBack) {
+        const draft = $('#draft').value
+        if (!draft.trim() || Array.from(draft).length > 200000) {
+          flash('正文不能为空或超过 20 万字')
+          return
+        }
+        reading.title = docTitle(draft, reading.title)
+        reading.content = draft
+        if (andBack) exitReader()
+        else displayReader()
+        flash('已更新当前原型中的文档')
+      }
+      function changeMode(n) {
+        mode = n
+        if (!reading) {
+          render()
+          main.scrollTop = 0
+          $('header [aria-pressed=true]').focus({
+            preventScroll: true,
+            focusVisible: false,
+          })
+        }
+      }
+      function refreshList() {
+        $('#overview').innerHTML = hero()
+        rows()
+      }
+      function options() {
+        modal(
+          '原型选项',
+          '两种布局共用一份临时文档。导入和编辑仅在当前页面生效，不会上传文件或修改原文件。刷新页面即可恢复初始示例。',
+          '',
+          '<div class="tools">' +
+            button(
+              'theme',
+              svg[
+                document.documentElement.classList.contains('dark')
+                  ? 'Sun'
+                  : 'Moon'
+              ] + '切换明暗主题',
+              'outline',
+            ) +
+            button('empty', svg.FileText + '体验空知识库', 'outline') +
+            button('restore', svg.RotateCcw + '还原示例数据', 'outline') +
+            '</div>',
+        )
+      }
+      let previousDocs
+      function reset(empty) {
+        if (empty && docs.length) previousDocs = docs
+        if (!empty) previousDocs = undefined
+        docs = empty ? [] : examples()
+        sort = 'visited'
+        onlyStars = false
+        query = ''
+        render()
+        main.scrollTop = 0
+        flash(empty ? '已切换至空库预览' : '已还原示例文档')
+      }
+      function switchTab(stars, clear) {
+        onlyStars = stars
+        if (clear) query = ''
+        render()
+        if (clear) $('.toolbar').scrollIntoView({ block: 'nearest' })
+        else $('.tabs [aria-pressed=true]').focus({ preventScroll: true })
+      }
+      document.addEventListener('click', e => {
+        const target = e.target.closest('[data-action]')
+        if (!target) return
+        const [action, id] = target.dataset.action.split(':')
+        const doc = docs.find(d => d.id === Number(id))
+        if (dialog.open) dialog.close()
+        if (mobile.matches && target.closest('aside'))
+          $('#sidebar').hidden = true
+        switch (action) {
+          case 'sidebar':
+            $('#sidebar').hidden = !$('#sidebar').hidden
+            chromeUI()
+            break
+          case 'home':
+            if (reading) back()
+            else {
+              switchTab(false, true)
+              main.scrollTop = 0
+            }
+            break
+          case 'theme':
+            document.documentElement.classList.toggle('dark')
+            chromeUI()
+            break
+          case 'options':
+            options()
+            break
+          case 'empty':
+            reset(true)
+            break
+          case 'restore':
+            reset(false)
+            break
+          case 'undoEmpty':
+            docs = previousDocs
+            previousDocs = null
+            render()
+            break
+          case 'mode':
+            changeMode(Number(id))
+            history.replaceState(
+              null,
+              '',
+              Number(id) === 1 ? '#overview' : '#compact',
+            )
+            break
+          case 'allStars':
+            switchTab(true, true)
+            break
+          case 'all':
+            switchTab(false, false)
+            break
+          case 'stars':
+            switchTab(true, false)
+            break
+          case 'clear':
+            query = ''
+            $('#query').value = ''
+            rows()
+            $('#query').focus()
+            break
+          case 'star': {
+            const next = target
+              .closest('.tr')
+              .nextElementSibling?.querySelector('[data-action^="star"]')
+              ?.dataset.action
+            doc.favorite = !doc.favorite
+            refreshList()
+            const focus =
+              $('[data-action="star:' + id + '"]') ||
+              (next && $('[data-action="' + next + '"]')) ||
+              $('.tabs [aria-pressed=true]')
+            focus.focus({ preventScroll: true })
+            flash(doc.favorite ? '已收藏文档' : '已取消收藏')
+            break
+          }
+          case 'delete':
+            modal(
+              '删除文档？',
+              '确定删除“' +
+                doc.title +
+                '”吗？此操作只会移除原型里的文档，已有的复述快照、草稿和历史报告将保留。',
+              button('close', '取消', 'outline') +
+                button('remove:' + id, '确认删除', 'danger'),
+            )
+            break
+          case 'remove':
+            docs = docs.filter(d => d !== doc)
+            refreshList()
+            flash('文档已删除')
+            break
+          case 'open':
+            scroll = main.scrollTop
+            reading = doc
+            returnTo = doc.id
+            doc.visited = Date.now()
+            displayReader()
+            $('#reader button').focus({ preventScroll: true })
+            break
+          case 'back':
+            back()
+            break
+          case 'discard':
+            exitReader()
+            break
+          case 'edit':
+            displayReader(true)
+            break
+          case 'update':
+            save(false)
+            break
+          case 'saveBack':
+            save(true)
+            break
+          case 'upload':
+            $('#file').click()
+            break
+        }
+      })
+      document.addEventListener('input', e => {
+        if (e.target.id === 'query') {
+          query = e.target.value
+          rows()
+        }
+        if (e.target.id === 'draft')
+          $('[data-action=update]').disabled =
+            e.target.value === reading.content
+      })
+      document.addEventListener('change', e => {
+        if (e.target.id === 'sort') {
+          sort = e.target.value
+          rows()
+        }
+      })
+      document.addEventListener('keydown', e => {
+        if (dialog.open) return
+        if (e.key === 'Escape') {
+          if (mobile.matches && !$('#sidebar').hidden) {
+            $('#sidebar').hidden = true
+            chromeUI()
+          } else if (reading) back()
+        }
+        if (
+          !reading &&
+          e.target.closest('.switch') &&
+          ['ArrowRight', 'ArrowLeft'].includes(e.key)
+        ) {
+          e.preventDefault()
+          $('.switch [aria-pressed=false]').click()
+        }
+      })
+      $('#file').addEventListener('change', async e => {
+        const file = e.target.files?.[0]
+        e.target.value = ''
+        if (!file) return
+        if (!/\.(md|markdown)$/i.test(file.name))
+          return flash('请选择 .md 或 .markdown 文件')
+        if (file.size > 800003) return flash('文档不能超过 20 万字')
+        try {
+          const content = new TextDecoder('utf-8', { fatal: true }).decode(
+            await file.arrayBuffer(),
+          )
+          if (!content.trim() || Array.from(content).length > 200000)
+            return flash('正文不能为空或超过 20 万字')
+          const title = docTitle(
+            content,
+            file.name.replace(/\.(md|markdown)$/i, ''),
+          )
+          docs.unshift({
+            title,
+            id: serial++,
+            favorite: false,
+            content,
+            created: Date.now(),
+            visited: Date.now(),
+          })
+          query = ''
+          onlyStars = false
+          sort = 'visited'
+          render()
+          main.scrollTop = 0
+          flash('已在本地原型导入「' + title + '」')
+        } catch {
+          flash('无法读取文件，请选择 UTF-8 编码的 Markdown 文档')
+        }
+      })
+      render()
+    </script>
+  </body>
+</html>

@@ -344,6 +344,26 @@ it('prompts once to sign in again when a verified workspace loses its session', 
   expect(screen.queryByText(/登录已失效，请重新登录/)).toBeNull()
 })
 
+it('keeps guest suggestions available when composition is cancelled', async () => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  const input = screen.getByRole('textbox')
+  const prompts = screen.getByRole('group', { name: '推荐问题' })
+  await user.click(input)
+  fireEvent.compositionStart(input)
+  fireEvent.input(input, { target: { value: 'ni' }, isComposing: true })
+  expect(screen.getByRole('group', { name: '推荐问题' })).toBe(prompts)
+  fireEvent.input(input, { target: { value: '' }, isComposing: true })
+  fireEvent.compositionEnd(input, { data: '' })
+  expect(screen.getByRole('group', { name: '推荐问题' })).toBe(prompts)
+  fireEvent.input(input, {
+    target: { value: '你好' },
+    inputType: 'insertFromPaste',
+  })
+  expect(input).toHaveValue('你好')
+  expect(screen.queryByRole('group', { name: '推荐问题' })).toBeNull()
+})
+
 it('fills the guest draft locally and restores suggestions when cleared', async () => {
   const user = userEvent.setup()
   await renderWithRouter({ liveSession: true })

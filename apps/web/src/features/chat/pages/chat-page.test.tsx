@@ -2,7 +2,7 @@ import { RUN_LIMIT_MESSAGE } from '@/features/chat/conversations/chat-runtime-re
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -68,9 +68,14 @@ vi.mock('@/features/knowledge-doc/knowledge-doc-panel', async () => {
   const { useKnowledgeDocContext: useContext } =
     await import('@/features/knowledge-doc/knowledge-doc-context')
   return {
-    KnowledgeDocPanel: () => {
+    KnowledgeDocPanel: ({ onClose }: { onClose: () => void }) => {
       const { threadId } = useContext()
-      return <div data-testid="knowledge-doc-panel" data-thread={threadId} />
+      return (
+        <div data-testid="knowledge-doc-panel" data-thread={threadId}>
+          <button onClick={onClose}>收起面板</button>
+          <input aria-label="草稿" />
+        </div>
+      )
     },
   }
 })
@@ -358,6 +363,21 @@ describe('ChatRoute', () => {
     expect(
       await screen.findByRole('button', { name: '展开知识文档面板' }),
     ).toBeInTheDocument()
+  })
+
+  it('collapses from the panel header without unmounting the current draft', async () => {
+    const user = userEvent.setup()
+    await renderRoute(nonEmptyValue())
+    const expand = () =>
+      screen.getByRole('button', { name: '展开知识文档面板' })
+    await user.click(expand())
+    const input = screen.getByLabelText('草稿')
+    fireEvent.change(input, { target: { value: '草稿内容' } })
+    expect(input).toHaveValue('草稿内容')
+    await user.click(screen.getByRole('button', { name: '收起面板' }))
+    await user.click(expand())
+    expect(screen.getByLabelText('草稿')).toBe(input)
+    expect(input).toHaveValue('草稿内容')
   })
 
   it('shows the toggle for a non-empty conversation without doc content', async () => {

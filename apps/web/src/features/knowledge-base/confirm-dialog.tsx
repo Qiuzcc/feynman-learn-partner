@@ -118,12 +118,15 @@ export function ConfirmDialog({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         aria-busy={busy || undefined}
-        className="bg-background w-full max-w-sm rounded-lg border p-5 shadow-lg"
+        className="bg-background max-h-full w-full max-w-sm overflow-y-auto rounded-lg border p-5 shadow-lg"
       >
         <h2 id={titleId} className="text-title font-medium">
           {title}
         </h2>
-        <p id={descriptionId} className="text-muted-foreground mt-2 text-meta">
+        <p
+          id={descriptionId}
+          className="text-muted-foreground mt-2 max-h-[50dvh] overflow-y-auto wrap-anywhere text-meta"
+        >
           {description}
         </p>
         {error ? (

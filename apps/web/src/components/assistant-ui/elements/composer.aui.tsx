@@ -37,7 +37,7 @@ export const Composer: FC<{
   const reason = canSend ? undefined : sendDisabledReason
   const hint = typeof reason === 'string' ? reason : reason?.placeholder
   const toolsDisabled = typeof reason === 'object' && !!reason.disableTools
-  const { ComposerExtra, ComposerContextUsage } = useContext(
+  const { composerExtra, ComposerContextUsage } = useContext(
     ThreadComponentsContext,
   )
   return (
@@ -68,7 +68,7 @@ export const Composer: FC<{
               startActions={
                 <>
                   <ComposerAddAttachment disabled={toolsDisabled} />
-                  {ComposerExtra ? <ComposerExtra /> : null}
+                  {composerExtra}
                 </>
               }
               endActions={

@@ -7,6 +7,9 @@ import {
 } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
+import { Upload } from 'lucide-react'
+import type { Scope } from '@/lib/workspace'
+import { ReadingMascot } from '@/components/mascots/reading-mascot'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
@@ -43,7 +46,13 @@ export function KnowledgePage({
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [documents, setDocuments] = useState<KnowledgeDocumentSummary[]>([])
-  const [loadedKey, setLoadedKey] = useState<string | null>(null)
+  const [total, setTotal] = useState<{ scope: Scope; count: number } | null>(
+    null,
+  )
+  const [completed, setCompleted] = useState<{
+    key: string
+    error: string | null
+  } | null>(null)
   const requestKey = JSON.stringify([
     scope.origin,
     scope.userId,
@@ -52,11 +61,18 @@ export function KnowledgePage({
     debouncedQuery,
     sort,
   ])
-  const loading = loadedKey !== requestKey
+  const [reloadVersion, setReloadVersion] = useState(0)
+  const latestVersion = useRef(0)
+  const reloadDocuments = useCallback(() => {
+    // A pre-write response can settle before React cleans up the old effect.
+    latestVersion.current += 1
+    setReloadVersion(latestVersion.current)
+  }, [])
+  const loadKey = requestKey + ':' + reloadVersion
+  const loading = query !== debouncedQuery || completed?.key !== loadKey
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] =
     useState<KnowledgeDocumentSummary | null>(null)
-  const [reloadVersion, setReloadVersion] = useState(0)
   const currentRequestKey = useRef(requestKey)
   const [pendingDocumentIds, setPendingDocumentIds] = useState<Set<string>>(
     () => new Set(),
@@ -75,7 +91,10 @@ export function KnowledgePage({
       const input = await readMarkdown(file)
       if (scope.signal.aborted) return
       await knowledgeApi(scope).importMarkdown(input)
-      if (!scope.signal.aborted) setReloadVersion(version => version + 1)
+      if (!scope.signal.aborted) {
+        setTotal(null)
+        reloadDocuments()
+      }
     } catch (cause) {
       if (!scope.signal.aborted)
         setError(
@@ -94,13 +113,19 @@ export function KnowledgePage({
   }, [requestKey])
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(query), 250)
+    if (query === debouncedQuery) return
+    const timer = setTimeout(() => {
+      setCompleted(null)
+      setDebouncedQuery(query)
+    }, 250)
     return () => clearTimeout(timer)
-  }, [query])
+  }, [query, debouncedQuery])
 
   useEffect(() => {
     if (scope.signal.aborted) return
     let active = true
+    const isCurrent = () =>
+      active && !scope.signal.aborted && reloadVersion === latestVersion.current
 
     void knowledgeApi(scope)
       .listKnowledgeDocuments({
@@ -109,22 +134,21 @@ export function KnowledgePage({
         sort,
       })
       .then(result => {
-        if (!active || scope.signal.aborted) return
+        if (!isCurrent()) return
+        if (tab === 'recent' && !debouncedQuery.trim())
+          setTotal({ scope, count: result.length })
         setDocuments(result)
-        setError(null)
+        setCompleted({ key: loadKey, error: null })
       })
       .catch(cause => {
-        if (!active || scope.signal.aborted) return
-        setError(errorMessage(cause))
-      })
-      .finally(() => {
-        if (active && !scope.signal.aborted) setLoadedKey(requestKey)
+        if (!isCurrent()) return
+        setCompleted({ key: loadKey, error: errorMessage(cause) })
       })
 
     return () => {
       active = false
     }
-  }, [debouncedQuery, reloadVersion, requestKey, scope, sort, tab])
+  }, [debouncedQuery, loadKey, reloadVersion, scope, sort, tab])
 
   const beginMutation = useCallback((id: string) => {
     if (pendingRef.current.has(id)) return false
@@ -154,7 +178,7 @@ export function KnowledgePage({
           setError(null)
           // A list started before this mutation may still be in flight. Reload
           // to make the server's post-mutation state authoritative.
-          setReloadVersion(version => version + 1)
+          reloadDocuments()
         })
         .catch(cause => {
           if (!scope.signal.aborted && currentRequestKey.current === requestKey)
@@ -162,7 +186,7 @@ export function KnowledgePage({
         })
         .finally(() => finishMutation(document.id))
     },
-    [beginMutation, finishMutation, requestKey, scope, tab],
+    [beginMutation, finishMutation, reloadDocuments, requestKey, scope, tab],
   )
 
   const handleDelete = useCallback(() => {
@@ -173,18 +197,27 @@ export function KnowledgePage({
     void knowledgeApi(scope)
       .deleteKnowledgeDocument(id)
       .then(() => {
-        if (scope.signal.aborted || currentRequestKey.current !== requestKey)
-          return
-        setDocuments(current => current.filter(item => item.id !== id))
-        setError(null)
-        setReloadVersion(version => version + 1)
+        if (scope.signal.aborted) return
+        setTotal(null)
+        if (currentRequestKey.current === requestKey) {
+          setDocuments(current => current.filter(item => item.id !== id))
+          setError(null)
+        }
+        reloadDocuments()
       })
       .catch(cause => {
         if (!scope.signal.aborted && currentRequestKey.current === requestKey)
           setError(errorMessage(cause))
       })
       .finally(() => finishMutation(id))
-  }, [beginMutation, deleteTarget, finishMutation, requestKey, scope])
+  }, [
+    beginMutation,
+    deleteTarget,
+    finishMutation,
+    reloadDocuments,
+    requestKey,
+    scope,
+  ])
 
   return (
     <div className="flex h-full min-w-0 flex-col">
@@ -199,8 +232,23 @@ export function KnowledgePage({
             onToggle={onToggleSidebar}
           />
         }
-        trailing={
-          <>
+      />
+      <main className="@container min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[1192px] px-9 pt-8 pb-16 @max-[761px]:px-[18px] @max-[761px]:pt-6 @max-[381px]:px-3">
+          <section className="relative mb-7 flex min-h-[148px] flex-col items-start justify-center gap-[18px] overflow-hidden rounded-2xl border border-blue-100 bg-[radial-gradient(ellipse_at_88%_28%,#dcf7f7,transparent_58%),linear-gradient(115deg,#f3f7ff,#e7f0ff)] px-7 py-6 dark:border-border dark:bg-[radial-gradient(ellipse_at_88%_28%,#184749,transparent_58%),linear-gradient(115deg,#202633,#222c43)] @max-[761px]:min-h-[132px] @max-[761px]:px-[18px] @max-[761px]:py-4">
+            <div className="flex max-w-[70%] flex-wrap items-baseline gap-x-3">
+              <h1 className="library-heading text-page font-bold tracking-tight">
+                我的文档
+              </h1>
+              {total?.scope === scope && (
+                <span className="text-meta text-muted-foreground">
+                  <span aria-hidden="true">· </span>
+                  <data aria-label="文档总数" value={total.count}>
+                    {total.count} 篇
+                  </data>
+                </span>
+              )}
+            </div>
             <input
               ref={fileInput}
               type="file"
@@ -216,37 +264,57 @@ export function KnowledgePage({
               }}
             />
             <Button
-              variant="outline"
-              className="[-webkit-app-region:no-drag]"
+              type="button"
+              className="min-h-10 gap-2 rounded-[10px] px-4 text-meta font-semibold"
               disabled={importing}
               onClick={() => fileInput.current?.click()}
             >
+              <Upload aria-hidden="true" />
               {importing ? '正在导入…' : '导入 Markdown'}
             </Button>
-          </>
-        }
-      />
-      <main className="min-h-0 flex-1">
-        <DocumentList
-          documents={documents}
-          tab={tab}
-          query={query}
-          sort={sort}
-          loading={loading}
-          error={error}
-          onTabChange={setTab}
-          onQueryChange={setQuery}
-          onSortChange={setSort}
-          onToggleFavorite={handleToggleFavorite}
-          onDelete={setDeleteTarget}
-          pendingDocumentIds={pendingDocumentIds}
-          onOpen={document =>
-            navigate({
-              to: '/knowledge/$documentId',
-              params: { documentId: document.id },
-            })
-          }
-        />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 right-[7%] w-[27%] max-w-[140px] -translate-y-1/2 before:absolute before:-inset-[6%] before:rounded-full before:border before:border-[#85cfc85e] after:absolute after:-inset-[24%] after:rounded-full after:border after:border-[#85cfc82f] @max-[761px]:right-[5%] @max-[381px]:right-[1%] @max-[381px]:w-[24%]"
+            >
+              <ReadingMascot className="relative w-full drop-shadow-[0_9px_10px_#308c892a]" />
+            </div>
+          </section>
+          <DocumentList
+            documents={documents}
+            tab={tab}
+            query={query}
+            sort={sort}
+            loading={loading}
+            error={error ?? (loading ? null : completed.error)}
+            onTabChange={value => {
+              if (tab !== value) {
+                setCompleted(null)
+                setError(null)
+                setTab(value)
+              }
+            }}
+            onQueryChange={value => {
+              setError(null)
+              setQuery(value)
+            }}
+            onSortChange={value => {
+              if (sort !== value) {
+                setCompleted(null)
+                setError(null)
+                setSort(value)
+              }
+            }}
+            onToggleFavorite={handleToggleFavorite}
+            onDelete={setDeleteTarget}
+            pendingDocumentIds={pendingDocumentIds}
+            onOpen={document =>
+              navigate({
+                to: '/knowledge/$documentId',
+                params: { documentId: document.id },
+              })
+            }
+          />
+        </div>
       </main>
       <ConfirmDialog
         open={deleteTarget !== null}

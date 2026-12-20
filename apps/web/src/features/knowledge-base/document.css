@@ -1,0 +1,28 @@
+@container (width <= 600px) {
+  .document-title.text-hero {
+    font-size: 1.65rem;
+  }
+}
+
+.document-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 752px);
+  justify-content: center;
+  margin: 0 auto;
+  max-width: 1104px;
+  padding: 0 32px 7rem;
+}
+.document-layout[data-pinned] {
+  grid-template-columns: minmax(0, 752px) 200px;
+  column-gap: clamp(48px, 6.3cqw, 104px);
+}
+@container (width < 980px) {
+  .document-layout {
+    padding-inline: 24px;
+  }
+}
+@container (width <= 600px) {
+  .document-layout {
+    padding-inline: 20px;
+  }
+}

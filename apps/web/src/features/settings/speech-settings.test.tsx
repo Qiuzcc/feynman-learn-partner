@@ -136,8 +136,9 @@ it('默认展开正在使用的服务，查看另一家不切换，取消后只�
   fireEvent.change(within(ali()).getByRole('textbox'), {
     target: { value: 'ws-draft' },
   })
-  await user.click(within(ali()).getByRole('button', { name: /取消/ }))
+  await user.click(within(ali()).getByRole('button', { name: '取消更改' }))
   expect(volcOption()).toBeChecked()
+  expect(volcOption()).toHaveFocus()
   expect(key(volc())).toHaveValue('volc-draft')
   await user.click(aliOption())
   expect(key(ali())).toHaveValue('')
@@ -164,6 +165,7 @@ it('百炼配置成功后密钥不回填', async () => {
   await waitFor(() => expect(active()).toBe('bailian'))
   expect(key(ali())).toHaveValue('')
   expect(key(ali())).toHaveAttribute('type', 'password')
+  expect(within(ali()).getByRole('status')).not.toBeEmptyDOMElement()
   const [[get], [put]] = speech.mock.calls
   expect(get.method).toBe('GET')
   expect(put.method).toBe('PUT')
@@ -355,4 +357,30 @@ it('游客登录后回到语音设置，重新进入只恢复标签页，登出�
   await waitFor(() => expect(next.router.state.location.pathname).toBe('/'))
   expect(signal?.aborted).toBe(true)
   expect(screen.queryByDisplayValue('private')).toBeNull()
+})
+
+it('已配置服务可以不重填密钥直接切换，编辑时清除成功反馈', async () => {
+  const speech = server(snapshot('ws-old', true))
+  const user = await openSettings()
+  await user.click(volcOption())
+  expect(active()).toBe('bailian')
+  speech.mockResolvedValueOnce(
+    Response.json({
+      ...snapshot('ws-old', true),
+      active: 'volcengine',
+      version: 8,
+    }),
+  )
+  await user.click(save(volc()))
+  const result = await within(volc()).findByRole('status')
+  const success = result.textContent
+  expect(active()).toBe('volcengine')
+  expect(JSON.parse(String(speech.mock.calls[1][0].body))).toEqual({
+    provider: 'volcengine',
+  })
+  expect(key(volc())).toBeEnabled()
+  key(volc()).focus()
+  await user.type(key(volc()), 'draft')
+  expect(key(volc())).toHaveValue('draft')
+  expect(within(volc()).queryByRole('status')?.textContent).not.toBe(success)
 })

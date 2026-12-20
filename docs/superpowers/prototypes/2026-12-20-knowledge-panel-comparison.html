@@ -1,0 +1,2446 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';form-action 'none'"
+    />
+    <title>组件拆分原则 · 对话侧栏与知识详情排版对比</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #fff;
+        --ink: #20222b;
+        --body: #303340;
+        --sub: #676e80;
+        --line: #e5e8f0;
+        --faint: #f5f7fb;
+        --primary: #1d4ed8;
+        --tint: #edf2ff;
+        --accent: #107b73;
+        --mint: #effaf7;
+        --inverse: white;
+        --rail: #dce1ed;
+        --shadow: 0 8px 32px #2132521a;
+        --size: 16px;
+      }
+      html.dark {
+        color-scheme: dark;
+        --paper: #191b20;
+        --ink: #f1f2f6;
+        --body: #e0e2eb;
+        --sub: #a6adbf;
+        --line: #333844;
+        --rail: #3f4653;
+        --faint: #22252f;
+        --primary: #a5b4fc;
+        --inverse: #191b20;
+        --tint: #292d49;
+        --accent: #72d5bf;
+        --mint: #172f30;
+        --shadow: 0 12px 45px #0006;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          14px/1.55 'Geist Variable',
+          -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft Yahei',
+          system-ui,
+          sans-serif;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        border-radius: 9px;
+        white-space: nowrap;
+        transition:
+          background 0.15s,
+          color 0.15s;
+      }
+      button:hover {
+        background: var(--faint);
+        color: var(--ink);
+      }
+      button:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.44;
+        cursor: default;
+      }
+      svg {
+        width: 17px;
+        height: 17px;
+        flex: none;
+        vertical-align: middle;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--paper);
+        height: 60px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 24px 0 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      header button,
+      dialog button {
+        height: 34px;
+        padding: 0 11px;
+        font-weight: 500;
+      }
+      .icon {
+        width: 34px;
+        color: var(--sub);
+        padding: 0;
+      }
+      .icon svg {
+        width: 18px;
+        height: 18px;
+      }
+      .divider {
+        height: 17px;
+        width: 1px;
+        background: var(--line);
+        margin: 0 4px;
+      }
+      .back {
+        padding: 0 7px;
+        color: var(--sub);
+      }
+      .crumb {
+        min-width: 0;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        opacity: 0;
+        transition: opacity 0.18s;
+      }
+      .crumb.show {
+        opacity: 1;
+      }
+      .crumb span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-weight: 550;
+      }
+      .crumb svg {
+        color: var(--sub);
+        width: 14px;
+      }
+      .space {
+        flex: 1;
+      }
+      .primary {
+        background: var(--primary);
+        color: var(--inverse);
+        padding-inline: 15px;
+        font-weight: 600;
+      }
+      .primary:hover:enabled {
+        background: color-mix(in srgb, var(--primary) 88%, var(--ink));
+        color: var(--inverse);
+      }
+      .primary:disabled:hover {
+        background: var(--primary);
+        color: var(--inverse);
+      }
+      .primary svg {
+        width: 15px;
+      }
+      #fav[aria-pressed='true'] svg {
+        stroke: #d98b15;
+        fill: #ffc445;
+      }
+      #outline {
+        color: var(--sub);
+      }
+      #outline[aria-expanded='true'] {
+        color: var(--primary);
+        background: var(--tint);
+      }
+      #progress {
+        width: 0;
+        position: absolute;
+        bottom: -1px;
+        left: 0;
+        height: 2px;
+        background: var(--primary);
+      }
+      main {
+        max-width: 1104px;
+        display: grid;
+        grid-template-columns: minmax(0, 752px) 200px;
+        gap: clamp(48px, 6.3vw, 104px);
+        padding: 0 32px 120px;
+        margin: 0 auto;
+        justify-content: center;
+      }
+      article {
+        min-width: 0;
+        font-size: var(--size);
+        line-height: 1.85;
+        color: var(--body);
+        overflow-wrap: anywhere;
+      }
+      .intro {
+        padding: 48px 0 25px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 26px;
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        color: var(--ink);
+        line-height: 1.4;
+        font-weight: 650;
+        scroll-margin-top: 92px;
+        letter-spacing: -0.025em;
+      }
+      h1 {
+        font-size: 2em;
+        font-weight: 720;
+      }
+      h2 {
+        font-size: 1.45em;
+        margin: 2em 0 0.7em;
+      }
+      h3 {
+        font-size: 1.16em;
+        margin: 1.8em 0 0.6em;
+      }
+      .meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px 18px;
+        color: var(--sub);
+        margin-top: 13px;
+        font-size: 13px;
+      }
+      .meta span {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .meta svg {
+        width: 14px;
+        height: 14px;
+      }
+      p {
+        margin: 0 0 1em;
+      }
+      ul,
+      ol {
+        padding-inline-start: 1.45em;
+        margin: 0 0 1.2em;
+      }
+      li {
+        padding-left: 0.25em;
+      }
+      li + li {
+        margin-top: 0.5em;
+      }
+      li::marker {
+        color: var(--primary);
+        font-weight: 550;
+        font-size: 0.92em;
+        font-variant-numeric: tabular-nums;
+      }
+      ul li::marker {
+        font-size: 0.82em;
+      }
+      strong {
+        font-weight: 640;
+        color: var(--ink);
+      }
+      blockquote {
+        border-left: 3px solid #50bca7;
+        background: var(--mint);
+        padding: 12px 18px;
+        margin: 22px 0 26px;
+        border-radius: 0 9px 9px 0;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      blockquote svg {
+        color: var(--accent);
+        margin-top: 6px;
+        width: 18px;
+        height: 18px;
+      }
+      aside {
+        align-self: start;
+        position: sticky;
+        top: 112px;
+        margin-top: 55px;
+        max-height: calc(100dvh - 135px);
+        overflow: auto;
+        padding: 2px 0 10px;
+      }
+      .toc-label {
+        color: var(--ink);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        margin-bottom: 16px;
+      }
+      .toc-label svg {
+        color: var(--sub);
+        height: 16px;
+      }
+      nav button {
+        color: var(--sub);
+        border-left: 2px solid var(--line);
+        border-radius: 0 7px 7px 0;
+        justify-content: start;
+        text-align: left;
+        padding: 8px 14px;
+        min-height: 36px;
+        width: 100%;
+        font-size: 14px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      nav button.sub {
+        font-size: 13px;
+        padding-left: 29px;
+      }
+      nav button.active {
+        color: var(--primary);
+        border-color: var(--primary);
+        font-weight: 600;
+        background: linear-gradient(90deg, var(--tint), transparent);
+      }
+      main.plain {
+        grid-template-columns: minmax(0, 752px);
+      }
+      main.plain aside {
+        display: none;
+      }
+      details {
+        background: var(--faint);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 14px;
+        color: var(--sub);
+        margin: 0 0 20px;
+      }
+      summary {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        list-style: none;
+        cursor: pointer;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary svg:last-child {
+        margin-left: auto;
+      }
+      details[open] summary svg:last-child {
+        transform: rotate(180deg);
+      }
+      details p {
+        margin: 10px 0 0;
+        border-top: 1px solid var(--line);
+        padding-top: 10px;
+      }
+      code,
+      pre,
+      .raw {
+        font:
+          0.875em/1.7 ui-monospace,
+          SFMono-Regular,
+          Consolas,
+          monospace;
+      }
+      code {
+        color: var(--primary);
+        background: var(--tint);
+        border-radius: 5px;
+        padding: 2px 5px;
+      }
+      figure {
+        background: var(--faint);
+        border-radius: 13px;
+        border: 1px solid var(--line);
+        overflow: hidden;
+        margin: 20px 0 28px;
+      }
+      figcaption {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+        height: 40px;
+        padding: 0 16px;
+        color: var(--sub);
+        font-size: 13px;
+      }
+      figcaption button {
+        padding: 4px 6px;
+      }
+      figcaption svg {
+        width: 14px;
+      }
+      pre {
+        padding: 18px 20px;
+        overflow: auto;
+        margin: 0;
+      }
+      .tag {
+        color: var(--primary);
+      }
+      .str {
+        color: var(--accent);
+      }
+      #state {
+        color: var(--sub);
+        font-size: 13px;
+        margin-right: 6px;
+        white-space: nowrap;
+      }
+      .editing [data-write] {
+        outline: none;
+        cursor: text;
+        border-radius: 4px;
+      }
+      .editing [data-write]:focus {
+        box-shadow: 0 0 0 4px var(--tint);
+        background: var(--tint);
+      }
+      .raw {
+        display: none;
+        color: var(--sub);
+        white-space: pre-wrap;
+        padding: 12px;
+        background: var(--faint);
+      }
+      .editing .raw {
+        display: block;
+      }
+      .editing .read {
+        display: none;
+      }
+      .editing .intro {
+        border-color: var(--primary);
+      }
+      #veil {
+        position: fixed;
+        inset: 60px 0 0;
+        z-index: 6;
+        background: #16223a29;
+        display: none;
+      }
+      dialog {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 24px;
+        color: var(--ink);
+        background: var(--paper);
+        box-shadow: var(--shadow);
+        max-width: min(410px, 92vw);
+        width: 100%;
+      }
+      dialog::backdrop {
+        background: #17233a45;
+      }
+      dialog h2 {
+        font-size: 19px;
+        margin: 0 0 15px;
+      }
+      dialog p {
+        color: var(--sub);
+      }
+      .actions {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        margin-top: 20px;
+      }
+      .actions #discard {
+        color: #d24747;
+      }
+      #library {
+        margin-left: 0;
+        margin-top: 0;
+        height: 100dvh;
+        max-height: none;
+        width: min(288px, 92vw);
+        border-radius: 0;
+        background: var(--faint);
+        padding: 22px 14px;
+      }
+      #library h2 {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding-left: 8px;
+        margin-bottom: 26px;
+      }
+      #library h2 button {
+        margin-left: auto;
+      }
+      #library h2 > svg {
+        color: var(--primary);
+        width: 21px;
+        height: 21px;
+      }
+      #library p {
+        padding: 0 10px;
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+      #library .row {
+        display: flex;
+        width: 100%;
+        justify-content: flex-start;
+        color: var(--primary);
+        background: var(--tint);
+        height: 42px;
+        gap: 10px;
+      }
+      #library .bottom {
+        position: absolute;
+        bottom: 20px;
+        left: 14px;
+        right: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      #library small {
+        color: var(--sub);
+      }
+      #toast {
+        position: fixed;
+        bottom: 26px;
+        left: 50%;
+        transform: translateX(-50%);
+        border-radius: 10px;
+        padding: 10px 16px;
+        background: var(--ink);
+        color: var(--paper);
+        font-size: 14px;
+        box-shadow: var(--shadow);
+        z-index: 8;
+        max-width: 92vw;
+        width: max-content;
+      }
+      @media (max-width: 979px) {
+        main {
+          grid-template-columns: minmax(0, 752px);
+          padding-inline: 24px;
+        }
+        aside {
+          position: fixed;
+          top: 69px;
+          right: 12px;
+          max-height: calc(100dvh - 88px);
+          margin: 0;
+          padding: 18px;
+          border: 1px solid var(--line);
+          background: var(--paper);
+          border-radius: 14px;
+          box-shadow: var(--shadow);
+          width: min(280px, 92vw);
+          z-index: 7;
+        }
+        #veil.shown {
+          display: block;
+        }
+        .intro {
+          padding-top: 34px;
+        }
+      }
+      @media (max-width: 600px) {
+        header {
+          height: 56px;
+          padding-inline: 10px;
+          gap: 5px;
+        }
+        header .divider,
+        .crumb,
+        #outline span,
+        #state {
+          display: none;
+        }
+        #outline {
+          width: 34px;
+          padding: 0;
+        }
+        main {
+          padding-inline: 19px;
+        }
+        .meta {
+          font-size: 12px;
+          gap: 6px 13px;
+        }
+        .intro {
+          padding: 24px 0 18px;
+          margin-bottom: 20px;
+        }
+        h1 {
+          font-size: 1.65em;
+        }
+        h2 {
+          font-size: 1.3em;
+        }
+        article {
+          line-height: 1.8;
+        }
+        .primary {
+          padding-inline: 11px;
+        }
+        blockquote {
+          padding: 10px 12px;
+        }
+        #veil {
+          top: 56px;
+        }
+        #theme {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
+      /* Prototype controls stay separate from both document surfaces. */
+      body {
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      #lab {
+        background: #192136;
+        color: #dae1f4;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        min-height: 52px;
+        padding: 8px 18px;
+        line-height: 1.3;
+        font-size: 13px;
+        flex: none;
+      }
+      #lab button,
+      #lab select {
+        font: inherit;
+        cursor: pointer;
+        color: #bdc8de;
+        padding: 0 12px;
+        min-height: 30px;
+        border-radius: 7px;
+      }
+      #lab button:hover,
+      #lab select:hover {
+        background: #374260;
+        color: white;
+      }
+      #lab .labTitle {
+        font-weight: 550;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .labTitle svg {
+        color: #9bb6ff;
+      }
+      #lab .modes {
+        display: flex;
+        padding: 3px;
+        background: #10172a;
+        border-radius: 9px;
+        gap: 3px;
+      }
+      #lab .modes [aria-pressed='true'] {
+        background: #f1f5ff;
+        color: #1d43ad;
+        font-weight: 600;
+      }
+      #lab select {
+        color: #ebeff8;
+        border: 1px solid #48536c;
+        background: #202a43;
+        padding-inline: 8px;
+        max-width: 140px;
+        color-scheme: dark;
+      }
+      #lab .icon {
+        padding: 0;
+        width: 30px;
+      }
+      #lab label {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: #b4bfd7;
+      }
+      #laboutput {
+        min-width: 46px;
+        font-variant-numeric: tabular-nums;
+        color: #d5def1;
+      }
+      #lab input {
+        width: 95px;
+        accent-color: #a2bcff;
+      }
+      .lefttools {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      #layout {
+        flex: 1;
+        display: flex;
+        min-height: 0;
+        position: relative;
+      }
+      #chat,
+      #sheet {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        background: var(--paper);
+      }
+      #chat {
+        flex: 1;
+        container-type: inline-size;
+      }
+      #sheet {
+        flex: 1;
+        position: relative;
+      }
+      .split #sheet {
+        flex: 0 0 var(--width, 480px);
+        container-type: inline-size;
+      }
+      body:not(.split) :is(#chat, #slider, #dochead, .lefttools),
+      body.split :is(#reader, #toc, .intro .meta) {
+        display: none;
+      }
+      #dochead,
+      .chathead {
+        height: 60px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 18px;
+        flex: none;
+        font-weight: 600;
+        font-size: 18px;
+      }
+      .chathead {
+        justify-content: space-between;
+        padding: 0 10px;
+      }
+      .chathead .subject {
+        display: flex;
+        flex-direction: column;
+        text-align: center;
+        font-size: 17px;
+        max-width: 75%;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      .subject b {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.5;
+      }
+      .subject small {
+        font-weight: 400;
+        font-size: 12px;
+        color: var(--sub);
+      }
+      #collapse {
+        background: var(--tint);
+        color: var(--primary);
+      }
+      .folded #collapse {
+        background: none;
+        color: var(--sub);
+      }
+      #dochead .labelicon,
+      .docicon {
+        width: 28px;
+        height: 28px;
+        display: inline-grid;
+        place-items: center;
+        background: var(--tint);
+        color: var(--primary);
+        border-radius: 8px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--tint);
+        color: var(--primary);
+        font-size: 12px;
+        font-weight: 500;
+        border-radius: 40px;
+        padding: 4px 10px;
+      }
+      #badge {
+        background: var(--mint);
+        color: var(--accent);
+      }
+      #badge::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        background: currentColor;
+        border-radius: 50%;
+      }
+      #closeSheet {
+        margin-left: auto;
+      }
+      #slider {
+        width: 5px;
+        position: relative;
+        cursor: col-resize;
+        touch-action: none;
+        background: var(--faint);
+        border-inline: 1px solid var(--line);
+        z-index: 3;
+      }
+      #slider:after {
+        position: absolute;
+        content: '';
+        inset: 0 -5px;
+      }
+      #slider:before {
+        position: absolute;
+        content: '';
+        top: calc(50% - 20px);
+        height: 40px;
+        width: 3px;
+        background: var(--rail);
+        border-radius: 8px;
+      }
+      #slider:hover:before,
+      #slider:focus:before,
+      .drag #slider:before {
+        background: var(--primary);
+      }
+      body.drag {
+        cursor: col-resize;
+        user-select: none;
+      }
+      .split.folded :is(#slider, #sheet) {
+        display: none;
+      }
+      #paper {
+        min-height: 0;
+        overflow: auto;
+        flex: 1;
+        overflow-anchor: none;
+        scrollbar-width: thin;
+        scrollbar-color: var(--rail) transparent;
+      }
+      aside {
+        top: 52px;
+      }
+      aside,
+      .intro {
+        scroll-margin-top: 0;
+      }
+      article :is(h1, h2, h3) {
+        scroll-margin-top: 28px;
+      }
+      .split main {
+        display: block;
+        margin: 0;
+        padding: 0 32px 74px;
+      }
+      .split article {
+        line-height: 1.7;
+      }
+      .split .intro {
+        padding: 24px 0 0;
+        margin: 0 0 14px;
+        border: none;
+      }
+      .split h1 {
+        font-size: 22px;
+      }
+      .split h2 {
+        font-size: 20px;
+        margin: 24px 0 10px;
+      }
+      .split h3 {
+        font-size: 17px;
+        margin: 20px 0 8px;
+      }
+      .split article p {
+        margin: 0 0 12px;
+      }
+      .split :is(ul, ol) {
+        margin: 0 0 12px;
+        padding-left: 1.35em;
+      }
+      .split li {
+        padding-left: 3px;
+      }
+      .split li + li {
+        margin-top: 4px;
+      }
+      .split blockquote {
+        margin: 14px 0;
+        padding: 10px 13px;
+        gap: 8px;
+      }
+      .split blockquote svg {
+        margin-top: 4px;
+      }
+      .split details {
+        margin: 0 0 14px;
+        font-size: 13px;
+      }
+      .split details p {
+        margin: 8px 0 0;
+      }
+      .split figure {
+        margin: 14px 0;
+        border-radius: 10px;
+      }
+      .split pre {
+        padding: 12px;
+      }
+      [contenteditable='plaintext-only'] {
+        cursor: text;
+        border-radius: 3px;
+        min-width: 2px;
+        outline: none;
+      }
+      [contenteditable='plaintext-only']:focus {
+        background: color-mix(in srgb, var(--tint) 57%, transparent);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--tint) 57%, transparent);
+      }
+      [contenteditable='plaintext-only']:empty:before {
+        content: '输入文字';
+        color: var(--sub);
+        font-weight: 400;
+        pointer-events: none;
+      }
+      .split .raw {
+        display: none;
+      }
+      .split .read {
+        display: block;
+      }
+      .split .intro h1:focus {
+        background: transparent;
+        box-shadow: none;
+      }
+      @container (max-width:479px) {
+        .split main {
+          padding-inline: 16px;
+        }
+        #dochead {
+          padding-inline: 14px;
+          gap: 8px;
+        }
+        #dochead .pill {
+          font-size: 12px;
+        }
+      }
+      #history {
+        min-height: 0;
+        flex: 1;
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--rail) transparent;
+      }
+      #stream,
+      .inputwrap {
+        max-width: 790px;
+        margin: auto;
+        width: 100%;
+        padding-inline: 30px;
+      }
+      #stream {
+        padding-top: 34px;
+        padding-bottom: 24px;
+        font-size: 16px;
+        line-height: 1.75;
+      }
+      .bubble {
+        margin-left: auto;
+        width: fit-content;
+        max-width: 92%;
+        border-radius: 18px;
+        padding: 10px 17px;
+        background: var(--faint);
+      }
+      .reply {
+        margin: 25px 0 7px;
+      }
+      .reply p {
+        margin-bottom: 10px;
+      }
+      .reply ol {
+        margin: 9px 0 14px;
+        padding-left: 1.45em;
+      }
+      .reply li + li {
+        margin-top: 5px;
+      }
+      .reply li::marker {
+        color: var(--sub);
+      }
+      #copyReply {
+        padding: 5px;
+        color: var(--sub);
+        margin-left: -4px;
+      }
+      #copyReply svg {
+        width: 15px;
+      }
+      .command {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-top: 21px;
+        padding: 7px 14px;
+      }
+      .command small {
+        font-size: 12px;
+        border-radius: 5px;
+        border: 1px solid var(--rail);
+        color: var(--sub);
+        padding: 0 5px;
+      }
+      #workflow {
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        margin-top: 20px;
+        padding: 16px;
+        background: var(--paper);
+        box-shadow: 0 2px 5px #182a5305;
+        line-height: 1.55;
+      }
+      .cardtitle {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 16px;
+        flex-wrap: wrap;
+      }
+      .cardtitle .pill {
+        margin-left: auto;
+        font-size: 13px;
+      }
+      .docicon {
+        width: 25px;
+        height: 25px;
+        border-radius: 6px;
+      }
+      #stepno {
+        font-size: 14px;
+        color: var(--sub);
+        font-variant-numeric: tabular-nums;
+      }
+      #steps {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        font-size: 13px;
+        color: var(--sub);
+        margin: 18px 0 14px;
+      }
+      #steps > div {
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+        position: relative;
+        gap: 5px;
+        text-align: center;
+        text-wrap: balance;
+      }
+      #steps > div:not(:last-child):before {
+        content: '';
+        position: absolute;
+        background: var(--rail);
+        height: 1px;
+        top: 10px;
+        left: 50%;
+        width: 100%;
+      }
+      #steps > div.done:before {
+        background: var(--primary);
+        opacity: 0.5;
+      }
+      #steps i {
+        height: 20px;
+        width: 20px;
+        background: var(--paper);
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--rail);
+        z-index: 1;
+      }
+      #steps .done i {
+        background: var(--primary);
+        color: var(--inverse);
+        border: none;
+      }
+      #steps svg {
+        width: 13px;
+        height: 13px;
+        stroke-width: 2.4;
+      }
+      #steps .now {
+        color: var(--primary);
+        font-weight: 550;
+      }
+      #steps .now i {
+        background: var(--tint);
+        border-color: currentColor;
+      }
+      .now i:before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border-radius: 100%;
+        background: var(--primary);
+      }
+      #desc {
+        font-size: 14px;
+        color: var(--sub);
+        margin: 0 0 15px;
+      }
+      #flowBtns {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      #flowBtns button {
+        padding: 0 13px;
+        font-size: 14px;
+        min-height: 34px;
+        font-weight: 500;
+      }
+      #flowBtns #abandon {
+        margin-right: auto;
+        color: #c2404c;
+        background: #fff2f3;
+        border: 1px solid #ffcdd4;
+      }
+      .dark #flowBtns #abandon {
+        color: #ffb4bf;
+        background: #3b212f;
+        border-color: #643445;
+      }
+      #flowBtns #abandon:hover {
+        filter: brightness(0.96);
+      }
+      .inputwrap {
+        padding-bottom: 24px;
+        padding-top: 8px;
+        flex: none;
+      }
+      .composer {
+        background: var(--faint);
+        border: 1px solid var(--rail);
+        border-radius: 17px;
+        padding: 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .composer textarea {
+        width: 100%;
+        font: inherit;
+        font-size: 16px;
+        line-height: 1.5;
+        outline: none;
+        border: none;
+        background: transparent;
+        resize: none;
+        height: 34px;
+        color: var(--ink);
+      }
+      .composer textarea::placeholder {
+        color: var(--sub);
+      }
+      .tools {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        color: var(--sub);
+      }
+      .tools span {
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .tools .send {
+        background: var(--primary);
+        color: var(--inverse);
+        opacity: 0.48;
+        width: 28px;
+        height: 28px;
+        justify-content: center;
+        border-radius: 50%;
+      }
+      #outcome {
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        display: flex;
+        gap: 16px;
+        text-align: center;
+        padding: 22px;
+      }
+      #outcome > svg {
+        width: 43px;
+        height: 43px;
+        color: var(--accent);
+      }
+      #outcome button {
+        height: 36px;
+      }
+      #outcome strong {
+        font-size: 18px;
+      }
+      #sheet .raw {
+        font-size: 14px;
+      }
+      #reader {
+        height: 60px;
+        position: static;
+      }
+      #reader #progress {
+        top: 59px;
+        bottom: auto;
+      }
+      #plan h2:first-child {
+        margin-top: 0;
+      }
+      #plan p {
+        color: var(--sub);
+      }
+      #lab .modes .abbr,
+      #gochat {
+        display: none;
+      }
+      #lab .hint {
+        font-size: 12px;
+        color: #b6c2d9;
+      }
+      @container (max-width:600px) {
+        #stream,
+        .inputwrap {
+          padding-inline: 18px;
+        }
+        #stream {
+          padding-top: 22px;
+        }
+        #workflow {
+          padding: 12px;
+        }
+        .cardtitle {
+          gap: 6px;
+        }
+        #steps {
+          font-size: 12px;
+        }
+        .inputwrap {
+          padding-bottom: 14px;
+        }
+        #flowBtns button {
+          padding: 0 9px;
+        }
+        #flowBtns {
+          gap: 5px;
+        }
+      }
+      @container (max-width:390px) {
+        #steps span {
+          width: 2em;
+        }
+        #flowBtns button {
+          font-size: 13px;
+          padding: 0 6px;
+        }
+        #flowBtns {
+          gap: 4px;
+        }
+        #stream,
+        .inputwrap {
+          padding-inline: 12px;
+        }
+        .subject b {
+          font-size: 16px;
+        }
+        .cardtitle .pill {
+          font-size: 12px;
+          padding: 3px 6px;
+        }
+      }
+      @media (max-width: 1110px) {
+        #lab .hint {
+          display: none;
+        }
+      }
+      @media (max-width: 979px) {
+        aside {
+          top: 118px;
+        }
+        #veil {
+          top: 111px;
+        }
+        #lab {
+          gap: 8px;
+          padding: 7px 10px;
+        }
+        #lab .labTitle {
+          display: none;
+        }
+        #lab label {
+          gap: 5px;
+        }
+        #lab input {
+          width: 68px;
+        }
+        #lab .modes button {
+          padding-inline: 9px;
+        }
+        #lab .lefttools {
+          gap: 6px;
+        }
+      }
+      @media (max-width: 719px) {
+        #lab .modes .abbr {
+          display: inline;
+        }
+        #lab .modes .full,
+        #lab label,
+        #slider {
+          display: none;
+        }
+        #lab {
+          gap: 4px;
+          padding-inline: 6px;
+        }
+        #lab select {
+          font-size: 12px;
+          padding-inline: 3px;
+          max-width: 92px;
+        }
+        #lab .modes button {
+          padding-inline: 7px;
+          font-size: 12px;
+          gap: 4px;
+        }
+        #lab .modes svg {
+          display: none;
+        }
+        .split:not(.folded) #chat {
+          display: none;
+        }
+        .split #sheet {
+          flex: 1 1 auto;
+        }
+        #gochat {
+          display: inline-flex;
+        }
+        #closeSheet {
+          width: auto;
+          gap: 4px;
+          font-size: 13px;
+        }
+        #reader {
+          padding-inline: 8px;
+        }
+        #reader .back {
+          font-size: 13px;
+        }
+      }
+      @media (max-width: 359px) {
+        #lab .modes button {
+          padding-inline: 5px;
+        }
+        #lab .icon {
+          width: 25px;
+        }
+      }
+    </style>
+  </head>
+  <!-- ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+—-
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ -->
+  <body class="split">
+    <div id="lab" aria-label="原型对比工具">
+      <span class="labTitle"
+        ><svg aria-hidden="true" viewBox="0 0 24 24">
+          <rect width="18" height="18" x="3" y="3" rx="2" />
+          <path d="M3 9h18" />
+          <path d="M9 21V9" />
+        </svg>
+        排版预览</span
+      >
+      <div class="modes">
+        <button id="compact" aria-pressed="true">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <rect width="18" height="18" x="3" y="3" rx="2" />
+            <path d="M15 3v18" />
+          </svg>
+          <span class="full">对话侧栏 · 紧凑</span
+          ><span class="abbr">对话侧栏</span>
+        </button>
+        <button id="comfortable" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M12 5v16" />
+            <path
+              d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"
+            />
+          </svg>
+          <span class="full">知识详情 · 舒适</span
+          ><span class="abbr">知识详情</span>
+        </button>
+      </div>
+      <div class="space"></div>
+      <div class="lefttools">
+        <label title="也可直接拖动中间分隔线"
+          ><input
+            type="range"
+            min="320"
+            max="800"
+            value="480"
+            id="range"
+            aria-label="右栏宽度"
+          /><output id="laboutput">480 px</output></label
+        >
+        <select id="stage" aria-label="演示工作流状态">
+          <option value="outline">确认大纲</option>
+          <option selected value="document">确认正文</option>
+          <option value="saved">已保存</option>
+          <option value="dropped" hidden>已放弃</option>
+        </select>
+      </div>
+      <span class="hint">仅本次预览有效</span>
+      <button
+        class="icon"
+        id="toggleDark"
+        title="切换浅色和深色"
+        aria-label="切换浅色和深色"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+          />
+        </svg>
+      </button>
+      <button class="icon" id="reset" title="重置示例" aria-label="重置示例">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+    </div>
+    <div id="layout">
+      <section id="chat" aria-label="对话区">
+        <div class="chathead">
+          <button class="icon" id="sessions" aria-label="展开会话栏">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect width="18" height="18" x="3" y="3" rx="2" />
+              <path d="M9 3v18" />
+            </svg>
+          </button>
+          <div class="subject">
+            <b>React 组件设计与拆分</b
+            ><small>内容由大模型生成，请注意甄别</small>
+          </div>
+          <button
+            id="collapse"
+            class="icon"
+            title="收起知识文档"
+            aria-label="收起知识文档"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect width="18" height="18" x="3" y="3" rx="2" />
+              <path d="M15 3v18" />
+            </svg>
+          </button>
+        </div>
+        <div id="history">
+          <div id="stream">
+            <div class="bubble">写 React 组件时，怎么判断该不该拆分？</div>
+            <div class="reply">
+              <p>
+                先看职责是否清楚。以订单页为例，筛选栏和订单表格虽然放在一起，但它们的变化往往互相独立。
+              </p>
+              <ol>
+                <li>
+                  <strong>独立变化。</strong>
+                  筛选条件增加时，表格的展示逻辑可以保持不变。
+                </li>
+                <li>
+                  <strong>复用需求。</strong> 筛选栏可能还会用在订单导出页。
+                </li>
+                <li>
+                  <strong>职责边界。</strong>
+                  拆分后，父组件只需要协调查询条件和结果。
+                </li>
+              </ol>
+              <p>
+                多个组件需要配合使用时，可以考虑复合组件模式。比如 Tabs
+                统一管理选中状态，子组件负责展示各自的内容。
+              </p>
+            </div>
+            <button id="copyReply" title="复制回答" aria-label="复制回答">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                <path
+                  d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+                />
+              </svg>
+            </button>
+            <div class="bubble command">
+              <span>/生成知识文档</span><small>命令</small>
+            </div>
+            <div id="workflow">
+              <div class="cardtitle">
+                <span class="docicon"
+                  ><svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path
+                      d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+                    />
+                    <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+                    <path d="M10 9H8" />
+                    <path d="M16 13H8" />
+                    <path d="M16 17H8" /></svg></span
+                ><strong>知识文档</strong><span id="stepno"></span
+                ><span class="pill" id="runbadge"></span>
+              </div>
+              <div id="steps"></div>
+              <p id="desc"></p>
+              <div id="flowBtns">
+                <button id="abandon">放弃生成</button
+                ><button id="reopen">打开正文</button
+                ><button id="commit" class="primary">保存到知识库</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="inputwrap">
+          <div class="composer">
+            <textarea
+              aria-label="模拟对话草稿"
+              placeholder="可先输入消息，完成或放弃知识文档生成后再发送"
+            ></textarea>
+            <div class="tools" aria-hidden="true">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M5 12h14" />
+                <path d="M12 5v14" /></svg
+              ><span
+                >deepseek-flash
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="m6 9 6 6 6-6" /></svg></span
+              ><span class="space"></span
+              ><svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M15.6 2.7a10 10 0 1 0 5.7 5.7" />
+                <circle cx="12" cy="12" r="2" />
+                <path d="M13.4 10.6 19 5" /></svg
+              ><span class="send"
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="m5 12 7-7 7 7" />
+                  <path d="M12 19V5" /></svg
+              ></span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div
+        id="slider"
+        role="separator"
+        aria-label="调整知识文档宽度"
+        aria-orientation="vertical"
+        tabindex="0"
+        title="拖动调节宽度，双击恢复默认"
+      ></div>
+      <section id="sheet" aria-label="文档内容">
+        <div id="dochead">
+          <span class="labelicon"
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+              />
+              <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+              <path d="M10 9H8" />
+              <path d="M16 13H8" />
+              <path d="M16 17H8" /></svg></span
+          >知识文档<span class="pill" id="badge"></span
+          ><button
+            id="closeSheet"
+            class="icon"
+            title="收起面板"
+            aria-label="收起面板"
+          >
+            <span id="gochat">对话</span
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="outcome" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <path d="m16 9-5.5 5.5L8 12" /></svg
+          ><strong id="statusText">文档已保存</strong
+          ><button class="primary" id="openSaved">
+            在知识库中打开
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M7 7h10v10" />
+              <path d="M7 17 17 7" />
+            </svg>
+          </button>
+        </div>
+        <header id="reader">
+          <button class="back" id="back">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m12 19-7-7 7-7" />
+              <path d="M19 12H5" />
+            </svg>
+            对话
+          </button>
+          <div class="crumb" aria-hidden="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m9 18 6-6-6-6" /></svg
+            ><span>组件拆分原则</span>
+          </div>
+          <span class="space"></span>
+
+          <button
+            class="icon"
+            id="fav"
+            aria-label="收藏文档"
+            title="收藏文档"
+            aria-pressed="false"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"
+              />
+            </svg>
+          </button>
+          <button
+            id="outline"
+            aria-controls="toc"
+            aria-expanded="true"
+            aria-label="目录"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 5h.01" />
+              <path d="M3 12h.01" />
+              <path d="M3 19h.01" />
+              <path d="M8 5h13" />
+              <path d="M8 12h13" />
+              <path d="M8 19h13" /></svg
+            ><span>目录</span>
+          </button>
+          <span id="state" hidden>编辑中</span
+          ><button id="cancel" hidden>取消</button>
+          <button id="edit" class="primary">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+              />
+              <path d="m15 5 4 4" />
+            </svg>
+            编辑</button
+          ><button id="save" class="primary" hidden disabled>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+            保存
+          </button>
+          <div id="progress"></div>
+        </header>
+        <div id="paper">
+          <main>
+            <article>
+              <div id="plan" hidden>
+                <h1 data-plan></h1>
+                <h2 data-plan></h2>
+                <p>通过职责、复用和变化频率判断组件的边界。</p>
+                <h2 data-plan></h2>
+                <p>父组件统一管理状态，子组件负责展示。</p>
+                <h3 data-plan></h3>
+                <p>结合选项卡演示多个子组件如何协作。</p>
+                <h3 data-plan></h3>
+                <p>梳理需要共享状态和灵活布局的场景。</p>
+                <h2 data-plan></h2>
+                <p>结合订单页的例子讨论拆分的成本。</p>
+              </div>
+              <div class="intro">
+                <h1 id="start">组件拆分原则</h1>
+                <div class="meta">
+                  <span
+                    ><svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M8 2v3" />
+                      <path d="M16 2v3" />
+                      <rect x="3" y="3" width="18" height="18" rx="2" />
+                      <path d="M3 9h18" />
+                      <path d="M8 13h.01" />
+                      <path d="M12 13h.01" />
+                      <path d="M16 13h.01" />
+                      <path d="M8 17h.01" />
+                      <path d="M12 17h.01" />
+                      <path d="M16 17h.01" />
+                    </svg>
+                    <time>更新于 2026 年 12 月 20 日</time></span
+                  ><span
+                    ><svg aria-hidden="true" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="10" />
+                      <path d="M12 6v6h4" />
+                    </svg>
+                    约 3 分钟读完</span
+                  >
+                </div>
+              </div>
+              <div id="bodyText">
+                <p data-write>可以通过三个问题去判断一个组件是否要拆分。</p>
+                <ul>
+                  <li data-write>这部分逻辑是否可以独立描述、独立变化？</li>
+                  <li data-write>这部分内容是否会在其他地方复用？</li>
+                  <li data-write>留在当前组件里是否会让组件职责变得混乱？</li>
+                </ul>
+                <blockquote>
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path
+                      d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"
+                    />
+                    <path d="M9 18h6" />
+                    <path d="M10 22h4" /></svg
+                  ><span data-write>只要有一个“是”，就可以考虑拆分。</span>
+                </blockquote>
+                <h2 id="rules">六条拆分原则</h2>
+                <ol>
+                  <li>
+                    <strong>单一职责原则。</strong
+                    ><span data-write
+                      >一个组件只负责一个独立的业务或 UI 功能。</span
+                    >
+                  </li>
+                  <li>
+                    <strong>复用性优先原则。</strong
+                    ><span data-write
+                      >重复出现的 UI 结构或交互逻辑抽取为独立组件。</span
+                    >
+                  </li>
+                  <li>
+                    <strong>复杂度分层原则。</strong
+                    ><span data-write
+                      >一个经典的分层模型是原子层（按钮、输入框）、分子层（搜索框）、组织层（表单组）、页面层（完整页面）。</span
+                    >
+                  </li>
+                  <li>
+                    <strong>关注点分离原则。</strong
+                    ><span data-write
+                      >常见的分离维度有视图与逻辑分离、渲染与副作用分离。</span
+                    >
+                  </li>
+                  <li>
+                    <strong>性能导向拆分原则。</strong
+                    ><span data-write
+                      >针对渲染性能瓶颈，通过拆分组件隔离更新范围，减少不必要的重渲染。</span
+                    >
+                  </li>
+                  <li>
+                    <strong>业务语义化原则。</strong
+                    ><span data-write
+                      >组件拆分贴合业务语义，组件名称能清晰表达其业务含义。按业务模块划分组件目录，例如将订单相关组件放在同一目录，方便一起维护。</span
+                    >
+                  </li>
+                </ol>
+                <h2 id="compound">复合组件模式</h2>
+                <p data-write>什么是复合组件模式？适用于什么场景？</p>
+                <details class="read">
+                  <summary>
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+                      <circle cx="9" cy="9" r="2" />
+                      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+                    </svg>
+                    图片识别文字
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
+                  <p>
+                    复合组件模式。父组件通过 Context
+                    共享状态，负责协调子组件。Tabs.Panel 读取
+                    activeId，Tabs.List 容纳标签，Tabs.Tab 根据 activeId
+                    高亮。使用者在 JSX 中自由嵌套这些子组件。
+                  </p>
+                </details>
+                <p class="raw">
+                  &lt;!-- 这是一张图片，ocr 内容为 复合组件模式。父组件通过
+                  Context 共享状态，负责协调子组件。Tabs.Panel 读取
+                  activeId，Tabs.List 容纳标签，Tabs.Tab 根据 activeId
+                  高亮。使用者在 JSX 中自由嵌套这些子组件。 --&gt;
+                </p>
+                <p class="read">
+                  复合组件模式把一组配套使用的组件打包成一个整体。父组件负责<strong>内部状态与渲染</strong>，子组件负责<strong>各自呈现</strong>。使用者通过嵌套
+                  JSX 自由组合这些组件。
+                </p>
+                <p class="raw">
+                  复合组件模式&lt;font
+                  style="color:#DF2A3F;"&gt;把一组配套使用的组件打包成一个整体&lt;/font&gt;。父组件负责内部状态与渲染，子组件负责各自呈现。使用者通过嵌套
+                  JSX 自由组合这些组件。
+                </p>
+                <p>
+                  它很像原生 HTML 里的 <code>&lt;select&gt;</code> 和
+                  <code>&lt;option&gt;</code>
+                  标签，两者天然配套，子项能从父级取得当前的选择状态。
+                </p>
+                <h3 id="example">以 Tabs 为例</h3>
+                <p data-write>
+                  例如，一个项目页有“概览”和“成员”两个标签。把标签和内容面板分别放在合适的位置，选中状态由
+                  Tabs 统一管理。
+                </p>
+                <figure>
+                  <figcaption>
+                    JSX<button id="copy">
+                      <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <rect
+                          width="14"
+                          height="14"
+                          x="8"
+                          y="8"
+                          rx="2"
+                          ry="2"
+                        />
+                        <path
+                          d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+                        />
+                      </svg>
+                      复制
+                    </button>
+                  </figcaption>
+                  <pre><span class="tag">&lt;Tabs</span> defaultValue=<span class="str">"overview"</span><span class="tag">&gt;</span>
+  <span class="tag">&lt;Tabs.List&gt;</span>
+    <span class="tag">&lt;Tabs.Tab</span> value=<span class="str">"overview"</span><span class="tag">&gt;</span>概览<span class="tag">&lt;/Tabs.Tab&gt;</span>
+    <span class="tag">&lt;Tabs.Tab</span> value=<span class="str">"members"</span><span class="tag">&gt;</span>成员<span class="tag">&lt;/Tabs.Tab&gt;</span>
+  <span class="tag">&lt;/Tabs.List&gt;</span>
+  <span class="tag">&lt;Tabs.Panel</span> value=<span class="str">"overview"</span><span class="tag">&gt;</span>项目概览<span class="tag">&lt;/Tabs.Panel&gt;</span>
+  <span class="tag">&lt;Tabs.Panel</span> value=<span class="str">"members"</span><span class="tag">&gt;</span>成员列表<span class="tag">&lt;/Tabs.Panel&gt;</span>
+<span class="tag">&lt;/Tabs&gt;</span></pre>
+                </figure>
+                <h3 id="scope">适用场景</h3>
+                <p data-write>
+                  当多个子组件需要共享状态，而布局又经常随场景变化时，可以考虑复合组件。例如，选项卡可以横排或竖排，内容面板也可以与标签列表分开放置。
+                </p>
+                <h2 id="limits">什么时候可以先不拆？</h2>
+                <p data-write>
+                  如果一段代码只用在一个地方，变化也总是和周围逻辑一起发生，先保留在原组件里通常更好。等它的职责可以被清楚地描述出来，再决定是否提取。
+                </p>
+                <p data-write>
+                  以订单页为例，筛选条件和表格可能独立变化，适合分开维护。一行只在本页出现的提示语，留在原处即可。
+                </p>
+              </div>
+            </article>
+            <aside id="toc">
+              <div class="toc-label">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 5h.01" />
+                  <path d="M3 12h.01" />
+                  <path d="M3 19h.01" />
+                  <path d="M8 5h13" />
+                  <path d="M8 12h13" />
+                  <path d="M8 19h13" />
+                </svg>
+                本文目录
+              </div>
+              <nav></nav>
+            </aside>
+          </main>
+        </div>
+      </section>
+    </div>
+    <div id="veil"></div>
+    <dialog id="library">
+      <h2>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"
+          />
+        </svg>
+        会话记录<button class="icon" aria-label="关闭侧栏">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </h2>
+      <button class="row">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"
+          />
+        </svg>
+        React 组件设计与拆分
+      </button>
+    </dialog>
+    <dialog id="stop">
+      <h2>放弃生成？</h2>
+      <p>这会结束当前模拟流程。重新开始时仍可使用示例内容。</p>
+      <div class="actions">
+        <button id="keep">继续编辑</button
+        ><button class="primary" id="drop">放弃生成</button>
+      </div>
+    </dialog>
+    <dialog id="confirm" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle">有未保存的更改</h2>
+      <p>要保存刚才对正文的修改吗？</p>
+      <div class="actions">
+        <button id="cancelLeave">继续编辑</button
+        ><button id="discard">放弃更改</button
+        ><button id="saveLeave" class="primary">保存更改</button>
+      </div>
+    </dialog>
+    <div role="status" id="toast" hidden></div>
+    <template id="tick"
+      ><svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5" /></svg
+    ></template>
+    <script>
+      const $ = s => document.querySelector(s),
+        all = s => Array.from(document.querySelectorAll(s))
+      const paper = $('#paper'),
+        main = $('main'),
+        article = $('article'),
+        sheet = $('#sheet'),
+        range = $('#range'),
+        slider = $('#slider')
+      const thin = matchMedia('(max-width:719px)'),
+        small = matchMedia('(max-width:979px)')
+      const fields = all(
+          '#start,#bodyText :is([data-write],h2,h3,li strong,pre)',
+        ),
+        heads = all('#start,#bodyText :is(h2,h3)')
+      const sections = [
+        '提取会话',
+        '生成大纲',
+        '确认大纲',
+        '生成正文',
+        '确认正文',
+        '保存文档',
+      ]
+      let split = true,
+        stage = 'document',
+        width = 480,
+        expanded = true,
+        editing = false,
+        dirty = false,
+        backup = [],
+        timer,
+        afterLeave,
+        showToc = !small.matches
+      function toast(s) {
+        clearTimeout(timer)
+        $('#toast').textContent = s
+        $('#toast').hidden = false
+        timer = setTimeout(() => ($('#toast').hidden = true), 2200)
+      }
+      function resize() {
+        const mx = Math.max(
+          320,
+          Math.min(Math.floor(innerWidth * 0.6), innerWidth - 365),
+        )
+        const w = Math.max(320, Math.min(width, mx))
+        range.max = mx
+        range.value = w
+        $('#laboutput').textContent = w + ' px'
+        slider.setAttribute('aria-valuemin', 320)
+        slider.setAttribute('aria-valuemax', mx)
+        slider.setAttribute('aria-valuenow', w)
+        document.body.style.setProperty('--width', w + 'px')
+      }
+      function adjust(w) {
+        if (!expanded) fold(false)
+        width = Math.max(320, Math.min(w, Number(range.max)))
+        resize()
+      }
+      range.oninput = () => adjust(Number(range.value))
+      slider.onpointerdown = e => {
+        slider.setPointerCapture(e.pointerId)
+        document.body.classList.add('drag')
+      }
+      slider.onpointermove = e => {
+        if (slider.hasPointerCapture(e.pointerId))
+          adjust(Math.round(innerWidth - e.clientX - 2))
+      }
+      slider.onlostpointercapture = () => document.body.classList.remove('drag')
+      slider.ondblclick = () => adjust(480)
+      slider.onkeydown = e => {
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+          e.preventDefault()
+          adjust(
+            {
+              Home: 320,
+              End: Number(range.max),
+              ArrowLeft: Number(range.value) + 16,
+              ArrowRight: Number(range.value) - 16,
+            }[e.key],
+          )
+        }
+      }
+      function fold(value) {
+        expanded = !value
+        document.body.classList.toggle('folded', value)
+        $('#collapse').title = value ? '展开知识文档' : '收起知识文档'
+        $('#collapse').setAttribute('aria-label', $('#collapse').title)
+        if (value && thin.matches)
+          $('#workflow').scrollIntoView({ block: 'nearest' })
+      }
+      $('#collapse').onclick = () => fold(expanded)
+      $('#closeSheet').onclick = () => fold(true)
+      $('#reopen').onclick = () => fold(false)
+      function toc(open) {
+        showToc = open
+        main.classList.toggle('plain', !open)
+        $('#outline').setAttribute('aria-expanded', String(open))
+        $('#veil').classList.toggle('shown', open && small.matches && !split)
+      }
+      $('#outline').onclick = () => toc(!showToc)
+      $('#veil').onclick = () => toc(false)
+      small.addEventListener('change', () => toc(!small.matches))
+      const links = heads.map(h => {
+        const b = document.createElement('button')
+        if (h.tagName === 'H3') b.className = 'sub'
+        b.onclick = () => {
+          if (small.matches) toc(false)
+          h.scrollIntoView({ block: 'start' })
+        }
+        $('nav').append(b)
+        return b
+      })
+      function scrollInfo() {
+        if (split) return
+        const max = paper.scrollHeight - paper.clientHeight
+        const top = paper.getBoundingClientRect().top
+        $('#progress').style.width =
+          Math.min(100, (100 * paper.scrollTop) / Math.max(1, max)) + '%'
+        $('.crumb').classList.toggle(
+          'show',
+          heads[0].getBoundingClientRect().bottom < top,
+        )
+        const current =
+          paper.scrollTop >= max - 1
+            ? heads.at(-1)
+            : heads
+                .filter(h => h.getBoundingClientRect().top <= top + 42)
+                .at(-1) || heads[0]
+        links.forEach((b, i) => {
+          b.classList.toggle('active', heads[i] === current)
+          if (heads[i] === current) b.setAttribute('aria-current', 'location')
+          else b.removeAttribute('aria-current')
+        })
+      }
+      paper.onscroll = scrollInfo
+      window.onresize = () => {
+        resize()
+        scrollInfo()
+      }
+      function textCount() {
+        return (
+          Array.from($('#bodyText').innerText.replace(/\s/g, '')).length +
+          Array.from($('#start').innerText.trim()).length
+        )
+      }
+      function update() {
+        const title = heads[0].textContent.trim() || '未命名文档'
+        $('.crumb span').textContent = title
+        links.forEach(
+          (b, i) =>
+            (b.textContent =
+              i === 0
+                ? '如何判断是否拆分'
+                : heads[i].innerText || '未命名章节'),
+        )
+        if (stage === 'document' && split)
+          $('#desc').textContent =
+            '正文已生成，共 ' +
+            textCount().toLocaleString('zh-CN') +
+            ' 字。确认后保存到知识库。'
+        if (stage === 'saved')
+          $('#desc').textContent = '《' + title + '》已保存到知识库。'
+      }
+      function setEditable() {
+        fields.forEach(
+          f =>
+            (f.contentEditable =
+              (split && stage === 'document') || (!split && editing)
+                ? 'plaintext-only'
+                : 'false'),
+        )
+        all('#plan [data-plan]').forEach(
+          f => (f.contentEditable = 'plaintext-only'),
+        )
+      }
+      function flow(next) {
+        stage = next
+        const done = stage === 'saved',
+          off = stage === 'dropped',
+          plan = stage === 'outline'
+        $('#stage').value = stage
+        $('#outcome').hidden = !(done || off) || !split
+        $('#openSaved').hidden = off
+        $('#statusText').textContent = off ? '已放弃本次生成' : '文档已保存'
+        paper.hidden = split && (done || off)
+        $('#plan').hidden = !split || !plan
+        $('#bodyText').hidden = split && plan
+        $('.intro').hidden = split && plan
+        const n = plan ? 3 : done || off ? 6 : 5
+        $('#badge').textContent = done
+          ? '已保存'
+          : off
+            ? '已放弃'
+            : plan
+              ? '等待确认大纲'
+              : '等待确认正文'
+        $('#stepno').textContent = off ? '' : '步骤 ' + n + ' / 6'
+        $('#runbadge').textContent = done
+          ? '已保存'
+          : off
+            ? '已放弃'
+            : '等待你确认'
+        $('#steps').hidden = off
+        $('#steps').replaceChildren()
+        sections.forEach((label, i) => {
+          const d = document.createElement('div'),
+            dot = document.createElement('i'),
+            s = document.createElement('span')
+          if (i < n - 1 || done) {
+            d.className = 'done'
+            dot.append($('#tick').content.cloneNode(true))
+          } else if (i === n - 1) d.className = 'now'
+          s.textContent = label
+          d.append(dot, s)
+          $('#steps').append(d)
+        })
+        $('#desc').textContent = plan
+          ? '大纲已生成，可在文档面板中查看和编辑。确认后将继续生成正文。'
+          : off
+            ? '本次演示已结束，可重新开始。'
+            : ''
+        $('#abandon').hidden = off || done
+        $('#reopen').hidden = off
+        $('#reopen').textContent = plan
+          ? '打开大纲'
+          : done
+            ? '打开面板'
+            : '打开正文'
+        $('#commit').textContent = plan
+          ? '确认并继续'
+          : done
+            ? '在知识库中打开'
+            : off
+              ? '重新开始'
+              : '保存到知识库'
+        $('.composer textarea').placeholder =
+          off || done
+            ? '问点什么，或输入 / 唤起命令…'
+            : '可先输入消息，完成或放弃知识文档生成后再发送'
+        setEditable()
+        update()
+      }
+      const points = all('#bodyText :is(p,h2,h3,li,blockquote,figure,details)')
+      let anchor = null
+      function remember() {
+        if (paper.hidden || (!expanded && split) || $('#bodyText').hidden)
+          return
+        const y = paper.getBoundingClientRect().top
+        const el = points.find(
+          p =>
+            p.getBoundingClientRect().bottom > y + 4 &&
+            p.getBoundingClientRect().height,
+        )
+        anchor =
+          paper.scrollTop <= 3 || !el
+            ? null
+            : {
+                el,
+                delta:
+                  (el.getBoundingClientRect().top - y) /
+                  el.getBoundingClientRect().height,
+              }
+      }
+      function restore() {
+        paper.scrollTop = 0
+        if (anchor && anchor.el.getBoundingClientRect().height)
+          paper.scrollTop =
+            anchor.el.getBoundingClientRect().top -
+            paper.getBoundingClientRect().top -
+            anchor.delta * anchor.el.getBoundingClientRect().height
+        scrollInfo()
+      }
+      function view(compact) {
+        if (compact === split) {
+          if (compact) fold(false)
+          return
+        }
+        if (editing) {
+          leave(() => view(compact))
+          return
+        }
+        remember()
+        split = compact
+        document.body.classList.toggle('split', split)
+        $('#compact').setAttribute('aria-pressed', String(split))
+        $('#comfortable').setAttribute('aria-pressed', String(!split))
+        fold(false)
+        resize()
+        if (small.matches) toc(false)
+        flow(stage)
+        restore()
+      }
+      $('#compact').onclick = () => view(true)
+      $('#comfortable').onclick = () => view(false)
+      $('#openSaved').onclick = () => view(false)
+      $('#stage').onchange = e => {
+        remember()
+        fold(false)
+        flow(e.target.value)
+        if (stage === 'document') restore()
+        else paper.scrollTop = 0
+      }
+      $('#commit').onclick = () => {
+        if (stage === 'saved') {
+          view(false)
+          return
+        }
+        if (stage === 'outline') {
+          all('#plan [data-plan]').forEach((f, i) => {
+            if (f.innerText.trim()) heads[i].innerText = f.innerText.trim()
+          })
+          flow('document')
+          fold(false)
+          paper.scrollTop = 0
+          toast('已将大纲标题应用到示例正文')
+          return
+        }
+        if (stage === 'dropped') {
+          flow('outline')
+          fold(false)
+          return
+        }
+        remember()
+        flow('saved')
+        toast('仅保存在当前预览中')
+      }
+      $('#abandon').onclick = () => $('#stop').showModal()
+      $('#keep').onclick = () => $('#stop').close()
+      $('#drop').onclick = () => {
+        $('#stop').close()
+        flow('dropped')
+      }
+      function refreshPlan() {
+        all('#plan [data-plan]').forEach(
+          (f, i) => (f.innerText = heads[i].innerText),
+        )
+      }
+      function mode(value) {
+        editing = value
+        dirty = false
+        document.body.classList.toggle('editing', value)
+        for (const id of ['#state', '#save', '#cancel']) $(id).hidden = !value
+        for (const id of ['#fav', '#edit']) $(id).hidden = value
+        $('#state').textContent = '编辑中'
+        $('#save').disabled = true
+        if (value) backup = fields.map(f => f.cloneNode(true))
+        setEditable()
+        if (value)
+          fields
+            .find(
+              f =>
+                f.getBoundingClientRect().top > 135 &&
+                f.getBoundingClientRect().top < innerHeight - 40,
+            )
+            ?.focus({ preventScroll: true })
+        scrollInfo()
+      }
+      article.oninput = e => {
+        if (e.target.closest('#plan')) return
+        if (heads.includes(e.target)) refreshPlan()
+        update()
+        if (editing) {
+          dirty = fields.some((f, i) => f.textContent !== backup[i].textContent)
+          $('#state').textContent = dirty ? '未保存' : '编辑中'
+          $('#save').disabled = !dirty
+        }
+      }
+      function save() {
+        mode(false)
+        $('time').textContent = '刚刚更新'
+        toast('已在本次预览中保存')
+      }
+      function leave(action) {
+        if (!dirty) {
+          mode(false)
+          action()
+          return
+        }
+        afterLeave = action
+        $('#confirm').showModal()
+      }
+      $('#cancelLeave').onclick = () => $('#confirm').close()
+      $('#discard').onclick = () => {
+        fields.forEach((f, i) => f.replaceChildren(...backup[i].childNodes))
+        refreshPlan()
+        update()
+        $('#confirm').close()
+        mode(false)
+        afterLeave()
+      }
+      $('#saveLeave').onclick = () => {
+        $('#confirm').close()
+        save()
+        afterLeave()
+      }
+      $('#edit').onclick = () => mode(true)
+      $('#save').onclick = save
+      $('#cancel').onclick = () => leave(() => {})
+      $('#back').onclick = () => view(true)
+      $('#sessions').onclick = () => $('#library').showModal()
+      $('#library h2 button').onclick = () => $('#library').close()
+      $('#library .row').onclick = () => $('#library').close()
+      $('#library').onclick = e => {
+        if (e.clientX > $('#library').getBoundingClientRect().right)
+          $('#library').close()
+      }
+      $('#fav').onclick = () => {
+        const on = $('#fav').getAttribute('aria-pressed') !== 'true'
+        $('#fav').setAttribute('aria-pressed', String(on))
+        toast(on ? '已加入收藏' : '已取消收藏')
+      }
+      $('#toggleDark').onclick = () =>
+        document.documentElement.classList.toggle('dark')
+      $('#reset').onclick = () => location.reload()
+      function copy(el) {
+        return async () => {
+          try {
+            await navigator.clipboard.writeText(el.innerText)
+            toast('已复制')
+          } catch {
+            const r = document.createRange()
+            r.selectNodeContents(el)
+            getSelection().removeAllRanges()
+            getSelection().addRange(r)
+            toast('已选中，可手动复制')
+          }
+        }
+      }
+      $('#copy').onclick = copy($('pre'))
+      $('#copyReply').onclick = copy($('.reply'))
+      document.addEventListener('keydown', e => {
+        if ($('dialog[open]')) return
+        if (e.key === 'Escape' && small.matches && showToc) toc(false)
+        if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+          e.preventDefault()
+          if (editing && dirty) save()
+          else if (split) toast('通过对话卡片保存示例正文')
+        }
+      })
+      resize()
+      toc(!small.matches)
+      flow('document')
+      refreshPlan()
+    </script>
+  </body>
+</html>

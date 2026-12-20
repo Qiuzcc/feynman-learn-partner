@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -94,6 +94,8 @@ describe('settings routes and layout', () => {
   })
 
   it.each([
+    ['/settings/account', '账户设置'],
+    ['/settings/speech', '语音识别'],
     ['/settings/models', '模型管理'],
     ['/settings/web-search', 'Web Search'],
     ['/settings/conversation', '会话配置'],
@@ -102,9 +104,9 @@ describe('settings routes and layout', () => {
   ])('renders %s directly', async (path, title) => {
     const view = await renderWithRouter({ initialEntries: [path] })
 
-    expect(
-      await screen.findByRole('heading', { name: title }),
-    ).toBeInTheDocument()
+    const panel = within(await screen.findByRole('tabpanel'))
+    const heading = await panel.findByRole('heading', { level: 1, name: title })
+    expect(panel.getAllByRole('heading', { level: 1 })).toEqual([heading])
     expect(view.router.state.location.pathname).toBe(path)
     expect(screen.getByRole('button', { name: /会话栏/ })).toBeInTheDocument()
   })

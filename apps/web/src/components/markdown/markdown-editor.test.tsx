@@ -303,3 +303,36 @@ it('flushes pending code changes when focus leaves a nested editor', () => {
   code.dispatchEvent(new FocusEvent('blur'))
   expect(onChange).toHaveBeenCalledWith('latest code')
 })
+
+it('switches density without resetting the pending draft or Crepe', async () => {
+  const onChange = vi.fn()
+  const { rerender } = render(
+    <MarkdownEditor defaultValue="first" onChange={onChange} flushOnBlur />,
+  )
+  const instance = latest()
+  expect(instance.config.root).toHaveAttribute('data-density', 'comfortable')
+  instance.pending = 'edited'
+  rerender(
+    <MarkdownEditor
+      defaultValue="other"
+      onChange={onChange}
+      density="compact"
+      readOnly
+      flushOnBlur
+    />,
+  )
+  expect(instance.config.root).toHaveAttribute('data-density', 'compact')
+  expect(latest()).toBe(instance)
+  instance.blurListener?.()
+  expect(onChange).toHaveBeenCalledWith('edited')
+})
+
+it('flushes the pending editor input on demand without requiring blur', () => {
+  const ref = { current: null } as { current: { flush(): void } | null }
+  const change = vi.fn()
+  render(<MarkdownEditor ref={ref} defaultValue="正文" onChange={change} />)
+  latest().pending = '正在编辑'
+  ref.current!.flush()
+  ref.current!.flush()
+  expect(change).toHaveBeenCalledExactlyOnceWith('正在编辑')
+})

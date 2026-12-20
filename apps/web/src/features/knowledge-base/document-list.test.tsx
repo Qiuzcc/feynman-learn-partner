@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -65,6 +65,61 @@ describe('DocumentList', () => {
     expect(props.onSortChange).toHaveBeenCalledWith('created')
   })
 
+  it('已收藏行可感知选中状态，键盘操作不会打开文档', async () => {
+    const user = userEvent.setup()
+    const saved = { ...document, favorite: true }
+    const onOpen = vi.fn()
+    const props = renderList({ documents: [saved], onOpen })
+    const star = screen.getByRole('button', { name: /取消收藏/, pressed: true })
+    star.focus()
+    await user.keyboard('{Enter}')
+    expect(props.onToggleFavorite).toHaveBeenCalledWith(saved)
+    await user.click(screen.getByRole('button', { name: /删除/ }))
+    expect(props.onDelete).toHaveBeenCalledWith(saved)
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('等待写入仅锁定同行星标和删除，长标题可用键盘打开', async () => {
+    const other = { ...document, id: 'doc-2', title: '阅读笔记'.repeat(50) }
+    const onOpen = vi.fn()
+    renderList({
+      documents: [document, other],
+      onOpen,
+      pendingDocumentIds: new Set([document.id]),
+    })
+    expect(
+      screen.getByRole('button', { name: '收藏 项目说明', pressed: false }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: '删除 项目说明' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', {
+        name: '收藏 ' + other.title,
+        pressed: false,
+      }),
+    ).toBeEnabled()
+    expect(
+      screen.getByRole('button', { name: '删除 ' + other.title }),
+    ).toBeEnabled()
+    screen.getByRole('button', { name: '打开 ' + other.title }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith(other)
+  })
+
+  it.each(['recent', 'created'] as const)(
+    '名称旁时间跟随 %s 排序，独立时间列保留原值',
+    sort => {
+      renderList({ sort })
+      const [name, created, visited] = screen.getAllByRole('cell')
+      const timestamp = (cell: HTMLElement) =>
+        within(cell).getByRole('time').getAttribute('datetime')
+      expect(timestamp(name)).toBe(
+        sort === 'created' ? document.createdAt : document.lastAccessedAt,
+      )
+      expect(timestamp(created)).toBe(document.createdAt)
+      expect(timestamp(visited)).toBe(document.lastAccessedAt)
+    },
+  )
+
   it('invokes row actions without bubbling to a parent row handler', async () => {
     const user = userEvent.setup()
     const parentClick = vi.fn()
@@ -95,6 +150,32 @@ describe('DocumentList', () => {
     expect(props.onToggleFavorite).toHaveBeenCalledWith(document)
     expect(props.onDelete).toHaveBeenCalledWith(document)
     expect(parentClick).not.toHaveBeenCalled()
+  })
+
+  it('收藏内搜索无结果时只清除关键词并回焦', async () => {
+    const user = userEvent.setup()
+    const props = renderList({
+      documents: [],
+      tab: 'favorites',
+      query: '合同',
+      sort: 'created',
+    })
+    await user.click(screen.getByRole('button', { name: '清空搜索' }))
+    expect(props.onQueryChange).toHaveBeenCalledWith('')
+    expect(props.onTabChange).not.toHaveBeenCalled()
+    expect(props.onSortChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('searchbox')).toHaveFocus()
+  })
+
+  it('从空收藏返回全部不改变排序', async () => {
+    const props = renderList({
+      documents: [],
+      tab: 'favorites',
+      sort: 'created',
+    })
+    await userEvent.click(screen.getByRole('button', { name: '查看全部文档' }))
+    expect(props.onTabChange).toHaveBeenCalledWith('recent')
+    expect(props.onSortChange).not.toHaveBeenCalled()
   })
 
   it('shows loading, empty and error states', () => {

@@ -7,10 +7,11 @@ import {
 import type { FC } from 'react'
 
 export const ThreadSuggestions: FC<{ canSend: boolean }> = ({ canSend }) => {
-  const isComposerEmpty = useAuiState(s => s.composer.isEmpty)
+  const hasText = useAuiState(s => !!s.composer.text.trim())
+  const hasAttachments = useAuiState(s => s.composer.attachments.length > 0)
 
   return (
-    <WelcomeSuggestions hidden={!isComposerEmpty}>
+    <WelcomeSuggestions hasText={hasText} hasAttachments={hasAttachments}>
       <ThreadPrimitive.Suggestions>
         {() => <ThreadSuggestion canSend={canSend} />}
       </ThreadPrimitive.Suggestions>

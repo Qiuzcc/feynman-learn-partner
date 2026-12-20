@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, FileText, ListTree } from 'lucide-react'
+import { FileText, ListTree } from 'lucide-react'
 import type {
   ModelEntry,
   ReasoningLevel,
@@ -14,6 +14,13 @@ import {
   defaultReasoningLevel,
   supportsReasoning,
 } from './models/model-options'
+import {
+  SettingsPage,
+  SettingsCard,
+  SettingsFeedback,
+  SettingsFormActions,
+  SettingsSelect,
+} from './settings-ui'
 import { useSettingsForm } from './models/use-model-options'
 
 const modes = [
@@ -26,9 +33,6 @@ const stages = [
 ] as const
 const grid =
   'grid gap-3 @min-[430px]:grid-cols-[minmax(0,1.6fr)_minmax(130px,1fr)] @min-[620px]:grid-cols-[150px_minmax(0,1.6fr)_minmax(130px,1fr)] @min-[620px]:items-center @min-[620px]:gap-[18px]'
-const selectStyle =
-  'w-full min-w-0 appearance-none truncate rounded-md border bg-background pl-3 pr-9 h-[38px] enabled:hover:border-primary disabled:text-muted-foreground disabled:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring'
-
 type Custom = Extract<WorkflowModels, { mode: 'custom' }>
 const empty: Custom = {
   mode: 'custom',
@@ -66,13 +70,13 @@ function StageRow({
         <Icon className="text-muted-foreground size-[18px]" aria-hidden />
         {title}
       </h3>
-      <label className="relative grid min-w-0 gap-1">
+      <label className="relative grid min-w-0 gap-1.5">
         <span className="text-muted-foreground text-meta @min-[620px]:hidden">
           模型
         </span>
-        <select
+        <SettingsSelect
           aria-label={title + '模型'}
-          className={cn(selectStyle, !model && 'text-muted-foreground')}
+          className={model ? undefined : 'text-muted-foreground'}
           title={model && modelName(model)}
           value={model?.id ?? ''}
           required
@@ -98,24 +102,20 @@ function StageRow({
                 : ''}
             </option>
           ))}
-        </select>
-        <ChevronDown
-          className="pointer-events-none absolute right-3 bottom-[11px] size-4 text-muted-foreground"
-          aria-hidden
-        />
+        </SettingsSelect>
       </label>
       {unsupported ? (
         <p className="text-meta text-muted-foreground">
           此模型不支持调节思考强度
         </p>
       ) : (
-        <label className="relative grid min-w-0 gap-1">
+        <label className="relative grid min-w-0 gap-1.5">
           <span className="text-muted-foreground text-meta @min-[620px]:hidden">
             思考强度
           </span>
-          <select
+          <SettingsSelect
             aria-label={title + '思考强度'}
-            className={selectStyle}
+
             disabled={!model}
             value={value.reasoningLevel ?? ''}
             required
@@ -132,11 +132,7 @@ function StageRow({
                 {reasoningLabels[level]}
               </option>
             ))}
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute right-3 bottom-[11px] size-4 text-muted-foreground"
-            aria-hidden
-          />
+          </SettingsSelect>
         </label>
       )}
     </div>
@@ -171,8 +167,6 @@ export function WorkflowSettings() {
     })
 
   function feedback() {
-    if (error) return error
-    if (success) return '工作流设置已保存'
     if (!dirty) return ''
     if (draft.mode === 'follow') return '保存后将清除大纲和正文的单独设置。'
     if (incomplete && models.length) return '请为大纲和正文都选择模型。'
@@ -211,12 +205,11 @@ export function WorkflowSettings() {
   }
 
   return (
-    <section className="@container mx-auto max-w-[880px]">
-      <h1 className="text-title font-medium">工作流</h1>
-      <p className="mt-1 mb-6 text-meta text-muted-foreground">
-        设置仅对新任务生效，不影响进行中的任务。
-      </p>
-      <div className="rounded-xl border bg-card px-4 pt-[22px] pb-[18px] @min-[620px]:px-6">
+    <SettingsPage
+      title="工作流"
+      description="设置仅对新任务生效，不影响进行中的任务。"
+    >
+      <SettingsCard>
         {loading ? (
           <p role="status" className="text-meta text-muted-foreground">
             加载中…
@@ -238,14 +231,14 @@ export function WorkflowSettings() {
               void save()
             }}
           >
-            <fieldset disabled={saving} className="min-w-0">
+            <fieldset disabled={saving || form.conflict} className="min-w-0">
               <legend className="flex items-center gap-2.5 text-body font-semibold">
                 <span className="flex size-8 items-center justify-center rounded-lg bg-primary-soft text-primary">
                   <FileText className="size-[18px]" aria-hidden />
                 </span>
                 知识文档生成
               </legend>
-              <div className="mt-5 grid gap-3 @min-[620px]:grid-cols-2 @min-[620px]:gap-4">
+              <div className="mt-4 grid gap-3 @min-[620px]:grid-cols-2 @min-[620px]:gap-4">
                 {modes.map(([id, name, description]) => {
                   const selected = draft.mode === id
                   return (
@@ -300,7 +293,7 @@ export function WorkflowSettings() {
                     中配置。
                   </p>
                 ) : (
-                  <div className="mt-6 grid gap-4">
+                  <div className="mt-4 grid gap-4">
                     <div
                       aria-hidden
                       className={cn(
@@ -327,50 +320,23 @@ export function WorkflowSettings() {
                   </div>
                 ))}
             </fieldset>
-            <footer className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t pt-[18px]">
-              <p
-                role={error ? 'alert' : 'status'}
-                className={cn(
-                  'mr-auto basis-full text-meta text-muted-foreground empty:hidden @min-[430px]:basis-auto',
-                  error && 'text-destructive',
-                  success && 'text-primary',
-                )}
-              >
-                {feedback()}
-              </p>
-              {form.conflict ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  onClick={reload}
-                >
-                  重新加载
-                </Button>
-              ) : (
-                dirty && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="lg"
-                    onClick={reset}
-                    disabled={saving}
-                  >
-                    取消更改
-                  </Button>
-                )
-              )}
-              <Button
-                type="submit"
-                size="lg"
-                disabled={!dirty || incomplete || saving || form.conflict}
-              >
-                {saving ? '保存中…' : '保存设置'}
-              </Button>
-            </footer>
+            <SettingsFormActions
+              dirty={dirty}
+              saving={saving}
+              disabled={!dirty || incomplete}
+              onCancel={reset}
+              onReload={form.conflict ? reload : undefined}
+              feedback={
+                <SettingsFeedback
+                  error={error}
+                  success={success ? '工作流设置已保存' : null}
+                  hint={feedback()}
+                />
+              }
+            />
           </form>
         )}
-      </div>
-    </section>
+      </SettingsCard>
+    </SettingsPage>
   )
 }

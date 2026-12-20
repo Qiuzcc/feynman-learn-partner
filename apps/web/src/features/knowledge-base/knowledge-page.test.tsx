@@ -114,6 +114,7 @@ describe('KnowledgeRoute', () => {
     await act(async () => pending.resolve(imported))
     expect(await screen.findByText('网络')).toBeInTheDocument()
     expect(button).toBeEnabled()
+    expect(screen.getByLabelText('文档总数')).toHaveTextContent('2')
   })
 
   it('提交失败保留列表并允许重试', async () => {
@@ -125,6 +126,7 @@ describe('KnowledgeRoute', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByText('项目说明')).toBeInTheDocument()
     expect(input).toBeEnabled()
+    expect(screen.getByLabelText('文档总数')).toHaveTextContent('1')
     expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledOnce()
   })
 
@@ -144,6 +146,98 @@ describe('KnowledgeRoute', () => {
     )
     expect(apiMocks.importMarkdown).not.toHaveBeenCalled()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('首次加载期间不猜测总数，空库返回后显示零', async () => {
+    const pending = deferred<KnowledgeDocumentSummary[]>()
+    apiMocks.listKnowledgeDocuments.mockReturnValueOnce(pending.promise)
+    await renderRoute()
+    expect(screen.queryByLabelText('文档总数')).not.toBeInTheDocument()
+    await act(async () => pending.resolve([]))
+    expect(screen.getByLabelText('文档总数')).toHaveTextContent('0')
+    expect(
+      screen.getAllByRole('button', { name: /导入 Markdown/ }),
+    ).toHaveLength(1)
+  })
+
+  it('切到空收藏仍显示全库篇数且不补发请求', async () => {
+    const user = userEvent.setup()
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([document])
+      .mockResolvedValueOnce([])
+    await renderRoute()
+    await screen.findByText('项目说明')
+    await user.click(screen.getByRole('tab', { name: '收藏' }))
+    await waitFor(() =>
+      expect(screen.queryByText('项目说明')).not.toBeInTheDocument(),
+    )
+    expect(screen.getByLabelText('文档总数')).toHaveTextContent('1')
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['导入', '删除'])('收藏中%s后等待全库请求恢复总数', async action => {
+    const user = userEvent.setup()
+    const favorite = { ...document, favorite: true }
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([favorite])
+      .mockResolvedValueOnce([favorite])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(
+        action === '删除'
+          ? []
+          : [favorite, { ...document, id: 'doc-2', title: '新文档' }],
+      )
+    await renderRoute()
+    await screen.findByText('项目说明')
+    await user.click(screen.getByRole('tab', { name: '收藏' }))
+    expect(screen.getByLabelText('文档总数')).toHaveTextContent('1')
+    if (action === '删除') {
+      await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
+      await user.click(screen.getByRole('button', { name: '确认删除' }))
+    } else {
+      await user.upload(
+        screen.getByLabelText('选择 Markdown 文件'),
+        new File(['正文'], '笔记.md'),
+      )
+    }
+    await waitFor(() =>
+      expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(3),
+    )
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith({
+      tab: 'favorites',
+      query: '',
+      sort: 'recent',
+    })
+    expect(screen.queryByLabelText('文档总数')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { selected: false }))
+    expect(await screen.findByLabelText('文档总数')).toHaveTextContent(
+      action === '删除' ? '0' : '2',
+    )
+  })
+
+  it('切换身份后直到新请求成功都不显示旧篇数', async () => {
+    const old = deferred<KnowledgeDocumentSummary[]>()
+    const next = deferred<KnowledgeDocumentSummary[]>()
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([document])
+      .mockReturnValueOnce(old.promise)
+      .mockReturnValueOnce(next.promise)
+    const page = () => (
+      <TestWorkspace>
+        <KnowledgePage sidebarCollapsed={false} onToggleSidebar={vi.fn()} />
+      </TestWorkspace>
+    )
+    const view = await renderWithProbeRouter(page())
+    await screen.findByText('项目说明')
+    expect(screen.getByLabelText('文档总数')).toHaveTextContent('1')
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'created')
+    conversationState.scope = { ...testScope, userId: 'other', epoch: 2 }
+    view.rerenderUi(page())
+    expect(screen.queryByLabelText('文档总数')).not.toBeInTheDocument()
+    await act(async () => old.resolve([document]))
+    expect(screen.queryByLabelText('文档总数')).not.toBeInTheDocument()
+    await act(async () => next.resolve([]))
+    expect(screen.getByLabelText('文档总数')).toHaveTextContent('0')
   })
 
   it('loads all documents for the current workspace', async () => {
@@ -187,6 +281,38 @@ describe('KnowledgeRoute', () => {
     })
   })
 
+  it('左右键切换分类并移动焦点', async () => {
+    const user = userEvent.setup()
+    await renderRoute()
+    await screen.findByText('项目说明')
+    const all = screen.getByRole('tab', { selected: true })
+    all.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(
+      screen.getByRole('tab', { name: '收藏', selected: true }),
+    ).toHaveFocus()
+    await user.keyboard('{ArrowLeft}')
+    expect(screen.getByRole('tab', { selected: true })).toBe(all)
+    expect(all).toHaveFocus()
+  })
+
+  it('列表失败时不显示空态，切换分类后清除过期错误', async () => {
+    const pending = deferred<KnowledgeDocumentSummary[]>()
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error('网络失败'))
+      .mockReturnValueOnce(pending.promise)
+    await renderRoute()
+    await userEvent.click(screen.getByRole('tab', { name: '收藏' }))
+    await screen.findByRole('alert')
+    expect(
+      screen.queryByRole('button', { name: '查看全部文档' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { selected: false }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await act(async () => pending.resolve([]))
+  })
+
   it('debounces search by 250ms', async () => {
     vi.useFakeTimers()
     await renderRoute()
@@ -207,6 +333,29 @@ describe('KnowledgeRoute', () => {
       tab: 'recent',
       query: '合同',
       sort: 'recent',
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('1')
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: '合同2' },
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(249)
+    })
+    expect(screen.getByRole('status')).not.toHaveTextContent('1')
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('tab', { name: '收藏' }))
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'created' },
+    })
+    await act(async () => {})
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith({
+      tab: 'favorites',
+      sort: 'created',
+      query: '合同2',
     })
   })
 
@@ -302,6 +451,29 @@ describe('KnowledgeRoute', () => {
     await act(async () => {
       olderList.resolve([document])
     })
+    expect(screen.queryByText('项目说明')).not.toBeInTheDocument()
+  })
+
+  it('删除与旧列表同批完成，后续刷新失败时也不恢复已删除行或过期篇数', async () => {
+    const user = userEvent.setup()
+    const deletion = deferred<void>()
+    const olderList = deferred<KnowledgeDocumentSummary[]>()
+    apiMocks.deleteKnowledgeDocument.mockReturnValueOnce(deletion.promise)
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([document])
+      .mockReturnValueOnce(olderList.promise)
+      .mockRejectedValueOnce(new Error('刷新失败'))
+    await renderRoute()
+    await screen.findByText('项目说明')
+    await user.selectOptions(screen.getByRole('combobox'), 'created')
+    await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
+    await user.click(screen.getByRole('button', { name: '确认删除' }))
+    await act(async () => {
+      deletion.resolve()
+      olderList.resolve([document])
+    })
+    await screen.findByRole('alert')
+    expect(screen.queryByLabelText('文档总数')).not.toBeInTheDocument()
     expect(screen.queryByText('项目说明')).not.toBeInTheDocument()
   })
 

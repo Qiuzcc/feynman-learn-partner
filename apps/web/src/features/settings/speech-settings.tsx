@@ -11,6 +11,14 @@ import { Button } from '@/components/ui/button'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { ConversationApiError } from '@/lib/http/request'
 import { cn } from '@/lib/utils'
+import {
+  SettingsPage,
+  SettingsActions,
+  SettingsFeedback,
+  SettingsStatus,
+  settingsCardPadding,
+  settingsControlClass,
+} from './settings-ui'
 import { settingsApi } from './api'
 
 export function SpeechSettings() {
@@ -20,7 +28,7 @@ export function SpeechSettings() {
   const [revision, setRevision] = useState(0)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState<SpeechProvider | null>(null)
-  const [message, setMessage] = useState('')
+  const [result, setResult] = useState<'success' | 'conflict' | null>(null)
 
   useEffect(() => {
     let current = true
@@ -39,7 +47,7 @@ export function SpeechSettings() {
 
   function select(provider: SpeechProvider | null) {
     setEditing(provider)
-    setMessage('')
+    setResult(null)
   }
 
   function reload() {
@@ -52,13 +60,13 @@ export function SpeechSettings() {
   async function save(input: SaveSpeechInput) {
     if (!settings || saving || scope.signal.aborted) return false
     setSaving(input.provider)
-    setMessage('')
+    setResult(null)
     try {
       const next = await settingsApi(scope).saveSpeech(settings.version, input)
       if (scope.signal.aborted) return false
       setSettings(next)
       setEditing(null)
-      setMessage('连接验证通过，语音识别设置已保存。')
+      setResult('success')
       return true
     } catch (error) {
       if (scope.signal.aborted) return false
@@ -67,7 +75,7 @@ export function SpeechSettings() {
         error.status === 409 &&
         error.code !== 'identity_changed'
       ) {
-        setMessage('设置已在其他位置更改，请核对最新配置后再保存。')
+        setResult('conflict')
         reload()
         return false
       }
@@ -81,15 +89,16 @@ export function SpeechSettings() {
   const selected = editing ?? settings?.active
 
   return (
-    <section className="@container mx-auto max-w-[880px]">
-      <h1 className="text-title font-medium">语音识别</h1>
-      <p className="mt-1 mb-6 text-meta text-muted-foreground">
-        {!current
+    <SettingsPage
+      title="语音识别"
+      description={
+        !current
           ? '选择一家服务商，配置后即可开始语音复述。'
           : selected !== current.provider
             ? `切换前仍使用${current.displayName}，原配置会保留。`
-            : '切换服务商会保留原有配置。'}
-      </p>
+            : '切换服务商会保留原有配置。'
+      }
+    >
       {loadFailed ? (
         <div role="alert" className="grid gap-3 text-meta">
           <p className="text-destructive">无法加载语音识别设置</p>
@@ -103,7 +112,7 @@ export function SpeechSettings() {
         </p>
       ) : (
         <>
-          <fieldset disabled={saving !== null} className="grid min-w-0 gap-3">
+          <fieldset disabled={saving !== null} className="grid min-w-0 gap-4">
             <legend className="sr-only">选择语音识别服务商</legend>
             {settings.providers.map(preset => (
               <ProviderCard
@@ -113,21 +122,26 @@ export function SpeechSettings() {
                 selected={selected === preset.provider}
                 onSelect={select}
                 saving={saving}
+                success={
+                  result === 'success' && settings.active === preset.provider
+                    ? '连接验证通过，语音识别设置已保存。'
+                    : undefined
+                }
+                onClearSuccess={() => setResult(null)}
                 onSave={save}
               />
             ))}
           </fieldset>
-          <p role="status" className="mt-3 text-meta text-muted-foreground">
-            {message}
-          </p>
+          {result === 'conflict' && (
+            <p role="alert" className="text-meta text-destructive">
+              设置已在其他位置更改，请核对最新配置后再保存。
+            </p>
+          )}
         </>
       )}
-    </section>
+    </SettingsPage>
   )
 }
-
-const fieldClass =
-  'h-9 w-full rounded-md border bg-background px-2 text-body focus-visible:outline-ring disabled:opacity-50'
 
 function FieldHeading({
   id,
@@ -167,7 +181,11 @@ function ProviderCard({
   saving,
   onSelect,
   onSave,
+  success,
+  onClearSuccess,
 }: {
+  success?: string
+  onClearSuccess: () => void
   preset: SpeechProviderSettings
   current: SpeechProvider | null
   selected: boolean
@@ -196,8 +214,8 @@ function ProviderCard({
     >
       <label
         className={cn(
-          'grid cursor-pointer grid-cols-[auto_1fr_auto] items-center gap-x-3.5 gap-y-1 p-4 has-disabled:cursor-wait @xl:p-5',
-          selected ? 'bg-primary/5' : 'hover:bg-primary/5',
+          'grid cursor-pointer grid-cols-[auto_1fr_auto] items-center gap-x-3.5 gap-y-1 has-disabled:cursor-wait hover:bg-primary/5',
+          settingsCardPadding,
         )}
       >
         <input
@@ -231,20 +249,12 @@ function ProviderCard({
               configured || active
                 ? 'col-start-3 row-start-1'
                 : 'col-span-2 col-start-2',
-              active &&
-                'inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-300',
             )}
           >
             {active ? (
-              <>
-                <span
-                  className="size-1.5 rounded-full bg-current"
-                  aria-hidden
-                />
-                当前使用
-              </>
+              <SettingsStatus tone="positive">当前使用</SettingsStatus>
             ) : configured ? (
-              '已配置'
+              <SettingsStatus tone="neutral">已配置</SettingsStatus>
             ) : provider === 'bailian' ? (
               'API Key 和工作空间 ID'
             ) : (
@@ -261,6 +271,8 @@ function ProviderCard({
           draft={draft}
           onChange={setDraft}
           onCancel={current && !active ? cancel : undefined}
+          success={success}
+          onClearSuccess={onClearSuccess}
           onSave={onSave}
         />
       )}
@@ -304,7 +316,11 @@ function ProviderForm({
   onChange,
   onCancel,
   onSave,
+  success,
+  onClearSuccess,
 }: {
+  success?: string
+  onClearSuccess: () => void
   preset: SpeechProviderSettings
   active: boolean
   saving: SpeechProvider | null
@@ -357,19 +373,17 @@ function ProviderForm({
       method="post"
       aria-labelledby={`speech-${provider}`}
       aria-current={active}
-      className="min-w-0 border-t p-4 @xl:p-5"
-      onChange={() => setFailure(undefined)}
+      className={cn('min-w-0 border-t', settingsCardPadding)}
+      onChange={() => {
+        setFailure(undefined)
+        onClearSuccess()
+      }}
       onSubmit={event => {
         event.preventDefault()
         void submit()
       }}
     >
-      <div
-        className={cn(
-          'grid min-w-0 gap-4',
-          isBailian && '@xl:grid-cols-2 @2xl:gap-x-6',
-        )}
-      >
+      <div className={cn('grid min-w-0 gap-4', '@min-[620px]:grid-cols-2')}>
         <div className="grid min-w-0 content-end gap-1.5">
           <FieldHeading
             id={`key-${provider}`}
@@ -389,7 +403,7 @@ function ProviderForm({
               spellCheck={false}
               required={!configured}
               className={cn(
-                fieldClass,
+                settingsControlClass,
                 'pr-10 aria-invalid:border-destructive',
               )}
               placeholder={configured ? '已配置，留空则不修改' : '输入 API Key'}
@@ -423,7 +437,7 @@ function ProviderForm({
               id="bailian-workspace"
               aria-describedby="bailian-workspace-help"
               name="workspaceId"
-              className={fieldClass}
+              className={settingsControlClass}
               placeholder="输入工作空间 ID"
               required
               autoComplete="off"
@@ -434,63 +448,63 @@ function ProviderForm({
             />
           </div>
         )}
-        <div
-          className={cn(
-            'col-span-full flex justify-between gap-3 text-meta',
-            isBailian
-              ? 'flex-col items-end @xl:flex-row @xl:items-center'
-              : 'flex-wrap items-center',
-          )}
-        >
-          {isBailian ? (
-            <p
-              id="bailian-workspace-help"
-              className="leading-relaxed text-muted-foreground"
-            >
-              在百炼控制台选择「华北2（北京）」，点击右上角的业务空间，复制与
-              API Key 对应的工作空间 ID。
-            </p>
-          ) : (
-            <a
-              href={preset.docsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-primary hover:underline"
-            >
-              开通语音识别 <ExternalLink className="size-3.5" aria-hidden />
-            </a>
-          )}
-          <div className="ml-auto flex items-center gap-2">
-            {onCancel && (
-              <Button type="button" variant="ghost" onClick={onCancel}>
-                取消
-              </Button>
-            )}
-            <Button
-              type="submit"
-              disabled={disabled}
-              aria-busy={saving === provider}
-            >
-              {saving === provider
-                ? '验证中…'
-                : active
-                  ? '保存修改'
-                  : configured && !changed
-                    ? '切换使用'
-                    : '保存并使用'}
-            </Button>
-          </div>
-        </div>
+        {isBailian ? (
+          <p
+            id="bailian-workspace-help"
+            className="col-span-full text-meta leading-relaxed text-muted-foreground"
+          >
+            在百炼控制台选择「华北2（北京）」，点击右上角的业务空间，复制与 API
+            Key 对应的工作空间 ID。
+          </p>
+        ) : (
+          <a
+            href={preset.docsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 self-end justify-self-start text-meta text-primary hover:underline @min-[620px]:h-9"
+          >
+            开通语音识别 <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+        )}
       </div>
-      {failure && (
-        <p
-          id="speech-save-error"
-          role="alert"
-          className="mt-3 text-meta text-destructive"
-        >
-          {verificationMessage(failure, provider)}
-        </p>
-      )}
+      <SettingsActions
+        feedback={
+          <SettingsFeedback
+            id={failure ? 'speech-save-error' : undefined}
+            error={failure ? verificationMessage(failure, provider) : null}
+            success={success}
+            hint={changed && !saving ? '有未保存的更改' : undefined}
+          />
+        }
+        secondary={
+          onCancel && (
+            <Button
+              type="button"
+              size="lg"
+              variant="outline"
+              onClick={onCancel}
+            >
+              取消更改
+            </Button>
+          )
+        }
+        primary={
+          <Button
+            type="submit"
+            size="lg"
+            disabled={disabled}
+            aria-busy={saving === provider}
+          >
+            {saving === provider
+              ? '验证中…'
+              : active
+                ? '保存修改'
+                : configured && !changed
+                  ? '切换使用'
+                  : '保存并使用'}
+          </Button>
+        }
+      />
     </form>
   )
 }

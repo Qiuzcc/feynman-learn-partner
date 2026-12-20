@@ -357,3 +357,26 @@ describe('ModelSettings', () => {
     ).toBeInTheDocument()
   })
 })
+
+it.each([
+  ['connected', '连接正常'],
+  ['untested', '未测试'],
+  ['error', '连接失败'],
+] as const)(
+  'associates the %s connection state with its model row',
+  async (status, label) => {
+    apiMocks.getSettings.mockResolvedValue({
+      ...snapshot,
+      models: [{ ...snapshot.models[0]!, status }],
+    })
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
+    const row = await screen.findByRole('listitem')
+    expect(row).toContainElement(screen.getByText(label))
+    expect(row).toContainElement(
+      screen.getByRole('button', { name: '测试连接 gpt-5' }),
+    )
+    expect(
+      screen.queryByRole('button', { name: '保存设置' }),
+    ).not.toBeInTheDocument()
+  },
+)

@@ -19,7 +19,7 @@ import {
   loadSession,
   useRetellingQuery,
 } from './api'
-import { Listener } from './listener'
+import { ListeningMascot } from '@/components/mascots/listening-mascot'
 import { PrepareDialog } from './prepare-dialog'
 import { ReportView, StatusBar } from './report-view'
 import { MemoryRetry } from './finish-dialog'
@@ -109,7 +109,7 @@ function Suggestion({ doc, start }: { doc?: Doc; start: (doc: Doc) => void }) {
         </a>
       )}
       <div className="absolute top-[47%] right-[4%] -z-10 grid aspect-square w-[23%] -translate-y-1/2 place-items-center before:absolute before:-inset-[15%] before:rounded-full before:border before:border-[#85cfc85e] after:absolute after:-inset-[36%] after:rounded-full after:border after:border-[#85cfc82f]">
-        <Listener className="h-auto w-full drop-shadow-[0_9px_10px_#308c892a]" />
+        <ListeningMascot className="h-auto w-full drop-shadow-[0_9px_10px_#308c892a]" />
       </div>
     </section>
   )
@@ -131,7 +131,7 @@ function Week({
         <div>
           已复述文档
           <div aria-label="已复述文档" className="mt-1">
-            <strong className="text-3xl leading-tight text-foreground">
+            <strong className="text-stat text-foreground">
               {completedDocumentCount}
             </strong>{' '}
             / {documents.length} 篇
@@ -140,10 +140,7 @@ function Week({
         <div className="border-l pl-6">
           近 7 天复述
           <div aria-label="近 7 天复述" className="mt-1">
-            <strong className="text-3xl leading-tight text-foreground">
-              {total}
-            </strong>{' '}
-            次
+            <strong className="text-stat text-foreground">{total}</strong> 次
           </div>
         </div>
       </div>
@@ -460,7 +457,7 @@ export function OverviewPage({ onOpen }: { onOpen: (id: string) => void }) {
     <div className="@container min-h-0 flex-1 overflow-y-auto">
       <main className="mx-auto mt-8 mb-16 max-w-[1192px] px-4 @2xl:px-9">
         <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold tracking-tight">学习概览</h1>
+          <h1 className="text-page font-bold tracking-tight">学习概览</h1>
           <span className="flex items-center gap-2 text-meta text-muted-foreground">
             <CalendarDays className="size-4" />
             {today.toLocaleDateString('zh-CN', {

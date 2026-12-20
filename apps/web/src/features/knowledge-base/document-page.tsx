@@ -1,14 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffectEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
-import { PageHeader } from '@/components/workspace/page-header'
-import { PanelToggle } from '@/components/workspace/panel-toggle'
+import { DocumentToolbar } from './document-toolbar'
 import { DocumentEditor } from '@/features/knowledge-base/document-editor'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
 import { knowledgeApi } from '@/features/knowledge-base/api'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { ConversationApiError } from '@/lib/http/request'
+
+import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
+import type { MarkdownEditorHandle } from '@/components/markdown/markdown-editor'
+
+type LeaveIntent = 'back' | 'cancel'
 
 function unavailable(cause: unknown) {
   return (
@@ -35,12 +46,22 @@ export function DocumentPage({
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const scope = useWorkspaceScope()
   const [document, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
-  const [draft, setDraft] = useState('')
+  const masked = useWorkspaceMasked()
+  const editorRef = useRef<MarkdownEditorHandle>(null)
+  const [editorSession, setEditorSession] = useState(0)
+  const [draft, setDraftState] = useState('')
+  // A shortcut can flush and submit before React commits the new draft.
+  const latest = useRef('')
+  const setDraft = useCallback((value: string) => {
+    latest.current = value
+    setDraftState(value)
+  }, [])
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
+  const [favoritePending, setFavoritePending] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [intent, setIntent] = useState<LeaveIntent | null>(null)
   const requestKey = JSON.stringify([
     scope.origin,
     scope.userId,
@@ -67,7 +88,8 @@ export function DocumentPage({
         // A new document/resource always starts in the safe readonly state.
         setIsEditing(false)
         setSaving(false)
-        setConfirmOpen(false)
+        setFavoritePending(false)
+        setIntent(null)
         setDocument(loaded)
         setDraft(loaded.content)
         setError(null)
@@ -76,7 +98,8 @@ export function DocumentPage({
         if (!active || scope.signal.aborted) return
         setIsEditing(false)
         setSaving(false)
-        setConfirmOpen(false)
+        setFavoritePending(false)
+        setIntent(null)
         setDocument(null)
         setDraft('')
         if (unavailable(cause))
@@ -90,16 +113,39 @@ export function DocumentPage({
     return () => {
       active = false
     }
-  }, [documentId, requestKey, scope, navigate])
+  }, [documentId, requestKey, scope, navigate, setDraft])
 
   const isCurrent = () =>
     !scope.signal.aborted && currentRequestKey.current === requestKey
   const dirty = document !== null && draft !== document.content
 
+  const toggleFavorite = async () => {
+    if (!document || !isCurrent() || favoritePending || saving || isEditing)
+      return
+    setFavoritePending(true)
+    setError(null)
+    try {
+      const { favorite, updatedAt } = await knowledgeApi(
+        scope,
+      ).setKnowledgeDocumentFavorite(document.id, !document.favorite)
+      if (isCurrent())
+        setDocument(current => current && { ...current, favorite, updatedAt })
+    } catch (cause) {
+      if (!isCurrent()) return
+      if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
+      else setError(errorMessage(cause))
+    } finally {
+      if (isCurrent()) setFavoritePending(false)
+    }
+  }
+
   const save = async (returnAfter: boolean) => {
-    if (scope.signal.aborted || !document || !dirty || saving) return
+    if (!isCurrent() || !document || !isEditing || saving || favoritePending)
+      return
+    editorRef.current?.flush()
+    const content = latest.current
+    if (content === document.content) return
     const id = document.id
-    const content = draft
     setSaving(true)
     setError(null)
     try {
@@ -111,7 +157,7 @@ export function DocumentPage({
       setDocument(updated)
       setDraft(updated.content)
       setIsEditing(false)
-      setConfirmOpen(false)
+      setIntent(null)
       if (returnAfter) navigate({ to: '/knowledge' })
     } catch (cause) {
       if (!isCurrent()) return
@@ -122,70 +168,108 @@ export function DocumentPage({
     }
   }
 
-  const back = () => {
-    if (saving) return
-    if (isEditing && dirty) setConfirmOpen(true)
-    else navigate({ to: '/knowledge' })
+  const requestLeave = (action: LeaveIntent) => {
+    if (saving || !document) return
+    if (isEditing) editorRef.current?.flush()
+    if (isEditing && latest.current !== document.content) {
+      setIntent(action)
+    } else if (action === 'back') {
+      void navigate({ to: '/knowledge' })
+    } else {
+      setIsEditing(false)
+      setError(null)
+    }
   }
+
+  const discard = () => {
+    if (!document || saving) return
+    setIntent(null)
+    if (intent === 'back') {
+      void navigate({ to: '/knowledge' })
+      return
+    }
+    setDraft(document.content)
+    setError(null)
+    setIsEditing(false)
+    // Only an explicit discard drops the abandoned undo stack.
+    setEditorSession(n => n + 1)
+  }
+
+  const shortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      event.shiftKey ||
+      !(event.metaKey || event.ctrlKey) ||
+      event.key.toLowerCase() !== 's' ||
+      window.document.querySelector(
+        'dialog[open], [role="dialog"], [role="alertdialog"]',
+      )
+    )
+      return
+    event.preventDefault()
+    if (!event.repeat) void save(false)
+  })
+  useEffect(() => {
+    if (!isEditing || intent || masked || loadedKey !== requestKey) return
+    const handler = (event: KeyboardEvent) => shortcut(event)
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [isEditing, intent, masked, loadedKey, requestKey])
 
   const loaded = loadedKey === requestKey
   const currentDocument = loaded ? document : null
 
+  const navigation = { sidebarCollapsed, onToggleSidebar, reserveTrafficLights }
   return (
-    <div className="flex h-full min-w-0 flex-col">
-      <PageHeader
-        title={currentDocument?.title ?? '知识库'}
-        subtitle=""
-        reserveTrafficLights={reserveTrafficLights}
-        leading={
-          <PanelToggle
-            side="left"
-            collapsed={sidebarCollapsed}
-            onToggle={onToggleSidebar}
-          />
-        }
-      />
-      <main className="min-h-0 flex-1">
-        {!loaded ? (
-          <p role="status" className="text-muted-foreground p-4 text-meta">
-            正在加载文档
-          </p>
-        ) : currentDocument ? (
-          <DocumentEditor
-            document={currentDocument}
-            draft={draft}
-            isEditing={isEditing}
-            dirty={dirty}
-            saving={saving}
-            error={error}
-            confirmOpen={confirmOpen}
-            onEdit={() => setIsEditing(true)}
-            onChange={setDraft}
-            onUpdate={() => void save(false)}
-            onBack={back}
-            onContinueEditing={() => setConfirmOpen(false)}
-            onDiscard={() => {
-              setConfirmOpen(false)
-              navigate({ to: '/knowledge' })
-            }}
-            onSaveAndReturn={() => void save(true)}
-          />
-        ) : error ? (
-          <div
-            role="alert"
-            className="bg-destructive/10 text-destructive m-4 rounded-md border p-3 text-meta"
-          >
-            <p>{error}</p>
-            <button
-              type="button"
-              className="mt-3 rounded-md border px-3 py-1.5 text-body"
-              onClick={() => navigate({ to: '/knowledge' })}
-            >
-              返回
-            </button>
-          </div>
-        ) : null}
-      </main>
-    </div>
+    <main className="@container flex h-full min-w-0 flex-col">
+      {!currentDocument && (
+        <DocumentToolbar
+          navigation={navigation}
+          onBack={() => void navigate({ to: '/knowledge' })}
+        />
+      )}
+      {!loaded ? (
+        <p role="status" className="text-muted-foreground p-4 text-meta">
+          正在加载文档
+        </p>
+      ) : currentDocument ? (
+        <DocumentEditor
+          key={requestKey}
+          navigation={navigation}
+          favoritePending={favoritePending}
+          onToggleFavorite={toggleFavorite}
+          document={currentDocument}
+          draft={draft}
+          isEditing={isEditing}
+          dirty={dirty}
+          saving={saving}
+          error={error}
+          editorRef={editorRef}
+          editorSession={editorSession}
+          confirmOpen={intent !== null}
+          cancelling={intent === 'cancel'}
+          onCancel={() => requestLeave('cancel')}
+          onEdit={() => {
+            setError(null)
+            setIsEditing(true)
+          }}
+          onChange={setDraft}
+          onUpdate={() => void save(false)}
+          onBack={() => requestLeave('back')}
+          onContinueEditing={() => setIntent(null)}
+          onDiscard={discard}
+          onConfirmSave={() => void save(intent === 'back')}
+        />
+      ) : error ? (
+        <div
+          role="alert"
+          className="bg-destructive/10 text-destructive m-4 rounded-md border p-3 text-meta"
+        >
+          <p>{error}</p>
+        </div>
+      ) : null}
+    </main>
   )
 }

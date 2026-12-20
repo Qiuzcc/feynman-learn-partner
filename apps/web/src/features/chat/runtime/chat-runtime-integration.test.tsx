@@ -315,6 +315,51 @@ describe('persistent runtime view integration', () => {
     ).toBeInTheDocument()
   })
 
+  it('hides suggestions until the last attachment is removed from a blank draft', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([])
+    await renderChat('/chat/new')
+    const choice = { name: /帮我规划今天的任务/ }
+    const suggestion = await screen.findByRole('button', choice)
+    const input = screen.getByRole('textbox', { name: '消息输入框' })
+    const files = ['a.txt', 'b.txt'].map(
+      name => new File(['text'], name, { type: 'text/plain' }),
+    )
+    fireEvent.paste(input, { clipboardData: { files } })
+    const removeA = await screen.findByRole('button', { name: /移除 a.txt/ })
+    const removeB = await screen.findByRole('button', { name: /移除 b.txt/ })
+    expect(screen.queryByRole('button', choice)).toBeNull()
+    await user.click(removeA)
+    expect(screen.queryByRole('button', choice)).toBeNull()
+    await user.click(removeB)
+    expect(await screen.findByRole('button', choice)).toBe(suggestion)
+  })
+
+  it('waits for committed input before hiding welcome suggestions', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([])
+    await renderChat('/chat/new')
+    const choice = { name: /帮我规划今天的任务/ }
+    const suggestion = await screen.findByRole('button', choice)
+    const input = screen.getByRole('textbox', { name: '消息输入框' })
+    await user.click(input)
+    fireEvent.keyDown(input, { key: 'Process', isComposing: true })
+    fireEvent.compositionStart(input)
+    fireEvent.input(input, { target: { value: 'ni' }, isComposing: true })
+    expect(screen.getByRole('button', choice)).toBe(suggestion)
+
+    fireEvent.input(input, { target: { value: '你' }, isComposing: true })
+    fireEvent.compositionEnd(input, { data: '你' })
+    expect(screen.queryByRole('button', choice)).toBeNull()
+    fireEvent.compositionStart(input)
+    fireEvent.input(input, { target: { value: '你hao' }, isComposing: true })
+    expect(screen.queryByRole('button', choice)).toBeNull()
+    fireEvent.input(input, { target: { value: '你' }, isComposing: true })
+    fireEvent.compositionEnd(input, { data: '' })
+    await user.clear(input)
+    expect(screen.getByRole('button', choice)).toBe(suggestion)
+  })
+
   it('keeps rendered messages when the real chat view unmounts and remounts', async () => {
     const user = userEvent.setup()
     await renderChat('/chat/thread-a')

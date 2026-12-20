@@ -8,6 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { settingsControlClass, SettingsSelect } from '../settings-ui'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ConversationApiError } from '@/lib/http/request'
 import type { SettingsView } from '../api'
@@ -205,7 +207,10 @@ export function AddModelDialog({
         if (!nextOpen) requestClose()
       }}
     >
-      <DialogContent className="max-w-[620px]" showCloseButton={!saving}>
+      <DialogContent
+        className="max-w-[620px] wrap-anywhere"
+        showCloseButton={!saving}
+      >
         <DialogHeader>
           <DialogTitle>添加模型</DialogTitle>
           <DialogDescription>
@@ -252,8 +257,7 @@ export function AddModelDialog({
           <div className="grid gap-4">
             <label className="grid gap-1.5 text-body font-medium">
               供应商
-              <select
-                className="h-9 rounded-md border bg-background px-2"
+              <SettingsSelect
                 value={provider?.id ?? ''}
                 disabled={saving}
                 onChange={event => selectProvider(event.target.value)}
@@ -264,7 +268,7 @@ export function AddModelDialog({
                     {preset.displayName}
                   </option>
                 ))}
-              </select>
+              </SettingsSelect>
             </label>
             {provider && (
               <fieldset className="grid gap-2" disabled={saving}>
@@ -313,7 +317,7 @@ export function AddModelDialog({
             <label className="grid gap-1.5 text-body font-medium">
               Base URL
               <input
-                className="h-9 rounded-md border bg-background px-2"
+                className={settingsControlClass}
                 value={baseUrl}
                 disabled={saving}
                 aria-invalid={Boolean(baseUrl) && !validCustomUrl}
@@ -329,7 +333,7 @@ export function AddModelDialog({
             <label className="grid gap-1.5 text-body font-medium">
               模型名称
               <input
-                className="h-9 rounded-md border bg-background px-2"
+                className={settingsControlClass}
                 value={modelNames}
                 disabled={saving}
                 onChange={event => setModelNames(event.target.value)}
@@ -349,7 +353,7 @@ export function AddModelDialog({
               <label className="grid gap-1.5 text-body font-medium">
                 上下文窗口
                 <input
-                  className="h-9 rounded-md border bg-background px-2"
+                  className={settingsControlClass}
                   type="number"
                   min="1"
                   step="1"
@@ -389,7 +393,7 @@ export function AddModelDialog({
           <div className="relative">
             <input
               id="add-model-api-key"
-              className="h-9 w-full rounded-md border bg-background px-2 pr-10"
+              className={cn(settingsControlClass, 'pr-10')}
               type={showKey ? 'text' : 'password'}
               value={apiKey}
               disabled={saving}
@@ -438,13 +442,20 @@ export function AddModelDialog({
             {error}
           </p>
         )}
-        <DialogFooter>
+        <DialogFooter className="flex-wrap">
           {form.conflict && (
-            <Button disabled={saving} onClick={reload}>
+            <Button
+              type="button"
+              size="lg"
+              variant="outline"
+              disabled={saving}
+              onClick={reload}
+            >
               重新加载
             </Button>
           )}
           <Button
+            size="lg"
             type="button"
             variant="outline"
             disabled={saving}
@@ -453,6 +464,7 @@ export function AddModelDialog({
             取消
           </Button>
           <Button
+            size="lg"
             type="button"
             disabled={!valid || saving || loading}
             onClick={save}

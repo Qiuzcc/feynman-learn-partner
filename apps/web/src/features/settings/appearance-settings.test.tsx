@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -22,6 +22,10 @@ describe('AppearanceSettings', () => {
       </FontSizeProvider>,
     )
 
+    const group = screen.getByRole('group', { name: '字号' })
+    const heading = screen.getByRole('heading', { level: 2 })
+    expect(group).toHaveAccessibleName(heading.textContent!)
+    expect(within(group).getAllByRole('radio')).toHaveLength(3)
     expect(screen.getByRole('radio', { name: '小' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '标准' })).toBeChecked()
     expect(screen.getByRole('radio', { name: '大' })).toBeInTheDocument()

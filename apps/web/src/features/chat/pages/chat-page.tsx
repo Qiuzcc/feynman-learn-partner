@@ -102,6 +102,11 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
     docPanelRef.current?.expand()
   }, [docPanelRef, panelRequest])
 
+  const collapseDocument = () => {
+    docPanelRef.current?.collapse()
+    setDocCollapsed(true)
+  }
+
   const handleDocResize = useCallback((size: PanelSize) => {
     setDocCollapsed(size.asPercentage <= 0)
   }, [])
@@ -171,8 +176,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
                         docPanelRef.current?.expand()
                         setDocCollapsed(false)
                       } else {
-                        docPanelRef.current?.collapse()
-                        setDocCollapsed(true)
+                        collapseDocument()
                       }
                     }}
                   />
@@ -226,7 +230,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
             onResize={handleDocResize}
             className="h-full"
           >
-            <KnowledgeDocPanel />
+            <KnowledgeDocPanel onClose={collapseDocument} />
           </Panel>
         </>
       ) : null}

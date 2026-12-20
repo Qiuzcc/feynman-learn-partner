@@ -82,6 +82,7 @@ it('requires both stages and clears custom settings only on save', async () => {
   expect(screen.queryAllByRole('combobox')).toHaveLength(0)
   await user.click(await changeMode('单独设置'))
   expect(save()).toBeDisabled()
+  expect(screen.getByRole('status')).not.toBeEmptyDOMElement()
   expect(within(combo('生成大纲模型')).getAllByRole('option')).toHaveLength(4)
   await user.selectOptions(combo('生成大纲模型'), 'a')
   await user.selectOptions(combo('生成大纲思考强度'), 'max')

@@ -95,6 +95,13 @@ function Harness({
   }
 
   const props: DocumentEditorProps = {
+    navigation: {
+      sidebarCollapsed: false,
+      onToggleSidebar: vi.fn(),
+      reserveTrafficLights: false,
+    },
+    favoritePending: false,
+    onToggleFavorite: vi.fn(),
     document,
     draft,
     isEditing,
@@ -112,7 +119,11 @@ function Harness({
       setConfirmOpen(false)
       back()
     },
-    onSaveAndReturn: () => void save(draft, true),
+    editorRef: null,
+    editorSession: 0,
+    cancelling: false,
+    onCancel: vi.fn(),
+    onConfirmSave: () => void save(draft, true),
   }
   return <DocumentEditor {...props} />
 }
@@ -132,7 +143,7 @@ describe('DocumentEditor', () => {
     render(<Harness />)
     expect(screen.getByRole('button', { name: '编辑' })).toBeEnabled()
     expect(
-      screen.queryByRole('button', { name: '更新' }),
+      screen.queryByRole('button', { name: '保存' }),
     ).not.toBeInTheDocument()
     await act(async () => {})
     expect(crepeState.instances.at(-1)?.setReadonly).toHaveBeenCalledWith(true)
@@ -142,7 +153,7 @@ describe('DocumentEditor', () => {
     const user = userEvent.setup()
     render(<Harness />)
     await user.click(screen.getByRole('button', { name: '编辑' }))
-    const update = screen.getByRole('button', { name: '更新' })
+    const update = screen.getByRole('button', { name: '保存' })
     expect(update).toBeDisabled()
     change('# 项目说明\n\n修改')
     expect(update).toBeEnabled()
@@ -160,7 +171,7 @@ describe('DocumentEditor', () => {
     render(<Harness update={update} />)
     await user.click(screen.getByRole('button', { name: '编辑' }))
     change('# 新标题')
-    await user.click(screen.getByRole('button', { name: '更新' }))
+    await user.click(screen.getByRole('button', { name: '保存' }))
     expect(update).toHaveBeenCalledWith('# 新标题')
     expect(
       await screen.findByRole('button', { name: '编辑' }),
@@ -178,7 +189,7 @@ describe('DocumentEditor', () => {
     await user.click(screen.getByRole('button', { name: '继续编辑' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(back).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: '更新' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled()
   })
 
   it('discards the draft and returns without patching', async () => {
@@ -221,10 +232,10 @@ describe('DocumentEditor', () => {
     )
     await user.click(screen.getByRole('button', { name: '编辑' }))
     change('# 未保存')
-    await user.click(screen.getByRole('button', { name: '更新' }))
+    await user.click(screen.getByRole('button', { name: '保存' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('保存失败')
     expect(back).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: '更新' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled()
   })
 
   it('stays in the editor with an error when save-and-return fails', async () => {
@@ -266,6 +277,6 @@ it('submits the pending edit on blur before the save action', async () => {
   const editor = crepeState.instances.at(-1)!
   editor.pending = 'latest'
   act(() => editor.blur?.())
-  await user.click(screen.getByRole('button', { name: '更新' }))
+  await user.click(screen.getByRole('button', { name: '保存' }))
   expect(update).toHaveBeenCalledWith('latest')
 })

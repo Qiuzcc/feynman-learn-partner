@@ -1,4 +1,14 @@
-import { Search, Star, Trash2 } from 'lucide-react'
+import { useId, useRef } from 'react'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import {
+  BookOpen,
+  ChevronDown,
+  FileText,
+  Search,
+  Star,
+  Trash2,
+} from 'lucide-react'
 
 import type {
   KnowledgeDocumentListOptions,
@@ -21,8 +31,37 @@ export type DocumentListProps = {
   onOpen?: (document: KnowledgeDocumentSummary) => void
 }
 
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString('zh-CN')
+const fullDate = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+})
+const shortDate = new Intl.DateTimeFormat('zh-CN', {
+  month: 'long',
+  day: 'numeric',
+})
+const clock = new Intl.DateTimeFormat('zh-CN', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+function formatCreated(value: string): string {
+  return fullDate.format(new Date(value))
+}
+
+function formatVisited(value: string, now = new Date()): string {
+  const date = new Date(value)
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  let day: string
+  if (date.toDateString() === now.toDateString()) day = '今天'
+  else if (date.toDateString() === yesterday.toDateString()) day = '昨天'
+  else
+    day = (
+      date.getFullYear() === now.getFullYear() ? shortDate : fullDate
+    ).format(date)
+  return day + ' ' + clock.format(date)
 }
 
 export function DocumentList({
@@ -40,169 +79,337 @@ export function DocumentList({
   pendingDocumentIds,
   onOpen,
 }: DocumentListProps) {
-  const resultLabel = `${documents.length} 个文档`
+  const panelId = useId()
+  const search = useRef<HTMLInputElement>(null)
+  const allTab = useRef<HTMLButtonElement>(null)
+  const favoritesTab = useRef<HTMLButtonElement>(null)
+  const searching = Boolean(query.trim())
+  const favorites = tab === 'favorites'
+  const EmptyIcon = searching ? Search : favorites ? Star : BookOpen
+  const result = searching
+    ? `找到 ${documents.length} 篇文档`
+    : favorites
+      ? `已收藏 ${documents.length} 篇文档`
+      : null
 
   return (
-    <section className="flex h-full min-w-0 flex-col" aria-label="知识库文档">
-      <div className="flex flex-wrap items-center gap-3 border-b p-4">
-        <div role="tablist" aria-label="文档分类" className="flex gap-1">
+    <section className="min-w-0 text-meta" aria-label="知识库文档">
+      <div className="flex items-center justify-between gap-3 @max-[571px]:flex-col @max-[571px]:items-stretch">
+        <div
+          role="tablist"
+          aria-label="文档分类"
+          className="flex w-fit shrink-0 gap-[3px] rounded-[10px] bg-muted p-[3px]"
+        >
           {(['recent', 'favorites'] as const).map(value => (
             <button
               key={value}
+              id={panelId + '-' + value}
+              ref={value === 'recent' ? allTab : favoritesTab}
               type="button"
               role="tab"
               aria-selected={tab === value}
-              className="data-[selected=true]:bg-muted rounded-md px-3 py-1.5 text-body"
-              data-selected={tab === value}
+              aria-controls={panelId}
+              tabIndex={tab === value ? 0 : -1}
+              className="flex min-h-[30px] items-center gap-1.5 rounded-lg px-3.5 text-muted-foreground hover:text-primary focus-visible:outline-ring aria-selected:bg-background aria-selected:font-semibold aria-selected:text-primary aria-selected:shadow-sm"
               onClick={() => onTabChange(value)}
+              onKeyDown={event => {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
+                  return
+                event.preventDefault()
+                const target = value === 'recent' ? favoritesTab : allTab
+                target.current?.focus()
+                onTabChange(value === 'recent' ? 'favorites' : 'recent')
+              }}
             >
-              {value === 'recent' ? '最近' : '收藏'}
+              {value === 'recent' ? (
+                '全部文档'
+              ) : (
+                <>
+                  <Star className="size-3.5" aria-hidden="true" />
+                  收藏
+                </>
+              )}
             </button>
           ))}
         </div>
-        <div className="relative min-w-48 flex-1">
-          <Search
-            className="text-muted-foreground pointer-events-none absolute top-2.5 left-2.5 size-4"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            aria-label="搜索文档"
-            value={query}
-            onChange={event => onQueryChange(event.target.value)}
-            placeholder="搜索标题或正文"
-            className="w-full rounded-md border bg-transparent py-2 pr-3 pl-8 text-body"
-          />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="relative shrink-0">
+            <select
+              aria-label="排序方式"
+              value={sort}
+              onChange={event =>
+                onSortChange(
+                  event.target.value as KnowledgeDocumentListOptions['sort'],
+                )
+              }
+              className="min-h-9 appearance-none rounded-[10px] border bg-background py-1 pr-[34px] pl-2.5 focus-visible:outline-ring"
+            >
+              <option value="recent">按最近访问</option>
+              <option value="created">按创建时间</option>
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="relative w-[220px] min-w-0 @max-[571px]:flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              ref={search}
+              aria-label="搜索文档"
+              value={query}
+              onChange={event => onQueryChange(event.target.value)}
+              placeholder="搜索标题或正文"
+              className="min-h-9 w-full min-w-0 rounded-[10px] border bg-background py-1 pr-2 pl-9 placeholder:text-muted-foreground focus-visible:outline-ring @max-[381px]:pl-8 @max-[381px]:pr-1 @max-[381px]:placeholder:text-caption"
+            />
+          </div>
         </div>
-        <select
-          aria-label="排序方式"
-          value={sort}
-          onChange={event =>
-            onSortChange(
-              event.target.value as KnowledgeDocumentListOptions['sort'],
-            )
-          }
-          className="rounded-md border bg-transparent px-2 py-2 text-body"
-        >
-          <option value="recent">按最近访问</option>
-          <option value="created">按创建时间</option>
-        </select>
-        <span className="text-muted-foreground text-meta" aria-live="polite">
-          {resultLabel}
-        </span>
       </div>
-
-      <div className="min-h-0 flex-1 overflow-auto p-4">
-        {error ? (
+      <div
+        role="tabpanel"
+        id={panelId}
+        aria-labelledby={panelId + '-' + tab}
+        className="mt-4"
+      >
+        {error && (
           <div
             role="alert"
-            className="bg-destructive/10 text-destructive rounded-md border p-3 text-meta"
+            className="mb-4 rounded-lg border bg-destructive/10 p-3 wrap-anywhere text-destructive"
           >
             {error}
           </div>
-        ) : null}
+        )}
         {loading ? (
-          <p role="status" className="text-muted-foreground text-meta">
+          <p role="status" className="sr-only">
             正在加载文档
           </p>
-        ) : null}
-        {!loading && !error && documents.length === 0 ? (
-          <p className="text-muted-foreground text-body">
-            {query.trim() ? '没有找到匹配的文档' : '暂无文档'}
-          </p>
-        ) : null}
-        {documents.length > 0 ? (
-          <table className="w-full table-fixed text-left text-body">
-            <thead>
-              <tr className="border-b">
-                <th scope="col" className="px-2 py-2 font-medium">
-                  标题
-                </th>
-                <th scope="col" className="w-32 px-2 py-2 font-medium">
-                  创建时间
-                </th>
-                <th scope="col" className="w-32 px-2 py-2 font-medium">
-                  最近访问
-                </th>
-                <th scope="col" className="w-20 px-2 py-2">
-                  <span className="sr-only">操作</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {documents.map(document => (
-                <tr
-                  key={document.id}
-                  className="hover:bg-muted/50 border-b"
-                  onClick={event => event.stopPropagation()}
+        ) : (
+          !error &&
+          result && (
+            <p role="status" className="mb-2 text-muted-foreground">
+              {result}
+            </p>
+          )
+        )}
+        {documents.length === 0 &&
+          !error &&
+          (loading ? (
+            <div
+              aria-hidden="true"
+              className="divide-y rounded-[14px] border motion-safe:animate-pulse"
+            >
+              {[0, 1, 2].map(row => (
+                <div
+                  key={row}
+                  className="flex h-[68px] items-center gap-3 px-5"
                 >
-                  <td
-                    className="truncate px-2 py-3 font-medium"
-                    title={document.title}
-                  >
-                    {onOpen ? (
-                      <button
-                        type="button"
-                        aria-label={`打开 ${document.title}`}
-                        className="hover:text-primary block max-w-full truncate text-left underline-offset-2 hover:underline"
-                        onClick={() => onOpen(document)}
-                      >
-                        {document.title}
-                      </button>
-                    ) : (
-                      document.title
-                    )}
-                  </td>
-                  <td className="text-muted-foreground px-2 py-3">
-                    {formatDate(document.createdAt)}
-                  </td>
-                  <td className="text-muted-foreground px-2 py-3">
-                    {formatDate(document.lastAccessedAt)}
-                  </td>
-                  <td className="px-2 py-3">
-                    <div className="flex justify-end gap-1">
-                      <button
-                        type="button"
-                        aria-label={
-                          document.favorite
-                            ? `取消收藏 ${document.title}`
-                            : `收藏 ${document.title}`
-                        }
-                        title={document.favorite ? '取消收藏' : '收藏'}
-                        disabled={pendingDocumentIds?.has(document.id)}
-                        className="text-muted-foreground hover:text-foreground rounded-md p-1.5 disabled:opacity-50"
-                        onClick={event => {
-                          event.stopPropagation()
-                          onToggleFavorite(document)
-                        }}
-                      >
-                        <Star
-                          className="size-4"
-                          aria-hidden="true"
-                          fill={document.favorite ? 'currentColor' : 'none'}
-                        />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`删除 ${document.title}`}
-                        title="删除"
-                        disabled={pendingDocumentIds?.has(document.id)}
-                        className="text-muted-foreground hover:text-destructive rounded-md p-1.5 disabled:opacity-50"
-                        onClick={event => {
-                          event.stopPropagation()
-                          onDelete(document)
-                        }}
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                  <div className="size-9 rounded-lg bg-muted" />
+                  <div className="h-4 w-1/3 rounded bg-muted" />
+                </div>
               ))}
-            </tbody>
-          </table>
-        ) : null}
+            </div>
+          ) : (
+            <div className="grid justify-items-center gap-2 rounded-[14px] border px-3 py-11 text-center text-muted-foreground">
+              <EmptyIcon className="size-8" aria-hidden="true" />
+              <p className="font-medium text-foreground">
+                {searching
+                  ? '没有找到匹配的文档'
+                  : favorites
+                    ? '暂无收藏'
+                    : '暂无文档'}
+              </p>
+              {searching ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="text-meta"
+                  onClick={() => {
+                    onQueryChange('')
+                    search.current?.focus()
+                  }}
+                >
+                  清空搜索
+                </Button>
+              ) : favorites ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="text-meta"
+                  onClick={() => {
+                    onTabChange('recent')
+                    allTab.current?.focus()
+                  }}
+                >
+                  查看全部文档
+                </Button>
+              ) : (
+                <p>可导入 .md 或 .markdown 格式的文档</p>
+              )}
+            </div>
+          ))}
+        {documents.length > 0 && (
+          <div className="overflow-hidden rounded-[14px] border">
+            <table
+              aria-label="文档列表"
+              className="w-full table-fixed text-left text-muted-foreground"
+            >
+              <thead className="bg-muted/50 text-caption">
+                <tr className="h-[37px] [&>th]:font-medium">
+                  <th scope="col" className="pl-5 @max-[571px]:pl-3">
+                    文档名称
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-[174px] @max-[891px]:w-[8.5rem] @max-[761px]:hidden"
+                  >
+                    创建时间
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-[180px] @max-[891px]:w-[9rem] @max-[571px]:hidden"
+                  >
+                    最近访问
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-[100px] pr-5 text-right @max-[891px]:w-[88px] @max-[571px]:w-[80px] @max-[571px]:pr-3"
+                  >
+                    操作
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {documents.map(document => (
+                  <DocumentRow
+                    key={document.id}
+                    document={document}
+                    sort={sort}
+                    onOpen={onOpen}
+                    pending={pendingDocumentIds?.has(document.id)}
+                    onToggleFavorite={onToggleFavorite}
+                    onDelete={onDelete}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </section>
+  )
+}
+
+type DocumentRowProps = Pick<
+  DocumentListProps,
+  'sort' | 'onOpen' | 'onToggleFavorite' | 'onDelete'
+> & {
+  document: KnowledgeDocumentSummary
+  pending?: boolean
+}
+
+function DocumentRow({
+  document,
+  sort,
+  onOpen,
+  pending,
+  onToggleFavorite,
+  onDelete,
+}: DocumentRowProps) {
+  const created = (
+    <time dateTime={document.createdAt}>
+      {formatCreated(document.createdAt)}
+    </time>
+  )
+  const visited = (
+    <time dateTime={document.lastAccessedAt}>
+      {formatVisited(document.lastAccessedAt)}
+    </time>
+  )
+  const name = (
+    <>
+      <span className="grid h-[38px] w-[34px] shrink-0 place-items-center rounded-[9px] bg-blue-50 text-blue-500 dark:bg-blue-400/15 dark:text-blue-400 @max-[571px]:absolute @max-[571px]:top-1/2 @max-[571px]:left-0 @max-[571px]:-translate-y-1/2">
+        <FileText className="size-[19px]" aria-hidden="true" />
+      </span>
+      <span className="truncate">{document.title}</span>
+    </>
+  )
+  const nameClass =
+    'flex max-w-full items-center gap-3 text-left font-semibold text-foreground @max-[571px]:pl-[42px]'
+
+  return (
+    <tr className="h-[68px] border-t transition-colors hover:bg-muted/40 focus-within:bg-muted/40">
+      <td
+        className="py-2 pr-6 pl-5 @max-[891px]:pr-3.5 @max-[571px]:pr-1.5 @max-[571px]:pl-3"
+        title={document.title}
+      >
+        <div className="relative">
+          {onOpen ? (
+            <button
+              type="button"
+              aria-label={`打开 ${document.title}`}
+              className={cn(
+                nameClass,
+                'rounded-md hover:text-primary focus-visible:outline-ring',
+              )}
+              onClick={() => onOpen(document)}
+            >
+              {name}
+            </button>
+          ) : (
+            <div className={nameClass}>{name}</div>
+          )}
+          <span className="mt-0.5 hidden pl-[42px] text-caption font-normal text-muted-foreground @max-[571px]:block">
+            {sort === 'created' ? <>创建 {created}</> : <>访问 {visited}</>}
+          </span>
+        </div>
+      </td>
+      <td className="pr-6 @max-[891px]:pr-3.5 @max-[761px]:hidden">
+        {created}
+      </td>
+      <td className="pr-6 @max-[891px]:pr-3.5 @max-[571px]:hidden">
+        {visited}
+      </td>
+      <td className="pr-5 @max-[571px]:pr-3">
+        <div className="flex justify-end">
+          <button
+            type="button"
+            aria-label={`${document.favorite ? '取消收藏' : '收藏'} ${document.title}`}
+            aria-pressed={document.favorite}
+            title={document.favorite ? '取消收藏' : '收藏'}
+            disabled={pending}
+            className="grid size-[34px] shrink-0 place-items-center rounded-lg hover:bg-muted hover:text-foreground focus-visible:outline-ring disabled:opacity-50"
+            onClick={event => {
+              event.stopPropagation()
+              onToggleFavorite(document)
+            }}
+          >
+            <Star
+              className={cn(
+                'size-[17px]',
+                document.favorite && 'fill-[#ffcb51] text-[#e7a420]',
+              )}
+              aria-hidden="true"
+            />
+          </button>
+          <button
+            type="button"
+            aria-label={`删除 ${document.title}`}
+            title="删除"
+            disabled={pending}
+            className="grid size-[34px] shrink-0 place-items-center rounded-lg hover:bg-muted hover:text-destructive focus-visible:text-destructive focus-visible:outline-ring disabled:opacity-50"
+            onClick={event => {
+              event.stopPropagation()
+              onDelete(document)
+            }}
+          >
+            <Trash2 className="size-[17px]" aria-hidden="true" />
+          </button>
+        </div>
+      </td>
+    </tr>
   )
 }

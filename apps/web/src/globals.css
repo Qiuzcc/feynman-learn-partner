@@ -27,6 +27,12 @@
   --text-xl--line-height: calc(1.75 / 1.25);
   --text-2xl: 1.5rem;
   --text-2xl--line-height: calc(2 / 1.5);
+  --text-hero: 2rem;
+  --text-hero--line-height: 1.25;
+  --text-page: var(--text-3xl);
+  --text-page--line-height: var(--text-3xl--line-height);
+  --text-stat: var(--text-3xl);
+  --text-stat--line-height: 1.25;
   --text-title: var(--text-lg);
   --text-title--line-height: var(--text-lg--line-height);
   --text-body: var(--text-base);
@@ -271,3 +277,26 @@
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
 
 @custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
+
+/* 自适应标题保留语义类的行高和全局字号缩放。 */
+@layer utilities {
+  .welcome-heading.text-hero {
+    font-size: min(var(--text-hero), 7.4cqw);
+  }
+
+  .library-heading.text-page {
+    @container (width < 761px) {
+      font-size: 1.5625rem;
+    }
+    @container (width < 381px) {
+      font-size: 1.3125rem;
+    }
+  }
+
+  .retelling-prompt.text-title {
+    @variant sm {
+      font-size: clamp(1.45rem, 2.36vw, 2.15rem);
+      line-height: 1.52;
+    }
+  }
+}

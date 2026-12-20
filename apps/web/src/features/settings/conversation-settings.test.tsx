@@ -230,11 +230,23 @@ describe('ConversationSettings', () => {
     render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
+    apiMocks.saveConversationDefaults.mockResolvedValueOnce({
+      ...snapshot,
+      conversationDefaults: {
+        ...snapshot.conversationDefaults,
+        reasoningLevel: 'max',
+      },
+    })
+    await user.selectOptions(screen.getByLabelText('思考强度'), 'max')
     await user.click(screen.getByRole('button', { name: '保存设置' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      '会话配置已保存',
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: '取消更改' }),
+      ).not.toBeInTheDocument(),
     )
+    expect(screen.getByRole('status')).not.toBeEmptyDOMElement()
+    expect(screen.getByLabelText('思考强度')).toHaveValue('max')
   })
 
   it('restores the persisted defaults without saving immediately', async () => {
@@ -243,7 +255,7 @@ describe('ConversationSettings', () => {
     await screen.findByLabelText('默认模型')
 
     await user.selectOptions(screen.getByLabelText('思考强度'), 'max')
-    await user.click(screen.getByRole('button', { name: '恢复默认' }))
+    await user.click(screen.getByRole('button', { name: '取消更改' }))
 
     expect(screen.getByLabelText('默认模型')).toHaveValue('reasoning')
     expect(screen.getByLabelText('思考强度')).toHaveValue('high')
@@ -266,3 +278,36 @@ describe('ConversationSettings', () => {
     expect(screen.getByLabelText('思考强度')).toHaveValue('max')
   })
 })
+
+it('disables unchanged defaults even after reverting a selection', async () => {
+  const user = userEvent.setup()
+  render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
+  const level = await screen.findByLabelText('思考强度')
+  const save = screen.getByRole('button', { name: '保存设置' })
+  expect(save).toBeDisabled()
+  await user.selectOptions(level, 'max')
+  expect(save).toBeEnabled()
+  expect(screen.getByRole('status')).not.toBeEmptyDOMElement()
+  await user.selectOptions(level, 'high')
+  expect(save).toBeDisabled()
+})
+it.each([null, 'offline'])(
+  'allows explicitly saving a fallback for %s',
+  async modelEntryId => {
+    apiMocks.getSettings.mockResolvedValue({
+      ...snapshot,
+      conversationDefaults: { ...snapshot.conversationDefaults, modelEntryId },
+    })
+    const user = userEvent.setup()
+    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
+    await screen.findByLabelText('默认模型')
+    expect(
+      screen.queryByRole('button', { name: '取消更改' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '保存设置' }))
+    expect(apiMocks.saveConversationDefaults).toHaveBeenCalledWith(
+      7,
+      snapshot.conversationDefaults,
+    )
+  },
+)

@@ -1,8 +1,17 @@
 import { Crepe } from '@milkdown/crepe'
-import { useEffect, useRef, useState } from 'react'
+import {
+  type Ref,
+  useImperativeHandle,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import { createCodeConfig, setEditorReadOnly } from './markdown-code'
+import { observeHeadings, type MarkdownHeading } from './markdown-outline'
+export type { MarkdownHeading } from './markdown-outline'
+import { observeReading } from './markdown-reading'
 import { observeMermaidHosts, type MermaidHost } from './mermaid-host'
 import { MermaidPreview } from './mermaid-preview'
 
@@ -10,7 +19,13 @@ import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 import './markdown-editor.css'
 
+export type MarkdownEditorHandle = { flush: () => void }
 export type MarkdownEditorProps = {
+  ref?: Ref<MarkdownEditorHandle>
+  onHeadingsChange?: (items: MarkdownHeading[]) => void
+  readingTitle?: string
+  onTitleMatch?: (matches: boolean) => void
+  density?: 'comfortable' | 'compact'
   defaultValue: string
   onChange: (markdown: string) => void
   flushOnBlur?: boolean
@@ -21,6 +36,11 @@ export type MarkdownEditorProps = {
 }
 
 export function MarkdownEditor({
+  ref,
+  onHeadingsChange,
+  readingTitle,
+  onTitleMatch,
+  density = 'comfortable',
   defaultValue,
   onChange,
   flushOnBlur = false,
@@ -34,6 +54,8 @@ export function MarkdownEditor({
   const rootRef = useRef<HTMLDivElement | null>(null)
   const crepeRef = useRef<Crepe | null>(null)
   const syncedReadOnlyRef = useRef(readOnly)
+  const flushRef = useRef<(() => void) | null>(null)
+  useImperativeHandle(ref, () => ({ flush: () => flushRef.current?.() }), [])
   const readyRef = useRef(false)
   const onChangeRef = useRef(onChange)
   const initialValueRef = useRef(defaultValue)
@@ -76,6 +98,7 @@ export function MarkdownEditor({
     crepeRef.current = crepe
     const focusEvents = new AbortController()
     crepe.on(listener => {
+      flushRef.current = () => listener.flush()
       listener.markdownUpdated((_ctx, markdown) => {
         if (!disposed) onChangeRef.current(markdown)
       })
@@ -110,6 +133,7 @@ export function MarkdownEditor({
 
     return () => {
       disposed = true
+      flushRef.current = null
       focusEvents.abort()
       stopObserving()
       window.clearTimeout(copyTimer)
@@ -131,10 +155,23 @@ export function MarkdownEditor({
     }
   }, [readOnly])
 
+  useEffect(() => {
+    const root = rootRef.current
+    if (root && readingTitle !== undefined && readOnly)
+      return observeReading(root, readingTitle, onTitleMatch)
+  }, [readingTitle, readOnly, onTitleMatch])
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (root && onHeadingsChange)
+      return observeHeadings(root, onHeadingsChange, readingTitle)
+  }, [onHeadingsChange, readingTitle])
+
   return (
     <>
       <div
         ref={rootRef}
+        data-density={density}
         data-readonly={readOnly || undefined}
         className={
           scrollable

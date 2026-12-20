@@ -1,4 +1,12 @@
 import { useMemo, useState } from 'react'
+import {
+  SettingsPage,
+  SettingsCard,
+  SettingsField,
+  SettingsSelect,
+  SettingsFormActions,
+  SettingsFeedback,
+} from './settings-ui'
 import { Button } from '@/components/ui/button'
 import { useSettingsForm } from './models/use-model-options'
 import { reasoningLabels } from '@/lib/reasoning-labels'
@@ -22,26 +30,38 @@ type Draft = {
   contextUsageLimit: number | null
 }
 
+function sameDraft(a: Draft, b: Draft) {
+  return (
+    a.modelEntryId === b.modelEntryId &&
+    a.reasoningLevel === b.reasoningLevel &&
+    a.contextUsageLimit === b.contextUsageLimit
+  )
+}
+
 export function ConversationSettings() {
   const form = useSettingsForm()
   const { settings, loading, loadError } = form
   const [changes, setDraft] = useState<Draft | null>(null)
-  const draft: Draft =
-    changes ??
-    (settings
-      ? draftFromSettings(settings)
-      : {
-          modelEntryId: '',
-          contextUsageLimit: null,
-        })
+  const initial: Draft = settings
+    ? draftFromSettings(settings)
+    : { modelEntryId: '', contextUsageLimit: null }
+  const draft = changes ?? initial
+  const edited = !sameDraft(draft, initial)
+  const fallback =
+    !!initial.modelEntryId &&
+    settings?.conversationDefaults.modelEntryId !== initial.modelEntryId
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 
-  function reload() {
+  function reset() {
     setDraft(null)
     setSuccess(null)
     setError(null)
+  }
+
+  function reload() {
+    reset()
     form.reload()
   }
 
@@ -56,19 +76,26 @@ export function ConversationSettings() {
     selectedModel?.contextWindow ?? null,
   )
 
-  function selectModel(modelEntryId: string) {
-    const model = models.find(item => item.id === modelEntryId)
-    setDraft({
-      modelEntryId,
-      reasoningLevel: model ? defaultReasoningLevel(model) : undefined,
-      contextUsageLimit: model ? defaultContextLimit(model) : null,
-    })
+  const canSave =
+    !!selectedModel && (edited || fallback) && !saving && !form.conflict
+
+  function edit(next: Draft) {
+    setDraft(next)
     setError(null)
     setSuccess(null)
   }
 
+  function selectModel(modelEntryId: string) {
+    const model = models.find(item => item.id === modelEntryId)
+    edit({
+      modelEntryId,
+      reasoningLevel: model ? defaultReasoningLevel(model) : undefined,
+      contextUsageLimit: model ? defaultContextLimit(model) : null,
+    })
+  }
+
   async function save() {
-    if (!draft.modelEntryId || saving) return
+    if (!canSave) return
     setSaving(true)
     setError(null)
     setSuccess(null)
@@ -92,14 +119,12 @@ export function ConversationSettings() {
   }
 
   return (
-    <section className="mx-auto max-w-[880px]">
-      <div className="mb-6">
-        <h1 className="text-title font-medium">会话配置</h1>
-        <p className="mt-1 text-meta text-muted-foreground">
-          设置仅应用于新建会话，不改变已有会话。
-        </p>
-      </div>
-      <div className="rounded-xl border bg-card p-5">
+    <SettingsPage
+      title="会话配置"
+      description="设置仅应用于新建会话，不改变已有会话。"
+    >
+      <SettingsCard>
+        {' '}
         {loading ? (
           <p role="status" className="py-6 text-meta text-muted-foreground">
             加载中…
@@ -112,61 +137,78 @@ export function ConversationSettings() {
             </Button>
           </div>
         ) : (
-          <div className="grid gap-4">
-            <label className="grid gap-1.5 text-body font-medium">
-              默认模型
-              <select
-                className="h-9 rounded-md border bg-background px-2"
-                value={draft.modelEntryId}
-                disabled={saving}
-                onChange={event => selectModel(event.target.value)}
-              >
-                {models.length === 0 && (
-                  <option value="">请选择默认模型</option>
-                )}
-                {models.map(model => (
-                  <option key={model.id} value={model.id}>
-                    {model.providerName} · {model.modelId}
-                    {model.displayName ? ` · ${model.displayName}` : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {showReasoning && (
-              <label className="grid gap-1.5 text-body font-medium">
-                思考强度
-                <select
-                  className="h-9 rounded-md border bg-background px-2"
-                  value={draft.reasoningLevel ?? ''}
-                  disabled={saving}
-                  onChange={event =>
-                    setDraft(current => ({
-                      ...(current ?? draft),
-                      reasoningLevel: event.target.value as ReasoningLevel,
-                    }))
-                  }
+          <form
+            onSubmit={e => {
+              e.preventDefault()
+              void save()
+            }}
+          >
+            <fieldset
+              disabled={saving || form.conflict}
+              className="grid min-w-0 gap-4"
+            >
+              <SettingsField label="默认模型" id="default-model">
+                <SettingsSelect
+                  id="default-model"
+                  value={draft.modelEntryId}
+                  onChange={event => selectModel(event.target.value)}
                 >
-                  {reasoningLevels.map(level => (
-                    <option key={level} value={level}>
-                      {reasoningLabels[level]}
+                  {models.length === 0 && (
+                    <option value="">请选择默认模型</option>
+                  )}
+                  {models.map(model => (
+                    <option key={model.id} value={model.id}>
+                      {model.providerName} · {model.modelId}
+                      {model.displayName ? ` · ${model.displayName}` : ''}
                     </option>
                   ))}
-                </select>
-              </label>
-            )}
-            {contextLimits.length > 0 && (
-              <div className="grid gap-1.5">
-                <label className="grid gap-1.5 text-body font-medium">
-                  上下文窗口用量上限
-                  <select
-                    className="h-9 rounded-md border bg-background px-2"
-                    value={draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT}
-                    disabled={saving}
+                </SettingsSelect>
+              </SettingsField>
+              {showReasoning && (
+                <SettingsField label="思考强度" id="reasoning-level">
+                  <SettingsSelect
+                    id="reasoning-level"
+                    value={draft.reasoningLevel ?? ''}
                     onChange={event =>
-                      setDraft(current => ({
-                        ...(current ?? draft),
+                      edit({
+                        ...draft,
+                        reasoningLevel: event.target.value as ReasoningLevel,
+                      })
+                    }
+                  >
+                    {reasoningLevels.map(level => (
+                      <option key={level} value={level}>
+                        {reasoningLabels[level]}
+                      </option>
+                    ))}
+                  </SettingsSelect>
+                </SettingsField>
+              )}
+              {contextLimits.length > 0 && (
+                <SettingsField
+                  label="上下文窗口用量上限"
+                  id="context-limit"
+                  hint={
+                    <>
+                      当前模型窗口{' '}
+                      {formatContextWindow(selectedModel!.contextWindow!)}
+                      ，已选择{' '}
+                      {formatContextWindow(
+                        draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT,
+                      )}{' '}
+                      作为历史上限
+                    </>
+                  }
+                >
+                  <SettingsSelect
+                    id="context-limit"
+                    aria-describedby="context-limit-hint"
+                    value={draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT}
+                    onChange={event =>
+                      edit({
+                        ...draft,
                         contextUsageLimit: Number(event.target.value),
-                      }))
+                      })
                     }
                   >
                     {contextLimits.map(limit => (
@@ -174,65 +216,41 @@ export function ConversationSettings() {
                         {formatContextWindow(limit)}
                       </option>
                     ))}
-                  </select>
-                </label>
+                  </SettingsSelect>
+                </SettingsField>
+              )}
+              {models.length === 0 && (
                 <p className="text-meta text-muted-foreground">
-                  当前模型窗口{' '}
-                  {formatContextWindow(selectedModel!.contextWindow!)}
-                  ，已选择{' '}
-                  {formatContextWindow(
-                    draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT,
-                  )}{' '}
-                  作为历史上限
+                  暂无已连接的模型，请先在模型管理中配置。
                 </p>
-              </div>
-            )}
-            {models.length === 0 && (
-              <p className="text-meta text-muted-foreground">
-                暂无已连接的模型，请先在模型管理中配置。
-              </p>
-            )}
-            {form.conflict && (
-              <Button disabled={saving} onClick={reload}>
-                重新加载
-              </Button>
-            )}
-            {error && (
-              <p role="alert" className="text-meta text-destructive">
-                {error}
-              </p>
-            )}
-            {success && (
-              <p role="status" className="text-meta text-muted-foreground">
-                {success}
-              </p>
-            )}
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                disabled={!settings || saving}
-                onClick={() => {
-                  if (settings) setDraft(draftFromSettings(settings))
-                  setError(null)
-                  setSuccess(null)
-                }}
-              >
-                恢复默认
-              </Button>
-              <Button
-                disabled={!draft.modelEntryId || saving}
-                onClick={() => void save()}
-              >
-                {saving ? '保存中…' : '保存设置'}
-              </Button>
-            </div>
-          </div>
+              )}
+            </fieldset>
+            <SettingsFormActions
+              dirty={edited}
+              saving={saving}
+              disabled={!canSave}
+              onCancel={reset}
+              onReload={form.conflict ? reload : undefined}
+              feedback={
+                <SettingsFeedback
+                  error={error}
+                  success={success}
+                  hint={
+                    edited
+                      ? '有未保存的更改'
+                      : fallback
+                        ? '保存后将设为默认模型'
+                        : undefined
+                  }
+                />
+              }
+            />
+          </form>
         )}
-      </div>
-    </section>
+      </SettingsCard>
+    </SettingsPage>
   )
 }
-
 function draftFromSettings(settings: SettingsResponse): Draft {
   const defaults = settings.conversationDefaults
   const connectedModels = settings.models.filter(

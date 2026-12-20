@@ -1,19 +1,25 @@
-import type { ComponentProps, ReactNode } from 'react'
+import { ArrowUpRight } from 'lucide-react'
+import { useContext, type ComponentProps, type ReactNode } from 'react'
+import { HasTextBeforeComposition } from './thread-layout'
 
 export function WelcomeSuggestions({
-  hidden,
+  hasText,
+  hasAttachments = false,
   children,
 }: {
-  hidden: boolean
+  hasText: boolean
+  hasAttachments?: boolean
   children: ReactNode
 }) {
+  const hadText = useContext(HasTextBeforeComposition)
+  const hidden = hasAttachments || (hadText ?? hasText)
   return (
     <div
       role="group"
       aria-label="推荐问题"
       aria-hidden={hidden}
       inert={hidden}
-      className={`aui-thread-welcome-suggestions flex w-full flex-col${hidden ? ' invisible pointer-events-none' : ''}`}
+      className={`aui-thread-welcome-suggestions flex w-full flex-col gap-0.5${hidden ? ' invisible pointer-events-none' : ''}`}
     >
       {children}
     </div>
@@ -29,18 +35,14 @@ export function SuggestionButton({
     <button
       type="button"
       {...props}
-      className="aui-thread-welcome-suggestion aui-thread-welcome-suggestion-display fade-in slide-in-from-bottom-2 animate-in fill-mode-both duration-200 group hover:bg-foreground/[0.03] focus-visible:ring-ring/50 flex w-full items-baseline gap-2.5 rounded-md px-2 py-2 text-start text-body transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none"
+      className="aui-thread-welcome-suggestion aui-thread-welcome-suggestion-display fade-in slide-in-from-bottom-2 animate-in fill-mode-both duration-200 group flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-start text-meta text-foreground/75 transition-colors outline-none hover:bg-primary-soft/45 hover:text-primary focus-visible:bg-primary-soft/45 focus-visible:text-primary focus-visible:ring-1 focus-visible:ring-ring/50 motion-reduce:transition-none"
     >
-      <span
+      <ArrowUpRight
         aria-hidden
-        className="text-muted-foreground/60 group-hover:text-foreground font-mono text-caption transition-colors motion-reduce:transition-none"
-      >
-        {'>'}
-      </span>
-      <span className="min-w-0 flex-1 truncate">
-        <span className="aui-thread-welcome-suggestion-text-1 text-foreground">
-          {children}
-        </span>
+        className="mt-0.5 size-4 shrink-0 text-muted-foreground/75 group-hover:text-primary group-focus-visible:text-primary"
+      />
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        <span className="aui-thread-welcome-suggestion-text-1">{children}</span>
         {description ? (
           <span className="aui-thread-welcome-suggestion-text-2 text-muted-foreground">
             {' '}

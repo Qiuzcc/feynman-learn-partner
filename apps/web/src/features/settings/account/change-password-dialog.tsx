@@ -56,7 +56,10 @@ export function ChangePasswordDialog({ disabled }: { disabled: boolean }) {
         setError('')
       }}
     >
-      <DialogTrigger disabled={disabled} render={<Button variant="outline" />}>
+      <DialogTrigger
+        disabled={disabled}
+        render={<Button size="lg" type="button" variant="outline" />}
+      >
         修改密码
       </DialogTrigger>
       <DialogContent showCloseButton={!pending}>
@@ -82,10 +85,14 @@ export function ChangePasswordDialog({ disabled }: { disabled: boolean }) {
               </p>
             )}
             <DialogFooter>
-              <DialogClose render={<Button type="button" variant="outline" />}>
+              <DialogClose
+                render={<Button size="lg" type="button" variant="outline" />}
+              >
                 取消
               </DialogClose>
-              <Button type="submit">确认修改</Button>
+              <Button size="lg" type="submit">
+                确认修改
+              </Button>
             </DialogFooter>
           </fieldset>
         </form>

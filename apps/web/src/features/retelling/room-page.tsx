@@ -20,7 +20,7 @@ import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-
 import { cn } from '@/lib/utils'
 import { loadReadiness, useRetellingQuery } from './api'
 import { AssessmentDialog } from './assessment-dialog'
-import { Listener } from './listener'
+import { ListeningMascot } from '@/components/mascots/listening-mascot'
 import { Transcript } from './transcript'
 import type { useRetelling } from './use-retelling'
 
@@ -423,7 +423,7 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
                       : 'my-3 size-[clamp(104px,21vh,220px)]',
                 )}
               >
-                <Listener className="w-[93%] drop-shadow-[0_12px_10px_#149d8826]" />
+                <ListeningMascot className="w-[93%] drop-shadow-[0_12px_10px_#149d8826]" />
               </div>
               {followUp ? (
                 <div
@@ -451,7 +451,7 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
                       'mt-2 max-w-[min(100%,24em)] font-semibold tracking-wide text-balance wrap-anywhere text-[#192849] dark:text-foreground',
                       support || expanded
                         ? 'text-title'
-                        : 'text-title sm:[font-size:clamp(1.45rem,2.36vw,2.15rem)] sm:leading-[1.52]',
+                        : 'retelling-prompt text-title',
                     )}
                   >
                     {finished

@@ -150,8 +150,9 @@ export const Assistant = ({
     () => ({
       Welcome: WelcomeHero,
       Mermaid: MermaidBlock,
-      ComposerExtra: () => (
+      composerExtra: (
         <ModelSelector
+          key={threadId}
           onRetry={() => invalidateModelOptions(scope)}
           modelConfig={modelConfig}
           models={modelOptions.models}
