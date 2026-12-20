@@ -234,7 +234,9 @@ describe('KnowledgeRoute', () => {
     await screen.findByText('项目说明')
 
     await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(
+      /复述快照.*保留|保留.*复述快照/,
+    )
     await user.click(screen.getByRole('button', { name: '取消' }))
     expect(apiMocks.deleteKnowledgeDocument).not.toHaveBeenCalled()
     expect(screen.getByText('项目说明')).toBeInTheDocument()

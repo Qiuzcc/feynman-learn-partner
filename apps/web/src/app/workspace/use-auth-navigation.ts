@@ -4,6 +4,7 @@ import type { AuthIntent } from '@/features/auth/auth-context'
 
 const targets = new Set([
   '/knowledge',
+  '/retellings',
   '/settings/account',
   '/settings/models',
   '/settings/web-search',

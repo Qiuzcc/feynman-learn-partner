@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from '@tanstack/react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
 import { AppSidebar } from './app-sidebar'
@@ -72,6 +72,27 @@ describe('AppSidebar', () => {
       'aria-current',
       'page',
     )
+  })
+
+  it('opens retellings and keeps its entry active in sessions', async () => {
+    const user = userEvent.setup()
+    const { router } = await renderSidebar('/retellings/s1')
+    const button = screen.getByRole('button', { name: '费曼复述' })
+    expect(button).toHaveAttribute('aria-current', 'page')
+    await user.click(button)
+    expect(router.state.location.pathname).toBe('/retellings')
+  })
+
+  it('asks guests to sign in before opening retellings', async () => {
+    const openAuth = vi.fn()
+    const { router } = await renderWithProbeRouter(
+      <AppSidebar guest primaryAction={null} openAuth={openAuth}>
+        {null}
+      </AppSidebar>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: '费曼复述' }))
+    expect(openAuth).toHaveBeenCalledWith({ path: '/retellings' })
+    expect(router.state.location.pathname).toBe('/')
   })
 
   it('marks settings active on its direct route', async () => {

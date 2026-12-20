@@ -15,6 +15,8 @@ import { Route as SettingsRouteRouteImport } from './routes/settings/route'
 import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
 import { Route as KnowledgeIndexRouteImport } from './routes/knowledge/index'
 import { Route as KnowledgeDocumentIdRouteImport } from './routes/knowledge/$documentId'
+import { Route as RetellingsIndexRouteImport } from './routes/retellings/index'
+import { Route as RetellingsSessionIdRouteImport } from './routes/retellings/$sessionId'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsAccountRouteImport } from './routes/settings/account'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings/appearance'
@@ -52,6 +54,16 @@ const KnowledgeIndexRoute = KnowledgeIndexRouteImport.update({
 const KnowledgeDocumentIdRoute = KnowledgeDocumentIdRouteImport.update({
   id: '/knowledge/$documentId',
   path: '/knowledge/$documentId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RetellingsIndexRoute = RetellingsIndexRouteImport.update({
+  id: '/retellings/',
+  path: '/retellings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RetellingsSessionIdRoute = RetellingsSessionIdRouteImport.update({
+  id: '/retellings/$sessionId',
+  path: '/retellings/$sessionId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
@@ -101,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/retellings/$sessionId': typeof RetellingsSessionIdRoute
   '/settings/account': typeof SettingsAccountRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
@@ -109,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/settings/web-search': typeof SettingsWebSearchRoute
   '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge/': typeof KnowledgeIndexRoute
+  '/retellings/': typeof RetellingsIndexRoute
   '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -116,6 +130,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/retellings/$sessionId': typeof RetellingsSessionIdRoute
   '/settings/account': typeof SettingsAccountRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
@@ -124,6 +139,7 @@ export interface FileRoutesByTo {
   '/settings/web-search': typeof SettingsWebSearchRoute
   '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge': typeof KnowledgeIndexRoute
+  '/retellings': typeof RetellingsIndexRoute
   '/settings': typeof SettingsIndexRoute
 }
 export interface FileRoutesById {
@@ -133,6 +149,7 @@ export interface FileRoutesById {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/retellings/$sessionId': typeof RetellingsSessionIdRoute
   '/settings/account': typeof SettingsAccountRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
@@ -141,6 +158,7 @@ export interface FileRoutesById {
   '/settings/web-search': typeof SettingsWebSearchRoute
   '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge/': typeof KnowledgeIndexRoute
+  '/retellings/': typeof RetellingsIndexRoute
   '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRouteTypes {
@@ -151,6 +169,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/retellings/$sessionId'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/conversation'
@@ -159,6 +178,7 @@ export interface FileRouteTypes {
     | '/settings/web-search'
     | '/settings/workflow'
     | '/knowledge/'
+    | '/retellings/'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -166,6 +186,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/retellings/$sessionId'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/conversation'
@@ -174,6 +195,7 @@ export interface FileRouteTypes {
     | '/settings/web-search'
     | '/settings/workflow'
     | '/knowledge'
+    | '/retellings'
     | '/settings'
   id:
     | '__root__'
@@ -182,6 +204,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/retellings/$sessionId'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/conversation'
@@ -190,6 +213,7 @@ export interface FileRouteTypes {
     | '/settings/web-search'
     | '/settings/workflow'
     | '/knowledge/'
+    | '/retellings/'
     | '/settings/'
   fileRoutesById: FileRoutesById
 }
@@ -199,7 +223,9 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   ChatThreadIdRoute: typeof ChatThreadIdRoute
   KnowledgeDocumentIdRoute: typeof KnowledgeDocumentIdRoute
+  RetellingsSessionIdRoute: typeof RetellingsSessionIdRoute
   KnowledgeIndexRoute: typeof KnowledgeIndexRoute
+  RetellingsIndexRoute: typeof RetellingsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -244,6 +270,20 @@ declare module '@tanstack/react-router' {
       path: '/knowledge/$documentId'
       fullPath: '/knowledge/$documentId'
       preLoaderRoute: typeof KnowledgeDocumentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/retellings/': {
+      id: '/retellings/'
+      path: '/retellings'
+      fullPath: '/retellings/'
+      preLoaderRoute: typeof RetellingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/retellings/$sessionId': {
+      id: '/retellings/$sessionId'
+      path: '/retellings/$sessionId'
+      fullPath: '/retellings/$sessionId'
+      preLoaderRoute: typeof RetellingsSessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/': {
@@ -337,7 +377,9 @@ const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   ChatThreadIdRoute: ChatThreadIdRoute,
   KnowledgeDocumentIdRoute: KnowledgeDocumentIdRoute,
+  RetellingsSessionIdRoute: RetellingsSessionIdRoute,
   KnowledgeIndexRoute: KnowledgeIndexRoute,
+  RetellingsIndexRoute: RetellingsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

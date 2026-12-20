@@ -322,6 +322,13 @@ test('时区跨零点按自然日分组，历史和概览不带转写，同毫�
   )
   assert.equal(home.days[0]!.date, '2026-12-14')
   const rows = await history()
+  assert.deepEqual(rows[0]!.statusCounts, {
+    mastered: 0,
+    partial: 0,
+    misunderstood: 0,
+    unverified: 1,
+  })
+  assert.ok(!('knowledgePoints' in rows[0]!))
   assert.ok(rows[0]!.finalReportId > rows[1]!.finalReportId)
   assert.deepEqual(home.days[6]!.sessions, rows.slice(0, 2))
   assert.deepEqual(home.documents[0]!.latest, rows[0])

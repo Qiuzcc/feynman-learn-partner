@@ -251,7 +251,7 @@ export function KnowledgePage({
       <ConfirmDialog
         open={deleteTarget !== null}
         title="删除文档？"
-        description={`确定删除“${deleteTarget?.title ?? ''}”吗？此操作无法撤销。`}
+        description={`确定删除“${deleteTarget?.title ?? ''}”吗？此操作无法撤销。已有的复述快照、草稿和历史报告将保留。`}
         confirmLabel="确认删除"
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}

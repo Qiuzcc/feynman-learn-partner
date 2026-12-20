@@ -25,6 +25,7 @@ function completed(db: Db | Tx, userId: string, documentId?: string) {
       transcriptVersion: sessions.transcriptVersion,
       summary: reports.summary,
       round: reports.round,
+      knowledgePoints: reports.knowledgePoints,
       mastered: reports.mastered,
       total: reports.total,
       followUpQuestions: reports.followUpQuestions,
@@ -74,6 +75,7 @@ function summary(
     finishedAt,
     finalReportId,
     memoryStatus,
+    knowledgePoints,
     ...fields
   } = row
   if (
@@ -82,8 +84,16 @@ function summary(
     (memoryStatus !== 'synced' && memoryStatus !== 'pending')
   )
     throw new Error('Invalid finished session')
+  const statusCounts = {
+    mastered: 0,
+    partial: 0,
+    misunderstood: 0,
+    unverified: 0,
+  }
+  for (const point of knowledgePoints) statusCounts[point.status]++
   return {
     ...fields,
+    statusCounts,
     finishedAt: finishedAt.toISOString(),
     finalReportId,
     memoryStatus,

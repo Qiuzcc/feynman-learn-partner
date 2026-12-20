@@ -85,6 +85,7 @@ export type SessionSummary = Pick<
   id: string
   title: string
   deleted: boolean
+  statusCounts: Record<KnowledgePoint['status'], number>
   finishedAt: string
   finalReportId: string
   memoryStatus: FinishResult['memoryStatus']
