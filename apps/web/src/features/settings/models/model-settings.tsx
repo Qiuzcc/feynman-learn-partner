@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Eye, EyeOff, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -9,6 +9,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  SettingsPage,
+  SettingsCard,
+  ConnectionStatus,
+  settingsControlClass,
+} from '../settings-ui'
+import { cn } from '@/lib/utils'
 import { AddModelDialog } from './add-model-dialog'
 import type { SettingsView } from '../api'
 import { formatContextWindow } from './model-options'
@@ -46,7 +53,13 @@ export function ModelSettings() {
   }
 
   const recovery = conflict && (
-    <Button disabled={Boolean(busyId)} onClick={reloadModels}>
+    <Button
+      type="button"
+      size="lg"
+      variant="outline"
+      disabled={Boolean(busyId)}
+      onClick={reloadModels}
+    >
       重新加载
     </Button>
   )
@@ -140,29 +153,29 @@ export function ModelSettings() {
   }
 
   return (
-    <section className="mx-auto max-w-[880px]">
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-title font-medium">模型管理</h1>
-          <p className="mt-1 text-meta text-muted-foreground">
-            管理模型供应商与可用模型，添加后自动测试连接，测试通过才会保存。
-          </p>
-        </div>
+    <SettingsPage
+      title="模型管理"
+      description="管理模型供应商与可用模型，添加后自动测试连接，测试通过才会保存。"
+      action={
         <Button
           type="button"
+          size="lg"
           disabled={!settings || Boolean(busyId)}
           onClick={() => setAddOpen(true)}
         >
+          <Plus aria-hidden />
           添加模型
         </Button>
-      </div>
-      <div className="rounded-xl border bg-card p-5">
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="font-medium">已添加的模型</h2>
+      }
+    >
+      <SettingsCard
+        title="已添加的模型"
+        aside={
           <span className="text-meta text-muted-foreground">
             {settings?.models.length ?? 0} 个模型
           </span>
-        </div>
+        }
+      >
         {loading ? (
           <div role="status" aria-label="加载模型" className="grid gap-3 py-3">
             {[0, 1, 2].map(row => (
@@ -189,9 +202,9 @@ export function ModelSettings() {
             {settings?.models.map(model => (
               <li
                 key={model.id}
-                className="flex flex-wrap items-center gap-3 py-4"
+                className="flex flex-wrap items-center gap-3 py-4 first:pt-0 last:pb-0"
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-full @min-[430px]:basis-36">
                   <p className="truncate font-medium">{model.modelId}</p>
                   <p className="text-meta text-muted-foreground">
                     {model.providerName}
@@ -206,7 +219,8 @@ export function ModelSettings() {
                     </p>
                   )}
                 </div>
-                <div className="flex gap-1">
+                <ConnectionStatus status={model.status} />
+                <div className="ml-auto flex gap-1 @min-[430px]:ml-0">
                   <Button
                     type="button"
                     variant="ghost"
@@ -257,7 +271,7 @@ export function ModelSettings() {
             ))}
           </ul>
         )}
-        {actionError && (
+        {!editing && actionError && (
           <p role="alert" className="mt-3 text-meta text-destructive">
             {actionError}
           </p>
@@ -268,7 +282,7 @@ export function ModelSettings() {
             {actionSuccess}
           </p>
         )}
-      </div>
+      </SettingsCard>
 
       {addOpen && (
         <AddModelDialog
@@ -287,7 +301,10 @@ export function ModelSettings() {
             if (!nextOpen) requestEditClose()
           }}
         >
-          <DialogContent className="max-w-[440px]" showCloseButton={!busyId}>
+          <DialogContent
+            className="max-w-[440px] wrap-anywhere"
+            showCloseButton={!busyId}
+          >
             <DialogHeader>
               <DialogTitle>编辑模型</DialogTitle>
               <DialogDescription>
@@ -298,7 +315,7 @@ export function ModelSettings() {
               <label className="grid gap-1.5 text-body font-medium">
                 模型名称
                 <input
-                  className="h-9 rounded-md border bg-background px-2"
+                  className={settingsControlClass}
                   value={editName}
                   disabled={Boolean(busyId)}
                   onChange={event => setEditName(event.target.value)}
@@ -307,7 +324,7 @@ export function ModelSettings() {
               <label className="grid gap-1.5 text-body font-medium">
                 上下文窗口
                 <input
-                  className="h-9 rounded-md border bg-background px-2"
+                  className={settingsControlClass}
                   type="number"
                   min="1"
                   step="1"
@@ -320,7 +337,7 @@ export function ModelSettings() {
                 API Key
                 <div className="relative">
                   <input
-                    className="h-9 w-full rounded-md border bg-background px-2 pr-10"
+                    className={cn(settingsControlClass, 'pr-10')}
                     type={showEditKey ? 'text' : 'password'}
                     value={editKey}
                     disabled={Boolean(busyId)}
@@ -354,9 +371,11 @@ export function ModelSettings() {
                 </p>
               )}
             </div>
-            <DialogFooter>
+            <DialogFooter className="flex-wrap">
               {recovery}
               <Button
+                type="button"
+                size="lg"
                 variant="outline"
                 disabled={Boolean(busyId)}
                 onClick={requestEditClose}
@@ -364,6 +383,8 @@ export function ModelSettings() {
                 取消
               </Button>
               <Button
+                type="button"
+                size="lg"
                 disabled={
                   !editName.trim() || Boolean(busyId) || !validEditContext
                 }
@@ -375,6 +396,6 @@ export function ModelSettings() {
           </DialogContent>
         </Dialog>
       )}
-    </section>
+    </SettingsPage>
   )
 }

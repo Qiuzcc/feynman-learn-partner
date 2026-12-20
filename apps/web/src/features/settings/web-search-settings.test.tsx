@@ -1,3 +1,4 @@
+import { ConversationApiError } from '@/lib/http/request'
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -52,7 +53,7 @@ describe('WebSearchSettings', () => {
     const key = await screen.findByLabelText('API Key')
 
     await user.type(key, 'search-key')
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await user.click(screen.getByRole('button', { name: '保存设置' }))
 
     await waitFor(() =>
       expect(apiMocks.saveWebSearch).toHaveBeenCalledWith(7, {
@@ -72,11 +73,11 @@ describe('WebSearchSettings', () => {
     const key = await screen.findByLabelText('API Key')
 
     await user.type(key, 'search-key')
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await user.click(screen.getByRole('button', { name: '保存设置' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('连接失败')
     expect(key).toHaveValue('search-key')
-    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '保存设置' })).toBeEnabled()
   })
 
   it('saves an already configured blank key and shows the refreshed status', async () => {
@@ -103,7 +104,7 @@ describe('WebSearchSettings', () => {
     render(<WebSearchSettings />, { wrapper: withWorkspaceScope() })
 
     expect(await screen.findByText('搜索权限不足')).toBeInTheDocument()
-    const save = screen.getByRole('button', { name: '保存' })
+    const save = screen.getByRole('button', { name: '保存设置' })
     expect(save).toBeEnabled()
     await user.click(save)
 
@@ -119,6 +120,35 @@ describe('WebSearchSettings', () => {
     render(<WebSearchSettings />, { wrapper: withWorkspaceScope() })
 
     expect(await screen.findByText('未配置')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '保存设置' })).toBeDisabled()
   })
+})
+
+it('discards a revealed draft key locally and masks the input again', async () => {
+  const user = userEvent.setup()
+  render(<WebSearchSettings />, { wrapper: withWorkspaceScope() })
+  const key = await screen.findByLabelText('API Key')
+  await user.type(key, 'test-key')
+  await user.click(screen.getByRole('button', { name: '显示 API Key' }))
+  await user.click(screen.getByRole('button', { name: '取消更改' }))
+  expect(key).toHaveValue('')
+  expect(key).toHaveAttribute('type', 'password')
+  expect(apiMocks.saveWebSearch).not.toHaveBeenCalled()
+})
+it('blocks resubmission until explicit conflict recovery without replaying the key', async () => {
+  apiMocks.saveWebSearch.mockRejectedValueOnce(
+    new ConversationApiError('conflict', 409),
+  )
+  const user = userEvent.setup()
+  render(<WebSearchSettings />, { wrapper: withWorkspaceScope() })
+  await user.type(await screen.findByLabelText('API Key'), 'test-key')
+  const save = screen.getByRole('button', { name: '保存设置' })
+  await user.click(save)
+  const reload = await screen.findByRole('button', { name: '重新加载' })
+  expect(save).toBeDisabled()
+  expect(apiMocks.getSettings).toHaveBeenCalledTimes(1)
+  await user.click(reload)
+  expect(await screen.findByLabelText('API Key')).toHaveValue('')
+  expect(apiMocks.getSettings).toHaveBeenCalledTimes(2)
+  expect(apiMocks.saveWebSearch).toHaveBeenCalledTimes(1)
 })
