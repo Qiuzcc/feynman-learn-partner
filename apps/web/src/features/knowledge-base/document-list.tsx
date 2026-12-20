@@ -1,6 +1,14 @@
 import { useId, useRef } from 'react'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { BookOpen, ChevronDown, Search, Star, Trash2 } from 'lucide-react'
+import {
+  BookOpen,
+  ChevronDown,
+  FileText,
+  Search,
+  Star,
+  Trash2,
+} from 'lucide-react'
 
 import type {
   KnowledgeDocumentListOptions,
@@ -23,8 +31,37 @@ export type DocumentListProps = {
   onOpen?: (document: KnowledgeDocumentSummary) => void
 }
 
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString('zh-CN')
+const fullDate = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+})
+const shortDate = new Intl.DateTimeFormat('zh-CN', {
+  month: 'long',
+  day: 'numeric',
+})
+const clock = new Intl.DateTimeFormat('zh-CN', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+function formatCreated(value: string): string {
+  return fullDate.format(new Date(value))
+}
+
+function formatVisited(value: string, now = new Date()): string {
+  const date = new Date(value)
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  let day: string
+  if (date.toDateString() === now.toDateString()) day = '今天'
+  else if (date.toDateString() === yesterday.toDateString()) day = '昨天'
+  else
+    day = (
+      date.getFullYear() === now.getFullYear() ? shortDate : fullDate
+    ).format(date)
+  return day + ' ' + clock.format(date)
 }
 
 export function DocumentList({
@@ -127,7 +164,7 @@ export function DocumentList({
               value={query}
               onChange={event => onQueryChange(event.target.value)}
               placeholder="搜索标题或正文"
-              className="min-h-9 w-full min-w-0 rounded-[10px] border bg-background py-1 pr-2 pl-9 placeholder:text-muted-foreground focus-visible:outline-ring"
+              className="min-h-9 w-full min-w-0 rounded-[10px] border bg-background py-1 pr-2 pl-9 placeholder:text-muted-foreground focus-visible:outline-ring @max-[381px]:pl-8 @max-[381px]:pr-1 @max-[381px]:placeholder:text-caption"
             />
           </div>
         </div>
@@ -214,98 +251,165 @@ export function DocumentList({
               )}
             </div>
           ))}
-        {documents.length > 0 ? (
-          <table className="w-full table-fixed text-left text-body">
-            <thead>
-              <tr className="border-b">
-                <th scope="col" className="px-2 py-2 font-medium">
-                  标题
-                </th>
-                <th scope="col" className="w-32 px-2 py-2 font-medium">
-                  创建时间
-                </th>
-                <th scope="col" className="w-32 px-2 py-2 font-medium">
-                  最近访问
-                </th>
-                <th scope="col" className="w-20 px-2 py-2">
-                  <span className="sr-only">操作</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {documents.map(document => (
-                <tr
-                  key={document.id}
-                  className="hover:bg-muted/50 border-b"
-                  onClick={event => event.stopPropagation()}
-                >
-                  <td
-                    className="truncate px-2 py-3 font-medium"
-                    title={document.title}
+        {documents.length > 0 && (
+          <div className="overflow-hidden rounded-[14px] border">
+            <table
+              aria-label="文档列表"
+              className="w-full table-fixed text-left text-muted-foreground"
+            >
+              <thead className="bg-muted/50 text-caption">
+                <tr className="h-[37px] [&>th]:font-medium">
+                  <th scope="col" className="pl-5 @max-[571px]:pl-3">
+                    文档名称
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-[174px] @max-[891px]:w-[8.5rem] @max-[761px]:hidden"
                   >
-                    {onOpen ? (
-                      <button
-                        type="button"
-                        aria-label={`打开 ${document.title}`}
-                        className="hover:text-primary block max-w-full truncate text-left underline-offset-2 hover:underline"
-                        onClick={() => onOpen(document)}
-                      >
-                        {document.title}
-                      </button>
-                    ) : (
-                      document.title
-                    )}
-                  </td>
-                  <td className="text-muted-foreground px-2 py-3">
-                    {formatDate(document.createdAt)}
-                  </td>
-                  <td className="text-muted-foreground px-2 py-3">
-                    {formatDate(document.lastAccessedAt)}
-                  </td>
-                  <td className="px-2 py-3">
-                    <div className="flex justify-end gap-1">
-                      <button
-                        type="button"
-                        aria-label={
-                          document.favorite
-                            ? `取消收藏 ${document.title}`
-                            : `收藏 ${document.title}`
-                        }
-                        title={document.favorite ? '取消收藏' : '收藏'}
-                        disabled={pendingDocumentIds?.has(document.id)}
-                        className="text-muted-foreground hover:text-foreground rounded-md p-1.5 disabled:opacity-50"
-                        onClick={event => {
-                          event.stopPropagation()
-                          onToggleFavorite(document)
-                        }}
-                      >
-                        <Star
-                          className="size-4"
-                          aria-hidden="true"
-                          fill={document.favorite ? 'currentColor' : 'none'}
-                        />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`删除 ${document.title}`}
-                        title="删除"
-                        disabled={pendingDocumentIds?.has(document.id)}
-                        className="text-muted-foreground hover:text-destructive rounded-md p-1.5 disabled:opacity-50"
-                        onClick={event => {
-                          event.stopPropagation()
-                          onDelete(document)
-                        }}
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </td>
+                    创建时间
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-[180px] @max-[891px]:w-[9rem] @max-[571px]:hidden"
+                  >
+                    最近访问
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-[100px] pr-5 text-right @max-[891px]:w-[88px] @max-[571px]:w-[80px] @max-[571px]:pr-3"
+                  >
+                    操作
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : null}
+              </thead>
+              <tbody>
+                {documents.map(document => (
+                  <DocumentRow
+                    key={document.id}
+                    document={document}
+                    sort={sort}
+                    onOpen={onOpen}
+                    pending={pendingDocumentIds?.has(document.id)}
+                    onToggleFavorite={onToggleFavorite}
+                    onDelete={onDelete}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </section>
+  )
+}
+
+type DocumentRowProps = Pick<
+  DocumentListProps,
+  'sort' | 'onOpen' | 'onToggleFavorite' | 'onDelete'
+> & {
+  document: KnowledgeDocumentSummary
+  pending?: boolean
+}
+
+function DocumentRow({
+  document,
+  sort,
+  onOpen,
+  pending,
+  onToggleFavorite,
+  onDelete,
+}: DocumentRowProps) {
+  const created = (
+    <time dateTime={document.createdAt}>
+      {formatCreated(document.createdAt)}
+    </time>
+  )
+  const visited = (
+    <time dateTime={document.lastAccessedAt}>
+      {formatVisited(document.lastAccessedAt)}
+    </time>
+  )
+  const name = (
+    <>
+      <span className="grid h-[38px] w-[34px] shrink-0 place-items-center rounded-[9px] bg-blue-50 text-blue-500 dark:bg-blue-400/15 dark:text-blue-400 @max-[571px]:absolute @max-[571px]:top-1/2 @max-[571px]:left-0 @max-[571px]:-translate-y-1/2">
+        <FileText className="size-[19px]" aria-hidden="true" />
+      </span>
+      <span className="truncate">{document.title}</span>
+    </>
+  )
+  const nameClass =
+    'flex max-w-full items-center gap-3 text-left font-semibold text-foreground @max-[571px]:pl-[42px]'
+
+  return (
+    <tr className="h-[68px] border-t transition-colors hover:bg-muted/40 focus-within:bg-muted/40">
+      <td
+        className="py-2 pr-6 pl-5 @max-[891px]:pr-3.5 @max-[571px]:pr-1.5 @max-[571px]:pl-3"
+        title={document.title}
+      >
+        <div className="relative">
+          {onOpen ? (
+            <button
+              type="button"
+              aria-label={`打开 ${document.title}`}
+              className={cn(
+                nameClass,
+                'rounded-md hover:text-primary focus-visible:outline-ring',
+              )}
+              onClick={() => onOpen(document)}
+            >
+              {name}
+            </button>
+          ) : (
+            <div className={nameClass}>{name}</div>
+          )}
+          <span className="mt-0.5 hidden pl-[42px] text-caption font-normal text-muted-foreground @max-[571px]:block">
+            {sort === 'created' ? <>创建 {created}</> : <>访问 {visited}</>}
+          </span>
+        </div>
+      </td>
+      <td className="pr-6 @max-[891px]:pr-3.5 @max-[761px]:hidden">
+        {created}
+      </td>
+      <td className="pr-6 @max-[891px]:pr-3.5 @max-[571px]:hidden">
+        {visited}
+      </td>
+      <td className="pr-5 @max-[571px]:pr-3">
+        <div className="flex justify-end">
+          <button
+            type="button"
+            aria-label={`${document.favorite ? '取消收藏' : '收藏'} ${document.title}`}
+            aria-pressed={document.favorite}
+            title={document.favorite ? '取消收藏' : '收藏'}
+            disabled={pending}
+            className="grid size-[34px] shrink-0 place-items-center rounded-lg hover:bg-muted hover:text-foreground focus-visible:outline-ring disabled:opacity-50"
+            onClick={event => {
+              event.stopPropagation()
+              onToggleFavorite(document)
+            }}
+          >
+            <Star
+              className={cn(
+                'size-[17px]',
+                document.favorite && 'fill-[#ffcb51] text-[#e7a420]',
+              )}
+              aria-hidden="true"
+            />
+          </button>
+          <button
+            type="button"
+            aria-label={`删除 ${document.title}`}
+            title="删除"
+            disabled={pending}
+            className="grid size-[34px] shrink-0 place-items-center rounded-lg hover:bg-muted hover:text-destructive focus-visible:text-destructive focus-visible:outline-ring disabled:opacity-50"
+            onClick={event => {
+              event.stopPropagation()
+              onDelete(document)
+            }}
+          >
+            <Trash2 className="size-[17px]" aria-hidden="true" />
+          </button>
+        </div>
+      </td>
+    </tr>
   )
 }

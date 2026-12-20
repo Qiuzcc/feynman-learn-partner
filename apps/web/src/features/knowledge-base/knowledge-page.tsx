@@ -222,7 +222,7 @@ export function KnowledgePage({
         <div className="mx-auto max-w-[1192px] px-9 pt-8 pb-16 @max-[761px]:px-[18px] @max-[761px]:pt-6 @max-[381px]:px-3">
           <section className="relative mb-7 flex min-h-[148px] flex-col items-start justify-center gap-[18px] overflow-hidden rounded-2xl border border-blue-100 bg-[radial-gradient(ellipse_at_88%_28%,#dcf7f7,transparent_58%),linear-gradient(115deg,#f3f7ff,#e7f0ff)] px-7 py-6 dark:border-border dark:bg-[radial-gradient(ellipse_at_88%_28%,#184749,transparent_58%),linear-gradient(115deg,#202633,#222c43)] @max-[761px]:min-h-[132px] @max-[761px]:px-[18px] @max-[761px]:py-4">
             <div className="flex max-w-[70%] flex-wrap items-baseline gap-x-3">
-              <h1 className="text-3xl font-bold tracking-tight @max-[761px]:text-[1.5625rem] @max-[381px]:text-[1.3125rem]">
+              <h1 className="text-3xl font-bold tracking-tight @max-[761px]:[--text-3xl:1.5625rem] @max-[381px]:[--text-3xl:1.3125rem]">
                 我的文档
               </h1>
               {total?.scope === scope && (
