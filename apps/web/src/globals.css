@@ -27,6 +27,12 @@
   --text-xl--line-height: calc(1.75 / 1.25);
   --text-2xl: 1.5rem;
   --text-2xl--line-height: calc(2 / 1.5);
+  --text-hero: 2rem;
+  --text-hero--line-height: 1.25;
+  --text-page: var(--text-3xl);
+  --text-page--line-height: var(--text-3xl--line-height);
+  --text-stat: var(--text-3xl);
+  --text-stat--line-height: 1.25;
   --text-title: var(--text-lg);
   --text-title--line-height: var(--text-lg--line-height);
   --text-body: var(--text-base);
