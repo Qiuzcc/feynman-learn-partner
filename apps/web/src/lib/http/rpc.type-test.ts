@@ -19,3 +19,6 @@ void docs[':id'].favorite.$patch({
   // @ts-expect-error 收藏标记必须是布尔值
   json: { favorite: 'true' },
 })
+const retelling = client.retellings[':id']
+// @ts-expect-error 修订号必须是数字
+void retelling.$patch({ param: { id: 'x' }, json: { revision: '1' } })

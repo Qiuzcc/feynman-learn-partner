@@ -8,11 +8,8 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import type {
-  PatchRetellingInput,
-  SessionView,
-  StreamEvent,
-} from '@feynman-learn-partner/contracts'
+import type { SessionView, StreamEvent } from '@feynman-learn-partner/contracts'
+import type { PatchRetellingInput } from '@/lib/http/rpc-types'
 import { testScope } from '@/test/scope'
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { RoomPage } from './room-page'

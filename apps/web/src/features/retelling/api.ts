@@ -1,65 +1,57 @@
 import { useEffect, useState } from 'react'
-import type {
-  AccessMode,
-  FinishResult,
-  Overview,
-  PatchRetellingInput,
-  Report,
-  SessionDetail,
-  SessionSummary,
-  SessionView,
-} from '@feynman-learn-partner/contracts'
-import type {
-  SettingsResponse,
-  SpeechSettingsResponse,
-} from '@/lib/http/rpc-types'
+import type { AccessMode } from '@feynman-learn-partner/contracts'
+import type { PatchRetellingInput } from '@/lib/http/rpc-types'
+import { workspaceClient, readJson } from '@/lib/http/rpc'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
-import { request } from '@/lib/http/request'
-import { workspaceFetch } from '@/lib/http/workspace-fetch'
 import type { Scope } from '@/lib/workspace'
-
 export function retellingApi(scope: Scope) {
-  const transport = workspaceFetch(scope)
-  async function send<T>(path: string, init: RequestInit = {}) {
-    const data = await request<T>(path, init, transport, scope.origin)
-    scope.signal.throwIfAborted()
-    return data
-  }
+  const api = workspaceClient(scope)
+  const sessions = api.retellings
+  const session = sessions[':id']
+  const param = (id: string) => ({ id: encodeURIComponent(id) })
   return {
-    overview: (date: string, timeZone: string) =>
-      send<Overview>(
-        '/retellings/overview?' + new URLSearchParams({ date, timeZone }),
+    overview: async (date: string, timeZone: string) =>
+      readJson(
+        await sessions.overview.$get({ query: { date, timeZone } }),
+        scope.signal,
       ),
-    history: (documentId: string) =>
-      send<SessionSummary[]>(
-        '/retellings/history?' + new URLSearchParams({ documentId }),
+    history: async (documentId: string) =>
+      readJson(
+        await sessions.history.$get({ query: { documentId } }),
+        scope.signal,
       ),
-    create: (documentId: string, mode: AccessMode) =>
-      send<SessionView>('/retellings', {
-        method: 'POST',
-        body: JSON.stringify({ documentId, mode }),
-      }),
-    get: (id: string) =>
-      send<SessionDetail>('/retellings/' + encodeURIComponent(id)),
-    assess: (id: string, transcriptVersion: number) =>
-      send<Report>('/retellings/' + encodeURIComponent(id) + '/reports', {
-        method: 'POST',
-        body: JSON.stringify({ transcriptVersion }),
-      }),
-    finish: (id: string, reportId: string, transcriptVersion: number) =>
-      send<FinishResult>('/retellings/' + encodeURIComponent(id) + '/finish', {
-        method: 'POST',
-        body: JSON.stringify({ reportId, transcriptVersion }),
-      }),
-    patch: (id: string, input: PatchRetellingInput) =>
-      send<SessionView>('/retellings/' + encodeURIComponent(id), {
-        method: 'PATCH',
-        body: JSON.stringify(input),
-      }),
+    create: async (documentId: string, mode: AccessMode) =>
+      readJson(
+        await sessions.$post({ json: { documentId, mode } }),
+        scope.signal,
+      ),
+    get: async (id: string) =>
+      readJson(await session.$get({ param: param(id) }), scope.signal),
+    assess: async (id: string, transcriptVersion: number) =>
+      readJson(
+        await session.reports.$post({
+          param: param(id),
+          json: { transcriptVersion },
+        }),
+        scope.signal,
+      ),
+    finish: async (id: string, reportId: string, transcriptVersion: number) =>
+      readJson(
+        await session.finish.$post({
+          param: param(id),
+          json: { transcriptVersion, reportId },
+        }),
+        scope.signal,
+      ),
+    patch: async (id: string, input: PatchRetellingInput) =>
+      readJson(
+        await session.$patch({ param: param(id), json: input }),
+        scope.signal,
+      ),
     async readiness() {
       const [speech, settings] = await Promise.all([
-        send<SpeechSettingsResponse>('/settings/speech'),
-        send<SettingsResponse>('/settings'),
+        api.settings.speech.$get().then(res => readJson(res, scope.signal)),
+        api.settings.$get().then(res => readJson(res, scope.signal)),
       ])
       return {
         provider: speech.providers.find(

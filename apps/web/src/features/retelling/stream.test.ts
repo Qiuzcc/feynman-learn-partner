@@ -19,6 +19,23 @@ class Socket {
     this.onmessage?.({ data: JSON.stringify(value) })
   }
 }
+const session = {
+  id: 's',
+  revision: 6,
+  documentId: 'd',
+  title: '笔记',
+  markdown: '',
+  contentVersion: '1',
+  mode: 'closed',
+  transcriptVersion: 3,
+  streamState: 'segment',
+  segments: [],
+  reports: [],
+  status: 'draft',
+  finalReportId: null,
+  finishedAt: null,
+  memoryStatus: null,
+}
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
@@ -70,7 +87,6 @@ it('按 Scope 握手并等 ready 才交付发送器，封段等待尾句和 stop
   }
   socket.event(confirmed)
   expect(onEvent).toHaveBeenCalledWith(confirmed)
-  const session = { id: 's', revision: 6 }
   socket.event({ type: 'stopped', session })
   expect(await stopped).toEqual(session)
   socket.onclose?.()
@@ -133,3 +149,20 @@ it.each(['拥塞', '关闭中'])(
     await expect(stream.stop('pause')).rejects.toBeDefined()
   },
 )
+it('拒绝字段类型错误的 ready 帧', async () => {
+  const { ready, socket } = setup()
+  socket.event({ type: 'ready', epoch: '3' })
+  await expect(ready).rejects.toThrow('protocol')
+  expect(socket.close).toHaveBeenCalled()
+})
+
+it('重复停止共用等待结果，错误会话的终帧关闭连接', async () => {
+  const { ready, socket } = setup()
+  socket.event({ type: 'ready', epoch: 3 })
+  const stream = await ready
+  const stopped = stream.stop('pause')
+  expect(stream.stop('pause')).toBe(stopped)
+  socket.event({ type: 'stopped', session: { ...session, id: 'other' } })
+  await expect(stopped).rejects.toThrow('protocol')
+  expect(socket.close).toHaveBeenCalledOnce()
+})

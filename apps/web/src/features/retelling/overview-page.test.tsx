@@ -1,7 +1,7 @@
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { Overview, SessionSummary } from '@feynman-learn-partner/contracts'
+import type { Overview, SessionSummary } from '@/lib/http/rpc-types'
 import { testScope } from '@/test/scope'
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { OverviewPage } from './overview-page'

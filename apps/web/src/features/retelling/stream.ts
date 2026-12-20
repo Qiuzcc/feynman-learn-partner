@@ -1,4 +1,10 @@
-import type { SessionView, StreamEvent } from '@feynman-learn-partner/contracts'
+import { streamClient } from '@/lib/http/rpc'
+import {
+  StreamEventSchema,
+  type StreamClientMessage,
+  type SessionView,
+  type StreamEvent,
+} from '@feynman-learn-partner/contracts'
 import type { Scope } from '@/lib/workspace'
 
 // 16 kHz 单声道 PCM16，最多积压两秒。
@@ -17,12 +23,9 @@ export async function connectStream(
   onEvent: (event: StreamEvent) => void,
 ): Promise<Stream> {
   scope.signal.throwIfAborted()
-  const url = new URL(
-    '/retellings/' + encodeURIComponent(session.id) + '/stream',
-    scope.origin,
-  )
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-  const ws = new WebSocket(url.href)
+  const ws = streamClient(scope.origin).retellings[':id'].stream.$ws({
+    param: { id: encodeURIComponent(session.id) },
+  })
   const ready = Promise.withResolvers<Stream>()
   let stopping: PromiseWithResolvers<SessionView> | undefined
   let phase: 'starting' | 'ready' | 'stopping' | 'closed' = 'starting'
@@ -68,14 +71,14 @@ export async function connectStream(
           expectedUserId: scope.userId,
           revision: session.revision,
           action,
-        }),
+        } satisfies StreamClientMessage),
       )
   }
   ws.onerror = ws.onclose = () => fail('network')
   ws.onmessage = ({ data }) => {
     if (phase === 'closed') return
     try {
-      const event: StreamEvent = JSON.parse(data)
+      const event = StreamEventSchema.parse(JSON.parse(data))
       switch (event.type) {
         case 'ready':
           if (phase !== 'starting') return fail('protocol')
@@ -91,7 +94,12 @@ export async function connectStream(
               phase = 'stopping'
               stopping = Promise.withResolvers<SessionView>()
               timer = setTimeout(() => fail('timeout'), 15_000)
-              write(JSON.stringify({ type: 'stop', reason }))
+              write(
+                JSON.stringify({
+                  type: 'stop',
+                  reason,
+                } satisfies StreamClientMessage),
+              )
               return stopping.promise
             },
             abort,

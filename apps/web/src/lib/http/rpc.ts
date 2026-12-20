@@ -1,5 +1,5 @@
 import { hc } from 'hono/client'
-import type { AppType } from '@agent-rpc'
+import type { AppType, StreamAppType } from '@agent-rpc'
 import type { Scope } from '../workspace'
 import { workspaceFetch } from './workspace-fetch'
 import { throwApiError } from './request'
@@ -33,3 +33,4 @@ export async function readEmpty(response: Response, signal?: AbortSignal) {
   if (!response.ok) return throwApiError(response)
   signal?.throwIfAborted()
 }
+export const streamClient = (origin: string) => hc<StreamAppType>(origin)

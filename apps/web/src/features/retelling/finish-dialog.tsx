@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type {
-  FinishResult,
-  Report,
-  SessionView,
-} from '@feynman-learn-partner/contracts'
+import type { Report, SessionView } from '@feynman-learn-partner/contracts'
+import type { FinishResult } from '@/lib/http/rpc-types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'

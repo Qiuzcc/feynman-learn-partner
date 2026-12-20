@@ -1,8 +1,5 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
-import type {
-  FinishInput,
-  FinishResult,
-} from '@feynman-learn-partner/contracts'
+import type { FinishInput, FinishResult } from '../../schemas/retellings'
 import type { Owner } from '../../auth/identity'
 import type { BackendPools } from '../../db/pools'
 import {

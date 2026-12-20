@@ -9,7 +9,7 @@ import {
   Search,
   Target,
 } from 'lucide-react'
-import type { Overview, SessionDetail } from '@feynman-learn-partner/contracts'
+import type { Overview, SessionDetail } from '@/lib/http/rpc-types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'

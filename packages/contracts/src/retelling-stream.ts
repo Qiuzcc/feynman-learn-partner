@@ -1,0 +1,94 @@
+import { z } from 'zod'
+const text = z.string()
+const count = z.int().nonnegative()
+export const AccessModeSchema = z.enum(['closed', 'outline', 'reference'])
+export const RetellingSegmentSchema = z.strictObject({
+  id: text,
+  text,
+  durationMs: z.number().nonnegative(),
+})
+export const KnowledgePointSchema = z.strictObject({
+  id: text,
+  name: text,
+  status: z.enum(['mastered', 'partial', 'misunderstood', 'unverified']),
+  reason: text,
+})
+export const ReportSchema = z.strictObject({
+  id: text,
+  sessionId: text,
+  documentId: text,
+  contentVersion: text,
+  transcriptVersion: count,
+  round: count,
+  createdAt: text,
+  summary: text,
+  changes: text,
+  followUpQuestions: z.array(text),
+  knowledgePoints: z.array(KnowledgePointSchema),
+  mastered: count,
+  total: count,
+})
+export const SessionViewSchema = z.strictObject({
+  id: text,
+  documentId: text,
+  title: text,
+  markdown: text,
+  contentVersion: text,
+  mode: AccessModeSchema,
+  revision: count,
+  transcriptVersion: count,
+  streamState: z.enum(['idle', 'recording', 'pause', 'segment', 'interrupted']),
+  emptyCurrentSegment: z.boolean().optional(),
+  segments: z.array(RetellingSegmentSchema),
+  reports: z.array(ReportSchema),
+  status: z.enum(['draft', 'finished']),
+  finalReportId: text.nullable(),
+  finishedAt: text.nullable(),
+  memoryStatus: text.nullable(),
+})
+export const StreamClientMessageSchema = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal('start'),
+    expectedUserId: text.min(1),
+    revision: count,
+    action: z.enum(['new', 'resume']),
+  }),
+  z.strictObject({
+    type: z.literal('stop'),
+    reason: z.enum(['pause', 'segment']),
+  }),
+])
+export const StreamEventSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('ready'), epoch: count }),
+  z.strictObject({ type: z.literal('partial'), text }),
+  z.strictObject({
+    type: z.literal('confirmed'),
+    segment: RetellingSegmentSchema,
+    revision: count,
+    transcriptVersion: count,
+  }),
+  z.strictObject({ type: z.literal('stopped'), session: SessionViewSchema }),
+  z.strictObject({
+    type: z.literal('error'),
+    code: z.enum([
+      'auth',
+      'timeout',
+      'network',
+      'provider',
+      'protocol',
+      'identity_changed',
+      'authentication_required',
+      'not_found',
+      'conflict',
+      'not_configured',
+      'unavailable',
+    ]),
+  }),
+])
+export type AccessMode = z.output<typeof AccessModeSchema>
+export type RetellingSegment = z.output<typeof RetellingSegmentSchema>
+export type KnowledgePoint = z.output<typeof KnowledgePointSchema>
+export type Report = z.output<typeof ReportSchema>
+export type SessionView = z.output<typeof SessionViewSchema>
+export type StreamClientMessage = z.output<typeof StreamClientMessageSchema>
+export type StreamEvent = z.output<typeof StreamEventSchema>
