@@ -1,0 +1,3207 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>费曼复述 · 首版交互原型</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --blue: #1d4ed8;
+        --ink: #202637;
+        --shade: #56617a;
+        --muted: #68748b;
+        --line: #e2e7ef;
+        --soft: #edf3ff;
+        --green: #128265;
+        --amber: #ad640a;
+        --gray: #f5f7fc;
+      }
+      body {
+        margin: 0;
+        background: #fff;
+        font:
+          14px/1.6 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          system-ui,
+          sans-serif;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        border: 0;
+        background: transparent;
+        padding: 0;
+      }
+      button,
+      .row,
+      .between,
+      .state,
+      .chip,
+      .brand,
+      .group,
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+      button {
+        justify-content: center;
+        white-space: nowrap;
+        transition:
+          color 0.14s,
+          background 0.14s;
+      }
+      button:hover,
+      select:hover {
+        color: var(--blue);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid #83acff;
+        outline-offset: 3px;
+      }
+      svg {
+        width: 17px;
+        height: 17px;
+        flex: none;
+        vertical-align: middle;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 17px;
+        letter-spacing: 0.15px;
+      }
+      h2 {
+        font-size: 17px;
+      }
+      h3 {
+        font-size: 15px;
+      }
+      .small,
+      small {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .between {
+        display: flex;
+        justify-content: space-between;
+      }
+      .tag {
+        font-size: 12px;
+        padding: 2px 8px;
+        color: var(--shade);
+        background: #f0f3f8;
+        border-radius: 6px;
+      }
+      .blue {
+        color: var(--blue);
+      }
+      .green {
+        color: var(--green);
+      }
+      .btn {
+        padding: 8px 14px;
+        border-radius: 9px;
+        border: 1px solid #d9dfeb;
+        background: white;
+        font-weight: 550;
+        min-height: 38px;
+      }
+      .btn:hover {
+        background: #f5f8ff;
+        border-color: #b5c9fa;
+      }
+      .primary {
+        background: var(--blue);
+        color: white;
+        border-color: var(--blue);
+      }
+      .primary:hover {
+        color: white;
+        background: #153fbc;
+        border-color: #153fbc;
+      }
+      .icon {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        color: var(--shade);
+        border-radius: 7px;
+      }
+      .icon:hover {
+        background: #edf2fb;
+      }
+      .dock {
+        width: 100%;
+        max-width: 1470px;
+        margin: auto;
+        display: flex;
+        gap: 23px;
+        align-items: center;
+        min-height: 100px;
+        padding: 18px clamp(25px, 4vw, 56px);
+      }
+      .state {
+        gap: 12px;
+        flex: none;
+      }
+      .mic {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #ffebee;
+        color: #dc414c;
+      }
+      .mic svg {
+        width: 22px;
+        height: 22px;
+      }
+      .state label {
+        display: flex;
+        align-items: center;
+        font-size: 12px;
+        color: #be3642;
+        gap: 5px;
+      }
+      .state label i {
+        width: 6px;
+        height: 6px;
+        background: currentColor;
+        border-radius: 50%;
+      }
+      .state strong {
+        font-size: 20px;
+        letter-spacing: 0.6px;
+        line-height: 1.25;
+      }
+      .wave {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        gap: 3px;
+        align-items: center;
+        justify-content: center;
+        height: 48px;
+        overflow: hidden;
+        mask-image: linear-gradient(
+          90deg,
+          transparent,
+          #000 9%,
+          #000 91%,
+          transparent
+        );
+      }
+      .wave i {
+        border-radius: 5px;
+        flex: 1 0 2px;
+        background: #5586f6;
+        animation: pulse 0.8s ease-in-out infinite alternate;
+      }
+      @keyframes pulse {
+        from {
+          transform: scaleY(0.32);
+        }
+        to {
+          transform: scaleY(1.06);
+        }
+      }
+      .dock.idle .wave i {
+        animation: none;
+        transform: scaleY(0.24);
+        background: #9baac5;
+      }
+      .dock.idle .mic {
+        background: var(--soft);
+        color: var(--blue);
+      }
+      .dock.idle label {
+        color: var(--shade);
+      }
+      .dock .btn {
+        padding: 10px 17px;
+        font-size: 15px;
+      }
+      .dock .row {
+        gap: 11px;
+        flex-shrink: 0;
+      }
+      dialog {
+        border: 0;
+        margin: auto;
+        width: min(564px, calc(100vw - 48px));
+        max-width: none;
+        max-height: calc(100dvh - 78px);
+        padding: 0;
+        overflow: hidden;
+        border-radius: 17px;
+        color: inherit;
+        box-shadow: 0 20px 80px #1b2e563d;
+      }
+      dialog.wide {
+        width: min(870px, calc(100vw - 72px));
+      }
+      dialog::backdrop {
+        background: #13213e48;
+        backdrop-filter: blur(2px);
+      }
+      dialog[open] {
+        display: flex;
+        flex-direction: column;
+      }
+      .modalHead,
+      .modalBottom {
+        flex-shrink: 0;
+        padding: 14px 23px;
+      }
+      .modalHead {
+        border-bottom: 1px solid var(--line);
+      }
+      .modalBottom {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 14px;
+        border-top: 1px solid var(--line);
+      }
+      .content {
+        overflow: auto;
+        min-height: 0;
+        padding: 22px 25px 24px;
+        overscroll-behavior: contain;
+        font-size: 15px;
+      }
+      .content h2 {
+        font-size: 21px;
+        margin: 0 0 5px;
+      }
+      .content p {
+        color: #485774;
+        line-height: 1.75;
+      }
+      .content h3 {
+        margin: 16px 0 6px;
+      }
+      .box {
+        background: var(--soft);
+        border-radius: 10px;
+        padding: 13px 16px;
+        color: #304878;
+        margin: 15px 0;
+        font-size: 14px;
+      }
+      .good {
+        background: #e8f8f2;
+        color: #145f4f;
+      }
+      .box b {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .report {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 25px;
+      }
+      .details {
+        padding-left: 23px;
+        border-left: 1px solid var(--line);
+      }
+      .statusRow {
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line);
+        font-size: 14px;
+        gap: 3px;
+      }
+      .statusRow small {
+        font-size: 12px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .statusRow i {
+        height: 8px;
+        width: 8px;
+        border-radius: 3px;
+      }
+      .details .between:last-child {
+        border: none;
+      }
+      .bar {
+        display: flex;
+        gap: 3px;
+        margin: 10px 0;
+      }
+      .bar i {
+        height: 9px;
+        border-radius: 3px;
+      }
+      .book h3 {
+        font-size: 17px;
+      }
+      .book p {
+        font-size: 16px;
+      }
+      cite {
+        font-style: normal;
+        display: block;
+        border-left: 3px solid #b8cafa;
+        padding-left: 12px;
+        color: #44526d;
+        font-size: 14px;
+        margin: 12px 0;
+      }
+      #toast {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        top: 78px;
+        max-width: 95vw;
+        background: #202d49;
+        color: white;
+        border-radius: 9px;
+        box-shadow: 0 5px 16px #11224224;
+        padding: 9px 16px;
+        font-size: 13px;
+        pointer-events: none;
+      }
+      @media (max-height: 720px), (max-width: 1060px) {
+        .dock {
+          min-height: 78px;
+          padding: 12px 27px;
+          gap: 16px;
+        }
+        .dock .btn {
+          padding: 9px 13px;
+          font-size: 14px;
+        }
+        .statusRow {
+          padding: 7px 0;
+        }
+        .modalHead,
+        .modalBottom {
+          padding: 10px 20px;
+        }
+        .content {
+          padding: 16px 21px 20px;
+        }
+      }
+      @media (max-width: 880px) {
+        .dock {
+          padding: 13px 17px;
+          gap: 11px;
+        }
+        .dock .row {
+          gap: 6px;
+        }
+        .dock .btn {
+          padding: 8px 11px;
+        }
+        .wave {
+          gap: 2px;
+        }
+      }
+      @media (max-width: 750px) {
+        .state {
+          gap: 7px;
+        }
+        .state strong {
+          font-size: 16px;
+        }
+        .dock {
+          display: grid;
+          grid-template-columns: 125px minmax(0, 1fr);
+          gap: 8px;
+          padding: 9px 13px calc(12px + env(safe-area-inset-bottom));
+        }
+        .dock .row {
+          grid-column: 1/-1;
+          justify-content: space-between;
+        }
+        .dock .btn {
+          flex: auto;
+          min-height: 38px;
+          padding: 6px 7px;
+          gap: 5px;
+        }
+        .wave {
+          height: 36px;
+        }
+        .mic {
+          width: 34px;
+          height: 34px;
+        }
+        dialog,
+        dialog.wide {
+          max-height: calc(100dvh - 36px);
+          width: calc(100vw - 24px);
+        }
+        .report {
+          display: block;
+        }
+        .details {
+          border: 0;
+          padding: 0;
+          margin-top: 20px;
+        }
+        .modalBottom {
+          flex-wrap: wrap;
+          gap: 11px;
+          padding-inline: 13px;
+        }
+        .modalBottom .btn {
+          padding: 7px 11px;
+        }
+        #toast {
+          top: 110px;
+          width: max-content;
+        }
+        .content {
+          padding: 16px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+      .state label {
+        white-space: nowrap;
+      }
+      #room {
+        height: 100dvh;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 62px auto minmax(0, 1fr) auto auto;
+        background:
+          radial-gradient(ellipse 55% 58% at 50% 39%, #eaf2ff70, transparent),
+          linear-gradient(180deg, #fff 10%, #f6f9ff 57%, #fff 97%);
+        isolation: isolate;
+      }
+      header {
+        padding: 0 27px 0 92px;
+        border-bottom: 1px solid var(--line);
+        background: #fff;
+        gap: 14px;
+      }
+      header .row {
+        min-width: 0;
+        gap: 14px;
+      }
+      .brand {
+        font-size: 16px;
+        white-space: nowrap;
+        font-weight: 600;
+      }
+      .logo {
+        display: grid;
+        place-items: center;
+        height: 29px;
+        width: 29px;
+        border-radius: 9px;
+        background: var(--blue);
+        color: white;
+      }
+      .slash {
+        height: 17px;
+        border-left: 1px solid #d5dbe6;
+        transform: rotate(19deg);
+        margin: 0 1px;
+      }
+      header h1 {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      header .btn {
+        font-size: 13px;
+        min-height: 33px;
+        padding: 6px 13px;
+      }
+      #demo {
+        font-size: 13px;
+        color: #566987;
+      }
+      #demo:hover {
+        color: var(--blue);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #toolbar {
+        padding: 18px 30px 0;
+        gap: 10px;
+      }
+      .switch {
+        display: flex;
+        gap: 3px;
+        background: #eef2f8;
+        border: 1px solid #e8edf6;
+        padding: 3px;
+        border-radius: 10px;
+      }
+      .switch button {
+        gap: 6px;
+        font-size: 13px;
+        padding: 6px 13px;
+        min-height: 31px;
+        border-radius: 7px;
+        color: #4d5971;
+      }
+      .switch button[aria-pressed='true'] {
+        background: #fff;
+        color: var(--blue);
+        font-weight: 600;
+        box-shadow: 0 1px 5px #354c8120;
+      }
+      .switch button:hover {
+        color: var(--blue);
+      }
+      .switch svg {
+        width: 16px;
+      }
+      #stage {
+        min-height: 0;
+        display: flex;
+        justify-content: center;
+        max-width: 1500px;
+        margin: 0 auto;
+        width: 100%;
+        padding: 0 30px;
+      }
+      #partner {
+        min-width: 0;
+        flex: 1;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: safe center;
+        overflow: auto;
+        scrollbar-width: thin;
+        padding: 8px 0 10px;
+        gap: 0;
+      }
+      #presence {
+        --size: clamp(104px, 18vh, 196px);
+        width: var(--size);
+        height: var(--size);
+        position: relative;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        margin: 18px auto 22px;
+        z-index: 0;
+      }
+      #presence:before {
+        content: '';
+        position: absolute;
+        inset: -45%;
+        background: radial-gradient(
+          closest-side,
+          #a9d9ff99,
+          #d2e1ff61 56%,
+          transparent
+        );
+        z-index: -1;
+      }
+      .halo {
+        position: absolute;
+        border: 1px solid #b3d3ff8c;
+        border-radius: 50%;
+        inset: -7%;
+        animation: ripple 4s ease-in-out infinite;
+        z-index: -1;
+      }
+      .halo.outer {
+        inset: -16%;
+        opacity: 0.5;
+        animation-delay: -1.4s;
+      }
+      .listener-face {
+        width: 110%;
+        height: 100%;
+        position: absolute;
+        filter: drop-shadow(0 9px 9px #197e7826);
+        animation: nod 5.6s ease-in-out infinite;
+      }
+      @keyframes nod {
+        0%,
+        35%,
+        56%,
+        100% {
+          transform: translateY(0);
+        }
+        44% {
+          transform: translateY(3.5%) rotate(2deg);
+        }
+      }
+      .listening #presence:before {
+        background: radial-gradient(
+          closest-side,
+          #8cebdc88,
+          #bcf5e749 60%,
+          transparent
+        );
+      }
+      .listening .halo {
+        border-color: #84d8c980;
+        animation-duration: 6s;
+      }
+      .listening .who {
+        color: #11796f;
+      }
+      @keyframes ripple {
+        50% {
+          transform: scale(1.085);
+          opacity: 0.25;
+        }
+      }
+      #room.speaking .halo {
+        animation-duration: 1.7s;
+      }
+      #room.idle #presence * {
+        animation-play-state: paused;
+      }
+      #room.idle .orb,
+      #room.idle .listener-face {
+        filter: saturate(0.55);
+      }
+      #prompt {
+        width: 100%;
+      }
+      .who {
+        color: #3864c3;
+        font-size: 14px;
+        letter-spacing: 0.035em;
+        font-weight: 550;
+      }
+      #prompt h2 {
+        margin: 10px auto 0;
+        max-width: 24em;
+        font-weight: 550;
+        font-size: clamp(23px, 2.36vw, 34px);
+        letter-spacing: 0.015em;
+        line-height: 1.52;
+        min-height: 3.04em;
+        text-wrap: balance;
+        display: grid;
+        place-content: center;
+        padding: 0 10px;
+        color: #192849;
+      }
+      #prompt h2 span {
+        display: block;
+      }
+      .history {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 22px;
+        margin-top: 16px;
+      }
+      .history button {
+        font-size: 13px;
+        color: #546684;
+      }
+      .history button:hover,
+      .history .blue {
+        color: var(--blue);
+      }
+      .history svg {
+        width: 15px;
+      }
+      #captions {
+        position: relative;
+        margin: 0 auto 16px;
+        width: min(790px, calc(100% - 64px));
+        padding: 13px 21px 15px;
+        border: 1px solid #e0e7f4;
+        border-radius: 15px;
+        background: #ffffffd9;
+        box-shadow: 0 4px 16px #21366204;
+      }
+      #captions .between {
+        color: #697997;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      #captions .row {
+        gap: 14px;
+      }
+      #captions .row:first-child {
+        gap: 7px;
+      }
+      #captions button {
+        font-size: 12px;
+      }
+      #captions svg {
+        width: 14px;
+        height: 14px;
+      }
+      #caption {
+        margin-top: 7px;
+        height: 3.5em;
+        line-height: 1.75;
+        color: #52617c;
+        font-size: 15px;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+      }
+      #room:not(.idle) #caption span {
+        padding-right: 1px;
+        border-right: 2px solid #5482df;
+      }
+      #captions.hide {
+        width: auto;
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        padding: 0;
+      }
+      .hide #caption,
+      .hide #label {
+        display: none;
+      }
+      #captions.expanded {
+        height: min(32vh, 310px);
+        display: flex;
+        flex-direction: column;
+      }
+      .expanded #caption {
+        display: none;
+      }
+      #log {
+        overflow: auto;
+        margin-top: 9px;
+        flex: 1;
+        scrollbar-width: thin;
+        overscroll-behavior: contain;
+      }
+      .entry {
+        padding: 9px 0;
+        border-top: 1px solid var(--line);
+        display: grid;
+        grid-template-columns: 65px minmax(0, 1fr);
+        gap: 9px;
+        color: #374764;
+        line-height: 1.8;
+        font-size: 15px;
+      }
+      .entry small {
+        font-size: 12px;
+      }
+      #follow {
+        position: absolute;
+        bottom: 9px;
+        left: 50%;
+        transform: translateX(-50%);
+        border-radius: 24px;
+        padding: 4px 10px;
+        color: var(--blue);
+        background: white;
+        box-shadow: 0 2px 10px #24497826;
+        border: 1px solid #dfebff;
+      }
+      #reference {
+        width: 60%;
+        overflow: auto;
+        overscroll-behavior: contain;
+        border-right: 1px solid #dbe4f3;
+        scrollbar-width: thin;
+        padding: 6px clamp(24px, 3.3vw, 58px) 12px 14px;
+      }
+      #reference h2 {
+        font-size: 21px;
+        margin: 5px 0 16px;
+      }
+      #reference article h3 {
+        font-size: 17px;
+        margin: 19px 0 6px;
+      }
+      #reference article p {
+        font-size: 16px;
+        line-height: 1.9;
+        color: #38435a;
+      }
+      #reference article h3:first-child {
+        margin-top: 0;
+      }
+      #reference article section + section {
+        margin-top: 18px;
+      }
+      #reference article strong {
+        color: var(--blue);
+        font-weight: 550;
+      }
+      #reference .overline {
+        font-size: 13px;
+        color: #6f7e98;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #reference .chapter {
+        padding: 17px 14px;
+        font-size: clamp(16px, 1.5vw, 20px);
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        font-weight: 500;
+        margin: 5px 0;
+        border-radius: 10px;
+      }
+      .chapter span {
+        font-size: 13px;
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .chapter.current {
+        background: #e9f1ff;
+        color: var(--blue);
+      }
+      .chapter.current span {
+        color: inherit;
+      }
+      .chapter svg {
+        margin-left: auto;
+      }
+      .support #stage {
+        margin-block: 22px;
+      }
+      .support #partner {
+        padding-left: 25px;
+      }
+      .support #presence {
+        --size: clamp(72px, 12vh, 124px);
+      }
+      .support #prompt h2 {
+        font-size: clamp(18px, 1.8vw, 24px);
+        max-width: 17em;
+      }
+      .support #captions:not(.hide) {
+        width: calc(100% - 62px);
+        max-width: 1390px;
+      }
+      .support #captions.expanded {
+        height: min(28vh, 225px);
+      }
+      #room.logs #presence {
+        --size: clamp(62px, 10vh, 102px);
+        margin: 9px auto 12px;
+      }
+      #room.logs #prompt h2 {
+        font-size: clamp(17px, 2vw, 23px);
+        margin-top: 5px;
+      }
+      .logs .history {
+        margin-top: 10px;
+      }
+      #room.logs #reference {
+        padding-top: 0;
+      }
+      #demoPlay {
+        font-size: 13px;
+        color: var(--blue);
+        padding: 5px 10px;
+        border-radius: 7px;
+        background: #edf3ff;
+      }
+      #demoPlay:hover {
+        background: #dde9ff;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        background: white;
+      }
+      #toast {
+        z-index: 3;
+      }
+      @media (max-height: 720px) {
+        #room {
+          grid-template-rows: 52px auto minmax(0, 1fr) auto auto;
+        }
+        #toolbar {
+          padding-top: 12px;
+        }
+        #presence {
+          --size: clamp(78px, 16vh, 116px);
+          margin: 15px auto 18px;
+        }
+        #prompt h2 {
+          font-size: 24px;
+          margin-top: 6px;
+        }
+        .history {
+          margin-top: 11px;
+        }
+        #captions {
+          margin-bottom: 10px;
+          padding: 10px 16px;
+        }
+        #caption {
+          font-size: 14px;
+          margin-top: 4px;
+        }
+        .support #stage {
+          margin-block: 14px;
+        }
+        #room.logs #presence {
+          --size: 52px;
+          margin: 5px auto 7px;
+        }
+        #room.logs #prompt h2 {
+          margin: 0 auto;
+        }
+        #room.logs .history {
+          margin-top: 6px;
+        }
+        #reference .chapter {
+          padding: 12px;
+        }
+      }
+      @media (max-width: 930px) {
+        header {
+          padding: 0 17px;
+        }
+        #toolbar {
+          padding-inline: 18px;
+        }
+        #stage {
+          padding: 0 18px;
+        }
+        #reference {
+          padding-left: 4px;
+          padding-right: 22px;
+          width: 55%;
+        }
+        .support #partner {
+          padding-left: 16px;
+        }
+        header .row {
+          gap: 10px;
+        }
+        .switch button {
+          padding-inline: 9px;
+        }
+      }
+      @media (max-width: 750px) {
+        #room {
+          grid-template-rows: 54px auto minmax(0, 1fr) auto auto;
+        }
+        header {
+          padding: 0 12px;
+        }
+        header .row {
+          gap: 8px;
+        }
+        .brand span:last-child,
+        .slash,
+        #demo span:last-child,
+        #demoPlay span {
+          display: none;
+        }
+        header h1 {
+          font-size: 14px;
+        }
+        header .btn {
+          font-size: 12px;
+          padding: 4px 7px;
+        }
+        #toolbar {
+          padding: 10px 10px 0;
+          gap: 5px;
+          flex-wrap: wrap;
+        }
+        .switch {
+          gap: 0;
+          padding: 2px;
+        }
+        .switch button {
+          font-size: 12px;
+          padding: 5px 7px;
+          min-height: 26px;
+          gap: 3px;
+        }
+        #modes svg {
+          display: none;
+        }
+
+        #stage {
+          padding: 0 11px;
+        }
+        #prompt h2 {
+          font-size: 22px;
+          max-width: 18em;
+        }
+        .history {
+          gap: 16px;
+        }
+        #captions,
+        .support #captions:not(.hide) {
+          width: calc(100% - 24px);
+          margin-bottom: 9px;
+          padding: 10px 13px;
+        }
+        #caption {
+          font-size: 14px;
+        }
+        #captions .row {
+          gap: 11px;
+        }
+        #captions.hide {
+          margin-inline: auto;
+          width: max-content;
+        }
+        .support #stage {
+          display: flex;
+          flex-direction: column-reverse;
+          overflow: auto;
+          margin-block: 9px;
+          justify-content: flex-end;
+        }
+        .support #partner {
+          width: 100%;
+          padding: 6px 2px 12px;
+          flex: 0 0 auto;
+          display: flex;
+          flex-direction: row;
+          gap: 9px;
+          overflow: visible;
+          text-align: left;
+          border-bottom: 1px solid var(--line);
+        }
+        .support #prompt h2,
+        #room.logs.support #prompt h2 {
+          font-size: 15px;
+          margin: 2px 0;
+          padding: 0;
+          display: block;
+          min-height: 0;
+          text-wrap: initial;
+        }
+        .support #prompt h2 span {
+          display: inline;
+        }
+        .support .who {
+          font-size: 12px;
+        }
+        .support .history {
+          justify-content: start;
+          margin: 6px 0 0;
+          gap: 12px;
+        }
+        .support .history button {
+          font-size: 12px;
+        }
+        .support #presence {
+          --size: 49px;
+          margin: 0 6px;
+        }
+        #reference {
+          width: 100%;
+          padding: 12px 8px;
+          border: 0;
+          min-height: 0;
+        }
+        #reference h2 {
+          font-size: 17px;
+          margin: 0 0 6px;
+        }
+        #reference .chapter {
+          padding: 10px 7px;
+          margin: 0;
+        }
+        #reference article h3 {
+          font-size: 15px;
+        }
+        #reference article p {
+          font-size: 15px;
+        }
+        #reference .overline {
+          display: none;
+        }
+        #room.logs #presence {
+          --size: 68px;
+        }
+        #room.logs #prompt h2 {
+          font-size: 17px;
+        }
+        #captions.expanded {
+          height: 26vh;
+        }
+        #room.logs.support #presence {
+          display: none;
+        }
+      }
+      @media (max-height: 590px) {
+        #presence,
+        #room.logs #presence {
+          display: none;
+        }
+        #prompt h2 {
+          font-size: 18px;
+        }
+        #partner {
+          padding: 3px 0;
+        }
+      }
+      @media (max-width: 375px) {
+        #label svg,
+        #recent svg {
+          display: none;
+        }
+        .switch button {
+          padding-inline: 5px;
+        }
+      }
+
+      :root {
+        --soft: #edf3ff;
+        --sub: #69758a;
+        --green: #10846f;
+      }
+      #app {
+        min-height: 100dvh;
+        display: grid;
+        grid-template-columns: 212px minmax(0, 1fr);
+      }
+      #side {
+        background: #f7f8fb;
+        position: sticky;
+        top: 0;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid var(--line);
+        padding: 20px 13px 14px;
+        gap: 5px;
+      }
+      #side .branding {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 16px;
+        font-weight: 620;
+        margin: 0 6px 27px;
+      }
+      #side button {
+        width: 100%;
+        justify-content: flex-start;
+        padding: 10px 12px;
+        gap: 12px;
+        border-radius: 9px;
+        font-size: 14px;
+      }
+      #side button:hover,
+      .docrow:hover,
+      .pick:hover {
+        background: #f6f9ff;
+      }
+      #side button.active {
+        background: #e5edff;
+        color: var(--blue);
+        font-weight: 600;
+      }
+      #side .profile {
+        margin-top: 14px;
+        border-top: 1px solid var(--line);
+        padding: 17px 8px 4px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .profile i {
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: #e0e9ff;
+        color: #3257af;
+        width: 32px;
+        height: 32px;
+        font-style: normal;
+      }
+      #recents {
+        flex: 1;
+        overflow: hidden;
+        padding: 22px 11px;
+        color: var(--sub);
+        font-size: 13px;
+      }
+      #recents small {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 15px;
+        color: #828ca0;
+      }
+      #recents div {
+        margin: 0 0 17px;
+      }
+      #workspace {
+        min-width: 0;
+      }
+      .top {
+        padding: 0 26px;
+        height: 62px;
+        border-bottom: 1px solid var(--line);
+        color: var(--shade);
+      }
+      .top .row {
+        gap: 16px;
+      }
+      .top .row b {
+        font-size: 15px;
+        color: var(--ink);
+      }
+      .top button,
+      #past {
+        font-size: 13px;
+      }
+      #main {
+        width: min(100% - 72px, 1120px);
+        margin: 28px auto 60px;
+      }
+      #main h1 {
+        font-size: 25px;
+        letter-spacing: -0.6px;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--sub);
+        line-height: 1.65;
+      }
+      #main .pair {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        gap: 18px;
+        margin: 20px 0 32px;
+      }
+      .next,
+      .week {
+        position: relative;
+        border: 1px solid var(--line);
+        border-radius: 17px;
+        padding: 21px 24px;
+        min-width: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .next {
+        background:
+          radial-gradient(ellipse at 88% 28%, #dcf7f7, transparent 58%),
+          linear-gradient(115deg, #f3f7ff, #e7f0ff);
+        border-color: #dce7fc;
+        align-items: flex-start;
+      }
+      .next > * {
+        z-index: 1;
+      }
+      .next .eyebrow {
+        color: #315fb8;
+        font-size: 13px;
+        font-weight: 550;
+      }
+      .next h2 {
+        font-size: clamp(18px, 1.6vw, 24px);
+        margin: 13px 0 5px;
+        max-width: 76%;
+      }
+      .truncate {
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      .next p {
+        color: #50627e;
+        font-size: 14px;
+        max-width: 72%;
+        margin-bottom: 18px;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+      }
+      .next .btn {
+        margin-top: auto;
+      }
+      .next .mascot {
+        position: absolute;
+        width: 23%;
+        top: 47%;
+        right: 4%;
+        transform: translateY(-50%);
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+        z-index: 0;
+      }
+      .mascot:before,
+      .mascot:after {
+        position: absolute;
+        inset: -15%;
+        border: 1px solid #85cfc85e;
+        border-radius: 50%;
+        content: '';
+      }
+      .mascot:after {
+        inset: -36%;
+        opacity: 0.5;
+      }
+      .mascot svg {
+        width: 100%;
+        height: auto;
+        filter: drop-shadow(0 9px 10px #308c892a);
+      }
+      .nums {
+        display: flex;
+        margin-bottom: 10px;
+      }
+      .nums div {
+        flex: 1;
+        font-size: 13px;
+        color: var(--sub);
+      }
+      .nums div + div {
+        border-left: 1px solid var(--line);
+        padding-left: 24px;
+      }
+      .nums strong {
+        display: block;
+        font-size: 27px;
+        color: var(--ink);
+        line-height: 1.35;
+        margin-top: 3px;
+      }
+      .nums span {
+        font-weight: 400;
+        font-size: 13px;
+        color: var(--sub);
+      }
+      .plot {
+        display: flex;
+        align-items: stretch;
+        justify-content: space-between;
+        gap: 5px;
+        margin-top: auto;
+      }
+      .plot button {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        font-size: 11px;
+        color: #677690;
+        gap: 3px;
+        border-radius: 7px;
+      }
+      .plot button:hover {
+        background: #f3f7fe;
+      }
+      .plot i {
+        display: block;
+        width: 48%;
+        max-width: 30px;
+        border-radius: 5px 5px 2px 2px;
+        background: #b0c9ff;
+      }
+      .plot button:last-child i,
+      .plot button:hover i {
+        background: #3469e7;
+      }
+      .plot button:last-child {
+        color: var(--blue);
+      }
+      .plot b {
+        font-size: 12px;
+      }
+      .controls {
+        gap: 14px;
+        margin: 22px 0 15px;
+        flex-wrap: wrap;
+      }
+      .controls h2 {
+        font-size: 18px;
+      }
+      .controls small {
+        font-weight: 400;
+      }
+      .controls .row {
+        gap: 10px;
+      }
+      .search,
+      .filter,
+      select.select {
+        border: 1px solid #dfe4ed;
+        background: white;
+        border-radius: 8px;
+        padding: 7px 10px;
+        font-size: 13px;
+        line-height: 20px;
+      }
+      .search svg {
+        color: var(--sub);
+        width: 15px;
+      }
+      .search input {
+        width: 132px;
+        border: 0;
+        font: inherit;
+        outline: none;
+      }
+      .search:focus-within {
+        border-color: var(--blue);
+      }
+      .table {
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        overflow: hidden;
+      }
+      .docrow,
+      .columns {
+        display: grid;
+        grid-template-columns:
+          minmax(180px, 1.65fr) minmax(150px, 1fr) minmax(120px, 0.7fr)
+          90px;
+        align-items: center;
+        gap: 24px;
+        padding: 15px 21px;
+        width: 100%;
+        text-align: left;
+      }
+      .columns {
+        padding-block: 10px;
+        color: var(--sub);
+        font-size: 12px;
+        background: #f7f9fc;
+      }
+      .columns span:last-child {
+        text-align: right;
+      }
+      .docrow {
+        border-top: 1px solid var(--line);
+        min-height: 76px;
+      }
+      .docrow .name {
+        min-width: 0;
+        justify-content: flex-start;
+        gap: 12px;
+        white-space: normal;
+        text-align: left;
+      }
+      .docrow .name > span:last-child {
+        min-width: 0;
+      }
+      .name strong,
+      .name small {
+        display: block;
+      }
+      .name small {
+        font-size: 12px;
+        margin-top: 2px;
+      }
+      .fileicon {
+        width: 34px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        background: #edf3ff;
+        color: #4a73d3;
+        border-radius: 9px;
+        flex: none;
+      }
+      .fileicon svg {
+        width: 19px;
+        height: 19px;
+      }
+      .docrow .outcome {
+        display: block;
+        text-align: left;
+        font-size: 13px;
+        min-width: 0;
+      }
+      .outcome .bar {
+        margin: 6px 0 0;
+      }
+      .outcome .bar i {
+        height: 6px;
+      }
+      .action {
+        font-weight: 550;
+        color: var(--blue);
+        font-size: 13px;
+        gap: 2px;
+        justify-self: end;
+      }
+      .action svg {
+        width: 15px;
+      }
+      .when {
+        font-size: 13px;
+        color: var(--sub);
+      }
+      .narrow #app {
+        grid-template-columns: 1fr;
+      }
+      .narrow #side,
+      .mobile {
+        display: none;
+      }
+      .content,
+      .entry,
+      #reference,
+      .docrow,
+      .top {
+        overflow-wrap: anywhere;
+      }
+      .content .pick {
+        width: 100%;
+        text-align: left;
+        justify-content: start;
+        align-items: center;
+        gap: 14px;
+        border: 1px solid var(--line);
+        padding: 12px 15px;
+        border-radius: 11px;
+        white-space: normal;
+        margin-top: 10px;
+      }
+      .pick span {
+        flex: 1;
+        min-width: 0;
+      }
+      .pick svg {
+        color: var(--muted);
+        height: 20px;
+        width: 20px;
+      }
+      .pick small,
+      .pick b {
+        display: block;
+      }
+      .pick[aria-pressed='true'] {
+        color: var(--blue);
+        background: #f3f7ff;
+        border-color: #6896fe;
+        box-shadow: 0 0 0 1px #6896fe;
+      }
+      .pick[aria-pressed='true'] svg {
+        color: var(--blue);
+      }
+      .content .minor {
+        font-size: 13px;
+        color: var(--sub);
+        margin: 15px 0 0;
+      }
+      select.select {
+        max-width: 100%;
+        color: var(--blue);
+      }
+      .content .bar {
+        margin-bottom: 16px;
+      }
+      .content .select {
+        margin: 0 0 16px;
+      }
+      .trans-note {
+        font-size: 13px;
+        white-space: pre-wrap;
+      }
+      .entry div,
+      #reference p,
+      .raw {
+        white-space: pre-wrap;
+      }
+      textarea {
+        border: 1px solid #d5deee;
+        border-radius: 9px;
+        resize: vertical;
+        padding: 10px 14px;
+        width: 100%;
+        margin: 4px 0 10px;
+        color: inherit;
+        font: inherit;
+        min-height: 93px;
+      }
+      #file {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+      }
+      .drop {
+        display: grid;
+        gap: 9px;
+        justify-items: center;
+        padding: 32px 16px;
+        border: 1px dashed #95afe5;
+        border-radius: 12px;
+        background: #f5f8ff;
+        cursor: pointer;
+        text-align: center;
+        color: var(--blue);
+      }
+      .drop:focus-within {
+        outline: 2px solid #5482df;
+      }
+      .drop svg {
+        width: 28px;
+        height: 28px;
+      }
+      #room header {
+        padding-left: 26px;
+      }
+      #room #prompt h2 {
+        min-height: auto;
+      }
+      #toolbar #saved {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #saved svg {
+        width: 15px;
+        color: var(--green);
+      }
+      #room #stage {
+        padding-inline: 32px;
+      }
+      #room .history {
+        margin-top: 12px;
+      }
+      #room .history small {
+        font-size: 13px;
+      }
+      #room .history:empty {
+        display: none;
+      }
+      #past {
+        color: #516586;
+      }
+      #prompt h2 {
+        overflow-wrap: anywhere;
+      }
+      .modalBottom {
+        gap: 10px;
+      }
+      .modalHead {
+        gap: 12px;
+      }
+      .modalHead h3 {
+        min-width: 0;
+      }
+      #toast {
+        max-width: min(90%, 500px);
+      }
+      .empty {
+        padding: 38px;
+        text-align: center;
+        color: var(--sub);
+      }
+      @media (max-width: 1150px) {
+        #app {
+          grid-template-columns: 184px minmax(0, 1fr);
+        }
+        #side {
+          padding-inline: 9px;
+        }
+        #main {
+          width: calc(100% - 44px);
+        }
+        .docrow,
+        .columns {
+          gap: 14px;
+          padding-inline: 15px;
+        }
+        .next,
+        .week {
+          padding: 18px;
+        }
+      }
+      @media (max-width: 990px) {
+        #app {
+          grid-template-columns: 1fr;
+        }
+        #side,
+        #collapse {
+          display: none;
+        }
+        .mobile {
+          display: inline-flex;
+        }
+        .top {
+          padding-inline: 18px;
+        }
+      }
+      @media (max-width: 750px) {
+        #main {
+          width: calc(100% - 30px);
+          margin-top: 18px;
+        }
+        #main h1 {
+          font-size: 22px;
+        }
+        .top .row {
+          gap: 10px;
+        }
+        .top {
+          height: 54px;
+          padding-inline: 14px;
+        }
+        .top small,
+        .top .demotext,
+        .when,
+        .columns,
+        .date {
+          display: none;
+        }
+        #main .pair {
+          grid-template-columns: 1fr;
+          margin: 12px 0 20px;
+          gap: 12px;
+        }
+        .next,
+        .week {
+          padding: 16px;
+        }
+        .next h2 {
+          margin-top: 6px;
+        }
+        .next p {
+          font-size: 13px;
+          margin-bottom: 12px;
+        }
+        .nums div + div {
+          padding-left: 10px;
+        }
+        .nums strong {
+          font-size: 21px;
+        }
+        .nums {
+          margin-bottom: 0;
+        }
+        .week {
+          flex-direction: row;
+          gap: 12px;
+          align-items: center;
+        }
+        .nums {
+          flex-direction: column;
+          gap: 6px;
+        }
+        .nums div + div {
+          border: 0;
+          padding: 0;
+        }
+        .nums div {
+          font-size: 12px;
+        }
+        .plot {
+          flex: 1;
+          gap: 2px;
+          margin: 0;
+        }
+        .docrow {
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 7px 12px;
+          padding: 13px;
+        }
+        .docrow .action {
+          grid-column: 2;
+          grid-row: 1;
+        }
+        .docrow .outcome {
+          grid-column: 1/-1;
+          display: flex;
+          gap: 12px;
+          align-items: center;
+          padding-left: 46px;
+        }
+        .outcome .bar {
+          flex: 1;
+          margin: 0;
+        }
+        .docrow .name {
+          gap: 10px;
+        }
+        .controls {
+          gap: 8px;
+        }
+        .controls .row {
+          width: 100%;
+        }
+        .search {
+          flex: 1;
+          min-width: 0;
+        }
+        .search input {
+          width: 100%;
+        }
+        #room header {
+          padding-inline: 10px;
+        }
+        #room #stage {
+          padding-inline: 12px;
+        }
+        #saved {
+          font-size: 11px;
+        }
+        #saved svg,
+        #saved .vendor,
+        #past svg,
+        #toolbar #saved .extra {
+          display: none;
+        }
+        #room .history small {
+          font-size: 12px;
+        }
+        #captions .row {
+          gap: 7px;
+        }
+        #captions .row button {
+          gap: 2px;
+        }
+        #captions .row button svg {
+          display: none;
+        }
+        #label {
+          font-size: 11px;
+        }
+        .modalBottom {
+          gap: 8px;
+        }
+        #past {
+          font-size: 12px;
+        }
+      }
+
+      .listener-face {
+        fill: none;
+      }
+      #room.idle .orb {
+        display: none;
+      }
+      .narrow .mobile {
+        display: inline-flex;
+      }
+      #captions .row button#recent {
+        font-weight: 550;
+      }
+      #partner .history {
+        min-height: 18px;
+      }
+      #partner .history:empty {
+        display: none;
+      }
+      @media (max-width: 750px) {
+        #room:not([hidden]) ~ #toast {
+          top: auto;
+          bottom: 132px;
+        }
+        #main .docrow > small {
+          padding-left: 44px;
+        }
+        #main .docrow > small,
+        .docrow .outcome {
+          grid-column: 1/-1;
+        }
+      }
+    </style>
+    <!--
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+—-
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+  </head>
+  <body>
+    <svg
+      width="0"
+      height="0"
+      aria-hidden="true"
+      style="position: absolute; width: 0; height: 0"
+    >
+      <defs>
+        <g id="listener">
+          <defs>
+            <radialGradient id="mint" cx=".42" cy=".28" r=".78">
+              <stop stop-color="#f1fffb" />
+              <stop offset=".55" stop-color="#b7f3e1" />
+              <stop offset=".86" stop-color="#73d9c9" />
+              <stop offset="1" stop-color="#50b5b9" />
+            </radialGradient>
+            <linearGradient id="headband" x2="0" y2="1">
+              <stop stop-color="#54bfaf" />
+              <stop offset="1" stop-color="#166467" />
+            </linearGradient>
+            <linearGradient id="cushion" x2=".4" y2="1">
+              <stop stop-color="#5aded0" />
+              <stop offset=".5" stop-color="#26a8a1" />
+              <stop offset="1" stop-color="#14797e" />
+            </linearGradient>
+            <g id="earpad">
+              <rect
+                x="2"
+                y="58"
+                width="20"
+                height="30"
+                rx="10"
+                fill="url(#headband)"
+              />
+              <rect
+                x="8"
+                y="51"
+                width="17"
+                height="43"
+                rx="8.5"
+                fill="#16585f"
+              />
+              <rect
+                x="7"
+                y="51"
+                width="14"
+                height="42"
+                rx="7"
+                fill="url(#cushion)"
+              />
+              <path
+                d="M10 73V59q0-4 4-5"
+                stroke="#d2fff6"
+                opacity=".63"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </g>
+          </defs>
+          <path
+            d="M11 69V58C11-11 121-11 121 58V69"
+            stroke="url(#headband)"
+            stroke-width="9"
+          />
+          <path
+            d="M14 42C28-9 104-9 118 42"
+            stroke="#d2fff9"
+            stroke-width="2"
+            opacity=".72"
+          />
+          <rect
+            x="18"
+            y="19"
+            width="96"
+            height="90"
+            rx="33"
+            fill="url(#mint)"
+            stroke="#fff"
+            stroke-opacity=".65"
+          />
+          <path
+            d="M32 40q7-14 25-14"
+            stroke="white"
+            stroke-width="4"
+            opacity=".74"
+            stroke-linecap="round"
+          />
+          <use href="#earpad" />
+          <use href="#earpad" transform="translate(132 0) scale(-1 1)" />
+          <g stroke="#155960" stroke-linecap="round">
+            <path d="M41 61q6 8 13 0m24 0q6 8 13 0" stroke-width="4" />
+            <path d="M60 73q6 6 12 0" stroke-width="3" />
+          </g>
+          <g fill="#ffa49c" opacity=".56">
+            <ellipse cx="41" cy="73" rx="6.5" ry="3.4" />
+            <ellipse cx="91" cy="73" rx="6.5" ry="3.4" />
+          </g>
+        </g>
+      </defs>
+    </svg>
+    <div id="app"></div>
+    <div id="room" hidden>
+      <header class="between">
+        <div class="row">
+          <button
+            id="exitRoom"
+            class="icon"
+            aria-label="保存并返回"
+            title="保存草稿并返回"
+            onclick="exitRoom()"
+          ></button
+          ><i class="slash"></i>
+          <h1 id="docTitle"></h1>
+        </div>
+        <div class="row">
+          <button id="demoPlay" aria-label="模拟讲解" onclick="more()"></button>
+          <button id="past" onclick="pastReports()">历轮报告</button>
+          <button class="btn" onclick="endSession()">结束复述</button>
+        </div>
+      </header>
+      <nav id="toolbar" class="between" aria-label="讲解设置">
+        <div id="modes" class="switch" aria-label="查阅方式"></div>
+        <small id="saved"></small>
+      </nav>
+      <main id="stage">
+        <section id="reference" aria-label="参考文档" hidden></section>
+        <section id="partner" class="listening" aria-label="AI 搭档">
+          <div id="presence" aria-hidden="true">
+            <div class="halo outer"></div>
+            <div class="halo"></div>
+            <svg class="listener-face" viewBox="0 0 132 120">
+              <use href="#listener" />
+            </svg>
+          </div>
+          <div id="prompt"></div>
+        </section>
+      </main>
+      <section id="captions" aria-label="讲解字幕">
+        <div class="between">
+          <div id="label" class="row"></div>
+          <div class="row">
+            <button id="recent" class="blue" onclick="editText()"></button>
+            <button id="expand" onclick="cap(view === 2 ? 1 : 2)"></button>
+            <button id="hide" onclick="cap(view === 0 ? 1 : 0)"></button>
+          </div>
+        </div>
+        <div id="caption"><span id="tail"></span></div>
+        <div id="log" aria-label="完整转写" tabindex="0" hidden></div>
+        <button id="follow" onclick="bottom()" hidden>回到最新</button>
+      </section>
+      <footer><div id="dock" class="dock"></div></footer>
+    </div>
+    <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+    <div id="toast" hidden role="status"></div>
+    <script>
+      const icons = {
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        settings:
+          '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+        sparkles:
+          '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
+        mic: '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
+        'square-pen':
+          '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
+        'book-open':
+          '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>',
+        'panel-left':
+          '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+        target:
+          '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+        'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+        'calendar-days':
+          '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+        check: '<path d="M20 6 9 17l-5-5"/>',
+        'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+        search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+        'file-text':
+          '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+        'circle-check':
+          '<circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>',
+        'circle-help':
+          '<circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>',
+        list: '<path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/>',
+        captions:
+          '<rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4m4 0h2M7 11h2m4 0h4"/>',
+        'chevron-up': '<path d="m18 15-6-6-6 6"/>',
+        'eye-off':
+          '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+        headphones:
+          '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+        'audio-lines':
+          '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
+        'scan-line':
+          '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>',
+        'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+        pause:
+          '<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/>',
+        play: '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
+        square: '<rect width="18" height="18" x="3" y="3" rx="2"/>',
+        plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+        'clipboard-check':
+          '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+        info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+        'clock-3': '<circle cx="12" cy="12" r="10"/><path d="M12 6v6h4"/>',
+        'message-circle-question-mark':
+          '<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>',
+        'rotate-ccw':
+          '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+        'corner-down-right':
+          '<path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
+        'fast-forward':
+          '<path d="M12 6a2 2 0 0 1 3.414-1.414l6 6a2 2 0 0 1 0 2.828l-6 6A2 2 0 0 1 12 18z"/><path d="M2 6a2 2 0 0 1 3.414-1.414l6 6a2 2 0 0 1 0 2.828l-6 6A2 2 0 0 1 2 18z"/>',
+        back: '<path d="M19 12H5m7-7-7 7 7 7"/>',
+        upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
+      }
+      const $ = id => document.getElementById(id)
+      const ic = n =>
+        '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        icons[n] +
+        '</svg>'
+      const chapters = [
+        [
+          '连接建立与三次握手',
+          '客户端发送 SYN，请求建立连接并提供初始序列号。服务端回复 SYN 和 ACK，告知自己的初始序列号并确认客户端的 SYN。客户端再回 ACK，完成双方初始序列号的确认。',
+        ],
+        [
+          '为什么需要三次握手',
+          '最后一个 ACK 使服务端能确认客户端收到了自己的初始序列号。如果网络中延迟的旧 SYN 到达，客户端可以识别不符合当前连接状态的应答，避免服务端直接建立过期连接。',
+        ],
+        [
+          '连接释放与四次挥手',
+          'TCP 是全双工的，两个方向可以分别关闭。主动关闭方发出 FIN，对端用 ACK 确认后，依旧可以把剩余数据发完。等对端也发出 FIN，主动关闭方再回 ACK。若对端没有更多数据要发，中间的 ACK 与 FIN 可以合并。',
+        ],
+        [
+          'TIME_WAIT 与重传',
+          '正常关闭时，最后发送 ACK 的一方进入 TIME_WAIT，等待两倍的最大报文生存时间（2MSL）。若最后的 ACK 丢失，对端会重传 FIN，此时还能重新发送 ACK。等待也让旧连接的延迟报文有时间在网络中消失。',
+        ],
+      ]
+      const data = [
+        [
+          'TCP 连接的建立与释放',
+          '三次握手的过程|序列号同步|SYN 的作用|确认号的含义|为什么要三次握手|全双工连接|四次挥手的顺序|TIME_WAIT 的作用|重传时机|FIN 与 ACK 的区别',
+          [7, 2, 1, 0],
+          3,
+          '今天 14:20',
+          3,
+          '为什么收到 FIN 后，还能继续发送数据？',
+          '收到 FIN 说明对方结束了发送。本端先回 ACK，仍然可以继续发送剩余数据，发完后才发送自己的 FIN。',
+          '收到 FIN 就表示双方都不能再发送数据了。',
+          '你已经解释了三次握手如何避免历史连接。再试着区分确认对方关闭和主动结束发送。',
+        ],
+        [
+          'React Fiber 工作原理',
+          '工作单元|Fiber 树|双缓存|渲染阶段|时间切片|调度优先级|Lane 模型|提交阶段',
+          [5, 1, 0, 2],
+          2,
+          '昨天 20:10',
+          2,
+          '如何决定哪个更新先执行？',
+          '更新有不同的优先级。调度器可以先处理紧急更新，稍后再处理低优先级更新。',
+          '任务可以分成很多小段，但我还说不清它们的执行顺序。',
+          '你能用自己的话解释时间切片。试着举例说明输入框更新与列表渲染如何调度。',
+        ],
+        [
+          '浏览器的缓存机制',
+          '强缓存|协商缓存|ETag|Last-Modified|304 响应|过期时间|刷新行为|no-cache 和 no-store|共享缓存',
+          [6, 1, 1, 1],
+          2,
+          '12 月 17 日',
+          1,
+          'no-cache 允许浏览器保存响应吗？',
+          '允许保存，但再次使用前需要验证。no-store 才要求缓存不得存储该响应。',
+          '我以为这两个指令都表示禁止保存。',
+          '你已经能解释协商缓存如何节省传输量。可以再对比两个缓存指令。',
+        ],
+        [
+          '数据库事务与隔离级别',
+          '原子性|一致性|持久性|脏读|不可重复读|幻读|可串行化',
+          [5, 1, 0, 1],
+          1,
+          '12 月 15 日',
+          1,
+          '幻读与不可重复读的区别是什么？',
+          '不可重复读可以表现为同一行的数据变了，幻读则涉及同一个范围查询匹配的行集合发生变化。',
+          '我知道同一个查询可能得到不同结果。',
+          '你可以描述不可重复读了。再举一个范围查询的例子比较幻读。',
+        ],
+        [
+          'JavaScript 事件循环',
+          '调用栈|任务队列|异步回调|微任务执行顺序|渲染时机|异步异常',
+          [3, 2, 0, 1],
+          1,
+          '12 月 10 日',
+          0,
+          'Promise 回调与定时器谁先执行？',
+          '同一任务中安排的 Promise.then 微任务会在当前调用栈清空后、下一个定时器任务之前执行。',
+          '两个都要等同步代码执行完。',
+          '同步代码与异步回调的关系已经很清楚。再试着区分微任务和普通任务。',
+        ],
+        [
+          '从向量到语义检索',
+          '向量表示|嵌入模型|余弦相似度|索引|召回|重排',
+          [0, 0, 0, 6],
+          0,
+          '尚未复述',
+          0,
+          '怎样用向量比较两段文字的相似度？',
+          '把两段文字分别编码成向量后，可以用余弦相似度比较它们的方向是否接近。',
+          '',
+          '从一个简单的检索例子开始，试着讲清楚每一步。',
+        ],
+      ]
+      const wave = Array.from(
+        { length: 138 },
+        (_, i) =>
+          '<i style="height:' +
+          Math.round(
+            4 +
+              Math.abs(
+                Math.sin(i * 0.28) * Math.cos(0.05 * i) * Math.cos(0.81 * i),
+              ) *
+                43,
+          ) +
+          'px;animation-delay:-' +
+          ((i * 73) % 1200) +
+          'ms;animation-duration:' +
+          (360 + ((i * 43) % 520)) +
+          'ms"></i>',
+      ).join('')
+
+      const room = $('room'),
+        app = $('app'),
+        dlg = $('modal')
+      const esc = s =>
+        String(s ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+      const names = ['已掌握', '理解不充分', '存在误解', '尚未验证'],
+        colors = ['#319a89', '#ecae45', '#e6786a', '#dce3ef']
+      const modeNames = ['完全脱稿', '大纲提示', '自由查阅'],
+        vendors = ['阿里云百炼', '火山引擎']
+      const fmt = n =>
+        [Math.floor(n / 60), n % 60]
+          .map(x => String(x).padStart(2, '0'))
+          .join(':')
+      const button = (action, text, cls = 'btn', icon = '') =>
+        `<button class="${cls}" onclick="${action}">${icon ? ic(icon) : ''}${text}</button>`
+      const primary = (action, text, icon) =>
+        button(action, text, 'btn primary', icon)
+      const total = arr => arr.reduce((a, b) => a + b, 0)
+      const bar = nums =>
+        `<div class="bar" role="img" aria-label="${nums.map((n, i) => names[i] + ' ' + n + ' 项').join('，')}">${nums.map((n, i) => (n ? `<i title="${names[i]} ${n} 项" style="flex:${n};background:${colors[i]}"></i>` : '')).join('')}</div>`
+      const when = ago => {
+        let t = new Date()
+        t.setDate(t.getDate() - ago)
+        return t
+      }
+      const stamp = (n, time = false) => {
+        let d = new Date(n),
+          label =
+            ['今天', '昨天', '前天'].find(
+              (x, i) => d.toDateString() == when(i).toDateString(),
+            ) || d.getMonth() + 1 + ' 月 ' + d.getDate() + ' 日'
+        return label + (time ? ' ' + d.toTimeString().slice(0, 5) : '')
+      }
+      function example() {
+        const refs = [
+          chapters,
+          [
+            [
+              '工作单元',
+              'Fiber 表示一个可独立处理的工作单元。每个节点都记录相关组件的状态和待处理的更新。',
+            ],
+            [
+              '调度与时间切片',
+              '渲染工作可以暂停，优先处理用户输入，稍后继续计算较大的列表。',
+            ],
+            ['提交', '提交阶段把已完成的变更应用到页面。'],
+          ],
+          [
+            ['强缓存', '缓存仍然新鲜时，浏览器可以直接使用本地副本。'],
+            [
+              '协商缓存',
+              '通过 ETag 或 Last-Modified 验证，如果内容没有变化，服务器可以返回 304。',
+            ],
+            [
+              '缓存指令',
+              'no-cache 要求复用前验证，no-store 指示不要存储响应。',
+            ],
+          ],
+          [
+            ['事务的原子性', '一次转账的转出和转入需要一起成功或一起撤销。'],
+            [
+              '隔离级别',
+              '多个事务同时执行时，隔离级别决定一个事务能看到其他事务的哪些修改。',
+            ],
+            [
+              '并发读取',
+              '重复查询同一行与查询一组满足条件的行，可能遇到不同的并发读取现象。',
+            ],
+          ],
+          [
+            ['同步任务', '当前调用栈上的同步代码先执行完毕。'],
+            [
+              '微任务',
+              '当前任务结束后会执行微任务，常见例子是 Promise.then 回调。',
+            ],
+            ['定时器', '定时器到期后，回调仍需等待调度。'],
+          ],
+          [
+            ['向量表示', '文本可以表示为一组数字。'],
+            ['相似度', '使用余弦相似度可以衡量两个向量的方向有多接近。'],
+            [
+              '语义检索',
+              '从候选文本中检索出与问题相似的内容，再按相关性排序。',
+            ],
+          ],
+        ]
+        const docs = data.map(
+          (
+            [title, topics, nums, count, date, gain, q, answer, quote, tip],
+            id,
+          ) => {
+            const points = topics.split('|')
+            const doc = {
+              title,
+              points,
+              nums,
+              refs: refs[id],
+              q,
+              answer,
+              quote,
+              tip,
+              hist: [],
+            }
+            for (const day of [[0, 3, 8], [1, 5], [1, 6], [4], [9], []][id]) {
+              let end =
+                when(day).getTime() -
+                Math.min(
+                  60000 * (id + 1) * 6,
+                  Date.now() - new Date().setHours(0, 0, 0, 0),
+                )
+              let rep = {
+                nums,
+                q,
+                tip,
+                quote,
+                at: end,
+                labels: points,
+                round: 1,
+                parts: [],
+                elapsed: 180 + id * 26 + day,
+              }
+              if (id === 0) {
+                rep.labels = [
+                  '三次握手的过程',
+                  '初始序列号同步',
+                  'SYN 与 ACK 的作用',
+                  '确认号的含义',
+                  '全双工与半关闭',
+                  'FIN 与 ACK 的区别',
+                  'TIME_WAIT 的作用',
+                  '最后一次 ACK 丢失',
+                ]
+                rep.nums = [4, 1, 1, 2]
+              }
+              doc.hist.push({ end, reps: [rep] })
+            }
+            return doc
+          },
+        )
+        return { docs, provider: 0, configured: [true, false] }
+      }
+      const key = 'feynman-mvp-v2'
+      let db,
+        volatile = false
+      try {
+        db = JSON.parse(sessionStorage.getItem(key))
+      } catch {
+        volatile = true
+      }
+      if (!db) db = example()
+      let docs = db.docs
+      function persist() {
+        try {
+          sessionStorage.setItem(key, JSON.stringify(db))
+          volatile = false
+        } catch {
+          volatile = true
+        }
+        if (!$('room').hidden)
+          $('saved').innerHTML =
+            ic(volatile ? 'info' : 'circle-check') +
+            `<span class="vendor">${vendors[db.provider]} · </span>${volatile ? '仅本页有效' : '草稿已保存'}`
+      }
+      let timer
+      function notify(s) {
+        clearTimeout(timer)
+        $('toast').textContent = s
+        $('toast').hidden = false
+        timer = setTimeout(() => ($('toast').hidden = true), 2600)
+      }
+      function modal(title, content, actions = '', wide = false) {
+        $('toast').hidden = true
+        dlg.classList.toggle('wide', wide)
+        dlg.innerHTML = `<div class="between modalHead"><h3 class="truncate" id="modalTitle">${esc(title)}</h3><button class="icon" aria-label="关闭" onclick="dlg.close()">${ic('x')}</button></div><div class="content">${content}</div>${actions ? '<div class="modalBottom">' + actions + '</div>' : ''}`
+        if (!dlg.open) dlg.showModal()
+        dlg.querySelector('.content').scrollTop = 0
+      }
+      function info() {
+        modal(
+          '体验首版原型',
+          `<h2>选一篇文档，讲给倾听者听</h2>
+<p>从「开始复述」进入后，示例文字会逐步出现。点「模拟讲解」可补充示例。暂停后能修正转写，提交评估后可根据追问继续讲解。</p>
+<div class="box">这是本地交互演示，转写、评估、语音服务连接与记忆更新均为模拟。不会请求麦克风或上传文档。示例报告用于体验流程，无法判断真实掌握程度。</div>
+<p class="minor">导入内容、草稿与历史仅在当前标签页暂存。关闭标签页或重置演示后清除。</p>`,
+          button('resetDemo()', '重置演示', 'btn', 'rotate-ccw') +
+            primary('dlg.close()', '知道了'),
+        )
+      }
+      function resetDemo() {
+        modal(
+          '重置演示',
+          '<p>清除当前原型中导入的文档、草稿和新增记录，恢复初始示例数据？</p>',
+          button('info()', '取消') + primary('resetNow()', '确认重置'),
+        )
+      }
+      function resetNow() {
+        db = example()
+        docs = db.docs
+        persist()
+        home(false)
+      }
+      let lib = false,
+        filter = 'all',
+        query = ''
+      function home(library = false) {
+        dlg.close()
+        room.hidden = true
+        app.hidden = false
+        session = null
+        live = false
+        lib = library
+        filter = 'all'
+        query = ''
+        const nav = (v, icon, label) =>
+          button('home(' + v + ')', label, lib === v ? 'active' : '', icon)
+        app.innerHTML = `<aside id="side"><div class="branding"><span class="logo">${ic('sparkles')}</span>费曼学习搭档</div>
+${nav(true, 'book-open', '知识库')}${nav(false, 'mic', '费曼复述')}
+<div id="recents"><small>最近会话</small>${['理解 TCP 三次握手', 'React 渲染与调度机制', 'HTTP 缓存的使用', '数据库事务隔离级别', '理解 JS 事件循环'].map(t => '<div>' + t + '</div>').join('')}</div>
+${button('settings()', '语音识别设置', '', 'settings')}<div class="profile"><i>林</i>林同学</div></aside>
+<section id="workspace"><div class="top between"><div class="row"><button id="collapse" aria-label="切换侧栏" onclick="document.body.classList.toggle('narrow')">${ic('panel-left')}</button>
+<b>${lib ? '知识库' : '费曼复述'}</b>${button('home(' + !lib + ')', lib ? '费曼复述' : '知识库', 'mobile', lib ? 'mic' : 'book-open')}</div>
+<div class="row"><small>交互原型 · 示例数据</small><button class="mobile" aria-label="语音识别设置" onclick="settings()">${ic('settings')}</button>${button('info()', '演示说明', '', 'circle-help')}</div></div>
+<main id="main">${lib ? `<div class="between"><h1>知识库</h1>${primary('importMd()', '导入 Markdown', 'upload')}</div>` : overview()}
+<div class="between controls"><h2>${lib ? '全部文档' : '我的文档'} <small> · ${docs.length} 篇</small></h2><div class="row">
+${lib ? '' : '<select class="filter" aria-label="筛选文档" onchange="filter=this.value;rows()"><option value="all">全部状态</option><option value="draft">有草稿</option><option value="done">已复述</option><option value="new">未复述</option></select>'}
+<label class="search row">${ic('search')}<input type="search" aria-label="搜索文档" placeholder="搜索文档" oninput="query=this.value.trim();rows()"></label></div></div><div id="table" class="table"></div>
+</main></section>`
+        rows()
+        window.scrollTo(0, 0)
+      }
+      const entries = () =>
+        docs
+          .flatMap((d, id) => d.hist.map(({ end }, j) => ({ end, j, id })))
+          .sort((a, b) => b.end - a.end)
+      const daily = i =>
+        entries().filter(
+          x => new Date(x.end).toDateString() === when(i).toDateString(),
+        )
+      function overview() {
+        let day = new Date(),
+          cnt = docs.filter(d => d.hist.length).length
+        let days = [6, 5, 4, 3, 2, 1, 0].map(i => daily(i).length)
+        const id = docs
+          .map((d, id) => ({ id, at: d.draft?.at || 0 }))
+          .sort((a, b) => b.at - a.at)[0].id
+        const d = docs[id],
+          draft = d.draft,
+          last = d.hist[0]?.reps.at(-1)
+        const txt = draft
+          ? `已保存 ${draft.parts.length} 段讲解 · ${fmt(draft.elapsed)}，可以接着上次的进度讲。`
+          : last?.q || '试着把这篇文档的核心内容讲给我听。'
+        return `<div class="between"><h1>学习概览</h1><small class="row date">${ic('calendar-days')}${day.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })}</small></div>
+<div class="pair"><section class="next"><div class="eyebrow row">${ic(draft ? 'clock-3' : 'target')}${draft ? '未完成的复述' : '下次可以讲讲'}</div>
+<h2 class="truncate">${esc(d.title)}</h2><p>${esc(txt)}</p>
+${primary('prepare(' + id + ')', draft ? '继续复述' : '开始复述', draft ? 'play' : 'mic')}
+<div class="mascot"><svg viewBox="0 0 132 120" fill="none" aria-hidden="true"><use href="#listener"/></svg></div>
+</section><section class="week"><div class="nums"><div>已复述文档<strong>${cnt} <span>/ ${docs.length} 篇</span></strong></div><div>近 7 天复述<strong>${total(days)} <span>次</span></strong></div></div>
+<div class="plot">${days.map((n, i) => `<button onclick="dayView(${6 - i})" aria-label="${when(6 - i).toLocaleDateString()}完成 ${n} 次"><b>${n || ''}</b><i style="height:${n ? Math.round((n / Math.max(...days)) * 52) : 3}px"></i>${i === 6 ? '今天' : '周' + '日一二三四五六'[when(6 - i).getDay()]}</button>`).join('')}</div></section></div>`
+      }
+      function dayView(day) {
+        modal(
+          stamp(when(day)) + ' · 复述记录',
+          daily(day)
+            .map(
+              ({ id, j, end }) =>
+                `<button class="pick" onclick="archive(${id},${j})">${ic('file-text')}<span>${esc(docs[id].title)}<small>${stamp(end, true)} 完成</small></span>${ic('chevron-right')}</button>`,
+            )
+            .join('') || '<p>这一天没有已完成的复述。</p>',
+          button('dlg.close()', '返回概览'),
+        )
+      }
+      function rows() {
+        const filtered = docs
+          .map((d, id) => ({ ...d, id }))
+          .filter(
+            d =>
+              d.title.toLowerCase().includes(query.toLowerCase()) &&
+              (filter === 'all' ||
+                (filter === 'draft'
+                  ? d.draft
+                  : filter === 'done'
+                    ? d.hist.length
+                    : !d.hist.length)),
+          )
+        $('table').innerHTML =
+          `<div class="columns"><span>文档名称</span><span>${lib ? '文档来源' : '最近一次评估'}</span><span>${lib ? '复述状态' : '最近完成'}</span><span>操作</span></div>` +
+          filtered
+            .map(d => {
+              let end = d.hist[0]?.end,
+                rep = d.hist[0]?.reps.at(-1),
+                id = d.id,
+                go = `prepare(${id})`,
+                view = lib ? `preview(${id})` : end ? `archive(${id},0)` : go
+              return `<div class="docrow"><button class="name" onclick="${view}"><span class="fileicon">${ic('file-text')}</span><span><strong class="truncate">${esc(d.title)}</strong><small>${d.draft ? '<b class="blue">草稿 · ' + fmt(d.draft.elapsed) + '</b>' : d.hist.length ? d.hist.length + ' 次复述' : '尚未复述'}</small></span></button>
+${lib ? '<small>' + (d.imported ? 'Markdown 导入' : '生成文档') + '</small>' : rep ? `<button class="outcome" onclick="${view}" aria-label="查看${esc(d.title)}的报告">已掌握 ${rep.nums[0]} / ${total(rep.nums)} 项${bar(rep.nums)}</button>` : '<small>完成首次复述后显示</small>'}
+<span class="when">${lib ? (d.draft ? '草稿已保存' : end ? '已复述' : '未复述') : end ? stamp(end, true) : '—'}</span>
+${button(!lib && end && !d.draft ? view : go, (d.draft ? '继续复述' : !lib && end ? '查看报告' : '开始复述') + ic('chevron-right'), 'action')}</div>`
+            })
+            .join('') +
+          (filtered.length ? '' : '<div class="empty">没有符合条件的文档</div>')
+      }
+
+      function settings(id = null, idx = db.provider) {
+        let options = vendors
+          .map(
+            (name, i) =>
+              `<button class="pick" aria-pressed="${i === idx}" onclick="settings(${id},${i})">${ic('audio-lines')}<span><b>${name}</b><small>${db.configured[i] ? '模拟连接成功' : '使用示例配置体验连接'}</small></span>${i === idx ? ic('circle-check') : ''}</button>`,
+          )
+          .join('')
+        modal(
+          '设置 · 语音识别',
+          `<h2>选择默认语音服务</h2><p class="hint">配置其中一家即可开始复述。</p>${options}<div class="box">本原型只模拟连接和切换，不需要填写密钥，也不会调用厂商服务。</div>`,
+          button(id === null ? 'dlg.close()' : 'prepare(' + id + ')', '取消') +
+            primary(
+              `saveVendor(${id},${idx})`,
+              db.configured[idx] ? '设为默认' : '模拟连接并使用',
+            ),
+        )
+      }
+      function saveVendor(id, i) {
+        db.provider = i
+        db.configured[i] = true
+        persist()
+        dlg.close()
+        if (id !== null) prepare(id)
+        else notify('当前语音服务 · ' + vendors[i])
+      }
+      function importMd() {
+        modal(
+          '知识库 · 导入 Markdown',
+          `<label class="drop">${ic('upload')}<b id="fn">选择 Markdown 文件</b><small>支持 .md 和 .markdown</small><input id="file" type="file" accept=".md,.markdown" onchange="readMd(this.files[0])"/></label><p class="minor">文档只在当前标签页演示，刷新可恢复。关闭标签页后清除，不会上传文件。</p><div id="fileStatus" role="status"></div>`,
+          button('sampleMd()', '使用示例文档', 'blue') +
+            '<button id="saveDoc" class="btn primary" disabled onclick="saveDoc()">导入知识库</button>',
+        )
+      }
+      let pendingDoc
+      async function readMd(f) {
+        if (!f) return
+        let target = $('fileStatus')
+        $('saveDoc').disabled = true
+        $('fn').textContent = f.name
+        if (!/\.(md|markdown)$/i.test(f.name)) {
+          target.textContent = '首版仅支持 Markdown 文件。'
+          return
+        }
+        try {
+          let raw = await f.text()
+          if (target === $('fileStatus') && $('file').files[0] === f)
+            parseMd(raw, f.name.replace(/\.[^.]+$/, ''))
+        } catch {
+          target.textContent = '读取失败，请重新选择文件。'
+        }
+      }
+      function sampleMd() {
+        $('file').value = ''
+        $('fn').textContent = '主动回忆.md'
+        parseMd(
+          '# 主动回忆的练习方法\n## 合上书本\n读完一小节后，试着凭记忆讲出核心内容。\n## 核对遗漏\n打开原文，核对漏掉和讲错的地方，再用自己的话补讲。\n## 间隔练习\n过几天再试一次，检查之前的理解是否牢固。',
+          '主动回忆',
+        )
+      }
+      function parseMd(raw, filename) {
+        let str = raw.replace(/\r\n?/g, '\n').trim()
+        if (!str || Array.from(str).length > 200000 || str.includes('\0')) {
+          $('fileStatus').textContent =
+            '请选择正文为 1 到 200000 字的 Markdown 文档。'
+          return
+        }
+        const title = str.match(/^#\s+(.+)$/m)?.[1] || filename,
+          refs = []
+        let active = null
+        for (let l of str.split('\n')) {
+          if (l === '# ' + title && !refs.length) continue
+          let m = l.match(/^#{1,6}\s+(.+)/)
+          if (m) {
+            active = [m[1], '']
+            refs.push(active)
+          } else if (active || l.trim()) {
+            if (!active) {
+              active = ['正文', '']
+              refs.push(active)
+            }
+            active[1] += (active[1] ? '\n' : '') + l
+          }
+        }
+        if (!refs.length) refs.push(['正文', title])
+        let points = refs.slice(0, 8).map(r => r[0])
+        pendingDoc = {
+          title,
+          raw: str,
+          refs,
+          imported: true,
+          points,
+          hist: [],
+          q: `你能用一个例子解释「${points.at(-1).slice(0, 40)}」吗？`,
+          tip: '可以再举一个例子，把文中的要点串起来。',
+          answer: (refs.at(-1)[1] || points.at(-1)).slice(0, 110),
+        }
+        $('fileStatus').innerHTML =
+          `<div class="box"><b>${esc(title)}</b>${Array.from(str).length} 字 · ${refs.length} 个章节</div>`
+        $('saveDoc').disabled = false
+      }
+      function saveDoc() {
+        docs.unshift(pendingDoc)
+        persist()
+        if (volatile) {
+          docs.shift()
+          $('fileStatus').textContent = '暂存空间不足，请换一份小文档再试。'
+          return
+        }
+        pendingDoc = null
+        home(true)
+        notify('已导入知识库，可直接开始复述')
+      }
+      const article = d =>
+        '<article>' +
+        d.refs
+          .map(
+            ([title, text]) =>
+              `<section><h3>${esc(title)}</h3><p>${esc(text).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</p></section>`,
+          )
+          .join('') +
+        '</article>'
+      function preview(id) {
+        const d = docs[id]
+        modal(
+          '知识库 · 文档预览',
+          '<h2>' + esc(d.title) + '</h2>' + article(d),
+          button('dlg.close()', '返回') +
+            primary(
+              'prepare(' + id + ')',
+              d.draft ? '继续复述' : '开始复述',
+              'mic',
+            ),
+          true,
+        )
+      }
+      let selected = 0
+      function prepare(id) {
+        const d = docs[id]
+        if (d.draft) {
+          openRoom(id)
+          return
+        }
+        modal(
+          '准备复述',
+          `<h2>${esc(d.title)}</h2><p class="minor">倾听者会安静听你讲，在提交评估后给出反馈和追问。</p><h3>查阅方式</h3>${modeNames.map((name, i) => `<button class="pick" aria-pressed="${i === selected}" onclick="selectMode(${i})">${ic(['scan-line', 'list', 'book-open'][i])}<span><b>${name}</b><small>${['隐藏原文，尝试凭记忆讲解', '只显示章节标题，帮助梳理思路', '边讲边看原文，随时滚动查阅'][i]}</small></span><span style="flex:0" class="check">${i === selected ? ic('circle-check') : ''}</span></button>`).join('')}
+<p class="minor">录音中可以切换查阅方式，评估标准相同。</p>
+<div class="between" style="margin-top:20px"><small>语音识别 · 模拟</small>${button('settings(' + id + ')', vendors[db.provider] + ic('chevron-right'), 'blue')}</div>`,
+          '<small style="margin-right:auto">示例转写，不启用麦克风</small>' +
+            primary('openRoom(' + id + ')', '开始复述', 'mic'),
+        )
+      }
+      function selectMode(i) {
+        selected = i
+        dlg.querySelectorAll('.pick').forEach((el, j) => {
+          el.setAttribute('aria-pressed', j === i)
+          el.querySelector('.check').innerHTML =
+            j === i ? ic('circle-check') : ''
+        })
+      }
+      let currentId,
+        session = null,
+        live = false,
+        view = 1,
+        scrollPos = 0,
+        queue = '',
+        doc
+      const last = () => session.reps.at(-1)
+      const latest = () => last()?.version === session.version
+      const part = () => session.parts.at(-1)
+      function openRoom(id) {
+        dlg.close()
+        $('toast').hidden = true
+        currentId = id
+        doc = docs[id]
+        const restore = !!doc.draft
+        session = doc.draft ??= {
+          elapsed: 0,
+          mode: selected,
+          parts: [],
+          reps: [],
+          version: 0,
+          step: 0,
+          at: Date.now(),
+        }
+        live = !restore
+        view = 1
+        queue = ''
+        scrollPos = 0
+        app.hidden = true
+        room.hidden = false
+        window.scrollTo(0, 0)
+        $('docTitle').textContent = doc.title
+        $('exitRoom').innerHTML = ic('back')
+        $('demoPlay').innerHTML = ic('play') + '<span>模拟讲解</span>'
+        setMode(session.mode, true)
+        if (!restore) beginPart()
+        else {
+          redraw()
+          notify('已恢复草稿，点击底部按钮继续讲解。')
+        }
+      }
+      function setMode(i, init = false) {
+        let el = $('reference')
+        if (!init && session.mode === 2) scrollPos = el.scrollTop
+        session.mode = i
+        $('modes').innerHTML = modeNames
+          .map(
+            (n, j) =>
+              `<button aria-pressed="${i === j}" onclick="setMode(${j})">${ic(['scan-line', 'list', 'book-open'][j])}${n}</button>`,
+          )
+          .join('')
+        room.classList.toggle('support', !!i)
+        el.hidden = !i
+        el.innerHTML = i
+          ? `<div class="overline">${ic(i === 1 ? 'list' : 'book-open')}${i === 1 ? '讲解大纲' : '文档原文'}</div><h2>${esc(doc.title)}</h2>` +
+            (i === 1
+              ? doc.refs
+                  .map(
+                    ([n], j) =>
+                      `<div class="chapter"><span>${String(j + 1).padStart(2, '0')}</span>${esc(n)}</div>`,
+                  )
+                  .join('')
+              : article(doc))
+          : ''
+        el.scrollTop = i === 2 ? scrollPos : 0
+        persist()
+      }
+      function exitRoom() {
+        if (live) pause()
+        modal(
+          '保存并返回',
+          `<p>草稿已保留 ${session.parts.length} 段转写和 ${session.reps.length} 轮报告。下次从文档列表继续，不更新学习记忆和首页统计。</p><p class="minor">仅保留已确认的文字，未识别的语音需要重新讲解。</p>`,
+          button('dlg.close()', '留在这里') +
+            primary('home(false)', '保存并返回'),
+        )
+      }
+      function textFor(i) {
+        if (doc.title === data[0][0] && !doc.imported)
+          return [
+            '我来讲一下 TCP。建立连接时，客户端先发送 SYN，服务端回复 SYN 和 ACK，客户端再回一个 ACK，这样双方就确认了彼此的初始序列号。关闭时，我觉得收到 FIN 就表示双方都不能再发送数据了。',
+            '我刚才说错了。收到 FIN 只代表对方结束发送，我回 ACK 以后还能发送剩余数据。等我发完了，再发出自己的 FIN。',
+            '最后发送 ACK 的一方会进入 TIME_WAIT。如果 ACK 丢了，对方会重发 FIN，这样我就可以再确认一次。等待还让网络中延迟的旧报文有时间消失。',
+            '第三次握手能让服务端确认，客户端也收到了服务端的初始序列号。',
+          ][Math.min(i, 3)]
+        if (i === 1) return '我再补充一下。' + (doc.answer || doc.title)
+        const ref = doc.refs[i % doc.refs.length]
+        return (
+          (i
+            ? '我再补充一下。'
+            : '我先从「' + doc.title.slice(0, 35) + '」讲起。') +
+          (ref[1] || ref[0]).slice(0, 125) +
+          (i ? '' : doc.quote || '')
+        )
+      }
+      function beginPart() {
+        session.parts.push({ at: session.elapsed, text: '' })
+        session.closed = false
+        live = true
+        more()
+      }
+      function commit(chunk) {
+        if (!chunk) return
+        part().text += chunk
+        session.version++
+        session.at = Date.now()
+        persist()
+      }
+      function flush() {
+        if (queue) {
+          commit(queue)
+          queue = ''
+          transcript()
+        }
+      }
+      function more() {
+        if (!live) {
+          if (session.closed) {
+            beginPart()
+            return
+          }
+          live = true
+        }
+        if (queue) flush()
+        let text = textFor(session.step++)
+        let first = Math.max(1, Math.ceil(text.length * 0.4))
+        if (/[\uD800-\uDBFF]/.test(text[first - 1])) first++
+        commit((part().text ? ' ' : '') + text.slice(0, first))
+        queue = text.slice(first)
+        redraw()
+      }
+      function pause() {
+        if (!live && session.closed) {
+          beginPart()
+          return
+        }
+        if (live) flush()
+        live = !live
+        redraw()
+      }
+      function stopPiece() {
+        flush()
+        live = false
+        session.closed = true
+        redraw()
+      }
+      function cap(n) {
+        view = n
+        transcript()
+        bottom()
+      }
+      function bottom() {
+        $('log').scrollTop = $('log').scrollHeight
+        $('follow').hidden = true
+      }
+      $('log').onscroll = () => {
+        const el = $('log')
+        $('follow').hidden =
+          el.scrollHeight - el.clientHeight - el.scrollTop < 35
+      }
+      function lines() {
+        return session.parts
+          .map(
+            (p, i) =>
+              `<div class="entry"><small>第 ${i + 1} 段<br>${fmt(p.at)}</small><div>${esc(p.text)}</div></div>`,
+          )
+          .join('')
+      }
+      function transcript() {
+        let log = $('log'),
+          old = log.scrollTop,
+          stick = log.scrollHeight - log.clientHeight - old < 35
+        room.classList.toggle('logs', view === 2)
+        $('captions').className = ['hide', '', 'expanded'][view]
+        $('label').innerHTML =
+          ic('captions') +
+          (view === 2 ? '全部转写' : '实时字幕') +
+          ' · 第 ' +
+          session.parts.length +
+          ' 段'
+        $('hide').innerHTML =
+          ic(view ? 'eye-off' : 'captions') + (view ? '隐藏' : '显示字幕')
+        $('expand').hidden = !view
+        $('expand').innerHTML =
+          ic(view === 2 ? 'chevron-down' : 'chevron-up') +
+          (view === 2 ? '收起' : '完整转写')
+        $('recent').hidden = live
+        $('recent').innerHTML = ic('square-pen') + '修正转写'
+        $('tail').textContent = part().text
+        $('caption').scrollTop = $('caption').scrollHeight
+        log.hidden = view !== 2
+        $('follow').hidden = true
+        if (view === 2) {
+          log.innerHTML = lines()
+          if (stick) bottom()
+          else {
+            log.scrollTop = old
+            $('follow').hidden = false
+          }
+        }
+      }
+      function editText() {
+        if (live) return
+        modal(
+          '修正转写',
+          `<p>评估以保存后的文字为准。修改后需要重新评估。</p>${session.parts.map((p, i) => `<label><h3>第 ${i + 1} 段 · ${fmt(p.at)}</h3><textarea aria-label="第 ${i + 1} 段转写">${esc(p.text)}</textarea></label>`).join('')}<small id="error" role="status"></small>`,
+          button('dlg.close()', '取消') + primary('saveEdit()', '保存修改'),
+        )
+      }
+      function saveEdit() {
+        let texts = Array.from(dlg.querySelectorAll('textarea'), el =>
+          el.value.trim(),
+        )
+        if (texts.some(t => !t)) {
+          $('error').textContent = '每段需保留转写内容。'
+          return
+        }
+        if (texts.some((t, i) => session.parts[i].text !== t)) {
+          texts.forEach((t, i) => (session.parts[i].text = t))
+          session.version++
+          session.at = Date.now()
+        }
+        dlg.close()
+        redraw()
+        notify('转写已保存')
+      }
+      function redraw() {
+        room.classList.toggle('idle', !live)
+        room.classList.toggle('speaking', live)
+        $('past').hidden = !last()
+        $('prompt').innerHTML =
+          `<div class="who">${last()?.q ? '上轮追问' : '倾听者'} · 第 ${session.reps.length + (latest() ? 0 : 1)} 轮</div>
+<h2>${esc(last()?.q || (live ? '我在听，按你的节奏慢慢讲。' : session.closed ? '这一段讲完了。' : '休息一下，准备好再继续。'))}</h2>
+<div class="history">${!live ? '' : last() ? '' : '<small>提交评估后，我会给你反馈和追问。</small>'}</div>`
+        const idle = !!session.closed
+        $('dock').className = 'dock' + (live ? '' : ' idle')
+        $('dock').innerHTML =
+          `<div class="state"><span class="mic">${ic(live ? 'mic' : 'pause')}</span><div><label><i></i>${live ? '模拟录音中' : idle ? '本段已结束' : '已暂停'}</label><strong id="clock">${fmt(session.elapsed)}</strong></div></div>
+<div class="wave" aria-hidden="true">${wave}</div><div class="row">${button('pause()', live ? '暂停' : idle ? '录制下一段' : '继续录音', 'btn', live ? 'pause' : idle ? 'plus' : 'play')}${idle ? '' : button('stopPiece()', '结束本段', 'btn', 'square')}${primary('assess()', latest() ? '查看评估' : '提交评估', 'clipboard-check')}</div>`
+        transcript()
+        persist()
+      }
+      setInterval(() => {
+        if (!live || dlg.open || !session || !queue) return
+        let chars = Array.from(queue)
+        commit(chars.splice(0, 3).join(''))
+        queue = chars.join('')
+        transcript()
+      }, 137)
+      setInterval(() => {
+        if (live && !dlg.open && session) {
+          $('clock').textContent = fmt(++session.elapsed)
+          persist()
+        }
+      }, 1000)
+
+      function buildReport() {
+        let parts = session.parts.map(p => p.text),
+          all = parts.join('\n'),
+          labels = doc.points,
+          nums,
+          q,
+          tip,
+          quote = parts.at(-1).slice(0, 150)
+        if (!doc.imported && doc.title === data[0][0]) {
+          let fixed =
+            all.includes('剩余数据') ||
+            all.includes('还能发送') ||
+            all.includes('仍能发送') ||
+            all.includes('还能继续')
+          let wait = all.includes('重发 FIN')
+          let wrong = all.includes('双方都不能') && !fixed
+          labels = [
+            '三次握手的过程',
+            '初始序列号同步',
+            'SYN 与 ACK 的作用',
+            '确认号的含义',
+            '全双工与半关闭',
+            'FIN 与 ACK 的区别',
+            'TIME_WAIT 的作用',
+            '最后一次 ACK 丢失',
+          ]
+          if (fixed && wait) {
+            nums = [8, 0, 0, 0]
+            tip = '你把两个方向的关闭过程和最后一次确认丢失后的处理都讲清楚了。'
+            q = ''
+          } else if (fixed) {
+            nums = [6, 0, 0, 2]
+            tip =
+              '你讲清楚了两个方向可以分别关闭。本轮还可以补充 TIME_WAIT 的作用。'
+            q = '如果最后一个 ACK 丢失，会发生什么？'
+          } else {
+            nums = [4, wrong ? 1 : 2, wrong ? 1 : 0, 2]
+            tip =
+              '你讲清楚了握手过程。收到 FIN 表示对方结束发送，本端仍可以发送剩余数据。'
+            q = doc.q
+          }
+        } else {
+          let extra = parts.length > 1 || session.step > 1,
+            n = labels.length
+          nums = doc.imported
+            ? [Math.min(n, parts.length), 0, 0, Math.max(0, n - parts.length)]
+            : extra
+              ? [n, 0, 0, 0]
+              : doc.nums[0]
+                ? doc.nums
+                : [2, 1, 0, n - 3]
+          q = extra ? '' : doc.q
+          tip = extra
+            ? '你补充了具体的解释。下一次可以尝试独立讲完整篇文档。'
+            : doc.tip
+        }
+        return {
+          version: session.version,
+          nums,
+          labels,
+          q,
+          tip,
+          quote,
+          parts,
+          round: session.reps.length + 1,
+          elapsed: session.elapsed,
+          at: Date.now(),
+        }
+      }
+      function reportBody(r, previous) {
+        const states = r.nums.flatMap((n, i) => Array(n).fill(i))
+        let change = previous
+          ? r.q === previous.q
+            ? '这一轮补充了讲解，仍可以继续回应上轮追问。'
+            : '这一轮补充了上次追问的内容。'
+          : ''
+        return `<div class="report"><section>
+<h2>已掌握 ${r.nums[0]} / ${total(r.nums)} 项</h2>${bar(r.nums)}<small>${fmt(r.elapsed)} · ${r.parts.length ? r.parts.length + ' 段转写 · ' : ''}示例评估</small>
+<div class="box good"><b>${change ? '本轮变化' : '讲解反馈'}</b>${change}${esc(r.tip)}</div>
+${r.quote ? '<h3>我的讲解</h3><cite>' + esc(r.quote) + '</cite>' : ''}
+${r.q ? `<div class="box"><b>下一道追问</b>${esc(r.q)}</div>` : '<p>这轮没有新的追问，可以继续讲解或结束复述。</p>'}
+</section>
+<section class="details"><b>本轮知识点</b>${r.labels.map((p, i) => `<div class="between statusRow"><span>${esc(p)}</span><small><i style="background:${colors[states[i]]}"></i>${names[states[i]]}</small></div>`).join('')}
+${r.parts.length ? `<details style="margin-top:12px"><summary class="blue" style="cursor:pointer;font-size:13px">查看本轮转写</summary>${r.parts.map(t => '<cite class="trans-note">' + esc(t) + '</cite>').join('')}</details>` : ''}
+</section></div>`
+      }
+      function roundPicker(reps, idx, call) {
+        return reps.length < 2
+          ? ''
+          : `<select class="select" aria-label="查看历轮报告" onchange="${call}">${reps.map((r, i) => `<option value="${i}" ${idx === i ? 'selected' : ''}>第 ${i + 1} 轮 · ${r.nums[0]} / ${total(r.nums)} 项已掌握</option>`).join('')}</select>`
+      }
+      function archive(id, j = 0, idx = docs[id].hist[j].reps.length - 1) {
+        let d = docs[id],
+          reps = d.hist[j].reps
+        modal(
+          d.title + ' · 历史报告',
+          `<div class="row" style="flex-wrap:wrap"><select class="select" aria-label="切换复述记录" onchange="archive(${id},Number(this.value))">${d.hist.map((h, k) => `<option value="${k}" ${k === j ? 'selected' : ''}>${stamp(h.end, true)} · 第 ${d.hist.length - k} 次复述</option>`).join('')}</select>${roundPicker(reps, idx, 'archive(' + id + ',' + j + ',Number(this.value))')}</div>` +
+            reportBody(reps[idx], reps[idx - 1]),
+          button('dlg.close()', '返回') +
+            primary(
+              'prepare(' + id + ')',
+              d.draft ? '继续复述' : '再次复述',
+              'mic',
+            ),
+          true,
+        )
+      }
+      function assess() {
+        if (!latest()) {
+          stopPiece()
+          session.reps.push(buildReport())
+          redraw()
+        }
+        pastReports()
+      }
+      function pastReports(idx = session.reps.length - 1) {
+        if (live) pause()
+        const reps = session.reps,
+          old = idx !== reps.length - 1 || !latest()
+        modal(
+          '评估报告 · 第 ' + (idx + 1) + ' 轮' + (old ? '（此前评估）' : ''),
+          roundPicker(reps, idx, 'pastReports(Number(this.value))') +
+            reportBody(reps[idx], reps[idx - 1]),
+          old
+            ? button('dlg.close()', '返回复述') +
+                primary('assess()', latest() ? '查看最新评估' : '重新评估')
+            : button('endSession()', '结束复述') +
+                primary('resume()', '继续复述', 'mic'),
+          true,
+        )
+      }
+      function resume() {
+        if (
+          !doc.imported &&
+          doc.title === data[0][0] &&
+          last().q?.startsWith('如果最后一个')
+        )
+          session.step = 2
+        dlg.close()
+        beginPart()
+      }
+      function endSession() {
+        if (live) pause()
+        if (!latest()) {
+          modal(
+            '还有内容未评估',
+            '<p>请先评估所有转写和修改，再结束本次复述。此前的报告会保留。</p>',
+            button('dlg.close()', '返回复述') +
+              primary('assess()', '评估并查看报告'),
+          )
+          return
+        }
+        modal(
+          '确认结束复述',
+          `<h2>${esc(doc.title)}</h2><small>${session.parts.length} 段转写 · ${session.reps.length} 轮评估 · ${fmt(session.elapsed)}</small>
+<div class="box"><b>学习记忆摘要 · 模拟</b>${esc(last().tip)}</div>
+<p>将按最后一轮报告更新学习记忆和首页统计。本次复述只计一次，所有轮次都可以在历史报告中查看。</p>`,
+          button('pastReports()', '返回报告') +
+            primary('finishSession()', '结束并更新记忆'),
+        )
+      }
+      function finishSession() {
+        if (!session || !latest()) return
+        let id = currentId
+        doc.hist.unshift({ end: Date.now(), reps: session.reps })
+        delete doc.draft
+        persist()
+        home(false)
+        modal(
+          '复述完成',
+          `<h2>你讲清了 ${doc.hist[0].reps.at(-1).nums[0]} 项内容</h2><div class="box good"><b>学习记忆已更新 · 模拟</b>${esc(doc.hist[0].reps.at(-1).tip)}</div><p>近 7 天复述次数增加了 1 次。</p>`,
+          button('archive(' + id + ',0)', '查看报告') +
+            primary('dlg.close()', '返回概览'),
+        )
+      }
+      persist()
+      home(false)
+    </script>
+  </body>
+</html>
