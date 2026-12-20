@@ -174,6 +174,56 @@ describe('KnowledgeDocumentRoute', () => {
     expect(screen.getByRole('button', { name: '编辑' })).toBeInTheDocument()
   })
 
+  it('exports only the saved version without revisiting the document', async () => {
+    const user = userEvent.setup()
+    const urls = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:export')
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+    apiMocks.updateKnowledgeDocument.mockResolvedValue({
+      ...document,
+      title: '新内容',
+      content: '# 新内容',
+    })
+    await renderRoute()
+    const action = { name: '导出为 Markdown' }
+    await user.click(await screen.findByRole('button', action))
+    expect(await (urls.mock.calls[0][0] as Blob).text()).toBe(document.content)
+    await user.click(screen.getByRole('button', { name: '编辑' }))
+    expect(screen.queryByRole('button', action)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '# 新内容' },
+    })
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    await user.click(await screen.findByRole('button', action))
+    expect(click).toHaveBeenCalledTimes(2)
+    expect((click.mock.contexts[1] as HTMLAnchorElement).download).toBe(
+      '新内容.md',
+    )
+    expect(await (urls.mock.calls[1][0] as Blob).text()).toBe('# 新内容')
+    expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledTimes(1)
+  })
+
+  it('allows a failed download to be retried', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:export')
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementationOnce(() => {
+        throw new Error('failed')
+      })
+      .mockImplementation(() => {})
+    await renderRoute()
+    const button = await screen.findByRole('button', {
+      name: '导出为 Markdown',
+    })
+    await user.click(button)
+    expect(screen.getByRole('alert')).toBeVisible()
+    await user.click(button)
+    expect(click).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('reloads a document by id on a direct or refreshed route', async () => {
     const first = await renderRoute('/knowledge/doc-2')
     expect(

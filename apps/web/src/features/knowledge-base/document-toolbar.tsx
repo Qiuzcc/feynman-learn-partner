@@ -27,7 +27,7 @@ export function DocumentToolbar({
   return (
     <header
       className={cn(
-        'relative flex h-[60px] shrink-0 items-center gap-2 border-b pr-3 [-webkit-app-region:drag]',
+        'relative flex h-[60px] shrink-0 items-center gap-2 border-b pr-3 [-webkit-app-region:drag] @max-[361px]:gap-1',
         navigation.reserveTrafficLights ? 'pl-20' : 'pl-3',
       )}
     >
@@ -59,7 +59,7 @@ export function DocumentToolbar({
           </>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-2 [-webkit-app-region:no-drag]">
+      <div className="flex shrink-0 items-center gap-2 [-webkit-app-region:no-drag] @max-[361px]:gap-1">
         {children}
       </div>
     </header>
