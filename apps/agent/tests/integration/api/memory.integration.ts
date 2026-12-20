@@ -290,12 +290,31 @@ test('跨线程工作记忆合并但观察记忆独立', async () => {
       execution: first.execution,
       db: pools.db,
     })
+    await first.execution.withExecution(ownerA, a1.id, execution =>
+      assert.rejects(
+        scoped.mergeWorkingMemory(ownerA, { learningProgress: {} }, execution),
+        { status: 400 },
+      ),
+    )
+    const secondScoped = memoryFor({
+      memory: second.memory,
+      execution: second.execution,
+      db: pools.db,
+    })
     await Promise.all([
       first.execution.withExecution(ownerA, a1.id, execution =>
-        scoped.mergeWorkingMemory(ownerA, { a: 1, shared: 'first' }, execution),
+        scoped.mergeWorkingMemory(
+          ownerA,
+          { name: 'first', preferences: ['图解'] },
+          execution,
+        ),
       ),
       second.execution.withExecution(ownerA, a2.id, execution =>
-        scoped.mergeWorkingMemory(ownerA, { b: 2 }, execution),
+        secondScoped.mergeWorkingMemory(
+          ownerA,
+          { learningTopics: ['TCP'] },
+          execution,
+        ),
       ),
     ])
     const merged = JSON.parse(
@@ -304,21 +323,23 @@ test('跨线程工作记忆合并但观察记忆独立', async () => {
         resourceId: ownerA.resourceId,
       }))!,
     )
-    assert.deepEqual(Object.keys(merged).sort(), ['a', 'b', 'shared'])
+    assert.deepEqual(merged, {
+      name: 'first',
+      preferences: ['图解'],
+      learningTopics: ['TCP'],
+    })
     assert.equal(
-      JSON.stringify(
-        await first.memory.getWorkingMemory({
-          threadId: b1.id,
-          resourceId: ownerB.resourceId,
-        }),
-      ).includes('"a"'),
-      false,
+      await first.memory.getWorkingMemory({
+        threadId: b1.id,
+        resourceId: ownerB.resourceId,
+      }),
+      null,
     )
     await first.execution.withExecution(ownerA, a2.id, execution =>
-      scoped.mergeWorkingMemory(ownerA, { shared: 'second' }, execution),
+      scoped.mergeWorkingMemory(ownerA, { name: 'second' }, execution),
     )
     await second.execution.withExecution(ownerA, a1.id, execution =>
-      scoped.mergeWorkingMemory(ownerA, { shared: 'third' }, execution),
+      secondScoped.mergeWorkingMemory(ownerA, { name: 'third' }, execution),
     )
     assert.equal(
       JSON.parse(
@@ -326,7 +347,7 @@ test('跨线程工作记忆合并但观察记忆独立', async () => {
           threadId: a1.id,
           resourceId: ownerA.resourceId,
         }))!,
-      ).shared,
+      ).name,
       'third',
     )
 
@@ -395,7 +416,7 @@ test('跨线程工作记忆合并但观察记忆独立', async () => {
         entered()
         await barrier
         await assert.rejects(
-          scoped.mergeWorkingMemory(ownerA, { late: true }, execution),
+          scoped.mergeWorkingMemory(ownerA, { name: 'late' }, execution),
         )
       },
     )

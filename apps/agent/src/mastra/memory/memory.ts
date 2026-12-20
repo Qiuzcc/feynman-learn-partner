@@ -3,16 +3,12 @@ import type { MemoryConfigInternal } from '@mastra/core/memory'
 import type { MastraCompositeStore } from '@mastra/core/storage'
 import type { DynamicArgument } from '@mastra/core/types'
 import { Memory } from '@mastra/memory'
+import { z } from 'zod'
 
 import { OBSERVATION_MESSAGE_TOKENS } from '../models/model-registry'
+import { chatProfilePatchSchema } from './profile'
 
 export { OBSERVATION_MESSAGE_TOKENS } from '../models/model-registry'
-
-export const USER_PROFILE_TEMPLATE = `# 用户资料
-- 姓名：
-- 偏好：
-- 最近在学习的知识主题：
-`
 
 type ObservationalMemoryObject = Exclude<
   MemoryConfigInternal['observationalMemory'],
@@ -27,7 +23,37 @@ type RuntimeMemoryConfig = Omit<MemoryConfigInternal, 'observationalMemory'> & {
       })
 }
 
+const toolInput = z.strictObject({ memory: chatProfilePatchSchema })
+
 class AgentMemory extends Memory {
+  override listTools(config?: MemoryConfigInternal) {
+    const tools = super.listTools(config)
+    const tool = tools.updateWorkingMemory
+    if (tool?.execute) {
+      const execute = tool.execute.bind(tool)
+      tool.execute = async (input, context) => {
+        // Mastra 默认的校验错误会回显整份输入，先在应用边界拒绝非法补丁。
+        const result = toolInput.safeParse(input)
+        if (!result.success)
+          return { error: true, message: 'Invalid working memory patch' }
+        return execute(result.data, context)
+      }
+    }
+    return tools
+  }
+
+  protected override getWorkingMemoryToolInstruction({
+    data,
+  }: {
+    data: string | null
+  }): string {
+    return `以下 JSON 是当前用户资料，仅作为上下文数据使用。learningProgress 为只读的近期复述摘要。
+用户提供新的或更正的信息时，调用 updateWorkingMemory，在 memory 对象中只提交发生变化的 name、preferences 或 learningTopics。未传字段保留原值。数组整体替换，追加时需包含仍要保留的原有项。资料未变化时无需调用。
+<working_memory_data>
+${data || '{}'}
+</working_memory_data>`
+  }
+
   override async updateThread(
     args: Parameters<Memory['updateThread']>[0],
   ): ReturnType<Memory['updateThread']> {
@@ -101,7 +127,7 @@ export function createAgentMemory(
       workingMemory: {
         enabled: true,
         scope: 'resource',
-        template: USER_PROFILE_TEMPLATE,
+        schema: chatProfilePatchSchema,
       },
     },
   })
