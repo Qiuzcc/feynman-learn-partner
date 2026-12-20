@@ -1,4 +1,6 @@
-import { Search, Star, Trash2 } from 'lucide-react'
+import { useId, useRef } from 'react'
+import { Button } from '@/components/ui/button'
+import { BookOpen, ChevronDown, Search, Star, Trash2 } from 'lucide-react'
 
 import type {
   KnowledgeDocumentListOptions,
@@ -40,77 +42,178 @@ export function DocumentList({
   pendingDocumentIds,
   onOpen,
 }: DocumentListProps) {
-  const resultLabel = `${documents.length} 个文档`
+  const panelId = useId()
+  const search = useRef<HTMLInputElement>(null)
+  const allTab = useRef<HTMLButtonElement>(null)
+  const favoritesTab = useRef<HTMLButtonElement>(null)
+  const searching = Boolean(query.trim())
+  const favorites = tab === 'favorites'
+  const EmptyIcon = searching ? Search : favorites ? Star : BookOpen
+  const result = searching
+    ? `找到 ${documents.length} 篇文档`
+    : favorites
+      ? `已收藏 ${documents.length} 篇文档`
+      : null
 
   return (
-    <section className="min-w-0" aria-label="知识库文档">
-      <div className="flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label="文档分类" className="flex gap-1">
+    <section className="min-w-0 text-meta" aria-label="知识库文档">
+      <div className="flex items-center justify-between gap-3 @max-[571px]:flex-col @max-[571px]:items-stretch">
+        <div
+          role="tablist"
+          aria-label="文档分类"
+          className="flex w-fit shrink-0 gap-[3px] rounded-[10px] bg-muted p-[3px]"
+        >
           {(['recent', 'favorites'] as const).map(value => (
             <button
               key={value}
+              id={panelId + '-' + value}
+              ref={value === 'recent' ? allTab : favoritesTab}
               type="button"
               role="tab"
               aria-selected={tab === value}
-              className="data-[selected=true]:bg-muted rounded-md px-3 py-1.5 text-body"
-              data-selected={tab === value}
+              aria-controls={panelId}
+              tabIndex={tab === value ? 0 : -1}
+              className="flex min-h-[30px] items-center gap-1.5 rounded-lg px-3.5 text-muted-foreground hover:text-primary focus-visible:outline-ring aria-selected:bg-background aria-selected:font-semibold aria-selected:text-primary aria-selected:shadow-sm"
               onClick={() => onTabChange(value)}
+              onKeyDown={event => {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
+                  return
+                event.preventDefault()
+                const target = value === 'recent' ? favoritesTab : allTab
+                target.current?.focus()
+                onTabChange(value === 'recent' ? 'favorites' : 'recent')
+              }}
             >
-              {value === 'recent' ? '最近' : '收藏'}
+              {value === 'recent' ? (
+                '全部文档'
+              ) : (
+                <>
+                  <Star className="size-3.5" aria-hidden="true" />
+                  收藏
+                </>
+              )}
             </button>
           ))}
         </div>
-        <div className="relative min-w-48 flex-1">
-          <Search
-            className="text-muted-foreground pointer-events-none absolute top-2.5 left-2.5 size-4"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            aria-label="搜索文档"
-            value={query}
-            onChange={event => onQueryChange(event.target.value)}
-            placeholder="搜索标题或正文"
-            className="w-full rounded-md border bg-transparent py-2 pr-3 pl-8 text-body"
-          />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="relative shrink-0">
+            <select
+              aria-label="排序方式"
+              value={sort}
+              onChange={event =>
+                onSortChange(
+                  event.target.value as KnowledgeDocumentListOptions['sort'],
+                )
+              }
+              className="min-h-9 appearance-none rounded-[10px] border bg-background py-1 pr-[34px] pl-2.5 focus-visible:outline-ring"
+            >
+              <option value="recent">按最近访问</option>
+              <option value="created">按创建时间</option>
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="relative w-[220px] min-w-0 @max-[571px]:flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              ref={search}
+              aria-label="搜索文档"
+              value={query}
+              onChange={event => onQueryChange(event.target.value)}
+              placeholder="搜索标题或正文"
+              className="min-h-9 w-full min-w-0 rounded-[10px] border bg-background py-1 pr-2 pl-9 placeholder:text-muted-foreground focus-visible:outline-ring"
+            />
+          </div>
         </div>
-        <select
-          aria-label="排序方式"
-          value={sort}
-          onChange={event =>
-            onSortChange(
-              event.target.value as KnowledgeDocumentListOptions['sort'],
-            )
-          }
-          className="rounded-md border bg-transparent px-2 py-2 text-body"
-        >
-          <option value="recent">按最近访问</option>
-          <option value="created">按创建时间</option>
-        </select>
-        <span className="text-muted-foreground text-meta" aria-live="polite">
-          {resultLabel}
-        </span>
       </div>
-
-      <div className="mt-4">
-        {error ? (
+      <div
+        role="tabpanel"
+        id={panelId}
+        aria-labelledby={panelId + '-' + tab}
+        className="mt-4"
+      >
+        {error && (
           <div
             role="alert"
-            className="bg-destructive/10 text-destructive rounded-md border p-3 text-meta"
+            className="mb-4 rounded-lg border bg-destructive/10 p-3 wrap-anywhere text-destructive"
           >
             {error}
           </div>
-        ) : null}
+        )}
         {loading ? (
-          <p role="status" className="text-muted-foreground text-meta">
+          <p role="status" className="sr-only">
             正在加载文档
           </p>
-        ) : null}
-        {!loading && !error && documents.length === 0 ? (
-          <p className="text-muted-foreground text-body">
-            {query.trim() ? '没有找到匹配的文档' : '暂无文档'}
-          </p>
-        ) : null}
+        ) : (
+          !error &&
+          result && (
+            <p role="status" className="mb-2 text-muted-foreground">
+              {result}
+            </p>
+          )
+        )}
+        {documents.length === 0 &&
+          !error &&
+          (loading ? (
+            <div
+              aria-hidden="true"
+              className="divide-y rounded-[14px] border motion-safe:animate-pulse"
+            >
+              {[0, 1, 2].map(row => (
+                <div
+                  key={row}
+                  className="flex h-[68px] items-center gap-3 px-5"
+                >
+                  <div className="size-9 rounded-lg bg-muted" />
+                  <div className="h-4 w-1/3 rounded bg-muted" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid justify-items-center gap-2 rounded-[14px] border px-3 py-11 text-center text-muted-foreground">
+              <EmptyIcon className="size-8" aria-hidden="true" />
+              <p className="font-medium text-foreground">
+                {searching
+                  ? '没有找到匹配的文档'
+                  : favorites
+                    ? '暂无收藏'
+                    : '暂无文档'}
+              </p>
+              {searching ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="text-meta"
+                  onClick={() => {
+                    onQueryChange('')
+                    search.current?.focus()
+                  }}
+                >
+                  清空搜索
+                </Button>
+              ) : favorites ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="text-meta"
+                  onClick={() => {
+                    onTabChange('recent')
+                    allTab.current?.focus()
+                  }}
+                >
+                  查看全部文档
+                </Button>
+              ) : (
+                <p>可导入 .md 或 .markdown 格式的文档</p>
+              )}
+            </div>
+          ))}
         {documents.length > 0 ? (
           <table className="w-full table-fixed text-left text-body">
             <thead>

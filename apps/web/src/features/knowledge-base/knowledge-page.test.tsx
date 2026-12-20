@@ -281,6 +281,38 @@ describe('KnowledgeRoute', () => {
     })
   })
 
+  it('左右键切换分类并移动焦点', async () => {
+    const user = userEvent.setup()
+    await renderRoute()
+    await screen.findByText('项目说明')
+    const all = screen.getByRole('tab', { selected: true })
+    all.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(
+      screen.getByRole('tab', { name: '收藏', selected: true }),
+    ).toHaveFocus()
+    await user.keyboard('{ArrowLeft}')
+    expect(screen.getByRole('tab', { selected: true })).toBe(all)
+    expect(all).toHaveFocus()
+  })
+
+  it('列表失败时不显示空态，切换分类后清除过期错误', async () => {
+    const pending = deferred<KnowledgeDocumentSummary[]>()
+    apiMocks.listKnowledgeDocuments
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error('网络失败'))
+      .mockReturnValueOnce(pending.promise)
+    await renderRoute()
+    await userEvent.click(screen.getByRole('tab', { name: '收藏' }))
+    await screen.findByRole('alert')
+    expect(
+      screen.queryByRole('button', { name: '查看全部文档' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { selected: false }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await act(async () => pending.resolve([]))
+  })
+
   it('debounces search by 250ms', async () => {
     vi.useFakeTimers()
     await renderRoute()
@@ -301,6 +333,29 @@ describe('KnowledgeRoute', () => {
       tab: 'recent',
       query: '合同',
       sort: 'recent',
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('1')
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: '合同2' },
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(249)
+    })
+    expect(screen.getByRole('status')).not.toHaveTextContent('1')
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('tab', { name: '收藏' }))
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'created' },
+    })
+    await act(async () => {})
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith({
+      tab: 'favorites',
+      sort: 'created',
+      query: '合同2',
     })
   })
 

@@ -97,6 +97,32 @@ describe('DocumentList', () => {
     expect(parentClick).not.toHaveBeenCalled()
   })
 
+  it('收藏内搜索无结果时只清除关键词并回焦', async () => {
+    const user = userEvent.setup()
+    const props = renderList({
+      documents: [],
+      tab: 'favorites',
+      query: '合同',
+      sort: 'created',
+    })
+    await user.click(screen.getByRole('button', { name: '清空搜索' }))
+    expect(props.onQueryChange).toHaveBeenCalledWith('')
+    expect(props.onTabChange).not.toHaveBeenCalled()
+    expect(props.onSortChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('searchbox')).toHaveFocus()
+  })
+
+  it('从空收藏返回全部不改变排序', async () => {
+    const props = renderList({
+      documents: [],
+      tab: 'favorites',
+      sort: 'created',
+    })
+    await userEvent.click(screen.getByRole('button', { name: '查看全部文档' }))
+    expect(props.onTabChange).toHaveBeenCalledWith('recent')
+    expect(props.onSortChange).not.toHaveBeenCalled()
+  })
+
   it('shows loading, empty and error states', () => {
     const { rerender } = render(
       <DocumentList

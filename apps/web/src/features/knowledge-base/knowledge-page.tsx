@@ -49,7 +49,10 @@ export function KnowledgePage({
   const [total, setTotal] = useState<{ scope: Scope; count: number } | null>(
     null,
   )
-  const [loadedKey, setLoadedKey] = useState<string | null>(null)
+  const [completed, setCompleted] = useState<{
+    key: string
+    error: string | null
+  } | null>(null)
   const requestKey = JSON.stringify([
     scope.origin,
     scope.userId,
@@ -58,11 +61,12 @@ export function KnowledgePage({
     debouncedQuery,
     sort,
   ])
-  const loading = loadedKey !== requestKey
+  const [reloadVersion, setReloadVersion] = useState(0)
+  const loadKey = requestKey + ':' + reloadVersion
+  const loading = query !== debouncedQuery || completed?.key !== loadKey
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] =
     useState<KnowledgeDocumentSummary | null>(null)
-  const [reloadVersion, setReloadVersion] = useState(0)
   const currentRequestKey = useRef(requestKey)
   const [pendingDocumentIds, setPendingDocumentIds] = useState<Set<string>>(
     () => new Set(),
@@ -103,9 +107,13 @@ export function KnowledgePage({
   }, [requestKey])
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(query), 250)
+    if (query === debouncedQuery) return
+    const timer = setTimeout(() => {
+      setCompleted(null)
+      setDebouncedQuery(query)
+    }, 250)
     return () => clearTimeout(timer)
-  }, [query])
+  }, [query, debouncedQuery])
 
   useEffect(() => {
     if (scope.signal.aborted) return
@@ -122,20 +130,17 @@ export function KnowledgePage({
         if (tab === 'recent' && !debouncedQuery.trim())
           setTotal({ scope, count: result.length })
         setDocuments(result)
-        setError(null)
+        setCompleted({ key: loadKey, error: null })
       })
       .catch(cause => {
         if (!active || scope.signal.aborted) return
-        setError(errorMessage(cause))
-      })
-      .finally(() => {
-        if (active && !scope.signal.aborted) setLoadedKey(requestKey)
+        setCompleted({ key: loadKey, error: errorMessage(cause) })
       })
 
     return () => {
       active = false
     }
-  }, [debouncedQuery, reloadVersion, requestKey, scope, sort, tab])
+  }, [debouncedQuery, loadKey, scope, sort, tab])
 
   const beginMutation = useCallback((id: string) => {
     if (pendingRef.current.has(id)) return false
@@ -260,10 +265,25 @@ export function KnowledgePage({
             query={query}
             sort={sort}
             loading={loading}
-            error={error}
-            onTabChange={setTab}
-            onQueryChange={setQuery}
-            onSortChange={setSort}
+            error={error ?? (loading ? null : completed.error)}
+            onTabChange={value => {
+              if (tab !== value) {
+                setCompleted(null)
+                setError(null)
+                setTab(value)
+              }
+            }}
+            onQueryChange={value => {
+              setError(null)
+              setQuery(value)
+            }}
+            onSortChange={value => {
+              if (sort !== value) {
+                setCompleted(null)
+                setError(null)
+                setSort(value)
+              }
+            }}
             onToggleFavorite={handleToggleFavorite}
             onDelete={setDeleteTarget}
             pendingDocumentIds={pendingDocumentIds}
