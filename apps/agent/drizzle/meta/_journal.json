@@ -92,6 +92,13 @@
       "when": 1797741769194,
       "tag": "0012_document_import",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797742206239,
+      "tag": "0013_speech_settings",
+      "breakpoints": true
     }
   ]
 }

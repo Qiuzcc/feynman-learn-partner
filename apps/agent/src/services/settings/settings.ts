@@ -7,6 +7,7 @@ import type {
   ReasoningLevel,
   SaveConversationDefaultsInput,
   SettingsResponse,
+  SpeechSettingsResponse,
   SettingsSnapshot,
   UpdateModelInput,
   WorkflowModels,
@@ -23,9 +24,11 @@ import {
   testWebSearchConnection,
   type ModelTestInput,
 } from './model-connection-tester'
+import { readSpeechSettings, writeSpeechSettings, speechInput } from './speech'
 import type { BackendPools } from '../../db/pools'
 import { createCredentials, type Scope } from './credentials'
 import {
+  SettingsError,
   DEFAULT_CONTEXT_LIMIT,
   getAvailableContextLimits,
   type ConversationRuntimeConfig,
@@ -41,15 +44,7 @@ export type SettingsDeps = {
     ((input: ModelTestInput) => Promise<ModelTestResult[]>) | undefined
   webSearchTester?: ((key: string) => Promise<void>) | undefined
 }
-export class SettingsError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly results?: ModelTestResult[],
-  ) {
-    super(message)
-  }
-}
+export { SettingsError } from './settings-types'
 
 function initialDefaults(entry: ModelEntry) {
   const limits = getAvailableContextLimits(entry.contextWindow ?? null)
@@ -176,7 +171,23 @@ export class SettingsStore {
     work: (tx: Tx) => Promise<void>,
   ): Promise<View> {
     await this.getSettings()
+    return this.versionedChange(version, async tx => {
+      await work(tx)
+      return this.snapshot(tx)
+    })
+  }
+
+  private async versionedChange<T>(
+    version: number,
+    work: (tx: Tx) => Promise<T>,
+  ): Promise<T> {
     return this.deps.db.transaction(async tx => {
+      if (version === 0) {
+        await tx
+          .insert(userSettings)
+          .values({ userId: this.owner.userId })
+          .onConflictDoNothing()
+      }
       const updated = await tx
         .update(userSettings)
         .set({ version: version + 1 })
@@ -189,10 +200,26 @@ export class SettingsStore {
         .returning({ id: userSettings.userId })
       if (!updated.length)
         throw new SettingsError(409, 'Settings version conflict')
-      await work(tx)
-      return this.snapshot(tx)
+      return work(tx)
     })
   }
+
+  getSpeech(): Promise<SpeechSettingsResponse> {
+    return readSpeechSettings(this.deps.db, this.owner.userId)
+  }
+
+  async saveSpeech(
+    version: number,
+    input: unknown,
+  ): Promise<SpeechSettingsResponse> {
+    const parsed = speechInput.parse(input)
+    const { userId } = this.owner
+    return this.versionedChange(version, async tx => {
+      await writeSpeechSettings(tx, this.deps.credentials, userId, parsed)
+      return readSpeechSettings(tx, userId)
+    })
+  }
+
   private async secret(id: string) {
     const rows = await this.deps.db
       .select()

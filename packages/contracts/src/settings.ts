@@ -121,3 +121,44 @@ export type SaveConversationDefaultsInput = {
   reasoningLevel?: ReasoningLevel
   contextUsageLimit?: number | null
 }
+
+export type SpeechProvider = 'bailian' | 'volcengine'
+
+type SpeechProviderSummary = {
+  displayName: string
+  modelLabel: string
+  apiKeyUrl: string
+  docsUrl: string
+  configured: boolean
+}
+
+export type SpeechProviderSettings = SpeechProviderSummary &
+  (
+    | { provider: 'bailian'; workspaceId: string | null }
+    | {
+        provider: 'volcengine'
+        resourceOptions: readonly { id: string; label: string }[]
+        defaultResourceId: string
+        resourceId: string | null
+      }
+  )
+
+export type SpeechSettingsResponse = {
+  version: number
+  active: SpeechProvider | null
+  providers: SpeechProviderSettings[]
+}
+
+export type SaveSpeechInput =
+  | {
+      provider: 'bailian'
+      apiKey?: string
+      workspaceId?: string
+      resourceId?: never
+    }
+  | {
+      provider: 'volcengine'
+      apiKey?: string
+      resourceId?: string
+      workspaceId?: never
+    }

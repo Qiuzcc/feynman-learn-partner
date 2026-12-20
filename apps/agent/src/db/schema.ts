@@ -7,12 +7,14 @@ import {
   integer,
   jsonb,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   unique,
 } from 'drizzle-orm/pg-core'
 import type {
   ReasoningLevel,
+  SpeechProvider,
   WorkflowModels,
 } from '@feynman-learn-partner/contracts'
 import { sql } from 'drizzle-orm'
@@ -162,6 +164,21 @@ export const modelEntries = app.table(
   ],
 )
 
+export const speechSettings = app.table(
+  'speech_settings',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    provider: text('provider').$type<SpeechProvider>().notNull(),
+    encryptedApiKey: text('encrypted_api_key').notNull(),
+    workspaceId: text('workspace_id'),
+    resourceId: text('resource_id'),
+    ...dates(),
+  },
+  t => [primaryKey({ columns: [t.userId, t.provider] })],
+)
+
 export const userSettings = app.table(
   'user_settings',
   {
@@ -177,6 +194,9 @@ export const userSettings = app.table(
       'default_reasoning_level',
     ).$type<ReasoningLevel>(),
     contextUsageLimit: integer('context_usage_limit').default(200000),
+    activeSpeechProvider: text(
+      'active_speech_provider',
+    ).$type<SpeechProvider>(),
     webSearchEncryptedApiKey: text('web_search_encrypted_api_key'),
     webSearchNonce: text('web_search_nonce'),
     webSearchStatus: text('web_search_status').default('untested').notNull(),
@@ -188,6 +208,11 @@ export const userSettings = app.table(
     ...dates(),
   },
   t => [
+    foreignKey({
+      columns: [t.userId, t.activeSpeechProvider],
+      foreignColumns: [speechSettings.userId, speechSettings.provider],
+      name: 'user_settings_speech_owner_fk',
+    }),
     foreignKey({
       columns: [t.defaultModelEntryId, t.userId],
       foreignColumns: [modelEntries.id, modelEntries.userId],
