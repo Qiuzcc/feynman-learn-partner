@@ -1,6 +1,7 @@
 import WebSocket from 'ws'
 import type { SpeechEvent, SpeechStream } from './types'
 
+const MAX_PENDING_PCM_BYTES = 2 * 16000 * 2
 const START_TIMEOUT_MS = 10_000
 const FINISH_TIMEOUT_MS = 10_000
 
@@ -22,6 +23,7 @@ export function openSpeechSocket(
   signal: AbortSignal,
 ): SpeechStream {
   let state: 'starting' | 'ready' | 'finishing' | 'closed' = 'starting'
+  let pendingBytes = 0
   let socket: WebSocket | undefined
   let timer: NodeJS.Timeout
   let resolve!: () => void
@@ -44,9 +46,11 @@ export function openSpeechSocket(
   const fail = (code: ErrorCode) => stop({ type: 'error', code })
   const timeout = () => fail('timeout')
 
-  function write(data: string | Uint8Array) {
+  function write(data: string | Uint8Array, pcmBytes = 0) {
+    pendingBytes += pcmBytes
     try {
       socket?.send(data, error => {
+        pendingBytes -= pcmBytes
         if (error) fail('network')
       })
     } catch {
@@ -81,7 +85,11 @@ export function openSpeechSocket(
 
   const stream: SpeechStream = {
     send(pcm) {
-      if (state === 'ready') write(protocol.audio(pcm))
+      if (state !== 'ready') return
+      // 火山包经过压缩，按写入回调尚未完成的原始音频长度限流。
+      if (pendingBytes + pcm.byteLength > MAX_PENDING_PCM_BYTES)
+        return fail('network')
+      write(protocol.audio(pcm), pcm.byteLength)
     },
     finish() {
       if (state === 'starting') fail('protocol')

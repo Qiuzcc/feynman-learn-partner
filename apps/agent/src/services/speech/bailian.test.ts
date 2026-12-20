@@ -233,3 +233,15 @@ it('finish 后仍会发送尾句，直到收到 task-finished', async () => {
   await pending
   expect(events.at(-1)).toEqual({ type: 'done' })
 })
+
+it('发送积压按未写出的 PCM 字节计，超过两秒中断', () => {
+  const { stream, socket, events, start } = setup()
+  start()
+  for (let i = 0; i < 20; i++) stream.send(new Uint8Array(3200))
+  socket.send.mock.calls[1]![1]()
+  stream.send(new Uint8Array(3200))
+  expect(events).toEqual([{ type: 'ready' }])
+  stream.send(new Uint8Array(2))
+  expect(events.at(-1)).toEqual({ type: 'error', code: 'network' })
+  expect(socket.terminate).toHaveBeenCalledOnce()
+})

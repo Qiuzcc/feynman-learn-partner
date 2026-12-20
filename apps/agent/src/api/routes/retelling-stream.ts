@@ -1,0 +1,262 @@
+import { upgradeWebSocket, type WebSocketServerLike } from '@hono/node-server'
+import type { Hono } from 'hono'
+import type { WSContext, WSMessageReceive } from 'hono/ws'
+import { setTimeout as delay } from 'node:timers/promises'
+import { WebSocketServer } from 'ws'
+import { z } from 'zod'
+import type { StreamEvent } from '@feynman-learn-partner/contracts'
+import type { Owner } from '../../auth/identity'
+import type { BackendPools } from '../../db/pools'
+import { RetellingError, sessionsFor } from '../../services/retelling/sessions'
+import { SettingsError } from '../../services/settings/settings-types'
+import type { createSpeechResolver } from '../../services/settings/speech'
+import type { openSpeech } from '../../services/speech'
+import type { SpeechEvent, SpeechStream } from '../../services/speech/types'
+import { HttpError } from '../middleware/access'
+
+const start = z.strictObject({
+  type: z.literal('start'),
+  expectedUserId: z.string().min(1),
+  revision: z.int().nonnegative(),
+  action: z.enum(['new', 'resume']),
+})
+const stop = z.strictObject({
+  type: z.literal('stop'),
+  reason: z.enum(['pause', 'segment']),
+})
+type Code = Extract<StreamEvent, { type: 'error' }>['code']
+type Dependencies = {
+  db: BackendPools['db']
+  requireOwner: (headers: Headers) => Promise<Owner>
+  resolveSpeech: ReturnType<typeof createSpeechResolver>
+  openSpeech: typeof openSpeech
+}
+
+function errorCode(error: unknown): Code {
+  if (error instanceof SettingsError) return 'not_configured'
+  if (error instanceof HttpError && error.status === 401)
+    return 'authentication_required'
+  if (error instanceof RetellingError) {
+    if (error.status === 404) return 'not_found'
+    if (error.status === 409) return 'conflict'
+  }
+  return 'unavailable'
+}
+
+function connect(
+  ws: WSContext,
+  id: string,
+  owner: Owner,
+  headers: Headers,
+  deps: Dependencies,
+  release: () => void,
+) {
+  const sessions = sessionsFor(owner, deps.db)
+  const controller = new AbortController()
+  const keys = new Set<string>()
+  let phase: 'waiting' | 'starting' | 'ready' | 'stopping' | 'closed' =
+    'waiting'
+  let epoch: number | undefined
+  let speech: SpeechStream | undefined
+  let done = false
+  let bytes = 0
+  let pending = Promise.resolve()
+  let timer = setTimeout(() => fail('timeout'), 5000)
+
+  function send(event: StreamEvent) {
+    if (ws.readyState === 1) ws.send(JSON.stringify(event))
+  }
+  function close() {
+    clearTimeout(timer)
+    phase = 'closed'
+    controller.abort()
+    ws.close()
+    release()
+  }
+
+  async function sealInterrupted() {
+    if (epoch === undefined) return
+    for (const waitMs of [0, 100, 300]) {
+      if (waitMs) await delay(waitMs)
+      try {
+        await sessions.seal(id, epoch, 'interrupted')
+        return
+      } catch (error) {
+        // 已封存或被新代接管时，无需再次修改会话。
+        if (error instanceof RetellingError && error.status === 409) return
+      }
+    }
+    // 数据库错误可能含有查询参数，仅记录固定诊断。
+    console.error('Failed to seal interrupted retelling stream')
+  }
+
+  // 中断可与 begin 或 append 并发。等已接收的确认句处理完，且仅封存本代。
+  function fail(code: Code) {
+    if (phase === 'closed') return
+    phase = 'closed'
+    clearTimeout(timer)
+    controller.abort()
+    pending = pending.then(sealInterrupted).finally(() => {
+      send({ type: 'error', code })
+      close()
+    })
+  }
+
+  function enqueue(operation: () => Promise<void>) {
+    pending = pending.then(operation).catch(error => fail(errorCode(error)))
+  }
+
+  async function verify() {
+    const current = await deps.requireOwner(new Headers(headers))
+    if (current.userId !== owner.userId)
+      throw new HttpError(401, 'authentication_required')
+  }
+  function scheduleCheck() {
+    timer = setTimeout(() => {
+      enqueue(async () => {
+        await verify()
+        if (phase !== 'closed') scheduleCheck()
+      })
+    }, 30_000)
+  }
+
+  function receive(event: SpeechEvent) {
+    if (phase === 'closed' || done) return
+    switch (event.type) {
+      case 'ready':
+        if (phase !== 'starting') return fail('protocol')
+        phase = 'ready'
+        return send({ type: 'ready', epoch: epoch! })
+      case 'partial':
+        return send(event)
+      case 'error':
+        return fail(event.code)
+      case 'done':
+        done = true
+        return
+      case 'final': {
+        if (keys.has(event.key)) return
+        keys.add(event.key)
+        const key = keys.size
+        const durationMs = Math.floor(bytes / 32)
+        enqueue(async () => {
+          await verify()
+          const saved = await sessions.append(
+            id,
+            epoch!,
+            key,
+            event.text,
+            durationMs,
+          )
+          if (phase !== 'closed')
+            send({
+              type: 'confirmed',
+              segment: saved.segments.at(-1)!,
+              revision: saved.revision,
+              transcriptVersion: saved.transcriptVersion,
+            })
+        })
+      }
+    }
+  }
+
+  function message(data: WSMessageReceive) {
+    if (phase === 'closed') return
+    try {
+      if (phase === 'waiting' && typeof data === 'string') {
+        const input = start.parse(JSON.parse(data))
+        if (input.expectedUserId !== owner.userId)
+          return fail('identity_changed')
+        phase = 'starting'
+        clearTimeout(timer)
+        enqueue(async () => {
+          await verify()
+          const config = await deps.resolveSpeech(owner)
+          if (controller.signal.aborted) return
+          epoch = (await sessions.begin(id, input.revision, input.action)).epoch
+          if (controller.signal.aborted) return
+          scheduleCheck()
+          speech = deps.openSpeech(config, receive, controller.signal)
+        })
+        return
+      }
+      if (phase !== 'ready' || !speech) return fail('protocol')
+      if (data instanceof ArrayBuffer) {
+        if (!data.byteLength || data.byteLength % 2) return fail('protocol')
+        bytes += data.byteLength
+        speech.send(new Uint8Array(data))
+        return
+      }
+      if (typeof data !== 'string') return fail('protocol')
+      const { reason } = stop.parse(JSON.parse(data))
+      phase = 'stopping'
+      // finish 等待厂商终态，尾句可能在等待中到达。仅 done 后才把封存排在所有写入之后。
+      void speech
+        .finish()
+        .then(() => {
+          if (phase !== 'stopping') return
+          if (!done) return fail('network')
+          enqueue(async () => {
+            if (controller.signal.aborted) return
+            await verify()
+            if (controller.signal.aborted) return
+            const session = await sessions.seal(id, epoch!, reason)
+            if (!controller.signal.aborted) send({ type: 'stopped', session })
+            close()
+          })
+        })
+        .catch(() => fail('network'))
+    } catch {
+      fail('protocol')
+    }
+  }
+  return {
+    message,
+    interrupt() {
+      fail('network')
+      return pending
+    },
+  }
+}
+
+export function mountRetellingStream(app: Hono, deps: Dependencies) {
+  const server = new WebSocketServer({ noServer: true, maxPayload: 3200 })
+  const active = new Set<ReturnType<typeof connect>>()
+  let closing = false
+  app.get(
+    '/retellings/:id/stream',
+    upgradeWebSocket(async c => {
+      const headers = c.req.raw.headers
+      const owner = await deps.requireOwner(headers)
+      const id = c.req.param('id')!
+      let connection: ReturnType<typeof connect> | undefined
+      return {
+        onOpen(_, ws) {
+          if (closing) return ws.close()
+          connection = connect(ws, id, owner, headers, deps, () =>
+            active.delete(connection!),
+          )
+          active.add(connection)
+        },
+        onMessage({ data }) {
+          connection?.message(data)
+        },
+        onError() {
+          void connection?.interrupt()
+        },
+        onClose() {
+          void connection?.interrupt()
+        },
+      }
+    }),
+  )
+  return {
+    server: server as WebSocketServerLike,
+    async close() {
+      closing = true
+      const drained = [...active].map(stream => stream.interrupt())
+      for (const ws of server.clients) ws.terminate()
+      await Promise.all(drained)
+    },
+  }
+}

@@ -52,6 +52,9 @@ test('同源页面、API 和可取消事件流', t =>
       '/settings',
       '/chat/t1',
       '/settings/models',
+      '/settings/speech',
+      '/retellings',
+      '/retellings/12345678-1234-1234-1234-123456789abc',
       '/knowledge/x',
     ]) {
       const html = await (
@@ -69,6 +72,10 @@ test('同源页面、API 和可取消事件流', t =>
     for (const path of [
       '/auth/get-session',
       '/identity',
+      '/retellings',
+      '/retellings/12345678-1234-1234-1234-123456789abc',
+      '/retellings/12345678-1234-1234-1234-123456789abc/stream',
+      '/settings/speech',
       '/knowledge-docs',
       '/conversations',
       '/context/usage',
@@ -99,6 +106,7 @@ test('同源页面、API 和可取消事件流', t =>
       '/studio',
       '/admin',
       '/settingsX',
+      '/retellingsX',
       '/assets/missing.js',
     ])
       assert.equal((await get(path)).status, 404, path)

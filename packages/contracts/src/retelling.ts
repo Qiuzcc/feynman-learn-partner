@@ -103,3 +103,29 @@ export type Overview = {
   completedDocumentCount: number
   days: { date: string; count: number; sessions: SessionSummary[] }[]
 }
+
+export type StreamEvent =
+  | { type: 'ready'; epoch: number }
+  | { type: 'partial'; text: string }
+  | {
+      type: 'confirmed'
+      segment: RetellingSegment
+      revision: number
+      transcriptVersion: number
+    }
+  | { type: 'stopped'; session: SessionView }
+  | {
+      type: 'error'
+      code:
+        | 'auth'
+        | 'timeout'
+        | 'network'
+        | 'provider'
+        | 'protocol'
+        | 'identity_changed'
+        | 'authentication_required'
+        | 'not_found'
+        | 'conflict'
+        | 'not_configured'
+        | 'unavailable'
+    }
