@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
-import { PageHeader } from '@/components/workspace/page-header'
-import { PanelToggle } from '@/components/workspace/panel-toggle'
+import { DocumentToolbar } from './document-toolbar'
 import { DocumentEditor } from '@/features/knowledge-base/document-editor'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
@@ -38,6 +37,7 @@ export function DocumentPage({
   const [draft, setDraft] = useState('')
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
+  const [favoritePending, setFavoritePending] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -67,6 +67,7 @@ export function DocumentPage({
         // A new document/resource always starts in the safe readonly state.
         setIsEditing(false)
         setSaving(false)
+        setFavoritePending(false)
         setConfirmOpen(false)
         setDocument(loaded)
         setDraft(loaded.content)
@@ -76,6 +77,7 @@ export function DocumentPage({
         if (!active || scope.signal.aborted) return
         setIsEditing(false)
         setSaving(false)
+        setFavoritePending(false)
         setConfirmOpen(false)
         setDocument(null)
         setDraft('')
@@ -95,6 +97,26 @@ export function DocumentPage({
   const isCurrent = () =>
     !scope.signal.aborted && currentRequestKey.current === requestKey
   const dirty = document !== null && draft !== document.content
+
+  const toggleFavorite = async () => {
+    if (!document || !isCurrent() || favoritePending || saving || isEditing)
+      return
+    setFavoritePending(true)
+    setError(null)
+    try {
+      const { favorite, updatedAt } = await knowledgeApi(
+        scope,
+      ).setKnowledgeDocumentFavorite(document.id, !document.favorite)
+      if (isCurrent())
+        setDocument(current => current && { ...current, favorite, updatedAt })
+    } catch (cause) {
+      if (!isCurrent()) return
+      if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
+      else setError(errorMessage(cause))
+    } finally {
+      if (isCurrent()) setFavoritePending(false)
+    }
+  }
 
   const save = async (returnAfter: boolean) => {
     if (scope.signal.aborted || !document || !dirty || saving) return
@@ -131,61 +153,54 @@ export function DocumentPage({
   const loaded = loadedKey === requestKey
   const currentDocument = loaded ? document : null
 
+  const navigation = { sidebarCollapsed, onToggleSidebar, reserveTrafficLights }
   return (
-    <div className="flex h-full min-w-0 flex-col">
-      <PageHeader
-        title={currentDocument?.title ?? '知识库'}
-        subtitle=""
-        reserveTrafficLights={reserveTrafficLights}
-        leading={
-          <PanelToggle
-            side="left"
-            collapsed={sidebarCollapsed}
-            onToggle={onToggleSidebar}
-          />
-        }
-      />
-      <main className="min-h-0 flex-1">
-        {!loaded ? (
-          <p role="status" className="text-muted-foreground p-4 text-meta">
-            正在加载文档
-          </p>
-        ) : currentDocument ? (
-          <DocumentEditor
-            document={currentDocument}
-            draft={draft}
-            isEditing={isEditing}
-            dirty={dirty}
-            saving={saving}
-            error={error}
-            confirmOpen={confirmOpen}
-            onEdit={() => setIsEditing(true)}
-            onChange={setDraft}
-            onUpdate={() => void save(false)}
-            onBack={back}
-            onContinueEditing={() => setConfirmOpen(false)}
-            onDiscard={() => {
-              setConfirmOpen(false)
-              navigate({ to: '/knowledge' })
-            }}
-            onSaveAndReturn={() => void save(true)}
-          />
-        ) : error ? (
-          <div
-            role="alert"
-            className="bg-destructive/10 text-destructive m-4 rounded-md border p-3 text-meta"
-          >
-            <p>{error}</p>
-            <button
-              type="button"
-              className="mt-3 rounded-md border px-3 py-1.5 text-body"
-              onClick={() => navigate({ to: '/knowledge' })}
-            >
-              返回
-            </button>
-          </div>
-        ) : null}
-      </main>
-    </div>
+    <main className="@container flex h-full min-w-0 flex-col">
+      {!currentDocument && (
+        <DocumentToolbar
+          navigation={navigation}
+          onBack={() => void navigate({ to: '/knowledge' })}
+        />
+      )}
+      {!loaded ? (
+        <p role="status" className="text-muted-foreground p-4 text-meta">
+          正在加载文档
+        </p>
+      ) : currentDocument ? (
+        <DocumentEditor
+          key={requestKey}
+          navigation={navigation}
+          favoritePending={favoritePending}
+          onToggleFavorite={toggleFavorite}
+          document={currentDocument}
+          draft={draft}
+          isEditing={isEditing}
+          dirty={dirty}
+          saving={saving}
+          error={error}
+          confirmOpen={confirmOpen}
+          onEdit={() => {
+            setError(null)
+            setIsEditing(true)
+          }}
+          onChange={setDraft}
+          onUpdate={() => void save(false)}
+          onBack={back}
+          onContinueEditing={() => setConfirmOpen(false)}
+          onDiscard={() => {
+            setConfirmOpen(false)
+            navigate({ to: '/knowledge' })
+          }}
+          onSaveAndReturn={() => void save(true)}
+        />
+      ) : error ? (
+        <div
+          role="alert"
+          className="bg-destructive/10 text-destructive m-4 rounded-md border p-3 text-meta"
+        >
+          <p>{error}</p>
+        </div>
+      ) : null}
+    </main>
   )
 }

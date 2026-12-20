@@ -119,7 +119,7 @@
         );
       }
       > :nth-child(
-        1 of :not(.prosemirror-virtual-cursor, .ProseMirror-widget)
+        1 of :not(.prosemirror-virtual-cursor, .ProseMirror-widget, [hidden])
       ) {
         margin-top: 0;
       }

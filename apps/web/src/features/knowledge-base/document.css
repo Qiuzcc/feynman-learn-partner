@@ -1,0 +1,5 @@
+@container (width <= 600px) {
+  .document-title.text-hero {
+    font-size: 1.65rem;
+  }
+}

@@ -95,6 +95,13 @@ function Harness({
   }
 
   const props: DocumentEditorProps = {
+    navigation: {
+      sidebarCollapsed: false,
+      onToggleSidebar: vi.fn(),
+      reserveTrafficLights: false,
+    },
+    favoritePending: false,
+    onToggleFavorite: vi.fn(),
     document,
     draft,
     isEditing,

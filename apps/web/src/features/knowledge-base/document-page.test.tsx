@@ -19,6 +19,7 @@ import { ConversationApiError } from '@/lib/http/request'
 import { DocumentPage } from './document-page'
 
 const apiMocks = vi.hoisted(() => ({
+  setKnowledgeDocumentFavorite: vi.fn(),
   visitKnowledgeDocument: vi.fn(),
   updateKnowledgeDocument: vi.fn(),
 }))
@@ -127,12 +128,16 @@ async function renderRoute(entry = '/knowledge/doc-1') {
   await act(async () => {
     await router.load()
   })
-  return result
+  return {
+    ...result,
+    refreshScope: () => result.rerender(<RouterProvider router={router} />),
+  }
 }
 
 beforeEach(() => {
   conversationState.scope = testScope
   apiMocks.visitKnowledgeDocument.mockReset().mockResolvedValue(document)
+  apiMocks.setKnowledgeDocumentFavorite.mockReset()
   apiMocks.updateKnowledgeDocument.mockReset()
 })
 
@@ -359,3 +364,94 @@ describe('KnowledgeDocumentRoute', () => {
 })
 
 const TestWorkspace = withWorkspaceScope(() => conversationState.scope)
+
+it.each([
+  [0, null],
+  [400, 1],
+  [401, 2],
+] as const)(
+  'estimates reading time for %i characters and omits invalid dates',
+  async (count, minutes) => {
+    apiMocks.visitKnowledgeDocument.mockResolvedValue({
+      ...document,
+      updatedAt: 'invalid',
+      content: ' 文 '.repeat(count),
+    })
+    await renderRoute()
+    expect(
+      await screen.findByRole('heading', { name: document.title }),
+    ).toBeVisible()
+    expect(screen.queryByText(/更新于/)).toBeNull()
+    if (minutes)
+      expect(screen.getByText(new RegExp(minutes + ' 分钟'))).toBeVisible()
+    else expect(screen.queryByText(/分钟/)).toBeNull()
+    expect(screen.getByRole('button', { name: '收起会话栏' })).toBeEnabled()
+  },
+)
+
+it('serializes favorites, ignores the returned body, and recovers from a failed removal', async () => {
+  const user = userEvent.setup()
+  const pending = Promise.withResolvers<KnowledgeDocumentDetail>()
+  apiMocks.setKnowledgeDocumentFavorite
+    .mockReturnValueOnce(pending.promise)
+    .mockRejectedValueOnce(new Error('暂时离线'))
+  await renderRoute()
+  await user.dblClick(await screen.findByRole('button', { name: '收藏文档' }))
+  expect(apiMocks.setKnowledgeDocumentFavorite).toHaveBeenCalledExactlyOnceWith(
+    'doc-1',
+    true,
+  )
+  expect(screen.getByRole('button', { name: '编辑' })).toBeDisabled()
+  await act(async () =>
+    pending.resolve({ ...document, favorite: true, content: '错误的正文' }),
+  )
+  await user.click(screen.getByRole('button', { name: '取消收藏' }))
+  expect(apiMocks.setKnowledgeDocumentFavorite).toHaveBeenLastCalledWith(
+    'doc-1',
+    false,
+  )
+  expect(await screen.findByRole('alert')).toHaveTextContent('暂时离线')
+  expect(screen.getByRole('button', { name: '取消收藏' })).toBeEnabled()
+  await user.click(screen.getByRole('button', { name: '编辑' }))
+  expect(screen.getByRole('textbox')).toHaveValue(document.content)
+  expect(screen.getByRole('button', { name: '更新' })).toBeDisabled()
+})
+
+it.each([403, 404])(
+  'leaves the document when favorite returns %i',
+  async status => {
+    apiMocks.setKnowledgeDocumentFavorite.mockRejectedValue(
+      new ConversationApiError('missing', status),
+    )
+    await renderRoute()
+    await userEvent.click(
+      await screen.findByRole('button', { name: '收藏文档' }),
+    )
+    expect(await screen.findByText('知识库列表')).toBeVisible()
+  },
+)
+
+it.each(['identity', 'document'])(
+  'ignores a late favorite on changing %s',
+  async mode => {
+    const pending = Promise.withResolvers<KnowledgeDocumentDetail>()
+    apiMocks.setKnowledgeDocumentFavorite.mockReturnValue(pending.promise)
+    const view = await renderRoute()
+    await userEvent.click(
+      await screen.findByRole('button', { name: '收藏文档' }),
+    )
+    apiMocks.visitKnowledgeDocument.mockResolvedValue({
+      ...document,
+      content: 'next',
+    })
+    if (mode === 'identity') {
+      conversationState.scope = { ...testScope, userId: 'other', epoch: 2 }
+      view.refreshScope()
+    } else
+      await userEvent.click(screen.getByRole('button', { name: '打开新文档' }))
+    await screen.findByDisplayValue('next')
+    await act(async () => pending.resolve({ ...document, favorite: true }))
+    expect(screen.getByRole('button', { name: '收藏文档' })).toBeEnabled()
+    expect(screen.getByRole('textbox')).toHaveValue('next')
+  },
+)
