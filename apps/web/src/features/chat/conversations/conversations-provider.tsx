@@ -9,7 +9,7 @@ import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from '@tanstack/react-router'
 
-import type { ConversationMessagesPage } from '@feynman-learn-partner/contracts'
+import type { ConversationMessagesPage } from '@/lib/http/rpc-types'
 
 import { useChatRuntimeRegistry } from './chat-runtime-registry'
 

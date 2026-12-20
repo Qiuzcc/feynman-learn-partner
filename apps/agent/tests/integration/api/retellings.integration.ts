@@ -86,6 +86,7 @@ async function draft() {
 test('两段确认文本可恢复且跨用户不可见', async () => {
   const { alice, doc, session, store } = await draft()
   const { id } = session
+  assert.equal((await alice.patch(id, { revision: 1 })).status, 400)
   assert.equal(session.status, 'draft')
   assert.equal(session.memoryStatus, null)
   assert.equal(session.finishedAt, null)

@@ -1,36 +1,18 @@
+import { workspaceClient, readJson, readEmpty } from '@/lib/http/rpc'
+import type { ContextCompactResult, ContextUsage } from '@/lib/http/rpc-types'
 import type {
-  ContextCompactResult,
-  ContextUsage,
   ConversationDTO,
   ConversationModelConfigInput,
   ConversationMessagesOptions,
   ConversationMessagesPage,
   ForkConversationResponse,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 
-import { request } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'
-import { workspaceFetch } from '@/lib/http/workspace-fetch'
 
 export { ConversationApiError, request } from '@/lib/http/request'
 
 export const CONVERSATION_MESSAGES_PAGE_SIZE = 50
-
-async function chatRequest<T>(
-  scope: Scope,
-  path: string,
-  init: RequestInit,
-  fetchImpl?: typeof fetch,
-): Promise<T> {
-  const result = await request<T>(
-    path,
-    init,
-    workspaceFetch(scope, fetchImpl),
-    scope.origin,
-  )
-  scope.signal.throwIfAborted()
-  return result
-}
 
 export type WelcomeSuggestionsOptions = {
   threadId?: string
@@ -42,17 +24,12 @@ export async function getWelcomeSuggestions(
   scope: Scope,
   options: WelcomeSuggestionsOptions = {},
 ): Promise<string[]> {
-  const result = await chatRequest<{ suggestions: unknown }>(
-    scope,
-    '/suggestions/welcome',
-    {
-      method: 'POST',
-      body: JSON.stringify(
-        options.threadId ? { threadId: options.threadId } : {},
-      ),
-      ...(options.signal ? { signal: options.signal } : {}),
-    },
-    options.fetchImpl,
+  const result = await readJson(
+    await workspaceClient(scope, options.fetchImpl).suggestions.welcome.$post(
+      { json: options.threadId ? { threadId: options.threadId } : {} },
+      { init: options.signal ? { signal: options.signal } : {} },
+    ),
+    scope.signal,
   )
   if (
     !Array.isArray(result.suggestions) ||
@@ -63,21 +40,15 @@ export async function getWelcomeSuggestions(
   return result.suggestions
 }
 
-function conversationPath(threadId: string): string {
-  return `/conversations/${encodeURIComponent(threadId)}`
-}
-
+const param = (threadId: string) => ({ threadId: encodeURIComponent(threadId) })
+const api = (scope: Scope, fetchImpl?: typeof fetch) =>
+  workspaceClient(scope, fetchImpl).conversations
 export async function listConversations(
   scope: Scope,
   fetchImpl?: typeof fetch,
 ): Promise<ConversationDTO[]> {
-  const result = await chatRequest<{ conversations: ConversationDTO[] }>(
-    scope,
-    '/conversations',
-    { method: 'GET' },
-    fetchImpl,
-  )
-  return result.conversations
+  return (await readJson(await api(scope, fetchImpl).$get(), scope.signal))
+    .conversations
 }
 
 export async function createConversation(
@@ -85,13 +56,12 @@ export async function createConversation(
   modelConfig?: ConversationModelConfigInput,
   fetchImpl?: typeof fetch,
 ): Promise<ConversationDTO> {
-  const result = await chatRequest<{ conversation: ConversationDTO }>(
-    scope,
-    '/conversations',
-    { method: 'POST', body: JSON.stringify({ modelConfig }) },
-    fetchImpl,
-  )
-  return result.conversation
+  return (
+    await readJson(
+      await api(scope, fetchImpl).$post({ json: { modelConfig } }),
+      scope.signal,
+    )
+  ).conversation
 }
 
 export async function updateConversationModelConfig(
@@ -100,13 +70,15 @@ export async function updateConversationModelConfig(
   input: ConversationModelConfigInput,
   fetchImpl?: typeof fetch,
 ): Promise<ConversationDTO> {
-  const result = await chatRequest<{ conversation: ConversationDTO }>(
-    scope,
-    `${conversationPath(threadId)}/model-config`,
-    { method: 'PUT', body: JSON.stringify(input) },
-    fetchImpl,
-  )
-  return result.conversation
+  return (
+    await readJson(
+      await api(scope, fetchImpl)[':threadId']['model-config'].$put({
+        param: param(threadId),
+        json: input,
+      }),
+      scope.signal,
+    )
+  ).conversation
 }
 
 export async function getConversation(
@@ -114,13 +86,12 @@ export async function getConversation(
   threadId: string,
   fetchImpl?: typeof fetch,
 ): Promise<ConversationDTO> {
-  const result = await chatRequest<{ conversation: ConversationDTO }>(
-    scope,
-    conversationPath(threadId),
-    { method: 'GET' },
-    fetchImpl,
-  )
-  return result.conversation
+  return (
+    await readJson(
+      await api(scope, fetchImpl)[':threadId'].$get({ param: param(threadId) }),
+      scope.signal,
+    )
+  ).conversation
 }
 
 export async function getConversationMessages(
@@ -129,14 +100,12 @@ export async function getConversationMessages(
   options: ConversationMessagesOptions = {},
   fetchImpl?: typeof fetch,
 ): Promise<ConversationMessagesPage> {
-  const params = new URLSearchParams()
-  if (options.limit !== undefined) params.set('limit', String(options.limit))
-  if (options.before !== undefined) params.set('before', options.before)
-  return chatRequest<ConversationMessagesPage>(
-    scope,
-    `${conversationPath(threadId)}/messages${params.size ? `?${params}` : ''}`,
-    { method: 'GET' },
-    fetchImpl,
+  return await readJson(
+    await api(scope, fetchImpl)[':threadId'].messages.$get({
+      param: param(threadId),
+      query: { limit: options.limit?.toString(), before: options.before },
+    }),
+    scope.signal,
   )
 }
 
@@ -146,11 +115,12 @@ export async function forkConversation(
   messageId: string,
   fetchImpl?: typeof fetch,
 ): Promise<ForkConversationResponse> {
-  return chatRequest<ForkConversationResponse>(
-    scope,
-    `${conversationPath(threadId)}/forks`,
-    { method: 'POST', body: JSON.stringify({ messageId }) },
-    fetchImpl,
+  return await readJson(
+    await api(scope, fetchImpl)[':threadId'].forks.$post({
+      param: param(threadId),
+      json: { messageId },
+    }),
+    scope.signal,
   )
 }
 
@@ -160,13 +130,15 @@ export async function renameConversation(
   title: string,
   fetchImpl?: typeof fetch,
 ): Promise<ConversationDTO> {
-  const result = await chatRequest<{ conversation: ConversationDTO }>(
-    scope,
-    conversationPath(threadId),
-    { method: 'PATCH', body: JSON.stringify({ title }) },
-    fetchImpl,
-  )
-  return result.conversation
+  return (
+    await readJson(
+      await api(scope, fetchImpl)[':threadId'].$patch({
+        param: param(threadId),
+        json: { title },
+      }),
+      scope.signal,
+    )
+  ).conversation
 }
 
 export async function deleteConversation(
@@ -174,11 +146,11 @@ export async function deleteConversation(
   threadId: string,
   fetchImpl?: typeof fetch,
 ): Promise<void> {
-  await chatRequest<void>(
-    scope,
-    conversationPath(threadId),
-    { method: 'DELETE' },
-    fetchImpl,
+  return await readEmpty(
+    await api(scope, fetchImpl)[':threadId'].$delete({
+      param: param(threadId),
+    }),
+    scope.signal,
   )
 }
 
@@ -188,11 +160,12 @@ export async function getContextUsage(
   fetchImpl?: typeof fetch,
   signal?: AbortSignal,
 ): Promise<ContextUsage> {
-  return chatRequest<ContextUsage>(
-    scope,
-    `/context/usage?${new URLSearchParams({ threadId })}`,
-    { method: 'GET', signal },
-    fetchImpl,
+  return readJson(
+    await workspaceClient(scope, fetchImpl).context.usage.$get(
+      { query: { threadId } },
+      { init: signal ? { signal } : {} },
+    ),
+    scope.signal,
   )
 }
 
@@ -201,10 +174,10 @@ export async function compactContext(
   threadId: string,
   fetchImpl?: typeof fetch,
 ): Promise<ContextCompactResult> {
-  return chatRequest<ContextCompactResult>(
-    scope,
-    '/context/compact',
-    { method: 'POST', body: JSON.stringify({ threadId }) },
-    fetchImpl,
+  return readJson(
+    await workspaceClient(scope, fetchImpl).context.compact.$post({
+      json: { threadId },
+    }),
+    scope.signal,
   )
 }

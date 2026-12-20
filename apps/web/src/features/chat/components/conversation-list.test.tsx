@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 
-import type { ConversationDTO } from '@feynman-learn-partner/contracts'
+import type { ConversationDTO } from '@/lib/http/rpc-types'
 import { ConversationList } from './conversation-list'
 
 // 2026-12-10 10:00 本地时间，分组边界固定。

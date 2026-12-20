@@ -74,6 +74,20 @@ function collectEdges(root: string, violations: string[]) {
           resolved && !resolved.isExternalLibraryImport
             ? local(resolved.resolvedFileName)
             : undefined
+        const targetPath = to ?? projectImportPath(from, name)
+        const agentPath =
+          targetPath && /^(?:\.\.\/)*(?:apps\/)?agent(?:\/|$)/.test(targetPath)
+        if (name === '@agent-rpc' || agentPath) {
+          const declarationOnly =
+            name === '@agent-rpc' &&
+            from.startsWith('lib/http/') &&
+            ts.isImportDeclaration(node) &&
+            node.importClause?.isTypeOnly
+          if (!declarationOnly)
+            violations.push(
+              `仅 lib/http 可通过 @agent-rpc 引用 Agent 类型  ${from}:${line} → ${name}`,
+            )
+        }
         if (!to || !sources.has(to)) {
           const target = to ?? projectImportPath(from, name)
           const reason = target && forbiddenReason(from, target)

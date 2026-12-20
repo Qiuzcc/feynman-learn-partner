@@ -2,7 +2,7 @@ import type {
   KnowledgeDocRun,
   KnowledgeDocStep,
   KnowledgeDocStepStatus,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 
 export const STEP_LABELS: Record<KnowledgeDocStep['id'], string> = {
   'extract-history': '提取会话',

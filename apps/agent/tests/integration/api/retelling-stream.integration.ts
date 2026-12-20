@@ -5,10 +5,8 @@ import test, { after, before } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { inArray } from 'drizzle-orm'
 import WebSocket, { WebSocketServer } from 'ws'
-import type {
-  SpeechProvider,
-  StreamEvent,
-} from '@feynman-learn-partner/contracts'
+import type { StreamEvent } from '@feynman-learn-partner/contracts'
+import type { SpeechProvider } from '../../../src/schemas/settings'
 import { prepareBackendDatabase, registerClient } from '../../helpers/backend'
 import { startBackend } from '../../../src/api/server'
 import { user } from '../../../src/db/schema'
@@ -323,8 +321,28 @@ test('登录失效后不保存尾句', async () => {
   assert.equal((await c.read()).streamState, 'interrupted')
 })
 
+test('首帧不能是音频或 stop，未握手不得打开供应商连接', async () => {
+  const c = await draft()
+  const baseline = starts
+  for (const input of [
+    Buffer.alloc(320),
+    JSON.stringify({ type: 'stop', reason: 'pause' }),
+  ]) {
+    const { ws, next } = await c.connect(null)
+    ws.send(input)
+    assert.deepEqual(await next(), { type: 'error', code: 'protocol' })
+  }
+  assert.equal(starts, baseline)
+  assert.equal((await c.read()).streamState, 'idle')
+})
 test('重复 start、非法 PCM 与断开连接中断当前代', async () => {
-  for (const input of ['start', Buffer.alloc(3), Buffer.alloc(3202), null]) {
+  for (const input of [
+    'start',
+    '{',
+    Buffer.alloc(3),
+    Buffer.alloc(3202),
+    null,
+  ]) {
     const c = await draft()
     const { ws, next } = await c.connect()
     assert.equal((await next()).type, 'ready')

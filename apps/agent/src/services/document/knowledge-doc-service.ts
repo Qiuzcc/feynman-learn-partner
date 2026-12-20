@@ -1,3 +1,4 @@
+import { resumeSchema } from '../../schemas/workflows'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import type { MastraDBMessage } from '@mastra/core/agent'
 import {
@@ -6,11 +7,10 @@ import {
 } from '@mastra/core/workflows'
 
 import type {
-  KnowledgeDocResumePayload,
   KnowledgeDocRun,
   KnowledgeDocStep,
   KnowledgeDocStepStatus,
-} from '@feynman-learn-partner/contracts'
+} from '../../schemas/workflows'
 
 import type { KnowledgeDocWorkflow } from '../../mastra/workflows/knowledge-doc'
 import {
@@ -132,7 +132,7 @@ export class KnowledgeDocService {
   async resume(
     resourceId: string,
     runId: string,
-    payload: KnowledgeDocResumePayload,
+    payload: unknown,
   ): Promise<{ runId: string }> {
     const state = await this.ownedRun(resourceId, runId)
     if (state.status !== 'suspended') throw new KnowledgeDocConflictError()
@@ -145,14 +145,14 @@ export class KnowledgeDocService {
         : suspendedStep?.stepId === 'generate-document'
           ? 'document'
           : null
-    const content = key === 'outline' ? payload.outline : payload.document
-    const other = key === 'outline' ? payload.document : payload.outline
-    if (!key || other !== undefined || typeof content !== 'string') {
+    const parsed = resumeSchema.safeParse(payload)
+    if (!parsed.success || !key || !(key in parsed.data)) {
       throw new ConversationValidationError(
         'Resume payload must match the suspended stage',
       )
     }
-    assertContent(content)
+    const content =
+      'outline' in parsed.data ? parsed.data.outline : parsed.data.document
 
     const workflow = this.deps.getWorkflow()
     const run = await workflow.createRun({ runId })

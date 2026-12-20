@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router'
 import type {
   ConversationDTO,
   ConversationMessagesPage,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 
 import {
   CONVERSATION_MESSAGES_PAGE_SIZE,

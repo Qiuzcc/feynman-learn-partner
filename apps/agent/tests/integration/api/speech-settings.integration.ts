@@ -5,7 +5,7 @@ import { inArray } from 'drizzle-orm'
 import type {
   SpeechSettingsResponse,
   SaveSpeechInput,
-} from '@feynman-learn-partner/contracts'
+} from '../../../src/schemas/settings'
 import type { SpeechConfig } from '../../../src/services/settings/settings-types'
 import { startBackend } from '../../../src/api/server'
 import { user } from '../../../src/db/schema'
@@ -253,10 +253,10 @@ test('他人及设置响应不含密钥，凭据绑定用户与厂商', async ()
 
 test('拒绝自定义厂商、端点、模型、跨厂商字段和客户端指定的档位', async () => {
   const a = await client()
-  // @ts-expect-error 工作空间只能随百炼设置提交
   const invalidWrite: SaveSpeechInput = {
     provider: 'volcengine',
     apiKey: secret,
+    // @ts-expect-error 工作空间只能随百炼设置提交
     workspaceId: 'ws-test',
   }
   const writes = [

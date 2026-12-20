@@ -1,10 +1,12 @@
 import { upgradeWebSocket, type WebSocketServerLike } from '@hono/node-server'
-import type { Hono } from 'hono'
+import { Hono } from 'hono'
 import type { WSContext, WSMessageReceive } from 'hono/ws'
 import { setTimeout as delay } from 'node:timers/promises'
 import { WebSocketServer } from 'ws'
-import { z } from 'zod'
-import type { StreamEvent } from '@feynman-learn-partner/contracts'
+import {
+  StreamClientMessageSchema,
+  type StreamEvent,
+} from '@feynman-learn-partner/contracts'
 import type { Owner } from '../../auth/identity'
 import type { BackendPools } from '../../db/pools'
 import { RetellingError, sessionsFor } from '../../services/retelling/sessions'
@@ -14,16 +16,6 @@ import type { openSpeech } from '../../services/speech'
 import type { SpeechEvent, SpeechStream } from '../../services/speech/types'
 import { HttpError } from '../middleware/access'
 
-const start = z.strictObject({
-  type: z.literal('start'),
-  expectedUserId: z.string().min(1),
-  revision: z.int().nonnegative(),
-  action: z.enum(['new', 'resume']),
-})
-const stop = z.strictObject({
-  type: z.literal('stop'),
-  reason: z.enum(['pause', 'segment']),
-})
 type Code = Extract<StreamEvent, { type: 'error' }>['code']
 type Dependencies = {
   db: BackendPools['db']
@@ -167,7 +159,8 @@ function connect(
     if (phase === 'closed') return
     try {
       if (phase === 'waiting' && typeof data === 'string') {
-        const input = start.parse(JSON.parse(data))
+        const input = StreamClientMessageSchema.parse(JSON.parse(data))
+        if (input.type !== 'start') return fail('protocol')
         if (input.expectedUserId !== owner.userId)
           return fail('identity_changed')
         phase = 'starting'
@@ -191,7 +184,9 @@ function connect(
         return
       }
       if (typeof data !== 'string') return fail('protocol')
-      const { reason } = stop.parse(JSON.parse(data))
+      const input = StreamClientMessageSchema.parse(JSON.parse(data))
+      if (input.type !== 'stop') return fail('protocol')
+      const { reason } = input
       phase = 'stopping'
       // finish 等待厂商终态，尾句可能在等待中到达。仅 done 后才把封存排在所有写入之后。
       void speech
@@ -226,7 +221,7 @@ export function mountRetellingStream(app: Hono, deps: Dependencies) {
   const server = new WebSocketServer({ noServer: true, maxPayload: 3200 })
   const active = new Set<ReturnType<typeof connect>>()
   let closing = false
-  app.get(
+  const routes = new Hono().get(
     '/retellings/:id/stream',
     upgradeWebSocket(async c => {
       const headers = c.req.raw.headers
@@ -253,7 +248,9 @@ export function mountRetellingStream(app: Hono, deps: Dependencies) {
       }
     }),
   )
+  app.route('/', routes)
   return {
+    routes,
     server: server as WebSocketServerLike,
     async close() {
       closing = true

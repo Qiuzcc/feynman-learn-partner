@@ -1,12 +1,13 @@
 import { serve } from '@hono/node-server'
 import { once } from 'node:events'
 import { Hono } from 'hono'
-import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import { OpenAPIHono } from '@hono/zod-openapi'
+import { publicRoutes, identityRoutes } from './routes/system.routes'
 import { cors } from 'hono/cors'
 import { registerApiRoute } from '@mastra/core/server'
 import { MastraServer } from '@mastra/hono'
 import { createAuth, type AuthOptions } from '../auth/auth'
-import { HttpError, mountAccessControl } from './middleware/access'
+import { mountAccessControl } from './middleware/access'
 import type { BackendPools } from '../db/pools'
 import { createBackendStorage } from '../runtime/mastra'
 import { createCredentials } from '../services/settings/credentials'
@@ -24,9 +25,10 @@ import { workflowFor } from '../services/document/workflow'
 import { knowledgeRuns } from '../db/schema'
 import { notInArray } from 'drizzle-orm'
 import type { ModelTestInput } from '../services/settings/model-connection-tester'
-import type { ModelTestResult } from '@feynman-learn-partner/contracts'
+import type { ModelTestResult } from '../schemas/settings'
 
 export type BackendOptions = Omit<AuthOptions, 'db'> & {
+  mountApiDocs?: (app: OpenAPIHono<{}>, baseURL: string) => void
   observabilityEnabled?: boolean
   listen?: { host: '127.0.0.1' | '0.0.0.0'; port: number }
   pools: BackendPools
@@ -39,7 +41,12 @@ export type BackendOptions = Omit<AuthOptions, 'db'> & {
 
 export function createBackendApp(options: BackendOptions) {
   createCredentials(options.encryptionKey)
-  const app = new Hono()
+  const app = new OpenAPIHono<{}>()
+  app.openAPIRegistry.registerComponent('securitySchemes', 'session', {
+    type: 'apiKey',
+    in: 'cookie',
+    name: 'better-auth.session_token',
+  })
   const auth = createAuth({ ...options, db: options.pools.db })
   app.use('*', cors({ origin: options.origins, credentials: true }))
   app.use('*', async (c, next) => {
@@ -47,27 +54,36 @@ export function createBackendApp(options: BackendOptions) {
     if (origin && !options.origins.includes(origin)) return c.body(null, 403)
     return next()
   })
-  app.get('/readyz', async c => {
-    let timer: NodeJS.Timeout | undefined
-    try {
-      const probe = { text: 'SELECT 1', query_timeout: 2000 }
-      const healthy = await Promise.race([
-        options.pools.appPool.query(probe).then(() => true),
-        new Promise<boolean>(resolve => {
-          timer = setTimeout(() => resolve(false), 2000)
-        }),
-      ])
-      return c.body(null, healthy ? 200 : 503)
-    } catch {
-      return c.body(null, 503)
-    } finally {
-      clearTimeout(timer)
-    }
-  })
-  app.get('/auth/registration-status', c => {
-    c.header('Cache-Control', 'no-store')
-    return c.json({ open: options.registrationOpen !== false })
-  })
+  if (options.mountApiDocs) {
+    const base = new URL(options.baseURL)
+    if (
+      (options.listen?.host ?? '127.0.0.1') === '127.0.0.1' &&
+      base.protocol === 'http:' &&
+      ['127.0.0.1', 'localhost'].includes(base.hostname) &&
+      (!options.listen || options.listen.port === Number(base.port || 80))
+    )
+      options.mountApiDocs(app, base.origin)
+  }
+  app.route(
+    '/',
+    publicRoutes(async () => {
+      let timer: NodeJS.Timeout | undefined
+      try {
+        const probe = { text: 'SELECT 1', query_timeout: 2000 }
+        const healthy = await Promise.race([
+          options.pools.appPool.query(probe).then(() => true),
+          new Promise<boolean>(resolve => {
+            timer = setTimeout(() => resolve(false), 2000)
+          }),
+        ])
+        return healthy ? 200 : 503
+      } catch {
+        return 503
+      } finally {
+        clearTimeout(timer)
+      }
+    }, options.registrationOpen !== false),
+  )
   const requireOwner = mountAccessControl(app, auth)
   mountSettings(app, requireOwner, {
     db: options.pools.db,
@@ -84,20 +100,7 @@ export function createBackendApp(options: BackendOptions) {
       handler: c => auth.handler(c.req.raw),
     }),
   )
-  apiRoutes.push(
-    registerApiRoute('/identity', {
-      method: 'GET',
-      handler: async c => {
-        try {
-          return c.json(await requireOwner(c.req.raw.headers))
-        } catch (error) {
-          return error instanceof HttpError
-            ? c.body(null, error.status as ContentfulStatusCode)
-            : c.body(null, 503)
-        }
-      },
-    }),
-  )
+  app.route('/', identityRoutes(requireOwner))
   return { app, auth, requireOwner, apiRoutes }
 }
 

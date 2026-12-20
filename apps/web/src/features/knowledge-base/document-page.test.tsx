@@ -14,7 +14,7 @@ import {
 } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocumentDetail } from '@/lib/http/rpc-types'
 import { ConversationApiError } from '@/lib/http/request'
 import { DocumentPage } from './document-page'
 

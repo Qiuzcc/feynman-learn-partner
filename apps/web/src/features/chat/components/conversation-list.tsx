@@ -2,7 +2,7 @@ import { Pencil, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { cn } from '@/lib/utils'
-import type { ConversationDTO } from '@feynman-learn-partner/contracts'
+import type { ConversationDTO } from '@/lib/http/rpc-types'
 import { groupConversations } from '../conversations/conversation-groups'
 import { RunningIndicator } from './running-indicator'
 

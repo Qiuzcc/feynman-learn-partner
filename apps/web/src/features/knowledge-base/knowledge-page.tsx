@@ -19,7 +19,7 @@ import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-
 import type {
   KnowledgeDocumentListOptions,
   KnowledgeDocumentSummary,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 import { knowledgeApi } from '@/features/knowledge-base/api'
 import { MarkdownFileError, readMarkdown } from './import-markdown'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'

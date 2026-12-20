@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 
-import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocRun } from '@/lib/http/rpc-types'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { stageKey } from '@/features/knowledge-doc/knowledge-doc-steps'
 import { KnowledgeDocCancelDialog } from './knowledge-doc-cancel-dialog'

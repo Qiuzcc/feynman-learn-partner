@@ -1,9 +1,10 @@
+import { workspace, speechInput } from '../../schemas/settings'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type {
   SpeechSettingsResponse,
   SpeechProvider,
-} from '@feynman-learn-partner/contracts'
+} from '../../schemas/settings'
 import type { Owner } from '../../auth/identity'
 import type { BackendPools } from '../../db/pools'
 import { speechSettings, userSettings } from '../../db/schema'
@@ -14,28 +15,6 @@ import { SPEECH_PROVIDER_PRESETS } from './speech-provider-presets'
 type Database = BackendPools['db']
 type Credentials = ReturnType<typeof createCredentials>
 const { bailian, volcengine } = SPEECH_PROVIDER_PRESETS
-
-const workspace = z
-  .string()
-  .regex(/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/)
-const apiKey = z
-  .string()
-  .trim()
-  .max(4096)
-  .regex(/^[!-~]*$/)
-  .optional()
-
-export const speechInput = z.discriminatedUnion('provider', [
-  z.strictObject({
-    provider: z.literal(bailian.provider),
-    apiKey,
-    workspaceId: z.string().trim().pipe(workspace).optional(),
-  }),
-  z.strictObject({
-    provider: z.literal(volcengine.provider),
-    apiKey,
-  }),
-])
 
 function scope(userId: string, provider: SpeechProvider): Scope {
   return { userId, purpose: 'speech', id: provider }

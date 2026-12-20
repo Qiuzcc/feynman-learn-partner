@@ -125,6 +125,28 @@ test('无聊天也能导入并编辑', async () => {
     )
     invalidBytes[invalidBytes.length - 3] = 0xff
     assert.equal((await postBody(invalidBytes)).status, 400)
+    assert.equal((await postBody('{')).status, 400)
+    const withoutType = await fetch(url + '/knowledge-docs/import', {
+      method: 'POST',
+      headers: {
+        cookie: alice.cookie,
+        origin: url,
+        'X-Expected-User-Id': alice.userId,
+      },
+      body: new TextEncoder().encode(
+        JSON.stringify({ fileName: 'compat.md', content: '# compat' }),
+      ),
+    })
+    assert.equal(withoutType.status, 200)
+    const imported = await withoutType.json()
+    await fetch(url + '/knowledge-docs/' + imported.document.id, {
+      method: 'DELETE',
+      headers: {
+        cookie: alice.cookie,
+        origin: url,
+        'X-Expected-User-Id': alice.userId,
+      },
+    })
   } finally {
     await server.close()
     await pools.db

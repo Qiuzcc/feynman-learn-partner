@@ -5,7 +5,7 @@ import type {
   ConversationDTO,
   ConversationMessagesPage,
   ConversationModelConfigInput,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 
 import type { ChatRuntimeRegistry } from './chat-runtime-registry'
 

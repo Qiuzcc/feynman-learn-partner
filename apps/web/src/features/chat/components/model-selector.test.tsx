@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ModelEntry } from '@feynman-learn-partner/contracts'
+import type { ModelEntry } from '@/lib/http/rpc-types'
 import { ModelSelector } from './model-selector'
 
 const navigate = vi.hoisted(() => vi.fn())

@@ -1,11 +1,11 @@
 import { useContext, useEffect, useState } from 'react'
 import type {
   AccessMode,
-  PatchRetellingInput,
   Report,
   SessionView,
   StreamEvent,
 } from '@feynman-learn-partner/contracts'
+import type { PatchRetellingInput } from '@/lib/http/rpc-types'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import type { Scope } from '@/lib/workspace'
 import { AssessmentContext } from './assessment-provider'

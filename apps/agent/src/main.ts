@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url'
 import { createDatabasePools } from './db/pools'
 import { testWebSearchConnection } from './services/settings/model-connection-tester'
-import { startBackend } from './api/server'
+import { startBackend, type BackendOptions } from './api/server'
 
 import { ConfigError, readBackendConfig } from './config/env'
 
@@ -34,7 +34,10 @@ function externalFetch(baseUrl: string): typeof fetch {
   }
 }
 
-export async function main(env: NodeJS.ProcessEnv): Promise<void> {
+export async function main(
+  env: NodeJS.ProcessEnv,
+  mountApiDocs?: BackendOptions['mountApiDocs'],
+): Promise<void> {
   const config = readBackendConfig(env)
   const pools = createDatabasePools(env)
   pools.appPool.on('error', () =>
@@ -48,6 +51,7 @@ export async function main(env: NodeJS.ProcessEnv): Promise<void> {
     backend = await startBackend({
       pools,
       ...config,
+      ...(mountApiDocs && { mountApiDocs }),
       ...(runtimeFetch
         ? {
             runtimeFetch,
@@ -86,8 +90,8 @@ export async function main(env: NodeJS.ProcessEnv): Promise<void> {
 
 const invoked =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
-if (invoked) {
-  main(process.env).catch((error: unknown) => {
+export function runBackendCli(mountApiDocs?: BackendOptions['mountApiDocs']) {
+  main(process.env, mountApiDocs).catch((error: unknown) => {
     let reason = 'database or runtime initialization'
     if (error instanceof ConfigError)
       reason = 'invalid configuration: ' + error.message
@@ -114,3 +118,5 @@ if (invoked) {
     process.exitCode = 1
   })
 }
+
+if (invoked) runBackendCli()

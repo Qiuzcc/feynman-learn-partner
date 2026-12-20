@@ -1,5 +1,5 @@
 import { and, between, desc, eq, or, sql } from 'drizzle-orm'
-import type { Overview, SessionSummary } from '@feynman-learn-partner/contracts'
+import type { Overview, SessionSummary } from '../../schemas/retellings'
 import type { Owner } from '../../auth/identity'
 import type { BackendPools } from '../../db/pools'
 import {

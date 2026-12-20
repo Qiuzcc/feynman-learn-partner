@@ -6,7 +6,7 @@ import { ScrollViewport } from '@/components/ui/scroll-viewport'
 import { MarkdownEditor } from '@/components/markdown/markdown-editor'
 import { KNOWLEDGE_DOC_COMMAND } from '@/lib/slash-commands'
 import { cn } from '@/lib/utils'
-import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocRun } from '@/lib/http/rpc-types'
 import {
   STEP_LABELS,
   currentStepId,

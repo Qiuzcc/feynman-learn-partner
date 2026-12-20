@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test from 'node:test'
 import type { MastraDBMessage } from '@mastra/core/agent'
-import type { ConversationMessagesPage } from '@feynman-learn-partner/contracts'
+import type { ConversationMessagesPage } from '../../../src/schemas/conversations'
 import { eq } from 'drizzle-orm'
 import { user } from '../../../src/db/schema'
 import { replaceLatestUserMessage } from '../../../src/services/conversation/latest-user-edit'
@@ -119,6 +119,19 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
   )
   const page = async (query: string): Promise<ConversationMessagesPage> =>
     (await request(path + '/messages' + query)).json()
+  assert.equal((await page('?limit=1')).messages.length, 1)
+  assert.deepEqual(await page('?limit=200'), await page(''))
+  for (const query of ['?limit=0', '?limit=201', '?before=wrong'])
+    assert.equal((await request(path + '/messages' + query)).status, 400)
+  assert.equal(
+    (
+      await request(path + '/forks', 'POST', {
+        messageId: ids[1],
+        resourceId: 'forged',
+      })
+    ).status,
+    400,
+  )
   const newer = await page('?limit=2')
   assert.ok(newer.hasMore && newer.nextCursor)
   const older = await page(

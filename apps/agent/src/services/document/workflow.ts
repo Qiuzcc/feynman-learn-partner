@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { z } from 'zod'
+import type { KnowledgeDocResumePayload } from '../../schemas/workflows'
 import type { Memory } from '@mastra/memory'
 import type { RequestContext } from '@mastra/core/request-context'
 import type { RunFence, WorkflowsStorage } from '@mastra/core/storage'
@@ -7,7 +7,7 @@ import {
   createWorkflowStateReader,
   type WorkflowState,
 } from '@mastra/core/workflows'
-import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocRun } from '../../schemas/workflows'
 import {
   KnowledgeDocService,
   lastVisibleMessageId,
@@ -27,27 +27,6 @@ import { memoryFor } from '../conversation/memory'
 import type { BackendRuntime } from '../../runtime/runtime'
 import type { Owner } from '../../auth/identity'
 import type { BackendPools } from '../../db/pools'
-
-const contentSchema = z
-  .string()
-  .refine(
-    value =>
-      Array.from(value).length >= 1 && Array.from(value).length <= 200000,
-    'Invalid content length',
-  )
-const resumeSchema = z
-  .object({
-    outline: contentSchema.optional(),
-    document: contentSchema.optional(),
-  })
-  .strict()
-  .refine(
-    value =>
-      Number(value.outline !== undefined) +
-        Number(value.document !== undefined) ===
-      1,
-    'Exactly one resume field is required',
-  )
 
 type WorkflowDeps = {
   memory: Memory
@@ -79,18 +58,6 @@ function deferred<T>() {
     reject = rejectPromise
   })
   return { promise, resolve, reject }
-}
-
-function parseResume(value: unknown): {
-  key: 'outline' | 'document'
-  content: string
-} {
-  const parsed = resumeSchema.safeParse(value)
-  if (!parsed.success)
-    throw new KnowledgeWorkflowError(400, 'Invalid resume payload')
-  if (parsed.data.outline !== undefined)
-    return { key: 'outline', content: parsed.data.outline }
-  return { key: 'document', content: parsed.data.document! }
 }
 
 function stepIdForKey(key: 'outline' | 'document') {
@@ -505,9 +472,12 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
 
   async function resume(
     runId: string,
-    payload: unknown,
+    payload: KnowledgeDocResumePayload,
   ): Promise<{ runId: string }> {
-    const resume = parseResume(payload)
+    const resume =
+      'outline' in payload
+        ? { key: 'outline' as const, content: payload.outline }
+        : { key: 'document' as const, content: payload.document }
     const initial = await registration(runId)
     const ready = deferred<{ runId: string }>()
     let responded = false
@@ -608,8 +578,6 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     runId: string,
     content: string,
   ): Promise<{ ok: true }> {
-    if (!contentSchema.safeParse(content).success)
-      throw new KnowledgeWorkflowError(400, 'Invalid draft content')
     const run = await registration(runId)
     return deps.execution.withExecution(
       owner,

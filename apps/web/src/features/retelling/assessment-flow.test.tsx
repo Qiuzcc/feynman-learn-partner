@@ -7,10 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import type {
-  FinishInput,
-  SessionDetail,
-} from '@feynman-learn-partner/contracts'
+import type { FinishInput, SessionDetail } from '@/lib/http/rpc-types'
 import { testScope } from '@/test/scope'
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { useState } from 'react'

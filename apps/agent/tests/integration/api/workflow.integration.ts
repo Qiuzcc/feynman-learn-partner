@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test from 'node:test'
-import type { KnowledgeDocStep } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocStep } from '../../../src/schemas/workflows'
 import { eq, inArray } from 'drizzle-orm'
 import { knowledgeRuns, modelEntries, user } from '../../../src/db/schema'
 import type { ModelTestInput } from '../../../src/services/settings/model-connection-tester'

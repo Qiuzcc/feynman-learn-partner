@@ -1,5 +1,5 @@
-import { Hono, type Context } from 'hono'
-import { z } from 'zod'
+import type { Hono, Context } from 'hono'
+
 import { ExecutionError } from '../../services/execution/execution'
 import { MemoryError } from '../../services/conversation/memory'
 import { RuntimeError } from '../../runtime/runtime'
@@ -8,23 +8,14 @@ import type { Owner } from '../../auth/identity'
 import {
   KnowledgeWorkflowError,
   workflowFor,
-  type BackendWorkflow,
 } from '../../services/document/workflow'
 
-type Env = { Variables: { owner: Owner } }
+import { OpenAPIHono } from '@hono/zod-openapi'
+import { HTTPException } from 'hono/http-exception'
+import { internalError, output, businessError, statusOutput } from '../openapi'
+import * as spec from './workflows.routes'
+
 type WorkflowRouteDeps = Parameters<typeof workflowFor>[1]
-const createSchema = z
-  .object({ threadId: z.string().trim().min(1).max(128) })
-  .strict()
-const cancelSchema = z.object({ discardDraft: z.boolean() }).strict()
-const draftSchema = z.object({ content: z.string() }).strict()
-
-function threadId(value: string | undefined): string {
-  if (!value || value.length > 128)
-    throw new KnowledgeWorkflowError(400, 'Invalid threadId')
-  return value
-}
-
 function rejectClientIdentity(c: Context<Env>) {
   if (
     c.req.query('userId') !== undefined ||
@@ -33,133 +24,109 @@ function rejectClientIdentity(c: Context<Env>) {
     throw new KnowledgeWorkflowError(400, 'Client identity is not accepted')
 }
 
-async function parseJson(c: Context<Env>): Promise<unknown> {
-  try {
-    return await c.req.json()
-  } catch {
-    throw new KnowledgeWorkflowError(400, 'Invalid JSON body')
-  }
-}
-
-function errorResponse(error: unknown): Response {
-  if (
-    error &&
-    typeof error === 'object' &&
-    'status' in error &&
-    [401, 503].includes(Number(error.status))
-  )
-    return new Response(null, { status: Number(error.status) as 401 | 503 })
-  if (error instanceof KnowledgeWorkflowError && error.code)
-    return Response.json(
-      { error: error.message, code: error.code },
-      { status: error.status },
-    )
-  if (
-    error instanceof KnowledgeWorkflowError ||
-    error instanceof MemoryError ||
-    error instanceof RuntimeError ||
-    error instanceof SettingsError ||
-    error instanceof ExecutionError
-  )
-    return Response.json({ error: error.message }, { status: error.status })
-  if (error instanceof SyntaxError || error instanceof z.ZodError)
-    return Response.json({ error: 'Invalid request' }, { status: 400 })
-  return Response.json({ error: 'Internal server error' }, { status: 500 })
-}
-
+type Env = { Variables: { store: ReturnType<typeof workflowFor> } }
 export function mountWorkflow(
   app: Hono,
   requireOwner: (headers: Headers) => Promise<Owner>,
   deps: WorkflowRouteDeps,
 ) {
-  const routes = new Hono<Env>()
-  routes.use('*', async (c, next) => {
-    try {
-      c.set('owner', await requireOwner(c.req.raw.headers))
-      await next()
-    } catch (error) {
+  app.route('/', workflowRoutes(requireOwner, deps))
+}
+export function workflowRoutes(
+  requireOwner: (headers: Headers) => Promise<Owner>,
+  deps: WorkflowRouteDeps,
+) {
+  const routes = new OpenAPIHono<Env>({
+    defaultHook: (result, c) => {
+      if (result.success) return
+      if (result.target === 'query')
+        return c.json({ error: 'Invalid threadId' }, 400)
+      if (c.req.routePath === spec.resume.getRoutingPath())
+        return c.json({ error: 'Invalid resume payload' }, 400)
       if (
-        error &&
-        typeof error === 'object' &&
-        'status' in error &&
-        [401, 503].includes(Number(error.status))
+        c.req.routePath === spec.draft.getRoutingPath() &&
+        result.error.issues.every(issue => issue.code === 'custom')
       )
-        return c.body(null, Number(error.status) as 401 | 503)
-      return c.body(null, 503)
-    }
+        return c.json({ error: 'Invalid draft content' }, 400)
+      return c.json({ error: 'Invalid request' }, 400)
+    },
   })
-  const handler =
-    (
-      operation: (
-        c: Context<Env>,
-        workflow: BackendWorkflow,
-      ) => Promise<Response>,
-    ) =>
-    async (c: Context<Env>) => {
-      try {
-        return await operation(c, workflowFor(c.get('owner'), deps))
-      } catch (error) {
-        return errorResponse(error)
-      }
-    }
-  routes.post(
-    '/runs',
-    handler(async (c, workflow) => {
-      rejectClientIdentity(c)
-      const body = createSchema.safeParse(await parseJson(c))
-      if (!body.success)
-        throw new KnowledgeWorkflowError(400, 'Invalid request')
-      return c.json(await workflow.start(body.data.threadId), 201)
-    }),
-  )
-  routes.get(
-    '/runs',
-    handler(async (c, workflow) => {
-      rejectClientIdentity(c)
-      return c.json({
-        runs: await workflow.list(threadId(c.req.query('threadId'))),
+  routes.use('/knowledge-docs/runs/*', async (c, next) => {
+    c.set('store', workflowFor(await requireOwner(c.req.raw.headers), deps))
+    rejectClientIdentity(c)
+    await next()
+  })
+  routes.onError((error, c) => {
+    if (error instanceof HTTPException && [400, 415].includes(error.status))
+      return c.json({ error: 'Invalid JSON body' }, 400)
+    if (
+      error instanceof KnowledgeWorkflowError ||
+      error instanceof MemoryError ||
+      error instanceof RuntimeError ||
+      error instanceof SettingsError ||
+      error instanceof ExecutionError
+    ) {
+      if (error.status === 503) return c.body(null, 503)
+      const code =
+        error instanceof KnowledgeWorkflowError ? error.code : undefined
+      return businessError(c, spec, error.status, {
+        error: error.message,
+        code,
       })
-    }),
-  )
-  routes.get(
-    '/runs/:runId',
-    handler(async (c, workflow) => {
-      rejectClientIdentity(c)
-      return c.json({ run: await workflow.get(c.req.param('runId')!) })
-    }),
-  )
-  routes.post(
-    '/runs/:runId/cancel',
-    handler(async (c, workflow) => {
-      rejectClientIdentity(c)
-      const body = cancelSchema.parse(await parseJson(c))
-      const run = await workflow.cancel(
-        c.req.param('runId')!,
-        body.discardDraft,
-      )
-      return c.json({ run }, run.status === 'cancelling' ? 202 : 200)
-    }),
-  )
-  routes.post(
-    '/runs/:runId/resume',
-    handler(async (c, workflow) => {
-      rejectClientIdentity(c)
-      return c.json(
-        await workflow.resume(c.req.param('runId')!, await parseJson(c)),
+    }
+    return internalError(c)
+  })
+  return routes
+    .openapi(spec.start, async c =>
+      c.json(
+        statusOutput(
+          spec.start,
+          201,
+          await c.get('store').start(c.req.valid('json').threadId),
+        ),
+        201,
+      ),
+    )
+    .openapi(spec.listRuns, async c =>
+      c.json(
+        output(spec.listRuns, {
+          runs: await c.get('store').list(c.req.valid('query').threadId),
+        }),
+        200,
+      ),
+    )
+    .openapi(spec.getRun, async c =>
+      c.json(
+        output(spec.getRun, {
+          run: await c.get('store').get(c.req.valid('param').runId),
+        }),
+        200,
+      ),
+    )
+    .openapi(spec.cancel, async c => {
+      const run = await c
+        .get('store')
+        .cancel(c.req.valid('param').runId, c.req.valid('json').discardDraft)
+      return run.status === 'cancelling'
+        ? c.json(statusOutput(spec.cancel, 202, { run }), 202)
+        : c.json(output(spec.cancel, { run }), 200)
+    })
+    .openapi(spec.resume, async c =>
+      c.json(
+        statusOutput(
+          spec.resume,
+          202,
+          await c
+            .get('store')
+            .resume(c.req.valid('param').runId, c.req.valid('json')),
+        ),
         202,
-      )
-    }),
-  )
-  routes.patch(
-    '/runs/:runId/draft',
-    handler(async (c, workflow) => {
-      rejectClientIdentity(c)
-      const body = draftSchema.safeParse(await parseJson(c))
-      if (!body.success)
-        throw new KnowledgeWorkflowError(400, 'Invalid request')
-      await workflow.saveDraft(c.req.param('runId')!, body.data.content)
+      ),
+    )
+    .openapi(spec.draft, async c => {
+      await c
+        .get('store')
+        .saveDraft(c.req.valid('param').runId, c.req.valid('json').content)
       return c.body(null, 204)
-    }),
-  )
-  app.route('/knowledge-docs', routes)
+    })
 }

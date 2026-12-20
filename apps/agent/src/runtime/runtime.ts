@@ -3,10 +3,8 @@ import { RequestContext } from '@mastra/core/request-context'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import type { Memory } from '@mastra/memory'
 import { and, eq } from 'drizzle-orm'
-import type {
-  ReasoningLevel,
-  WorkflowStageModel,
-} from '@feynman-learn-partner/contracts'
+import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
+import type { WorkflowStageModel } from '../schemas/settings'
 import { modelEntries, threadExecutions, userSettings } from '../db/schema'
 import {
   createRuntimeModel,

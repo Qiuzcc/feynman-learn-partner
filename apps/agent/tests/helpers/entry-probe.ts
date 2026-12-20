@@ -51,6 +51,8 @@ export async function probeEntry(mode: 'source' | 'built') {
           }).catch(() => null)
           if (response) {
             assert.equal(response.status, 200)
+            for (const path of ['/docs', '/docs/scalar.js', '/openapi.json'])
+              assert.equal((await fetch(url + path)).status, 404)
             assert.equal(await response.json(), null)
             const status = await fetch(url + '/auth/registration-status')
             assert.equal(status.status, 200)

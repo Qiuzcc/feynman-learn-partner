@@ -9,10 +9,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProbeRouter } from '@/test/router'
 import type { AssistantProps } from '@/features/chat/components/assistant'
 import { useKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
-import type {
-  ConversationDTO,
-  KnowledgeDocRun,
-} from '@feynman-learn-partner/contracts'
+import type { ConversationDTO } from '@/lib/http/rpc-types'
+import type { KnowledgeDocRun } from '@/lib/http/rpc-types'
 import { ChatPage } from './chat-page'
 import { ChatRuntimeHost } from '../runtime/chat-runtime-host'
 import { ChatRuntimeViewProvider } from '../runtime/chat-runtime-view-context'
@@ -145,11 +143,11 @@ const conversationB: ConversationDTO = {
   title: 'Conversation B',
 }
 
-const userMessage: UIMessage = {
+const userMessage = {
   id: 'message-a',
   role: 'user',
   parts: [{ type: 'text', text: 'Hello' }],
-}
+} satisfies UIMessage
 
 const activeRuntime = { thread: {} } as unknown as AssistantRuntime
 

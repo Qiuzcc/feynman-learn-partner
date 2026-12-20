@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   KnowledgeDocResumePayload,
   KnowledgeDocRun,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { runApi } from '@/features/knowledge-doc/api'
 import { ConversationApiError } from '@/lib/http/request'

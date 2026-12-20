@@ -1,4 +1,4 @@
-import type { ImportMarkdownInput } from '@feynman-learn-partner/contracts'
+import type { ImportMarkdownInput } from '@/lib/http/rpc-types'
 
 const maxCharacters = 200000
 

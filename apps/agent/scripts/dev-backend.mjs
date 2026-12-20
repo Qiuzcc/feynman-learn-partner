@@ -7,7 +7,12 @@ let child
 let timer
 let restarting = false
 let stopping = false
-const watchers = ['src', '../../packages/contracts/src'].map(path =>
+const watchers = [
+  'src',
+  '../../packages/contracts/src',
+  'dev/backend.ts',
+  'dev/api-docs.ts',
+].map(path =>
   watch(path, { recursive: true }, () => {
     if (stopping || restarting) return
     clearTimeout(timer)
@@ -30,7 +35,7 @@ process.once('SIGINT', stop)
 try {
   do {
     restarting = false
-    child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
+    child = spawn(process.execPath, ['--import', 'tsx', 'dev/backend.ts'], {
       stdio: 'inherit',
     })
     const [code] = await once(child, 'exit')

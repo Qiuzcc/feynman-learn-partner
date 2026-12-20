@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, sql } from 'drizzle-orm'
+import type { SessionView, Report } from '@feynman-learn-partner/contracts'
 import type {
   CreateRetellingInput,
   PatchRetellingInput,
   SessionDetail,
-  SessionView,
-  Report,
-} from '@feynman-learn-partner/contracts'
+} from '../../schemas/retellings'
 import type { BackendPools } from '../../db/pools'
 import {
   retellingSessions as sessions,

@@ -2,10 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ConversationApiError } from '@/lib/http/request'
 import { settingsApi } from './api'
-import type {
-  ReasoningLevel,
-  SettingsResponse,
-} from '@feynman-learn-partner/contracts'
+import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
+import type { SettingsResponse } from '@/lib/http/rpc-types'
 
 const scope = {
   origin: location.origin,
@@ -130,7 +128,7 @@ describe('settings API client', () => {
     const input = {
       modelEntryId: 'model-1',
       reasoningLevel: 'max' as const,
-      contextUsageLimit: 200000,
+      contextUsageLimit: 200000 as const,
     }
 
     await expect(

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { withWorkspaceScope } from '@/test/workspace-scope'
-import type { WorkflowModels } from '@feynman-learn-partner/contracts'
+import type { WorkflowModels } from '@/lib/http/rpc-types'
 import type { SettingsView } from './api'
 import { WorkflowSettings } from './workflow-settings'
 

@@ -1,8 +1,8 @@
 import {
   CONTEXT_LIMIT_TIERS,
   type ReasoningLevel,
-  type ModelTestResult,
 } from '@feynman-learn-partner/contracts'
+import type { ModelTestResult } from '../../schemas/settings'
 
 export type ConversationRuntimeConfig = {
   modelEntryId: string

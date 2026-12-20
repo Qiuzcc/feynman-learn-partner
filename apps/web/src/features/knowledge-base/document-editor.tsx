@@ -9,7 +9,7 @@ import {
   type MarkdownEditorHandle,
   type MarkdownHeading,
 } from '@/components/markdown/markdown-editor'
-import type { KnowledgeDocumentDetail } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocumentDetail } from '@/lib/http/rpc-types'
 import { ConfirmDialog } from './confirm-dialog'
 
 export type DocumentEditorProps = {

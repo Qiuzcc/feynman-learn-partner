@@ -1,87 +1,62 @@
-import type {
-  KnowledgeDocResumePayload,
-  KnowledgeDocRun,
-} from '@feynman-learn-partner/contracts'
-
-import { request } from '@/lib/http/request'
+import type { KnowledgeDocResumePayload } from '@/lib/http/rpc-types'
 import type { Scope } from '@/lib/workspace'
-import { workspaceFetch } from '@/lib/http/workspace-fetch'
-
+import { workspaceClient, readEmpty, readJson } from '@/lib/http/rpc'
 export function runApi(scope: Scope) {
-  function send<T>(path: string, init: RequestInit, fetchImpl?: typeof fetch) {
-    return request<T>(
-      `/knowledge-docs/runs${path}`,
-      init,
-      workspaceFetch(scope, fetchImpl),
-      scope.origin,
-    )
-  }
-
+  const api = (fetchImpl?: typeof fetch) =>
+    workspaceClient(scope, fetchImpl)['knowledge-docs'].runs
+  const param = (runId: string) => ({ runId: encodeURIComponent(runId) })
   return {
-    startKnowledgeDocRun(threadId: string, fetchImpl?: typeof fetch) {
-      return send<{ runId: string }>(
-        '',
-        {
-          method: 'POST',
-          body: JSON.stringify({ threadId }),
-        },
-        fetchImpl,
-      )
+    async startKnowledgeDocRun(threadId: string, f?: typeof fetch) {
+      return readJson(await api(f).$post({ json: { threadId } }), scope.signal)
     },
-    async listKnowledgeDocRuns(threadId: string, fetchImpl?: typeof fetch) {
-      const result = await send<{ runs: KnowledgeDocRun[] }>(
-        `?${new URLSearchParams({ threadId })}`,
-        { method: 'GET' },
-        fetchImpl,
-      )
-      return result.runs
+    async listKnowledgeDocRuns(threadId: string, f?: typeof fetch) {
+      return (
+        await readJson(await api(f).$get({ query: { threadId } }), scope.signal)
+      ).runs
     },
-    async getKnowledgeDocRun(runId: string, fetchImpl?: typeof fetch) {
-      const result = await send<{ run: KnowledgeDocRun }>(
-        `/${encodeURIComponent(runId)}`,
-        { method: 'GET' },
-        fetchImpl,
-      )
-      return result.run
+    async getKnowledgeDocRun(id: string, f?: typeof fetch) {
+      return (
+        await readJson(
+          await api(f)[':runId'].$get({ param: param(id) }),
+          scope.signal,
+        )
+      ).run
     },
     async cancelKnowledgeDocRun(
-      runId: string,
+      id: string,
       discardDraft: boolean,
-      fetchImpl?: typeof fetch,
+      f?: typeof fetch,
     ) {
-      const { run } = await send<{ run: KnowledgeDocRun }>(
-        `/${encodeURIComponent(runId)}/cancel`,
-        { method: 'POST', body: JSON.stringify({ discardDraft }) },
-        fetchImpl,
-      )
-      return run
+      return (
+        await readJson(
+          await api(f)[':runId'].cancel.$post({
+            param: param(id),
+            json: { discardDraft },
+          }),
+          scope.signal,
+        )
+      ).run
     },
-    resumeKnowledgeDocRun(
-      runId: string,
+    async resumeKnowledgeDocRun(
+      id: string,
       payload: KnowledgeDocResumePayload,
-      fetchImpl?: typeof fetch,
+      f?: typeof fetch,
     ) {
-      return send<{ runId: string }>(
-        `/${encodeURIComponent(runId)}/resume`,
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        },
-        fetchImpl,
+      return readJson(
+        await api(f)[':runId'].resume.$post({
+          param: param(id),
+          json: payload,
+        }),
+        scope.signal,
       )
     },
-    saveKnowledgeDocDraft(
-      runId: string,
-      content: string,
-      fetchImpl?: typeof fetch,
-    ) {
-      return send<void>(
-        `/${encodeURIComponent(runId)}/draft`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ content }),
-        },
-        fetchImpl,
+    async saveKnowledgeDocDraft(id: string, content: string, f?: typeof fetch) {
+      return readEmpty(
+        await api(f)[':runId'].draft.$patch({
+          param: param(id),
+          json: { content },
+        }),
+        scope.signal,
       )
     },
   }

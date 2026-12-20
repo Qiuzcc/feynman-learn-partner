@@ -1,3 +1,4 @@
+import { publicClient, readJson } from '@/lib/http/rpc'
 import { MASTRA_URL } from '@/lib/config'
 import { request } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'
@@ -33,10 +34,10 @@ export async function readAccount(
   if (!account) return null
   signal.throwIfAborted()
   onSessionUser?.(account.id)
-  const owner = await request<{ userId: string }>('/identity', {
+  const owner = await readJson(
+    await publicClient(MASTRA_URL).identity.$get({}, { init: { signal } }),
     signal,
-    cache: 'no-store',
-  })
+  )
   if (owner?.userId !== account.id) throw new Error('Identity mismatch')
   return account
 }
@@ -54,10 +55,13 @@ export async function signIn(
 }
 
 export async function registrationOpen(signal: AbortSignal): Promise<boolean> {
-  const status = await request<{ open: boolean }>('/auth/registration-status', {
+  const status = await readJson(
+    await publicClient(MASTRA_URL).auth['registration-status'].$get(
+      {},
+      { init: { signal } },
+    ),
     signal,
-    cache: 'no-store',
-  })
+  )
   if (typeof status?.open !== 'boolean')
     throw new Error('Invalid registration status')
   return status.open

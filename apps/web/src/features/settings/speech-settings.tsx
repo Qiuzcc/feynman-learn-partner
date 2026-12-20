@@ -4,7 +4,7 @@ import type {
   SpeechProvider,
   SpeechProviderSettings,
   SpeechSettingsResponse,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 import { ExternalLink, Eye, EyeOff } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'

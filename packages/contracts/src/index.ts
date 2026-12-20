@@ -1,6 +1,4 @@
 export * from './context'
 export * from './conversations'
-export * from './knowledge-doc-runs'
-export * from './knowledge-documents'
 export * from './settings'
-export * from './retelling'
+export * from './retelling-stream'

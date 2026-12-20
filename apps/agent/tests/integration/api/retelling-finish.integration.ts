@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test, { after, before } from 'node:test'
 import { eq, inArray } from 'drizzle-orm'
+import type { Report } from '@feynman-learn-partner/contracts'
 import type {
   FinishResult,
   Overview,
-  Report,
   SessionDetail,
   SessionSummary,
-} from '@feynman-learn-partner/contracts'
+} from '../../../src/schemas/retellings'
 import { prepareBackendDatabase, registerClient } from '../../helpers/backend'
 import { startBackend } from '../../../src/api/server'
 import { retellingSessions, user } from '../../../src/db/schema'

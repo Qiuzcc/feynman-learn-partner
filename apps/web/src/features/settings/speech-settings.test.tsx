@@ -1,4 +1,4 @@
-import type { SpeechSettingsResponse } from '@feynman-learn-partner/contracts'
+import type { SpeechSettingsResponse } from '@/lib/http/rpc-types'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'

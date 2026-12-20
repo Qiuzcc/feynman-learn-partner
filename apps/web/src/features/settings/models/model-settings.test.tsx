@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ModelSettings } from './model-settings'
-import type { SettingsResponse } from '@feynman-learn-partner/contracts'
+import type { SettingsResponse } from '@/lib/http/rpc-types'
 
 const apiMocks = vi.hoisted(() => ({
   getSettings: vi.fn(),

@@ -1,5 +1,5 @@
 import type { Context, Hono } from 'hono'
-import { z } from 'zod'
+import { OpenAPIHono } from '@hono/zod-openapi'
 import type { Owner } from '../../auth/identity'
 import type { BackendPools } from '../../db/pools'
 import { DocumentError } from '../../services/document/documents'
@@ -9,69 +9,34 @@ import { createSaveReport } from '../../services/retelling/reports'
 import { createFinish } from '../../services/retelling/finish'
 import { overviewFor } from '../../services/retelling/overview'
 import type { createWriteProgress } from '../../services/retelling/progress'
-import { HttpError } from '../middleware/access'
+import { HTTPException } from 'hono/http-exception'
+import { output, businessError, internalError } from '../openapi'
+import * as spec from './retellings.routes'
 
-const mode = z.enum(['closed', 'outline', 'reference'])
-const createSchema = z.strictObject({ documentId: z.uuid(), mode })
-const patchSchema = z
-  .strictObject({
-    revision: z.int().nonnegative(),
-    mode: mode.optional(),
-    edits: z
-      .array(
-        z.strictObject({
-          segmentId: z.uuid(),
-          text: z.string().refine(value => !/[\0\p{Cs}]/u.test(value)),
-        }),
-      )
-      .min(1)
-      .optional(),
+type Env = {}
+function group() {
+  const routes = new OpenAPIHono<Env>({
+    defaultHook: (result, c) => {
+      if (!result.success) return c.json({ error: 'Invalid request' }, 400)
+    },
   })
-  .refine(body => body.mode !== undefined || body.edits !== undefined)
-
-function retellingHandler(
-  requireOwner: (headers: Headers) => Promise<Owner>,
-  db: BackendPools['db'],
-) {
-  return (
-      operation: (
-        c: Context,
-        store: ReturnType<typeof sessionsFor>,
-        owner: Owner,
-      ) => Promise<Response>,
-    ) =>
-    async (c: Context) => {
-      try {
-        const owner = await requireOwner(c.req.raw.headers)
-        return await operation(c, sessionsFor(owner, db), owner)
-      } catch (error) {
-        if (error instanceof HttpError)
-          return c.json({ error: error.code }, error.status as 401 | 409 | 503)
-        if (error instanceof z.ZodError || error instanceof SyntaxError)
-          return c.json({ error: 'Invalid request' }, 400)
-        if (error instanceof RetellingError)
-          return c.json(
-            { error: error.message, code: error.code },
-            error.status,
-          )
-        if (error instanceof DocumentError && error.status === 404)
-          return c.json({ error: error.message }, 404)
-        return c.json({ error: 'Internal server error' }, 500)
+  routes.onError((error, c) => {
+    if (error instanceof HTTPException && error.status === 400)
+      return c.json({ error: 'Invalid request' }, 400)
+    if (
+      error instanceof RetellingError ||
+      (error instanceof DocumentError && error.status === 404)
+    ) {
+      const data = {
+        error: error.message,
+        code: error instanceof RetellingError ? error.code : undefined,
       }
+      return businessError(c, spec, error.status, data)
     }
+    return internalError(c)
+  })
+  return routes
 }
-
-const path = '/retellings/:id{[0-9a-f-]+}'
-const submitSchema = z.strictObject({
-  transcriptVersion: z.int().nonnegative(),
-})
-const finishSchema = submitSchema.extend({ reportId: z.uuid() })
-const overviewSchema = z.strictObject({
-  date: z.iso.date(),
-  timeZone: z.string().min(1).max(100),
-})
-const historySchema = z.strictObject({ documentId: z.uuid() })
-
 export function mountRetellingReports(
   app: Hono,
   requireOwner: (headers: Headers) => Promise<Owner>,
@@ -79,68 +44,107 @@ export function mountRetellingReports(
   resolveModel: BackendRuntime['resolveDefaultGeneration'],
   writeProgress: ReturnType<typeof createWriteProgress>,
 ) {
-  const handler = retellingHandler(requireOwner, db)
+  app.route('/', reportRoutes(requireOwner, db, resolveModel, writeProgress))
+}
+export function reportRoutes(
+  requireOwner: (headers: Headers) => Promise<Owner>,
+  db: BackendPools['db'],
+  resolveModel: BackendRuntime['resolveDefaultGeneration'],
+  writeProgress: ReturnType<typeof createWriteProgress>,
+) {
+  const owner = (c: Context) => requireOwner(c.req.raw.headers)
   const saveReport = createSaveReport(db, resolveModel)
   const finish = createFinish(db, writeProgress)
-  app.post(
-    path + '/finish',
-    handler(async (c, _store, owner) => {
-      const input = finishSchema.parse(await c.req.json())
-      return c.json(await finish(owner, c.req.param('id')!, input))
-    }),
-  )
-  app.post(
-    path + '/reports',
-    handler(async (c, _store, owner) => {
-      const { transcriptVersion } = submitSchema.parse(await c.req.json())
-      return c.json(
-        await saveReport(owner, c.req.param('id')!, transcriptVersion),
-      )
-    }),
-  )
+  return group()
+    .openapi(spec.finishRetelling, async c =>
+      c.json(
+        output(
+          spec.finishRetelling,
+          await finish(
+            await owner(c),
+            c.req.valid('param').id,
+            c.req.valid('json'),
+          ),
+        ),
+        200,
+      ),
+    )
+    .openapi(spec.saveReport, async c =>
+      c.json(
+        output(
+          spec.saveReport,
+          await saveReport(
+            await owner(c),
+            c.req.valid('param').id,
+            c.req.valid('json').transcriptVersion,
+          ),
+        ),
+        200,
+      ),
+    )
 }
-
 export function mountRetellings(
   app: Hono,
   requireOwner: (headers: Headers) => Promise<Owner>,
   db: BackendPools['db'],
 ) {
-  const handler = retellingHandler(requireOwner, db)
-  app.post(
-    '/retellings',
-    handler(async (c, store) =>
-      c.json(await store.create(createSchema.parse(await c.req.json()))),
-    ),
-  )
-  app.get(
-    '/retellings/overview',
-    handler(async (c, _store, owner) => {
-      const { date, timeZone } = overviewSchema.parse(c.req.query())
-      return c.json(await overviewFor(owner, db).overview(date, timeZone))
-    }),
-  )
-  app.get(
-    '/retellings/history',
-    handler(async (c, _store, owner) => {
-      const { documentId } = historySchema.parse(c.req.query())
-      return c.json(await overviewFor(owner, db).history(documentId))
-    }),
-  )
-  app.get(
-    path,
-    handler(async (c, store) => c.json(await store.detail(c.req.param('id')!))),
-  )
-  app.patch(
-    path,
-    handler(async (c, store) => {
-      const { revision, mode, edits } = patchSchema.parse(await c.req.json())
+  app.route('/', retellingRoutes(requireOwner, db))
+}
+export function retellingRoutes(
+  requireOwner: (headers: Headers) => Promise<Owner>,
+  db: BackendPools['db'],
+) {
+  const owner = (c: Context) => requireOwner(c.req.raw.headers)
+  const store = async (c: Context) => sessionsFor(await owner(c), db)
+  return group()
+    .openapi(spec.createRetelling, async c =>
+      c.json(
+        output(
+          spec.createRetelling,
+          await (await store(c)).create(c.req.valid('json')),
+        ),
+        200,
+      ),
+    )
+    .openapi(spec.retellingOverview, async c => {
+      const { date, timeZone } = c.req.valid('query')
       return c.json(
-        await store.patch(c.req.param('id')!, {
-          revision,
-          ...(mode && { mode }),
-          ...(edits && { edits }),
-        }),
+        output(
+          spec.retellingOverview,
+          await overviewFor(await owner(c), db).overview(date, timeZone),
+        ),
+        200,
       )
-    }),
-  )
+    })
+    .openapi(spec.retellingHistory, async c =>
+      c.json(
+        output(
+          spec.retellingHistory,
+          await overviewFor(await owner(c), db).history(
+            c.req.valid('query').documentId,
+          ),
+        ),
+        200,
+      ),
+    )
+    .openapi(spec.getRetelling, async c =>
+      c.json(
+        output(
+          spec.getRetelling,
+          await (await store(c)).detail(c.req.valid('param').id),
+        ),
+        200,
+      ),
+    )
+    .openapi(spec.patchRetelling, async c =>
+      c.json(
+        output(
+          spec.patchRetelling,
+          await (
+            await store(c)
+          ).patch(c.req.valid('param').id, c.req.valid('json')),
+        ),
+        200,
+      ),
+    )
 }

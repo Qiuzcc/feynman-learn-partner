@@ -19,12 +19,14 @@
     "test:mastra-pg": "node --import tsx --test --test-concurrency=1 tests/integration/mastra/*.integration.ts tests/integration/observability/*.integration.ts",
     "typecheck": "tsc --noEmit",
     "start": "node dist/backend.mjs",
-    "smoke:built": "pnpm build && tsx tests/smoke/backend-built.smoke.ts"
+    "smoke:built": "pnpm build && tsx tests/smoke/backend-built.smoke.ts",
+    "rpc:types": "tsc -p tsconfig.rpc.json"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.100",
     "@feynman-learn-partner/contracts": "workspace:*",
     "@hono/node-server": "^2.1.12",
+    "@hono/zod-openapi": "^1.6.4",
     "@mastra/ai-sdk": "^1.12.2",
     "@mastra/core": "^1.87.0",
     "@mastra/hono": "1.7.31",
@@ -41,6 +43,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@scalar/api-reference": "^1.89.0",
+    "@scalar/openapi-parser": "^0.29.38",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "@types/ws": "8.18.2",

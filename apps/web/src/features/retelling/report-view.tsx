@@ -1,8 +1,5 @@
-import type {
-  KnowledgePoint,
-  Report,
-  SessionSummary,
-} from '@feynman-learn-partner/contracts'
+import type { KnowledgePoint, Report } from '@feynman-learn-partner/contracts'
+import type { SessionSummary } from '@/lib/http/rpc-types'
 
 const statuses = [
   { key: 'mastered', name: '已掌握', color: 'bg-[#319a89]' },

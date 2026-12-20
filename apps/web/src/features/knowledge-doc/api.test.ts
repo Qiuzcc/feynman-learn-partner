@@ -1,7 +1,7 @@
 import { testScope } from '@/test/scope'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { KnowledgeDocRun } from '@feynman-learn-partner/contracts'
+import type { KnowledgeDocRun } from '@/lib/http/rpc-types'
 import { runApi } from './api'
 
 const {

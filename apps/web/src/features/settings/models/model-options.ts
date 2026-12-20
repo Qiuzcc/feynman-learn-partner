@@ -1,8 +1,8 @@
 import {
   CONTEXT_LIMIT_TIERS,
-  type ModelEntry,
   type ReasoningLevel,
 } from '@feynman-learn-partner/contracts'
+import type { ModelEntry } from '@/lib/http/rpc-types'
 
 export const DEFAULT_CONTEXT_LIMIT = 200_000
 
