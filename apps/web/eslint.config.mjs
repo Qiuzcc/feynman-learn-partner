@@ -37,6 +37,18 @@ const dependencyDirection = {
   },
 }
 
+const sizeMessage =
+  '请使用 text-hero / text-page / text-stat / text-title / text-body / text-meta / text-caption 语义字号'
+const standardSize = {
+  pattern: String.raw`(?:^|:)!?text-(?:2xs|xs|sm|base|lg|xl|[2-9]xl)(?=$|[/!])`,
+  message: sizeMessage,
+}
+// 特例只允许标准刻度，不能用任意值或重写主题变量绕开语义字号。
+const arbitrarySize = {
+  pattern: String.raw`(?:^|:)!?(?:text-\[(?:\d|\.|length:|(?:calc|var|min|max|clamp)\()|\[(?:font-size|--text-[\w-]+):)[^\]]*\](?=$|[/!])`,
+  message: sizeMessage + '，避免任意值字号或覆写字号变量',
+}
+
 export default defineConfig([
   {
     files: ['src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
@@ -94,19 +106,7 @@ export default defineConfig([
       'better-tailwindcss/no-restricted-classes': [
         'warn',
         {
-          restrict: [
-            {
-              pattern: '(?:^|:)text-(?:2xs|xs|sm|base|lg|xl|2xl)(?=$|[/!])',
-              message:
-                '请使用 text-title / text-body / text-meta / text-caption 语义字号',
-            },
-            {
-              pattern:
-                '(?:^|:)text-\\[(?:\\d|\\.|calc\\(|var\\()[^\\]]*\\](?=$|[/!])',
-              message:
-                '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
-            },
-          ],
+          restrict: [standardSize, arbitrarySize],
         },
       ],
     },
@@ -130,14 +130,7 @@ export default defineConfig([
       'better-tailwindcss/no-restricted-classes': [
         'warn',
         {
-          restrict: [
-            {
-              pattern:
-                '(?:^|:)text-\\[(?:\\d|\\.|calc\\(|var\\()[^\\]]*\\](?=$|[/!])',
-              message:
-                '请使用 text-title / text-body / text-meta / text-caption 语义字号，避免任意值字号',
-            },
-          ],
+          restrict: [arbitrarySize],
         },
       ],
     },
