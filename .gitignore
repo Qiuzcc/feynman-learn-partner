@@ -19,3 +19,4 @@ apps/desktop/release/
 .DS_Store
 data/
 logs/
+apps/agent/.rpc/
