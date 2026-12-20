@@ -28,11 +28,16 @@ export function mountAccessControl(app: Hono, auth: Auth) {
     'POST /auth/update-user',
     'POST /auth/change-password',
     'GET /identity',
+    'POST /retellings',
   ])
   app.use('*', async (c, next) => {
     if (c.req.method === 'OPTIONS') return next()
     if (
       allowed.has(`${c.req.method} ${c.req.path}`) ||
+      ((c.req.method === 'GET' || c.req.method === 'PATCH') &&
+        /^\/retellings\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(
+          c.req.path,
+        )) ||
       c.req.path.startsWith('/settings') ||
       c.req.path.startsWith('/knowledge-docs') ||
       c.req.path.startsWith('/knowledge-workflow') ||

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { and, desc, eq, ilike, inArray, or } from 'drizzle-orm'
 import type {
   ImportMarkdownInput,
@@ -417,8 +417,17 @@ export class DocumentStore {
       .orderBy(order, desc(knowledgeDocuments.id))
     return rows.map(summary)
   }
-  private async get(id: string) {
-    const rows = await this.db
+  async snapshot(tx: Tx, id: string) {
+    const row = await this.get(id, tx)
+    return {
+      documentId: row.id,
+      title: row.title,
+      markdown: row.content,
+      contentVersion: createHash('sha256').update(row.content).digest('hex'),
+    }
+  }
+  private async get(id: string, tx?: Tx) {
+    const query = (tx ?? this.db)
       .select()
       .from(knowledgeDocuments)
       .where(
@@ -428,6 +437,7 @@ export class DocumentStore {
         ),
       )
       .limit(1)
+    const rows = await (tx ? query.for('share') : query)
     if (!rows[0]) throw new DocumentError(404, 'Document not found')
     return rows[0]
   }

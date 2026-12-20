@@ -13,7 +13,9 @@ import {
   unique,
 } from 'drizzle-orm/pg-core'
 import type {
+  AccessMode,
   ReasoningLevel,
+  SessionView,
   SpeechProvider,
   WorkflowModels,
 } from '@feynman-learn-partner/contracts'
@@ -337,5 +339,69 @@ export const knowledgeDocuments = app.table(
       'knowledge_documents_content_length_check',
       sql`char_length(${t.content}) between 1 and 200000`,
     ),
+  ],
+)
+
+export const retellingSessions = app.table(
+  'retelling_sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    // 原文删除后，复述仍持有开始时的快照和文档标识。
+    documentId: text('document_id').notNull(),
+    title: text('title').notNull(),
+    markdown: text('markdown').notNull(),
+    contentVersion: text('content_version').notNull(),
+    mode: text('mode').$type<AccessMode>().notNull(),
+    status: text('status')
+      .$type<SessionView['status']>()
+      .default('draft')
+      .notNull(),
+    revision: integer('revision').default(0).notNull(),
+    transcriptVersion: integer('transcript_version').default(0).notNull(),
+    epoch: integer('epoch').default(0).notNull(),
+    segmentNumber: integer('segment_number').default(0).notNull(),
+    streamState: text('stream_state')
+      .$type<SessionView['streamState']>()
+      .default('idle')
+      .notNull(),
+    finalReportId: text('final_report_id'),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    memoryStatus: text('memory_status'),
+    ...dates(),
+  },
+  t => [
+    unique('retelling_sessions_id_owner_unique').on(t.id, t.userId),
+    index('retelling_sessions_owner_status_idx').on(
+      t.userId,
+      t.status,
+      t.updatedAt,
+      t.id,
+    ),
+  ],
+)
+
+export const retellingSegments = app.table(
+  'retelling_segments',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    sessionId: text('session_id').notNull(),
+    number: integer('number').notNull(),
+    text: text('text').notNull(),
+    durationMs: bigint('duration_ms', { mode: 'number' }).notNull(),
+    epoch: integer('epoch').notNull(),
+    epochDurationMs: integer('epoch_duration_ms').notNull(),
+    lastKey: integer('last_key').notNull(),
+  },
+  t => [
+    unique('retelling_segments_session_order_unique').on(t.sessionId, t.number),
+    foreignKey({
+      columns: [t.sessionId, t.userId],
+      foreignColumns: [retellingSessions.id, retellingSessions.userId],
+      name: 'retelling_segments_session_owner_fk',
+    }).onDelete('cascade'),
   ],
 )

@@ -11,6 +11,7 @@ import type { BackendPools } from '../db/pools'
 import { createBackendStorage } from '../runtime/mastra'
 import { createCredentials } from '../services/settings/credentials'
 import { mountSettings } from './routes/settings'
+import { mountRetellings } from './routes/retellings'
 import { mountDocuments } from './routes/documents'
 import { mountConversations } from './routes/conversations'
 import { mountChat } from './routes/chat'
@@ -70,6 +71,7 @@ export function createBackendApp(options: BackendOptions) {
     webSearchTester: options.webSearchTester,
   })
   mountDocuments(app, requireOwner, options.pools.db)
+  mountRetellings(app, requireOwner, options.pools.db)
   const apiRoutes = (['GET', 'POST'] as const).map(method =>
     registerApiRoute('/auth/*', {
       method,

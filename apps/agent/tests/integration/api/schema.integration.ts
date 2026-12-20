@@ -34,9 +34,20 @@ test('重复迁移保留数据且拒绝跨用户引用', async () => {
     const { rows } = await pools.appPool.query(
       "select table_name from information_schema.tables where table_schema='app' order by table_name",
     )
-    assert.equal(
-      rows.filter(row => row.table_name !== 'thread_executions').length,
-      5,
+    assert.deepEqual(
+      rows
+        .map(row => row.table_name)
+        .filter(name => name !== 'thread_executions'),
+      [
+        'knowledge_documents',
+        'knowledge_runs',
+        'model_connections',
+        'model_entries',
+        'retelling_segments',
+        'retelling_sessions',
+        'speech_settings',
+        'user_settings',
+      ],
     )
     await pools.db
       .insert((await import('../../../src/db/schema')).modelConnections)
