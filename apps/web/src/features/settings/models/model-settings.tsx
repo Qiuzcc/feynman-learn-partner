@@ -20,7 +20,7 @@ import { AddModelDialog } from './add-model-dialog'
 import type { SettingsView } from '../api'
 import { formatContextWindow } from './model-options'
 import { useSettingsForm } from './use-model-options'
-import type { ModelEntry } from '@feynman-learn-partner/contracts'
+import type { ModelEntry } from '@/lib/http/rpc-types'
 
 export function ModelSettings() {
   const {

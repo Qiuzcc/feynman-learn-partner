@@ -5,10 +5,8 @@ import test, { after, before } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { inArray } from 'drizzle-orm'
 import WebSocket, { WebSocketServer } from 'ws'
-import type {
-  SpeechProvider,
-  StreamEvent,
-} from '@feynman-learn-partner/contracts'
+import type { StreamEvent } from '@feynman-learn-partner/contracts'
+import type { SpeechProvider } from '../../../src/schemas/settings'
 import { prepareBackendDatabase, registerClient } from '../../helpers/backend'
 import { startBackend } from '../../../src/api/server'
 import { user } from '../../../src/db/schema'

@@ -45,3 +45,73 @@ export const failure = json(
 )
 export const internalError = (c: Context) =>
   c.json({ error: 'Internal server error' }, 500)
+
+export const apiError = z.strictObject({
+  error: z.string(),
+  code: z.string().optional(),
+})
+export const invalidRequest = json(apiError, '参数或请求体格式错误')
+export const notFound = json(apiError, '资源不存在或不可访问')
+export const conflict = json(
+  apiError,
+  '身份已切换时请重新登录，业务冲突时请刷新数据',
+)
+export const commonResponses = {
+  400: invalidRequest,
+  401: unauthenticated,
+  403: forbidden,
+  409: conflict,
+  500: failure,
+  503: unavailable,
+}
+export function operation(
+  tag: string,
+  operationId: string,
+  summary: string,
+  versioned = false,
+) {
+  const parameters = [
+    {
+      in: 'header' as const,
+      name: 'X-Expected-User-Id',
+      required: true,
+      schema: { type: 'string' as const },
+      description: 'GET /identity 的 userId',
+    },
+  ]
+  if (versioned)
+    parameters.push({
+      in: 'header',
+      name: 'If-Match',
+      required: true,
+      schema: { type: 'string' },
+      description: '带双引号的设置版本，例如 "3"',
+    })
+  return {
+    tags: [tag],
+    operationId,
+    summary,
+    security: [{ session: [] }],
+    parameters,
+  }
+}
+export function body<S extends z.ZodType>(schema: S) {
+  return {
+    required: true as const,
+    content: { 'application/json': { schema } },
+  }
+}
+export function output<S extends z.ZodType>(
+  route: {
+    operationId: string
+    responses: { 200: { content: { 'application/json': { schema: S } } } }
+  },
+  data: z.input<S>,
+) {
+  return parseOutput(
+    route.responses[200].content['application/json'].schema,
+    data,
+    route.operationId,
+    200,
+  )
+}

@@ -1,17 +1,18 @@
+import type { SaveSpeechInput } from '../../schemas/settings'
 import { randomUUID } from 'node:crypto'
 import { and, eq, isNull, notInArray, or } from 'drizzle-orm'
+import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
 import type {
   CreateModelsInput,
   ModelEntry,
   ModelTestResult,
-  ReasoningLevel,
   SaveConversationDefaultsInput,
   SettingsResponse,
   SpeechSettingsResponse,
   SettingsSnapshot,
   UpdateModelInput,
   WorkflowModels,
-} from '@feynman-learn-partner/contracts'
+} from '../../schemas/settings'
 import {
   modelConnections,
   modelEntries,
@@ -29,7 +30,6 @@ import {
   prepareSpeechSettings,
   readSpeechSettings,
   writeSpeechSettings,
-  speechInput,
 } from './speech'
 import type { BackendPools } from '../../db/pools'
 import { createCredentials, type Scope } from './credentials'
@@ -41,7 +41,7 @@ import {
 } from './settings-types'
 
 export type Ref = { modelEntryId: string; connectionId: string }
-export type View = SettingsResponse & { version: number }
+export type View = SettingsResponse
 type Tx = Parameters<Parameters<BackendPools['db']['transaction']>[0]>[0]
 export type SettingsDeps = {
   db: BackendPools['db']
@@ -217,10 +217,9 @@ export class SettingsStore {
 
   async saveSpeech(
     version: number,
-    input: unknown,
+    parsed: SaveSpeechInput,
     signal: AbortSignal,
   ): Promise<SpeechSettingsResponse> {
-    const parsed = speechInput.parse(input)
     const { userId } = this.owner
     const { db, credentials, openSpeech } = this.deps
     const config = await prepareSpeechSettings(

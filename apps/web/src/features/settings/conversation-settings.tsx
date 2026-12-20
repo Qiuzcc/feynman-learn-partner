@@ -19,10 +19,11 @@ import {
   normalizeModelConfig,
   supportsReasoning,
 } from './models/model-options'
-import type {
-  ReasoningLevel,
-  SettingsResponse,
+import {
+  CONTEXT_LIMIT_TIERS,
+  type ReasoningLevel,
 } from '@feynman-learn-partner/contracts'
+import type { SettingsResponse } from '@/lib/http/rpc-types'
 
 type Draft = {
   modelEntryId: string
@@ -105,7 +106,9 @@ export function ConversationSettings() {
           modelEntryId: draft.modelEntryId,
           ...(showReasoning ? { reasoningLevel: draft.reasoningLevel } : {}),
           contextUsageLimit: contextLimits.length
-            ? draft.contextUsageLimit
+            ? (CONTEXT_LIMIT_TIERS.find(
+                limit => limit === draft.contextUsageLimit,
+              ) ?? null)
             : null,
         }),
       )

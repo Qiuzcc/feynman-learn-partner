@@ -25,7 +25,7 @@ import { workflowFor } from '../services/document/workflow'
 import { knowledgeRuns } from '../db/schema'
 import { notInArray } from 'drizzle-orm'
 import type { ModelTestInput } from '../services/settings/model-connection-tester'
-import type { ModelTestResult } from '@feynman-learn-partner/contracts'
+import type { ModelTestResult } from '../schemas/settings'
 
 export type BackendOptions = Omit<AuthOptions, 'db'> & {
   mountApiDocs?: (app: OpenAPIHono<{}>, baseURL: string) => void

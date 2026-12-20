@@ -1,3 +1,4 @@
+import type { settingsRoutes } from './routes/settings'
 import type { Hono } from 'hono'
 import type { ExtractSchema } from 'hono/types'
 import type { publicRoutes, identityRoutes } from './routes/system.routes'
@@ -8,5 +9,7 @@ type Routes<F extends (...args: never[]) => unknown> = ExtractSchema<
 >
 export type AppType = Hono<
   {},
-  Routes<typeof publicRoutes> & Routes<typeof identityRoutes>
+  Routes<typeof publicRoutes> &
+    Routes<typeof identityRoutes> &
+    Routes<typeof settingsRoutes>
 >

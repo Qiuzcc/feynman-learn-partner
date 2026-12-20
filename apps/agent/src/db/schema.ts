@@ -17,9 +17,8 @@ import type {
   KnowledgePoint,
   ReasoningLevel,
   SessionView,
-  SpeechProvider,
-  WorkflowModels,
 } from '@feynman-learn-partner/contracts'
+import type { SpeechProvider, WorkflowModels } from '../schemas/settings'
 import { sql } from 'drizzle-orm'
 
 export const app = pgSchema('app')

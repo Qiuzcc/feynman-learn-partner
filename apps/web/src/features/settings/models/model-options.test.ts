@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ModelEntry } from '@feynman-learn-partner/contracts'
+import type { ModelEntry } from '@/lib/http/rpc-types'
 import {
   defaultContextLimit,
   defaultReasoningLevel,

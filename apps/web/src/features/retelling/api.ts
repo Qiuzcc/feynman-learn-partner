@@ -8,9 +8,11 @@ import type {
   SessionDetail,
   SessionSummary,
   SessionView,
+} from '@feynman-learn-partner/contracts'
+import type {
   SettingsResponse,
   SpeechSettingsResponse,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { request } from '@/lib/http/request'
 import { workspaceFetch } from '@/lib/http/workspace-fetch'

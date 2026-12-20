@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import type {
-  ModelEntry,
-  SettingsResponse,
-} from '@feynman-learn-partner/contracts'
+import type { ModelEntry, SettingsResponse } from '@/lib/http/rpc-types'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { ConversationApiError } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'

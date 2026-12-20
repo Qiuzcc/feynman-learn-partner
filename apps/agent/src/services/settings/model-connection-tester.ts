@@ -1,7 +1,4 @@
-import type {
-  ModelTestResult,
-  ProviderPreset,
-} from '@feynman-learn-partner/contracts'
+import type { ModelTestResult, ProviderPreset } from '../../schemas/settings'
 import { createDeepSeekClient } from '../../mastra/tools/deepseek-client'
 
 export type ModelTestInput = {

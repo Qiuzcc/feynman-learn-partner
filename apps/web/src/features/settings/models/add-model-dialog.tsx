@@ -15,7 +15,7 @@ import { ConversationApiError } from '@/lib/http/request'
 import type { SettingsView } from '../api'
 import { formatContextWindow } from './model-options'
 import { useSettingsForm } from './use-model-options'
-import type { ModelTestResult } from '@feynman-learn-partner/contracts'
+import type { ModelTestResult } from '@/lib/http/rpc-types'
 
 export type AddModelDialogProps = {
   open: boolean

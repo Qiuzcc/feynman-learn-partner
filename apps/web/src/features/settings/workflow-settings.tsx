@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { FileText, ListTree } from 'lucide-react'
+import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
 import type {
   ModelEntry,
-  ReasoningLevel,
   WorkflowModels,
   WorkflowStageModel,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { reasoningLabels } from '@/lib/reasoning-labels'

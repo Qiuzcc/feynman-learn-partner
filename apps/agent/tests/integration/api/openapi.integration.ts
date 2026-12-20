@@ -77,6 +77,30 @@ test('开发后端从完整注册表提供 OpenAPI，非回环监听不注册文
     const { valid, errors } = await validate(spec)
     assert.equal(valid, true, JSON.stringify(errors))
     assert.equal(spec.openapi, '3.1.0')
+    const settings = Object.entries(spec.paths)
+      .filter(([path]) => path.startsWith('/settings'))
+      .flatMap(([, group]) =>
+        Object.entries(
+          group as Record<
+            string,
+            { parameters?: { name: string; required?: boolean }[] }
+          >,
+        ),
+      )
+    assert.equal(settings.length, 9)
+    for (const [method, op] of settings)
+      assert.equal(
+        op.parameters?.some(
+          p => p.name.toLowerCase() === 'if-match' && p.required,
+        ) ?? false,
+        method !== 'get',
+      )
+    assert.equal(
+      spec.paths['/settings/web-search'].put.requestBody.content[
+        'application/json'
+      ].schema.properties.apiKey.writeOnly,
+      true,
+    )
     assert.ok(spec.paths['/identity'].get)
     assert.equal(spec.paths['/readyz'].get.responses[200].content, undefined)
   } finally {

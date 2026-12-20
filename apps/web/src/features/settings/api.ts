@@ -1,59 +1,71 @@
-import { request } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'
-import { workspaceFetch } from '@/lib/http/workspace-fetch'
+import { workspaceClient, readJson } from '@/lib/http/rpc'
 import type {
   CreateModelsInput,
   SaveConversationDefaultsInput,
   SaveSpeechInput,
   SaveWebSearchInput,
   SettingsResponse,
-  SpeechSettingsResponse,
   UpdateModelInput,
   WorkflowModels,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 
-export type SettingsView = SettingsResponse & { version: number }
-
+export type SettingsView = SettingsResponse
 export function settingsApi(scope: Scope) {
-  const transport = workspaceFetch(scope)
-  async function send<T = SettingsView>(
-    path: string,
-    method: string,
-    version?: number,
-    input?: unknown,
-  ) {
-    const view = await request<T>(
-      `/settings${path}`,
-      {
-        method,
-        headers: version === undefined ? {} : { 'If-Match': `"${version}"` },
-        body: JSON.stringify(input),
-      },
-      transport,
-      scope.origin,
-    )
-    scope.signal.throwIfAborted()
-    return view
-  }
-
+  const api = workspaceClient(scope).settings
+  const header = (version: number) => ({ 'If-Match': `"${version}"` })
   return {
-    getSettings: () => send('', 'GET'),
-    getSpeech: () => send<SpeechSettingsResponse>('/speech', 'GET'),
-    saveSpeech: (version: number, input: SaveSpeechInput) =>
-      send<SpeechSettingsResponse>('/speech', 'PUT', version, input),
-    createModels: (version: number, input: CreateModelsInput) =>
-      send('/models', 'POST', version, input),
-    updateModel: (version: number, id: string, input: UpdateModelInput) =>
-      send(`/models/${encodeURIComponent(id)}`, 'PUT', version, input),
-    deleteModel: (version: number, id: string) =>
-      send(`/models/${encodeURIComponent(id)}`, 'DELETE', version),
-    saveWebSearch: (version: number, input: SaveWebSearchInput) =>
-      send('/web-search', 'PUT', version, input),
-    saveWorkflowModels: (version: number, input: WorkflowModels) =>
-      send('/workflow-models', 'PUT', version, input),
-    saveConversationDefaults: (
+    getSettings: async () => readJson(await api.$get(), scope.signal),
+    getSpeech: async () => readJson(await api.speech.$get(), scope.signal),
+    saveSpeech: async (version: number, json: SaveSpeechInput) =>
+      readJson(
+        await api.speech.$put({ json }, { headers: header(version) }),
+        scope.signal,
+      ),
+    createModels: async (version: number, json: CreateModelsInput) =>
+      readJson(
+        await api.models.$post({ json }, { headers: header(version) }),
+        scope.signal,
+      ),
+    updateModel: async (version: number, id: string, json: UpdateModelInput) =>
+      readJson(
+        await api.models[':id'].$put(
+          { param: { id: encodeURIComponent(id) }, json },
+          { headers: header(version) },
+        ),
+        scope.signal,
+      ),
+    deleteModel: async (version: number, id: string) =>
+      readJson(
+        await api.models[':id'].$delete(
+          { param: { id: encodeURIComponent(id) } },
+          { headers: header(version) },
+        ),
+        scope.signal,
+      ),
+    saveWebSearch: async (version: number, json: SaveWebSearchInput) =>
+      readJson(
+        await api['web-search'].$put({ json }, { headers: header(version) }),
+        scope.signal,
+      ),
+    saveWorkflowModels: async (version: number, json: WorkflowModels) =>
+      readJson(
+        await api['workflow-models'].$put(
+          { json },
+          { headers: header(version) },
+        ),
+        scope.signal,
+      ),
+    saveConversationDefaults: async (
       version: number,
-      input: SaveConversationDefaultsInput,
-    ) => send('/conversation-defaults', 'PUT', version, input),
+      json: SaveConversationDefaultsInput,
+    ) =>
+      readJson(
+        await api['conversation-defaults'].$put(
+          { json },
+          { headers: header(version) },
+        ),
+        scope.signal,
+      ),
   }
 }

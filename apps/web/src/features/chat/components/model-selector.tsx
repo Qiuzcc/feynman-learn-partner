@@ -10,9 +10,9 @@ import { CONTEXT_LIMIT_TIERS } from '@feynman-learn-partner/contracts'
 import type {
   ConversationModelConfig,
   ConversationModelConfigInput,
-  ModelEntry,
   ReasoningLevel,
 } from '@feynman-learn-partner/contracts'
+import type { ModelEntry } from '@/lib/http/rpc-types'
 
 import { reasoningLabels } from '@/lib/reasoning-labels'
 import {

@@ -10,3 +10,6 @@ if (res.status === 200) {
 }
 // @ts-expect-error 身份查询没有写操作
 void client.identity.$post
+const settings = client.settings
+// @ts-expect-error 模型 ID 必须是字符串
+void settings.models.$post({ json: { models: [{ modelId: 1 }] } })

@@ -2,7 +2,7 @@ import { withWorkspaceScope } from '@/test/workspace-scope'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { SettingsResponse } from '@feynman-learn-partner/contracts'
+import type { SettingsResponse } from '@/lib/http/rpc-types'
 import type { Scope } from '@/lib/workspace'
 import { ConversationApiError } from '@/lib/http/request'
 import {
@@ -16,6 +16,7 @@ const getSettings = vi.fn()
 vi.mock('../api', () => ({ settingsApi: () => ({ getSettings }) }))
 
 const snapshot: SettingsResponse = {
+  version: 1,
   models: [
     {
       id: 'connected',
