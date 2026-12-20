@@ -1,8 +1,10 @@
 import type { MemoryConfigInternal } from '@mastra/core/memory'
+import { noopObserve } from '@mastra/core/tools'
 import { InMemoryStore } from '@mastra/core/storage'
 import { describe, expect, it } from 'vitest'
 
 import type { ConversationRuntimeConfig } from '../../services/settings/settings-types'
+import { chatProfilePatchSchema, parseProfile } from './profile'
 import { createAgentMemory } from './memory'
 import { resolveRuntimeModel, toMemoryOptions } from '../models/model-registry'
 import { createOpenAICompatibleModel } from '../models/model'
@@ -85,6 +87,89 @@ describe('memory configuration', () => {
 
     await memory.settled()
     await storage.close()
+  })
+})
+
+describe('用户级工作记忆', () => {
+  const prior = {
+    doc: {
+      title: '网络',
+      summary: '能解释端口号的作用',
+      reportId: 'report',
+      completedAt: '2026-12-20T00:00:00Z',
+    },
+  }
+
+  it('拒绝聊天修改复述摘要', () =>
+    expect(
+      chatProfilePatchSchema.safeParse({ learningProgress: {} }).success,
+    ).toBe(false))
+
+  it('解析用户资料和只读摘要，拒绝损坏的内容', () => {
+    expect(parseProfile()).toEqual({})
+    expect(parseProfile(null)).toEqual({})
+    expect(parseProfile('')).toEqual({})
+    const profile = {
+      name: '小林',
+      preferences: ['图解'],
+      learningProgress: prior,
+    }
+    expect(parseProfile(JSON.stringify(profile))).toEqual(profile)
+    expect(() => parseProfile('{"learningTopics":"TCP"}')).toThrow()
+    expect(() => parseProfile('{"learningProgress":{"doc":{}}}')).toThrow()
+  })
+
+  async function afterToolPatch() {
+    const storage = new InMemoryStore({ id: 'profile-storage' })
+    const memory = createAgentMemory(storage, testModel())
+    const scope = { resourceId: 'student', threadId: 'thread' }
+    try {
+      await memory.createThread(scope)
+      await memory.updateWorkingMemory({
+        ...scope,
+        workingMemory: JSON.stringify({
+          name: '小林',
+          learningTopics: ['IP', 'UDP'],
+          learningProgress: prior,
+        }),
+      })
+      const tool = memory.listTools().updateWorkingMemory!
+      const context = {
+        observe: noopObserve,
+        memory,
+        agent: {
+          ...scope,
+          agentId: 'assistant',
+          toolCallId: 'patch',
+          messages: [],
+          suspend: async () => {},
+        },
+      }
+      const result = await tool.execute!(
+        { memory: { learningTopics: ['TCP'] } },
+        context,
+      )
+      expect(result).toMatchObject({ success: true })
+      const rejected = await tool.execute!(
+        { memory: { name: 'changed', learningProgress: {} } },
+        context,
+      )
+      expect(rejected).toMatchObject({ error: true })
+      expect(JSON.stringify(rejected)).not.toContain('changed')
+      expect(await memory.getSystemMessage(scope)).toContain(prior.doc.summary)
+      return JSON.parse((await memory.getWorkingMemory(scope))!)
+    } finally {
+      await memory.settled()
+      await storage.close()
+    }
+  }
+
+  it('只改主题仍保留姓名与摘要，数组整体替换', async () => {
+    expect(await afterToolPatch()).toMatchObject({
+      name: '小林',
+      learningTopics: ['TCP'],
+      learningProgress: prior,
+    })
   })
 })
 

@@ -85,6 +85,41 @@
       "when": 1797653057605,
       "tag": "0011_native_reasoning_levels",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797741769194,
+      "tag": "0012_document_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797742206239,
+      "tag": "0013_speech_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797743191533,
+      "tag": "0014_retelling_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797743503222,
+      "tag": "0015_retelling_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797750814022,
+      "tag": "0016_drop_speech_resource_id",
+      "breakpoints": true
     }
   ]
 }

@@ -114,6 +114,7 @@ export async function createBackendStorage(
     workflows,
     workflow: knowledgeDocWorkflow,
     memory,
+    memoryStore,
     execution,
     runtime,
     async close() {

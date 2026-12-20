@@ -116,6 +116,10 @@ export function runtimeFor(deps: RuntimeDeps) {
       const existing = thread.metadata?.runtimeConfig as Binding | undefined
       if (existing) return existing
     }
+    return (await bindDefaultModel(owner)).binding
+  }
+
+  async function bindDefaultModel(owner: Owner) {
     const [saved] = await deps.db
       .select({
         modelEntryId: userSettings.defaultModelEntryId,
@@ -142,12 +146,16 @@ export function runtimeFor(deps: RuntimeDeps) {
       .limit(1)
     const row = rows[0]
     if (!row) throw new RuntimeError(409, 'Default model is no longer valid')
-    return bindingFromEntry(row, {
+    const binding = bindingFromEntry(row, {
       ...(defaults.reasoningLevel && {
         reasoningLevel: defaults.reasoningLevel,
       }),
       contextUsageLimit: defaults.contextUsageLimit,
     })
+    return {
+      binding,
+      contextLimit: binding.contextUsageLimit ?? row.contextWindow,
+    }
   }
 
   async function bindWorkflowModels(owner: Owner, threadId: string) {
@@ -218,12 +226,22 @@ export function runtimeFor(deps: RuntimeDeps) {
   }
 
   async function resolveGeneration(requestContext: RequestContext) {
-    const request = await assertRequest(requestContext)
-    const { config, apiKey } = await settingsFor(request.owner, {
-      db: deps.db,
-      credentials: deps.credentials,
-    }).runtimeModel(request.binding, request.binding.reasoningLevel)
-    const { reasoningLevel } = request.binding
+    const { owner, binding } = await assertRequest(requestContext)
+    return generationFor(owner, binding)
+  }
+
+  async function resolveDefaultGeneration(owner: Owner) {
+    const { binding, contextLimit } = await bindDefaultModel(owner)
+    const { model, providerOptions } = await generationFor(owner, binding)
+    return { model: model as LanguageModel, providerOptions, contextLimit }
+  }
+
+  async function generationFor(owner: Owner, binding: Binding) {
+    const { config, apiKey } = await settingsFor(owner, deps).runtimeModel(
+      binding,
+      binding.reasoningLevel,
+    )
+    const { reasoningLevel } = binding
     return {
       model: createRuntimeModel(config, apiKey),
       providerOptions: toReasoningProviderOptions({
@@ -326,6 +344,7 @@ export function runtimeFor(deps: RuntimeDeps) {
     resolveModel,
     resolveRequestModel,
     resolveGeneration,
+    resolveDefaultGeneration,
     requestContext,
     assertRequest,
     search,

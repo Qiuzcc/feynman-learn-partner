@@ -1,6 +1,7 @@
 import { generateText, type LanguageModel } from 'ai'
 import { z } from 'zod'
 
+import { parseProfile } from '../../mastra/memory/profile'
 import { createRuntimeModel } from '../../mastra/models/model-registry'
 import type { ConversationRuntimeConfig } from '../settings/settings-types'
 
@@ -32,9 +33,13 @@ export async function generateWelcomeSuggestions({
   workingMemory,
   signal,
 }: GenerateWelcomeSuggestionsInput): Promise<string[]> {
+  const profile = parseProfile(workingMemory)
+  const content = Object.keys(profile).length
+    ? JSON.stringify(profile)
+    : '(empty)'
   const { text } = await generateText({
     model: createRuntimeModel(runtimeConfig, apiKey) as LanguageModel,
-    prompt: `${SUGGESTION_PROMPT}${workingMemory?.trim() || '(empty)'}`,
+    prompt: `${SUGGESTION_PROMPT}${content}`,
     ...(signal ? { abortSignal: signal } : {}),
   })
 

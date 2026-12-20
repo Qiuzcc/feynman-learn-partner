@@ -10,7 +10,12 @@ import { HttpError, mountAccessControl } from './middleware/access'
 import type { BackendPools } from '../db/pools'
 import { createBackendStorage } from '../runtime/mastra'
 import { createCredentials } from '../services/settings/credentials'
+import { createSpeechResolver } from '../services/settings/speech'
+import { openSpeech } from '../services/speech'
+import { mountRetellingStream } from './routes/retelling-stream'
 import { mountSettings } from './routes/settings'
+import { mountRetellingReports, mountRetellings } from './routes/retellings'
+import { createWriteProgress } from '../services/retelling/progress'
 import { mountDocuments } from './routes/documents'
 import { mountConversations } from './routes/conversations'
 import { mountChat } from './routes/chat'
@@ -28,6 +33,7 @@ export type BackendOptions = Omit<AuthOptions, 'db'> & {
   encryptionKey: string
   modelTester?: (input: ModelTestInput) => Promise<ModelTestResult[]>
   webSearchTester?: (key: string) => Promise<void>
+  openSpeech?: typeof openSpeech
   runtimeFetch?: typeof fetch
 }
 
@@ -68,8 +74,10 @@ export function createBackendApp(options: BackendOptions) {
     credentials: createCredentials(options.encryptionKey),
     modelTester: options.modelTester,
     webSearchTester: options.webSearchTester,
+    openSpeech: options.openSpeech,
   })
   mountDocuments(app, requireOwner, options.pools.db)
+  mountRetellings(app, requireOwner, options.pools.db)
   const apiRoutes = (['GET', 'POST'] as const).map(method =>
     registerApiRoute('/auth/*', {
       method,
@@ -101,6 +109,13 @@ export async function startBackend(options: BackendOptions) {
     ...(options.runtimeFetch ? { fetchImpl: options.runtimeFetch } : {}),
   })
   if (!backend.runtime) throw new Error('Backend runtime unavailable')
+  mountRetellingReports(
+    app,
+    requireOwner,
+    options.pools.db,
+    backend.runtime.resolveDefaultGeneration,
+    createWriteProgress(options.pools.db, backend.memoryStore),
+  )
   mountConversations(app, requireOwner, {
     db: options.pools.db,
     memory: backend.memory,
@@ -189,11 +204,21 @@ export async function startBackend(options: BackendOptions) {
     }, 1000)
     reconciliationTimer.unref()
   }
+  const streams = mountRetellingStream(app, {
+    db: options.pools.db,
+    requireOwner,
+    resolveSpeech: createSpeechResolver({
+      db: options.pools.db,
+      credentials: createCredentials(options.encryptionKey),
+    }),
+    openSpeech: options.openSpeech ?? openSpeech,
+  })
   const routes = new Hono()
   await new MastraServer({ app: routes, mastra: backend.mastra }).init()
   app.all('*', c => routes.fetch(c.req.raw))
   const server = serve({
     fetch: app.fetch,
+    websocket: { server: streams.server },
     hostname: options.listen?.host ?? '127.0.0.1',
     port: options.listen?.port ?? Number(new URL(options.baseURL).port),
   })
@@ -211,6 +236,7 @@ export async function startBackend(options: BackendOptions) {
       closing = true
       if (reconciliationTimer) clearInterval(reconciliationTimer)
       try {
+        await streams.close()
         await backend.execution.shutdown()
       } finally {
         await reconciliationPending

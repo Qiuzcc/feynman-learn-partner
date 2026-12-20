@@ -15,11 +15,14 @@ import { Route as SettingsRouteRouteImport } from './routes/settings/route'
 import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
 import { Route as KnowledgeIndexRouteImport } from './routes/knowledge/index'
 import { Route as KnowledgeDocumentIdRouteImport } from './routes/knowledge/$documentId'
+import { Route as RetellingsIndexRouteImport } from './routes/retellings/index'
+import { Route as RetellingsSessionIdRouteImport } from './routes/retellings/$sessionId'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsAccountRouteImport } from './routes/settings/account'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings/appearance'
 import { Route as SettingsConversationRouteImport } from './routes/settings/conversation'
 import { Route as SettingsModelsRouteImport } from './routes/settings/models'
+import { Route as SettingsSpeechRouteImport } from './routes/settings/speech'
 import { Route as SettingsWebSearchRouteImport } from './routes/settings/web-search'
 import { Route as SettingsWorkflowRouteImport } from './routes/settings/workflow'
 
@@ -53,6 +56,16 @@ const KnowledgeDocumentIdRoute = KnowledgeDocumentIdRouteImport.update({
   path: '/knowledge/$documentId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RetellingsIndexRoute = RetellingsIndexRouteImport.update({
+  id: '/retellings/',
+  path: '/retellings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RetellingsSessionIdRoute = RetellingsSessionIdRouteImport.update({
+  id: '/retellings/$sessionId',
+  path: '/retellings/$sessionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -78,6 +91,11 @@ const SettingsModelsRoute = SettingsModelsRouteImport.update({
   path: '/models',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
+const SettingsSpeechRoute = SettingsSpeechRouteImport.update({
+  id: '/speech',
+  path: '/speech',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
 const SettingsWebSearchRoute = SettingsWebSearchRouteImport.update({
   id: '/web-search',
   path: '/web-search',
@@ -95,13 +113,16 @@ export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/retellings/$sessionId': typeof RetellingsSessionIdRoute
   '/settings/account': typeof SettingsAccountRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
+  '/settings/speech': typeof SettingsSpeechRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
   '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge/': typeof KnowledgeIndexRoute
+  '/retellings/': typeof RetellingsIndexRoute
   '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -109,13 +130,16 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/retellings/$sessionId': typeof RetellingsSessionIdRoute
   '/settings/account': typeof SettingsAccountRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
+  '/settings/speech': typeof SettingsSpeechRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
   '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge': typeof KnowledgeIndexRoute
+  '/retellings': typeof RetellingsIndexRoute
   '/settings': typeof SettingsIndexRoute
 }
 export interface FileRoutesById {
@@ -125,13 +149,16 @@ export interface FileRoutesById {
   '/$': typeof SplatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
+  '/retellings/$sessionId': typeof RetellingsSessionIdRoute
   '/settings/account': typeof SettingsAccountRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
+  '/settings/speech': typeof SettingsSpeechRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
   '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge/': typeof KnowledgeIndexRoute
+  '/retellings/': typeof RetellingsIndexRoute
   '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRouteTypes {
@@ -142,13 +169,16 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/retellings/$sessionId'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
+    | '/settings/speech'
     | '/settings/web-search'
     | '/settings/workflow'
     | '/knowledge/'
+    | '/retellings/'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -156,13 +186,16 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/retellings/$sessionId'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
+    | '/settings/speech'
     | '/settings/web-search'
     | '/settings/workflow'
     | '/knowledge'
+    | '/retellings'
     | '/settings'
   id:
     | '__root__'
@@ -171,13 +204,16 @@ export interface FileRouteTypes {
     | '/$'
     | '/chat/$threadId'
     | '/knowledge/$documentId'
+    | '/retellings/$sessionId'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
+    | '/settings/speech'
     | '/settings/web-search'
     | '/settings/workflow'
     | '/knowledge/'
+    | '/retellings/'
     | '/settings/'
   fileRoutesById: FileRoutesById
 }
@@ -187,7 +223,9 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   ChatThreadIdRoute: typeof ChatThreadIdRoute
   KnowledgeDocumentIdRoute: typeof KnowledgeDocumentIdRoute
+  RetellingsSessionIdRoute: typeof RetellingsSessionIdRoute
   KnowledgeIndexRoute: typeof KnowledgeIndexRoute
+  RetellingsIndexRoute: typeof RetellingsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -234,6 +272,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KnowledgeDocumentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/retellings/': {
+      id: '/retellings/'
+      path: '/retellings'
+      fullPath: '/retellings/'
+      preLoaderRoute: typeof RetellingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/retellings/$sessionId': {
+      id: '/retellings/$sessionId'
+      path: '/retellings/$sessionId'
+      fullPath: '/retellings/$sessionId'
+      preLoaderRoute: typeof RetellingsSessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/': {
       id: '/settings/'
       path: '/'
@@ -269,6 +321,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsModelsRouteImport
       parentRoute: typeof SettingsRouteRoute
     }
+    '/settings/speech': {
+      id: '/settings/speech'
+      path: '/speech'
+      fullPath: '/settings/speech'
+      preLoaderRoute: typeof SettingsSpeechRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
     '/settings/web-search': {
       id: '/settings/web-search'
       path: '/web-search'
@@ -291,6 +350,7 @@ interface SettingsRouteRouteChildren {
   SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsConversationRoute: typeof SettingsConversationRoute
   SettingsModelsRoute: typeof SettingsModelsRoute
+  SettingsSpeechRoute: typeof SettingsSpeechRoute
   SettingsWebSearchRoute: typeof SettingsWebSearchRoute
   SettingsWorkflowRoute: typeof SettingsWorkflowRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
@@ -301,6 +361,7 @@ const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
   SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsConversationRoute: SettingsConversationRoute,
   SettingsModelsRoute: SettingsModelsRoute,
+  SettingsSpeechRoute: SettingsSpeechRoute,
   SettingsWebSearchRoute: SettingsWebSearchRoute,
   SettingsWorkflowRoute: SettingsWorkflowRoute,
   SettingsIndexRoute: SettingsIndexRoute,
@@ -316,7 +377,9 @@ const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   ChatThreadIdRoute: ChatThreadIdRoute,
   KnowledgeDocumentIdRoute: KnowledgeDocumentIdRoute,
+  RetellingsSessionIdRoute: RetellingsSessionIdRoute,
   KnowledgeIndexRoute: KnowledgeIndexRoute,
+  RetellingsIndexRoute: RetellingsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

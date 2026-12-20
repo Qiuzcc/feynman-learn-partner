@@ -1,6 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 
-export type Scope = { userId: string; purpose: 'model' | 'search'; id: string }
+export type Scope = {
+  userId: string
+  purpose: 'model' | 'search' | 'speech'
+  id: string
+}
 type Envelope = { version: 1; nonce: string; tag: string; ciphertext: string }
 
 function decode(value: string, length?: number) {

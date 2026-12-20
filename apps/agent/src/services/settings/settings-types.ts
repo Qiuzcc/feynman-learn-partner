@@ -1,6 +1,7 @@
 import {
   CONTEXT_LIMIT_TIERS,
   type ReasoningLevel,
+  type ModelTestResult,
 } from '@feynman-learn-partner/contracts'
 
 export type ConversationRuntimeConfig = {
@@ -23,3 +24,22 @@ export function getAvailableContextLimits(
   if (contextWindow === null) return []
   return CONTEXT_LIMIT_TIERS.filter(tier => tier <= contextWindow)
 }
+
+export class SettingsError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly results?: ModelTestResult[],
+  ) {
+    super(message)
+  }
+}
+
+export type SpeechConfig = {
+  apiKey: string
+  endpoint: string
+  model: string
+} & (
+  | { provider: 'bailian'; auth: 'Bearer'; workspaceId: string }
+  | { provider: 'volcengine'; auth: 'X-Api-Key'; resourceId: string }
+)

@@ -30,7 +30,7 @@ test('本地 Studio 可以查看后端写入的三类观测数据，不能删除
     },
   })
 
-  const mastra = createLocalStudio(db.observabilityPool, db.schema)
+  const mastra = createLocalStudio('obs', db.observabilityPool, db.schema)
   t.after(() => mastra.shutdown())
   const app = new Hono()
   await new MastraServer({ app, mastra }).init()
@@ -77,4 +77,89 @@ test('本地 Studio 可以查看后端写入的三类观测数据，不能删除
   const studioMemory = await mastra.getStorage()?.getStore('memory')
   assert.ok(studioMemory)
   assert.equal(await studioMemory.getThreadById({ threadId: 'private' }), null)
+})
+
+test('业务 Studio 能按界面默认筛选读取用户会话和消息，拒绝写入及跨域访问', async t => {
+  const db = createIsolatedStorage()
+  t.after(db.close)
+  const writer = db.createStore()
+  await writer.init()
+  const memory = await writer.getStore('memory')
+  assert.ok(memory)
+  const now = new Date()
+  await memory.saveThread({
+    thread: {
+      id: 'thread',
+      resourceId: 'owner',
+      title: 'example',
+      createdAt: now,
+      updatedAt: now,
+    },
+  })
+  await memory.saveMessages({
+    messages: [
+      {
+        id: 'message',
+        threadId: 'thread',
+        resourceId: 'owner',
+        role: 'user',
+        createdAt: now,
+        content: { format: 2, parts: [{ type: 'text', text: 'hello' }] },
+      },
+    ],
+  })
+  const mastra = createLocalStudio('app', db.appPool, db.schema)
+  t.after(() => mastra.shutdown())
+  const app = new Hono()
+  await new MastraServer({ app, mastra }).init()
+  const origin = 'http://127.0.0.1:4199'
+  const request = (path: string, method = 'GET', source = origin) =>
+    app.request(origin + '/api/' + path, {
+      method,
+      headers: { origin: source },
+    })
+  const list =
+    'memory/threads?agentId=personalAssistant&resourceId=personalAssistant'
+  const threads = await request(list)
+  assert.equal(threads.status, 200)
+  assert.equal((await threads.json()).threads[0].id, 'thread')
+  const other = await request(
+    'memory/threads?agentId=personalAssistant&resourceId=other',
+  )
+  assert.deepEqual((await other.json()).threads, [])
+  const messages = await request(
+    'memory/threads/thread/messages?agentId=personalAssistant',
+  )
+  assert.equal(messages.status, 200)
+  assert.equal((await messages.json()).messages[0].id, 'message')
+  assert.equal(
+    (await request(list, 'GET', 'http://127.0.0.1:4198')).status,
+    403,
+  )
+  assert.equal((await request('memory/threads/thread', 'DELETE')).status, 405)
+  assert.equal(
+    (await request('agents/personalAssistant/generate', 'POST')).status,
+    405,
+  )
+  assert.equal(
+    (await request('observability/traces/query', 'POST')).status,
+    405,
+  )
+})
+
+test('CLI 显式初始化 Studio 时不会创建数据库表', async t => {
+  const db = createIsolatedStorage()
+  t.after(db.close)
+  for (const target of ['app', 'obs'] as const) {
+    const pool = target === 'app' ? db.appPool : db.observabilityPool
+    const mastra = createLocalStudio(target, pool, db.schema)
+    t.after(() => mastra.shutdown())
+    const storage = mastra.getStorage()
+    assert.ok(storage)
+    await storage.init()
+    const result = await pool.query('SELECT to_regnamespace($1) AS schema', [
+      db.schema,
+    ])
+    assert.equal(result.rows[0].schema, null)
+  }
 })

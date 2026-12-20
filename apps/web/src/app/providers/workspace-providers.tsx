@@ -1,3 +1,5 @@
+import { useRouter } from '@tanstack/react-router'
+import { AssessmentProvider } from '@/features/retelling/assessment-provider'
 import { MermaidProvider } from '@/components/markdown/mermaid/provider'
 import type { Scope } from '@/lib/workspace'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
@@ -18,6 +20,14 @@ export function WorkspaceProviders({
   masked: boolean
   skipSuggestions: boolean
 }) {
+  const router = useRouter()
+  function openSession(sessionId: string) {
+    if (router.state.location.pathname !== `/retellings/${sessionId}`)
+      void router.navigate({
+        to: '/retellings/$sessionId',
+        params: { sessionId },
+      })
+  }
   return (
     // 让出页面空间并遮住旧内容，同时保留虚拟消息列表的测量尺寸。
     <div
@@ -36,7 +46,9 @@ export function WorkspaceProviders({
                 <ChatRuntimeViewProvider>
                   <ChatRuntimeHost />
                   <DraftTransfer />
-                  <AppShell />
+                  <AssessmentProvider onOpen={openSession}>
+                    <AppShell />
+                  </AssessmentProvider>
                 </ChatRuntimeViewProvider>
               </KnowledgeDocBridge>
             </ConversationsProvider>

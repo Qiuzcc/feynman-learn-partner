@@ -7,12 +7,17 @@ import {
   integer,
   jsonb,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   unique,
 } from 'drizzle-orm/pg-core'
 import type {
+  AccessMode,
+  KnowledgePoint,
   ReasoningLevel,
+  SessionView,
+  SpeechProvider,
   WorkflowModels,
 } from '@feynman-learn-partner/contracts'
 import { sql } from 'drizzle-orm'
@@ -162,6 +167,20 @@ export const modelEntries = app.table(
   ],
 )
 
+export const speechSettings = app.table(
+  'speech_settings',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    provider: text('provider').$type<SpeechProvider>().notNull(),
+    encryptedApiKey: text('encrypted_api_key').notNull(),
+    workspaceId: text('workspace_id'),
+    ...dates(),
+  },
+  t => [primaryKey({ columns: [t.userId, t.provider] })],
+)
+
 export const userSettings = app.table(
   'user_settings',
   {
@@ -177,6 +196,9 @@ export const userSettings = app.table(
       'default_reasoning_level',
     ).$type<ReasoningLevel>(),
     contextUsageLimit: integer('context_usage_limit').default(200000),
+    activeSpeechProvider: text(
+      'active_speech_provider',
+    ).$type<SpeechProvider>(),
     webSearchEncryptedApiKey: text('web_search_encrypted_api_key'),
     webSearchNonce: text('web_search_nonce'),
     webSearchStatus: text('web_search_status').default('untested').notNull(),
@@ -188,6 +210,11 @@ export const userSettings = app.table(
     ...dates(),
   },
   t => [
+    foreignKey({
+      columns: [t.userId, t.activeSpeechProvider],
+      foreignColumns: [speechSettings.userId, speechSettings.provider],
+      name: 'user_settings_speech_owner_fk',
+    }),
     foreignKey({
       columns: [t.defaultModelEntryId, t.userId],
       foreignColumns: [modelEntries.id, modelEntries.userId],
@@ -269,8 +296,11 @@ export const knowledgeDocuments = app.table(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    threadId: text('thread_id').notNull(),
-    runId: text('run_id').notNull(),
+    sourceType: text('source_type', { enum: ['generated', 'imported'] })
+      .default('generated')
+      .notNull(),
+    threadId: text('thread_id'),
+    runId: text('run_id'),
     title: text('title').notNull(),
     content: text('content').notNull(),
     favorite: boolean('favorite').default(false).notNull(),
@@ -301,8 +331,123 @@ export const knowledgeDocuments = app.table(
       name: 'knowledge_documents_run_owner_fk',
     }),
     check(
+      'knowledge_documents_source_check',
+      sql`(${t.sourceType} = 'generated' and ${t.threadId} is not null and ${t.runId} is not null)
+        or (${t.sourceType} = 'imported' and ${t.threadId} is null and ${t.runId} is null)`,
+    ),
+    check(
       'knowledge_documents_content_length_check',
       sql`char_length(${t.content}) between 1 and 200000`,
+    ),
+  ],
+)
+
+export const retellingSessions = app.table(
+  'retelling_sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    // 原文删除后，复述仍持有开始时的快照和文档标识。
+    documentId: text('document_id').notNull(),
+    title: text('title').notNull(),
+    markdown: text('markdown').notNull(),
+    contentVersion: text('content_version').notNull(),
+    mode: text('mode').$type<AccessMode>().notNull(),
+    status: text('status')
+      .$type<SessionView['status']>()
+      .default('draft')
+      .notNull(),
+    revision: integer('revision').default(0).notNull(),
+    transcriptVersion: integer('transcript_version').default(0).notNull(),
+    epoch: integer('epoch').default(0).notNull(),
+    segmentNumber: integer('segment_number').default(0).notNull(),
+    streamState: text('stream_state')
+      .$type<SessionView['streamState']>()
+      .default('idle')
+      .notNull(),
+    assessmentToken: text('assessment_token'),
+    assessmentExpiresAt: timestamp('assessment_expires_at', {
+      withTimezone: true,
+    }),
+    finalReportId: text('final_report_id'),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    memoryStatus: text('memory_status'),
+    ...dates(),
+  },
+  t => [
+    unique('retelling_sessions_id_owner_unique').on(t.id, t.userId),
+    index('retelling_sessions_owner_status_idx').on(
+      t.userId,
+      t.status,
+      t.updatedAt,
+      t.id,
+    ),
+  ],
+)
+
+export const retellingSegments = app.table(
+  'retelling_segments',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    sessionId: text('session_id').notNull(),
+    number: integer('number').notNull(),
+    text: text('text').notNull(),
+    durationMs: bigint('duration_ms', { mode: 'number' }).notNull(),
+    epoch: integer('epoch').notNull(),
+    epochDurationMs: integer('epoch_duration_ms').notNull(),
+    lastKey: integer('last_key').notNull(),
+  },
+  t => [
+    unique('retelling_segments_session_order_unique').on(t.sessionId, t.number),
+    foreignKey({
+      columns: [t.sessionId, t.userId],
+      foreignColumns: [retellingSessions.id, retellingSessions.userId],
+      name: 'retelling_segments_session_owner_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const retellingReports = app.table(
+  'retelling_reports',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    sessionId: text('session_id').notNull(),
+    documentId: text('document_id').notNull(),
+    contentVersion: text('content_version').notNull(),
+    transcriptVersion: integer('transcript_version').notNull(),
+    transcript: jsonb('transcript').$type<string[]>().notNull(),
+    round: integer('round').notNull(),
+    summary: text('summary').notNull(),
+    changes: text('changes').notNull(),
+    followUpQuestions: jsonb('follow_up_questions').$type<string[]>().notNull(),
+    knowledgePoints: jsonb('knowledge_points')
+      .$type<KnowledgePoint[]>()
+      .notNull(),
+    mastered: integer('mastered').notNull(),
+    total: integer('total').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    foreignKey({
+      columns: [t.sessionId, t.userId],
+      foreignColumns: [retellingSessions.id, retellingSessions.userId],
+      name: 'retelling_reports_session_owner_fk',
+    }).onDelete('cascade'),
+    unique('retelling_reports_session_version_unique').on(
+      t.sessionId,
+      t.transcriptVersion,
+    ),
+    unique('retelling_reports_session_round_unique').on(t.sessionId, t.round),
+    index('retelling_reports_document_version_idx').on(
+      t.userId,
+      t.documentId,
+      t.contentVersion,
     ),
   ],
 )

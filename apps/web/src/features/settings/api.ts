@@ -4,8 +4,10 @@ import { workspaceFetch } from '@/lib/http/workspace-fetch'
 import type {
   CreateModelsInput,
   SaveConversationDefaultsInput,
+  SaveSpeechInput,
   SaveWebSearchInput,
   SettingsResponse,
+  SpeechSettingsResponse,
   UpdateModelInput,
   WorkflowModels,
 } from '@feynman-learn-partner/contracts'
@@ -14,13 +16,13 @@ export type SettingsView = SettingsResponse & { version: number }
 
 export function settingsApi(scope: Scope) {
   const transport = workspaceFetch(scope)
-  async function send(
+  async function send<T = SettingsView>(
     path: string,
     method: string,
     version?: number,
     input?: unknown,
   ) {
-    const view = await request<SettingsView>(
+    const view = await request<T>(
       `/settings${path}`,
       {
         method,
@@ -36,6 +38,9 @@ export function settingsApi(scope: Scope) {
 
   return {
     getSettings: () => send('', 'GET'),
+    getSpeech: () => send<SpeechSettingsResponse>('/speech', 'GET'),
+    saveSpeech: (version: number, input: SaveSpeechInput) =>
+      send<SpeechSettingsResponse>('/speech', 'PUT', version, input),
     createModels: (version: number, input: CreateModelsInput) =>
       send('/models', 'POST', version, input),
     updateModel: (version: number, id: string, input: UpdateModelInput) =>

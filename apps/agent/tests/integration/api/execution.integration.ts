@@ -132,7 +132,7 @@ test('接管后旧代不能迟写', async () => {
         await backend.memory.mergeWorkingMemory({
           threadId,
           resourceId: owner.userId,
-          workingMemory: JSON.stringify({ late: true }),
+          workingMemory: JSON.stringify({ name: 'late' }),
         })
       } catch {
         lateWrites.memory++

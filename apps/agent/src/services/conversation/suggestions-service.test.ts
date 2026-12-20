@@ -48,7 +48,7 @@ describe('generateWelcomeSuggestions', () => {
       generateWelcomeSuggestions({
         runtimeConfig,
         apiKey: 'secret-key',
-        workingMemory: '# User Profile\n- Goals: Learn TypeScript',
+        workingMemory: JSON.stringify({ learningTopics: ['TypeScript'] }),
         signal,
       }),
     ).resolves.toEqual(['First prompt', 'Second prompt', 'Third prompt'])
@@ -58,11 +58,26 @@ describe('generateWelcomeSuggestions', () => {
       'secret-key',
     )
     const request = mocks.generateText.mock.calls[0]?.[0] as {
+      prompt: string
       model: unknown
       abortSignal?: AbortSignal
     }
     expect(request.model).toEqual({ modelId: 'runtime-model' })
     expect(request.abortSignal).toBe(signal)
+    expect(request.prompt).toContain('TypeScript')
+  })
+
+  it('空对象和缺失的资料生成相同的欢迎建议请求', async () => {
+    const prompts = []
+    for (const workingMemory of [null, ' { } ']) {
+      await generateWelcomeSuggestions({
+        runtimeConfig,
+        apiKey: 'secret-key',
+        workingMemory,
+      })
+      prompts.push(mocks.generateText.mock.lastCall![0].prompt)
+    }
+    expect(prompts[1]).toEqual(prompts[0])
   })
 
   it.each([

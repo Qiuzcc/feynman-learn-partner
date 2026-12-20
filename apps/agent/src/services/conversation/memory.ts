@@ -1,6 +1,7 @@
 import type { StorageThreadType } from '@mastra/core/memory'
 import type { Memory } from '@mastra/memory'
 import { and, eq, notInArray } from 'drizzle-orm'
+import { chatProfilePatchSchema } from '../../mastra/memory/profile'
 import { knowledgeRuns } from '../../db/schema'
 import {
   withExecutionFence,
@@ -42,11 +43,14 @@ export function memoryFor({ memory, db }: MemoryDeps) {
     execution: Execution,
   ): Promise<void> {
     await ownedThread(owner, execution.threadId)
+    const result = chatProfilePatchSchema.safeParse(patch)
+    if (!result.success)
+      throw new MemoryError(400, 'Invalid working memory patch')
     await withExecutionFence(execution, () =>
       memory.mergeWorkingMemory({
         threadId: execution.threadId,
         resourceId: owner.resourceId,
-        workingMemory: patch,
+        workingMemory: result.data,
       }),
     )
   }

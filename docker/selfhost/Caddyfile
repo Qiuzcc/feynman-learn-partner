@@ -7,9 +7,9 @@
 	@page {
 		method GET HEAD
 		header Accept *text/html*
-		path_regexp ^/((settings(/(account|appearance|conversation|models|web-search))?|chat/[^/]+|knowledge(/[^/]+)?)/?)?$
+		path_regexp ^/((settings(/(account|appearance|conversation|models|web-search|speech))?|chat/[^/]+|knowledge(/[^/]+)?|retellings(/[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12})?)/?)?$
 	}
-	@api path /auth/* /identity /settings /settings/* /knowledge-docs /knowledge-docs/* /conversations /conversations/* /chat/* /context/* /suggestions/*
+	@api path /auth/* /identity /retellings /retellings/* /settings /settings/* /knowledge-docs /knowledge-docs/* /conversations /conversations/* /chat/* /context/* /suggestions/*
 	route {
 		handle @page {
 			rewrite * /index.html

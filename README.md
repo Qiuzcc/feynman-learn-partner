@@ -4,20 +4,23 @@
 
 开发前端或后端，请从[本地开发](#本地开发)开始。想用 Docker 运行整套服务，请直接看 [Docker 自托管](#docker-自托管)。
 
+首次使用复述时，先在知识库导入 Markdown，再配置默认模型和语音识别。旧版用户升级前请先阅读[费曼复述使用与部署](docs/operations/retelling.md)，了解工作记忆切换、清理和回退边界。
+
 ## 项目架构
 
-项目用 pnpm 工作区管理三个应用和一个共享包。浏览器和 Electron 桌面端复用同一套 React 界面。两端都通过 HTTP 调用独立运行的 Node.js 后端，由后端访问 PostgreSQL、调用模型和搜索服务。
+项目用 pnpm 工作区管理三个应用和一个共享包。浏览器和 Electron 桌面端复用同一套 React 界面。两端通过 HTTP 调用独立运行的 Node.js 后端，通过 WebSocket 传输实时复述音频和字幕。后端访问 PostgreSQL 并调用语音识别、模型和搜索服务。
 
 ```mermaid
 flowchart TD
   Browser["浏览器"] --> UI["React 界面 · apps/web"]
   Desktop["Electron · apps/desktop"] --> UI
-  UI -->|HTTP 和流式响应| API["Hono API · apps/agent"]
+  UI -->|HTTP 和 WebSocket| API["Hono API · apps/agent"]
   API --> Auth["Better Auth 认证与会话"]
   API --> Services["对话、文档与设置服务"]
   API --> Runtime["Mastra 助手与工作流"]
   Auth --> AppDB[("业务库 feynman_app")]
   Services --> AppDB
+  Services --> Speech["语音识别服务"]
   Runtime -->|记忆和工作流状态| AppDB
   Runtime -->|启用观测时| ObsDB[("观测库 feynman_observability")]
   Runtime --> Providers["模型与搜索服务"]
@@ -97,13 +100,22 @@ pnpm dev
 
 按 `Ctrl+C` 停止前后端。执行 `pnpm db:down` 停止并移除数据库容器，保留数据卷。
 
-### 使用 Mastra Studio 查看本地观测数据
+### 使用 Mastra Studio 查看本地数据
 
-按上面的步骤启动 `pnpm dev` 后，在项目根目录另开一个终端运行 `pnpm studio`。在 Web 或桌面端发送一条消息，然后打开 [Traces](http://127.0.0.1:4198/traces) 查看调用链和各步骤耗时。侧栏的 [Metrics](http://127.0.0.1:4198/metrics) 和 [Logs](http://127.0.0.1:4198/logs) 分别展示指标和日志。首页的 Agents 列表为空是正常现象。
+在项目根目录运行以下命令。两个服务可在不同终端同时启动，分别按 `Ctrl+C` 停止。
 
-Studio 从根目录 `.env` 读取 `OBSERVABILITY_DATABASE_URL`，连接观测库的 `mastra` schema。若后端使用了 `DEV_ENV_FILE`，启动 Studio 时也要指定同一个文件。没有新记录时，检查时间范围、数据库地址和后端的 `BACKEND_OBSERVABILITY_ENABLED`（本地开发默认开启）。观测表由后端创建，已有数据在后端停止后仍可查看。
+| 命令              | 连接变量                     | 查看入口                                                                                                             |
+| ----------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `pnpm studio:obs` | `OBSERVABILITY_DATABASE_URL` | [Traces](http://127.0.0.1:4198/traces)、[Metrics](http://127.0.0.1:4198/metrics)、[Logs](http://127.0.0.1:4198/logs) |
+| `pnpm studio:app` | `DATABASE_URL`               | [业务会话（只读）](http://127.0.0.1:4199/agents/personalAssistant/session/new)                                       |
 
-服务只监听 `127.0.0.1:4198`，不连接业务库，不启动清理任务，并禁止通过 Studio 删除链路。观测数据可能包含多个用户的请求内容，请勿对外转发端口。查看完毕后按 `Ctrl+C` 单独停止 Studio。
+首次使用时先启动数据库和后端，让后端创建各库的 `mastra` 表。在 Web 或桌面端发送一条消息后，打开业务 Studio，在 Agent 的会话列表中选择历史会话查看消息。这个 Agent 只读取 Memory，不调用模型，也不能发送消息或删除会话。知识文档、复述报告等自定义业务表请用下方的 Drizzle Studio 查看。
+
+观测 Studio 的 Agents 列表为空是正常现象。没有新链路时，检查时间范围、数据库地址和后端的 `BACKEND_OBSERVABILITY_ENABLED`（本地开发默认开启）。
+
+两个服务优先读取进程中的对应连接变量，默认从项目根目录的 `.env` 补充。若后端使用了 `DEV_ENV_FILE`，启动 Studio 时也要指定同一个文件。数据库运行期间，后端停止后仍可查看历史记录。
+
+两个服务只监听 `127.0.0.1`，仅供本机只读查看。业务会话列表默认包含所有用户，观测记录也可能包含请求内容，请勿对外转发端口。
 
 ### 使用 Drizzle Studio 查看数据库
 
@@ -166,7 +178,7 @@ Compose 会启动 PostgreSQL、执行迁移，再启动后端和 Web。自托管
 
 | 丢失的配置                                     | 影响与处理                                                                                                                                                                   |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BACKEND_ENCRYPTION_KEY`                       | 原密钥永久丢失后，无法解密已保存的模型和联网搜索 API Key。数据库备份中的密文也无法还原。使用新密钥后，需要重新配置受影响的连接，必要时向供应商申请新的 API Key。             |
+| `BACKEND_ENCRYPTION_KEY`                       | 原密钥永久丢失后，无法解密已保存的模型、语音识别和联网搜索 API Key。数据库备份中的密文也无法还原。使用新密钥后，需要重新配置受影响的连接，必要时向供应商申请新的 API Key。   |
 | `BACKEND_SECRET`                               | 更换后，原有登录 Cookie 的签名无法通过验证，用户需要重新登录。账号和密码不会因此被删除。                                                                                     |
 | `APP_DB_PASSWORD`、`OBSERVABILITY_DB_PASSWORD` | 对应的业务库或观测库连接会因密码不匹配而失败。恢复原密码，或由数据库管理员重置对应账号的密码。本地开发还需同步更新 `DATABASE_URL` 和 `OBSERVABILITY_DATABASE_URL` 中的密码。 |
 | `POSTGRES_PASSWORD`                            | 无法再用原密码登录 PostgreSQL 管理员账号。应用使用独立账号，管理员密码丢失本身不影响已有应用连接。修改 `.env` 不会重置已有数据卷中的密码。                                   |

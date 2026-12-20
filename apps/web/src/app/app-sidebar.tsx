@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { AuthIntent } from '@/features/auth/auth-context'
-import { BookOpen, Settings, Sparkles, UserRound } from 'lucide-react'
+import { BookOpen, Mic, Settings, Sparkles, UserRound } from 'lucide-react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 
 import { ThemeSwitch } from '@/components/theme/theme-switch'
@@ -31,7 +31,7 @@ export function AppSidebar({
 
   return (
     <aside className="bg-sidebar flex h-full min-w-0 flex-col">
-      {/* 上区：标题栏占位 + 应用标题 + 主操作 + 知识库入口 */}
+      {/* 上区：标题栏占位 + 应用标题 + 主操作 + 学习入口 */}
       <div data-testid="sidebar-top" className="flex-none border-b">
         <div
           className={cn(
@@ -51,30 +51,38 @@ export function AppSidebar({
           className="flex flex-col gap-0.5 px-2 pb-2.5 my-1"
         >
           {primaryAction}
-          <button
-            type="button"
-            disabled={offline}
-            aria-current={pathname === '/knowledge' ? 'page' : undefined}
-            className={cn(
-              'disabled:pointer-events-none disabled:opacity-50 hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-body text-foreground hover:text-foreground',
-              pathname === '/knowledge' &&
-                'bg-primary-soft font-medium text-primary',
-            )}
-            onClick={() =>
-              guest
-                ? openAuth?.({ path: '/knowledge' })
-                : navigate({ to: '/knowledge' })
-            }
-          >
-            <BookOpen
-              aria-hidden="true"
-              className={cn(
-                'size-4 text-muted-foreground',
-                pathname === '/knowledge' && 'text-primary',
-              )}
-            />
-            知识库
-          </button>
+          {(
+            [
+              { path: '/knowledge', label: '知识库', Icon: BookOpen },
+              { path: '/retellings', label: '费曼复述', Icon: Mic },
+            ] as const
+          ).map(({ path, label, Icon }) => {
+            const active = pathname === path || pathname.startsWith(path + '/')
+            return (
+              <button
+                type="button"
+                key={path}
+                disabled={offline}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'disabled:pointer-events-none disabled:opacity-50 hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-body text-foreground hover:text-foreground',
+                  active && 'bg-primary-soft font-medium text-primary',
+                )}
+                onClick={() =>
+                  guest ? openAuth?.({ path }) : navigate({ to: path })
+                }
+              >
+                <Icon
+                  aria-hidden="true"
+                  className={cn(
+                    'size-4 text-muted-foreground',
+                    active && 'text-primary',
+                  )}
+                />
+                {label}
+              </button>
+            )
+          })}
         </nav>
       </div>
 

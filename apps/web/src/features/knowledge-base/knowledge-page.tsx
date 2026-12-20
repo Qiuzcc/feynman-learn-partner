@@ -7,6 +7,7 @@ import {
 } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
+import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
 import { ConfirmDialog } from '@/features/knowledge-base/confirm-dialog'
@@ -17,6 +18,7 @@ import type {
   KnowledgeDocumentSummary,
 } from '@feynman-learn-partner/contracts'
 import { knowledgeApi } from '@/features/knowledge-base/api'
+import { MarkdownFileError, readMarkdown } from './import-markdown'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 
 export type KnowledgePageProps = {
@@ -60,6 +62,32 @@ export function KnowledgePage({
     () => new Set(),
   )
   const pendingRef = useRef(new Set<string>())
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [importing, setImporting] = useState(false)
+  const importPending = useRef(false)
+
+  async function handleImport(file: File) {
+    if (scope.signal.aborted || importPending.current) return
+    importPending.current = true
+    setImporting(true)
+    setError(null)
+    try {
+      const input = await readMarkdown(file)
+      if (scope.signal.aborted) return
+      await knowledgeApi(scope).importMarkdown(input)
+      if (!scope.signal.aborted) setReloadVersion(version => version + 1)
+    } catch (cause) {
+      if (!scope.signal.aborted)
+        setError(
+          cause instanceof MarkdownFileError
+            ? cause.message
+            : '导入失败，请重试',
+        )
+    } finally {
+      importPending.current = false
+      if (!scope.signal.aborted) setImporting(false)
+    }
+  }
 
   useLayoutEffect(() => {
     currentRequestKey.current = requestKey
@@ -171,6 +199,32 @@ export function KnowledgePage({
             onToggle={onToggleSidebar}
           />
         }
+        trailing={
+          <>
+            <input
+              ref={fileInput}
+              type="file"
+              hidden
+              aria-label="选择 Markdown 文件"
+              accept=".md,.markdown"
+              disabled={importing}
+              onChange={event => {
+                const files = event.currentTarget.files
+                const file = files?.length === 1 ? files[0] : undefined
+                event.currentTarget.value = ''
+                if (file) void handleImport(file)
+              }}
+            />
+            <Button
+              variant="outline"
+              className="[-webkit-app-region:no-drag]"
+              disabled={importing}
+              onClick={() => fileInput.current?.click()}
+            >
+              {importing ? '正在导入…' : '导入 Markdown'}
+            </Button>
+          </>
+        }
       />
       <main className="min-h-0 flex-1">
         <DocumentList
@@ -197,7 +251,7 @@ export function KnowledgePage({
       <ConfirmDialog
         open={deleteTarget !== null}
         title="删除文档？"
-        description={`确定删除“${deleteTarget?.title ?? ''}”吗？此操作无法撤销。`}
+        description={`确定删除“${deleteTarget?.title ?? ''}”吗？此操作无法撤销。已有的复述快照、草稿和历史报告将保留。`}
         confirmLabel="确认删除"
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}

@@ -1,4 +1,4 @@
-import type { Hono } from 'hono'
+import type { Hono, Context } from 'hono'
 import type { Auth } from '../../auth/auth'
 import { resolveIdentity, type Owner } from '../../auth/identity'
 
@@ -16,6 +16,19 @@ function checkExpectedUser(headers: Headers, userId: string): void {
     throw new HttpError(409, 'identity_changed')
 }
 
+function streamUpgrade({ req, env }: Context) {
+  return (
+    req.method === 'GET' &&
+    req.header('upgrade')?.toLowerCase() === 'websocket' &&
+    // Hono 已解码路由，校验实际升级的原始路径，拒绝查询串和路径别名。
+    env?.wss &&
+    env.incoming?.url === req.path &&
+    /^\/retellings\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\/stream$/.test(
+      req.path,
+    )
+  )
+}
+
 export function mountAccessControl(app: Hono, auth: Auth) {
   const allowed = new Set([
     'GET /auth/get-session',
@@ -28,11 +41,28 @@ export function mountAccessControl(app: Hono, auth: Auth) {
     'POST /auth/update-user',
     'POST /auth/change-password',
     'GET /identity',
+    'POST /retellings',
+    'GET /retellings/overview',
+    'GET /retellings/history',
   ])
   app.use('*', async (c, next) => {
+    if (c.req.header('upgrade')) {
+      if (!streamUpgrade(c)) return c.body(null, 404)
+      if (!c.req.header('origin')) return c.body(null, 403)
+      if (!c.req.header('cookie')) return c.body(null, 401)
+      return next()
+    }
     if (c.req.method === 'OPTIONS') return next()
     if (
       allowed.has(`${c.req.method} ${c.req.path}`) ||
+      ((c.req.method === 'GET' || c.req.method === 'PATCH') &&
+        /^\/retellings\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(
+          c.req.path,
+        )) ||
+      (c.req.method === 'POST' &&
+        /^\/retellings\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\/(?:reports|finish)$/.test(
+          c.req.path,
+        )) ||
       c.req.path.startsWith('/settings') ||
       c.req.path.startsWith('/knowledge-docs') ||
       c.req.path.startsWith('/knowledge-workflow') ||
@@ -73,7 +103,8 @@ export function mountAccessControl(app: Hono, auth: Auth) {
       return next()
     try {
       const owner = await requireOwner(raw.headers)
-      checkExpectedUser(raw.headers, owner.userId)
+      // 浏览器 WebSocket 无法设置业务请求头，仅此升级路径在首帧校验账户。
+      if (!streamUpgrade(c)) checkExpectedUser(raw.headers, owner.userId)
       // 路由沿用本次校验的主体，不再次解析会话。
       checkedOwners.set(raw.headers, owner)
     } catch (error) {

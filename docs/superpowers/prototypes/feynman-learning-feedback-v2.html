@@ -1,0 +1,1995 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>费曼复述 · 学习概览</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --blue: #1d4ed8;
+        --pale: #e9edff;
+        --ink: #20222b;
+        --sub: #687081;
+        --line: #e4e6eb;
+        --green: #138464;
+        --amber: #ae6404;
+        --red: #c05049;
+        --a: #3682e7;
+        --b: #efb345;
+        --c: #ec796e;
+        --d: #e1e6f0;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: white;
+        font:
+          14px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        transition: 0.15s;
+        text-align: left;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #93b8ff;
+        outline-offset: 2px;
+      }
+      button:hover {
+        color: var(--blue);
+      }
+      svg.i {
+        width: 17px;
+        height: 17px;
+        flex: none;
+        vertical-align: middle;
+        stroke-width: 1.85;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 24px;
+        letter-spacing: -0.5px;
+      }
+      h2 {
+        font-size: 17px;
+      }
+      h3 {
+        font-size: 15px;
+      }
+      small,
+      .sub {
+        font-size: 13px;
+        color: var(--sub);
+      }
+      strong,
+      b {
+        font-weight: 600;
+      }
+      .flex,
+      .between,
+      .brand,
+      .nav,
+      .bar,
+      .legend,
+      .segment,
+      .title,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .wrap {
+        flex-wrap: wrap;
+      }
+      .shell {
+        display: grid;
+        grid-template-columns: 224px minmax(0, 1fr);
+      }
+      aside {
+        position: sticky;
+        top: 54px;
+        height: calc(100vh - 54px);
+        background: #f5f6fb;
+        border-right: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        padding: 22px 10px 14px;
+        overflow: hidden;
+      }
+      .brand {
+        font-size: 18px;
+        font-weight: 650;
+        padding: 0 9px;
+        margin-bottom: 23px;
+      }
+      .brand span,
+      .docicon,
+      .stamp {
+        display: grid;
+        place-items: center;
+        background: var(--pale);
+        color: var(--blue);
+        border-radius: 9px;
+        width: 32px;
+        height: 32px;
+        flex: none;
+      }
+      .brand span {
+        background: var(--blue);
+        color: white;
+        width: 29px;
+        height: 29px;
+      }
+      .nav {
+        padding: 9px 14px;
+        font-size: 15px;
+        border-radius: 8px;
+        gap: 12px;
+        margin-bottom: 3px;
+      }
+      .nav.active {
+        background: #e5ebff;
+        color: var(--blue);
+        font-weight: 600;
+      }
+      .chats {
+        margin: 11px -10px auto;
+        border-top: 1px solid var(--line);
+        padding: 19px 21px;
+        overflow: hidden;
+      }
+      .chats div {
+        padding: 10px 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: #495062;
+      }
+      .account {
+        border-top: 1px solid var(--line);
+        padding: 14px 9px 0;
+      }
+      .avatar {
+        width: 29px;
+        height: 29px;
+        background: #e0e5f3;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+      }
+      header {
+        height: 63px;
+        border-bottom: 1px solid var(--line);
+        padding: 0 28px;
+      }
+      header b {
+        font-size: 17px;
+      }
+      header button {
+        color: var(--sub);
+      }
+      .hideSide .shell {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .hideSide aside {
+        display: none;
+      }
+      main {
+        width: min(1090px, 100%);
+        padding: 26px clamp(22px, 3.6vw, 58px) 60px;
+        margin: auto;
+      }
+      .intro {
+        margin-bottom: 17px;
+      }
+      .intro .sub {
+        margin-top: 3px;
+      }
+      .summary {
+        display: grid;
+        grid-template-columns: 1.12fr 1fr;
+        gap: 18px;
+        margin-bottom: 30px;
+      }
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        padding: 21px 23px;
+        min-width: 0;
+        box-shadow: 0 2px 5px #33486b05;
+      }
+      .label {
+        font-size: 13px;
+        color: var(--sub);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .donutbox {
+        display: flex;
+        align-items: center;
+        justify-content: space-evenly;
+        gap: 22px;
+        margin: 12px 0 0;
+      }
+      .donut {
+        width: 43%;
+        max-width: 158px;
+        position: relative;
+        flex-shrink: 0;
+      }
+      .donut svg {
+        display: block;
+        width: 100%;
+        overflow: visible;
+      }
+      .donut .center {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      .num {
+        font-size: 33px;
+        line-height: 1.25;
+        letter-spacing: -1px;
+        font-weight: 650;
+      }
+      .keys {
+        flex: 1;
+        max-width: 204px;
+      }
+      .keys button {
+        width: 100%;
+        justify-content: space-between;
+        padding: 5px 7px;
+        border-radius: 6px;
+      }
+      .keys button:hover,
+      .keys button.on {
+        background: #f2f5fd;
+      }
+      .legend {
+        gap: 7px;
+        font-size: 13px;
+      }
+      .dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 3px;
+        flex: none;
+      }
+      .blue {
+        color: var(--blue);
+      }
+      .green {
+        color: var(--green);
+      }
+      .btn {
+        padding: 8px 14px;
+        background: var(--blue);
+        color: white;
+        border: 1px solid var(--blue);
+        border-radius: 8px;
+        font-weight: 500;
+      }
+      .btn:hover {
+        background: #183fae;
+        color: white;
+      }
+      .light {
+        color: var(--blue);
+        background: white;
+        border: 1px solid #cfdcfa;
+      }
+      .light:hover {
+        color: var(--blue);
+        background: #eef3ff;
+      }
+      .link {
+        color: var(--blue);
+        font-weight: 500;
+      }
+      .link:hover {
+        text-decoration: underline;
+      }
+      .tools {
+        margin: 13px 0 15px;
+      }
+      .search {
+        border: 1px solid #dfe3ed;
+        border-radius: 8px;
+        padding: 7px 11px;
+        color: var(--sub);
+        width: 205px;
+        gap: 7px;
+      }
+      input {
+        width: 100%;
+        min-width: 0;
+        padding: 0;
+        background: transparent;
+        border: 0;
+        font-size: 13px;
+      }
+      .filters {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+      .filters button {
+        padding: 6px 11px;
+        font-size: 13px;
+        border-radius: 7px;
+        color: #586277;
+      }
+      .filters button[aria-pressed='true'] {
+        background: var(--pale);
+        color: var(--blue);
+        font-weight: 550;
+      }
+      .list {
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        overflow: hidden;
+      }
+      .row {
+        display: grid;
+        grid-template-columns:
+          minmax(0, 1.18fr) minmax(0, 1fr) minmax(90px, 0.58fr)
+          78px;
+        gap: 21px;
+        align-items: center;
+        padding: 15px 19px;
+        width: 100%;
+        justify-content: initial;
+      }
+      .row + .row {
+        border-top: 1px solid #ebedf3;
+      }
+      .row.head {
+        padding-block: 10px;
+        background: #f8f9fc;
+        color: var(--sub);
+        font-size: 12px;
+      }
+      button.row:hover {
+        background: #f7faff;
+        color: inherit;
+      }
+      .title {
+        gap: 12px;
+        min-width: 0;
+      }
+      .docicon {
+        width: 36px;
+        height: 39px;
+        background: #eff4ff;
+      }
+      .docname {
+        font-size: 15px;
+        font-weight: 550;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .meta {
+        font-size: 12px;
+        color: var(--sub);
+        margin-top: 3px;
+      }
+      .bar {
+        gap: 3px;
+        height: 8px;
+        overflow: hidden;
+        border-radius: 4px;
+        width: 100%;
+        margin-top: 7px;
+      }
+      .bar i {
+        height: 100%;
+        border-radius: 2px;
+      }
+      .row .link {
+        justify-self: end;
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+      }
+      .row .i {
+        width: 16px;
+      }
+      .row .docicon .i {
+        width: 19px;
+        height: 19px;
+      }
+      .sm {
+        font-size: 13px;
+      }
+      .empty {
+        text-align: center;
+        padding: 32px;
+        color: var(--sub);
+      }
+      .trend {
+        padding-bottom: 12px;
+      }
+      .count {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin: 7px 0 4px;
+      }
+      .chart {
+        position: relative;
+        height: 124px;
+        margin: 0 15px 0 29px;
+      }
+      .chart > svg {
+        width: 100%;
+        height: 95px;
+        position: absolute;
+        top: 8px;
+        overflow: visible;
+      }
+      .axis {
+        position: absolute;
+        left: -29px;
+        transform: translateY(-50%);
+        font-size: 11px;
+        color: var(--sub);
+      }
+      .tick {
+        position: absolute;
+        bottom: 0;
+        transform: translateX(-50%);
+        font-size: 11px;
+        color: var(--sub);
+        white-space: nowrap;
+      }
+      .pt {
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--blue);
+        border: 2px solid white;
+        box-shadow: 0 0 0 1px #3865df;
+        transform: translate(-50%, -50%);
+      }
+      .pt:hover,
+      .pt.active {
+        box-shadow: 0 0 0 5px #306aff33;
+      }
+      .events {
+        display: flex;
+        flex-direction: column;
+      }
+      .event {
+        justify-content: start;
+        gap: 12px;
+        width: 100%;
+        padding: 11px 0;
+        align-items: center;
+      }
+      .event + .event {
+        border-top: 1px solid #eef0f6;
+      }
+      .event > .i:last-child {
+        margin-left: auto;
+        color: var(--sub);
+      }
+      .event:last-child {
+        padding-bottom: 0;
+      }
+      .stamp {
+        background: #e6f7f1;
+        color: #108068;
+        border-radius: 50%;
+      }
+      .event b {
+        font-size: 14px;
+      }
+      .event small {
+        display: block;
+        font-size: 12px;
+      }
+
+      dialog {
+        border: none;
+        background: white;
+        color: inherit;
+        border-radius: 18px;
+        margin: auto;
+        padding: 0;
+        box-shadow:
+          0 22px 85px #10245538,
+          0 4px 16px #1422500d;
+        width: min(590px, calc(100vw - 54px));
+        max-width: none;
+        max-height: calc(100dvh - 76px);
+        overflow: hidden;
+      }
+      dialog.wide {
+        width: min(900px, calc(100vw - 80px));
+      }
+      dialog[open] {
+        animation: appear 0.16s ease-out;
+      }
+      @keyframes appear {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        dialog[open] {
+          animation: none;
+        }
+      }
+      dialog::backdrop {
+        background: #0d173b44;
+        backdrop-filter: blur(2px);
+      }
+      body:has(dialog[open]) {
+        overflow: hidden;
+      }
+      .dhead,
+      .bottom {
+        position: sticky;
+        z-index: 2;
+        background: white;
+        padding: 16px 25px;
+      }
+      .dhead {
+        top: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .close {
+        padding: 6px;
+        border-radius: 5px;
+        background: #f4f6fa;
+      }
+      .inside {
+        padding: 23px 26px;
+      }
+      .bottom {
+        bottom: 0;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 12px;
+        margin-top: auto;
+      }
+
+      .sheet {
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100dvh - 76px);
+      }
+      .inside {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+      .dhead,
+      .bottom {
+        flex-shrink: 0;
+      }
+      .bottom {
+        gap: 18px;
+      }
+      .inside h1 {
+        font-size: 22px;
+        margin-bottom: 3px;
+      }
+      .inside h2 {
+        margin: 23px 0 9px;
+        font-size: 16px;
+      }
+      .hint {
+        margin: 17px 0;
+        background: #f1f6ff;
+        padding: 15px 16px;
+        border-radius: 10px;
+        color: #334b77;
+        line-height: 1.7;
+      }
+      .hint strong {
+        display: block;
+        margin-bottom: 3px;
+        color: #1d4ed8;
+      }
+      .hint.good {
+        background: #eaf9f3;
+        color: #26725a;
+      }
+      .good strong {
+        color: #107557;
+      }
+      .point {
+        width: 100%;
+        padding: 11px 2px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .point .flex {
+        gap: 6px;
+      }
+      .point span {
+        flex-shrink: 0;
+        font-size: 12px;
+      }
+      .inside .bar {
+        height: 11px;
+        margin: 12px 0;
+      }
+      .inside details {
+        padding: 12px 0;
+        border-bottom: 1px solid #eee;
+      }
+      summary {
+        cursor: pointer;
+      }
+      details p {
+        margin: 5px 0 0 16px;
+      }
+      .options {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .options button {
+        padding: 10px 18px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      .options button[aria-pressed='true'] {
+        background: #eff4ff;
+        color: var(--blue);
+        border-color: #81a6ff;
+      }
+      blockquote {
+        margin: 12px 0;
+        border-left: 3px solid #a8befc;
+        padding: 5px 14px;
+        color: #47516b;
+        line-height: 1.8;
+      }
+      aside {
+        top: 0;
+        height: 100dvh;
+        padding-top: 52px;
+      }
+      header {
+        height: 52px;
+        padding: 0 26px;
+      }
+      header .reset {
+        padding-right: 14px;
+        border-right: 1px solid var(--line);
+        margin-right: 4px;
+      }
+      .hideSide header {
+        padding-left: 94px;
+      }
+      main {
+        width: min(1160px, 100%);
+        padding: 21px clamp(22px, 2.65vw, 40px) 36px;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      .intro {
+        margin-bottom: 14px;
+      }
+      .summary {
+        grid-template-columns: 1fr 1.05fr;
+        gap: 16px;
+        margin-bottom: 15px;
+      }
+      .panel {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 17px 20px;
+        border-radius: 13px;
+      }
+      .donutbox {
+        margin: 8px 0 3px;
+        gap: 14px;
+        flex: 1;
+      }
+      .donut {
+        max-width: 142px;
+      }
+      .keys {
+        max-width: 194px;
+      }
+      .trend .chart {
+        margin-top: 12px;
+        height: 122px;
+      }
+      .latest {
+        justify-content: space-between;
+        gap: 5px;
+        border-top: 1px solid #e8edf5;
+        padding-top: 10px;
+        margin-top: 12px;
+        color: #2c4769;
+        font-size: 13px;
+        max-width: 100%;
+      }
+      .latest span {
+        text-overflow: ellipsis;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      .latest span .i {
+        color: var(--green);
+        margin-right: 5px;
+        vertical-align: -3px;
+      }
+      .prompt {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        padding: 15px 21px;
+        background: linear-gradient(110deg, #edf3ff, #f6f8ff);
+        border-radius: 12px;
+        border: 1px solid #dbe6fe;
+      }
+      .prompt .target {
+        width: 40px;
+        height: 40px;
+        background: #dce8ff;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: var(--blue);
+        flex-shrink: 0;
+      }
+      .target svg.i {
+        width: 23px;
+        height: 23px;
+      }
+      .recommend b {
+        display: block;
+        font-size: 16px;
+        margin-top: 3px;
+      }
+      .recommend span {
+        color: #617096;
+      }
+      .actions {
+        margin-left: auto;
+        gap: 18px;
+        white-space: nowrap;
+      }
+      .tools {
+        margin: 24px 0 13px;
+      }
+      .dochead {
+        gap: 19px;
+        flex-wrap: wrap;
+      }
+      .dochead h2 {
+        white-space: nowrap;
+      }
+      .search {
+        flex-shrink: 0;
+      }
+      .row {
+        grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr) 98px 79px;
+        gap: 25px;
+        padding: 13px 19px;
+      }
+      .row > div:nth-child(3),
+      .row > span:nth-child(3) {
+        text-align: center;
+      }
+      .row .bar {
+        height: 7px;
+      }
+      .row small {
+        font-size: 12px;
+      }
+      .timeline {
+        margin: 16px 0 8px;
+      }
+      .reportGrid {
+        display: grid;
+        grid-template-columns: 1.04fr 1fr;
+        gap: 26px;
+      }
+      .reportGrid .points {
+        border-left: 1px solid var(--line);
+        padding-left: 25px;
+      }
+      .reportGrid h2 {
+        margin: 18px 0 9px;
+      }
+      .reportGrid .points h2 {
+        margin-top: 0;
+      }
+      .point {
+        padding: 10px 0;
+        font-size: 14px;
+      }
+      .point:last-child {
+        border: none;
+      }
+      .reportGrid .legend {
+        font-size: 12px;
+        gap: 5px;
+      }
+      .reportGrid .wrap {
+        column-gap: 12px;
+      }
+      .reportGrid blockquote {
+        margin-bottom: 5px;
+      }
+      .reportGrid .hint {
+        margin: 15px 0;
+      }
+      .reportGrid details {
+        border-bottom: none;
+      }
+      .notice {
+        margin: 23px 0 0;
+        line-height: 1.7;
+      }
+      .sr {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+      }
+      @media (max-width: 1130px) {
+        .shell {
+          grid-template-columns: 186px minmax(0, 1fr);
+        }
+        .brand {
+          font-size: 16px;
+          gap: 7px;
+          padding: 0 6px;
+        }
+        main {
+          padding: 17px 20px 36px;
+        }
+        .panel {
+          padding: 15px 16px;
+        }
+        .row {
+          gap: 16px;
+          padding: 12px;
+          grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr) 80px 70px;
+        }
+        .docicon {
+          width: 30px;
+          height: 35px;
+        }
+        .title {
+          gap: 8px;
+        }
+        .docname {
+          font-size: 14px;
+        }
+        .donutbox {
+          gap: 8px;
+        }
+        .donut {
+          max-width: 129px;
+        }
+        .search {
+          width: 158px;
+        }
+        .filters {
+          gap: 2px;
+        }
+        .filters button {
+          padding-inline: 8px;
+        }
+        .dochead {
+          gap: 9px;
+        }
+        .recommend b {
+          font-size: 15px;
+        }
+      }
+      @media (max-height: 715px) and (min-width: 751px) {
+        main {
+          padding-top: 12px;
+        }
+        .intro {
+          margin-bottom: 10px;
+        }
+        h1 {
+          font-size: 20px;
+        }
+        .panel {
+          padding: 11px 16px;
+        }
+        .donut {
+          max-width: 126px;
+        }
+        .trend .chart {
+          height: 120px;
+        }
+        .latest {
+          margin-top: 6px;
+          padding-top: 6px;
+        }
+        .prompt {
+          padding: 10px 15px;
+        }
+        .tools {
+          margin: 15px 0 10px;
+        }
+        .summary {
+          margin-bottom: 12px;
+        }
+        .sheet {
+          max-height: calc(100dvh - 64px);
+        }
+        dialog {
+          max-height: calc(100dvh - 64px);
+        }
+        .dhead,
+        .bottom {
+          padding: 12px 21px;
+        }
+        .inside {
+          padding: 18px 22px;
+        }
+        .point {
+          padding: 8px 0;
+        }
+        .inside h2 {
+          margin: 13px 0 6px;
+        }
+        .reportGrid .hint {
+          margin: 10px 0;
+          padding: 10px 14px;
+        }
+        .reportGrid blockquote {
+          margin-top: 6px;
+        }
+      }
+      @media (max-width: 940px) {
+        .shell {
+          display: block;
+        }
+        aside,
+        header #collapse {
+          display: none;
+        }
+        header,
+        .hideSide header {
+          padding-left: 20px;
+        }
+        dialog.wide {
+          width: calc(100vw - 44px);
+        }
+        .reportGrid {
+          gap: 16px;
+        }
+        .reportGrid .points {
+          padding-left: 16px;
+        }
+      }
+      @media (max-width: 750px) {
+        main {
+          padding: 16px 14px;
+        }
+        .summary {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        .donutbox {
+          gap: 24px;
+        }
+        .keys {
+          max-width: none;
+        }
+        .prompt {
+          align-items: flex-start;
+          flex-wrap: wrap;
+          padding: 16px;
+          gap: 10px;
+        }
+        .actions {
+          margin-left: 0;
+        }
+        .prompt .target {
+          display: none;
+        }
+        .row.head {
+          display: none;
+        }
+        .row {
+          grid-template-columns: 1fr auto;
+          gap: 10px;
+        }
+        .row > div:nth-child(2) {
+          grid-row: 2;
+          grid-column: 1 / -1;
+        }
+        .row > div:nth-child(3) {
+          display: none;
+        }
+        .tools {
+          flex-wrap: wrap;
+        }
+        .dochead {
+          width: 100%;
+          justify-content: space-between;
+        }
+        .search {
+          width: 100%;
+        }
+        header,
+        .hideSide header {
+          padding: 0 14px;
+        }
+        .intro .label {
+          font-size: 12px;
+        }
+        .intro h1 {
+          font-size: 20px;
+        }
+        .reportGrid {
+          display: block;
+        }
+        .reportGrid .points {
+          border: none;
+          padding: 0;
+          margin-top: 20px;
+        }
+        dialog,
+        dialog.wide {
+          width: calc(100vw - 24px);
+          max-height: calc(100dvh - 32px);
+        }
+        .sheet {
+          max-height: calc(100dvh - 32px);
+        }
+        .dhead,
+        .bottom {
+          padding: 12px 16px;
+        }
+        .bottom {
+          gap: 12px;
+        }
+        .inside {
+          padding: 17px;
+        }
+        .inside h1 {
+          font-size: 19px;
+        }
+        .options button {
+          padding: 9px 12px;
+        }
+        .legend {
+          font-size: 13px;
+        }
+      }
+      @media (max-width: 410px) {
+        .donutbox {
+          gap: 12px;
+        }
+        .num {
+          font-size: 28px;
+        }
+        .donut small {
+          font-size: 11px;
+        }
+        .demo {
+          display: none;
+        }
+        .btn {
+          font-size: 13px;
+          padding: 8px 10px;
+        }
+      }
+      .donut .center small {
+        font-size: 12px;
+      }
+      .donut .num {
+        font-size: 30px;
+      }
+      @media (max-width: 1130px) {
+        .donut .center small {
+          font-size: 11px;
+        }
+        .donut .num {
+          font-size: 27px;
+        }
+      }
+      .point.improved {
+        background: #eaf9f3;
+        padding-inline: 8px;
+        border-radius: 6px;
+        border-bottom: none;
+      }
+      .point.improved span {
+        color: var(--green) !important;
+      }
+    </style>
+    <!--
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+—-
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+  </head>
+  <body>
+    <div class="shell">
+      <aside id="side"></aside>
+      <div>
+        <header class="between" id="head"></header>
+        <main id="home"></main>
+      </div>
+    </div>
+    <dialog id="detail" aria-labelledby="panelTitle"></dialog>
+    <script>
+      const icons = {
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        settings:
+          '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+        sparkles:
+          '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
+        mic: '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
+        'square-pen':
+          '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
+        'book-open':
+          '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>',
+        'panel-left':
+          '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+        target:
+          '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+        'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+        'calendar-days':
+          '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+        check: '<path d="M20 6 9 17l-5-5"/>',
+        'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+        search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+        'file-text':
+          '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+        'circle-check':
+          '<circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>',
+        'circle-help':
+          '<circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>',
+      }
+      const $ = id => document.getElementById(id)
+      function ic(name) {
+        return (
+          '<svg class="i" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
+          icons[name] +
+          '</svg>'
+        )
+      }
+      const names = ['已掌握', '理解不充分', '存在误解', '尚未验证'],
+        colors = ['var(--a)', 'var(--b)', 'var(--c)', 'var(--d)']
+      const data = [
+        [
+          'TCP 连接的建立与释放',
+          '三次握手的过程|序列号同步|SYN 的作用|确认号的含义|为什么要三次握手|全双工连接|四次挥手的顺序|TIME_WAIT 的作用|重传时机|FIN 与 ACK 的区别',
+          [7, 2, 1, 0],
+          3,
+          '今天 14:20',
+          3,
+          '为什么收到 FIN 后，还能继续发送数据？',
+          '收到 FIN 说明对方结束了发送。本端先回 ACK，仍然可以继续发送剩余数据，发完后才发送自己的 FIN。',
+          '收到 FIN 就表示双方都不能再发送数据了。',
+          '你已经解释了三次握手如何避免历史连接。再试着区分确认对方关闭和主动结束发送。',
+        ],
+        [
+          'React Fiber 工作原理',
+          '工作单元|Fiber 树|双缓存|渲染阶段|时间切片|调度优先级|Lane 模型|提交阶段',
+          [5, 1, 0, 2],
+          2,
+          '昨天 20:10',
+          2,
+          '如何决定哪个更新先执行？',
+          '更新有不同的优先级。调度器可以先处理紧急更新，稍后再处理低优先级更新。',
+          '任务可以分成很多小段，但我还说不清它们的执行顺序。',
+          '你能用自己的话解释时间切片。试着举例说明输入框更新与列表渲染如何调度。',
+        ],
+        [
+          '浏览器的缓存机制',
+          '强缓存|协商缓存|ETag|Last-Modified|304 响应|过期时间|刷新行为|no-cache 和 no-store|共享缓存',
+          [6, 1, 1, 1],
+          2,
+          '12 月 17 日',
+          1,
+          'no-cache 允许浏览器保存响应吗？',
+          '允许保存，但再次使用前需要验证。no-store 才要求缓存不得存储该响应。',
+          '我以为这两个指令都表示禁止保存。',
+          '你已经能解释协商缓存如何节省传输量。可以再对比两个缓存指令。',
+        ],
+        [
+          '数据库事务与隔离级别',
+          '原子性|一致性|持久性|脏读|不可重复读|幻读|可串行化',
+          [5, 1, 0, 1],
+          1,
+          '12 月 15 日',
+          1,
+          '幻读与不可重复读的区别是什么？',
+          '不可重复读可以表现为同一行的数据变了，幻读则涉及同一个范围查询匹配的行集合发生变化。',
+          '我知道同一个查询可能得到不同结果。',
+          '你可以描述不可重复读了。再举一个范围查询的例子比较幻读。',
+        ],
+        [
+          'JavaScript 事件循环',
+          '调用栈|任务队列|异步回调|微任务执行顺序|渲染时机|异步异常',
+          [3, 2, 0, 1],
+          1,
+          '12 月 10 日',
+          0,
+          'Promise 回调与定时器谁先执行？',
+          '同一任务中安排的 Promise.then 微任务会在当前调用栈清空后、下一个定时器任务之前执行。',
+          '两个都要等同步代码执行完。',
+          '同步代码与异步回调的关系已经很清楚。再试着区分微任务和普通任务。',
+        ],
+        [
+          '从向量到语义检索',
+          '向量表示|嵌入模型|余弦相似度|索引|召回|重排',
+          [0, 0, 0, 6],
+          0,
+          '尚未复述',
+          0,
+          '怎样用向量比较两段文字的相似度？',
+          '把两段文字分别编码成向量后，可以用余弦相似度比较它们的方向是否接近。',
+          '',
+          '从一个简单的检索例子开始，试着讲清楚每一步。',
+        ],
+      ]
+      const docs = data.map(
+        (
+          [title, points, nums, times, date, gain, q, answer, quote, tip],
+          id,
+        ) => {
+          let p = points.split('|'),
+            s = nums.flatMap((n, i) => Array(n).fill(i))
+          return {
+            id,
+            title,
+            p,
+            s,
+            times,
+            date,
+            gain,
+            q,
+            answer,
+            quote,
+            tip,
+            target: Math.max(
+              0,
+              s.indexOf(2) >= 0 ? s.indexOf(2) : s.indexOf(1),
+            ),
+            done: false,
+          }
+        },
+      )
+      let filter = -1,
+        query = '',
+        day = -1,
+        role = 0,
+        help = 1
+      const dialog = $('detail'),
+        closeBtn =
+          '<button class="close" aria-label="关闭" onclick="dialog.close()">' +
+          ic('x') +
+          '</button>'
+      $('side').innerHTML =
+        '<div class="brand"><span>' +
+        ic('sparkles') +
+        '</span>费曼学习搭档</div>' +
+        ['新建会话', '知识库', '费曼复述']
+          .map(
+            (n, i) =>
+              '<div class="nav ' +
+              (i === 2 ? 'active' : '') +
+              '">' +
+              ic(['square-pen', 'book-open', 'mic'][i]) +
+              n +
+              '</div>',
+          )
+          .join('') +
+        '<div class="chats"><small>会话</small>' +
+        [
+          '理解 TCP 三次握手',
+          'React 渲染与调度机制',
+          'HTTP 缓存的使用',
+          '数据库事务隔离级别',
+          '理解 JS 事件循环',
+        ]
+          .map(x => '<div>' + x + '</div>')
+          .join('') +
+        '</div><div class="between account"><div class="flex"><span class="avatar">林</span>林同学</div>' +
+        ic('settings') +
+        '</div>'
+      $('head').innerHTML =
+        '<div class="flex"><button id="collapse" aria-label="折叠侧栏" onclick="document.body.classList.toggle(\'hideSide\')">' +
+        ic('panel-left') +
+        '</button><b>费曼复述</b></div><div class="flex"><small class="demo">示例数据</small><button class="sm reset" onclick="resetAll()">重置</button><button class="sm" onclick="explain()">' +
+        ic('circle-help') +
+        '统计说明</button></div>'
+      const dot = i =>
+        '<i class="dot" style="background:' + colors[i] + '"></i>'
+      const count = s => names.map((_, i) => s.filter(x => x === i).length)
+      const state = d => d.s.map((s, i) => (d.done && i === d.target ? 0 : s))
+      const gain = d => d.gain + Number(d.done)
+      const all = () =>
+        count(docs.filter(d => d.times || d.done).flatMap(state))
+      const total = a => a.reduce((x, y) => x + y, 0)
+      const bar = c =>
+        '<div class="bar" role="img" aria-label="' +
+        names.map((n, i) => n + c[i]).join('，') +
+        '">' +
+        c
+          .map((n, i) =>
+            n
+              ? '<i title="' +
+                names[i] +
+                ' ' +
+                n +
+                '" style="flex:' +
+                n +
+                ';background:' +
+                colors[i] +
+                '"></i>'
+              : '',
+          )
+          .join('') +
+        '</div>'
+
+      function resetAll() {
+        docs.forEach(d => (d.done = false))
+        query = ''
+        filter = day = -1
+        role = 0
+        help = 1
+        render()
+        window.scrollTo(0, 0)
+      }
+      function donut(c) {
+        let offset = 0
+        return (
+          '<div class="donut"><svg viewBox="0 0 120 120" aria-hidden="true">' +
+          c
+            .map((n, i) => {
+              let len = (n / total(c)) * 100,
+                svg = n
+                  ? '<circle cx="60" cy="60" r="51" pathLength="100" fill="none" stroke="' +
+                    colors[i] +
+                    '" stroke-width="12" stroke-dasharray="' +
+                    (len - 0.65) +
+                    ' 100" stroke-dashoffset="' +
+                    -offset +
+                    '" transform="rotate(-90 60 60)"/>'
+                  : ''
+              offset += len
+              return svg
+            })
+            .join('') +
+          '</svg><div class="center"><div class="num">' +
+          c[0] +
+          '</div><small>已掌握 / ' +
+          total(c) +
+          ' 项</small></div></div>'
+        )
+      }
+      function distribution(c) {
+        return (
+          '<section class="panel"><div class="between"><h2>知识点掌握情况</h2><span class="label">' +
+          docs.filter(d => d.times || d.done).length +
+          ' 篇已复述</span></div><div class="donutbox">' +
+          donut(c) +
+          '<div class="keys">' +
+          names
+            .map(
+              (n, i) =>
+                '<button onclick="setFilter(' +
+                i +
+                ')" data-filter="' +
+                i +
+                '"><span class="legend">' +
+                dot(i) +
+                n +
+                '</span><b>' +
+                c[i] +
+                '</b></button>',
+            )
+            .join('') +
+          '</div></div></section>'
+        )
+      }
+
+      function suggestion() {
+        const d =
+          docs.find(d => !d.done && d.s.includes(2)) || docs.find(d => !d.done)
+        if (!d)
+          return '<section class="prompt">每篇文档都练过了，打开报告看看你的变化。</section>'
+        return (
+          '<section class="prompt"><div class="target">' +
+          ic('target') +
+          '</div><div class="recommend"><div class="sm blue">下次试着讲清楚 <span>· ' +
+          d.title +
+          '</span></div><b>' +
+          d.q +
+          '</b></div><div class="actions">' +
+          (d.times
+            ? '<button class="link sm" onclick="report(' +
+              d.id +
+              ')">上次报告</button>'
+            : '') +
+          '<button class="btn" onclick="practice(' +
+          d.id +
+          ')">' +
+          ic('mic') +
+          (d.times ? '再讲一次' : '开始复述') +
+          '</button></div></section>'
+        )
+      }
+      const dates = [
+        '12/13',
+        '12/14',
+        '12/15',
+        '12/16',
+        '12/17',
+        '昨天',
+        '今天',
+      ]
+      function progress() {
+        const score = [19, 19, 20, 20, 21, 23, all()[0]],
+          topTick = score[6] <= 27 ? 27 : score[6] <= 30 ? 30 : 33,
+          ticks = [0, 1, 2, 3].map(i => 18 + (i * (topTick - 18)) / 3),
+          y = v => ((topTick - v) / (topTick - 18)) * 95
+        const curve = score
+          .map((v, i) => (i ? 'L' : 'M') + i * 60 + ' ' + y(v))
+          .join(' ')
+        return (
+          '<section class="panel trend"><div class="between"><h2>近 7 天掌握趋势</h2><b class="green sm">新掌握 ' +
+          total(docs.map(gain)) +
+          ' 项</b></div><div class="chart"><svg viewBox="0 0 360 95" preserveAspectRatio="none"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#4f83fe" stop-opacity=".28"/><stop offset="1" stop-color="#4f83fe" stop-opacity=".03"/></linearGradient></defs>' +
+          ticks
+            .map(
+              v =>
+                '<path d="M0 ' +
+                y(v) +
+                'h360" stroke="#e3e8f4" stroke-dasharray="4 3"/>',
+            )
+            .join('') +
+          '<path fill="url(#fill)" d="' +
+          curve +
+          'V95H0Z"/><path fill="none" stroke="#285fe4" stroke-linejoin="round" stroke-width="2.6" d="' +
+          curve +
+          '"/></svg>' +
+          ticks
+            .map(
+              v =>
+                '<span class="axis" style="top:' +
+                (8 + y(v)) +
+                'px">' +
+                v +
+                '</span>',
+            )
+            .join('') +
+          score
+            .map(
+              (v, i) =>
+                '<button class="pt ' +
+                (day === i ? 'active' : '') +
+                '" aria-label="' +
+                dates[i] +
+                ' 掌握 ' +
+                v +
+                ' 项" title="' +
+                dates[i] +
+                ' · ' +
+                v +
+                ' 项" onclick="pickDay(' +
+                i +
+                ')" style="left:' +
+                (i / 6) * 100 +
+                '%;top:' +
+                (8 + y(v)) +
+                'px"></button><span class="tick" style="left:' +
+                (i / 6) * 100 +
+                '%">' +
+                dates[i] +
+                '</span>',
+            )
+            .join('') +
+          '</div>' +
+          latest() +
+          '</section>'
+        )
+      }
+      function changes() {
+        return [
+          ...docs
+            .filter(d => d.done)
+            .sort((a, b) => b.order - a.order)
+            .map(d => [6, d.id, d.p[d.target]]),
+          [6, 0, '为什么要三次握手'],
+          [6, 0, '序列号同步'],
+          [6, 0, '确认号的含义'],
+          [5, 1, '时间切片'],
+          [5, 1, '双缓存'],
+          [4, 2, '304 响应'],
+          [2, 3, '不可重复读'],
+        ]
+      }
+      function latest() {
+        const entries = changes().filter(e => e[0] === 6)
+        return (
+          '<button class="latest" onclick="pickDay(6)"><span>' +
+          ic('circle-check') +
+          ' 今天讲清了「' +
+          entries[0][2] +
+          '」等 ' +
+          entries.length +
+          ' 项</span>' +
+          ic('chevron-right') +
+          '</button>'
+        )
+      }
+      function pickDay(i) {
+        day = i
+        const entries = changes().filter(e => e[0] === i)
+        const totalOnDay = 19 + changes().filter(e => e[0] <= i).length
+        show(
+          '学习进步 · ' + dates[i],
+          '<h1>累计掌握 ' +
+            totalOnDay +
+            ' 个知识点</h1><p class="sub">当日新掌握 ' +
+            entries.length +
+            ' 项</p><div class="timeline">' +
+            (entries.length
+              ? entries
+                  .map(
+                    ([dt, id, point]) =>
+                      '<button class="event" onclick="report(' +
+                      id +
+                      ',false,true)"><span class="stamp">' +
+                      ic('check') +
+                      '</span><span><b>' +
+                      point +
+                      '</b><small>' +
+                      docs[id].title +
+                      '</small></span>' +
+                      ic('chevron-right') +
+                      '</button>',
+                  )
+                  .join('')
+              : '<div class="hint">这一天没有新增已掌握的知识点。此前的学习成果都保留了。</div>') +
+            '</div>',
+          '<button class="btn light" onclick="dialog.close()">返回概览</button>',
+        )
+      }
+      function render() {
+        $('home').innerHTML =
+          '<div class="intro between"><h1>学习概览</h1><span class="label">' +
+          ic('calendar-days') +
+          '12 月 19 日 · 星期六</span></div><div class="summary">' +
+          distribution(all()) +
+          progress() +
+          '</div>' +
+          suggestion() +
+          '<div class="tools between"><div class="flex dochead"><h2>我的文档 <small>· ' +
+          docs.length +
+          ' 篇</small></h2><div class="filters" id="filters"></div></div><label class="search flex">' +
+          ic('search') +
+          '<input id="search" placeholder="搜索文档" aria-label="搜索文档" oninput="query=this.value;rows()"></label></div><div class="sr" role="status" id="matches"></div><div class="list" id="list"></div>'
+        $('search').value = query
+        rows()
+      }
+      function setFilter(i) {
+        filter = i === filter ? -1 : i
+        rows()
+      }
+      function rows() {
+        const labels = [
+            '全部',
+            '需巩固',
+            '未复述',
+            '已掌握',
+            '理解不充分',
+            '存在误解',
+            '尚未验证',
+          ],
+          vals = [-1, -2, -3, 0, 1, 2, 3]
+        $('filters').innerHTML = labels
+          .map((t, i) =>
+            i < 3 || filter === vals[i]
+              ? '<button onclick="setFilter(' +
+                vals[i] +
+                ')" aria-pressed="' +
+                (filter === vals[i]) +
+                '">' +
+                t +
+                (i > 2 ? ' ×' : '') +
+                '</button>'
+              : '',
+          )
+          .join('')
+        document
+          .querySelectorAll('[data-filter]')
+          .forEach(el =>
+            el.classList.toggle('on', +el.dataset.filter === filter),
+          )
+        let visible = docs.filter(
+          d =>
+            d.title.toLowerCase().includes(query.trim().toLowerCase()) &&
+            (filter === -1 ||
+              (filter === -3
+                ? !d.times && !d.done
+                : (d.times || d.done) &&
+                  (filter === -2
+                    ? state(d).some(x => x === 1 || x === 2)
+                    : state(d).includes(filter)))),
+        )
+        $('matches').textContent =
+          filter !== -1 || query ? '匹配 ' + visible.length + ' 篇' : ''
+        $('list').innerHTML =
+          '<div class="row head"><span>文档名称</span><span>掌握情况</span><span>' +
+          '近 7 天新增' +
+          '</span><span></span></div>' +
+          visible
+            .map(d => {
+              let c = count(state(d)),
+                active = d.times || d.done
+              return (
+                '<button class="row" onclick="' +
+                (active ? 'report' : 'practice') +
+                '(' +
+                d.id +
+                ')"><div class="title"><span class="docicon">' +
+                ic('file-text') +
+                '</span><div style="min-width:0"><div class="docname">' +
+                d.title +
+                '</div><div class="meta">' +
+                (active ? d.times + Number(d.done) + ' 次复述 · ' : '') +
+                (d.done ? '刚刚' : d.date) +
+                '</div></div></div><div>' +
+                (active
+                  ? '<div class="between sm"><span><b>' +
+                    c[0] +
+                    '</b> / ' +
+                    total(c) +
+                    ' 已掌握</span><small>' +
+                    (c[1] + c[2]) +
+                    ' 项待巩固</small></div>' +
+                    bar(c)
+                  : '<small>首次复述后显示</small>') +
+                '</div><div class="sm">' +
+                (!active
+                  ? '—'
+                  : gain(d)
+                    ? '<b class="green">↑ ' + gain(d) + ' 项</b>'
+                    : '<small>暂无变化</small>') +
+                '</div><div class="link">' +
+                (active ? '看报告' : '开始复述') +
+                ic('chevron-right') +
+                '</div></button>'
+              )
+            })
+            .join('') +
+          (visible.length
+            ? ''
+            : '<div class="empty">没有符合条件的文档　<button class="link" onclick="query=\'\';filter=-1;render()">清空筛选</button></div>')
+      }
+      function show(title, content, buttons = '', wide = false) {
+        dialog.classList.toggle('wide', wide)
+        dialog.innerHTML =
+          '<div class="sheet"><div class="between dhead"><h3 id="panelTitle">' +
+          title +
+          '</h3>' +
+          closeBtn +
+          '</div><div class="inside">' +
+          content +
+          '</div>' +
+          (buttons ? '<div class="bottom">' + buttons + '</div>' : '') +
+          '</div>'
+        if (!dialog.open) dialog.showModal()
+        dialog.querySelector('.inside').scrollTop = 0
+        dialog.querySelector('.close').focus()
+      }
+      dialog.onclick = e => {
+        if (e.target !== dialog) return
+        const r = dialog.getBoundingClientRect()
+        if (
+          e.clientX < r.left ||
+          e.clientX > r.right ||
+          e.clientY < r.top ||
+          e.clientY > r.bottom
+        )
+          dialog.close()
+      }
+      function explain() {
+        show(
+          '统计说明',
+          '<h1>如何读懂学习反馈</h1><div class="hint">初始示例有 6 篇文档，5 篇已完成复述。第 6 篇在首次结束复述后纳入统计。</div><h2>知识点按最新证据统计</h2><p>同一个知识点在不同文档中只计一次。示例中的知识点互不重复。每篇文档按自身的知识点展示分布。</p><h2>已掌握与待巩固</h2><p>已掌握的占比按文档中全部知识点计算。待巩固包括理解不充分和存在误解两种情况。</p><h2>尚未验证</h2><p>这次没有足够证据判断。之前已经讲清的内容不会因为这次没提及而降级。</p><h2>近 7 天的进步</h2><p>按已掌握知识点的净变化计算。点击趋势图上的日期，可以查看当天的进步。</p><h2>何时更新</h2><p>每次评估会更新当前报告。主动结束复述后，首页统计与长期记忆才会更新。原型只在本页模拟这一过程。</p>',
+        )
+      }
+      function report(id, preview = false, fromDay = false) {
+        const d = docs[id],
+          updated = d.done || preview,
+          s = updated ? d.s.map((x, i) => (i === d.target ? 0 : x)) : d.s,
+          c = count(s)
+        const known = names[d.s[d.target]]
+        const tags = ['#1d4ed8', '#995508', '#b7453e', '#667086']
+        const list = s
+          .map((x, i) => [x, i])
+          .sort(
+            ([a, i], [b, j]) =>
+              (updated ? Number(j === d.target) - Number(i === d.target) : 0) ||
+              [2, 1, 3, 0].indexOf(a) - [2, 1, 3, 0].indexOf(b),
+          )
+          .map(
+            ([x, i]) =>
+              '<div class="point ' +
+              (updated && i === d.target ? 'improved' : '') +
+              '"><div>' +
+              d.p[i] +
+              '</div><span class="flex" style="color:' +
+              tags[x] +
+              '">' +
+              (updated && i === d.target ? '本轮提升　' : '') +
+              dot(x) +
+              names[x] +
+              '</span></div>',
+          )
+          .join('')
+        const change = updated
+          ? '<div class="hint good"><strong>' +
+            ic('circle-check') +
+            ' 这次讲清了「' +
+            d.p[d.target] +
+            '」</strong>' +
+            known +
+            ' → 已掌握　·　' +
+            count(d.s)[0] +
+            ' 项 → ' +
+            c[0] +
+            ' 项</div>'
+          : '<div class="hint good"><strong>这次讲清了什么</strong>' +
+            d.tip +
+            '</div>'
+        show(
+          preview
+            ? '模拟评估 · 尚未更新记忆'
+            : '学习报告 · 第 ' + (d.times + Number(d.done)) + ' 次复述',
+          '<div class="reportGrid"><section><h1>' +
+            d.title +
+            '</h1><small>' +
+            (updated
+              ? preview
+                ? '本次复述'
+                : d.mode
+              : d.date + ' · 学生 · 大纲提示') +
+            '</small>' +
+            change +
+            '<h2>已掌握 ' +
+            c[0] +
+            ' / ' +
+            s.length +
+            ' 项</h2>' +
+            bar(c) +
+            '<div class="flex wrap">' +
+            names
+              .map(
+                (n, i) =>
+                  '<span class="legend">' + dot(i) + n + ' ' + c[i] + '</span>',
+              )
+              .join('') +
+            '</div><h2>' +
+            (updated ? '掌握依据' : '建议再讲一次') +
+            '</h2><b>' +
+            d.q +
+            '</b><blockquote>“' +
+            (updated ? d.answer : d.quote) +
+            '”</blockquote>' +
+            (updated
+              ? '<p class="sub">本轮复述节选 · 示例转写</p>'
+              : '<details><summary class="blue">查看解释与参考答案</summary><p>' +
+                d.answer +
+                '</p></details>') +
+            (updated && d.times
+              ? '<details><summary>上次复述 · ' +
+                d.date +
+                '</summary><p>' +
+                d.p[d.target] +
+                ' · ' +
+                known +
+                '</p><blockquote>“' +
+                d.quote +
+                '”</blockquote></details>'
+              : '') +
+            '</section><section class="points"><h2>知识点明细 <small>· ' +
+            s.length +
+            ' 项</small></h2>' +
+            list +
+            '</section></div>',
+          preview
+            ? '<button class="link" onclick="practice(' +
+                id +
+                ')">继续练习</button><button class="btn" onclick="finish(' +
+                id +
+                ')">结束复述，更新概览</button>'
+            : d.done
+              ? '<button class="btn" onclick="dialog.close()">返回学习概览</button>'
+              : (fromDay
+                  ? '<button onclick="pickDay(day)">返回当日进步</button>'
+                  : '<button onclick="dialog.close()">返回概览</button>') +
+                '<button class="btn" onclick="practice(' +
+                id +
+                ')">' +
+                ic('mic') +
+                '再讲一次</button>',
+          true,
+        )
+      }
+      const roles = ['倾听者', '学生'],
+        helps = ['完全脱稿', '大纲提示', '自由查阅']
+      function practice(id) {
+        const d = docs[id]
+        function choices(options, current, key) {
+          return (
+            '<div class="options">' +
+            options
+              .map(
+                (n, i) =>
+                  '<button aria-pressed="' +
+                  (current === i) +
+                  '" onclick="' +
+                  key +
+                  '=' +
+                  i +
+                  ';practice(' +
+                  id +
+                  ')">' +
+                  n +
+                  '</button>',
+              )
+              .join('') +
+            '</div>'
+          )
+        }
+        show(
+          '准备复述',
+          '<h1>' +
+            d.title +
+            '</h1><div class="hint"><strong>' +
+            (d.times ? '上次没讲清的地方' : '试着从这个问题开始') +
+            '</strong>' +
+            d.q +
+            '</div><h2>AI 角色</h2>' +
+            choices(roles, role, 'role') +
+            '<p class="sub" style="margin-top:10px">' +
+            (role
+              ? '讲解时，AI 会适时用文字提问。'
+              : '讲解时保持安静，提交评估后再追问。') +
+            '</p><h2>原文查阅方式</h2>' +
+            choices(helps, help, 'help') +
+            '<p class="notice sub">复述范围为整篇文档。原型使用示例转写，不调用麦克风或写入真实记忆。</p>',
+          '<button onclick="dialog.close()">取消</button><button class="btn" onclick="report(' +
+            id +
+            ',true)">模拟一轮复述并评估 ' +
+            ic('arrow-right') +
+            '</button>',
+        )
+      }
+      function finish(id) {
+        const d = docs[id]
+        d.order = docs.filter(d => d.done).length
+        d.done = true
+        d.mode = '刚刚 · ' + roles[role] + ' · ' + helps[help]
+        filter = day = -1
+        query = ''
+        render()
+        dialog.close()
+        const confirmation = document.createElement('div')
+        confirmation.className = 'hint good between'
+        confirmation.style.marginTop = '0'
+        confirmation.setAttribute('role', 'status')
+        confirmation.innerHTML =
+          '<span>刚刚讲清了「' +
+          d.p[d.target] +
+          '」，已掌握的知识点增加了 1 项。</span><button onclick="this.parentNode.remove()" aria-label="收起反馈">' +
+          ic('x') +
+          '</button>'
+        document.querySelector('.intro').after(confirmation)
+        window.scrollTo(0, 0)
+      }
+      render()
+    </script>
+  </body>
+</html>

@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import { documentsFor, DocumentError } from '../../services/document/documents'
@@ -55,6 +56,18 @@ export function mountDocuments(
         }),
       }),
     ),
+  )
+  routes.post(
+    '/import',
+    handler(async (c, store) => {
+      // Request.json() 会用替代字符静默修复无效字节，导入前先校验原始编码。
+      const body = await c.req.arrayBuffer()
+      if (!isUtf8(body)) throw new DocumentError(400, 'Invalid UTF-8')
+      const input = z
+        .strictObject({ fileName: z.string(), content: z.string() })
+        .parse(JSON.parse(new TextDecoder().decode(body)))
+      return c.json({ document: await store.importMarkdown(input) })
+    }),
   )
   routes.post(
     '/:id/visit',

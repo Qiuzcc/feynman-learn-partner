@@ -1,0 +1,332 @@
+import assert from 'node:assert/strict'
+import { fork } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer as createListener } from 'node:net'
+import test from 'node:test'
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+
+async function localPort() {
+  const server = createListener().listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const { port } = server.address()
+  await new Promise(resolve => server.close(resolve))
+  return port
+}
+
+async function exercise(page, home, { base, accounts, modelUrl }) {
+  const button = (name, root = page) =>
+    root.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog')
+  const go = path => page.goto(home + '/#/' + path)
+  const login = async account => {
+    await button('登录').click()
+    await page.getByLabel('邮箱').fill(account.email)
+    await page.getByLabel('密码', { exact: true }).fill(account.password)
+    await button('登录', dialog).click()
+    await dialog.waitFor({ state: 'hidden' })
+  }
+  const configureSpeech = async provider => {
+    await go('settings/speech')
+    await page
+      .getByRole('radio', { name: provider === 'bailian' ? /百炼/ : /火山/ })
+      .check()
+    const form = page.locator('form[name=' + provider + ']')
+    assert.equal(await page.getByRole('form').count(), 1)
+    const apiKey = form.getByLabel('API Key', { exact: true })
+    if (provider === 'bailian') {
+      await form.getByLabel(/工作空间/).fill('test')
+      await apiKey.fill('invalid-key')
+      await button('保存并使用', form).click()
+      const alert = form.getByRole('alert')
+      await alert.waitFor()
+      assert.doesNotMatch(
+        await alert.innerText(),
+        /private-provider-detail|invalid-key/,
+      )
+      assert.equal(await apiKey.inputValue(), 'invalid-key')
+      assert.equal(
+        await page.locator('input[type="radio"][aria-current="true"]').count(),
+        0,
+      )
+    } else assert.equal(await form.locator('select').count(), 0)
+    await apiKey.fill('synthetic')
+    await button('保存并使用', form).click()
+    await page
+      .locator('form[name=' + provider + '][aria-current=true]')
+      .waitFor()
+  }
+  const response = (suffix, method = 'GET') =>
+    page
+      .waitForResponse(
+        r =>
+          new URL(r.url()).pathname.endsWith(suffix) &&
+          r.request().method() === method &&
+          r.ok(),
+      )
+      .then(r => r.json())
+  let step = '登录和默认模型配置'
+  try {
+    await go('')
+    await login(accounts[0])
+    const headers = { origin: home, 'X-Expected-User-Id': accounts[0].userId }
+    const settings = await (
+      await page.request.get(base + '/settings', { headers })
+    ).json()
+    const save = async (path, method, version, data) => {
+      const res = await page.request.fetch(base + '/settings/' + path, {
+        method,
+        headers: { ...headers, 'If-Match': '"' + version + '"' },
+        data,
+      })
+      assert.equal(res.status(), 200)
+      return res.json()
+    }
+    const models = await save('models', 'POST', settings.version, {
+      providerId: 'local',
+      providerName: 'Local',
+      baseUrl: modelUrl,
+      apiKey: 'synthetic',
+      models: [
+        {
+          modelId: 'mock-model',
+          contextWindow: 200000,
+          reasoningLevels: ['none'],
+        },
+      ],
+    })
+    await save('conversation-defaults', 'PUT', models.version, {
+      modelEntryId: models.models[0].id,
+      reasoningLevel: 'none',
+      contextUsageLimit: 200000,
+    })
+    step = '导入 Markdown'
+    await go('knowledge')
+    await page.getByLabel('选择 Markdown 文件').setInputFiles({
+      name: '网络基础.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from(
+        '# 网络基础\n\n## 三次握手\n\n客户端先发送 SYN。\n\n## 半关闭\n\n收到 FIN 可以继续发送数据。',
+      ),
+    })
+    await page.getByText('网络基础', { exact: true }).first().waitFor()
+    step = '百炼配置和创建复述'
+    await configureSpeech('bailian')
+    await go('retellings')
+    await button('开始复述').first().click()
+    await button('开始复述', dialog).click()
+    await button('开始录音').waitFor()
+    const sessionPath = new URL(page.url()).hash.slice(1)
+    step = '切换三种查阅方式'
+    const reference = page.getByLabel('参考文档')
+    await button('大纲提示').press('Enter')
+    await reference.getByText('三次握手').waitFor()
+    assert.equal(await reference.getByText(/客户端/).count(), 0)
+    await button('自由查阅').click()
+    await reference.getByText(/客户端/).waitFor()
+    await button('完全脱稿').click()
+    await reference.waitFor({ state: 'detached' })
+    step = '百炼首段录音'
+    await button('开始录音').click()
+    await page.getByText(/首次讲解/).waitFor()
+    await button('结束本段').click()
+    await button('修正转写').waitFor()
+    step = '刷新恢复和纠错'
+    const released = async () =>
+      assert.equal(
+        await page.evaluate(() => window.syntheticTrack.readyState),
+        'ended',
+      )
+    await released()
+    await page.reload()
+    await button('修正转写').click()
+    const transcript = dialog.getByLabel('第 1 段转写')
+    assert.ok((await transcript.inputValue()).includes('首次讲解'))
+    const correction = '客户端先发 SYN，服务端确认后，客户端再确认。'
+    await transcript.fill(correction)
+    await button('保存修改', dialog).click()
+    await dialog.waitFor({ state: 'hidden' })
+    step = '切换火山并重新进入草稿'
+    await button('保存并返回').click()
+    await button('保存并返回', dialog).click()
+    await button('继续复述').first().waitFor()
+    await configureSpeech('volcengine')
+    await go('retellings')
+    await button('继续复述').first().click()
+    await page.getByText(correction).waitFor()
+    step = '转到后台停留在复述页，主动离开后从通知打开首轮报告'
+    const releaseReport = Promise.withResolvers()
+    await page.route(
+      '**/retellings/*/reports',
+      async route => {
+        const upstream = await route.fetch()
+        await releaseReport.promise
+        await route.fulfill({ response: upstream })
+      },
+      { times: 1 },
+    )
+    await button('提交评估').click()
+    await button('转到后台', dialog).click()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(new URL(page.url()).hash.slice(1), sessionPath)
+    assert.ok(await button('后台评估中').isDisabled())
+    await button('自由查阅').click()
+    await reference.getByText(/客户端/).waitFor()
+    await button('保存并返回').click()
+    await button('保存并返回', dialog).click()
+    await button('继续复述').first().waitFor()
+    await go('knowledge')
+    await page.getByText('网络基础', { exact: true }).first().waitFor()
+    releaseReport.resolve()
+    const notification = page.getByRole('button', {
+      name: /评估已完成.*查看报告/,
+    })
+    await notification.waitFor()
+    assert.equal(new URL(page.url()).hash, '#/knowledge')
+    await notification.click()
+    await dialog.getByText('首轮反馈').waitFor()
+    assert.equal(new URL(page.url()).hash.slice(1), sessionPath)
+    await page.setViewportSize({ width: 960, height: 640 })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    step = '火山补讲'
+    await button('继续复述', dialog).click()
+    await page.getByText(/补充讲解/).waitFor()
+    await page.setViewportSize({ width: 390, height: 680 })
+    step = '第二轮评估和结束确认'
+    await button('提交评估').click()
+    await dialog.getByText('最终反馈').waitFor()
+    await released()
+    await button('结束复述', dialog).click()
+    const detail = async () =>
+      (await page.request.get(base + sessionPath, { headers })).json()
+    assert.equal((await detail()).status, 'draft')
+    const [finish] = await Promise.all([
+      response('/finish', 'POST'),
+      button('结束并更新记忆', dialog).click(),
+    ])
+    assert.equal(finish.memoryStatus, 'synced')
+    step = '检查统计和历轮快照'
+    const [overview] = await Promise.all([
+      response('/retellings/overview'),
+      button('返回概览', dialog).click(),
+    ])
+    const session = await detail()
+    assert.equal(session.status, 'finished')
+    assert.equal(overview.documents[0].completedCount, 1)
+    assert.equal(
+      overview.days.reduce((n, day) => n + day.count, 0),
+      1,
+    )
+    assert.deepEqual(
+      session.reports.map(r => r.transcript),
+      [[correction], [correction, '补充讲解']],
+    )
+    await page.setViewportSize({ width: 1280, height: 850 })
+    await button('查看报告').first().click()
+    await dialog.getByText('最终反馈').waitFor()
+    await page.keyboard.press('Escape')
+    step = '新聊天读取最终摘要'
+    await dialog.waitFor({ state: 'hidden' })
+    await button('新建会话').click()
+    await page.getByLabel('消息输入框').fill('回顾学习进度')
+    await button('发送消息').click()
+    await page.getByText('reply:mock-model').waitFor()
+    step = '退出并切换工作区'
+    await go('settings/account')
+    await button('退出登录').click()
+    await login(accounts[1])
+    const [other] = await Promise.all([
+      response('/retellings/overview'),
+      go('retellings'),
+    ])
+    assert.equal(other.documents.length, 0)
+    assert.equal(other.completedDocumentCount, 0)
+    assert.equal(await page.getByText('网络基础').count(), 0)
+    assert.equal(
+      (
+        await page.request.get(base + sessionPath, {
+          headers: { ...headers, 'X-Expected-User-Id': accounts[1].userId },
+        })
+      ).status(),
+      404,
+    )
+    return {
+      documents: overview.documents.length,
+      completed: overview.completedDocumentCount,
+      rounds: session.reports.length,
+    }
+  } catch (error) {
+    throw new Error('失败步骤 ' + step, { cause: error })
+  }
+}
+
+async function runJourney() {
+  const base = 'http://127.0.0.1:' + (await localPort())
+  process.env.VITE_BACKEND_BASE_URL = base
+  const server = await createServer({
+    server: { host: '127.0.0.1', port: await localPort(), strictPort: true },
+  })
+  let browser, child
+  try {
+    await server.listen()
+    const home = new URL(server.resolvedUrls.local[0]).origin
+    child = fork('tests/helpers/retelling-fixture.ts', [base, home], {
+      cwd: new URL('../../agent/', import.meta.url),
+      execArgv: ['--import', 'tsx'],
+      // 数据库辅助命令会回显测试连接参数，不向控制台转发。
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    })
+    const [fixture] = await Promise.race([
+      once(child, 'message', { signal: AbortSignal.timeout(60000) }),
+      once(child, 'exit').then(() => {
+        throw Error('后端夹具提前退出')
+      }),
+    ])
+    browser = await chromium.launch({
+      args: [
+        '--use-fake-device-for-media-stream',
+        '--use-fake-ui-for-media-stream',
+      ],
+    })
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 850 },
+    })
+    // 仅替换设备输入。录音控制、AudioWorklet、WebSocket 均走真实实现。
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const context = new AudioContext()
+        const output = context.createMediaStreamDestination()
+        const oscillator = context.createOscillator()
+        oscillator.connect(output)
+        oscillator.start()
+        await context.resume()
+        const [track] = output.stream.getAudioTracks()
+        const stop = track.stop.bind(track)
+        track.stop = () => {
+          stop()
+          void context.close()
+        }
+        window.syntheticTrack = track
+        return output.stream
+      }
+    })
+    page.setDefaultTimeout(10000)
+    return await exercise(page, home, fixture)
+  } finally {
+    try {
+      await browser?.close()
+    } finally {
+      const exited = child?.connected && once(child, 'exit')
+      if (exited) child.disconnect()
+      await server.close()
+      if (exited) assert.equal((await exited)[0], 0)
+    }
+  }
+}
+
+test('真实页面从导入到补讲结束', async () =>
+  assert.deepEqual(await runJourney(), {
+    documents: 1,
+    completed: 1,
+    rounds: 2,
+  }))

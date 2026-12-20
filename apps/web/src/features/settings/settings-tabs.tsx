@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { Link, useLocation } from '@tanstack/react-router'
 
 import { cn } from '@/lib/utils'
@@ -10,6 +10,7 @@ export const TABS = [
   { to: '/settings/account', label: '账户设置' },
   { to: '/settings/models', label: '模型管理' },
   { to: '/settings/web-search', label: 'Web Search' },
+  { to: '/settings/speech', label: '语音识别' },
   { to: '/settings/conversation', label: '会话配置' },
   { to: '/settings/workflow', label: '工作流' },
   { to: '/settings/appearance', label: '外观' },
@@ -23,6 +24,10 @@ export function SettingsTabs() {
     0,
     TABS.findIndex(tab => tab.to === pathname),
   )
+  const activeTab = useRef<HTMLAnchorElement>(null)
+  useLayoutEffect(() => {
+    activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activeIndex])
 
   function handleKeyDown(
     event: KeyboardEvent<HTMLAnchorElement>,
@@ -59,6 +64,7 @@ export function SettingsTabs() {
           return (
             <Link
               key={tab.to}
+              ref={active ? activeTab : undefined}
               to={tab.to}
               role="tab"
               id={`settings-tab-${index}`}
