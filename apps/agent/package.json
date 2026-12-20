@@ -43,6 +43,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@scalar/api-reference": "^1.89.0",
+    "@scalar/openapi-parser": "^0.29.38",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "@types/ws": "8.18.2",

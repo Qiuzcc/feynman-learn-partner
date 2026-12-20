@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { randomBytes } from 'node:crypto'
 import { prepareBackendDatabase } from '../../helpers/backend'
-import { createBackendApp } from '../../../src/api/server'
+import { validate } from '@scalar/openapi-parser'
+import { mountApiDocs } from '../../../dev/api-docs'
+import { createBackendApp, startBackend } from '../../../src/api/server'
 
 test('公开探针与注册状态无需登录，身份查询必须登录', async () => {
   const pools = await prepareBackendDatabase()
@@ -31,5 +33,53 @@ test('公开探针与注册状态无需登录，身份查询必须登录', async
     assert.equal(spec.paths?.['/chat/{agentId}'], undefined)
   } finally {
     await pools.close()
+  }
+})
+
+test('开发后端从完整注册表提供 OpenAPI，非回环监听不注册文档', async t => {
+  const pools = await prepareBackendDatabase()
+  t.after(() => pools.close())
+  const baseURL = 'http://127.0.0.1:4198'
+  const options = {
+    pools,
+    baseURL,
+    origins: [baseURL],
+    secret: randomBytes(32).toString('hex'),
+    encryptionKey: randomBytes(32).toString('base64'),
+    mountApiDocs,
+  }
+  const disabled = createBackendApp({
+    ...options,
+    listen: { host: '0.0.0.0', port: 4198 },
+  })
+  assert.equal(
+    (
+      await disabled.app.request(baseURL + '/docs', {
+        headers: { host: '127.0.0.1:4198' },
+      })
+    ).status,
+    404,
+  )
+  const server = await startBackend(options)
+  try {
+    assert.equal(
+      (
+        await fetch(baseURL + '/docs', {
+          headers: { origin: 'https://example.com' },
+        })
+      ).status,
+      403,
+    )
+    assert.equal((await fetch(baseURL + '/docs')).status, 200)
+    const response = await fetch(baseURL + '/openapi.json')
+    assert.equal(response.status, 200)
+    const spec = await response.json()
+    const { valid, errors } = await validate(spec)
+    assert.equal(valid, true, JSON.stringify(errors))
+    assert.equal(spec.openapi, '3.1.0')
+    assert.ok(spec.paths['/identity'].get)
+    assert.equal(spec.paths['/readyz'].get.responses[200].content, undefined)
+  } finally {
+    await server.close()
   }
 })

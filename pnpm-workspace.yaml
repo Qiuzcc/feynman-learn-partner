@@ -3,6 +3,7 @@ packages:
   - packages/*
 
 allowBuilds:
+  vue-demi: false
   electron: true
   electron-winstaller: false
   esbuild: true

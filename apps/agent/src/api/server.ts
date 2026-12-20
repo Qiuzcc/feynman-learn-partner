@@ -28,6 +28,7 @@ import type { ModelTestInput } from '../services/settings/model-connection-teste
 import type { ModelTestResult } from '@feynman-learn-partner/contracts'
 
 export type BackendOptions = Omit<AuthOptions, 'db'> & {
+  mountApiDocs?: (app: OpenAPIHono<{}>, baseURL: string) => void
   observabilityEnabled?: boolean
   listen?: { host: '127.0.0.1' | '0.0.0.0'; port: number }
   pools: BackendPools
@@ -53,6 +54,16 @@ export function createBackendApp(options: BackendOptions) {
     if (origin && !options.origins.includes(origin)) return c.body(null, 403)
     return next()
   })
+  if (options.mountApiDocs) {
+    const base = new URL(options.baseURL)
+    if (
+      (options.listen?.host ?? '127.0.0.1') === '127.0.0.1' &&
+      base.protocol === 'http:' &&
+      ['127.0.0.1', 'localhost'].includes(base.hostname) &&
+      (!options.listen || options.listen.port === Number(base.port || 80))
+    )
+      options.mountApiDocs(app, base.origin)
+  }
   app.route(
     '/',
     publicRoutes(async () => {
