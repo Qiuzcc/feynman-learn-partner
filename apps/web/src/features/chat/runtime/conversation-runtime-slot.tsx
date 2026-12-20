@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom'
 import type {
   ConversationModelConfig,
   ConversationModelConfigInput,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
 import { useModelOptions } from '@/features/settings/models/use-model-options'
 

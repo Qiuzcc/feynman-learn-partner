@@ -22,3 +22,10 @@ void docs[':id'].favorite.$patch({
 const retelling = client.retellings[':id']
 // @ts-expect-error 修订号必须是数字
 void retelling.$patch({ param: { id: 'x' }, json: { revision: '1' } })
+const thread = client.conversations[':threadId']
+const forkInput = { messageId: 'm' }
+void thread.forks.$post({
+  param: { threadId: 'x' },
+  // @ts-expect-error 归属只能由服务端提供
+  json: { ...forkInput, resourceId: 'forged' },
+})

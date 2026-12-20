@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ConversationDTO } from '@feynman-learn-partner/contracts'
+import type { ConversationDTO } from '@/lib/http/rpc-types'
 import { groupConversations } from './conversation-groups'
 
 // 2026-12-10 10:00 本地时间；测试数据一律用本地时间构造，避免受机器时区影响。

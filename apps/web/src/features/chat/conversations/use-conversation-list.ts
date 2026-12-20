@@ -1,7 +1,7 @@
 import type { UIMessage } from 'ai'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { ConversationDTO } from '@feynman-learn-partner/contracts'
+import type { ConversationDTO } from '@/lib/http/rpc-types'
 import { getConversationTitlePreview } from '@feynman-learn-partner/contracts'
 import {
   getWelcomeSuggestions,

@@ -9,7 +9,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
-import type { ConversationDTO } from '@feynman-learn-partner/contracts'
+import type { ConversationDTO } from '@/lib/http/rpc-types'
 import { DRAFT_THREAD_ID, useConversations } from './conversations-context'
 
 const apiMocks = vi.hoisted(() => ({

@@ -1,4 +1,4 @@
-import type { ConversationMessagesPage } from '@feynman-learn-partner/contracts'
+import type { ConversationMessagesPage } from '@/lib/http/rpc-types'
 import type { ChatRuntimeRegistry } from './chat-runtime-registry'
 import type { Scope } from '@/lib/workspace'
 import type { ConversationsContextValue as CV } from './conversations-context'

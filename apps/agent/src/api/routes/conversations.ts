@@ -1,15 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { Hono, type Context } from 'hono'
-import { z } from 'zod'
-import {
-  CONTEXT_LIMIT_TIERS,
-  REASONING_LEVELS,
-} from '@feynman-learn-partner/contracts'
+import type { Hono, Context } from 'hono'
+import { OpenAPIHono } from '@hono/zod-openapi'
+import { HTTPException } from 'hono/http-exception'
+import { apiError, output, statusOutput, parseOutput } from '../openapi'
+import * as spec from './conversations.routes'
 import type {
   ConversationDTO,
   ConversationMessagesPage,
   ForkConversationResponse,
-} from '@feynman-learn-partner/contracts'
+} from '../../schemas/conversations'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
@@ -36,47 +35,16 @@ import type { Owner } from '../../auth/identity'
 
 const DEFAULT_CONTEXT_USAGE_LIMIT = 200000
 const NEW_CONVERSATION_TITLE = '新会话'
-const modelConfigSchema = z
-  .object({
-    modelEntryId: z.string().min(1),
-    reasoningLevel: z.enum(REASONING_LEVELS).optional(),
-    contextUsageLimit: z.literal(CONTEXT_LIMIT_TIERS).nullable(),
-  })
-  .strict()
-const createSchema = z
-  .object({ modelConfig: modelConfigSchema.optional() })
-  .strict()
-const renameSchema = z.object({ title: z.string() }).strict()
-const forkSchema = z.object({ messageId: z.string().min(1) }).strict()
-const messagesQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(200).optional(),
-  before: z
-    .string()
-    .refine(
-      value => !Number.isNaN(Date.parse(value)),
-      'before must be an ISO timestamp',
-    )
-    .optional(),
-})
-
-type Env = { Variables: { owner: Owner } }
+type Env = {
+  Variables: {
+    owner: Owner
+    checkThread: (id: string) => Promise<void>
+    thread: StorageThreadType
+  }
+}
 type ConversationDeps = MemoryDeps & {
   db: BackendPools['db']
   runtime: BackendRuntime
-}
-
-function parseWith<T>(schema: z.ZodType<T>, value: unknown): T {
-  const parsed = schema.safeParse(value)
-  if (!parsed.success) throw new MemoryError(400, 'Invalid request')
-  return parsed.data
-}
-
-async function parseJson(c: Context): Promise<unknown> {
-  try {
-    return await c.req.json()
-  } catch {
-    throw new MemoryError(400, 'Invalid JSON body')
-  }
 }
 
 function rejectClientIdentity(c: Context) {
@@ -136,7 +104,7 @@ export async function historyMessages(
     | null
     | undefined
   >,
-) {
+): Promise<ConversationMessagesPage['messages']> {
   const latest = ordered.at(-1)
   let invalidate = false
   if (
@@ -169,15 +137,31 @@ export async function historyMessages(
 
 function errorResponse(c: Context, error: unknown): Response {
   if (error instanceof ObservationalMemoryRebuildError)
-    return c.json({ error: error.message, code: error.code }, 500)
+    return c.json(
+      parseOutput(
+        apiError,
+        { error: error.message, code: error.code },
+        'fork',
+        500,
+      ),
+      500,
+    )
   if (
     error instanceof MemoryError ||
     error instanceof ExecutionError ||
     error instanceof RuntimeError
   )
-    return c.json({ error: error.message }, error.status as 400)
-  if (error instanceof SyntaxError || error instanceof z.ZodError)
-    return c.json({ error: 'Invalid request' }, 400)
+    return c.json(
+      parseOutput(
+        apiError,
+        { error: error.message },
+        'conversations',
+        error.status,
+      ),
+      error.status as 400 | 404 | 409 | 500,
+    )
+  if (error instanceof HTTPException && error.status === 400)
+    return c.json({ error: 'Invalid JSON body' }, 400)
   if (
     error &&
     typeof error === 'object' &&
@@ -193,62 +177,53 @@ export function mountConversations(
   requireOwner: (headers: Headers) => Promise<Owner>,
   deps: ConversationDeps,
 ) {
+  app.route('/', conversationRoutes(requireOwner, deps))
+}
+export function conversationRoutes(
+  requireOwner: (headers: Headers) => Promise<Owner>,
+  deps: ConversationDeps,
+) {
   const scoped = memoryFor(deps)
-  const routes = new Hono<Env>()
-  routes.use('*', async (c, next) => {
-    try {
-      c.set('owner', await requireOwner(c.req.raw.headers))
-      await next()
-    } catch (error) {
-      if (
-        error &&
-        typeof error === 'object' &&
-        'status' in error &&
-        [401, 503].includes(Number(error.status))
-      )
-        return c.body(null, Number(error.status) as 401 | 503)
-      return c.body(null, 503)
-    }
+  const routes = new OpenAPIHono<Env>({
+    defaultHook: (result, c) => {
+      if (!result.success) return c.json({ error: 'Invalid request' }, 400)
+    },
   })
-  const handler =
-    (operation: (c: Context<Env>) => Promise<Response>) =>
-    async (c: Context<Env>) => {
-      try {
-        return await operation(c)
-      } catch (error) {
-        return errorResponse(c, error)
-      }
-    }
-  const threadId = (c: Context) => c.req.param('threadId') ?? ''
-
-  routes.get(
-    '/',
-    handler(async c => {
-      rejectClientIdentity(c)
+  routes.use('/conversations/*', async (c, next) => {
+    const owner = await requireOwner(c.req.raw.headers)
+    rejectClientIdentity(c)
+    c.set('owner', owner)
+    c.set('checkThread', async id => {
+      c.set('thread', await scoped.ownedThread(owner, id))
+    })
+    await next()
+  })
+  routes.onError((error, c) => errorResponse(c, error))
+  return routes
+    .openapi(spec.listConversations, async c => {
       const owner = c.get('owner')
       const { threads } = await deps.memory.listThreads({
         filter: { resourceId: owner.resourceId },
         perPage: false,
         orderBy: { field: 'updatedAt', direction: 'DESC' },
       })
-      return c.json({
-        conversations: threads
-          .filter(item => item.resourceId === owner.resourceId)
-          .sort(
-            (left, right) =>
-              new Date(right.updatedAt).getTime() -
-              new Date(left.updatedAt).getTime(),
-          )
-          .map(toDTO),
-      })
-    }),
-  )
-  routes.post(
-    '/',
-    handler(async c => {
-      rejectClientIdentity(c)
+      return c.json(
+        output(spec.listConversations, {
+          conversations: threads
+            .filter(item => item.resourceId === owner.resourceId)
+            .sort(
+              (left, right) =>
+                new Date(right.updatedAt).getTime() -
+                new Date(left.updatedAt).getTime(),
+            )
+            .map(toDTO),
+        }),
+        200,
+      )
+    })
+    .openapi(spec.createConversation, async c => {
       const owner = c.get('owner')
-      const body = parseWith(createSchema, await parseJson(c))
+      const body = c.req.valid('json')
       const id = randomUUID()
       const input = body.modelConfig
         ? {
@@ -270,31 +245,30 @@ export function mountConversations(
         resourceId: owner.resourceId,
         metadata: { titleSource: 'auto', runtimeConfig },
       })
-      return c.json({ conversation: toDTO(conversation) }, 201)
-    }),
-  )
-  routes.get(
-    '/:threadId',
-    handler(async c => {
-      rejectClientIdentity(c)
-      return c.json({
-        conversation: toDTO(
-          await scoped.ownedThread(c.get('owner'), threadId(c)),
-        ),
-      })
-    }),
-  )
-  routes.get(
-    '/:threadId/messages',
-    handler(async c => {
-      rejectClientIdentity(c)
+      return c.json(
+        statusOutput(spec.createConversation, 201, {
+          conversation: toDTO(conversation),
+        }),
+        201,
+      )
+    })
+    .openapi(spec.getConversation, async c => {
+      return c.json(
+        output(spec.getConversation, {
+          conversation: toDTO(
+            await scoped.ownedThread(
+              c.get('owner'),
+              c.req.valid('param').threadId,
+            ),
+          ),
+        }),
+        200,
+      )
+    })
+    .openapi(spec.messages, async c => {
       const owner = c.get('owner')
-      const id = threadId(c)
-      await scoped.ownedThread(owner, id)
-      const query = parseWith(messagesQuerySchema, {
-        limit: c.req.query('limit'),
-        before: c.req.query('before'),
-      })
+      const id = c.req.valid('param').threadId
+      const query = c.req.valid('query')
       const limit = query.limit ?? 50
       const { messages, hasMore } = await deps.memory.recall({
         threadId: id,
@@ -326,16 +300,12 @@ export function mountConversations(
         hasMore,
         nextCursor: hasMore && oldest ? oldest.createdAt.toISOString() : null,
       }
-      return c.json(page)
-    }),
-  )
-  routes.post(
-    '/:threadId/forks',
-    handler(async c => {
-      rejectClientIdentity(c)
+      return c.json(output(spec.messages, page), 200)
+    })
+    .openapi(spec.fork, async c => {
       const owner = c.get('owner')
-      const id = threadId(c)
-      const body = parseWith(forkSchema, await parseJson(c))
+      const id = c.req.valid('param').threadId
+      const body = c.req.valid('json')
       let cloned:
         Awaited<ReturnType<typeof deps.memory.cloneThread>> | undefined
       try {
@@ -417,7 +387,7 @@ export function mountConversations(
               ) ?? null,
           ),
         }
-        return c.json(response)
+        return c.json(output(spec.fork, response), 200)
       } catch (error) {
         if (cloned) {
           try {
@@ -430,16 +400,11 @@ export function mountConversations(
         }
         throw error
       }
-    }),
-  )
-  routes.put(
-    '/:threadId/model-config',
-    handler(async c => {
-      rejectClientIdentity(c)
+    })
+    .openapi(spec.updateModel, async c => {
       const owner = c.get('owner')
-      const id = threadId(c)
-      await scoped.ownedThread(owner, id)
-      const body = parseWith(modelConfigSchema, await parseJson(c))
+      const id = c.req.valid('param').threadId
+      const body = c.req.valid('json')
       const runtimeConfig = await deps.runtime.bindModel(
         owner,
         id,
@@ -463,16 +428,15 @@ export function mountConversations(
           })
         },
       )
-      return c.json({ conversation: toDTO(updated) })
-    }),
-  )
-  routes.patch(
-    '/:threadId',
-    handler(async c => {
-      rejectClientIdentity(c)
+      return c.json(
+        output(spec.updateModel, { conversation: toDTO(updated) }),
+        200,
+      )
+    })
+    .openapi(spec.rename, async c => {
       const owner = c.get('owner')
-      const thread = await scoped.ownedThread(owner, threadId(c))
-      const body = parseWith(renameSchema, await parseJson(c))
+      const thread = c.get('thread')
+      const body = c.req.valid('json')
       const normalized = body.title.trim()
       const length = Array.from(normalized).length
       if (length < 1 || length > 80)
@@ -487,15 +451,11 @@ export function mountConversations(
           fallbackTitle: undefined,
         },
       })
-      return c.json({ conversation: toDTO(updated) })
-    }),
-  )
-  routes.delete(
-    '/:threadId',
-    handler(async c => {
-      rejectClientIdentity(c)
+      return c.json(output(spec.rename, { conversation: toDTO(updated) }), 200)
+    })
+    .openapi(spec.deleteConversation, async c => {
       const owner = c.get('owner')
-      const id = threadId(c)
+      const id = c.req.valid('param').threadId
       await scoped.ownedThread(owner, id)
       await scoped.assertDeletable(owner, id)
       await deps.execution.withExecution(owner, id, async () => {
@@ -504,7 +464,5 @@ export function mountConversations(
         await deps.memory.deleteThread(id)
       })
       return c.body(null, 204)
-    }),
-  )
-  app.route('/conversations', routes)
+    })
 }

@@ -65,3 +65,17 @@ export type CreateRetellingInput = Input<Sessions['$post']>['json']
 export type PatchRetellingInput = Input<Session['$patch']>['json']
 export type FinishInput = Input<Session['finish']['$post']>['json']
 export type FinishResult = Result<Session['finish']['$post'], 200>
+type Thread = Client['conversations'][':threadId']
+export type ConversationDTO = Result<Thread['$get'], 200>['conversation']
+export type ConversationModelConfig = NonNullable<
+  ConversationDTO['modelConfig']
+>
+export type ConversationModelConfigInput = Input<
+  Thread['model-config']['$put']
+>['json']
+export type ConversationMessagesPage = Result<Thread['messages']['$get'], 200>
+export type ConversationMessagesOptions = Omit<
+  Input<Thread['messages']['$get']>['query'],
+  'limit'
+> & { limit?: number }
+export type ForkConversationResponse = Result<Thread['forks']['$post'], 200>

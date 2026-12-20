@@ -6,11 +6,11 @@ import { useAuiState } from '@assistant-ui/react'
 import { useAISDKChat } from '@assistant-ui/ai-sdk'
 import type { UIMessage } from 'ai'
 
-import {
-  estimateContextTokens,
-  type ConversationModelConfig,
-  type ConversationModelConfigInput,
-} from '@feynman-learn-partner/contracts'
+import { estimateContextTokens } from '@feynman-learn-partner/contracts'
+import type {
+  ConversationModelConfig,
+  ConversationModelConfigInput,
+} from '@/lib/http/rpc-types'
 
 import { ContextUsageIndicator } from '@/components/assistant-ui/elements/context-usage.aui'
 import {

@@ -1,3 +1,4 @@
+import type { conversationRoutes } from './routes/conversations'
 import type { reportRoutes } from './routes/retellings'
 import type { retellingRoutes } from './routes/retellings'
 import type { workflowRoutes } from './routes/workflows'
@@ -19,7 +20,8 @@ export type AppType = Hono<
     Routes<typeof documentRoutes> &
     Routes<typeof workflowRoutes> &
     Routes<typeof retellingRoutes> &
-    Routes<typeof reportRoutes>
+    Routes<typeof reportRoutes> &
+    Routes<typeof conversationRoutes>
 >
 import type { mountRetellingStream } from './routes/retelling-stream'
 export type StreamAppType = ReturnType<typeof mountRetellingStream>['routes']

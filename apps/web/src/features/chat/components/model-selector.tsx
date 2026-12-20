@@ -7,11 +7,11 @@ import { useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
 import { CONTEXT_LIMIT_TIERS } from '@feynman-learn-partner/contracts'
+import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
 import type {
   ConversationModelConfig,
   ConversationModelConfigInput,
-  ReasoningLevel,
-} from '@feynman-learn-partner/contracts'
+} from '@/lib/http/rpc-types'
 import type { ModelEntry } from '@/lib/http/rpc-types'
 
 import { reasoningLabels } from '@/lib/reasoning-labels'
@@ -157,7 +157,9 @@ export function ModelSelector({
     const result = await onChange({
       modelEntryId: next.modelEntryId,
       ...(next.reasoningLevel ? { reasoningLevel: next.reasoningLevel } : {}),
-      contextUsageLimit: next.contextUsageLimit,
+      contextUsageLimit:
+        CONTEXT_LIMIT_TIERS.find(limit => limit === next.contextUsageLimit) ??
+        null,
     })
     if (revision.current !== currentRevision) return
     if (!result.ok) {

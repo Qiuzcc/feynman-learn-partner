@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
-import type { ConversationModelConfigInput } from '@feynman-learn-partner/contracts'
+import type { ConversationModelConfigInput } from '@/lib/http/rpc-types'
 
 import { createConversation } from '@/features/chat/conversations/api'
 

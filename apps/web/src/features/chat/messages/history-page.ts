@@ -1,4 +1,4 @@
-import type { ConversationMessagesPage } from '@feynman-learn-partner/contracts'
+import type { ConversationMessagesPage } from '@/lib/http/rpc-types'
 
 export type HistoryPage = Pick<
   ConversationMessagesPage,
