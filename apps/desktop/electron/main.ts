@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
 import { APP_ENTRY_URL, APP_ORIGIN, registerAppScheme } from './app-protocol'
+import { installMicrophonePermissions } from './microphone'
 import { installNavigationGuards } from './navigation'
 import { createAppSession, resolveBackendOrigin } from './service'
 
@@ -109,6 +110,7 @@ async function start(): Promise<void> {
     ? [new URL(DEV_RENDERER_URL).origin]
     : [APP_ORIGIN]
 
+  installMicrophonePermissions(appSession, allowedOrigins)
   buildMenu()
   createWindow(allowedOrigins, appSession)
 }
