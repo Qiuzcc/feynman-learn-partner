@@ -1,4 +1,5 @@
 import type {
+  ImportMarkdownInput,
   KnowledgeDocumentDetail,
   KnowledgeDocumentListOptions,
   KnowledgeDocumentSummary,
@@ -28,6 +29,13 @@ export function knowledgeApi(scope: Scope) {
   }
 
   return {
+    importMarkdown(input: ImportMarkdownInput, fetchImpl?: typeof fetch) {
+      return detail(
+        '/knowledge-docs/import',
+        { method: 'POST', body: JSON.stringify(input) },
+        fetchImpl,
+      )
+    },
     async listKnowledgeDocuments(
       options: KnowledgeDocumentListOptions,
       fetchImpl?: typeof fetch,

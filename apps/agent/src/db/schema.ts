@@ -269,8 +269,11 @@ export const knowledgeDocuments = app.table(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    threadId: text('thread_id').notNull(),
-    runId: text('run_id').notNull(),
+    sourceType: text('source_type', { enum: ['generated', 'imported'] })
+      .default('generated')
+      .notNull(),
+    threadId: text('thread_id'),
+    runId: text('run_id'),
     title: text('title').notNull(),
     content: text('content').notNull(),
     favorite: boolean('favorite').default(false).notNull(),
@@ -300,6 +303,11 @@ export const knowledgeDocuments = app.table(
       ],
       name: 'knowledge_documents_run_owner_fk',
     }),
+    check(
+      'knowledge_documents_source_check',
+      sql`(${t.sourceType} = 'generated' and ${t.threadId} is not null and ${t.runId} is not null)
+        or (${t.sourceType} = 'imported' and ${t.threadId} is null and ${t.runId} is null)`,
+    ),
     check(
       'knowledge_documents_content_length_check',
       sql`char_length(${t.content}) between 1 and 200000`,

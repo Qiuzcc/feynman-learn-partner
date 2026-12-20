@@ -9,6 +9,7 @@ import type { KnowledgeDocumentSummary } from '@feynman-learn-partner/contracts'
 import { KnowledgePage } from './knowledge-page'
 
 const apiMocks = vi.hoisted(() => ({
+  importMarkdown: vi.fn(),
   listKnowledgeDocuments: vi.fn(),
   setKnowledgeDocumentFavorite: vi.fn(),
   deleteKnowledgeDocument: vi.fn(),
@@ -68,6 +69,83 @@ afterEach(() => {
 })
 
 describe('KnowledgeRoute', () => {
+  async function requestsForInvalidFiles() {
+    await renderRoute()
+    await screen.findByText('项目说明')
+    const input = screen.getByLabelText('选择 Markdown 文件')
+    for (const file of [
+      new File(['PDF'], '笔记.pdf'),
+      new File([' \n'], '空.md'),
+    ]) {
+      fireEvent.change(input, { target: { files: [file] } })
+      await waitFor(() => expect(input).toBeEnabled())
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+      expect(screen.getByText('项目说明')).toBeInTheDocument()
+    }
+    return apiMocks.importMarkdown.mock.calls
+  }
+
+  it('拒绝 PDF 和空正文', async () =>
+    expect(await requestsForInvalidFiles()).toHaveLength(0))
+
+  it('单次导入完成前禁止重复提交，成功刷新文档', async () => {
+    const pending = deferred<KnowledgeDocumentSummary>()
+    apiMocks.importMarkdown.mockReturnValueOnce(pending.promise)
+    await renderRoute()
+    await screen.findByText('项目说明')
+    const button = screen.getByRole('button', { name: /导入 Markdown/ })
+    const input = screen.getByLabelText('选择 Markdown 文件')
+    const pick = vi.spyOn(input, 'click')
+    fireEvent.click(button)
+    expect(pick).toHaveBeenCalledOnce()
+    const file = new File(['# 网络'], '笔记.md')
+    fireEvent.change(input, { target: { files: [file] } })
+    expect(button).toBeDisabled()
+    fireEvent.change(input, { target: { files: [file] } })
+    await waitFor(() =>
+      expect(apiMocks.importMarkdown).toHaveBeenCalledWith({
+        fileName: '笔记.md',
+        content: '# 网络',
+      }),
+    )
+    expect(apiMocks.importMarkdown).toHaveBeenCalledOnce()
+    const imported = { ...document, id: 'doc-2', title: '网络' }
+    apiMocks.listKnowledgeDocuments.mockResolvedValueOnce([imported, document])
+    await act(async () => pending.resolve(imported))
+    expect(await screen.findByText('网络')).toBeInTheDocument()
+    expect(button).toBeEnabled()
+  })
+
+  it('提交失败保留列表并允许重试', async () => {
+    apiMocks.importMarkdown.mockRejectedValueOnce(new Error('请求失败'))
+    await renderRoute()
+    await screen.findByText('项目说明')
+    const input = screen.getByLabelText('选择 Markdown 文件')
+    await userEvent.upload(input, new File(['正文'], '笔记.md'))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByText('项目说明')).toBeInTheDocument()
+    expect(input).toBeEnabled()
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledOnce()
+  })
+
+  it('读取文件时释放工作区不会提交到新身份', async () => {
+    const controller = new AbortController()
+    conversationState.scope = { ...testScope, signal: controller.signal }
+    await renderRoute()
+    await screen.findByText('项目说明')
+    const input = screen.getByLabelText('选择 Markdown 文件')
+    const file = new File(['正文'], '笔记.md')
+    const bytes = deferred<ArrayBuffer>()
+    vi.spyOn(file, 'arrayBuffer').mockReturnValueOnce(bytes.promise)
+    fireEvent.change(input, { target: { files: [file] } })
+    controller.abort()
+    await act(async () =>
+      bytes.resolve(new TextEncoder().encode('正文').buffer),
+    )
+    expect(apiMocks.importMarkdown).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('loads all documents for the current workspace', async () => {
     await renderRoute()
 

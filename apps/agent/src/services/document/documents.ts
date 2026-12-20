@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, ilike, inArray, or } from 'drizzle-orm'
 import type {
+  ImportMarkdownInput,
   KnowledgeDocRun,
   ReasoningLevel,
   KnowledgeDocumentDetail,
@@ -52,6 +53,55 @@ function detail(
   row: typeof knowledgeDocuments.$inferSelect,
 ): KnowledgeDocumentDetail {
   return { ...summary(row), content: row.content }
+}
+
+function validateContentLength(content: string) {
+  const maxCharacters = 200000
+  if (
+    !content ||
+    content.length > 2 * maxCharacters ||
+    Array.from(content).length > maxCharacters
+  )
+    throw new DocumentError(400, 'Invalid content length')
+}
+
+// 下划线标题必须以普通段落开始。列表、引用等块后面的 --- 是分隔线。
+function setextCandidate(line: string): string {
+  if (!/^ {0,3}\S/.test(line)) return ''
+  const text = line.trim()
+  if (
+    text.startsWith('>') ||
+    /^(?:[-+*]|\d{1,9}[.)]|#{1,6})(?:[ \t]|$)/.test(text)
+  )
+    return ''
+  if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(text.replace(/[ \t]/g, ''))) return ''
+  return text
+}
+
+// 导入的笔记可能从任意级别的标题开始，代码块中的 # 注释不作为标题。
+function importedTitle(content: string): string | undefined {
+  let fence: string | undefined
+  let previous = ''
+  for (const line of content.split(/\r\n?|\n/)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
+    if (fence) {
+      if (marker?.startsWith(fence) && line.trim() === marker) fence = undefined
+      continue
+    }
+    if (marker) {
+      fence = marker
+      previous = ''
+      continue
+    }
+    const title = /^ {0,3}#{1,6}([ \t].*)$/
+      .exec(line)?.[1]
+      ?.trimEnd()
+      .replace(/[ \t]#+$/, '')
+      .trim()
+    if (title) return title
+    if (previous && /^ {0,3}(?:=+|-+)[ \t]*$/.test(line)) return previous
+    previous = setextCandidate(line)
+  }
 }
 
 export class DocumentStore {
@@ -234,14 +284,35 @@ export class DocumentStore {
       .limit(1)
     return rows[0] ?? null
   }
+  async importMarkdown({
+    fileName,
+    content,
+  }: ImportMarkdownInput): Promise<KnowledgeDocumentDetail> {
+    const stem = /^([^/\\]+)\.(?:md|markdown)$/i.exec(fileName)?.[1]?.trim()
+    if (!stem || /[\p{Cc}\p{Cs}]/u.test(fileName))
+      throw new DocumentError(400, 'Invalid Markdown file name')
+    validateContentLength(content)
+    if (!content.trim() || /(?![\t\r\n])[\p{Cc}\p{Cs}]/u.test(content))
+      throw new DocumentError(400, 'Invalid Markdown text')
+    const [row] = await this.db
+      .insert(knowledgeDocuments)
+      .values({
+        id: randomUUID(),
+        userId: this.owner.userId,
+        sourceType: 'imported',
+        title: importedTitle(content) ?? stem,
+        content,
+      })
+      .returning()
+    return detail(row!)
+  }
   async save(
     runId: string,
     title: string,
     content: string,
     generation: number,
   ) {
-    if (Array.from(content).length < 1 || Array.from(content).length > 200000)
-      throw new DocumentError(400, 'Invalid content length')
+    validateContentLength(content)
     return this.db.transaction(async tx => {
       const current = await tx
         .select({ threadId: knowledgeRuns.threadId })
@@ -375,14 +446,16 @@ export class DocumentStore {
     return detail(rows[0] ?? old)
   }
   async update(id: string, content: string) {
-    if (Array.from(content).length < 1 || Array.from(content).length > 200000)
-      throw new DocumentError(400, 'Invalid content length')
+    validateContentLength(content)
     const old = await this.get(id)
     const rows = await this.db
       .update(knowledgeDocuments)
       .set({
         content,
-        title: firstHeadingTitle(content) ?? old.title,
+        title:
+          (old.sourceType === 'imported'
+            ? importedTitle(content)
+            : firstHeadingTitle(content)) ?? old.title,
         updatedAt: new Date(),
       })
       .where(

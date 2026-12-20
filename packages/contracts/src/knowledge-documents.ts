@@ -1,3 +1,8 @@
+export type ImportMarkdownInput = {
+  fileName: string
+  content: string
+}
+
 export type KnowledgeDocumentSummary = {
   id: string
   title: string
