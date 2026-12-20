@@ -50,7 +50,10 @@ function retellingHandler(
         if (error instanceof z.ZodError || error instanceof SyntaxError)
           return c.json({ error: 'Invalid request' }, 400)
         if (error instanceof RetellingError)
-          return c.json({ error: error.message }, error.status)
+          return c.json(
+            { error: error.message, code: error.code },
+            error.status,
+          )
         if (error instanceof DocumentError && error.status === 404)
           return c.json({ error: error.message }, 404)
         return c.json({ error: 'Internal server error' }, 500)

@@ -290,7 +290,9 @@ test('跨实例重复提交只调用一次，其他会话并发首评不能覆�
   const a = await record()
   const b = await record()
   during = async () => {
-    assert.equal((await submit(a, otherUrl)).status, 409)
+    const busy = await submit(a, otherUrl)
+    assert.equal(busy.status, 409)
+    assert.equal((await busy.json()).code, 'assessment_busy')
     ids = ['winner']
     assert.equal((await read(await submit(b, otherUrl))).total, 1)
   }
@@ -308,7 +310,9 @@ test('禁止越权、未配置、活动录音和空白转写', async () => {
   const bob = await fixture()
   const session = await alice.record()
   assert.equal((await bob.submit(session)).status, 404)
-  assert.equal((await alice.submit(session)).status, 409)
+  const unconfigured = await alice.submit(session)
+  assert.equal(unconfigured.status, 409)
+  assert.equal((await unconfigured.json()).code, 'model_not_configured')
   const recording = await alice.store.begin(
     session.id,
     session.revision,
@@ -316,7 +320,9 @@ test('禁止越权、未配置、活动录音和空白转写', async () => {
   )
   assert.equal((await alice.submit(recording)).status, 409)
   const empty = await edit(bob.store, await bob.record(), '  ')
-  assert.equal((await bob.submit(empty)).status, 409)
+  const blank = await bob.submit(empty)
+  assert.equal(blank.status, 409)
+  assert.equal((await blank.json()).code, 'empty_transcript')
   assert.equal(inputs.length, 0)
 })
 

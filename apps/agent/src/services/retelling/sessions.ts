@@ -23,6 +23,8 @@ export class RetellingError extends Error {
   constructor(
     readonly status: 400 | 404 | 409 | 413 | 502,
     message: string,
+    readonly code?:
+      'assessment_busy' | 'model_not_configured' | 'empty_transcript',
   ) {
     super(message)
   }
@@ -66,9 +68,10 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
   const inSession = (id: string) =>
     and(eq(segments.sessionId, id), eq(segments.userId, userId))
 
-  function readSegments(tx: Tx, id: string) {
-    return tx
+  async function readSegments(tx: Tx, id: string) {
+    const rows = await tx
       .select({
+        number: segments.number,
         id: segments.id,
         text: segments.text,
         durationMs: segments.durationMs,
@@ -76,10 +79,14 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
       .from(segments)
       .where(inSession(id))
       .orderBy(segments.number)
+    return {
+      lastNumber: rows.at(-1)?.number ?? 0,
+      items: rows.map(({ id, text, durationMs }) => ({ id, text, durationMs })),
+    }
   }
 
   async function contents(tx: Tx, row: Session) {
-    const items = await readSegments(tx, row.id)
+    const { items, lastNumber } = await readSegments(tx, row.id)
     return {
       id: row.id,
       documentId: row.documentId,
@@ -90,6 +97,8 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
       revision: row.revision,
       transcriptVersion: row.transcriptVersion,
       streamState: row.streamState,
+      // 开始新段时先分配段号，首次确认前没有片段记录，中间也可能跳过空段。
+      emptyCurrentSegment: row.segmentNumber > lastNumber,
       segments: items,
       status: row.status,
       finalReportId: row.finalReportId,
@@ -289,7 +298,7 @@ export function sessionsFor(owner: { userId: string }, db: Db) {
           id,
           revision: row.revision,
           transcriptVersion,
-          segments: await readSegments(tx, id),
+          segments: (await readSegments(tx, id)).items,
         })
         if (
           !Number.isSafeInteger(key) ||

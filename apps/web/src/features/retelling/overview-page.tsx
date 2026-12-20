@@ -179,7 +179,7 @@ function Documents({
   history,
 }: {
   docs: Doc[]
-  start: (doc: Doc) => void
+  start: (doc: Doc, action?: 'new') => void
   history: (doc: Doc, id: string) => void
 }) {
   const [query, setQuery] = useState('')
@@ -292,13 +292,23 @@ function Documents({
               <span className="hidden text-muted-foreground @4xl:block">
                 {latest ? stamp(latest.finishedAt) : '—'}
               </span>
-              <button
-                onClick={draftId ? () => start(doc) : view}
-                className="flex items-center gap-0.5 justify-self-end font-semibold text-primary"
-              >
-                {draftId ? '继续复述' : latest ? '查看报告' : '开始复述'}
-                <ChevronRight className="size-4" />
-              </button>
+              <div className="flex flex-col items-end gap-1.5 justify-self-end">
+                <button
+                  onClick={draftId ? () => start(doc) : view}
+                  className="flex items-center gap-0.5 font-semibold text-primary"
+                >
+                  {draftId ? '继续复述' : latest ? '查看报告' : '开始复述'}
+                  <ChevronRight className="size-4" />
+                </button>
+                {draftId && !doc.deleted && (
+                  <button
+                    onClick={() => start(doc, 'new')}
+                    className="text-caption text-muted-foreground hover:text-primary"
+                  >
+                    按当前原文新建
+                  </button>
+                )}
+              </div>
             </div>
           )
         })}
@@ -439,8 +449,8 @@ export function OverviewPage({ onOpen }: { onOpen: (id: string) => void }) {
       </p>
     )
   const docs = data.documents
-  function start(doc: Doc) {
-    if (doc.draftId) onOpen(doc.draftId)
+  function start(doc: Doc, action?: 'new') {
+    if (doc.draftId && action !== 'new') onOpen(doc.draftId)
     else if (!doc.deleted) setPanel({ kind: 'prepare', doc })
   }
   const history = (doc: Doc, sessionId: string) =>

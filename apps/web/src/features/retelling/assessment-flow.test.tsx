@@ -331,3 +331,50 @@ it('结束请求失败时保留确认，重试期间禁止重复写入', async (
   fireEvent.click(await dialogButton('返回概览'))
   expect(leave).toHaveBeenCalledOnce()
 })
+
+it.each([
+  [413, undefined, /上下文/],
+  [409, 'model_not_configured', /默认模型/],
+  [409, 'assessment_busy', /正在评估/],
+  [409, 'empty_transcript', /补讲/],
+] as const)(
+  '评估失败 %i %s 时提供针对性处理，不直接重试',
+  async (status, code, message) => {
+    const { assess } = await setup({ reports: [] })
+    assess.mockResolvedValueOnce(
+      Response.json({ error: 'private-response', code }, { status }),
+    )
+    click('提交评估')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(message)
+    expect(alert).not.toHaveTextContent('private-response')
+    expect(screen.queryByRole('button', { name: '重新评估' })).toBeNull()
+  },
+)
+
+it('版本冲突后从服务端重载转写，避免重复提交过期版本', async () => {
+  const { assess, session } = await setup({ reports: [] })
+  assess.mockResolvedValueOnce(new Response(null, { status: 409 }))
+  click('提交评估')
+  await screen.findByRole('alert')
+  session.segments[0]!.text = '其他窗口的转写'
+  fireEvent.click(button('重新加载'))
+  await screen.findByText('其他窗口的转写')
+  expect(assess).toHaveBeenCalledOnce()
+})
+
+it('评估时尾句未确认则引导补讲，不重试旧转写', async () => {
+  const { assess } = await setup({ reports: [] })
+  click('继续录音')
+  await screen.findByRole('button', { name: '暂停' })
+  act(() =>
+    vi
+      .mocked(connectStream)
+      .mock.calls[0]![3]({ type: 'partial', text: '最后一句' }),
+  )
+  click('提交评估')
+  const dialog = within(screen.getByRole('dialog'))
+  expect(await dialog.findByRole('alert')).toHaveTextContent(/补讲/)
+  expect(dialog.queryByRole('button', { name: '重新评估' })).toBeNull()
+  expect(assess).not.toHaveBeenCalled()
+})

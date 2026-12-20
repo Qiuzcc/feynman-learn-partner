@@ -1,6 +1,9 @@
 import type { SessionView, StreamEvent } from '@feynman-learn-partner/contracts'
 import type { Scope } from '@/lib/workspace'
 
+// 16 kHz 单声道 PCM16，最多积压两秒。
+const maxBufferedBytes = 64_000
+
 type Stream = {
   send(frame: ArrayBuffer): void
   stop(reason: 'pause' | 'segment'): Promise<SessionView>
@@ -46,6 +49,12 @@ export async function connectStream(
   scope.signal.addEventListener('abort', abort, { once: true })
   function write(data: string | ArrayBuffer) {
     try {
+      if (
+        ws.readyState !== WebSocket.OPEN ||
+        (typeof data !== 'string' &&
+          ws.bufferedAmount + data.byteLength > maxBufferedBytes)
+      )
+        return fail('network')
       ws.send(data)
     } catch {
       fail('network')

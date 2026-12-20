@@ -184,11 +184,13 @@ test('暂停后续原段，每代确认序号去重并按累计音频时长计�
   assert.equal(done.transcriptVersion, 3)
   const empty = await store.begin(id, done.revision, 'new')
   const lost = await store.seal(id, empty.epoch, 'interrupted')
+  assert.equal(lost.emptyCurrentSegment, true)
   assert.equal(lost.streamState, 'interrupted')
   assert.deepEqual(lost.segments, done.segments)
   assert.equal(lost.transcriptVersion, done.transcriptVersion)
   const resume = await store.begin(id, lost.revision, 'resume')
   const appended = await store.append(id, resume.epoch, 1, '丁', 50)
+  assert.ok(!(await store.get(id)).emptyCurrentSegment)
   assert.deepEqual(
     appended.segments.map(s => s.text),
     ['甲乙丙', '丁'],

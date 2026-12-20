@@ -349,3 +349,40 @@ it('同帧确认后保留下一句字幕，立即暂停且尾帧清空临时结�
   expect(server().segments).toEqual([first])
   expect(screen.getByRole('alert')).toBeVisible()
 })
+
+it('纠错仅提交改动，保留其他段落的空白', async () => {
+  const { mount, patch, server } = setup({
+    streamState: 'pause',
+    segments: [
+      { ...first, text: ' 前段 ' },
+      { ...first, id: 'p2' },
+    ],
+  })
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: '修正转写' }))
+  fireEvent.change(screen.getAllByRole('textbox')[1]!, {
+    target: { value: ' 后段 ' },
+  })
+  click('保存修改')
+  await waitFor(() => expect(server().segments[1]?.text).toBe('后段'))
+  expect(server().segments[0]?.text).toBe(' 前段 ')
+  expect(patch.mock.calls[0]![0].edits).toEqual([
+    { segmentId: 'p2', text: '后段' },
+  ])
+})
+
+it('空的新段暂停并恢复后，临时字幕不与上一段拼接', async () => {
+  const { mount, emit } = setup({
+    streamState: 'pause',
+    segments: [first],
+    emptyCurrentSegment: true,
+  })
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: '继续录音' }))
+  await screen.findByRole('button', { name: '暂停' })
+  emit({ type: 'partial', text: '新段' })
+  expect(screen.getByText('新段')).toBeVisible()
+  expect(screen.queryByText(first.text)).toBeNull()
+  click('完整转写')
+  expect(screen.getByText(first.text)).toBeVisible()
+})

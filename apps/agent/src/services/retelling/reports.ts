@@ -84,7 +84,11 @@ export function createSaveReport(
       if (previous?.transcriptVersion === transcriptVersion)
         return { existing: reportView(previous) }
       if (session.busy)
-        throw new RetellingError(409, '本轮正在评估，请稍后再试')
+        throw new RetellingError(
+          409,
+          '本轮正在评估，请稍后再试',
+          'assessment_busy',
+        )
 
       const rows = await tx
         .select({ text: segments.text })
@@ -95,7 +99,11 @@ export function createSaveReport(
         .orderBy(segments.number)
       const transcript = rows.map(row => row.text).filter(text => text.trim())
       if (!transcript.length)
-        throw new RetellingError(409, '请先录制有效的复述内容')
+        throw new RetellingError(
+          409,
+          '请先录制有效的复述内容',
+          'empty_transcript',
+        )
       const checklist = await readChecklist(tx, userId, session)
       await tx
         .update(sessions)
@@ -115,7 +123,11 @@ export function createSaveReport(
       const { model, providerOptions, contextLimit } = await resolveModel(
         owner,
       ).catch(() => {
-        throw new RetellingError(409, '请在设置中配置可用的默认模型后再评估')
+        throw new RetellingError(
+          409,
+          '请在设置中配置可用的默认模型后再评估',
+          'model_not_configured',
+        )
       })
       const result = await assess(
         {

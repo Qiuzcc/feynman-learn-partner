@@ -9,6 +9,16 @@ import type { useRetelling } from './use-retelling'
 
 type Room = ReturnType<typeof useRetelling>
 
+const failureMessages = {
+  tooLong:
+    '原文和转写等内容超出模型的上下文容量。请先在设置中选择上下文更大的默认模型，再提交评估。',
+  model: '请先在设置中配置可用的默认模型，再提交评估。',
+  busy: '本轮正在评估，请稍后重新加载查看结果。',
+  unconfirmed: '有文字尚未确认，请返回复述，补讲未保存的部分。',
+  conflict: '复述内容已变化或仍在录音，请重新加载后再操作。',
+  retry: '请检查网络和默认模型设置后重试。',
+}
+
 export function AssessmentDialog({
   room,
   onBack,
@@ -60,13 +70,23 @@ export function AssessmentDialog({
             {intent === 'assess' ? '评估未完成' : '无法读取最新报告'}
           </DialogTitle>
           <p role="alert">
-            已保留确认的转写和此前的报告。请检查网络和默认模型设置后重试。
+            已保留确认的转写和此前的报告。{failureMessages[review.failure]}
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={closeReview}>
               返回复述
             </Button>
-            {room.phase !== 'error' && (
+            {(review.failure === 'conflict' || review.failure === 'busy') && (
+              <Button
+                onClick={() => {
+                  closeReview()
+                  void room.reload?.()
+                }}
+              >
+                重新加载
+              </Button>
+            )}
+            {review.failure === 'retry' && room.phase !== 'error' && (
               <Button onClick={() => void reviewSession(intent)}>
                 {intent === 'assess' ? '重新评估' : '重试'}
               </Button>

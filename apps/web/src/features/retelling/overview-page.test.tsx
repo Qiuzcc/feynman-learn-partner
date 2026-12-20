@@ -235,3 +235,20 @@ it('加载失败后可重试读取当前工作区', async () => {
   expect(fetcher).toHaveBeenCalledTimes(2)
   expect(fetcher.mock.calls[0]![1].signal?.aborted).toBe(true)
 })
+
+it('有旧草稿时仍可按当前原文新建，已删除的文档只能恢复草稿', async () => {
+  const { user, onOpen, creates } = setup([
+    draft,
+    { ...completed, deleted: true, draftId: 'removed' },
+  ])
+  await screen.findByText('未完成的复述')
+  const freshStart = screen.getByRole('button', { name: /按当前原文新建/ })
+  await user.click(freshStart)
+  const dialog = within(screen.getByRole('dialog'))
+  await waitFor(() =>
+    expect(dialog.getByRole('button', { name: '开始复述' })).toBeEnabled(),
+  )
+  await user.click(dialog.getByRole('button', { name: '开始复述' }))
+  await waitFor(() => expect(onOpen).toHaveBeenCalledWith('new'))
+  expect(creates).toEqual([{ documentId: 'b', mode: 'closed' }])
+})

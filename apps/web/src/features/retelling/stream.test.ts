@@ -3,7 +3,10 @@ import { testScope } from '@/test/scope'
 import { connectStream } from './stream'
 
 class Socket {
+  static readonly OPEN = 1
   static last: Socket
+  readyState = Socket.OPEN
+  bufferedAmount = 0
   constructor(readonly url: string) {
     Socket.last = this
   }
@@ -109,3 +112,24 @@ it('断线只报告一次', async () => {
     onEvent.mock.calls.filter(([event]) => event.type === 'error'),
   ).toHaveLength(1)
 })
+
+it.each(['拥塞', '关闭中'])(
+  '音频发送遇到%s时立即断流，不再接受新帧',
+  async reason => {
+    const { ready, socket, onEvent } = setup()
+    socket.event({ type: 'ready', epoch: 1 })
+    const stream = await ready
+    socket.bufferedAmount = 63000
+    const frame = new ArrayBuffer(1000)
+    stream.send(frame)
+    expect(socket.send).toHaveBeenLastCalledWith(frame)
+    if (reason === '拥塞') socket.bufferedAmount++
+    else socket.readyState = 2
+    stream.send(frame)
+    stream.send(frame)
+    expect(socket.send).toHaveBeenCalledTimes(2)
+    expect(socket.close).toHaveBeenCalledOnce()
+    expect(onEvent).toHaveBeenCalledWith({ type: 'error', code: 'network' })
+    await expect(stream.stop('pause')).rejects.toBeDefined()
+  },
+)

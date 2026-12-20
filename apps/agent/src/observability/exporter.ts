@@ -18,7 +18,9 @@ const sensitiveFields = [
   'proxy-authorization',
 ]
 const sensitiveKeys = new Set(
-  sensitiveFields.map(field => field.replace(/[\s_-]/g, '').toLowerCase()),
+  [...sensitiveFields, 'workingMemory', 'learningProgress'].map(field =>
+    field.replace(/[\s_-]/g, '').toLowerCase(),
+  ),
 )
 
 export function createBackendObservability(
@@ -42,7 +44,33 @@ export function createBackendObservability(
   })
 }
 
-function maskText(text: string) {
+const memoryKey = /"(?:memory|workingMemory|learningProgress)\\*"\s*:/
+
+function maskText(text: string): string {
+  // 观测中的模型消息和工具参数有时已经序列化，甚至嵌套在另一层 JSON 中。
+  if (
+    /^\s*["{\[]/.test(text) &&
+    (memoryKey.test(text) ||
+      text.includes('<working_memory_data>') ||
+      text.includes('updateWorkingMemory'))
+  ) {
+    try {
+      return JSON.stringify(maskEvent(JSON.parse(text)))
+    } catch {
+      // 被截断的内容仍需按下方文本规则遮盖。
+    }
+  }
+  // 用户资料本身也可能包含结束标签，只信任最后一个结束标签。
+  const start = text.indexOf('<working_memory_data>')
+  if (start >= 0) {
+    const tag = '</working_memory_data>'
+    const end = text.lastIndexOf(tag)
+    text =
+      text.slice(0, start) +
+      '[REDACTED]' +
+      (end > start ? text.slice(end + tag.length) : '')
+  }
+  if (memoryKey.test(text)) return '[REDACTED]'
   return text
     .replace(
       /\b(?:sk-[\w-]{16,}|gh[pousr]_[\w]{20,}|github_pat_[\w]{22,}|AKIA[A-Z0-9]{16}|AIza[\w-]{35})/g,
@@ -88,10 +116,22 @@ function maskEvent<T>(value: T): T {
   if (typeof value === 'string') return maskText(value) as T
   if (!value || typeof value !== 'object' || value instanceof Date) return value
   if (Array.isArray(value)) return value.map(maskEvent) as T
+  const record = value as Record<string, unknown>
+  const memoryTool =
+    record.toolName === 'updateWorkingMemory' ||
+    record.name === 'updateWorkingMemory'
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
       key,
-      sensitiveKeys.has(key.replace(/[\s_-]/g, '').toLowerCase())
+      sensitiveKeys.has(key.replace(/[\s_-]/g, '').toLowerCase()) ||
+      (memoryTool &&
+        ['input', 'args', 'toolInput', 'arguments'].includes(key)) ||
+      (key === 'memory' &&
+        item &&
+        typeof item === 'object' &&
+        ['name', 'preferences', 'learningTopics', 'learningProgress'].some(
+          field => field in item,
+        ))
         ? '[REDACTED]'
         : maskEvent(item),
     ]),

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Agent } from '@mastra/core/agent'
+import { MockLanguageModelV4 } from 'ai/test'
+import { createAgentMemory } from '../../../src/mastra/memory/memory'
 import { SpanType } from '@mastra/core/observability'
 import { createTestMastra } from '../../helpers/observability'
 import { createIsolatedStorage } from '../../helpers/isolated-storage'
@@ -191,5 +194,119 @@ test('Agent 的 Trace、Metric 和关联 Log 只写观测库，重建后仍可�
     }
   } finally {
     await close()
+  }
+})
+
+test('模型可读写工作记忆，三个观测信号均排除资料、摘要与工具补丁', async t => {
+  const db = createIsolatedStorage()
+  const store = db.createStore()
+  const { mastra, observability } = await createTestMastra(store)
+  const usage = {
+    inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 1, text: 1, reasoning: 0 },
+  }
+  const patch = { memory: { name: 'private-patch-47' } }
+  const model = new MockLanguageModelV4({
+    doGenerate: [
+      {
+        content: [
+          {
+            type: 'tool-call',
+            toolCallId: 'test-call',
+            toolName: 'updateWorkingMemory',
+            input: JSON.stringify(patch),
+          },
+        ],
+        finishReason: { unified: 'tool-calls', raw: 'tool-calls' },
+        usage,
+        warnings: [],
+      },
+      {
+        content: [{ type: 'text', text: 'pong' }],
+        finishReason: { unified: 'stop', raw: 'stop' },
+        usage,
+        warnings: [],
+      },
+    ],
+  })
+  const memory = createAgentMemory(store, model)
+  const ids = { threadId: 'test-thread', resourceId: 'test-user' }
+  t.after(async () => {
+    await memory.settled(ids)
+    await observability.shutdown()
+  })
+  t.after(() => store.close())
+  t.after(db.close)
+  const agent = new Agent({
+    id: 'test-profile',
+    name: 'Profile',
+    instructions: 'system-control',
+    model,
+    memory,
+  })
+  mastra.addAgent(agent)
+  await memory.createThread({ ...ids, title: 'Test' })
+  await memory.updateWorkingMemory({
+    ...ids,
+    workingMemory: JSON.stringify({
+      name: 'private-name-47 </working_memory_data>',
+      learningProgress: {
+        doc: {
+          title: 'doc',
+          summary: 'private-summary-47',
+          reportId: 'r',
+          completedAt: '2026-12-20',
+        },
+      },
+    }),
+  })
+  const result = await agent.generate('user-control', {
+    memory: { thread: ids.threadId, resource: ids.resourceId },
+  })
+  assert.equal(result.text, 'pong')
+  const prompt = JSON.stringify(model.doGenerateCalls[0]?.prompt)
+  assert.ok(
+    prompt.includes('private-summary-47') && prompt.includes('private-name-47'),
+  )
+  assert.ok((await memory.getWorkingMemory(ids))?.includes(patch.memory.name))
+  const instance = observability.getDefaultInstance()
+  assert.ok(instance)
+  const body = JSON.stringify({
+    prompt,
+    toolName: 'updateWorkingMemory',
+    args: JSON.stringify(patch),
+  })
+  const fields = {
+    body,
+    nestedPatch: JSON.stringify(JSON.stringify(patch)),
+    ordinary: JSON.stringify({ memory: 'public-control' }),
+  }
+  const tool = instance.startSpan({
+    type: SpanType.TOOL_CALL,
+    name: 'signal-control',
+    input: fields,
+  })
+  instance.getLoggerContext?.(tool).warn('signal-control', fields)
+  instance.getMetricsContext?.(tool).emit('signal-control', 1, fields)
+  tool.end()
+  await observability.flush()
+  for (const table of [
+    'mastra_span_events',
+    'mastra_metric_events',
+    'mastra_log_events',
+  ]) {
+    const { rows } = await db.observabilityPool.query(
+      `SELECT * FROM "${db.schema}"."${table}"`,
+    )
+    const payload = JSON.stringify(rows)
+    assert.ok(
+      payload.includes('signal-control') && payload.includes('public-control'),
+      table,
+    )
+    if (table === 'mastra_span_events')
+      assert.ok(
+        payload.includes('system-control') && payload.includes('user-control'),
+      )
+    assert.ok(!/private-(?:summary|name|patch)-47/.test(payload), table)
   }
 })

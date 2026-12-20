@@ -209,12 +209,10 @@ function Editor({ room, close }: { room: Room; close: () => void }) {
           <Button
             disabled={room.saving || empty || room.phase === 'error'}
             onClick={async () => {
-              if (
-                await room.edit?.(
-                  edits.map(s => ({ ...s, text: s.text.trim() })),
-                )
-              )
-                close()
+              const changes = edits
+                .filter((s, i) => s.text !== room.session!.segments[i]?.text)
+                .map(s => ({ ...s, text: s.text.trim() }))
+              if (!changes.length || (await room.edit?.(changes))) close()
             }}
           >
             保存修改

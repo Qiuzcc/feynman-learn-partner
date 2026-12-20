@@ -39,6 +39,7 @@ export type SessionView = {
   revision: number
   transcriptVersion: number
   streamState: 'idle' | 'recording' | 'pause' | 'segment' | 'interrupted'
+  emptyCurrentSegment?: boolean
   segments: RetellingSegment[]
   reports: Report[]
   status: 'draft' | 'finished'

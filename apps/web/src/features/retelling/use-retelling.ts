@@ -6,6 +6,7 @@ import type {
   StreamEvent,
 } from '@feynman-learn-partner/contracts'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
+import { ConversationApiError } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'
 import { retellingApi } from './api'
 import { startCapture } from './audio/capture'
@@ -20,9 +21,27 @@ type Phase =
   | 'segmented'
   | 'error'
 type Intent = 'assess' | 'history' | 'finish'
+type ReviewFailure =
+  'tooLong' | 'model' | 'busy' | 'unconfirmed' | 'conflict' | 'retry'
+
+function reviewFailure(error: unknown): ReviewFailure {
+  if (error instanceof ConversationApiError) {
+    if (error.status === 413) return 'tooLong'
+    if (error.status === 409) {
+      if (error.code === 'assessment_busy') return 'busy'
+      if (error.code === 'model_not_configured') return 'model'
+      if (error.code === 'empty_transcript') return 'unconfirmed'
+      return 'conflict'
+    }
+  }
+  return 'retry'
+}
+
 type State = {
   session?: SessionView
-  review?: { intent: Intent; phase: 'loading' | 'ready' | 'failed' }
+  review?:
+    | { intent: Intent; phase: 'loading' | 'ready' }
+    | { intent: Intent; phase: 'failed'; failure: ReviewFailure }
   phase: Phase
   mode?: AccessMode
   partial: string
@@ -92,7 +111,10 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
       session,
       mode: session.mode,
       phase,
-      segment: Math.max(1, segments.length),
+      segment: Math.max(
+        1,
+        segments.length + Number(!!session.emptyCurrentSegment),
+      ),
       elapsed: segments.reduce((sum, s) => sum + s.durationMs, 0),
       startedAt: undefined,
       error:
@@ -152,6 +174,7 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
         session: {
           ...session,
           segments,
+          emptyCurrentSegment: false,
           revision: Math.max(event.revision, session.revision),
           transcriptVersion: event.transcriptVersion,
         },
@@ -183,7 +206,10 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
     update({
       phase: 'connecting',
       error: undefined,
-      segment: Math.max(1, session.segments.length + Number(next)),
+      segment: Math.max(
+        1,
+        session.segments.length + Number(next || !!session.emptyCurrentSegment),
+      ),
     })
     const local = recording.controller.signal
     try {
@@ -294,12 +320,16 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
       ...scope,
       signal: AbortSignal.any([local, AbortSignal.timeout(180_000)]),
     })
+    function fail(failure: ReviewFailure) {
+      if (!local.aborted)
+        update({ review: { intent, phase: 'failed', failure } })
+    }
     update({ review: { intent, phase: 'loading' } })
     try {
       const wasRecording = Boolean(active)
       const saved = await drain()
       local.throwIfAborted()
-      if (wasRecording && state.error) throw new Error('unconfirmed')
+      if (wasRecording && state.error) return fail('unconfirmed')
       const { reports, transcriptVersion } = saved
       const latest = reports.at(-1)
       let expected = latest
@@ -307,11 +337,8 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
         intent === 'assess' &&
         latest?.transcriptVersion !== transcriptVersion
       ) {
-        if (
-          saved.status !== 'draft' ||
-          !saved.segments.some(s => s.text.trim())
-        )
-          throw new Error('unavailable')
+        if (saved.status !== 'draft') return fail('conflict')
+        if (!saved.segments.some(s => s.text.trim())) return fail('unconfirmed')
         expected = await client.assess(id, transcriptVersion)
         local.throwIfAborted()
       }
@@ -324,12 +351,12 @@ function createRoom(scope: Scope, id: string, notify: (state: State) => void) {
           detail.transcriptVersion !== transcriptVersion ||
           detail.reports.at(-1)?.id !== expected?.id
         )
-          throw new Error('stale')
+          return fail('conflict')
         restore(detail, state.error)
       }
       update({ review: { intent, phase: 'ready' } })
-    } catch {
-      if (!local.aborted) update({ review: { intent, phase: 'failed' } })
+    } catch (error) {
+      fail(state.error === conflict ? 'conflict' : reviewFailure(error))
     } finally {
       if (reviewing === request) reviewing = undefined
     }
