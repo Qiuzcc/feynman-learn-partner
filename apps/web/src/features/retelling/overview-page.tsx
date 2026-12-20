@@ -19,7 +19,7 @@ import {
   loadSession,
   useRetellingQuery,
 } from './api'
-import { Listener } from './listener'
+import { ListeningMascot } from '@/components/mascots/listening-mascot'
 import { PrepareDialog } from './prepare-dialog'
 import { ReportView, StatusBar } from './report-view'
 import { MemoryRetry } from './finish-dialog'
@@ -109,7 +109,7 @@ function Suggestion({ doc, start }: { doc?: Doc; start: (doc: Doc) => void }) {
         </a>
       )}
       <div className="absolute top-[47%] right-[4%] -z-10 grid aspect-square w-[23%] -translate-y-1/2 place-items-center before:absolute before:-inset-[15%] before:rounded-full before:border before:border-[#85cfc85e] after:absolute after:-inset-[36%] after:rounded-full after:border after:border-[#85cfc82f]">
-        <Listener className="h-auto w-full drop-shadow-[0_9px_10px_#308c892a]" />
+        <ListeningMascot className="h-auto w-full drop-shadow-[0_9px_10px_#308c892a]" />
       </div>
     </section>
   )

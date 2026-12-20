@@ -1,21 +1,24 @@
 import { useId } from 'react'
+import { MintGradient } from './mint-gradient'
 
-export function Listener({ className }: { className?: string }) {
+export function ListeningMascot({ className }: { className?: string }) {
   const id = useId()
   return (
     <svg
       className={className}
+      focusable="false"
       viewBox="0 0 132 120"
       fill="none"
       aria-hidden="true"
     >
       <defs>
-        <radialGradient id={`${id}-mint`} cx=".42" cy=".28" r=".78">
-          <stop stopColor="#f1fffb" />
-          <stop offset=".55" stopColor="#b7f3e1" />
-          <stop offset=".86" stopColor="#73d9c9" />
-          <stop offset="1" stopColor="#50b5b9" />
-        </radialGradient>
+        <MintGradient
+          id={`${id}-mint`}
+          cx=".42"
+          cy=".28"
+          r=".78"
+          midtone={0.55}
+        />
         <linearGradient id={`${id}-headband`} x2="0" y2="1">
           <stop stopColor="#54bfaf" />
           <stop offset="1" stopColor="#166467" />

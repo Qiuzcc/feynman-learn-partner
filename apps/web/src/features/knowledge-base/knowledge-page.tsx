@@ -9,7 +9,7 @@ import { useNavigate } from '@tanstack/react-router'
 
 import { Upload } from 'lucide-react'
 import type { Scope } from '@/lib/workspace'
-import { ReadingMascot } from './reading-mascot'
+import { ReadingMascot } from '@/components/mascots/reading-mascot'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
@@ -272,7 +272,12 @@ export function KnowledgePage({
               <Upload aria-hidden="true" />
               {importing ? '正在导入…' : '导入 Markdown'}
             </Button>
-            <ReadingMascot />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 right-[7%] w-[27%] max-w-[140px] -translate-y-1/2 before:absolute before:-inset-[6%] before:rounded-full before:border before:border-[#85cfc85e] after:absolute after:-inset-[24%] after:rounded-full after:border after:border-[#85cfc82f] @max-[761px]:right-[5%] @max-[381px]:right-[1%] @max-[381px]:w-[24%]"
+            >
+              <ReadingMascot className="relative w-full drop-shadow-[0_9px_10px_#308c892a]" />
+            </div>
           </section>
           <DocumentList
             documents={documents}

@@ -70,6 +70,10 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 复述功能内的 [audio](src/features/retelling/audio/capture.ts) 在用户主动录音时获取麦克风，使用本地 AudioWorklet 输出单声道 16 kHz PCM16LE。调用方在正常暂停时等待 `stop()` 交付残帧，在取消或工作区释放时通过 `AbortSignal` 立即丢弃待发帧。采集模块负责关闭音频上下文和所有轨道，设备断开或处理器异常通过 `interrupted` 通知调用方。音频不落盘，模块不持有转写连接与复述记录。
 
+## 品牌吉祥物
+
+[mascots](src/components/mascots/) 集中维护思考、阅读和倾听三种形象。每个组件只绘制装饰性 SVG，通过 `className` 接受外部样式，用 React 的 `useId` 隔离渐变和图形引用。欢迎区、知识库、复述概览和录音页分别决定所用形象、尺寸、位置和背景。组件不读取业务状态或引用功能目录。
+
 ## 对话 UI 与欢迎页复用
 
 对话区与知识文档面板共用 [ScrollViewport](src/components/ui/scroll-viewport.tsx)，各自管理滚动条的显隐。面板提供滚动容器，内嵌的 Markdown 编辑器关闭自身滚动，避免出现双滚动条。
