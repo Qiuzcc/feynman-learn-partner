@@ -20,6 +20,7 @@ import { Route as SettingsAccountRouteImport } from './routes/settings/account'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings/appearance'
 import { Route as SettingsConversationRouteImport } from './routes/settings/conversation'
 import { Route as SettingsModelsRouteImport } from './routes/settings/models'
+import { Route as SettingsSpeechRouteImport } from './routes/settings/speech'
 import { Route as SettingsWebSearchRouteImport } from './routes/settings/web-search'
 import { Route as SettingsWorkflowRouteImport } from './routes/settings/workflow'
 
@@ -78,6 +79,11 @@ const SettingsModelsRoute = SettingsModelsRouteImport.update({
   path: '/models',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
+const SettingsSpeechRoute = SettingsSpeechRouteImport.update({
+  id: '/speech',
+  path: '/speech',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
 const SettingsWebSearchRoute = SettingsWebSearchRouteImport.update({
   id: '/web-search',
   path: '/web-search',
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
+  '/settings/speech': typeof SettingsSpeechRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
   '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge/': typeof KnowledgeIndexRoute
@@ -113,6 +120,7 @@ export interface FileRoutesByTo {
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
+  '/settings/speech': typeof SettingsSpeechRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
   '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge': typeof KnowledgeIndexRoute
@@ -129,6 +137,7 @@ export interface FileRoutesById {
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
+  '/settings/speech': typeof SettingsSpeechRoute
   '/settings/web-search': typeof SettingsWebSearchRoute
   '/settings/workflow': typeof SettingsWorkflowRoute
   '/knowledge/': typeof KnowledgeIndexRoute
@@ -146,6 +155,7 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
+    | '/settings/speech'
     | '/settings/web-search'
     | '/settings/workflow'
     | '/knowledge/'
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
+    | '/settings/speech'
     | '/settings/web-search'
     | '/settings/workflow'
     | '/knowledge'
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
+    | '/settings/speech'
     | '/settings/web-search'
     | '/settings/workflow'
     | '/knowledge/'
@@ -269,6 +281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsModelsRouteImport
       parentRoute: typeof SettingsRouteRoute
     }
+    '/settings/speech': {
+      id: '/settings/speech'
+      path: '/speech'
+      fullPath: '/settings/speech'
+      preLoaderRoute: typeof SettingsSpeechRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
     '/settings/web-search': {
       id: '/settings/web-search'
       path: '/web-search'
@@ -291,6 +310,7 @@ interface SettingsRouteRouteChildren {
   SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsConversationRoute: typeof SettingsConversationRoute
   SettingsModelsRoute: typeof SettingsModelsRoute
+  SettingsSpeechRoute: typeof SettingsSpeechRoute
   SettingsWebSearchRoute: typeof SettingsWebSearchRoute
   SettingsWorkflowRoute: typeof SettingsWorkflowRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
@@ -301,6 +321,7 @@ const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
   SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsConversationRoute: SettingsConversationRoute,
   SettingsModelsRoute: SettingsModelsRoute,
+  SettingsSpeechRoute: SettingsSpeechRoute,
   SettingsWebSearchRoute: SettingsWebSearchRoute,
   SettingsWorkflowRoute: SettingsWorkflowRoute,
   SettingsIndexRoute: SettingsIndexRoute,

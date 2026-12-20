@@ -7,6 +7,7 @@ const targets = new Set([
   '/settings/account',
   '/settings/models',
   '/settings/web-search',
+  '/settings/speech',
   '/settings/conversation',
   '/settings/workflow',
 ])
