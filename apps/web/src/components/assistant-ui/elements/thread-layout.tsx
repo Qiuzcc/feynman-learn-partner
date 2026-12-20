@@ -43,6 +43,7 @@ export function ThreadFooter({
     <div
       {...props}
       data-slot="aui_thread-viewport-footer"
+      data-welcome={!docked || undefined}
       className={`aui-thread-viewport-footer bg-background flex shrink-0 flex-col gap-4 overflow-visible pb-4 md:pb-6${docked ? ' sticky bottom-0 mt-auto rounded-t-(--composer-radius)' : ''}`}
     />
   )
