@@ -45,3 +45,19 @@ if (detail.status === 409) {
   // @ts-expect-error 冲突响应不能按成功体消费
   void result.conversation
 }
+
+const ai = await settings['ai-services'].$post({
+  json: {
+    provider: 'bailian',
+    modelIds: ['demo'],
+    speech: true,
+    webSearch: true,
+    credentials: { shared: { connectionId: 'demo' } },
+  },
+})
+if (ai.status === 200 || ai.status === 422) {
+  const result = await ai.json()
+  void result.settings.searchSettings.active
+  // @ts-expect-error 服务摘要不包含密钥
+  void result.settings.reusableConnections[0]?.apiKey
+}

@@ -81,6 +81,9 @@ beforeEach(() => {
           },
         ],
         connections: [],
+        searchSettings: { active: null, providers: [] },
+        speechSettings: { active: null, version: 0, providers: [] },
+        reusableConnections: [],
         providerPresets: [],
         conversationDefaults: {},
       })

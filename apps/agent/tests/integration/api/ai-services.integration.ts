@@ -50,14 +50,12 @@ test('按目录顺序保存通过项，失败、重复、取消和冲突没有�
   }
   const signal = new AbortController().signal
   try {
-    await db
-      .insert(user)
-      .values({
-        id: userId,
-        email: userId + '@test.invalid',
-        name: 'test',
-        emailVerified: true,
-      })
+    await db.insert(user).values({
+      id: userId,
+      email: userId + '@test.invalid',
+      name: 'test',
+      emailVerified: true,
+    })
     const failed = await store.connectServices(
       0,
       { ...input, modelIds: ['qwen3.7-plus'] },
@@ -92,6 +90,88 @@ test('按目录顺序保存通过项，失败、重复、取消和冲突没有�
     assert.equal(repeated.settings.version, 1)
   } finally {
     await db.delete(user).where(eq(user.id, userId))
+    await pools.close()
+  }
+})
+
+import { startBackend } from '../../../src/api/server'
+import { registerClient } from '../../helpers/backend'
+test('版本化接入接口不回显凭据，区分 400、409、422 和部分成功', async () => {
+  const pools = await prepareBackendDatabase()
+  const url = 'http://127.0.0.1:4294'
+  const server = await startBackend({
+    pools,
+    baseURL: url,
+    origins: [url],
+    secret: 'backend-test-secret-at-least-32-characters',
+    encryptionKey: randomBytes(32).toString('base64'),
+    registrationOpen: true,
+    modelTester: async ({ models }) =>
+      models.map(({ modelId }) =>
+        modelId === 'qwen4-max'
+          ? { modelId, success: true }
+          : { modelId, success: false, error: 'fake-sensitive-value' },
+      ),
+  })
+  const { userId, cookie } = await registerClient(url)
+  const input = {
+    provider: 'bailian',
+    modelIds: ['qwen3.7-plus'],
+    speech: false,
+    webSearch: false,
+    credentials: {
+      shared: { apiKey: 'fake-sensitive-value', workspaceId: 'ws' },
+    },
+  }
+  const send = (body: unknown, version?: number, method = 'POST') =>
+    fetch(url + '/settings/ai-services', {
+      method,
+      headers: {
+        origin: url,
+        cookie,
+        'X-Expected-User-Id': userId,
+        'content-type': 'application/json',
+        ...(version === undefined ? {} : { 'If-Match': '"' + version + '"' }),
+      },
+      body: JSON.stringify(body),
+    })
+  try {
+    assert.equal((await send(input)).status, 400)
+    assert.equal((await send({ ...input, baseUrl: url }, 0)).status, 400)
+    assert.equal((await send(input, 0)).status, 422)
+    const response = await send(
+      { ...input, modelIds: [...input.modelIds, 'qwen4-max'] },
+      0,
+    )
+    assert.equal(response.status, 200)
+    const result = await response.json()
+    assert.equal(result.settings.version, 1)
+    assert.equal(result.settings.speechSettings.version, 1)
+    assert.equal(result.settings.webSearch.apiKeyConfigured, false)
+    assert.equal(result.settings.reusableConnections.length, 1)
+    assert(
+      !/fake-sensitive-value|encryptedApiKey|nonce/.test(
+        JSON.stringify(result),
+      ),
+    )
+    assert.equal((await send(input, 0)).status, 409)
+    assert.equal(
+      (
+        await send(
+          {
+            service: 'models',
+            action: 'retest',
+            connectionId: result.settings.connections[0].id,
+          },
+          1,
+          'PUT',
+        )
+      ).status,
+      200,
+    )
+  } finally {
+    await server.close()
+    await pools.db.delete(user).where(eq(user.id, userId))
     await pools.close()
   }
 })

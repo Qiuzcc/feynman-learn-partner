@@ -245,7 +245,7 @@ export function modelBaseUrl(provider: Platform, workspaceId?: string) {
     '.cn-beijing.maas.aliyuncs.com/compatible-mode/v1'
   )
 }
-export const enabledPlatforms: readonly Platform[] = []
+export const enabledPlatforms: readonly Platform[] = ['bailian']
 export function getAiServicePresets(enabled: readonly Platform[]): Preset[] {
   return AI_SERVICE_MODEL_PRESETS.filter(p => enabled.includes(p.id)).map(
     p => ({

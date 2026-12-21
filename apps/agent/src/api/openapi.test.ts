@@ -32,3 +32,11 @@ it('身份响应含额外凭据时只能返回固定的 500', async () => {
     log.mockRestore()
   }
 })
+
+import * as settings from './routes/settings.routes'
+it('AI 服务的写入与管理都定义了部分成功和全部失败响应', () => {
+  for (const op of [settings.connect, settings.manage]) {
+    expect(op.path).toBe('/settings/ai-services')
+    expect(op.responses[422]).toBeDefined()
+  }
+})

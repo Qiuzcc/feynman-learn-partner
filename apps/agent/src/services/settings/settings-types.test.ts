@@ -78,6 +78,7 @@ describe('getAvailableContextLimits', () => {
 describe('PROVIDER_PRESETS', () => {
   it('contains the supported providers in display order', () => {
     expect(PROVIDER_PRESETS.map(item => item.id)).toEqual([
+      'bailian',
       'deepseek',
       'glm',
       'minimax',
@@ -92,6 +93,10 @@ describe('PROVIDER_PRESETS', () => {
       expect(preset.apiKeyUrl).toMatch(/^https:\/\//)
       expect(preset.models.length).toBeGreaterThan(0)
       for (const model of preset.models) {
+        if (['bailian', 'volcengine'].includes(preset.id)) {
+          expect(model.id).toBeTruthy()
+          continue
+        }
         expect(model.contextWindow).toBeGreaterThan(0)
         expect(model.reasoningLevels).toContain(model.defaultReasoningLevel)
         expect(model.reasoningLevels).toEqual(

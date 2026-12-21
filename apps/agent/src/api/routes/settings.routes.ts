@@ -10,11 +10,14 @@ import {
 import { createRoute, z } from '@hono/zod-openapi'
 import * as schema from '../../schemas/settings'
 
-const settings = json(schema.settingsView, '设置与当前版本', {
+const example: schema.SettingsResponse = {
   workflowModels: { mode: 'follow' },
   models: [],
   connections: [],
   providerPresets: [],
+  searchSettings: { active: null, providers: [] },
+  speechSettings: { active: null, version: 0, providers: [] },
+  reusableConnections: [],
   webSearch: {
     provider: 'deepseek',
     apiKeyConfigured: false,
@@ -26,7 +29,8 @@ const settings = json(schema.settingsView, '设置与当前版本', {
     contextUsageLimit: null,
   },
   version: 0,
-})
+}
+const settings = json(schema.settingsView, '设置与当前版本', example)
 const speech = json(schema.speechView, '语音配置摘要与当前版本', {
   version: 0,
   active: null,
@@ -121,4 +125,29 @@ export const defaults = createRoute({
   middleware: acceptJson,
   request: { body: body(schema.defaultsInput) },
   responses: { ...write, 200: settings },
+})
+
+const serviceResponses = {
+  ...write,
+  200: json(schema.connectServicesResponse, '接入、管理或跳过的服务', {
+    settings: example,
+    results: [],
+  }),
+  422: json(schema.connectServicesResponse, '服务测试未通过'),
+}
+export const connect = createRoute({
+  ...operation('设置', 'connectServices', '接入 AI 服务', true),
+  method: 'post',
+  path: '/settings/ai-services',
+  middleware: acceptJson,
+  request: { body: body(schema.connectServicesInput) },
+  responses: serviceResponses,
+})
+export const manage = createRoute({
+  ...operation('设置', 'manageService', '管理 AI 服务', true),
+  method: 'put',
+  path: '/settings/ai-services',
+  middleware: acceptJson,
+  request: { body: body(schema.manageServiceInput) },
+  responses: serviceResponses,
 })

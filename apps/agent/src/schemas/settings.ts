@@ -141,12 +141,11 @@ const snapshot = z.strictObject({
     contextUsageLimit: z.number().nullable(),
   }),
 })
-export const settingsView = snapshot.extend({
-  providerPresets: z.array(preset),
-  version: z.number(),
-})
 const speechProvider = z.enum(['bailian', 'volcengine'])
 const speechSummary = {
+  status: status.optional(),
+  lastTestedAt: text.nullable().optional(),
+  lastError: text.nullable().optional(),
   displayName: text,
   modelLabel: text,
   apiKeyUrl: text,
@@ -165,6 +164,32 @@ export const speechView = z.strictObject({
       }),
       z.strictObject({ ...speechSummary, provider: z.literal('volcengine') }),
     ]),
+  ),
+})
+const searchProvider = z.enum(['bailian', 'volcengine', 'deepseek'])
+export const settingsView = snapshot.extend({
+  providerPresets: z.array(preset),
+  version: z.number(),
+  speechSettings: speechView,
+  searchSettings: z.strictObject({
+    active: searchProvider.nullable(),
+    providers: z.array(
+      z.strictObject({
+        provider: searchProvider,
+        configured: z.boolean(),
+        status,
+        lastTestedAt: text.nullable(),
+        lastError: text.nullable(),
+      }),
+    ),
+  }),
+  reusableConnections: z.array(
+    z.strictObject({
+      connectionId: text,
+      workspaceId: text,
+      provider: z.literal('bailian'),
+      services: z.array(z.enum(['speech', 'models', 'webSearch'])),
+    }),
   ),
 })
 export type ModelTestResult = z.output<typeof modelTest>

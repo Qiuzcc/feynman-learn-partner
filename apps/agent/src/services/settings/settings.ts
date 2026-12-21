@@ -6,6 +6,7 @@ import { resolveBailianCredential } from './bailian-credentials'
 import type { ConnectServicesInput } from '../../schemas/settings'
 import { openServiceKey, cleanUnusedCredentials } from './bailian-credentials'
 import {
+  readSearchSettings,
   searchRecord,
   searchScope,
   writeSearchSettings,
@@ -29,6 +30,9 @@ import {
   modelConnections,
   modelEntries,
   knowledgeRuns,
+  bailianCredentials,
+  speechSettings,
+  webSearchSettings,
   userSettings,
 } from '../../db/schema'
 import { modelReasoning, PROVIDER_PRESETS } from './provider-presets'
@@ -144,9 +148,12 @@ export class SettingsStore {
   private scope(id: string, purpose: Scope['purpose'] = 'model'): Scope {
     return { userId: this.owner.userId, purpose, id }
   }
-  private async snapshot(
-    tx: BackendPools['db'] | Tx = this.deps.db,
-  ): Promise<View> {
+  private async snapshot(tx?: Tx): Promise<View> {
+    if (!tx)
+      return this.deps.db.transaction(t => this.snapshot(t), {
+        isolationLevel: 'repeatable read',
+        accessMode: 'read only',
+      })
     const settings = await tx
       .select()
       .from(userSettings)
@@ -163,6 +170,57 @@ export class SettingsStore {
       .from(modelConnections)
       .where(eq(modelConnections.userId, this.owner.userId))
       .orderBy(modelConnections.createdAt, modelConnections.id)
+    const { userId } = this.owner
+    const reusableConnections: View['reusableConnections'] = []
+    const [voice] = await tx
+      .select({
+        id: speechSettings.bailianCredentialId,
+        workspaceId: speechSettings.workspaceId,
+      })
+      .from(speechSettings)
+      .where(
+        and(
+          eq(speechSettings.userId, userId),
+          eq(speechSettings.provider, 'bailian'),
+        ),
+      )
+    const [web] = await tx
+      .select({ id: webSearchSettings.bailianCredentialId })
+      .from(webSearchSettings)
+      .where(
+        and(
+          eq(webSearchSettings.userId, userId),
+          eq(webSearchSettings.provider, 'bailian'),
+        ),
+      )
+    if (voice?.workspaceId && !voice.id)
+      reusableConnections.push({
+        connectionId: 'speech:bailian',
+        provider: 'bailian',
+        workspaceId: voice.workspaceId,
+        services: ['speech'],
+      })
+    for (const { id, workspaceId } of await tx
+      .select({
+        id: bailianCredentials.id,
+        workspaceId: bailianCredentials.workspaceId,
+      })
+      .from(bailianCredentials)
+      .where(eq(bailianCredentials.userId, userId))
+      .orderBy(bailianCredentials.createdAt)) {
+      const services: View['reusableConnections'][number]['services'] = []
+      if (connections.some(c => c.bailianCredentialId === id))
+        services.push('models')
+      if (voice?.id === id) services.push('speech')
+      if (web?.id === id) services.push('webSearch')
+      if (services.length)
+        reusableConnections.push({
+          connectionId: id,
+          provider: 'bailian',
+          workspaceId,
+          services,
+        })
+    }
     const legacy = await searchRecord(tx, this.owner.userId, 'deepseek')
     const snapshot: SettingsSnapshot = {
       workflowModels: s?.workflowModels ?? { mode: 'follow' },
@@ -192,6 +250,9 @@ export class SettingsStore {
     }
     return {
       ...snapshot,
+      reusableConnections,
+      searchSettings: await readSearchSettings(tx, userId),
+      speechSettings: await readSpeechSettings(tx, userId),
       providerPresets: PROVIDER_PRESETS,
       version: s?.version ?? 0,
     }

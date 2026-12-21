@@ -58,6 +58,30 @@ export function settingsRoutes(
         200,
       ),
     )
+    .openapi(spec.connect, async c => {
+      const result = output(
+        spec.connect,
+        await c
+          .get('store')
+          .connectServices(version(c), c.req.valid('json'), c.req.raw.signal),
+      )
+      return result.results.some(r => r.status === 'failed') &&
+        !result.results.some(r => r.status === 'saved')
+        ? c.json(result, 422)
+        : c.json(result, 200)
+    })
+    .openapi(spec.manage, async c => {
+      const result = output(
+        spec.manage,
+        await c
+          .get('store')
+          .manageService(version(c), c.req.valid('json'), c.req.raw.signal),
+      )
+      return result.results.some(r => r.status === 'failed') &&
+        !result.results.some(r => r.status === 'saved')
+        ? c.json(result, 422)
+        : c.json(result, 200)
+    })
     .openapi(spec.create, async c =>
       c.json(
         output(

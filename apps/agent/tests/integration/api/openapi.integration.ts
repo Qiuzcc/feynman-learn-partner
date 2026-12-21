@@ -156,7 +156,7 @@ test('开发后端从完整注册表提供 OpenAPI，非回环监听不注册文
           >,
         ),
       )
-    assert.equal(settings.length, 9)
+    assert.equal(settings.length, 11)
     for (const [method, op] of settings)
       assert.equal(
         op.parameters?.some(
@@ -181,6 +181,8 @@ const expected = [
   ['GET /readyz', 'GET /auth/registration-status', 'GET /identity'],
   [
     'GET /settings',
+    'POST /settings/ai-services',
+    'PUT /settings/ai-services',
     'GET /settings/speech',
     'PUT /settings/speech',
     'POST /settings/models',
@@ -295,7 +297,7 @@ function verifyDocument(
     }
   }
   verifyRoutes(routes, operations)
-  assert.deepEqual([ids.size, expectedUser, ifMatch], [42, 39, 7])
+  assert.deepEqual([ids.size, expectedUser, ifMatch], [44, 41, 9])
 }
 test('清单能定位遗漏操作、未登记路径和混入文档的聊天或升级接口', () => {
   const operations = expected.flat()

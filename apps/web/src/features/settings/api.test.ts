@@ -30,6 +30,9 @@ const snapshot: SettingsResponse & { version: number } = {
     reasoningLevel: 'high',
     contextUsageLimit: null,
   },
+  searchSettings: { active: null, providers: [] },
+  speechSettings: { active: null, version: 0, providers: [] },
+  reusableConnections: [],
   providerPresets: [],
 }
 

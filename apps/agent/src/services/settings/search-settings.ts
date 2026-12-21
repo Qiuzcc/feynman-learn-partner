@@ -48,7 +48,8 @@ export async function readSearchSettings(db: Reader, userId: string) {
             {
               provider: r.provider,
               configured: true,
-              status: r.status ?? 'untested',
+              status: (r.status ?? 'untested') as
+                'untested' | 'connected' | 'error',
               lastTestedAt: r.lastTestedAt?.toISOString() ?? null,
               lastError: r.lastError,
             },

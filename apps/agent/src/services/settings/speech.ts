@@ -43,10 +43,22 @@ export async function readSpeechSettings(
       active: userSettings.activeSpeechProvider,
       provider: speechSettings.provider,
       workspaceId: speechSettings.workspaceId,
+      status: speechSettings.status,
+      lastTestedAt: speechSettings.lastTestedAt,
+      lastError: speechSettings.lastError,
     })
     .from(userSettings)
     .leftJoin(speechSettings, eq(speechSettings.userId, userSettings.userId))
     .where(eq(userSettings.userId, userId))
+  const testStatus = (row: (typeof rows)[number] | undefined) =>
+    row
+      ? {
+          status: (row.status ?? 'untested') as
+            'untested' | 'connected' | 'error',
+          lastTestedAt: row.lastTestedAt?.toISOString() ?? null,
+          lastError: row.lastError,
+        }
+      : {}
   const ali = rows.find(row => row.provider === bailian.provider)
   const volc = rows.find(row => row.provider === volcengine.provider)
   return {
@@ -55,11 +67,13 @@ export async function readSpeechSettings(
     providers: [
       {
         ...summary(bailian, Boolean(ali)),
+        ...testStatus(ali),
         provider: bailian.provider,
         workspaceId: ali?.workspaceId ?? null,
       },
       {
         ...summary(volcengine, Boolean(volc)),
+        ...testStatus(volc),
         provider: volcengine.provider,
       },
     ],

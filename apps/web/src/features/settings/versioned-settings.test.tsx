@@ -20,6 +20,9 @@ let scope: Scope
 const snapshot: SettingsView = {
   version: 0,
   connections: [],
+  searchSettings: { active: null, providers: [] },
+  speechSettings: { active: null, version: 0, providers: [] },
+  reusableConnections: [],
   providerPresets: [],
   models: [
     {
