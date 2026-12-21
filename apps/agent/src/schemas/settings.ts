@@ -184,7 +184,7 @@ export type SaveSpeechInput = z.input<typeof speechInput>
 
 const keyInput = z.string().trim().min(1).max(4096).meta({ writeOnly: true })
 const reference = z.strictObject({ connectionId: z.string().min(1).max(128) })
-const sharedSource = z.union([
+export const sharedSource = z.union([
   reference,
   z.strictObject({
     workspaceId: workspace,
@@ -241,3 +241,28 @@ export const connectServicesResponse = z.strictObject({
 export type ConnectServicesInput = z.output<typeof connectServicesInput>
 export type ConnectServicesResult = z.output<typeof connectServicesResponse>
 export type ServiceResult = z.output<typeof serviceResult>
+
+const serviceTarget = {
+  service: z.enum(['speech', 'webSearch']),
+  provider: z.enum(['bailian', 'volcengine', 'deepseek']),
+}
+const connectionTarget = {
+  service: z.literal('models'),
+  connectionId: text.min(1),
+}
+export const manageServiceInput = z.union([
+  z.strictObject({ ...serviceTarget, action: z.enum(['switch', 'retest']) }),
+  z.strictObject({
+    ...serviceTarget,
+    action: z.enum(['add', 'replace']),
+    credential: z.union([sharedSource, ownSource]),
+  }),
+  z.strictObject({ ...connectionTarget, action: z.literal('retest') }),
+  z.strictObject({
+    ...connectionTarget,
+    action: z.literal('replace'),
+    apiKey: keyInput,
+    confirmedModelIds: z.array(text.min(1)).min(1),
+  }),
+])
+export type ManageServiceInput = z.output<typeof manageServiceInput>

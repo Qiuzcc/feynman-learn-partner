@@ -1,3 +1,5 @@
+import { manage } from './service-selection'
+import type { ManageServiceInput } from '../../schemas/settings'
 import type { SearchClient } from '../../mastra/tools/search-client'
 import { connect, providerSearch, type ServiceContext } from './ai-services'
 import { resolveBailianCredential } from './bailian-credentials'
@@ -124,6 +126,13 @@ export class SettingsStore {
       defaults: row => initialDefaults(model(row)),
       commit: work => this.transaction(version, work),
     }
+  }
+  async manageService(
+    version: number,
+    input: ManageServiceInput,
+    signal: AbortSignal,
+  ) {
+    return manage(await this.serviceContext(version, signal), input)
   }
   async connectServices(
     version: number,
