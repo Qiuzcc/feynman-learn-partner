@@ -131,9 +131,43 @@ export async function startProviders(host = '127.0.0.1', port = 0) {
           : []
         const hasToolResult =
           roles.lastIndexOf('tool') > roles.lastIndexOf('user')
-        if (lastUserText(body).includes('joint-search') && !hasToolResult) {
+        const userText = lastUserText(body)
+        const search = userText.includes('joint-search')
+        if (search) {
+          const delta = {
+            reasoning_content: hasToolResult ? 'after-search' : 'before-search',
+          }
           response.write(
-            `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call-joint-search', type: 'function', function: { name: 'webSearchTool', arguments: JSON.stringify({ query: 'joint-query' }) } }] }, finish_reason: null }] })}\n\n`,
+            `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`,
+          )
+        }
+        if (search && !hasToolResult) {
+          const toolCalls = [
+            {
+              index: 0,
+              id: 'call-joint-search',
+              type: 'function',
+              function: {
+                name: 'webSearchTool',
+                arguments: JSON.stringify({ query: 'joint-query' }),
+              },
+            },
+          ]
+          if (userText.includes('joint-search-and-memory')) {
+            toolCalls.push({
+              index: 1,
+              id: 'call-joint-memory',
+              type: 'function',
+              function: {
+                name: 'updateWorkingMemory',
+                arguments: JSON.stringify({
+                  memory: { name: 'joint-private-name' },
+                }),
+              },
+            })
+          }
+          response.write(
+            `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: { tool_calls: toolCalls }, finish_reason: null }] })}\n\n`,
           )
           response.write(
             `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] })}\n\n`,
@@ -236,4 +270,70 @@ export async function startProviders(host = '127.0.0.1', port = 0) {
         server.close(error => (error ? reject(error) : resolve())),
       ),
   }
+}
+
+/** Only local, synthetic model and MCP responses. Never forward credentials. */
+export function createBailianFixture(modelUrl?: string) {
+  const calls: { host: string; path: string }[] = []
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const { hostname: host, pathname: path } = new URL(
+      input instanceof Request ? input.url : String(input),
+    )
+    calls.push({ host, path })
+    if (
+      host !== 'test.cn-beijing.maas.aliyuncs.com' ||
+      new Headers(init?.headers).get('authorization') !== 'Bearer synthetic'
+    )
+      return new Response(null, { status: 403 })
+    if (path === '/compatible-mode/v1/chat/completions') {
+      if (modelUrl)
+        return fetch(modelUrl + '/chat/completions', {
+          method: 'POST',
+          body: init?.body ?? null,
+          signal: init?.signal ?? null,
+        })
+      return Response.json({ choices: [{ message: { content: 'OK' } }] })
+    }
+    if (
+      !/^\/api\/v1\/mcp\/servers\/(WebSearch|WebFetch)\/tools(\/call)?$/.test(
+        path,
+      )
+    )
+      throw Error('Unexpected fixture request')
+    const search = path.includes('WebSearch')
+    const name = search ? 'web_search' : 'web_fetch'
+    if (!init?.body)
+      return Response.json({
+        success: true,
+        data: [
+          {
+            name,
+            inputSchema: {
+              properties: { [search ? 'query' : 'url']: { type: 'string' } },
+            },
+          },
+        ],
+      })
+    const body = JSON.parse(String(init.body))
+    if (body.tool_name !== name || !body.tool_params[search ? 'query' : 'url'])
+      return Response.json({ success: false })
+    const text = JSON.stringify(
+      search
+        ? {
+            results: [
+              {
+                url: 'https://example.com',
+                title: 'Example',
+                snippet: 'result',
+              },
+            ],
+          }
+        : { title: 'Example', content: 'example body' },
+    )
+    return Response.json({
+      success: true,
+      data: { isError: false, content: [{ type: 'text', text }] },
+    })
+  }
+  return { calls, fetchImpl }
 }

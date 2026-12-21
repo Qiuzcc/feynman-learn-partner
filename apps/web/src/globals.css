@@ -227,6 +227,12 @@
   max-width: 100%;
 }
 
+/* 覆盖 Streamdown 的内联占位样式，避免代码块高度回缩打断对话自动滚动。 */
+[data-slot='aui_thread-viewport'] [data-streamdown='code-block'] {
+  content-visibility: visible !important;
+  contain-intrinsic-size: none !important;
+}
+
 .auto-hide-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;

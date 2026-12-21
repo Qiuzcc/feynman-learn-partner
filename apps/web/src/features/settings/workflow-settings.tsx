@@ -1,3 +1,4 @@
+import { platformModelName } from './models/model-options'
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { FileText, ListTree } from 'lucide-react'
@@ -63,7 +64,7 @@ function StageRow({
   const [, title, Icon] = stage
   const model = models.find(item => item.id === value.modelEntryId)
   const unsupported = model && !supportsReasoning(model)
-  const modelName = (item: ModelEntry) => item.displayName || item.modelId
+  const modelName = platformModelName
   return (
     <div className={grid} role="group" aria-label={title}>
       <h3 className="flex items-center gap-2 font-medium @min-[430px]:col-span-2 @min-[620px]:col-span-1">

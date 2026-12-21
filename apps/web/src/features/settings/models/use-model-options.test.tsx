@@ -51,6 +51,9 @@ const snapshot: SettingsResponse = {
     reasoningLevel: 'high',
     contextUsageLimit: 200_000,
   },
+  searchSettings: { active: null, providers: [] },
+  speechSettings: { active: null, version: 0, providers: [] },
+  reusableConnections: [],
   providerPresets: [],
 }
 

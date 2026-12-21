@@ -23,12 +23,14 @@ User working memory:`
 export type GenerateWelcomeSuggestionsInput = {
   runtimeConfig: ConversationRuntimeConfig
   apiKey: string
+  fetchImpl?: typeof fetch
   workingMemory: string | null
   signal?: AbortSignal
 }
 
 export async function generateWelcomeSuggestions({
   runtimeConfig,
+  fetchImpl,
   apiKey,
   workingMemory,
   signal,
@@ -38,7 +40,11 @@ export async function generateWelcomeSuggestions({
     ? JSON.stringify(profile)
     : '(empty)'
   const { text } = await generateText({
-    model: createRuntimeModel(runtimeConfig, apiKey) as LanguageModel,
+    model: createRuntimeModel(
+      runtimeConfig,
+      apiKey,
+      fetchImpl,
+    ) as LanguageModel,
     prompt: `${SUGGESTION_PROMPT}${content}`,
     ...(signal ? { abortSignal: signal } : {}),
   })

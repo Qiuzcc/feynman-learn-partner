@@ -1,3 +1,7 @@
+import { ServiceModelPicker } from '../service-model-picker'
+import { BailianFields, links } from '../service-fields'
+import { ApiKeyField } from '../api-key-field'
+import { buildInput, initialDraft, type Draft } from '../use-ai-services'
 import { useMemo, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import {
@@ -42,6 +46,10 @@ export function AddModelDialog({
   const [modelNames, setModelNames] = useState('')
   const [contextWindow, setContextWindow] = useState('')
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [draft, setDraft] = useState(() => initialDraft('bailian', initial))
+  function patch(change: Partial<Draft>) {
+    setDraft(d => ({ ...d, ...change }))
+  }
   const [apiKey, setApiKey] = useState('')
   const [showKey, setShowKey] = useState(false)
   const { loading, loadError } = form
@@ -71,13 +79,24 @@ export function AddModelDialog({
   }
 
   const provider = enabledPresets.find(preset => preset.id === providerId)
+  const platform =
+    mode === 'provider' &&
+    (providerId === 'bailian' || providerId === 'volcengine')
+      ? providerId
+      : null
+  const workspaceId =
+    form.settings?.reusableConnections.find(
+      c => c.connectionId === draft.connectionId,
+    )?.workspaceId ?? draft.workspaceId.trim()
   const existingModelIds = new Set(
     provider
       ? existingModels
           .filter(
             model =>
               model.providerId === provider.id &&
-              model.baseUrl === provider.baseUrl,
+              (platform === 'bailian'
+                ? new URL(model.baseUrl).hostname.split('.')[0] === workspaceId
+                : model.baseUrl === provider.baseUrl),
           )
           .map(model => model.modelId)
       : [],
@@ -108,8 +127,18 @@ export function AddModelDialog({
   const validContext =
     !contextWindow ||
     (Number.isInteger(Number(contextWindow)) && Number(contextWindow) > 0)
-  const valid =
-    mode === 'provider'
+  const serviceInput =
+    platform && form.settings
+      ? buildInput(form.settings, platform, {
+          ...draft,
+          modelIds: selectedModels.filter(id => !existingModelIds.has(id)),
+          speech: false,
+          webSearch: false,
+        })
+      : null
+  const valid = platform
+    ? !!serviceInput
+    : mode === 'provider'
       ? Boolean(
           provider &&
           selectedModels.some(modelId => !existingModelIds.has(modelId)) &&
@@ -122,6 +151,8 @@ export function AddModelDialog({
           (apiKey.trim() || hasStoredKey),
         )
   const dirty = Boolean(
+    draft.apiKey ||
+    draft.modelKey ||
     apiKey ||
     modelNames ||
     baseUrl ||
@@ -136,6 +167,15 @@ export function AddModelDialog({
   }
 
   function selectProvider(id: string) {
+    setDraft(
+      initialDraft(
+        id === 'volcengine' ? 'volcengine' : 'bailian',
+        form.settings,
+      ),
+    )
+    if (providerId) setApiKey('')
+    setShowKey(false)
+    setBatchResults([])
     setProviderId(id)
     setSelectedModels([])
     setError(null)
@@ -147,6 +187,26 @@ export function AddModelDialog({
     setError(null)
     setBatchResults([])
     try {
+      if (serviceInput) {
+        let failures: string[] = []
+        const next = await form.save(async version => {
+          const result = await form.api.connectServices(version, serviceInput)
+          failures = result.results
+            .filter(r => r.status === 'failed')
+            .map(r => r.modelId!)
+          return result.settings
+        })
+        onSaved(next)
+        if (failures.length) {
+          setSelectedModels(failures)
+          setDraft(initialDraft(serviceInput.provider, next))
+          setError(
+            '仅保存通过的模型。以下模型未通过，请核对权限和连接密钥后重试。' +
+              failures.join('、'),
+          )
+        } else onClose()
+        return
+      }
       const context = contextWindow ? Number(contextWindow) : undefined
       const input =
         mode === 'provider' && provider
@@ -208,7 +268,7 @@ export function AddModelDialog({
       }}
     >
       <DialogContent
-        className="max-w-[620px] wrap-anywhere"
+        className="max-h-[90dvh] max-w-[620px] overflow-y-auto wrap-anywhere"
         showCloseButton={!saving}
       >
         <DialogHeader>
@@ -232,6 +292,14 @@ export function AddModelDialog({
               className="border-b-2 px-3 py-2 text-body disabled:opacity-50 aria-selected:border-primary aria-selected:font-medium"
               onClick={() => {
                 setMode(value)
+                if (
+                  platform ||
+                  providerId === 'bailian' ||
+                  providerId === 'volcengine'
+                ) {
+                  setApiKey('')
+                  setDraft(initialDraft('bailian', form.settings))
+                }
                 setError(null)
               }}
             >
@@ -278,37 +346,48 @@ export function AddModelDialog({
                     该供应商下的模型均已添加
                   </p>
                 )}
-                {provider.models.map(model => (
-                  <label
-                    key={model.id}
-                    className="flex items-center gap-2 rounded-md border p-2 text-body"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={
-                        !existingModelIds.has(model.id) &&
-                        selectedModels.includes(model.id)
-                      }
-                      disabled={existingModelIds.has(model.id)}
-                      onChange={event =>
-                        setSelectedModels(current =>
-                          event.target.checked
-                            ? [...current, model.id]
-                            : current.filter(id => id !== model.id),
-                        )
-                      }
-                    />
-                    <span>{model.id}</span>
-                    {existingModelIds.has(model.id) && (
-                      <span className="text-muted-foreground">已添加</span>
-                    )}
-                    <span className="ml-auto text-muted-foreground">
-                      {model.contextWindow
-                        ? formatContextWindow(model.contextWindow)
-                        : ''}
-                    </span>
-                  </label>
-                ))}
+                {platform ? (
+                  <ServiceModelPicker
+                    key={platform}
+                    platform={platform}
+                    models={provider.models}
+                    connectedIds={[...existingModelIds]}
+                    selectedIds={selectedModels}
+                    onChange={setSelectedModels}
+                  />
+                ) : (
+                  provider.models.map(model => (
+                    <label
+                      key={model.id}
+                      className="flex items-center gap-2 rounded-md border p-2 text-body"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={
+                          !existingModelIds.has(model.id) &&
+                          selectedModels.includes(model.id)
+                        }
+                        disabled={existingModelIds.has(model.id)}
+                        onChange={event =>
+                          setSelectedModels(current =>
+                            event.target.checked
+                              ? [...current, model.id]
+                              : current.filter(id => id !== model.id),
+                          )
+                        }
+                      />
+                      <span>{model.id}</span>
+                      {existingModelIds.has(model.id) && (
+                        <span className="text-muted-foreground">已添加</span>
+                      )}
+                      <span className="ml-auto text-muted-foreground">
+                        {model.contextWindow
+                          ? formatContextWindow(model.contextWindow)
+                          : ''}
+                      </span>
+                    </label>
+                  ))
+                )}
               </fieldset>
             )}
           </div>
@@ -371,54 +450,80 @@ export function AddModelDialog({
             )}
           </div>
         )}
-        <div className="grid gap-1.5">
-          <div className="flex items-center justify-between gap-3">
-            <label
-              htmlFor="add-model-api-key"
-              className="text-body font-medium"
-            >
-              API Key
-            </label>
-            {mode === 'provider' && provider?.apiKeyUrl && (
-              <a
-                className="text-meta underline"
-                href={provider.apiKeyUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                获取 API Key
-              </a>
+        {platform && form.settings ? (
+          <fieldset disabled={saving}>
+            {platform === 'bailian' ? (
+              <BailianFields
+                draft={draft}
+                patch={patch}
+                service="models"
+                view={form.settings}
+              />
+            ) : draft.modelRef ? (
+              <p>复用已保存的方舟模型密钥</p>
+            ) : (
+              <ApiKeyField
+                provider="volcengine"
+                service="models"
+                href={links.models}
+                value={draft.modelKey}
+                onChange={modelKey => patch({ modelKey })}
+              />
             )}
+            <p className="mt-2 text-caption text-muted-foreground">
+              测试可能产生费用。仅添加通过的模型，已有默认值保持不变。
+            </p>
+          </fieldset>
+        ) : (
+          <div className="grid gap-1.5">
+            <div className="flex items-center justify-between gap-3">
+              <label
+                htmlFor="add-model-api-key"
+                className="text-body font-medium"
+              >
+                API Key
+              </label>
+              {mode === 'provider' && provider?.apiKeyUrl && (
+                <a
+                  className="text-meta underline"
+                  href={provider.apiKeyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  获取 API Key
+                </a>
+              )}
+            </div>
+            <div className="relative">
+              <input
+                id="add-model-api-key"
+                className={cn(settingsControlClass, 'pr-10')}
+                type={showKey ? 'text' : 'password'}
+                value={apiKey}
+                disabled={saving}
+                autoComplete="off"
+                aria-label="API Key"
+                onChange={event => setApiKey(event.target.value)}
+                placeholder={
+                  hasStoredKey ? '已配置，留空则不修改' : '请输入 API Key'
+                }
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="absolute top-1/2 right-1 -translate-y-1/2"
+                disabled={saving}
+                aria-label={showKey ? '隐藏 API Key' : '显示 API Key'}
+                title={showKey ? '隐藏 API Key' : '显示 API Key'}
+                onClick={() => setShowKey(current => !current)}
+              >
+                {showKey ? <EyeOff /> : <Eye />}
+              </Button>
+            </div>
           </div>
-          <div className="relative">
-            <input
-              id="add-model-api-key"
-              className={cn(settingsControlClass, 'pr-10')}
-              type={showKey ? 'text' : 'password'}
-              value={apiKey}
-              disabled={saving}
-              autoComplete="off"
-              aria-label="API Key"
-              onChange={event => setApiKey(event.target.value)}
-              placeholder={
-                hasStoredKey ? '已配置，留空则不修改' : '请输入 API Key'
-              }
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="absolute top-1/2 right-1 -translate-y-1/2"
-              disabled={saving}
-              aria-label={showKey ? '隐藏 API Key' : '显示 API Key'}
-              title={showKey ? '隐藏 API Key' : '显示 API Key'}
-              onClick={() => setShowKey(current => !current)}
-            >
-              {showKey ? <EyeOff /> : <Eye />}
-            </Button>
-          </div>
-        </div>
-        {hasStoredKey && apiKey && (
+        )}
+        {!platform && hasStoredKey && apiKey && (
           <p className="text-meta text-muted-foreground">
             轮换密钥会影响此连接下的所有模型。
           </p>

@@ -42,7 +42,7 @@ describe('personal assistant', () => {
     const agent = createPersonalAssistant({
       memory,
       model,
-      getWebSearchApiKey: async () => null,
+      getSearchClient: async () => null,
     })
     const ids = { threadId: 'thread', resourceId: 'resource' }
     try {
@@ -64,13 +64,13 @@ describe('personal assistant', () => {
     }
   })
 
-  it('registers both DeepSeek tools with resource-scoped memory', async () => {
+  it('registers both web tools with resource-scoped memory', async () => {
     const storage = new InMemoryStore({ id: 'agent-storage' })
     const memory = createAgentMemory(storage, resolveRuntimeModel)
     const agent = createPersonalAssistant({
       memory,
       model: resolveRuntimeModel,
-      getWebSearchApiKey: async () => null,
+      getSearchClient: async () => null,
     })
 
     const tools = await agent.listTools()
@@ -92,7 +92,7 @@ describe('personal assistant', () => {
     const agent = createPersonalAssistant({
       memory,
       model: resolveRuntimeModel,
-      getWebSearchApiKey: async () => null,
+      getSearchClient: async () => null,
     })
     const runtimeConfig: ConversationRuntimeConfig = {
       modelEntryId: 'model-a',
@@ -125,7 +125,7 @@ describe('personal assistant', () => {
     const agent = createPersonalAssistant({
       memory,
       model: resolveRuntimeModel,
-      getWebSearchApiKey: async () => null,
+      getSearchClient: async () => null,
     })
 
     expect(await agent.getInstructions()).toMatch(/\S/)

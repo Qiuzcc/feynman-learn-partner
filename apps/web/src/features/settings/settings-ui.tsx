@@ -28,20 +28,23 @@ export function SettingsSelect({
 
 export function SettingsPage({
   title,
+  secondary,
   description,
   action,
   children,
 }: {
   title: string
+  secondary?: boolean
   description: ReactNode
   action?: ReactNode
   children: ReactNode
 }) {
+  const Heading = secondary ? 'h2' : 'h1'
   return (
     <section className="@container mx-auto max-w-[880px] wrap-anywhere">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-[min(100%,17rem)]">
-          <h1 className="text-title font-medium">{title}</h1>
+          <Heading className="text-title font-medium">{title}</Heading>
           <p className="mt-1 text-meta text-muted-foreground">{description}</p>
         </div>
         {action && <div className="ml-auto">{action}</div>}

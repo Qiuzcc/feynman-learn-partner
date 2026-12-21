@@ -11,7 +11,7 @@ function externalFetch(baseUrl: string): typeof fetch {
     throw new ConfigError('BACKEND_DEEPSEEK_BASE_URL')
   const prefix = 'https://api.deepseek.com'
   return (input, init) => {
-    if (typeof input === 'string' && input.startsWith(prefix))
+    if (typeof input === 'string' && URL.parse(input)?.origin === prefix)
       return fetch(
         `${target.origin}${target.pathname.replace(/\/$/, '')}${input.slice(prefix.length)}`,
         init,
@@ -23,7 +23,7 @@ function externalFetch(baseUrl: string): typeof fetch {
       rewritten.pathname = `${target.pathname.replace(/\/$/, '')}${input.pathname}`
       return fetch(rewritten, init)
     }
-    if (input instanceof Request && input.url.startsWith(prefix)) {
+    if (input instanceof Request && new URL(input.url).origin === prefix) {
       const rewritten = new URL(input.url)
       rewritten.protocol = target.protocol
       rewritten.host = target.host

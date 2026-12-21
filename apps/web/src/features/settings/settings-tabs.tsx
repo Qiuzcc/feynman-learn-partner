@@ -6,23 +6,28 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/features/auth/auth-context'
 import { useSession } from '@/features/auth/session-provider'
 
-export const TABS = [
-  { to: '/settings/account', label: '账户设置' },
+export const ADVANCED = [
   { to: '/settings/models', label: '模型管理' },
   { to: '/settings/web-search', label: 'Web Search' },
   { to: '/settings/speech', label: '语音识别' },
+] as const
+export const TABS = [
+  { to: '/settings/ai-services', label: 'AI 服务' },
+  { to: '/settings/account', label: '账户设置' },
   { to: '/settings/conversation', label: '会话配置' },
   { to: '/settings/workflow', label: '工作流' },
   { to: '/settings/appearance', label: '外观' },
 ] as const
 
-export function SettingsTabs() {
+export function SettingsTabs({ advanced = false }: { advanced?: boolean }) {
+  const items = advanced ? ADVANCED : TABS
+  const prefix = advanced ? 'advanced' : 'settings'
   const { pathname } = useLocation()
   const { state } = useSession()
   const { openAuth } = useAuth()
   const activeIndex = Math.max(
     0,
-    TABS.findIndex(tab => tab.to === pathname),
+    items.findIndex(tab => tab.to === pathname),
   )
   const activeTab = useRef<HTMLAnchorElement>(null)
   useLayoutEffect(() => {
@@ -34,11 +39,11 @@ export function SettingsTabs() {
     index: number,
   ) {
     let nextIndex: number
-    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % items.length
     else if (event.key === 'ArrowLeft')
-      nextIndex = (index - 1 + TABS.length) % TABS.length
+      nextIndex = (index - 1 + items.length) % items.length
     else if (event.key === 'Home') nextIndex = 0
-    else if (event.key === 'End') nextIndex = TABS.length - 1
+    else if (event.key === 'End') nextIndex = items.length - 1
     else return
     event.preventDefault()
     const tabs =
@@ -51,15 +56,18 @@ export function SettingsTabs() {
 
   return (
     <nav
-      aria-label="设置标签"
-      className="shrink-0 border-b px-4 sm:px-6 md:px-[42px]"
+      aria-label={advanced ? '高级配置标签' : '设置标签'}
+      className={cn(
+        'shrink-0 border-b',
+        !advanced && 'px-4 sm:px-6 md:px-[42px]',
+      )}
     >
       <div
         role="tablist"
-        aria-label="设置分类"
+        aria-label={advanced ? '分项管理' : '设置分类'}
         className="flex gap-6 overflow-x-auto"
       >
-        {TABS.map((tab, index) => {
+        {items.map((tab, index) => {
           const active = index === activeIndex
           return (
             <Link
@@ -67,8 +75,8 @@ export function SettingsTabs() {
               ref={active ? activeTab : undefined}
               to={tab.to}
               role="tab"
-              id={`settings-tab-${index}`}
-              aria-controls={`settings-panel-${index}`}
+              id={`${prefix}-tab-${index}`}
+              aria-controls={`${prefix}-panel-${index}`}
               aria-selected={active}
               tabIndex={active ? 0 : -1}
               onClick={event => {

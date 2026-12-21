@@ -6,7 +6,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { knowledgeRuns, modelEntries, user } from '../../../src/db/schema'
 import type { ModelTestInput } from '../../../src/services/settings/model-connection-tester'
 import { prepareBackendDatabase, registerClient } from '../../helpers/backend'
-import { startProviders } from '../../helpers/providers'
+import { createBailianFixture, startProviders } from '../../helpers/providers'
 import { startBackend } from '../../../src/api/server'
 
 function deferred() {
@@ -36,6 +36,7 @@ async function waitFor(
 test('暂停后重启只允许本人恢复一次', async () => {
   const pools = await prepareBackendDatabase()
   const providers = await startProviders()
+  const ali = createBailianFixture(providers.url)
   const firstUrl = 'http://127.0.0.1:4221'
   const secondUrl = 'http://127.0.0.1:4222'
   const options = {
@@ -50,15 +51,17 @@ test('暂停后重启只允许本人恢复一次', async () => {
       })),
     webSearchTester: async () => {},
     runtimeFetch: (input: RequestInfo | URL, init?: RequestInit) =>
-      fetch(
-        typeof input === 'string'
-          ? input.replace(
-              'https://api.deepseek.com',
-              providers.url.replace(/\/v1$/, ''),
-            )
-          : input,
-        init,
-      ),
+      String(input).includes('maas.aliyuncs.com')
+        ? ali.fetchImpl(input, init)
+        : fetch(
+            typeof input === 'string'
+              ? input.replace(
+                  'https://api.deepseek.com',
+                  providers.url.replace(/\/v1$/, ''),
+                )
+              : input,
+            init,
+          ),
   }
   let first = await startBackend({
     ...options,
@@ -266,6 +269,28 @@ test('暂停后重启只允许本人恢复一次', async () => {
   }
   let releaseGate = () => {}
   try {
+    await mutateSettings(clientA, firstUrl, 'POST', '/settings/ai-services', {
+      provider: 'bailian',
+      modelIds: ['qwen3.8-flash'],
+      speech: false,
+      webSearch: true,
+      credentials: { shared: { apiKey: 'synthetic', workspaceId: 'test' } },
+    })
+    const aliThread = await createConversation()
+    const aliRun = await start(aliThread.id)
+    await waitRun(
+      aliRun,
+      r => r.status === 'suspended' && r.stage === 'outline',
+    )
+    assert(providers.calls.some(c => c.body.model === 'qwen3.8-flash'))
+    assert(ali.calls.every(c => c.host === 'test.cn-beijing.maas.aliyuncs.com'))
+    await request(
+      clientA,
+      firstUrl,
+      'POST',
+      '/knowledge-docs/runs/' + aliRun + '/cancel',
+      { discardDraft: true },
+    )
     const modelA = await createModel('workflow-model-a', 'workflow-key-a')
     await setDefault(modelA.id)
     const a1 = await createConversation()

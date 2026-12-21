@@ -89,6 +89,7 @@ export function createBackendApp(options: BackendOptions) {
     db: options.pools.db,
     credentials: createCredentials(options.encryptionKey),
     modelTester: options.modelTester,
+    fetchImpl: options.runtimeFetch,
     webSearchTester: options.webSearchTester,
     openSpeech: options.openSpeech,
   })

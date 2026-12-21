@@ -1010,11 +1010,11 @@ describe('AppShell routing', () => {
     await user.click(screen.getByRole('button', { name: '设置' }))
 
     await waitFor(() =>
-      expect(view.router.state.location.pathname).toBe('/settings/models'),
+      expect(view.router.state.location.pathname).toBe('/settings/ai-services'),
     )
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
     expect(
-      await screen.findByRole('heading', { name: '模型管理' }),
+      await screen.findByRole('heading', { name: 'AI 服务' }),
     ).toBeInTheDocument()
   })
 
@@ -1282,7 +1282,7 @@ describe('AppShell sidebar collapse persistence', () => {
 
     await user.click(screen.getByRole('button', { name: '设置' }))
     await waitFor(() =>
-      expect(view.router.state.location.pathname).toBe('/settings/models'),
+      expect(view.router.state.location.pathname).toBe('/settings/ai-services'),
     )
 
     await user.click(screen.getByRole('button', { name: '新建会话' }))
@@ -1300,7 +1300,7 @@ describe('AppShell sidebar collapse persistence', () => {
 
     await user.click(screen.getByRole('button', { name: '设置' }))
     await waitFor(() =>
-      expect(view.router.state.location.pathname).toBe('/settings/models'),
+      expect(view.router.state.location.pathname).toBe('/settings/ai-services'),
     )
 
     await user.click(screen.getByRole('button', { name: '新建会话' }))

@@ -58,3 +58,10 @@ export function normalizeModelConfig(
       : defaultContextLimit(model)
   return { reasoningLevel, contextUsageLimit }
 }
+
+export function platformModelName(model: ModelEntry) {
+  const name = model.displayName || model.modelId
+  return model.providerId === 'bailian' || model.providerId === 'volcengine'
+    ? name + ' · ' + model.providerName
+    : name
+}

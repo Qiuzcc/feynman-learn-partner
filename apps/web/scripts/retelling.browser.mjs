@@ -14,7 +14,7 @@ async function localPort() {
   return port
 }
 
-async function exercise(page, home, { base, accounts, modelUrl }) {
+async function exercise(page, home, { base, accounts }) {
   const button = (name, root = page) =>
     root.getByRole('button', { name, exact: true })
   const dialog = page.getByRole('dialog')
@@ -28,33 +28,26 @@ async function exercise(page, home, { base, accounts, modelUrl }) {
   }
   const configureSpeech = async provider => {
     await go('settings/speech')
-    await page
-      .getByRole('radio', { name: provider === 'bailian' ? /百炼/ : /火山/ })
-      .check()
-    const form = page.locator('form[name=' + provider + ']')
-    assert.equal(await page.getByRole('form').count(), 1)
-    const apiKey = form.getByLabel('API Key', { exact: true })
     if (provider === 'bailian') {
-      await form.getByLabel(/工作空间/).fill('test')
-      await apiKey.fill('invalid-key')
-      await button('保存并使用', form).click()
-      const alert = form.getByRole('alert')
+      await page.getByRole('radio', { name: /百炼.*当前使用/ }).waitFor()
+      await button('更换密钥').click()
+      await page.getByLabel('API Key', { exact: true }).fill('invalid-key')
+      await button('测试并更换').click()
+      const alert = page.getByRole('alert')
       await alert.waitFor()
       assert.doesNotMatch(
         await alert.innerText(),
         /private-provider-detail|invalid-key/,
       )
-      assert.equal(await apiKey.inputValue(), 'invalid-key')
-      assert.equal(
-        await page.locator('input[type="radio"][aria-current="true"]').count(),
-        0,
-      )
-    } else assert.equal(await form.locator('select').count(), 0)
-    await apiKey.fill('synthetic')
-    await button('保存并使用', form).click()
-    await page
-      .locator('form[name=' + provider + '][aria-current=true]')
-      .waitFor()
+      await button('取消').click()
+      return
+    }
+    await button('火山引擎').click()
+    await page.getByLabel('API Key', { exact: true }).fill('synthetic')
+    await button('测试并接入').click()
+    await page.getByRole('radio', { name: /火山引擎/ }).check()
+    await button('测试并切换').click()
+    await page.getByRole('radio', { name: /火山引擎.*当前使用/ }).waitFor()
   }
   const response = (suffix, method = 'GET') =>
     page
@@ -70,36 +63,55 @@ async function exercise(page, home, { base, accounts, modelUrl }) {
     await go('')
     await login(accounts[0])
     const headers = { origin: home, 'X-Expected-User-Id': accounts[0].userId }
+    await go('settings/ai-services')
+    await page.getByRole('textbox', { name: '工作空间 ID' }).waitFor()
+    for (const width of [320, 375, 1280]) {
+      await page.setViewportSize({ width, height: 850 })
+      await page.emulateMedia({ colorScheme: width === 375 ? 'dark' : 'light' })
+      await page.getByRole('radio', { name: /火山引擎/ }).check()
+      await page.getByLabel('方舟 API Key', { exact: true }).fill('ark-example')
+      const panel = page.getByRole('tabpanel')
+      assert.equal(
+        await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1),
+        true,
+        'AI 服务横向溢出 ' + width,
+      )
+      await page.getByRole('radio', { name: /阿里云百炼/ }).check()
+      assert.equal(
+        await page.getByLabel('API Key', { exact: true }).inputValue(),
+        '',
+      )
+    }
+    const fee = page.getByText(/测试可能产生费用.*首次访问可能自动开通百炼工具/)
+    await fee.waitFor()
+    const search = page.getByRole('switch', { name: '联网搜索' })
+    await search.focus()
+    await page.keyboard.press('Space')
+    assert.equal(await search.getAttribute('aria-checked'), 'false')
+    assert.equal(await fee.count(), 0)
+    await page.keyboard.press('Space')
+    assert.equal(await search.getAttribute('aria-checked'), 'true')
+    await fee.waitFor()
+    await page.getByRole('textbox', { name: '工作空间 ID' }).fill('test')
+    await page.getByLabel('API Key', { exact: true }).fill('synthetic')
+    await button('测试并保存').click()
+    await button('查看服务概览').click()
+    await page.getByText('三项服务均已接入').waitFor()
     const settings = await (
       await page.request.get(base + '/settings', { headers })
     ).json()
-    const save = async (path, method, version, data) => {
-      const res = await page.request.fetch(base + '/settings/' + path, {
-        method,
-        headers: { ...headers, 'If-Match': '"' + version + '"' },
-        data,
-      })
-      assert.equal(res.status(), 200)
-      return res.json()
-    }
-    const models = await save('models', 'POST', settings.version, {
-      providerId: 'local',
-      providerName: 'Local',
-      baseUrl: modelUrl,
-      apiKey: 'synthetic',
-      models: [
-        {
-          modelId: 'mock-model',
-          contextWindow: 200000,
-          reasoningLevels: ['none'],
-        },
-      ],
-    })
-    await save('conversation-defaults', 'PUT', models.version, {
-      modelEntryId: models.models[0].id,
-      reasoningLevel: 'none',
-      contextUsageLimit: 200000,
-    })
+    assert.equal(settings.models[0].modelId, 'qwen3.8-flash')
+    assert.equal(settings.searchSettings.active, 'bailian')
+    assert.equal(settings.speechSettings.active, 'bailian')
+    assert.equal(settings.webSearch.apiKeyConfigured, false)
+    await button('接入更多服务').click()
+    await page.getByRole('radio', { name: /火山引擎/ }).check()
+    assert.equal(
+      await page.getByLabel('方舟 API Key', { exact: true }).inputValue(),
+      '',
+    )
+    await button('取消').click()
+    await page.getByText('三项服务均已接入').waitFor()
     step = '导入 Markdown'
     await go('knowledge')
     await page.getByLabel('选择 Markdown 文件').setInputFiles({
@@ -230,7 +242,7 @@ async function exercise(page, home, { base, accounts, modelUrl }) {
     await button('新建会话').click()
     await page.getByLabel('消息输入框').fill('回顾学习进度')
     await button('发送消息').click()
-    await page.getByText('reply:mock-model').waitFor()
+    await page.getByText('reply:qwen3.8-flash').waitFor()
     step = '退出并切换工作区'
     await go('settings/account')
     await button('退出登录').click()

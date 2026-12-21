@@ -1,8 +1,8 @@
+import { verifyStoredCredentials } from '../services/settings/verify-credentials'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import { createDatabasePools } from '../db/pools'
-import { modelConnections, userSettings } from '../db/schema'
 import { readBackendConfig } from '../config/env'
 import { createCredentials } from '../services/settings/credentials'
 
@@ -79,23 +79,7 @@ async function run() {
   const credentials = createCredentials(config.encryptionKey)
   const pools = createDatabasePools(process.env)
   try {
-    let verified = 0
-    for (const row of await pools.db.select().from(modelConnections)) {
-      credentials.open(
-        { userId: row.userId, id: row.id, purpose: 'model' },
-        row.encryptedApiKey,
-      )
-      verified++
-    }
-    for (const row of await pools.db.select().from(userSettings)) {
-      if (row.webSearchEncryptedApiKey !== null) {
-        credentials.open(
-          { userId: row.userId, id: row.userId, purpose: 'search' },
-          row.webSearchEncryptedApiKey,
-        )
-        verified++
-      }
-    }
+    const verified = await verifyStoredCredentials(pools.db, credentials)
     console.log('Verified credentials:', verified)
   } finally {
     await pools.close()

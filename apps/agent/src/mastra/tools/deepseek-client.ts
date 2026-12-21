@@ -6,41 +6,12 @@ import {
   DEEPSEEK_REQUEST_TIMEOUT_MS,
 } from '../../config/constants'
 
-const unicodeLength = (value: string) => Array.from(value).length
-
-const unicodeText = (min: number, max: number) =>
-  z.string().refine(value => {
-    const length = unicodeLength(value)
-    return length >= min && length <= max && value.trim().length > 0
-  }, `Must contain ${min}-${max} non-whitespace Unicode characters`)
-
-const fetchUrlSchema = z
-  .string()
-  .max(8192)
-  .refine(value => {
-    try {
-      const url = new URL(value)
-      return (
-        (url.protocol === 'http:' || url.protocol === 'https:') &&
-        url.hostname.length > 0 &&
-        url.username.length === 0 &&
-        url.password.length === 0
-      )
-    } catch {
-      return false
-    }
-  }, 'Must be an HTTP(S) URL without credentials')
-
-export const webSearchInputSchema = z.object({
-  query: unicodeText(1, 128),
-  count: z.number().int().min(1).max(50).default(5),
-  oriQuestion: unicodeText(1, 128).optional(),
-})
-
-export const webFetchInputSchema = z.object({
-  url: fetchUrlSchema,
-})
-
+import {
+  webFetchInputSchema,
+  webSearchInputSchema,
+  type WebSearchInput,
+  type WebFetchInput,
+} from './search-client'
 const searchResultSchema = z.object({
   rerank_score: z.number(),
   title: z.string(),
@@ -71,21 +42,6 @@ const errorResponseSchema = z.object({
     code: z.string().optional(),
   }),
 })
-
-export type WebSearchInput = z.input<typeof webSearchInputSchema>
-export type WebFetchInput = z.infer<typeof webFetchInputSchema>
-
-export type DeepSeekSearchResult = {
-  rerankScore: number
-  title: string
-  url: string
-  snippet: string
-  summary: string
-  siteName: string | null
-  siteIcon: string | null
-  date: string | null
-  authority: number
-}
 
 export type DeepSeekClientOptions = {
   /** Server-only key. Runtime configuration must come from the settings store. */
@@ -119,12 +75,14 @@ export function createDeepSeekClient(options: DeepSeekClientOptions) {
     path: string,
     body: unknown,
     responseSchema: z.ZodType<T>,
+    signal?: AbortSignal,
   ): Promise<T> {
     if (!apiKey) {
       throw new Error('Web search API key is not configured')
     }
 
     for (let attempt = 0; attempt <= DEEPSEEK_MAX_RETRIES; attempt += 1) {
+      signal?.throwIfAborted()
       let response: Response
       try {
         response = await fetchImpl(`${DEEPSEEK_BASE_URL}${path}`, {
@@ -134,7 +92,9 @@ export function createDeepSeekClient(options: DeepSeekClientOptions) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: signal
+            ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+            : AbortSignal.timeout(timeoutMs),
         })
       } catch (error) {
         if (error instanceof DOMException && error.name === 'TimeoutError') {
@@ -189,7 +149,7 @@ export function createDeepSeekClient(options: DeepSeekClientOptions) {
   }
 
   return {
-    async search(input: WebSearchInput) {
+    async search(input: WebSearchInput, signal?: AbortSignal) {
       const parsed = webSearchInputSchema.parse(input)
       const response = await request(
         '/v1/tools/search',
@@ -202,6 +162,7 @@ export function createDeepSeekClient(options: DeepSeekClientOptions) {
           need_content: false,
         },
         searchResponseSchema,
+        signal,
       )
 
       return {
@@ -219,12 +180,13 @@ export function createDeepSeekClient(options: DeepSeekClientOptions) {
       }
     },
 
-    async fetchPage(input: WebFetchInput) {
+    async fetchPage(input: WebFetchInput, signal?: AbortSignal) {
       const parsed = webFetchInputSchema.parse(input)
       return request(
         '/v1/tools/fetch',
         { url: parsed.url },
         fetchResponseSchema,
+        signal,
       )
     },
   }

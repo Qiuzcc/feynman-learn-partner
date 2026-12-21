@@ -1,3 +1,4 @@
+import type { ConversationRuntimeConfig as ModelConfigForCapability } from '../services/settings/settings-types'
 import type { LanguageModel } from 'ai'
 import { RequestContext } from '@mastra/core/request-context'
 import type { MastraModelConfig } from '@mastra/core/llm'
@@ -11,11 +12,11 @@ import {
   toMemoryOptions,
   toReasoningProviderOptions,
 } from '../mastra/models/model-registry'
+import type { SearchClient } from '../mastra/tools/search-client'
 import {
-  createDeepSeekClient,
-  type DeepSeekSearchResult,
-} from '../mastra/tools/deepseek-client'
-import { modelReasoning } from '../services/settings/provider-presets'
+  modelReasoning,
+  PROVIDER_PRESETS,
+} from '../services/settings/provider-presets'
 import { getAvailableContextLimits } from '../services/settings/settings-types'
 import type { ConversationRuntimeConfig } from '../services/settings/settings-types'
 import { generateWelcomeSuggestions } from '../services/conversation/suggestions-service'
@@ -55,6 +56,21 @@ export class RuntimeError extends Error {
   }
 }
 
+export function requireModelCapability(
+  config: Pick<ModelConfigForCapability, 'providerId' | 'modelId'>,
+  capability: 'tools' | 'structuredOutput',
+) {
+  const model = PROVIDER_PRESETS.find(
+    p => p.id === config.providerId,
+  )?.models.find(m => m.id === config.modelId)
+  if (model?.[capability] === false)
+    throw new RuntimeError(
+      409,
+      capability === 'tools'
+        ? '此模型不支持工具调用，请切换模型。'
+        : '此模型不支持结构化输出，请更换会话默认模型后再评估。',
+    )
+}
 export function runtimeFor(deps: RuntimeDeps) {
   function bindingFromEntry(
     row: typeof modelEntries.$inferSelect,
@@ -215,12 +231,17 @@ export function runtimeFor(deps: RuntimeDeps) {
     return request
   }
 
-  async function resolveModel(owner: Owner, ref: Ref): Promise<LanguageModel> {
+  async function resolveModel(
+    owner: Owner,
+    ref: Ref,
+    capability?: 'tools',
+  ): Promise<LanguageModel> {
     const { config, apiKey } = await settingsFor(owner, {
       db: deps.db,
       credentials: deps.credentials,
     }).runtimeModel(ref)
-    return createRuntimeModel(config, apiKey) as LanguageModel
+    if (capability) requireModelCapability(config, capability)
+    return createRuntimeModel(config, apiKey, deps.fetchImpl) as LanguageModel
   }
 
   async function resolveGeneration(requestContext: RequestContext) {
@@ -230,20 +251,26 @@ export function runtimeFor(deps: RuntimeDeps) {
 
   async function resolveDefaultGeneration(owner: Owner) {
     const { binding, contextLimit } = await bindDefaultModel(owner)
-    const { model, providerOptions } = await generationFor(owner, binding)
+    const { model, providerOptions } = await generationFor(owner, binding, true)
     return { model: model as LanguageModel, providerOptions, contextLimit }
   }
 
-  async function generationFor(owner: Owner, binding: Binding) {
+  async function generationFor(
+    owner: Owner,
+    binding: Binding,
+    assessment = false,
+  ) {
     const { config, apiKey } = await settingsFor(owner, deps).runtimeModel(
       binding,
       binding.reasoningLevel,
     )
+    if (assessment) requireModelCapability(config, 'structuredOutput')
     const { reasoningLevel } = binding
     return {
-      model: createRuntimeModel(config, apiKey),
+      model: createRuntimeModel(config, apiKey, deps.fetchImpl),
       providerOptions: toReasoningProviderOptions({
         providerId: config.providerId,
+        modelId: config.modelId,
         ...(reasoningLevel && { reasoningLevel }),
       }),
     }
@@ -255,31 +282,23 @@ export function runtimeFor(deps: RuntimeDeps) {
     return (await resolveGeneration(requestContext)).model
   }
 
-  async function search(
-    owner: Owner,
-    query: string,
-  ): Promise<{ results: DeepSeekSearchResult[] }> {
-    const apiKey = await settingsFor(owner, {
+  function searchClient(owner: Owner) {
+    return settingsFor(owner, {
       db: deps.db,
       credentials: deps.credentials,
-    }).webSearchApiKey()
-    if (!apiKey) throw new RuntimeError(409, 'Web search is not configured')
-    return createDeepSeekClient({
-      apiKey,
-      ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
-    }).search({ query, count: 5 })
+    }).searchClient(deps.fetchImpl)
   }
-
-  async function getRequestWebSearchApiKey(
+  async function search(owner: Owner, query: string, signal?: AbortSignal) {
+    const client = await searchClient(owner)
+    if (!client) throw new RuntimeError(409, 'Web search is not configured')
+    return client.search({ query, count: 5 }, signal)
+  }
+  async function getRequestSearchClient(
     requestContext?: RequestContext,
-  ): Promise<string | null> {
+  ): Promise<SearchClient | null> {
     if (!requestContext)
       throw new RuntimeError(409, 'Request runtime is missing')
-    const request = await assertRequest(requestContext)
-    return settingsFor(request.owner, {
-      db: deps.db,
-      credentials: deps.credentials,
-    }).webSearchApiKey()
+    return searchClient((await assertRequest(requestContext)).owner)
   }
 
   async function reasoningProviderOptions(
@@ -287,7 +306,10 @@ export function runtimeFor(deps: RuntimeDeps) {
   ): Promise<Record<string, unknown> | undefined> {
     const request = await assertRequest(requestContext)
     const rows = await deps.db
-      .select({ providerId: modelEntries.providerId })
+      .select({
+        providerId: modelEntries.providerId,
+        modelId: modelEntries.modelId,
+      })
       .from(modelEntries)
       .where(
         and(
@@ -302,6 +324,7 @@ export function runtimeFor(deps: RuntimeDeps) {
     const { reasoningLevel } = request.binding
     return toReasoningProviderOptions({
       providerId: rows[0].providerId,
+      modelId: rows[0].modelId,
       ...(reasoningLevel && { reasoningLevel }),
     })
   }
@@ -323,6 +346,7 @@ export function runtimeFor(deps: RuntimeDeps) {
     })
     return generateWelcomeSuggestions({
       runtimeConfig: config,
+      ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
       apiKey,
       workingMemory,
       ...(signal ? { signal } : {}),
@@ -346,7 +370,7 @@ export function runtimeFor(deps: RuntimeDeps) {
     requestContext,
     assertRequest,
     search,
-    getRequestWebSearchApiKey,
+    getRequestSearchClient,
     reasoningProviderOptions,
     generateSuggestions,
     memoryOptions,

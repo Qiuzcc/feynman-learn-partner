@@ -22,6 +22,9 @@ const base = {
 const settings: SettingsView = {
   version: 7,
   connections: [],
+  searchSettings: { active: null, providers: [] },
+  speechSettings: { active: null, version: 0, providers: [] },
+  reusableConnections: [],
   providerPresets: [],
   models: [
     { ...base, id: 'a', modelId: 'A', reasoningLevels: ['high', 'max'] },

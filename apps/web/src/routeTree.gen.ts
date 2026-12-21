@@ -19,6 +19,7 @@ import { Route as RetellingsIndexRouteImport } from './routes/retellings/index'
 import { Route as RetellingsSessionIdRouteImport } from './routes/retellings/$sessionId'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsAccountRouteImport } from './routes/settings/account'
+import { Route as SettingsAiServicesRouteImport } from './routes/settings/ai-services'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings/appearance'
 import { Route as SettingsConversationRouteImport } from './routes/settings/conversation'
 import { Route as SettingsModelsRouteImport } from './routes/settings/models'
@@ -76,6 +77,11 @@ const SettingsAccountRoute = SettingsAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
+const SettingsAiServicesRoute = SettingsAiServicesRouteImport.update({
+  id: '/ai-services',
+  path: '/ai-services',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
 const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
   id: '/appearance',
   path: '/appearance',
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
   '/retellings/$sessionId': typeof RetellingsSessionIdRoute
   '/settings/account': typeof SettingsAccountRoute
+  '/settings/ai-services': typeof SettingsAiServicesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
@@ -132,6 +139,7 @@ export interface FileRoutesByTo {
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
   '/retellings/$sessionId': typeof RetellingsSessionIdRoute
   '/settings/account': typeof SettingsAccountRoute
+  '/settings/ai-services': typeof SettingsAiServicesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
@@ -151,6 +159,7 @@ export interface FileRoutesById {
   '/knowledge/$documentId': typeof KnowledgeDocumentIdRoute
   '/retellings/$sessionId': typeof RetellingsSessionIdRoute
   '/settings/account': typeof SettingsAccountRoute
+  '/settings/ai-services': typeof SettingsAiServicesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/conversation': typeof SettingsConversationRoute
   '/settings/models': typeof SettingsModelsRoute
@@ -171,6 +180,7 @@ export interface FileRouteTypes {
     | '/knowledge/$documentId'
     | '/retellings/$sessionId'
     | '/settings/account'
+    | '/settings/ai-services'
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
@@ -188,6 +198,7 @@ export interface FileRouteTypes {
     | '/knowledge/$documentId'
     | '/retellings/$sessionId'
     | '/settings/account'
+    | '/settings/ai-services'
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
@@ -206,6 +217,7 @@ export interface FileRouteTypes {
     | '/knowledge/$documentId'
     | '/retellings/$sessionId'
     | '/settings/account'
+    | '/settings/ai-services'
     | '/settings/appearance'
     | '/settings/conversation'
     | '/settings/models'
@@ -300,6 +312,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsAccountRouteImport
       parentRoute: typeof SettingsRouteRoute
     }
+    '/settings/ai-services': {
+      id: '/settings/ai-services'
+      path: '/ai-services'
+      fullPath: '/settings/ai-services'
+      preLoaderRoute: typeof SettingsAiServicesRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
     '/settings/appearance': {
       id: '/settings/appearance'
       path: '/appearance'
@@ -347,6 +366,7 @@ declare module '@tanstack/react-router' {
 
 interface SettingsRouteRouteChildren {
   SettingsAccountRoute: typeof SettingsAccountRoute
+  SettingsAiServicesRoute: typeof SettingsAiServicesRoute
   SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsConversationRoute: typeof SettingsConversationRoute
   SettingsModelsRoute: typeof SettingsModelsRoute
@@ -358,6 +378,7 @@ interface SettingsRouteRouteChildren {
 
 const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
   SettingsAccountRoute: SettingsAccountRoute,
+  SettingsAiServicesRoute: SettingsAiServicesRoute,
   SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsConversationRoute: SettingsConversationRoute,
   SettingsModelsRoute: SettingsModelsRoute,

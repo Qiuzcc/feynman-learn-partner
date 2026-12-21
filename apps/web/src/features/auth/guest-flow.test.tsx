@@ -81,6 +81,9 @@ beforeEach(() => {
           },
         ],
         connections: [],
+        searchSettings: { active: null, providers: [] },
+        speechSettings: { active: null, version: 0, providers: [] },
+        reusableConnections: [],
         providerPresets: [],
         conversationDefaults: {},
       })
@@ -283,7 +286,7 @@ it('replaces cancelled deep links, keeps appearance public and intercepts privat
   await user.click(screen.getByRole('button', { name: '设置' }))
   await user.click(await screen.findByRole('radio', { name: '大' }))
   expect(document.documentElement.dataset.fontSize).toBe('large')
-  await user.click(screen.getByRole('tab', { name: /模型/ }))
+  await user.click(screen.getByRole('tab', { name: /AI 服务/ }))
   await screen.findByRole('dialog')
   await user.keyboard('{Escape}')
   expect(router.state.location.pathname).toBe('/settings/appearance')

@@ -63,6 +63,44 @@ beforeEach(() => {
 })
 
 describe('ModelSelector', () => {
+  it('同名 GLM 按接入平台区分，切换时提交对应条目 ID', async () => {
+    const user = userEvent.setup()
+    const models = [
+      { providerId: 'glm', providerName: '智谱 GLM', modelId: 'glm-5.4' },
+      { providerId: 'bailian', providerName: '阿里云百炼', modelId: 'glm-5.4' },
+      {
+        providerId: 'volcengine',
+        providerName: '火山方舟',
+        modelId: 'glm-5-4-261123',
+      },
+    ].map((m, i) => ({
+      ...custom,
+      ...m,
+      displayName: 'GLM-5.4',
+      id: 'entry-' + i,
+      connectionId: 'connection-' + i,
+    }))
+    const input = props({
+      models,
+      modelConfig: {
+        modelEntryId: 'entry-1',
+        reasoningLevel: null,
+        contextUsageLimit: null,
+      },
+    })
+    render(<ModelSelector {...input} />)
+    await user.click(
+      screen.getByRole('button', { name: /GLM-5.4.*阿里云百炼/ }),
+    )
+    expect(screen.getAllByRole('radio', { name: /GLM-5.4/ })).toHaveLength(3)
+    await user.click(screen.getByRole('radio', { name: /GLM-5.4.*火山方舟/ }))
+    await waitFor(() =>
+      expect(input.onChange).toHaveBeenCalledWith(
+        expect.objectContaining({ modelEntryId: 'entry-2' }),
+      ),
+    )
+  })
+
   it('only dismisses on an outside click, not Escape or focus changes', async () => {
     const user = userEvent.setup()
     render(
@@ -101,6 +139,43 @@ describe('ModelSelector', () => {
     expect(screen.getByRole('radio', { name: /gpt/i })).toHaveAttribute(
       'aria-checked',
       'true',
+    )
+  })
+
+  it('没有搜索框时打开面板聚焦当前模型，避免滚回第一项', async () => {
+    const user = userEvent.setup()
+    render(
+      <ModelSelector
+        {...props({ modelConfig: { ...config, modelEntryId: 'claude' } })}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: /claude/i }))
+    const selected = screen.getByRole('radio', { name: /claude/i })
+    await waitFor(() => expect(selected).toHaveFocus())
+  })
+
+  it('打开后收到会话配置时，将被遮挡的模型完整滚入列表可见区', async () => {
+    const user = userEvent.setup()
+    const input = props({ modelConfig: null })
+    const { rerender } = render(<ModelSelector {...input} />)
+    await user.click(screen.getByRole('button', { name: '选择模型' }))
+    const list = screen.getByRole('radiogroup', { name: '模型' })
+    const row = within(list).getByRole('radio', { name: /claude/i })
+    // jsdom 不计算布局，模拟第二行仅露出上半部分。
+    Object.defineProperty(list, 'clientHeight', { value: 90 })
+    Object.defineProperties(row, {
+      offsetTop: { value: 60 },
+      offsetHeight: { value: 60 },
+    })
+    rerender(
+      <ModelSelector
+        {...input}
+        modelConfig={{ ...config, modelEntryId: 'claude' }}
+      />,
+    )
+    expect(list.scrollTop).toBeLessThanOrEqual(row.offsetTop)
+    expect(list.scrollTop + list.clientHeight).toBeGreaterThanOrEqual(
+      row.offsetTop + row.offsetHeight,
     )
   })
 
@@ -233,6 +308,12 @@ describe('ModelSelector', () => {
       ),
     ).toHaveLength(1)
     expect(search).toHaveFocus()
+
+    const trigger = screen.getByRole('button', { name: /model-0/i })
+    await user.click(trigger)
+    await user.click(trigger)
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.getByRole('radio', { name: /model-0/i })).toBeVisible()
   })
 
   it('shows the empty state and navigates to model management', async () => {

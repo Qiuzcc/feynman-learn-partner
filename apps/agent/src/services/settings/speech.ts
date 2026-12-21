@@ -1,3 +1,4 @@
+import { openServiceKey } from './bailian-credentials'
 import { workspace, speechInput } from '../../schemas/settings'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
@@ -42,10 +43,22 @@ export async function readSpeechSettings(
       active: userSettings.activeSpeechProvider,
       provider: speechSettings.provider,
       workspaceId: speechSettings.workspaceId,
+      status: speechSettings.status,
+      lastTestedAt: speechSettings.lastTestedAt,
+      lastError: speechSettings.lastError,
     })
     .from(userSettings)
     .leftJoin(speechSettings, eq(speechSettings.userId, userSettings.userId))
     .where(eq(userSettings.userId, userId))
+  const testStatus = (row: (typeof rows)[number] | undefined) =>
+    row
+      ? {
+          status: (row.status ?? 'untested') as
+            'untested' | 'connected' | 'error',
+          lastTestedAt: row.lastTestedAt?.toISOString() ?? null,
+          lastError: row.lastError,
+        }
+      : {}
   const ali = rows.find(row => row.provider === bailian.provider)
   const volc = rows.find(row => row.provider === volcengine.provider)
   return {
@@ -54,18 +67,20 @@ export async function readSpeechSettings(
     providers: [
       {
         ...summary(bailian, Boolean(ali)),
+        ...testStatus(ali),
         provider: bailian.provider,
         workspaceId: ali?.workspaceId ?? null,
       },
       {
         ...summary(volcengine, Boolean(volc)),
+        ...testStatus(volc),
         provider: volcengine.provider,
       },
     ],
   }
 }
 
-function speechConfig(
+export function speechConfig(
   provider: SpeechProvider,
   apiKey: string,
   workspaceId: string | null | undefined,
@@ -122,7 +137,12 @@ export async function prepareSpeechSettings(
   const key =
     input.apiKey ||
     (previous &&
-      credentials.open(scope(userId, provider), previous.encryptedApiKey))
+      (await openServiceKey(
+        db,
+        credentials,
+        scope(userId, provider),
+        previous,
+      )))
   if (!key) throw new SettingsError(400, 'API key is required')
   const workspaceId =
     input.provider === bailian.provider
@@ -130,18 +150,38 @@ export async function prepareSpeechSettings(
       : null
   if (provider === bailian.provider && !workspaceId)
     throw new SettingsError(400, 'Workspace ID is required')
-  return speechConfig(provider, key, workspaceId)
+  if (
+    provider === 'bailian' &&
+    (/^sk-sp-/i.test(key) ||
+      (!input.apiKey &&
+        previous?.bailianCredentialId &&
+        previous.workspaceId !== workspaceId))
+  )
+    throw new SettingsError(400, 'Invalid Bailian credential or workspace')
+  return {
+    ...speechConfig(provider, key, workspaceId),
+    bailianCredentialId: input.apiKey
+      ? null
+      : (previous?.bailianCredentialId ?? null),
+  }
 }
 
 export async function writeSpeechSettings(
   tx: Pick<Database, 'insert' | 'update'>,
   credentials: Credentials,
   userId: string,
-  config: SpeechConfig,
+  config: SpeechConfig & { bailianCredentialId?: string | null },
+  activate = true,
 ) {
   const { provider } = config
   const values = {
-    encryptedApiKey: credentials.seal(scope(userId, provider), config.apiKey),
+    bailianCredentialId: config.bailianCredentialId ?? null,
+    status: 'connected',
+    lastError: null,
+    lastTestedAt: new Date(),
+    encryptedApiKey: config.bailianCredentialId
+      ? null
+      : credentials.seal(scope(userId, provider), config.apiKey),
     workspaceId:
       config.provider === bailian.provider ? config.workspaceId : null,
   }
@@ -152,10 +192,11 @@ export async function writeSpeechSettings(
       target: [speechSettings.userId, speechSettings.provider],
       set: values,
     })
-  await tx
-    .update(userSettings)
-    .set({ activeSpeechProvider: provider })
-    .where(eq(userSettings.userId, userId))
+  if (activate)
+    await tx
+      .update(userSettings)
+      .set({ activeSpeechProvider: provider })
+      .where(eq(userSettings.userId, userId))
 }
 
 export function createSpeechResolver({
@@ -182,9 +223,11 @@ export function createSpeechResolver({
     const setting = row?.setting
     if (!setting)
       throw new SettingsError(409, 'Speech service is not configured')
-    const key = credentials.open(
+    const key = await openServiceKey(
+      db,
+      credentials,
       scope(userId, setting.provider),
-      setting.encryptedApiKey,
+      setting,
     )
     return speechConfig(setting.provider, key, setting.workspaceId)
   }

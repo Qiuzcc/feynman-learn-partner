@@ -51,6 +51,9 @@ const snapshot: SettingsResponse & { version: number } = {
     reasoningLevel: 'high',
     contextUsageLimit: null,
   },
+  searchSettings: { active: null, providers: [] },
+  speechSettings: { active: null, version: 0, providers: [] },
+  reusableConnections: [],
   providerPresets: [
     {
       id: 'openai',
@@ -91,6 +94,7 @@ describe('ModelSettings', () => {
       render(<ModelSettings />, { wrapper: withWorkspaceScope() })
 
       await screen.findByRole('button', { name: '添加模型' })
+      expect(screen.queryByRole('radio')).toBeNull()
       expect(screen.getAllByRole('button', { name: '添加模型' })).toHaveLength(
         1,
       )

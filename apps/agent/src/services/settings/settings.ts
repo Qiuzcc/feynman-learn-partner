@@ -1,3 +1,16 @@
+import { manage } from './service-selection'
+import type { ManageServiceInput } from '../../schemas/settings'
+import type { SearchClient } from '../../mastra/tools/search-client'
+import { connect, providerSearch, type ServiceContext } from './ai-services'
+import { resolveBailianCredential } from './bailian-credentials'
+import type { ConnectServicesInput } from '../../schemas/settings'
+import { openServiceKey, cleanUnusedCredentials } from './bailian-credentials'
+import {
+  readSearchSettings,
+  searchRecord,
+  searchScope,
+  writeSearchSettings,
+} from './search-settings'
 import type { SaveSpeechInput } from '../../schemas/settings'
 import { randomUUID } from 'node:crypto'
 import { and, eq, isNull, notInArray, or } from 'drizzle-orm'
@@ -17,6 +30,9 @@ import {
   modelConnections,
   modelEntries,
   knowledgeRuns,
+  bailianCredentials,
+  speechSettings,
+  webSearchSettings,
   userSettings,
 } from '../../db/schema'
 import { modelReasoning, PROVIDER_PRESETS } from './provider-presets'
@@ -42,8 +58,9 @@ import {
 
 export type Ref = { modelEntryId: string; connectionId: string }
 export type View = SettingsResponse
-type Tx = Parameters<Parameters<BackendPools['db']['transaction']>[0]>[0]
+export type Tx = Parameters<Parameters<BackendPools['db']['transaction']>[0]>[0]
 export type SettingsDeps = {
+  fetchImpl?: typeof fetch | undefined
   db: BackendPools['db']
   credentials: ReturnType<typeof createCredentials>
   modelTester?:
@@ -97,12 +114,46 @@ export class SettingsStore {
     readonly owner: { userId: string },
     private readonly deps: SettingsDeps,
   ) {}
+  private async serviceContext(
+    version: number,
+    signal: AbortSignal,
+  ): Promise<ServiceContext> {
+    signal.throwIfAborted()
+    const current = await this.getSettings()
+    if (current.version !== version)
+      throw new SettingsError(409, 'Settings version conflict')
+    return {
+      ...this.deps,
+      userId: this.owner.userId,
+      current,
+      signal,
+      defaults: row => initialDefaults(model(row)),
+      commit: work => this.transaction(version, work),
+    }
+  }
+  async manageService(
+    version: number,
+    input: ManageServiceInput,
+    signal: AbortSignal,
+  ) {
+    return manage(await this.serviceContext(version, signal), input)
+  }
+  async connectServices(
+    version: number,
+    input: ConnectServicesInput,
+    signal: AbortSignal,
+  ) {
+    return connect(await this.serviceContext(version, signal), input)
+  }
   private scope(id: string, purpose: Scope['purpose'] = 'model'): Scope {
     return { userId: this.owner.userId, purpose, id }
   }
-  private async snapshot(
-    tx: BackendPools['db'] | Tx = this.deps.db,
-  ): Promise<View> {
+  private async snapshot(tx?: Tx): Promise<View> {
+    if (!tx)
+      return this.deps.db.transaction(t => this.snapshot(t), {
+        isolationLevel: 'repeatable read',
+        accessMode: 'read only',
+      })
     const settings = await tx
       .select()
       .from(userSettings)
@@ -119,6 +170,58 @@ export class SettingsStore {
       .from(modelConnections)
       .where(eq(modelConnections.userId, this.owner.userId))
       .orderBy(modelConnections.createdAt, modelConnections.id)
+    const { userId } = this.owner
+    const reusableConnections: View['reusableConnections'] = []
+    const [voice] = await tx
+      .select({
+        id: speechSettings.bailianCredentialId,
+        workspaceId: speechSettings.workspaceId,
+      })
+      .from(speechSettings)
+      .where(
+        and(
+          eq(speechSettings.userId, userId),
+          eq(speechSettings.provider, 'bailian'),
+        ),
+      )
+    const [web] = await tx
+      .select({ id: webSearchSettings.bailianCredentialId })
+      .from(webSearchSettings)
+      .where(
+        and(
+          eq(webSearchSettings.userId, userId),
+          eq(webSearchSettings.provider, 'bailian'),
+        ),
+      )
+    if (voice?.workspaceId && !voice.id)
+      reusableConnections.push({
+        connectionId: 'speech:bailian',
+        provider: 'bailian',
+        workspaceId: voice.workspaceId,
+        services: ['speech'],
+      })
+    for (const { id, workspaceId } of await tx
+      .select({
+        id: bailianCredentials.id,
+        workspaceId: bailianCredentials.workspaceId,
+      })
+      .from(bailianCredentials)
+      .where(eq(bailianCredentials.userId, userId))
+      .orderBy(bailianCredentials.createdAt)) {
+      const services: View['reusableConnections'][number]['services'] = []
+      if (connections.some(c => c.bailianCredentialId === id))
+        services.push('models')
+      if (voice?.id === id) services.push('speech')
+      if (web?.id === id) services.push('webSearch')
+      if (services.length)
+        reusableConnections.push({
+          connectionId: id,
+          provider: 'bailian',
+          workspaceId,
+          services,
+        })
+    }
+    const legacy = await searchRecord(tx, this.owner.userId, 'deepseek')
     const snapshot: SettingsSnapshot = {
       workflowModels: s?.workflowModels ?? { mode: 'follow' },
       models: models.map(row => model(row)),
@@ -131,13 +234,13 @@ export class SettingsStore {
       })),
       webSearch: {
         provider: 'deepseek',
-        apiKeyConfigured: Boolean(s?.webSearchEncryptedApiKey),
-        status: (s?.webSearchStatus ??
+        apiKeyConfigured: Boolean(legacy),
+        status: (legacy?.status ??
           'untested') as SettingsSnapshot['webSearch']['status'],
-        ...(s?.webSearchLastTestedAt && {
-          lastTestedAt: s.webSearchLastTestedAt.toISOString(),
+        ...(legacy?.lastTestedAt && {
+          lastTestedAt: legacy.lastTestedAt.toISOString(),
         }),
-        ...(s?.webSearchLastError && { lastError: s.webSearchLastError }),
+        ...(legacy?.lastError && { lastError: legacy.lastError }),
       },
       conversationDefaults: {
         modelEntryId: s?.defaultModelEntryId ?? null,
@@ -147,6 +250,9 @@ export class SettingsStore {
     }
     return {
       ...snapshot,
+      reusableConnections,
+      searchSettings: await readSearchSettings(tx, userId),
+      speechSettings: await readSpeechSettings(tx, userId),
       providerPresets: PROVIDER_PRESETS,
       version: s?.version ?? 0,
     }
@@ -207,7 +313,9 @@ export class SettingsStore {
         .returning({ id: userSettings.userId })
       if (!updated.length)
         throw new SettingsError(409, 'Settings version conflict')
-      return work(tx)
+      const result = await work(tx)
+      await cleanUnusedCredentials(tx, this.owner.userId)
+      return result
     })
   }
 
@@ -222,7 +330,7 @@ export class SettingsStore {
   ): Promise<SpeechSettingsResponse> {
     const { userId } = this.owner
     const { db, credentials, openSpeech } = this.deps
-    const config = await prepareSpeechSettings(
+    const { bailianCredentialId, ...config } = await prepareSpeechSettings(
       db,
       credentials,
       userId,
@@ -244,7 +352,10 @@ export class SettingsStore {
     // 验证期间不持有数据库锁。提交时再次比较版本，仅写入已验证的配置。
     return this.versionedChange(version, async tx => {
       signal.throwIfAborted()
-      await writeSpeechSettings(tx, credentials, userId, config)
+      await writeSpeechSettings(tx, credentials, userId, {
+        ...config,
+        bailianCredentialId,
+      })
       return readSpeechSettings(tx, userId)
     })
   }
@@ -263,7 +374,12 @@ export class SettingsStore {
     if (!rows[0]) throw new SettingsError(404, 'Model not found')
     return {
       row: rows[0],
-      key: this.deps.credentials.open(this.scope(id), rows[0].encryptedApiKey),
+      key: await openServiceKey(
+        this.deps.db,
+        this.deps.credentials,
+        this.scope(id),
+        rows[0],
+      ),
     }
   }
   async runtimeModel(
@@ -289,7 +405,15 @@ export class SettingsStore {
         '当前模型已不支持所选思考强度，请重新选择后再生成。',
       )
     }
-    const { key } = await this.secret(ref.connectionId)
+    const { key, row: connection } = await this.secret(ref.connectionId)
+    if (
+      row.providerId !== connection.providerId ||
+      row.baseUrl !== connection.baseUrl
+    )
+      throw new SettingsError(
+        409,
+        'Model connection does not match its endpoint',
+      )
     return {
       config: {
         modelEntryId: row.id,
@@ -303,17 +427,43 @@ export class SettingsStore {
       apiKey: key,
     }
   }
-  async webSearchApiKey(): Promise<string | null> {
-    const rows = await this.deps.db
-      .select()
+  async searchClient(
+    fetchImpl: typeof fetch = fetch,
+  ): Promise<SearchClient | null> {
+    const { db } = this.deps
+    const [row] = await db
+      .select({ active: userSettings.activeWebSearchProvider })
       .from(userSettings)
       .where(eq(userSettings.userId, this.owner.userId))
-      .limit(1)
-    const sealed = rows[0]?.webSearchEncryptedApiKey
-    return sealed
-      ? this.deps.credentials.open(
-          this.scope(this.owner.userId, 'search'),
-          sealed,
+    if (!row?.active) return null
+    const userId = this.owner.userId
+    const value = await searchRecord(db, userId, row.active)
+    if (!value) throw new SettingsError(409, 'Web search unavailable')
+    const shared = value.bailianCredentialId
+      ? await resolveBailianCredential(
+          db,
+          { userId, credentials: this.deps.credentials },
+          { connectionId: value.bailianCredentialId },
+        )
+      : null
+    const key =
+      shared?.apiKey ??
+      (await openServiceKey(
+        db,
+        this.deps.credentials,
+        searchScope(userId, row.active),
+        value,
+      ))
+    return providerSearch(row.active, key, shared?.workspaceId, fetchImpl)
+  }
+  async webSearchApiKey(): Promise<string | null> {
+    const row = await searchRecord(this.deps.db, this.owner.userId, 'deepseek')
+    return row
+      ? openServiceKey(
+          this.deps.db,
+          this.deps.credentials,
+          searchScope(this.owner.userId, 'deepseek'),
+          row,
         )
       : null
   }
@@ -333,6 +483,8 @@ export class SettingsStore {
     return sanitized
   }
   async createModels(version: number, input: CreateModelsInput): Promise<View> {
+    if (['bailian', 'volcengine'].includes(input.providerId))
+      throw new SettingsError(400, 'Use AI service setup')
     if (
       input.providerId === 'custom' &&
       input.models.some(model => model.reasoningLevels?.length)
@@ -461,28 +613,35 @@ export class SettingsStore {
     const current = await this.getSettings()
     const target = current.models.find(model => model.id === id)
     if (!target) throw new SettingsError(404, 'Model not found')
-    const { key } = await this.secret(target.connectionId)
+    const { key, row } = await this.secret(target.connectionId)
+    if (
+      ['bailian', 'volcengine'].includes(row.providerId) &&
+      input.apiKey?.trim()
+    )
+      throw new SettingsError(400, 'Confirm service key replacement')
     const apiKey = input.apiKey?.trim() ? input.apiKey : key
     await this.test(apiKey, {
       apiKey,
       models: current.models
         .filter(model => model.connectionId === target.connectionId)
-        .map(model => ({ modelId: model.modelId, baseUrl: target.baseUrl })),
+        .map(model => ({ modelId: model.modelId, baseUrl: row.baseUrl })),
     })
     return this.transaction(version, async tx => {
-      const sealed = this.deps.credentials.seal(
-        this.scope(target.connectionId),
-        apiKey,
-      )
-      await tx
-        .update(modelConnections)
-        .set({ encryptedApiKey: sealed, nonce: JSON.parse(sealed).nonce })
-        .where(
-          and(
-            eq(modelConnections.id, target.connectionId),
-            eq(modelConnections.userId, this.owner.userId),
-          ),
+      if (input.apiKey?.trim()) {
+        const sealed = this.deps.credentials.seal(
+          this.scope(target.connectionId),
+          apiKey,
         )
+        await tx
+          .update(modelConnections)
+          .set({ encryptedApiKey: sealed, nonce: JSON.parse(sealed).nonce })
+          .where(
+            and(
+              eq(modelConnections.id, target.connectionId),
+              eq(modelConnections.userId, this.owner.userId),
+            ),
+          )
+      }
       await tx
         .update(modelEntries)
         .set({
@@ -593,21 +752,7 @@ export class SettingsStore {
     })
   }
   async saveWebSearch(version: number, apiKey: string): Promise<View> {
-    const current = await this.getSettings()
-    const key = apiKey.trim()
-      ? apiKey
-      : current.webSearch.apiKeyConfigured
-        ? this.deps.credentials.open(
-            this.scope(this.owner.userId, 'search'),
-            (
-              await this.deps.db
-                .select()
-                .from(userSettings)
-                .where(eq(userSettings.userId, this.owner.userId))
-                .limit(1)
-            )[0]!.webSearchEncryptedApiKey!,
-          )
-        : ''
+    const key = apiKey.trim() || (await this.webSearchApiKey())
     if (!key) throw new SettingsError(400, 'API key is required')
     try {
       await (this.deps.webSearchTester ?? testWebSearchConnection)(key)
@@ -622,16 +767,19 @@ export class SettingsStore {
       key,
     )
     return this.transaction(version, async tx => {
-      await tx
-        .update(userSettings)
-        .set({
-          webSearchEncryptedApiKey: sealed,
-          webSearchNonce: JSON.parse(sealed).nonce,
-          webSearchStatus: 'connected',
-          webSearchLastTestedAt: new Date(),
-          webSearchLastError: null,
-        })
-        .where(eq(userSettings.userId, this.owner.userId))
+      await writeSearchSettings(
+        tx,
+        this.owner.userId,
+        {
+          provider: 'deepseek',
+          encryptedApiKey: sealed,
+          nonce: JSON.parse(sealed).nonce,
+          status: 'connected',
+          lastTestedAt: new Date(),
+          lastError: null,
+        },
+        false,
+      )
     })
   }
   async saveWorkflowModels(

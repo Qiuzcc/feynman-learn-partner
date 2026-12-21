@@ -25,14 +25,14 @@ afterEach(() => {
 })
 
 describe('settings routes and layout', () => {
-  it('redirects /settings to /settings/models', async () => {
+  it('redirects /settings to /settings/ai-services', async () => {
     const view = await renderWithRouter({ initialEntries: ['/settings'] })
 
     await waitFor(() =>
-      expect(view.router.state.location.pathname).toBe('/settings/models'),
+      expect(view.router.state.location.pathname).toBe('/settings/ai-services'),
     )
     expect(
-      await screen.findByRole('heading', { name: '模型管理' }),
+      await screen.findByRole('heading', { name: 'AI 服务' }),
     ).toBeInTheDocument()
   })
 
@@ -48,7 +48,7 @@ describe('settings routes and layout', () => {
     )
   })
 
-  it('falls back to models for an invalid cached route', async () => {
+  it('falls back to AI services for an invalid cached route', async () => {
     window.sessionStorage.setItem(
       JSON.stringify([location.origin, 'test', 'settings']),
       '/settings',
@@ -56,7 +56,7 @@ describe('settings routes and layout', () => {
     const view = await renderWithRouter({ initialEntries: ['/settings'] })
 
     await waitFor(() =>
-      expect(view.router.state.location.pathname).toBe('/settings/models'),
+      expect(view.router.state.location.pathname).toBe('/settings/ai-services'),
     )
   })
 
@@ -75,7 +75,7 @@ describe('settings routes and layout', () => {
     ).toBe('/settings/web-search')
   })
 
-  it('falls back to models when sessionStorage is unavailable', async () => {
+  it('falls back to AI services when sessionStorage is unavailable', async () => {
     const originalGetItem = Storage.prototype.getItem
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (
       this: Storage,
@@ -89,15 +89,16 @@ describe('settings routes and layout', () => {
     const view = await renderWithRouter({ initialEntries: ['/settings'] })
 
     await waitFor(() =>
-      expect(view.router.state.location.pathname).toBe('/settings/models'),
+      expect(view.router.state.location.pathname).toBe('/settings/ai-services'),
     )
   })
 
   it.each([
+    ['/settings/ai-services', 'AI 服务'],
     ['/settings/account', '账户设置'],
-    ['/settings/speech', '语音识别'],
-    ['/settings/models', '模型管理'],
-    ['/settings/web-search', 'Web Search'],
+    ['/settings/speech', '高级配置'],
+    ['/settings/models', '高级配置'],
+    ['/settings/web-search', '高级配置'],
     ['/settings/conversation', '会话配置'],
     ['/settings/workflow', '工作流'],
     ['/settings/appearance', '外观'],
@@ -116,8 +117,12 @@ describe('settings routes and layout', () => {
     const view = await renderWithRouter({
       initialEntries: ['/settings/models'],
     })
-    await screen.findByRole('heading', { name: '模型管理' })
+    await screen.findByRole('heading', { name: '高级配置' })
 
+    expect(screen.getByRole('tab', { name: 'AI 服务' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
     expect(screen.getByRole('tab', { name: '模型管理' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -128,7 +133,10 @@ describe('settings routes and layout', () => {
     )
     expect(screen.getByRole('tabpanel')).toHaveAttribute(
       'aria-labelledby',
-      screen.getByRole('tab', { selected: true }).id,
+      within(screen.getByRole('tablist', { name: '设置分类' })).getByRole(
+        'tab',
+        { selected: true },
+      ).id,
     )
 
     await user.click(screen.getByRole('tab', { name: '会话配置' }))
@@ -145,7 +153,10 @@ describe('settings routes and layout', () => {
     )
     expect(screen.getByRole('tabpanel')).toHaveAttribute(
       'aria-labelledby',
-      screen.getByRole('tab', { selected: true }).id,
+      within(screen.getByRole('tablist', { name: '设置分类' })).getByRole(
+        'tab',
+        { selected: true },
+      ).id,
     )
 
     await user.click(screen.getByRole('tab', { name: '外观' }))
@@ -158,7 +169,10 @@ describe('settings routes and layout', () => {
     )
     expect(screen.getByRole('tabpanel')).toHaveAttribute(
       'aria-labelledby',
-      screen.getByRole('tab', { selected: true }).id,
+      within(screen.getByRole('tablist', { name: '设置分类' })).getByRole(
+        'tab',
+        { selected: true },
+      ).id,
     )
   })
 
@@ -167,13 +181,14 @@ describe('settings routes and layout', () => {
     const view = await renderWithRouter({
       initialEntries: ['/settings/models'],
     })
-    await screen.findByRole('heading', { name: '模型管理' })
+    await screen.findByRole('heading', { name: '高级配置' })
     screen.getByRole('tab', { name: '模型管理' }).focus()
     await user.keyboard('{ArrowRight}')
     await waitFor(() =>
       expect(screen.getByRole('tab', { name: 'Web Search' })).toHaveFocus(),
     )
     expect(view.router.state.location.pathname).toBe('/settings/web-search')
+    screen.getByRole('tab', { name: 'AI 服务' }).focus()
     await user.keyboard('{End}')
     await waitFor(() =>
       expect(screen.getByRole('tab', { name: '外观' })).toHaveFocus(),
@@ -181,7 +196,7 @@ describe('settings routes and layout', () => {
     expect(view.router.state.location.pathname).toBe('/settings/appearance')
     await user.keyboard('{Home}')
     await waitFor(() =>
-      expect(view.router.state.location.pathname).toBe('/settings/account'),
+      expect(view.router.state.location.pathname).toBe('/settings/ai-services'),
     )
     await user.keyboard('{ArrowLeft}')
     await waitFor(() =>

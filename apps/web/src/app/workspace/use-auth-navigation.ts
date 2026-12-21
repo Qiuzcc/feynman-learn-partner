@@ -6,6 +6,7 @@ const targets = new Set([
   '/knowledge',
   '/retellings',
   '/settings/account',
+  '/settings/ai-services',
   '/settings/models',
   '/settings/web-search',
   '/settings/speech',

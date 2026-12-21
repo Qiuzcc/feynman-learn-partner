@@ -30,6 +30,9 @@ const snapshot: SettingsResponse & { version: number } = {
     reasoningLevel: 'high',
     contextUsageLimit: null,
   },
+  searchSettings: { active: null, providers: [] },
+  speechSettings: { active: null, version: 0, providers: [] },
+  reusableConnections: [],
   providerPresets: [],
 }
 
@@ -155,4 +158,23 @@ describe('settings API client', () => {
       settingsApi(scope).saveWebSearch(0, { apiKey: 'secret-key' }),
     ).rejects.toBeInstanceOf(ConversationApiError)
   })
+})
+it('AI 服务按版本提交，422 仍返回逐项报告', async () => {
+  const body = {
+    settings: snapshot,
+    results: [{ service: 'speech', status: 'failed', autoSelected: false }],
+  }
+  const sent = fetchReturning(jsonResponse(body, 422))
+  const result = await settingsApi(scope).connectServices(7, {
+    provider: 'bailian',
+    speech: true,
+    webSearch: false,
+    modelIds: [],
+    credentials: { shared: { connectionId: 'ref' } },
+  })
+  expect(result).toEqual(body)
+  expect(new Headers(sent.mock.calls[0]![1]?.headers).get('If-Match')).toBe(
+    '"7"',
+  )
+  expect(JSON.stringify(requestBody(sent))).not.toContain('apiKey')
 })
