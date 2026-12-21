@@ -17,40 +17,25 @@ const template = readFileSync(
   'utf8',
 )
 const defaults = parseEnv(template)
-const file = lstatSync('.env', { throwIfNoEntry: false })
-if (file && !file.isFile()) throw new Error('.env 不是普通文件，已停止初始化')
-const original = file ? readFileSync('.env', 'utf8') : undefined
-const legacy = {
-  SELFHOST_POSTGRES_PASSWORD: 'POSTGRES_PASSWORD',
-  SELFHOST_APP_PASSWORD: 'APP_DB_PASSWORD',
-  SELFHOST_OBS_PASSWORD: 'OBSERVABILITY_DB_PASSWORD',
-}
-
-function migrate(source) {
-  const current = parseEnv(source)
-  const oldKeys = Object.keys(legacy).filter(key => key in current)
-  const deployment = 'SELFHOST_MODE' in current || oldKeys.length > 0
-  if (deployment !== selfhost && Object.keys(current).length)
-    throw new Error(
-      '当前 .env 与初始化模式不符，请在独立部署目录使用 --selfhost',
-    )
-  if (!selfhost) return source
-  if (current.SELFHOST_MODE && current.SELFHOST_MODE !== '1')
-    throw new Error('请检查 SELFHOST_MODE，应为 1')
-  for (const key of oldKeys) {
-    if (legacy[key] in current)
-      throw new Error('新旧变量同时存在，请检查 ' + key)
-    source = source.replace(
-      new RegExp('^([ \\t]*(?:export[ \\t]+)?)' + key + '(?=[ \\t]*=)', 'gm'),
-      '$1' + legacy[key],
-    )
-  }
-  return source
-}
-
-const source =
-  original === undefined || !original.trim() ? template : migrate(original)
+const target = selfhost ? '.env.selfhost' : '.env'
+const file = lstatSync(target, { throwIfNoEntry: false })
+if (file && !file.isFile())
+  throw new Error(target + ' 不是普通文件，已停止初始化')
+const original = file ? readFileSync(target, 'utf8') : undefined
+const source = original?.trim() ? original : template
 const env = parseEnv(source)
+const markers = source
+  .split(/\r?\n/)
+  .filter(line => /^[ \t]*(?:export[ \t]+)?SELFHOST_MODE[ \t]*[=:]/.test(line))
+if (
+  selfhost
+    ? markers.length !== 1 ||
+      markers[0].trim() !== 'SELFHOST_MODE=1' ||
+      env.SELFHOST_MODE !== '1'
+    : 'SELFHOST_MODE' in env
+) {
+  throw new Error(target + ' 与初始化模式不符，请检查 SELFHOST_MODE')
+}
 const changes = new Map()
 
 function fill(key, value) {
@@ -71,9 +56,7 @@ if (!env.BACKEND_SECRET?.trim())
 if (!env.BACKEND_ENCRYPTION_KEY?.trim())
   fill('BACKEND_ENCRYPTION_KEY', randomBytes(32).toString('base64'))
 
-if (selfhost) {
-  if (!env.SELFHOST_MODE) fill('SELFHOST_MODE', '1')
-} else {
+if (!selfhost) {
   for (const [key, password] of [
     ['DATABASE_URL', 'APP_DB_PASSWORD'],
     ['OBSERVABILITY_DATABASE_URL', 'OBSERVABILITY_DB_PASSWORD'],
@@ -120,16 +103,16 @@ if (output !== original) {
   const parsed = parseEnv(output)
   for (const [key, value] of Object.entries(env)) {
     if (parsed[key] !== value)
-      throw new Error('无法安全更新 .env，请检查变量 ' + key)
+      throw new Error('无法安全更新 ' + target + '，请检查变量 ' + key)
   }
-  const temp = '.env.' + randomUUID() + '.tmp'
+  const temp = target + '.' + randomUUID() + '.tmp'
   try {
     writeFileSync(temp, output, { mode: 0o600, flag: 'wx' })
-    renameSync(temp, '.env')
+    renameSync(temp, target)
   } finally {
     rmSync(temp, { force: true })
   }
-  console.log('.env 已初始化，已补齐 ' + changes.size + ' 项配置。')
+  console.log(target + ' 已初始化，已补齐 ' + changes.size + ' 项配置。')
 } else {
-  console.log('.env 无需更新。')
+  console.log(target + ' 无需更新。')
 }
