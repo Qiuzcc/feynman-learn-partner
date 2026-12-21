@@ -1,3 +1,5 @@
+import type { SearchClient } from '../../mastra/tools/search-client'
+import { createDeepSeekClient } from '../../mastra/tools/deepseek-client'
 import { openServiceKey, cleanUnusedCredentials } from './bailian-credentials'
 import {
   searchRecord,
@@ -319,6 +321,21 @@ export class SettingsStore {
       },
       apiKey: key,
     }
+  }
+  async searchClient(
+    fetchImpl: typeof fetch = fetch,
+  ): Promise<SearchClient | null> {
+    const { db } = this.deps
+    const [row] = await db
+      .select({ active: userSettings.activeWebSearchProvider })
+      .from(userSettings)
+      .where(eq(userSettings.userId, this.owner.userId))
+    if (!row?.active) return null
+    if (row.active === 'deepseek') {
+      const apiKey = await this.webSearchApiKey()
+      if (apiKey) return createDeepSeekClient({ apiKey, fetchImpl })
+    }
+    throw new SettingsError(409, 'Web search is unavailable')
   }
   async webSearchApiKey(): Promise<string | null> {
     const row = await searchRecord(this.deps.db, this.owner.userId, 'deepseek')

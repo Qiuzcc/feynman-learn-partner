@@ -69,8 +69,7 @@ export async function createBackendStorage(
     ? createPersonalAssistant({
         memory,
         model: resolveMemoryModel,
-        getWebSearchApiKey: runtime.getRequestWebSearchApiKey,
-        ...(options?.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+        getSearchClient: runtime.getRequestSearchClient,
       })
     : undefined
   const knowledgeDocWorkflow = runtime

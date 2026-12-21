@@ -1,3 +1,4 @@
+import type { SearchClient } from '../tools/search-client'
 import { Agent } from '@mastra/core/agent'
 import type { AgentConfig } from '@mastra/core/agent'
 import type { Memory } from '@mastra/memory'
@@ -25,17 +26,15 @@ export const PERSONAL_ASSISTANT_INSTRUCTIONS = `# 角色定位
 type PersonalAssistantOptions = {
   memory: Memory
   model: AgentConfig['model']
-  getWebSearchApiKey: (
+  getSearchClient: (
     requestContext?: RequestContext,
-  ) => Promise<string | null>
-  fetchImpl?: typeof fetch
+  ) => Promise<SearchClient | null>
 }
 
 export function createPersonalAssistant({
   memory,
   model,
-  getWebSearchApiKey,
-  fetchImpl,
+  getSearchClient,
 }: PersonalAssistantOptions): Agent {
   return new Agent({
     id: 'personalAssistant',
@@ -64,12 +63,10 @@ export function createPersonalAssistant({
     ],
     tools: {
       webSearchTool: createWebSearchTool({
-        getApiKey: getWebSearchApiKey,
-        ...(fetchImpl ? { fetchImpl } : {}),
+        getClient: getSearchClient,
       }),
       webFetchTool: createWebFetchTool({
-        getApiKey: getWebSearchApiKey,
-        ...(fetchImpl ? { fetchImpl } : {}),
+        getClient: getSearchClient,
       }),
     },
     memory,

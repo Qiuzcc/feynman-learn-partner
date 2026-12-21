@@ -4,8 +4,12 @@ import { createDeepSeekClient } from './deepseek-client'
 import { createWebFetchTool, truncateMarkdown } from './web-fetch'
 import { createWebSearchTool } from './web-search'
 
-const webSearchTool = createWebSearchTool({ getApiKey: async () => API_KEY })
-const webFetchTool = createWebFetchTool({ getApiKey: async () => API_KEY })
+const webSearchTool = createWebSearchTool({
+  getClient: async () => createDeepSeekClient({ apiKey: API_KEY }),
+})
+const webFetchTool = createWebFetchTool({
+  getClient: async () => createDeepSeekClient({ apiKey: API_KEY }),
+})
 
 const API_KEY = 'deepseek-test-key'
 const SEARCH_RESULT = {
@@ -409,4 +413,23 @@ describe('truncateMarkdown', () => {
       originalLength: 3,
     })
   })
+})
+
+it('支持无评分的搜索结果和取消信号', async () => {
+  const search = vi
+    .fn()
+    .mockResolvedValue({
+      results: [
+        { title: 'A', url: 'https://example.com', summary: '', snippet: 'a' },
+      ],
+    })
+  const tool = createWebSearchTool({
+    getClient: async () => ({ search, fetchPage: vi.fn() }),
+  })
+  const controller = new AbortController()
+  await tool.execute?.({ query: 'q' }, { abortSignal: controller.signal })
+  expect(search).toHaveBeenCalledWith(
+    { query: 'q', count: 5 },
+    controller.signal,
+  )
 })

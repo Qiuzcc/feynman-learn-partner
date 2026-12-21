@@ -11,10 +11,7 @@ import {
   toMemoryOptions,
   toReasoningProviderOptions,
 } from '../mastra/models/model-registry'
-import {
-  createDeepSeekClient,
-  type DeepSeekSearchResult,
-} from '../mastra/tools/deepseek-client'
+import type { SearchClient } from '../mastra/tools/search-client'
 import { modelReasoning } from '../services/settings/provider-presets'
 import { getAvailableContextLimits } from '../services/settings/settings-types'
 import type { ConversationRuntimeConfig } from '../services/settings/settings-types'
@@ -256,31 +253,23 @@ export function runtimeFor(deps: RuntimeDeps) {
     return (await resolveGeneration(requestContext)).model
   }
 
-  async function search(
-    owner: Owner,
-    query: string,
-  ): Promise<{ results: DeepSeekSearchResult[] }> {
-    const apiKey = await settingsFor(owner, {
+  function searchClient(owner: Owner) {
+    return settingsFor(owner, {
       db: deps.db,
       credentials: deps.credentials,
-    }).webSearchApiKey()
-    if (!apiKey) throw new RuntimeError(409, 'Web search is not configured')
-    return createDeepSeekClient({
-      apiKey,
-      ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
-    }).search({ query, count: 5 })
+    }).searchClient(deps.fetchImpl)
   }
-
-  async function getRequestWebSearchApiKey(
+  async function search(owner: Owner, query: string, signal?: AbortSignal) {
+    const client = await searchClient(owner)
+    if (!client) throw new RuntimeError(409, 'Web search is not configured')
+    return client.search({ query, count: 5 }, signal)
+  }
+  async function getRequestSearchClient(
     requestContext?: RequestContext,
-  ): Promise<string | null> {
+  ): Promise<SearchClient | null> {
     if (!requestContext)
       throw new RuntimeError(409, 'Request runtime is missing')
-    const request = await assertRequest(requestContext)
-    return settingsFor(request.owner, {
-      db: deps.db,
-      credentials: deps.credentials,
-    }).webSearchApiKey()
+    return searchClient((await assertRequest(requestContext)).owner)
   }
 
   async function reasoningProviderOptions(
@@ -351,7 +340,7 @@ export function runtimeFor(deps: RuntimeDeps) {
     requestContext,
     assertRequest,
     search,
-    getRequestWebSearchApiKey,
+    getRequestSearchClient,
     reasoningProviderOptions,
     generateSuggestions,
     memoryOptions,

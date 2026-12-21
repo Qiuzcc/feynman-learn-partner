@@ -248,9 +248,10 @@ test('双用户并行解析各自模型及搜索', async t => {
               generateText({ model: model as LanguageModel, prompt }),
             ),
           runtime.search(owner, query),
-          runtime.getRequestWebSearchApiKey(requestContext),
+          runtime.getRequestSearchClient(requestContext),
         ])
-        assert.equal(searchKey, expectedSearchKey)
+        assert.ok(searchKey?.fetchPage)
+        assert.ok(!JSON.stringify(searchKey).includes(expectedSearchKey))
         return { modelResult, searchResult }
       })
     const [resultA, resultB] = await Promise.all([
@@ -342,7 +343,7 @@ test('双用户并行解析各自模型及搜索', async t => {
       error => (error as { status?: number }).status === 409,
     )
     await assert.rejects(
-      runtime.getRequestWebSearchApiKey(staleContext),
+      runtime.getRequestSearchClient(staleContext),
       error => (error as { status?: number }).status === 409,
     )
     assert.equal(providers.calls.length, beforeStale)

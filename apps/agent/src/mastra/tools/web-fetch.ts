@@ -3,7 +3,7 @@ import type { RequestContext } from '@mastra/core/request-context'
 import { z } from 'zod'
 
 import { WEB_FETCH_MAX_CHARACTERS } from '../../config/constants'
-import { createDeepSeekClient, webFetchInputSchema } from './deepseek-client'
+import { type SearchClient, webFetchInputSchema } from './search-client'
 
 export function truncateMarkdown(
   content: string,
@@ -20,18 +20,13 @@ export function truncateMarkdown(
 }
 
 export type WebFetchToolOptions = {
-  getApiKey: (requestContext?: RequestContext) => Promise<string | null>
-  fetchImpl?: typeof fetch
+  getClient: (requestContext?: RequestContext) => Promise<SearchClient | null>
 }
 
-export function createWebFetchTool({
-  getApiKey,
-  fetchImpl,
-}: WebFetchToolOptions) {
+export function createWebFetchTool({ getClient }: WebFetchToolOptions) {
   return createTool({
     id: 'web-fetch',
-    description:
-      'Read one HTTP(S) page with DeepSeek and return its title and Markdown content.',
+    description: 'Read one HTTP(S) page and return its title and text content.',
     inputSchema: webFetchInputSchema,
     outputSchema: z.object({
       title: z.string(),
@@ -40,12 +35,9 @@ export function createWebFetchTool({
       originalLength: z.number().int().nonnegative(),
     }),
     execute: async (input, context) => {
-      const apiKey = await getApiKey(context?.requestContext)
-      if (!apiKey) throw new Error('Web search API key is not configured')
-      const page = await createDeepSeekClient({
-        apiKey,
-        ...(fetchImpl ? { fetchImpl } : {}),
-      }).fetchPage(input)
+      const client = await getClient(context?.requestContext)
+      if (!client) throw new Error('Web search is not configured')
+      const page = await client.fetchPage(input, context?.abortSignal)
       return { title: page.title, ...truncateMarkdown(page.content) }
     },
   })
