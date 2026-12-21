@@ -90,35 +90,14 @@ test('仅发布 web、隔离配置和卷', () => {
   }
 })
 
-test('自托管支持统一变量和旧部署，拒绝直接使用开发配置', () => {
+test('自托管必须有模式标记和三个正式密码，拒绝旧别名', () => {
   const values = settings()
-  const {
-    SELFHOST_MODE,
-    POSTGRES_PASSWORD,
-    APP_DB_PASSWORD,
-    OBSERVABILITY_DB_PASSWORD,
-    ...shared
-  } = values
   assert.throws(() => config({ ...values, SELFHOST_MODE: '' }))
-  const legacy = config({
-    ...shared,
-    SELFHOST_POSTGRES_PASSWORD: POSTGRES_PASSWORD,
-    SELFHOST_APP_PASSWORD: APP_DB_PASSWORD,
-    SELFHOST_OBS_PASSWORD: OBSERVABILITY_DB_PASSWORD,
-  })
-  const current = config(values)
-  assert.deepEqual(current.services, legacy.services)
-  assert.equal(
-    current.services.postgres.environment.POSTGRES_PASSWORD,
-    POSTGRES_PASSWORD,
-  )
-  assert.equal(
-    new URL(current.services.agent.environment.DATABASE_URL).password,
-    APP_DB_PASSWORD,
-  )
-  assert.equal(
-    new URL(current.services.agent.environment.OBSERVABILITY_DATABASE_URL)
-      .password,
-    OBSERVABILITY_DB_PASSWORD,
-  )
+  for (const [key, alias] of [
+    ['POSTGRES_PASSWORD', 'SELFHOST_POSTGRES_PASSWORD'],
+    ['APP_DB_PASSWORD', 'SELFHOST_APP_PASSWORD'],
+    ['OBSERVABILITY_DB_PASSWORD', 'SELFHOST_OBS_PASSWORD'],
+  ]) {
+    assert.throws(() => config({ ...values, [key]: '', [alias]: values[key] }))
+  }
 })
