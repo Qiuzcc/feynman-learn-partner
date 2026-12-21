@@ -71,7 +71,7 @@ export function ApiKeyField({
         />
         <button
           type="button"
-          aria-label={(visible ? '隐藏' : '显示') + label}
+          aria-label={(visible ? '隐藏 ' : '显示 ') + label}
           disabled={disabled}
           className="absolute inset-y-0 right-0 px-3 text-muted-foreground"
           onClick={() => setVisible(!visible)}

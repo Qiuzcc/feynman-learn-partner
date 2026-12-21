@@ -1,5 +1,7 @@
+import { ApiKeyField } from '../api-key-field'
+import { validKey } from '../use-ai-services'
 import { useState } from 'react'
-import { Eye, EyeOff, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -15,7 +17,7 @@ import {
   ConnectionStatus,
   settingsControlClass,
 } from '../settings-ui'
-import { cn } from '@/lib/utils'
+
 import { AddModelDialog } from './add-model-dialog'
 import type { SettingsView } from '../api'
 import { formatContextWindow } from './model-options'
@@ -38,7 +40,7 @@ export function ModelSettings() {
   const [editName, setEditName] = useState('')
   const [editContext, setEditContext] = useState('')
   const [editKey, setEditKey] = useState('')
-  const [showEditKey, setShowEditKey] = useState(false)
+
   const [busyId, setBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
@@ -87,6 +89,25 @@ export function ModelSettings() {
   }
 
   function testConnection(model: ModelEntry) {
+    if (model.providerId === 'bailian' || model.providerId === 'volcengine') {
+      void runAction(
+        model.id,
+        async version => {
+          const result = await api.manageService(version, {
+            action: 'retest',
+            service: 'models',
+            connectionId: model.connectionId,
+          })
+          if (result.results.some(r => r.status === 'failed')) {
+            setSettings(result.settings)
+            throw Error('该连接下有模型未通过测试。')
+          }
+          return result.settings
+        },
+        '连接测试成功',
+      )
+      return
+    }
     void runAction(
       model.id,
       version =>
@@ -103,7 +124,7 @@ export function ModelSettings() {
     setEditName(model.displayName ?? model.modelId)
     setEditContext(model.contextWindow?.toString() ?? '')
     setEditKey('')
-    setShowEditKey(false)
+
     setActionError(null)
     setActionSuccess(null)
   }
@@ -111,6 +132,17 @@ export function ModelSettings() {
   const validEditContext =
     !editContext ||
     (Number.isInteger(Number(editContext)) && Number(editContext) > 0)
+  const cloud =
+    editing?.providerId === 'bailian' || editing?.providerId === 'volcengine'
+  const affected =
+    settings?.models
+      .filter(m => m.connectionId === editing?.connectionId)
+      .map(m => m.modelId) ?? []
+  const metadataDirty =
+    editing &&
+    (editName.trim() !== (editing.displayName ?? editing.modelId) ||
+      (editContext ? Number(editContext) : null) !==
+        (editing.contextWindow ?? null))
   const editDirty =
     editing !== null &&
     (editName.trim() !== (editing.displayName ?? editing.modelId) ||
@@ -122,10 +154,38 @@ export function ModelSettings() {
     if (busyId) return
     if (editDirty && !window.confirm('有未保存的修改，确定关闭吗？')) return
     setEditing(null)
+    setEditKey('')
   }
 
   async function saveEdit() {
     if (!editing || busyId || !validEditContext) return
+    if (editKey.trim() && cloud && settings) {
+      if (!validKey(editing.providerId, editKey)) return
+      if (
+        !window.confirm(
+          '更换密钥将重新测试以下模型。全部通过后生效，其他服务不受影响。\n' +
+            affected.join('、'),
+        )
+      )
+        return
+      await runAction(
+        editing.id,
+        async version => {
+          const result = await api.manageService(version, {
+            action: 'replace',
+            service: 'models',
+            connectionId: editing.connectionId,
+            apiKey: editKey.trim(),
+            confirmedModelIds: affected,
+          })
+          if (result.results.some(r => r.status === 'failed'))
+            throw Error('模型测试未通过，已保留原密钥。')
+          return result.settings
+        },
+        '模型密钥已更换',
+      )
+      return
+    }
     await runAction(editing.id, version =>
       api.updateModel(version, editing.id, {
         displayName: editName.trim(),
@@ -333,36 +393,21 @@ export function ModelSettings() {
                   onChange={event => setEditContext(event.target.value)}
                 />
               </label>
-              <label className="grid gap-1.5 text-body font-medium">
-                API Key
-                <div className="relative">
-                  <input
-                    className={cn(settingsControlClass, 'pr-10')}
-                    type={showEditKey ? 'text' : 'password'}
-                    value={editKey}
-                    disabled={Boolean(busyId)}
-                    autoComplete="off"
-                    aria-label="API Key"
-                    placeholder="已配置，留空则不修改"
-                    onChange={event => setEditKey(event.target.value)}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="absolute top-1/2 right-1 -translate-y-1/2"
-                    disabled={Boolean(busyId)}
-                    aria-label={showEditKey ? '隐藏 API Key' : '显示 API Key'}
-                    title={showEditKey ? '隐藏 API Key' : '显示 API Key'}
-                    onClick={() => setShowEditKey(current => !current)}
-                  >
-                    {showEditKey ? <EyeOff /> : <Eye />}
-                  </Button>
-                </div>
-              </label>
+              <ApiKeyField
+                provider={editing.providerId}
+                service="models"
+                value={editKey}
+                onChange={setEditKey}
+                disabled={!!busyId}
+              />
+              <p className="text-caption text-muted-foreground">
+                留空沿用原密钥。{cloud && editing.baseUrl}
+                {cloud && ' · 只更新模型连接，不影响语音和搜索。'}
+              </p>
               {editKey && (
                 <p className="text-meta text-muted-foreground">
-                  轮换密钥会影响此连接下的所有模型。
+                  轮换密钥会影响此连接下的所有模型。{affected.join('、')}
+                  {cloud && metadataDirty && '请将模型信息和密钥分开保存。'}
                 </p>
               )}
               {actionError && (
@@ -386,7 +431,14 @@ export function ModelSettings() {
                 type="button"
                 size="lg"
                 disabled={
-                  !editName.trim() || Boolean(busyId) || !validEditContext
+                  !editName.trim() ||
+                  Boolean(busyId) ||
+                  !validEditContext ||
+                  !!(
+                    cloud &&
+                    editKey.trim() &&
+                    (metadataDirty || !validKey(editing.providerId, editKey))
+                  )
                 }
                 onClick={() => void saveEdit()}
               >

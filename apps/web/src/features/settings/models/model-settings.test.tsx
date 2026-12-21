@@ -94,6 +94,7 @@ describe('ModelSettings', () => {
       render(<ModelSettings />, { wrapper: withWorkspaceScope() })
 
       await screen.findByRole('button', { name: '添加模型' })
+      expect(screen.queryByRole('radio')).toBeNull()
       expect(screen.getAllByRole('button', { name: '添加模型' })).toHaveLength(
         1,
       )

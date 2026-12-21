@@ -10,6 +10,7 @@ import type { ModelEntry, SettingsResponse } from '@/lib/http/rpc-types'
 const apiMocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
   createModels: vi.fn(),
+  connectServices: vi.fn(),
 }))
 
 vi.mock('../api', () => ({ settingsApi: () => apiMocks }))
@@ -457,5 +458,42 @@ describe('AddModelDialog', () => {
     expect(props.onSaved.mock.invocationCallOrder[0]).toBeLessThan(
       props.onClose.mock.invocationCallOrder[0]!,
     )
+  })
+})
+
+it('百炼按模型多选，复用已有工作空间且不提交默认值', async () => {
+  const user = userEvent.setup()
+  apiMocks.connectServices.mockResolvedValue({
+    settings: snapshot,
+    results: [{ service: 'models', status: 'saved' }],
+  })
+  renderDialog({
+    providerPresets: [
+      {
+        ...snapshot.providerPresets[0]!,
+        id: 'bailian',
+        displayName: '百炼',
+        models: [{ id: 'qwen' }, { id: 'glm', family: 'GLM' }],
+      },
+    ],
+    reusableConnections: [
+      {
+        provider: 'bailian',
+        connectionId: 'existing',
+        workspaceId: 'ws',
+        services: ['speech'],
+      },
+    ],
+  })
+  await user.selectOptions(screen.getByLabelText('供应商'), 'bailian')
+  await user.click(screen.getByLabelText('qwen'))
+  expect(screen.queryByLabelText('API Key')).toBeNull()
+  await user.click(screen.getByRole('button', { name: '保存模型' }))
+  expect(apiMocks.connectServices).toHaveBeenCalledWith(7, {
+    provider: 'bailian',
+    modelIds: ['qwen'],
+    speech: false,
+    webSearch: false,
+    credentials: { shared: { connectionId: 'existing' } },
   })
 })
