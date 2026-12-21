@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>联网检索 · 对话原型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--bg:white;--fg:#20222b;--soft:#f4f6fa;--line:#e4e7ee;--dim:#687080;--blue:#2458cf;--warn:#ad5913;color:var(--fg);background:var(--bg)}
+body.dark{--bg:#191b20;--fg:#eff1f6;--soft:#282c36;--line:#393e48;--dim:#aab2c1;--blue:#97baff;--warn:#ffbc7c}
+button,a,header,nav,footer,.row,.stack{display:flex;align-items:center;gap:8px}
+button,a{cursor:pointer;border:0;background:none;color:inherit;font:inherit;text-decoration:none;padding:0;border-radius:8px}
+button:hover,a:hover{color:var(--blue);background:var(--soft)}
+svg{width:17px;height:17px;flex:none}
+header,footer{position:sticky;background:var(--bg);z-index:2;font-size:13px}
+header{top:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto 1fr;padding:12px 24px}
+header b{font-size:14px}header b svg{color:var(--blue);width:20px;height:20px}
+nav{background:var(--soft);border-radius:11px;padding:3px;gap:2px;color:var(--dim)}
+nav button,#theme{padding:6px 14px}
+nav [aria-pressed=true]{background:var(--bg);color:var(--blue);box-shadow:0 1px 4px #1223421a;font-weight:600}
+#theme{justify-self:end;padding:9px;color:var(--dim)}
+main,footer{width:min(760px,92%);margin:auto}
+main{padding:38px 6px 115px}
+.question{background:var(--soft);padding:11px 17px;border-radius:19px;width:fit-content;max-width:92%;margin:0 0 28px auto}
+.summary{font-size:14px;color:var(--dim);padding:6px 8px;margin-left:-8px;gap:9px;text-align:left}
+.summary>svg:first-child,.live{color:var(--blue)}
+.summary[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
+.stack{gap:0;margin-left:3px}
+i{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;flex:none;font:700 10px Arial;color:white;font-style:normal}
+.stack i{width:21px;height:21px;margin-left:-4px;border:2px solid var(--bg)}
+i svg{width:14px;height:14px}
+section{margin:12px 0 24px 8px;font-size:14px;color:var(--dim)}
+.step{position:relative;padding:0 0 17px 25px;border-left:1px solid var(--line)}
+.step:last-child{padding-bottom:0;border-color:transparent}
+.step>svg{position:absolute;left:-9px;top:3px;background:var(--bg);box-shadow:0 0 0 4px var(--bg)}
+.query{font-weight:550;color:var(--fg);margin-bottom:5px}
+a{padding:4px 7px;margin-left:-7px;max-width:100%;width:fit-content;font-size:13px;color:var(--fg)}
+a span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+a small,a>svg{color:var(--dim);font-size:12px;flex:none}
+a>svg{width:14px;height:14px}
+.more{font-size:12px;color:var(--blue);padding:3px 6px;margin-left:-6px}
+.warn{color:var(--warn)}
+article{margin:15px 0;line-height:1.9}
+p{margin:12px 0}strong{font-weight:600}
+code{font: .93em ui-monospace,monospace;background:var(--soft);border-radius:5px;padding:2px 5px}
+#copy{color:var(--dim);font-size:12px;padding:5px}
+footer{position:fixed;bottom:18px;left:0;right:0;padding:12px 15px;border:1px solid var(--line);box-shadow:0 4px 22px #27396010;border-radius:18px;gap:14px;color:var(--dim)}
+#play{background:var(--blue);color:var(--bg);padding:8px 15px;font-weight:550;min-width:94px;justify-content:center}
+input{min-width:0;flex:1;accent-color:var(--blue);cursor:pointer}
+time{font-variant-numeric:tabular-nums;font-size:12px}
+#end{padding:7px}
+.live>svg{animation:spin 1.6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:650px){header{padding:8px;display:flex;justify-content:center}header b.row,footer span,.stack{display:none}nav button{padding:5px 9px}footer{gap:6px;padding:9px;bottom:9px}main{padding-top:24px}.summary{font-size:13px;gap:5px;flex-wrap:wrap}.step{padding-left:18px}a small{display:none}#play{min-width:75px;padding:7px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+body{height:100dvh;display:flex;flex-direction:column}header,footer{flex:none}main{flex:1;overflow:auto;padding-bottom:32px}footer{position:static;margin:10px auto 18px}
+
+.thought{white-space:pre-line;overflow-wrap:anywhere}
+.clamp{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.detail{font-size:13px;color:var(--blue);padding:3px 0;gap:4px}
+.detail svg,.tool svg{width:14px;height:14px}
+[aria-expanded=true].detail svg,[aria-expanded=true].tool svg{transform:rotate(180deg)}
+.tool{flex-wrap:wrap;font-weight:550;color:var(--fg);padding:3px 6px;margin-left:-6px}
+.tool small{font-weight:400;color:var(--dim);font-size:12px}
+.payload{margin-top:6px;background:var(--soft);border-radius:10px;padding:12px 15px;font-size:12px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0;color:var(--fg);font-size:13px}
+pre+div{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+@media(max-width:820px){header{display:flex;justify-content:center;padding:7px}header b.row{display:none}nav button{padding:5px 7px}}
+@media(max-width:450px){nav{flex:1;justify-content:space-around}nav button{font-size:12px;padding:6px 2px}#theme{padding:4px}header{gap:2px}}
+</style>
+<header><b class="row"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-globe" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg> 联网检索原型</b><nav><button>连续检索</button><button>穿插正文</button><button>部分失败</button><button>长思考</button><button>混合工具</button></nav><button id="theme" aria-label="切换明暗主题"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></svg></button></header>
+<main>
+<div class="question">帮我查一下 React 的 useMemo 和 memo 有什么区别，什么时候用？</div>
+<div id="chat"></div>
+</main>
+<footer><button id="play"></button><span>模拟回放</span><input aria-label="回放进度" type="range" min="0" max="12" value="12"><time></time><button id="end" title="跳到回答" aria-label="跳到回答"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-skip-forward" aria-hidden="true"><path d="M21 4v16"></path><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"></path></svg></button></footer>
+<script>
+const $=s=>document.querySelector(s)
+const sites=[
+ ['useMemo – React','react.dev/reference/react/useMemo','#104d67','<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-atom" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5"></path><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5"></path></svg>'],
+ ['useMemo – React 中文文档','zh-hans.react.dev/reference/react/useMemo','#104d67','<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-atom" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5"></path><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5"></path></svg>'],
+ ['facebook/react','github.com/facebook/react','#25272d','<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-code" aria-hidden="true"><path d="m16 18 6-6-6-6"></path><path d="m8 6-6 6 6 6"></path></svg>'],
+ ['React Hooks','react.dev/reference/react/hooks','#104d67','<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-atom" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5"></path><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5"></path></svg>'],
+ ['memo – React','react.dev/reference/react/memo','#104d67','<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-atom" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5"></path><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5"></path></svg>'],
+ ['React.memo · React TypeScript Cheatsheets','react-typescript-cheatsheet.netlify.app/docs/basic/getting-started/memo/','#3275c5','TS']
+]
+const badge=n=>'<i aria-hidden="true" style="background:'+sites[n][2]+'">'+sites[n][3]+'</i>'
+function link(n,read=false){
+ const [title,url]=sites[n]
+ return '<a target="_blank" rel="noopener noreferrer" href="https://'+url+'">'+(read?'已阅读 ':'')+badge(n)+'<span>'+title+'</span><small>'+url.split('/')[0]+'</small><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-up-right" aria-hidden="true"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg></a>'
+}
+let mode=3,t=12,timer,opened={0:true},more=false,details={}
+const duration=()=>mode===4?16:12
+const thoughts=[
+ `这个问题可以放在一个具体的页面里看。商品列表有两个操作，一个是切换分类，另一个是切换深色模式。切换分类会改变列表内容，切换主题只改变页面配色。用这两个动作做对照，就能把计算和渲染分开。
+
+先看筛选这一步。假设父组件每次渲染都会执行 products.filter，即使用户没有换分类，筛选也会重新跑一遍。对于只有几件商品的页面，这点计算可能根本感觉不到。如果有几万件商品，还要排序和分组，就值得关注筛选花了多少时间。
+
+这里有个容易忽略的细节。每次调用 filter 都会返回一个新数组，里面的商品即使完全相同，前后两个数组的引用也不同。这一点会影响后面传给列表组件的属性。
+
+可以先用官方文档里的例子说明依赖项，再回到这个页面。把商品数据和分类作为依赖项，主题就不必参与筛选。这样切换主题时可以复用之前的结果，切换分类时仍然会更新列表。`,
+ `接下来要区分两个独立的问题。筛选结果没有变化，是否就意味着列表组件也一定不会重新渲染？如果列表组件直接放在父组件里，父组件的更新仍可能带着它一起渲染。这里需要查看 memo 对属性的比较方式。
+
+假设列表只接收一个 items 属性。父组件每次都传入新数组时，即使数组里的商品没有变化，这个属性也会被视为发生了变化。即便复用了同一个数组，如果又额外传入一个每次新建的对象，比较结果也可能不同。
+
+还要考虑列表自己订阅主题的情况。列表如果直接从上下文读取颜色，切换主题就应该刷新列表的显示。这个例子可以用来解释为什么给组件加上 memo 后，仍然可能看到它重新渲染。`
+]
+const tools=[
+ ['searchNotes','检索笔记','找到 2 条笔记',{query:'React 列表性能'}, {matches:['商品筛选示例','组件渲染排查']}],
+ ['readNote','读取笔记','商品筛选示例',{id:'note-42'}, {title:'商品筛选示例',text:'商品列表支持分类筛选和深色模式。'}]
+]
+function detail(key,label,body,cls){
+ const open=!!details[key]
+ return '<button class="'+cls+'" data-key="'+key+'" aria-expanded="'+open+'">'+label+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>'+(open?body:'')
+}
+function thought(n,text){
+ const key='thought'+n
+ return '<div class="thought '+(details[key]?'':'clamp')+'">'+text+'</div>'+detail(key,details[key]?'收起思考':'展开全文 · '+text.length+' 字','','detail')
+}
+function other(n){
+ const [name,action,result,args,output]=tools[n]
+ const body='<div class="payload"><div>调用参数</div><pre>'+JSON.stringify(args,null,2)+'</pre><div>返回结果</div><pre>'+JSON.stringify(output,null,2)+'</pre></div>'
+ return detail(name,action+' <small>'+name+' · '+result+'</small>',body,'tool')
+}
+const baseSteps=[
+ [0,2,'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lightbulb" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>','先查阅 React 官方文档，确认两种 API 各自缓存什么。','正在思考'],
+ [2,4,'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>','useMemo React 缓存计算结果','正在搜索 useMemo',[0,1,2,3]],
+ [4,5,'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"></path></svg>',0,'正在阅读 useMemo – React'],
+ [5,7,'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lightbulb" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>','再核对组件跳过渲染的条件，看看两者如何配合。','正在思考'],
+ [7,9,'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>','React memo props 重新渲染','正在搜索 React memo',[4,5]],
+ [9,11,'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"></path></svg>',4,'正在阅读 memo – React'],
+ [11,12,'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lightbulb" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>','用一个筛选列表的例子说明两者的区别。','正在整理回答']
+]
+const toolIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>'
+const shift=([a,b,...rest])=>[a+2,b+2,...rest]
+const mixed=[...baseSteps.slice(0,3),[5,7,toolIcon,'','正在检索笔记',null,0],
+ ...baseSteps.slice(3,6).map(shift),[13,15,toolIcon,'','正在读取笔记',null,1],shift(shift(baseSteps[6]))]
+function group(id,from,to){
+ const steps=mode===4?mixed:baseSteps
+ const end=steps[to-1][1],done=t>=end,fail=mode===2&&t>=11
+ const active=steps.slice(from,to).filter(s=>s[0]<=t)
+ const expanded=opened[id]??!done
+ const title=done?(mode===1?(id===0?'已思考 2 秒':'已思考 3 秒')+' · 搜索 1 次 · 阅读 1 个网页':'已思考 5 秒 · 搜索 2 次 · 阅读 '+(fail?1:2)+' 个网页'+(mode===4?' · 其他工具 2 次':'')):active.at(-1)[4]+'…'
+ const icons=done?'<span class="stack">'+(to===3?[0,2]:from===3?[0,5]:[0,2,5]).map(badge).join('')+'</span>':''
+ let html='<button data-id="'+id+'" class="summary '+(done?'':'live')+'" aria-expanded="'+expanded+'">'+(done?'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-globe" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>':'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-loader-circle lucide-loader-2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>')+'<span>'+title+'</span>'+(fail?'<span class="warn">1 个失败</span>':'')+icons+'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>'
+ if(!expanded)return html
+ return html+'<section>'+active.map(([start,finish,icon,label,busy,results,tool])=>{
+ let content=label
+ const n=start===0?0:1
+ if((mode===3||mode===4)&&busy==='正在思考'){
+   const full=thoughts[n]
+   const text=t>=finish?full:full.slice(0,Math.floor(full.length*(t-start+1)/3))
+   return '<div class="step">'+icon+thought(n,text)+'</div>'
+ }
+ if(tool!==undefined)content=other(tool)
+ if(t<finish)return '<div class="step live"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-loader-circle lucide-loader-2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>'+busy+'…</div>'
+ if(results)content='<div class="query">'+label+'</div>'+results.slice(0,more?4:2).map(n=>link(n)).join('')+(results.length>2?'<button class="more" aria-expanded="'+more+'">'+(more?'收起结果':'再看 2 条结果')+'</button>':'')
+ if(typeof label==='number')content=fail&&label===4?'<span class="warn">读取超时 · memo – React</span>'+link(4):link(label,true)
+ return '<div class="step">'+icon+content+'</div>'
+ }).join('')+'</section>'
+}
+function draw(){
+ $('.question').textContent=(mode===4?'结合我的笔记和 React 文档，讲讲':'帮我查一下 React 的 ')+'useMemo 和 memo 有什么区别，什么时候用？'
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
+ let html=group(0,0,mode===1?3:mode===4?9:7)
+ if(mode===1&&t>=5)html+='<article><code>useMemo</code> 缓存的是计算结果。我再查一下 <code>memo</code> 在什么情况下能跳过组件渲染。</article>'+group(1,3,7)
+ if(t===duration())html+='<article>'+(mode===4?'<p>以你笔记里的商品筛选页面为例。</p>':'')+(mode===2?'<p>这次没能打开 memo 文档，以下对 memo 的说明基于搜索摘要。</p>':'')+'<p>最简单的区分方法是看你想省掉哪一步。<strong>想少算一次，用 <code>useMemo</code>。想让子组件少渲染一次，用 <code>memo</code>。</strong></p><p>假设你做了一个商品列表，用户可以筛选商品，也可以切换深色模式。</p><p><strong>1. 用 useMemo 缓存筛选结果</strong><br>切换主题时，商品和筛选条件都没变，就可以复用上次筛选出的数组。</p><p><strong>2. 用 memo 包裹列表组件</strong><br>如果传给列表的属性保持不变，列表就有机会跳过这次由父组件更新引起的渲染。</p><p>两者可以配合使用。比如每次筛选都会产生一个新数组，用 <code>useMemo</code> 保持数组引用稳定，<code>memo</code> 才更容易发挥作用。</p></article><button id="copy"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg> 复制回答</button>'
+ $('#chat').innerHTML=html
+ $('input').max=duration();$('input').value=t
+ $('time').textContent='0:'+String(t).padStart(2,'0')+' / 0:'+duration()
+ $('#play').innerHTML=timer?'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pause" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1"></rect><rect x="5" y="3" width="5" height="18" rx="1"></rect></svg> 暂停':t===duration()?'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rotate-ccw" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> 回放':'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg> 继续'
+}
+function stop(){clearInterval(timer);timer=null}
+function reset(value){stop();t=value;opened=value===duration()&&mode>=3?{0:true}:{};details={};more=false;$("main").scrollTo(0,0);draw()}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{mode=i;reset(duration())})
+$('#theme').onclick=()=>$('#theme').innerHTML=document.body.classList.toggle('dark')?'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>':'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></svg>'
+$('#chat').onclick=async e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ if(b.id==='copy'){
+ try{await navigator.clipboard.writeText([...document.querySelectorAll('article')].map(a=>a.innerText).join('\n'));b.textContent='已复制'}catch{b.textContent='请手动选择正文复制'}
+ return
+ }
+ if(timer)stop()
+ if(b.dataset.key){
+   const key=b.dataset.key
+   const top=b.getBoundingClientRect().top
+   details[key]=!details[key]
+   opened[0]=true
+   draw()
+   const next=$('[data-key="'+key+'"]')
+   next.focus({preventScroll:true})
+   if(!details[key]&&next.getBoundingClientRect().top<70){
+     $('main').scrollTop+=next.getBoundingClientRect().top-Math.min(top,220)
+   }
+   return
+ }
+ if(b.matches('.more')){more=!more;opened[0]=true}
+ else opened[b.dataset.id]=b.ariaExpanded!=='true'
+ draw()
+ $(b.matches('.more')?'.more':'[data-id="'+b.dataset.id+'"]').focus({preventScroll:true})
+}
+$('#play').onclick=()=>{
+ if(timer)stop()
+ else{
+ if(t===duration())reset(0)
+ timer=setInterval(()=>{t++;if(t===duration()){stop();if(!opened[0])$("main").scrollTo(0,0)}draw()},1000)
+ }
+ draw()
+}
+$('input').oninput=e=>reset(+e.target.value)
+$('#end').onclick=()=>reset(duration())
+draw()
+</script>
+</html>
