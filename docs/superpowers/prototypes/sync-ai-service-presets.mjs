@@ -1,11 +1,14 @@
 // Node 22.18+ 可直接加载仅包含可擦除类型的 TS。保留单文件 HTML，便于本地演示。
 import { readFile, writeFile } from 'node:fs/promises'
-import { PROVIDER_PRESETS } from '../../../apps/agent/src/services/settings/provider-presets.ts'
-import { AI_SERVICE_MODEL_PRESETS } from './ai-service-model-presets.ts'
+import { createRequire } from 'node:module'
+const agent=createRequire(new URL('../../../apps/agent/package.json',import.meta.url))
+agent('tsx/cjs')
+const {PROVIDER_PRESETS}=agent('./src/services/settings/provider-presets.ts')
+const {AI_SERVICE_MODEL_PRESETS}=agent('./src/services/settings/ai-service-model-presets.ts')
 
 const providers = [
   ...AI_SERVICE_MODEL_PRESETS,
-  ...PROVIDER_PRESETS.filter(provider => provider.enabled),
+  ...PROVIDER_PRESETS.filter(provider => provider.enabled && !AI_SERVICE_MODEL_PRESETS.some(p=>p.id===provider.id)),
 ].map(({ id, displayName, models }) => ({
   id,
   displayName,

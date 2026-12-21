@@ -244,6 +244,7 @@ export function runtimeFor(deps: RuntimeDeps) {
       model: createRuntimeModel(config, apiKey),
       providerOptions: toReasoningProviderOptions({
         providerId: config.providerId,
+        modelId: config.modelId,
         ...(reasoningLevel && { reasoningLevel }),
       }),
     }
@@ -287,7 +288,10 @@ export function runtimeFor(deps: RuntimeDeps) {
   ): Promise<Record<string, unknown> | undefined> {
     const request = await assertRequest(requestContext)
     const rows = await deps.db
-      .select({ providerId: modelEntries.providerId })
+      .select({
+        providerId: modelEntries.providerId,
+        modelId: modelEntries.modelId,
+      })
       .from(modelEntries)
       .where(
         and(
@@ -302,6 +306,7 @@ export function runtimeFor(deps: RuntimeDeps) {
     const { reasoningLevel } = request.binding
     return toReasoningProviderOptions({
       providerId: rows[0].providerId,
+      modelId: rows[0].modelId,
       ...(reasoningLevel && { reasoningLevel }),
     })
   }

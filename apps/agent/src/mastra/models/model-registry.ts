@@ -1,3 +1,4 @@
+import { getAiServicePresets } from '../../services/settings/ai-service-model-presets'
 import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import type { RequestContext } from '@mastra/core/request-context'
@@ -46,9 +47,21 @@ export async function resolveRuntimeModel({
 }
 
 export function toReasoningProviderOptions(
-  config: Pick<ConversationRuntimeConfig, 'providerId' | 'reasoningLevel'>,
+  config: Pick<
+    ConversationRuntimeConfig,
+    'providerId' | 'modelId' | 'reasoningLevel'
+  >,
 ) {
   if (config.providerId === 'custom' || !config.reasoningLevel) return undefined
+  if (config.providerId === 'bailian' || config.providerId === 'volcengine') {
+    const model = getAiServicePresets([config.providerId])[0]?.models.find(
+      m => m.id === config.modelId,
+    )
+    if (!model?.reasoningLevels?.includes(config.reasoningLevel))
+      return undefined
+    if (config.providerId === 'volcengine' && config.reasoningLevel === 'xhigh')
+      return { openaiCompatible: { reasoningEffort: 'max' } }
+  }
   return { openaiCompatible: { reasoningEffort: config.reasoningLevel } }
 }
 

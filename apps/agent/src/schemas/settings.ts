@@ -85,6 +85,9 @@ export const modelTest = z.discriminatedUnion('success', [
   z.strictObject({ modelId: text, success: z.literal(false), error: text }),
 ])
 const presetModel = z.strictObject({
+  family: text.optional(),
+  tools: z.boolean().optional(),
+  structuredOutput: z.boolean().optional(),
   id: text,
   displayName: text.optional(),
   contextWindow: z.number().optional(),
@@ -92,6 +95,7 @@ const presetModel = z.strictObject({
   defaultReasoningLevel: level.optional(),
 })
 const preset = z.strictObject({
+  requiresWorkspace: z.boolean().optional(),
   id: text,
   displayName: text,
   shortName: text,

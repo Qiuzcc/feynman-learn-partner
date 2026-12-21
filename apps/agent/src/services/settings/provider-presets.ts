@@ -1,9 +1,14 @@
+import {
+  getAiServicePresets,
+  enabledPlatforms,
+} from './ai-service-model-presets'
 import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
 import type { ProviderPreset } from '../../schemas/settings'
 
 // Keep provider endpoints and capabilities here so the UI never duplicates them.
 // Calibrated against the official API documentation on 2026-12-19.
 export const PROVIDER_PRESETS: ProviderPreset[] = [
+  ...getAiServicePresets(enabledPlatforms),
   {
     id: 'deepseek',
     displayName: 'DeepSeek',

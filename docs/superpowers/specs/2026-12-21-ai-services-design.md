@@ -2,7 +2,7 @@
 
 2026-12-21 · 交互原型和设计方案已确认 · [实施计划](../plans/2026-12-21-ai-services.md)
 
-[交互原型](../prototypes/2026-12-21-quick-setup.html) · [供应商与计费调研](../../百炼与火山引擎接入调研.md) · [预置模型目录](../prototypes/ai-service-model-presets.ts)
+[交互原型](../prototypes/2026-12-21-quick-setup.html) · [供应商与计费调研](../../百炼与火山引擎接入调研.md) · [预置模型目录](../../../apps/agent/src/services/settings/ai-service-model-presets.ts)
 
 ## 1. 目标与范围
 
@@ -85,7 +85,7 @@
 
 ### 4.1 目录和调用配置
 
-沿用 [provider-presets.ts](../../../apps/agent/src/services/settings/provider-presets.ts) 的服务端预置方式。正式接入时将原型的 [ai-service-model-presets.ts](../prototypes/ai-service-model-presets.ts) 中两家的数据移到同一服务目录下的专用 TS 文件，由现有预置入口汇总。Web 使用返回的 `providerPresets`，两个入口不各自维护列表。原型快照同步脚本仅服务于离线演示。
+沿用 [provider-presets.ts](../../../apps/agent/src/services/settings/provider-presets.ts) 的服务端预置方式。正式接入时将原型的 [ai-service-model-presets.ts](../../../apps/agent/src/services/settings/ai-service-model-presets.ts) 中两家的数据移到同一服务目录下的专用 TS 文件，由现有预置入口汇总。Web 使用返回的 `providerPresets`，两个入口不各自维护列表。原型快照同步脚本仅服务于离线演示。
 
 - 平台标识使用 `bailian` 和 `volcengine`。每条模型保留平台实际调用 ID、显示名、自研或第三方系列、上下文和支持的推理档位。目录顺序稳定。现有快照为百炼 3 个自研、39 个第三方，方舟 3 个自研、8 个第三方。数量由文件推导。
 - [设置契约](../../../apps/agent/src/schemas/settings.ts) 增加可选的系列、连接字段要求与能力元数据。区分「平台可选」「当前账号已授权」「已通过测试」。模型上下文、思考参数、工具调用、结构化输出按实际接入平台和模型版本核对。未核实的能力不声明，尤其不能套用同名原厂模型的推理档位。

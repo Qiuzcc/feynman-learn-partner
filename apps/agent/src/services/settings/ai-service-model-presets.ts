@@ -232,3 +232,57 @@ export const AI_SERVICE_MODEL_PRESETS: ProviderPreset[] = [
     ],
   },
 ]
+
+import { workspace } from '../../schemas/settings'
+import type { ProviderPreset as Preset } from '../../schemas/settings'
+export type Platform = ProviderPreset['id']
+const ark = 'https://ark.cn-beijing.volces.com/api/v3'
+export function modelBaseUrl(provider: Platform, workspaceId?: string) {
+  if (provider === 'volcengine') return ark
+  return (
+    'https://' +
+    workspace.parse(workspaceId) +
+    '.cn-beijing.maas.aliyuncs.com/compatible-mode/v1'
+  )
+}
+export const enabledPlatforms: readonly Platform[] = []
+export function getAiServicePresets(enabled: readonly Platform[]): Preset[] {
+  return AI_SERVICE_MODEL_PRESETS.filter(p => enabled.includes(p.id)).map(
+    p => ({
+      ...p,
+      enabled: true,
+      shortName: p.id === 'bailian' ? '百炼' : '方舟',
+      baseUrl:
+        p.id === 'bailian'
+          ? 'https://{workspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1'
+          : ark,
+      apiKeyUrl:
+        p.id === 'bailian'
+          ? 'https://bailian.console.aliyun.com/?tab=model#/api-key'
+          : 'https://console.volcengine.com/ark/region:cn-beijing/apiKey',
+      requiresWorkspace: p.id === 'bailian',
+      models: p.models.map((m): Preset['models'][number] => {
+        if (m.family) return m
+        const native = {
+          ...m,
+          contextWindow: p.id === 'bailian' ? 1000000 : 1048576,
+          tools: true,
+          structuredOutput: true,
+        }
+        if (m.id === 'qwen4-max')
+          return {
+            ...native,
+            reasoningLevels: ['low', 'high', 'xhigh'],
+            defaultReasoningLevel: 'high',
+          }
+        if (m.id === 'doubao-seed-2-2-turbo-261215')
+          return {
+            ...native,
+            reasoningLevels: ['low', 'medium', 'high', 'xhigh'],
+            defaultReasoningLevel: 'medium',
+          }
+        return native
+      }),
+    }),
+  )
+}

@@ -23,8 +23,7 @@ type Resolved = {
   id?: string
   promoteSpeech?: boolean
 }
-export const bailianUrl = (workspaceId: string) =>
-  `https://${workspace.parse(workspaceId)}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`
+import { modelBaseUrl } from './ai-service-model-presets'
 function invalid(): never {
   throw new SettingsError(400, 'Invalid Bailian credential or workspace')
 }
@@ -85,17 +84,15 @@ export async function bindBailianCredential(
 ) {
   if (value.id) return value.id
   const id = randomUUID()
-  await tx
-    .insert(shared)
-    .values({
-      userId,
-      id,
-      workspaceId: value.workspaceId,
-      encryptedApiKey: credentials.seal(
-        { userId, purpose: 'bailian', id },
-        value.apiKey,
-      ),
-    })
+  await tx.insert(shared).values({
+    userId,
+    id,
+    workspaceId: value.workspaceId,
+    encryptedApiKey: credentials.seal(
+      { userId, purpose: 'bailian', id },
+      value.apiKey,
+    ),
+  })
   if (value.promoteSpeech)
     await tx
       .update(speech)
@@ -131,7 +128,7 @@ export async function openServiceKey(
   )
   if (
     row.baseUrl !== undefined &&
-    row.baseUrl !== bailianUrl(value.workspaceId)
+    row.baseUrl !== modelBaseUrl('bailian', value.workspaceId)
   )
     invalid()
   return value.apiKey
