@@ -1,0 +1,266 @@
+import { useEffect, useRef, useState } from 'react'
+import type {
+  ConnectServicesInput,
+  ManageServiceInput,
+  ServiceResult,
+  SettingsResponse as View,
+} from '@/lib/http/rpc-types'
+import type { Scope } from '@/lib/workspace'
+import { ConversationApiError } from '@/lib/http/request'
+import { settingsApi } from './api'
+import { publishSettings } from './models/use-model-options'
+
+export type Platform = ConnectServicesInput['provider']
+export type Service = ServiceResult['service']
+export const serviceNames = {
+  models: '大语言模型',
+  speech: '语音识别',
+  webSearch: '联网搜索',
+}
+export const providerNames = {
+  bailian: '阿里云百炼',
+  volcengine: '火山引擎',
+  deepseek: 'DeepSeek',
+}
+export function initialDraft(provider: Platform, view?: View) {
+  const preset = view?.providerPresets.find(p => p.id === provider)
+  const refs = view?.reusableConnections ?? []
+  const ref = provider === 'bailian' && refs.length === 1 ? refs[0] : null
+  const existing = view?.models.filter(m => m.providerId === provider) ?? []
+  const first = preset?.models.find(
+    m => !m.family && !existing.some(e => e.modelId === m.id),
+  )
+  return {
+    apiKey: '',
+    workspaceId: '',
+    connectionId: ref?.connectionId ?? '',
+    models: true,
+    modelIds: first ? [first.id] : [],
+    speech: !view?.speechSettings.providers.some(
+      p => p.provider === provider && p.configured,
+    ),
+    webSearch: !view?.searchSettings.providers.some(
+      p => p.provider === provider,
+    ),
+    modelKey: '',
+    speechKey: '',
+    searchKey: '',
+    modelRef:
+      view?.connections.find(c => c.providerId === 'volcengine')?.id ?? '',
+  }
+}
+export type Draft = ReturnType<typeof initialDraft>
+function fresh(view?: View) {
+  return {
+    bailian: initialDraft('bailian', view),
+    volcengine: initialDraft('volcengine', view),
+  }
+}
+export const validKey = (provider: string, key: string) =>
+  !!key.trim() && !(provider === 'bailian' && /^sk-sp-/i.test(key.trim()))
+export const validWorkspace = (id: string) =>
+  /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(id.trim())
+
+export function buildInput(
+  view: View,
+  provider: Platform,
+  d: Draft,
+): ConnectServicesInput | null {
+  const preset = view.providerPresets.find(p => p.id === provider)
+  if (!preset) return null
+  const modelIds = d.models
+    ? preset.models.filter(m => d.modelIds.includes(m.id)).map(m => m.id)
+    : []
+  if (
+    (d.models && !modelIds.length) ||
+    (!d.models && !d.speech && !d.webSearch)
+  )
+    return null
+  const base = { modelIds, speech: d.speech, webSearch: d.webSearch }
+  if (provider === 'bailian') {
+    if (
+      !d.connectionId &&
+      (!validKey(provider, d.apiKey) || !validWorkspace(d.workspaceId))
+    )
+      return null
+    return {
+      ...base,
+      provider,
+      credentials: {
+        shared: d.connectionId
+          ? { connectionId: d.connectionId }
+          : { apiKey: d.apiKey.trim(), workspaceId: d.workspaceId.trim() },
+      },
+    }
+  }
+  if (
+    (d.models && !d.modelRef && !d.modelKey.trim()) ||
+    (d.speech && !d.speechKey.trim()) ||
+    (d.webSearch && !d.searchKey.trim())
+  )
+    return null
+  return {
+    ...base,
+    provider,
+    credentials: {
+      ...(d.models
+        ? {
+            models: d.modelRef
+              ? { connectionId: d.modelRef }
+              : { apiKey: d.modelKey.trim() },
+          }
+        : {}),
+      ...(d.speech ? { speech: { apiKey: d.speechKey.trim() } } : {}),
+      ...(d.webSearch ? { webSearch: { apiKey: d.searchKey.trim() } } : {}),
+    },
+  }
+}
+
+export function useAiServices(scope: Scope) {
+  const [settings, setSettings] = useState<View>()
+  const [provider, select] = useState<Platform>('bailian')
+  const [drafts, setDrafts] = useState(() => fresh())
+  const [results, setResults] = useState<ServiceResult[]>([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [reload, setReload] = useState(0)
+  const pending = useRef<AbortController | null>(null)
+  const draft = drafts[provider]
+  const input = settings ? buildInput(settings, provider, draft) : null
+  function patch(change: Partial<Draft>) {
+    setDrafts(all => ({ ...all, [provider]: { ...all[provider], ...change } }))
+  }
+  function reset() {
+    pending.current?.abort()
+    pending.current = null
+    setBusy(false)
+    setDrafts(fresh(settings))
+    setResults([])
+    setError('')
+  }
+  useEffect(() => {
+    const controller = new AbortController()
+    function clear() {
+      controller.abort()
+      pending.current?.abort()
+      pending.current = null
+      setDrafts(fresh())
+      setSettings(undefined)
+      setResults([])
+      setBusy(false)
+      select('bailian')
+      setError('')
+    }
+    const signal = AbortSignal.any([scope.signal, controller.signal])
+    scope.signal.addEventListener('abort', clear)
+    settingsApi({ ...scope, signal })
+      .getSettings()
+      .then(view => {
+        if (signal.aborted) return
+        setSettings(view)
+        setDrafts(fresh(view))
+        publishSettings(scope, view)
+      })
+      .catch(() => {
+        if (!signal.aborted) setError('加载 AI 服务失败，请重新加载。')
+      })
+    return () => {
+      controller.abort()
+      pending.current?.abort()
+      pending.current = null
+      scope.signal.removeEventListener('abort', clear)
+    }
+  }, [scope, reload])
+  async function send(request: ConnectServicesInput | ManageServiceInput) {
+    if (!settings || pending.current || scope.signal.aborted) return
+    const controller = new AbortController()
+    pending.current = controller
+    const signal = AbortSignal.any([controller.signal, scope.signal])
+    const api = settingsApi({ ...scope, signal })
+    setBusy(true)
+    setError('')
+    setResults([])
+    try {
+      const response = await ('action' in request
+        ? api.manageService(settings.version, request)
+        : api.connectServices(settings.version, request))
+      if (signal.aborted) return
+      const next = response.settings
+      if (next.version < settings.version) throw Error('Stale response')
+      setSettings(next)
+      publishSettings(scope, next)
+      setResults(response.results)
+      const freshDrafts = fresh(next)
+      if (!('action' in request)) {
+        const failed = response.results.filter(r => r.status === 'failed')
+        const modelIds = failed.flatMap(r => (r.modelId ? [r.modelId] : []))
+        const retryDraft = freshDrafts[provider]
+        retryDraft.models = !!modelIds.length
+        retryDraft.modelIds = modelIds
+        retryDraft.speech = failed.some(r => r.service === 'speech')
+        retryDraft.webSearch = failed.some(r => r.service === 'webSearch')
+        if (provider === 'bailian') {
+          const previous = settings.reusableConnections.map(c => c.connectionId)
+          retryDraft.connectionId =
+            next.reusableConnections.find(
+              c =>
+                c.connectionId === draft.connectionId ||
+                !previous.includes(c.connectionId),
+            )?.connectionId ?? ''
+          retryDraft.workspaceId = draft.workspaceId
+        }
+      }
+      setDrafts(freshDrafts)
+      return response
+    } catch (e) {
+      if (signal.aborted) return
+      setDrafts(fresh())
+      try {
+        const next = await api.getSettings()
+        if (signal.aborted) return
+        setSettings(next)
+        publishSettings(scope, next)
+        setDrafts(fresh(next))
+        setError(
+          e instanceof ConversationApiError && e.status === 409
+            ? '设置已在其他位置更改，已重新加载。请核对后再操作。'
+            : e instanceof ConversationApiError && e.status === 400
+              ? '配置无效，请核对工作空间和密钥来源。'
+              : '无法确认保存结果，已重新加载。请核对已接入的服务后再操作。',
+        )
+      } catch {
+        if (!signal.aborted) {
+          setError('暂时无法确认保存结果，请重新加载。')
+          setSettings(undefined)
+        }
+      }
+    } finally {
+      if (pending.current === controller) {
+        pending.current = null
+        setBusy(false)
+      }
+    }
+  }
+  return {
+    settings,
+    provider,
+    select,
+    drafts,
+    draft,
+    patch,
+    busy,
+    error,
+    results,
+    reset,
+    canSubmit: !!input && !busy,
+    reload: () => {
+      reset()
+      setSettings(undefined)
+      setReload(n => n + 1)
+    },
+    retry: () => setResults([]),
+    submit: () => (input ? send(input) : undefined),
+    manage: (request: ManageServiceInput) => send(request),
+  }
+}
+export type ServiceForm = ReturnType<typeof useAiServices>

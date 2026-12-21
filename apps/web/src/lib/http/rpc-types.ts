@@ -5,6 +5,11 @@ import type {
 import type { workspaceClient } from './rpc'
 type Client = ReturnType<typeof workspaceClient>
 type Settings = Client['settings']
+type Services = Settings['ai-services']
+export type ConnectServicesInput = Input<Services['$post']>['json']
+export type ManageServiceInput = Input<Services['$put']>['json']
+export type ConnectServicesResult = Result<Services['$post'], 200>
+export type ServiceResult = ConnectServicesResult['results'][number]
 export type SettingsResponse = Result<Settings['$get'], 200>
 export type SettingsSnapshot = Omit<
   SettingsResponse,

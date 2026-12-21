@@ -1,3 +1,9 @@
+import type {
+  ConnectServicesInput,
+  ManageServiceInput,
+  ConnectServicesResult,
+} from '@/lib/http/rpc-types'
+import { throwApiError } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'
 import { workspaceClient, readJson } from '@/lib/http/rpc'
 import type {
@@ -14,7 +20,21 @@ export type SettingsView = SettingsResponse
 export function settingsApi(scope: Scope) {
   const api = workspaceClient(scope).settings
   const header = (version: number) => ({ 'If-Match': `"${version}"` })
+  const services = api['ai-services']
+  async function report(
+    response: Awaited<ReturnType<typeof services.$post>>,
+  ): Promise<ConnectServicesResult> {
+    if (response.status !== 200 && response.status !== 422)
+      return throwApiError(response, scope.signal)
+    const result = await response.json()
+    scope.signal.throwIfAborted()
+    return result
+  }
   return {
+    connectServices: async (version: number, json: ConnectServicesInput) =>
+      report(await services.$post({ json }, { headers: header(version) })),
+    manageService: async (version: number, json: ManageServiceInput) =>
+      report(await services.$put({ json }, { headers: header(version) })),
     getSettings: async () => readJson(await api.$get(), scope.signal),
     getSpeech: async () => readJson(await api.speech.$get(), scope.signal),
     saveSpeech: async (version: number, json: SaveSpeechInput) =>
