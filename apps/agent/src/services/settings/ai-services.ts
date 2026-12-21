@@ -101,7 +101,12 @@ export async function checkModel(
   modelId: string,
 ) {
   try {
-    const input = { apiKey, models: [{ modelId, baseUrl }], signal: ctx.signal }
+    const input = {
+      apiKey,
+      models: [{ modelId, baseUrl }],
+      signal: ctx.signal,
+      validateCompletion: true,
+    }
     const [result] = await (ctx.modelTester
       ? ctx.modelTester(input)
       : testModelConnections(input, ctx.fetchImpl))

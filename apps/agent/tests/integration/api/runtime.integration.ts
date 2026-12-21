@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test from 'node:test'
-import { generateText, type LanguageModel } from 'ai'
+import { generateText, streamText, type LanguageModel } from 'ai'
 import { eq, inArray } from 'drizzle-orm'
 import { user, userSettings } from '../../../src/db/schema'
 import type { RuntimeModelResolver } from '../../../src/mastra/models/model-registry'
@@ -33,17 +33,25 @@ test('双用户并行解析各自模型及搜索', async t => {
       input.models.map(model => ({ modelId: model.modelId, success: true })),
     webSearchTester: async () => {},
     runtimeFetch: (input, init) =>
-      String(input).includes('maas.aliyuncs.com')
-        ? ali.fetchImpl(input, init)
-        : fetch(
-            typeof input === 'string'
-              ? input.replace(
-                  'https://api.deepseek.com',
-                  providers.url.replace(/\/v1$/, ''),
-                )
-              : input,
+      String(input).startsWith('https://ark.cn-beijing.volces.com/api/v3/')
+        ? fetch(
+            String(input).replace(
+              'https://ark.cn-beijing.volces.com/api/v3',
+              providers.url,
+            ),
             init,
-          ),
+          )
+        : String(input).includes('maas.aliyuncs.com')
+          ? ali.fetchImpl(input, init)
+          : fetch(
+              typeof input === 'string'
+                ? input.replace(
+                    'https://api.deepseek.com',
+                    providers.url.replace(/\/v1$/, ''),
+                  )
+                : input,
+              init,
+            ),
   })
   const suffix = randomUUID()
   const clientA = await registerClient(url, `${suffix}-a`)
@@ -428,6 +436,48 @@ test('双用户并行解析各自模型及搜索', async t => {
     })
     assert.equal(explicit.status, 201)
     assert.deepEqual((await explicit.json()).conversation.modelConfig, config)
+
+    // 已接入百炼搜索的账号新增方舟模型，显式选择后使用独立凭据。
+    const arkModel = 'doubao-seed-2-2-turbo-261215'
+    const { settings: mixed } = await mutateSettings(
+      clientC,
+      'POST',
+      '/settings/ai-services',
+      {
+        provider: 'volcengine',
+        speech: false,
+        webSearch: false,
+        modelIds: [arkModel],
+        credentials: { models: { apiKey: 'ark-only' } },
+      },
+    )
+    const ark = mixed.models.find(
+      (m: { modelId: string }) => m.modelId === arkModel,
+    )
+    assert.equal(mixed.searchSettings.active, 'bailian')
+    assert.deepEqual(mixed.conversationDefaults, config)
+    const thread = await createConversation(clientC)
+    const binding = await runtime.bindModel(ownerC, thread.id, ark.id)
+    await server.execution.withExecution(ownerC, thread.id, async execution => {
+      const context = runtime.requestContext({
+        owner: ownerC,
+        binding,
+        threadId: execution.threadId,
+        generation: execution.generation,
+      })
+      const model = await runtime.resolveRequestModel(context)
+      const reply = streamText({
+        model: model as LanguageModel,
+        prompt: 'test',
+        maxRetries: 0,
+      })
+      assert.equal(await reply.text, 'reply:' + arkModel)
+      assert.equal(providers.calls.at(-1)?.authorization, 'Bearer ark-only')
+      assert.equal(
+        (await runtime.search(ownerC, 'example')).results[0]?.title,
+        'Example',
+      )
+    })
 
     // 旧版添加模型后没有保存默认值。
     await pools.db

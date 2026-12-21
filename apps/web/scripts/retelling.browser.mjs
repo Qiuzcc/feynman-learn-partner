@@ -82,6 +82,16 @@ async function exercise(page, home, { base, accounts }) {
         '',
       )
     }
+    const fee = page.getByText(/测试可能产生费用.*首次访问可能自动开通百炼工具/)
+    await fee.waitFor()
+    const search = page.getByRole('switch', { name: '联网搜索' })
+    await search.focus()
+    await page.keyboard.press('Space')
+    assert.equal(await search.getAttribute('aria-checked'), 'false')
+    assert.equal(await fee.count(), 0)
+    await page.keyboard.press('Space')
+    assert.equal(await search.getAttribute('aria-checked'), 'true')
+    await fee.waitFor()
     await page.getByRole('textbox', { name: '工作空间 ID' }).fill('test')
     await page.getByLabel('API Key', { exact: true }).fill('synthetic')
     await button('测试并保存').click()

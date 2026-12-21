@@ -20,6 +20,7 @@ import type {
 import { SettingsCard, SettingsPage } from './settings-ui'
 import { ApiKeyField } from './api-key-field'
 import { BailianFields, ProviderCard, links } from './service-fields'
+import { platformModelName } from './models/model-options'
 import { ServiceModelPicker } from './service-model-picker'
 import {
   useAiServices,
@@ -111,7 +112,7 @@ function Overview({
                   {s === 'models'
                     ? view.models
                         .slice(0, 3)
-                        .map(m => m.displayName ?? m.modelId)
+                        .map(platformModelName)
                         .join('、') + (view.models.length > 3 ? ' 等' : '') ||
                       '尚未接入'
                     : current
@@ -518,7 +519,10 @@ export function AiServices() {
                 className="flex flex-wrap justify-between gap-3 py-4 text-body"
                 key={i}
               >
-                <strong>{r.modelId ?? serviceNames[r.service]}</strong>
+                <strong className="min-w-0 wrap-anywhere">
+                  {r.modelId ?? serviceNames[r.service]}
+                  {r.retestProvider && ' · ' + r.retestProvider}
+                </strong>
                 <span
                   className={
                     r.status === 'failed'
@@ -526,7 +530,9 @@ export function AiServices() {
                       : 'text-muted-foreground'
                   }
                 >
-                  {reason(r)}
+                  {r.retestProvider && r.status === 'saved'
+                    ? '测试通过'
+                    : reason(r)}
                 </span>
               </li>
             ))}

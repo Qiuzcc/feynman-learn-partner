@@ -39,6 +39,7 @@ test('重复迁移保留数据且拒绝跨用户引用', async () => {
         .map(row => row.table_name)
         .filter(name => name !== 'thread_executions'),
       [
+        'bailian_credentials',
         'knowledge_documents',
         'knowledge_runs',
         'model_connections',
@@ -48,6 +49,7 @@ test('重复迁移保留数据且拒绝跨用户引用', async () => {
         'retelling_sessions',
         'speech_settings',
         'user_settings',
+        'web_search_settings',
       ],
     )
     await pools.db

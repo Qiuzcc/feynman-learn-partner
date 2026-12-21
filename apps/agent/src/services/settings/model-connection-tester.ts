@@ -1,12 +1,18 @@
+import { z } from 'zod'
 import type { ModelTestResult, ProviderPreset } from '../../schemas/settings'
 import { createDeepSeekClient } from '../../mastra/tools/deepseek-client'
 
 export type ModelTestInput = {
   signal?: AbortSignal
+  validateCompletion?: boolean
   apiKey: string
   models: Array<Pick<ProviderPreset, 'baseUrl'> & { modelId: string }>
 }
 
+const completion = z.object({
+  error: z.null().optional(),
+  choices: z.array(z.object({ message: z.object({}) })).min(1),
+})
 const MAX_ERROR_MESSAGE_LENGTH = 500
 
 function redact(message: string, apiKey: string): string {
@@ -78,6 +84,11 @@ export async function testModelConnections(
           )
         }
 
+        if (
+          input.validateCompletion &&
+          !completion.safeParse(await response.json().catch(() => null)).success
+        )
+          throw new Error('Invalid model response')
         return { modelId, success: true }
       } catch (error) {
         return {

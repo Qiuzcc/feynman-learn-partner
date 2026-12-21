@@ -1,14 +1,8 @@
-import { openServiceKey } from '../services/settings/bailian-credentials'
-import { searchScope } from '../services/settings/search-settings'
+import { verifyStoredCredentials } from '../services/settings/verify-credentials'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import { createDatabasePools } from '../db/pools'
-import {
-  speechSettings,
-  modelConnections,
-  webSearchSettings,
-} from '../db/schema'
 import { readBackendConfig } from '../config/env'
 import { createCredentials } from '../services/settings/credentials'
 
@@ -85,34 +79,7 @@ async function run() {
   const credentials = createCredentials(config.encryptionKey)
   const pools = createDatabasePools(process.env)
   try {
-    let verified = 0
-    for (const row of await pools.db.select().from(modelConnections)) {
-      await openServiceKey(
-        pools.db,
-        credentials,
-        { userId: row.userId, id: row.id, purpose: 'model' },
-        row,
-      )
-      verified++
-    }
-    for (const row of await pools.db.select().from(webSearchSettings)) {
-      await openServiceKey(
-        pools.db,
-        credentials,
-        searchScope(row.userId, row.provider),
-        row,
-      )
-      verified++
-    }
-    for (const row of await pools.db.select().from(speechSettings)) {
-      await openServiceKey(
-        pools.db,
-        credentials,
-        { userId: row.userId, id: row.provider, purpose: 'speech' },
-        row,
-      )
-      verified++
-    }
+    const verified = await verifyStoredCredentials(pools.db, credentials)
     console.log('Verified credentials:', verified)
   } finally {
     await pools.close()

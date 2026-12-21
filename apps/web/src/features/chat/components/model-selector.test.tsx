@@ -63,6 +63,44 @@ beforeEach(() => {
 })
 
 describe('ModelSelector', () => {
+  it('同名 GLM 按接入平台区分，切换时提交对应条目 ID', async () => {
+    const user = userEvent.setup()
+    const models = [
+      { providerId: 'glm', providerName: '智谱 GLM', modelId: 'glm-5.4' },
+      { providerId: 'bailian', providerName: '阿里云百炼', modelId: 'glm-5.4' },
+      {
+        providerId: 'volcengine',
+        providerName: '火山方舟',
+        modelId: 'glm-5-4-261123',
+      },
+    ].map((m, i) => ({
+      ...custom,
+      ...m,
+      displayName: 'GLM-5.4',
+      id: 'entry-' + i,
+      connectionId: 'connection-' + i,
+    }))
+    const input = props({
+      models,
+      modelConfig: {
+        modelEntryId: 'entry-1',
+        reasoningLevel: null,
+        contextUsageLimit: null,
+      },
+    })
+    render(<ModelSelector {...input} />)
+    await user.click(
+      screen.getByRole('button', { name: /GLM-5.4.*阿里云百炼/ }),
+    )
+    expect(screen.getAllByRole('radio', { name: /GLM-5.4/ })).toHaveLength(3)
+    await user.click(screen.getByRole('radio', { name: /GLM-5.4.*火山方舟/ }))
+    await waitFor(() =>
+      expect(input.onChange).toHaveBeenCalledWith(
+        expect.objectContaining({ modelEntryId: 'entry-2' }),
+      ),
+    )
+  })
+
   it('only dismisses on an outside click, not Escape or focus changes', async () => {
     const user = userEvent.setup()
     render(

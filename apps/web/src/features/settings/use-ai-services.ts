@@ -11,6 +11,7 @@ import { settingsApi } from './api'
 import { publishSettings } from './models/use-model-options'
 
 export type Platform = ConnectServicesInput['provider']
+type DisplayResult = ServiceResult & { retestProvider?: string }
 export type Service = ServiceResult['service']
 export const serviceNames = {
   models: '大语言模型',
@@ -135,7 +136,7 @@ export function useAiServices(scope: Scope) {
   const [settings, setSettings] = useState<View>()
   const [provider, select] = useState<Platform>('bailian')
   const [drafts, setDrafts] = useState(() => fresh())
-  const [results, setResults] = useState<ServiceResult[]>([])
+  const [results, setResults] = useState<DisplayResult[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
@@ -196,12 +197,17 @@ export function useAiServices(scope: Scope) {
     const api = settingsApi({ ...scope, signal })
     const retest = async (requests: ManageServiceInput[]) => {
       let latest = settings
-      const reports: ServiceResult[] = []
+      const reports: DisplayResult[] = []
       for (const target of requests) {
         signal.throwIfAborted()
         const report = await api.manageService(latest.version, target)
         latest = report.settings
-        reports.push(...report.results)
+        const retestProvider =
+          target.service === 'models'
+            ? (latest.connections.find(c => c.id === target.connectionId)
+                ?.providerName ?? '模型连接')
+            : providerNames[target.provider]
+        reports.push(...report.results.map(r => ({ ...r, retestProvider })))
       }
       return { settings: latest, results: reports }
     }

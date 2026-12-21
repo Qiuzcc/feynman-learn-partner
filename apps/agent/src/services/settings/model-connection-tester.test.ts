@@ -51,6 +51,21 @@ describe('testModelConnections', () => {
     )
   })
 
+  it('批量接入时拒绝 HTTP 200 中的业务错误、空列表和无效响应', async () => {
+    for (const body of [
+      { error: { message: 'sk-secret' } },
+      { choices: [] },
+      null,
+    ]) {
+      const [result] = await testModelConnections(
+        { ...modelInput(), validateCompletion: true },
+        async () => jsonResponse(body),
+      )
+      expect(result?.success).toBe(false)
+      expect(JSON.stringify(result)).not.toContain('sk-secret')
+    }
+  })
+
   it('returns a displayable 401 error with the API key redacted', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

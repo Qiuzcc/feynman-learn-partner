@@ -155,3 +155,41 @@ it('火山按开关独立收集密钥，切换卡片保留本次选择', async (
     ]),
   )
 })
+
+it('概览重测时按供应商区分同一类服务的通过和失败项', async () => {
+  const user = userEvent.setup()
+  let version = view.version
+  const settings = {
+    ...view,
+    searchSettings: {
+      active: 'bailian',
+      providers: ['bailian', 'volcengine'].map(provider => ({
+        provider,
+        status: 'connected',
+        configured: true,
+      })),
+    },
+  }
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (String(url).endsWith('/settings/ai-services')) {
+      const { provider } = JSON.parse(String(init.body))
+      const status = provider === 'bailian' ? 'saved' : 'failed'
+      return Response.json({
+        settings: { ...settings, version: ++version },
+        results: [{ service: 'webSearch', status }],
+      })
+    }
+    return Response.json(
+      String(url).endsWith('/settings') ? settings : { conversations: [] },
+    )
+  })
+  await renderWithRouter({ initialEntries: ['/settings/ai-services'] })
+  await user.click(await screen.findByRole('button', { name: '重新测试' }))
+  await screen.findByText(/1 项未通过/)
+  expect(
+    screen.getByText('联网搜索 · 阿里云百炼').closest('li'),
+  ).toHaveTextContent('测试通过')
+  expect(
+    screen.getByText('联网搜索 · 火山引擎').closest('li'),
+  ).toHaveTextContent('未通过')
+})

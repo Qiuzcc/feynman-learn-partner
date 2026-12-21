@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { createServer as createNetServer } from 'node:net'
 import test from 'node:test'
 import { inArray } from 'drizzle-orm'
+import { createPostgresStorage } from '../../../src/mastra/storage/postgres'
 import { user } from '../../../src/db/schema'
 import { databaseEnv } from '../../helpers/postgres'
 import type { ModelTestInput } from '../../../src/services/settings/model-connection-tester'
@@ -338,10 +339,22 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     )
     await assertStatus(startResponse, 201)
     const runId = (await startResponse.json()).runId
-    await waitFor(
-      async () => (await getRun(runId)).status === 'suspended',
-      'workflow outline',
-    )
+    // 工作流先持久化暂停状态，再释放线程执行权。等两者都完成后才发一次恢复请求。
+    const workflows = await createPostgresStorage(pools).getStore('workflows')
+    assert.ok(workflows)
+    const waitForStage = (stage: 'outline' | 'document') =>
+      waitFor(
+        async () => {
+          const run = await getRun(runId)
+          return (
+            run.status === 'suspended' &&
+            run.stage === stage &&
+            !(await workflows.getRunOwnership({ runId: a1.id }))?.live
+          )
+        },
+        'workflow ' + stage + ' released',
+      )
+    await waitForStage('outline')
     await assertStatus(
       await request(
         clientA,
@@ -352,10 +365,7 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
       ),
       202,
     )
-    await waitFor(
-      async () => (await getRun(runId)).stage === 'document',
-      'workflow document',
-    )
+    await waitForStage('document')
     await assertStatus(
       await request(
         clientA,

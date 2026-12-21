@@ -405,7 +405,15 @@ export class SettingsStore {
         '当前模型已不支持所选思考强度，请重新选择后再生成。',
       )
     }
-    const { key } = await this.secret(ref.connectionId)
+    const { key, row: connection } = await this.secret(ref.connectionId)
+    if (
+      row.providerId !== connection.providerId ||
+      row.baseUrl !== connection.baseUrl
+    )
+      throw new SettingsError(
+        409,
+        'Model connection does not match its endpoint',
+      )
     return {
       config: {
         modelEntryId: row.id,
@@ -616,7 +624,7 @@ export class SettingsStore {
       apiKey,
       models: current.models
         .filter(model => model.connectionId === target.connectionId)
-        .map(model => ({ modelId: model.modelId, baseUrl: target.baseUrl })),
+        .map(model => ({ modelId: model.modelId, baseUrl: row.baseUrl })),
     })
     return this.transaction(version, async tx => {
       if (input.apiKey?.trim()) {
