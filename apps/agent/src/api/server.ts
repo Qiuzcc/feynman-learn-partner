@@ -6,7 +6,7 @@ import { publicRoutes, identityRoutes } from './routes/system.routes'
 import { cors } from 'hono/cors'
 import { registerApiRoute } from '@mastra/core/server'
 import { MastraServer } from '@mastra/hono'
-import { createAuth, type AuthOptions } from '../auth/auth'
+import { createAuth, sessionCookieName, type AuthOptions } from '../auth/auth'
 import { mountAccessControl } from './middleware/access'
 import type { BackendPools } from '../db/pools'
 import { createBackendStorage } from '../runtime/mastra'
@@ -42,12 +42,12 @@ export type BackendOptions = Omit<AuthOptions, 'db'> & {
 export function createBackendApp(options: BackendOptions) {
   createCredentials(options.encryptionKey)
   const app = new OpenAPIHono<{}>()
+  const auth = createAuth({ ...options, db: options.pools.db })
   app.openAPIRegistry.registerComponent('securitySchemes', 'session', {
     type: 'apiKey',
     in: 'cookie',
-    name: 'better-auth.session_token',
+    name: sessionCookieName(auth),
   })
-  const auth = createAuth({ ...options, db: options.pools.db })
   app.use('*', cors({ origin: options.origins, credentials: true }))
   app.use('*', async (c, next) => {
     const origin = c.req.header('origin')

@@ -34,9 +34,11 @@ function externalFetch(baseUrl: string): typeof fetch {
   }
 }
 
+type StartupOptions = Pick<BackendOptions, 'mountApiDocs' | 'cookiePrefix'>
+
 export async function main(
   env: NodeJS.ProcessEnv,
-  mountApiDocs?: BackendOptions['mountApiDocs'],
+  options: StartupOptions = {},
 ): Promise<void> {
   const config = readBackendConfig(env)
   const pools = createDatabasePools(env)
@@ -51,7 +53,7 @@ export async function main(
     backend = await startBackend({
       pools,
       ...config,
-      ...(mountApiDocs && { mountApiDocs }),
+      ...options,
       ...(runtimeFetch
         ? {
             runtimeFetch,
@@ -90,8 +92,8 @@ export async function main(
 
 const invoked =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
-export function runBackendCli(mountApiDocs?: BackendOptions['mountApiDocs']) {
-  main(process.env, mountApiDocs).catch((error: unknown) => {
+export function runBackendCli(options: StartupOptions = {}) {
+  main(process.env, options).catch((error: unknown) => {
     let reason = 'database or runtime initialization'
     if (error instanceof ConfigError)
       reason = 'invalid configuration: ' + error.message

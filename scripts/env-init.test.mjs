@@ -35,7 +35,12 @@ function fixture(t, initial) {
       [join(import.meta.dirname, 'env-init.mjs'), ...args],
       { cwd, encoding: 'utf8', stdio: 'pipe' },
     )
-  return { run, path, read: () => readFileSync(path, 'utf8') }
+  return {
+    run,
+    path,
+    selfhostPath: join(cwd, '.env.selfhost'),
+    read: () => readFileSync(path, 'utf8'),
+  }
 }
 
 test('首次初始化生成独立密钥和匹配的连接串，重复运行不写文件', t => {
@@ -129,54 +134,82 @@ test(
   },
 )
 
-test('自托管生成独立配置，重复执行保持不变', t => {
-  const { run, read } = fixture(t)
+for (const first of ['开发', '自托管']) {
+  test(first + '先初始化时两份配置独立，重复执行不写盘', t => {
+    const { run, path, selfhostPath } = fixture(t)
+    const snapshot = file => {
+      const { mtimeMs, mode } = statSync(file)
+      if (process.platform !== 'win32') assert.equal(mode & 0o777, 0o600)
+      return { text: readFileSync(file, 'utf8'), mtimeMs }
+    }
+    const order = first === '开发' ? [[], ['--selfhost']] : [['--selfhost'], []]
+    run(...order[0])
+    const initial = first === '开发' ? path : selfhostPath
+    const before = snapshot(initial)
+    run(...order[1])
+    assert.deepEqual(snapshot(initial), before)
+    const both = () => [path, selfhostPath].map(snapshot)
+    const files = both()
+    const [dev, host] = files.map(file => parseEnv(file.text))
+    assert.equal(dev.SELFHOST_MODE, undefined)
+    assert.equal(host.SELFHOST_MODE, '1')
+    assert.equal(host.BACKEND_REGISTRATION_OPEN, undefined)
+    assert.equal(host.BACKEND_OBSERVABILITY_ENABLED, 'false')
+    assert.ok(!host.DATABASE_URL && !host.VITE_BACKEND_BASE_URL)
+    for (const key of [
+      'POSTGRES_PASSWORD',
+      'APP_DB_PASSWORD',
+      'OBSERVABILITY_DB_PASSWORD',
+    ]) {
+      assert.match(host[key], /^[a-f0-9]{48}$/)
+      assert.notEqual(host[key], dev[key])
+    }
+    assert.match(host.BACKEND_SECRET, /^[a-f0-9]{64}$/)
+    assert.equal(Buffer.from(host.BACKEND_ENCRYPTION_KEY, 'base64').length, 32)
+    assert.notEqual(host.BACKEND_SECRET, dev.BACKEND_SECRET)
+    assert.notEqual(host.BACKEND_ENCRYPTION_KEY, dev.BACKEND_ENCRYPTION_KEY)
+    run()
+    run('--selfhost')
+    assert.throws(() => run('--selfhos'))
+    assert.deepEqual(both(), files)
+  })
+}
+
+test('自托管补齐配置时保留注释、密钥和关闭注册的设置', t => {
+  const { run, selfhostPath } = fixture(t)
+  const prefix =
+    '# SELFHOST_MODE=0\r\nSELFHOST_MODE=1\r\nBACKEND_REGISTRATION_OPEN=false\r\nBACKEND_SECRET=keep\r\n'
+  writeFileSync(selfhostPath, prefix)
   run('--selfhost')
-  const text = read()
-  const env = parseEnv(text)
-  assert.equal(env.SELFHOST_MODE, '1')
-  assert.equal(env.BACKEND_REGISTRATION_OPEN, undefined)
-  assert.equal(env.BACKEND_OBSERVABILITY_ENABLED, 'false')
-  assert.ok(!env.DATABASE_URL && !env.VITE_BACKEND_BASE_URL)
-  for (const key of [
-    'POSTGRES_PASSWORD',
-    'APP_DB_PASSWORD',
-    'OBSERVABILITY_DB_PASSWORD',
-  ])
-    assert.match(env[key], /^[a-f0-9]{48}$/)
-  assert.match(env.BACKEND_SECRET, /^[a-f0-9]{64}$/)
-  assert.equal(Buffer.from(env.BACKEND_ENCRYPTION_KEY, 'base64').length, 32)
-  run('--selfhost')
-  assert.equal(read(), text)
-  assert.throws(() => run())
-  assert.equal(read(), text)
+  const text = readFileSync(selfhostPath, 'utf8')
+  assert.ok(text.startsWith(prefix))
+  assert.ok(parseEnv(text).APP_DB_PASSWORD)
+  assert.doesNotMatch(text, /(?<!\r)\n/)
 })
 
-test('自托管拒绝覆盖开发配置，拼错参数也不写文件', t => {
-  const { run, read } = fixture(t, 'OPENAI_API_KEY=local')
-  assert.throws(() => run('--selfhost'))
-  assert.throws(() => run('--selfhos'))
-  assert.equal(read(), 'OPENAI_API_KEY=local')
+test('拒绝错误或重复的模式标记，保留文件内容', t => {
+  const { run, read, selfhostPath } = fixture(t, 'SELFHOST_MODE=1')
+  assert.throws(run)
+  assert.equal(read(), 'SELFHOST_MODE=1')
+  for (const value of [
+    'BACKEND_SECRET=keep',
+    'SELFHOST_MODE=0',
+    'SELFHOST_MODE=1\nSELFHOST_MODE=1',
+    'export SELFHOST_MODE=0\nSELFHOST_MODE=1',
+  ]) {
+    writeFileSync(selfhostPath, value)
+    assert.throws(() => run('--selfhost'))
+    assert.equal(readFileSync(selfhostPath, 'utf8'), value)
+  }
 })
 
-test('旧部署原地迁移密码变量，保留密钥和注册设置', t => {
-  const { run, read } = fixture(
-    t,
-    'SELFHOST_POSTGRES_PASSWORD=admin\nSELFHOST_APP_PASSWORD=app\nSELFHOST_OBS_PASSWORD=obs\nBACKEND_REGISTRATION_OPEN=false\nBACKEND_SECRET=keep',
-  )
-  run('--selfhost')
-  const env = parseEnv(read())
-  assert.equal(env.POSTGRES_PASSWORD, 'admin')
-  assert.equal(env.APP_DB_PASSWORD, 'app')
-  assert.equal(env.OBSERVABILITY_DB_PASSWORD, 'obs')
-  assert.equal(env.SELFHOST_APP_PASSWORD, undefined)
-  assert.equal(env.BACKEND_SECRET, 'keep')
-  assert.equal(env.BACKEND_REGISTRATION_OPEN, 'false')
-})
-
-test('新旧部署密码发生冲突时不写入', t => {
-  const initial = 'SELFHOST_POSTGRES_PASSWORD=old\nPOSTGRES_PASSWORD=new\n'
-  const { run, read } = fixture(t, initial)
-  assert.throws(() => run('--selfhost'))
-  assert.equal(read(), initial)
-})
+test(
+  '拒绝自托管配置链接到开发文件',
+  { skip: process.platform === 'win32' },
+  t => {
+    const { run, read, selfhostPath } = fixture(t, 'BACKEND_SECRET=keep')
+    symlinkSync('.env', selfhostPath)
+    assert.throws(() => run('--selfhost'))
+    assert.equal(read(), 'BACKEND_SECRET=keep')
+  },
+)

@@ -1,8 +1,7 @@
 name: feynman-learn-partner-selfhost
 
-# Require a deployment marker or the legacy self-host configuration.
-x-selfhost: ${SELFHOST_MODE:-${SELFHOST_APP_PASSWORD:?Run pnpm env:init --selfhost in a dedicated deployment directory}}
-x-app-url: &app-url postgresql://feynman_app:${SELFHOST_APP_PASSWORD:-${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}}@postgres:5432/feynman_app
+x-selfhost: ${SELFHOST_MODE:?Run pnpm selfhost:init and use --env-file .env.selfhost}
+x-app-url: &app-url postgresql://feynman_app:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@postgres:5432/feynman_app
 
 services:
   postgres:
@@ -10,9 +9,9 @@ services:
     restart: unless-stopped
     networks: [data]
     environment:
-      POSTGRES_PASSWORD: ${SELFHOST_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}}
-      APP_DB_PASSWORD: ${SELFHOST_APP_PASSWORD:-${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}}
-      OBSERVABILITY_DB_PASSWORD: ${SELFHOST_OBS_PASSWORD:-${OBSERVABILITY_DB_PASSWORD:?Set OBSERVABILITY_DB_PASSWORD}}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+      OBSERVABILITY_DB_PASSWORD: ${OBSERVABILITY_DB_PASSWORD:?Set OBSERVABILITY_DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -52,7 +51,7 @@ services:
         condition: service_completed_successfully
     environment:
       DATABASE_URL: *app-url
-      OBSERVABILITY_DATABASE_URL: postgresql://feynman_observability:${SELFHOST_OBS_PASSWORD:-${OBSERVABILITY_DB_PASSWORD:?Set OBSERVABILITY_DB_PASSWORD}}@postgres:5432/feynman_observability
+      OBSERVABILITY_DATABASE_URL: postgresql://feynman_observability:${OBSERVABILITY_DB_PASSWORD:?Set OBSERVABILITY_DB_PASSWORD}@postgres:5432/feynman_observability
       BACKEND_LISTEN_HOST: 0.0.0.0
       BACKEND_LISTEN_PORT: '4111'
       BACKEND_BASE_URL: http://127.0.0.1:8080

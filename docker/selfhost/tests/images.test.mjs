@@ -54,6 +54,7 @@ test('构建上下文排除本地配置和持久数据', t =>
     for (const p of [
       '.env',
       '.env.local',
+      '.env.selfhost',
       'apps/web/.env.production',
       'data/backup',
       'logs/agent',

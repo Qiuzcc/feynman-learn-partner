@@ -107,7 +107,7 @@ async function seed(p) {
         {
           modelId: 'test',
           contextWindow: 200000,
-          reasoningLevels: ['standard'],
+          reasoningLevels: ['high'],
         },
       ],
     },
@@ -221,6 +221,7 @@ test('同卷重建、拒绝错误目标和损坏备份、新卷恢复后旧会�
         ),
       )
       assert.throws(restore, /mismatch/)
+      assert.throws(() => docker('volume', 'inspect', target.name + '_pgdata'))
       writeFileSync(target.config, config)
       restore()
       assert.throws(restore, /existing/)

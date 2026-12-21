@@ -167,44 +167,91 @@ pnpm dev:desktop
 
 ## Docker 自托管
 
-使用独立的项目副本作为部署目录，避免和本地开发共用 `.env`。新部署在该目录的根目录执行以下命令。恢复已有部署前，请先查看[密钥丢失与恢复](#密钥丢失与恢复)。
+开发和 Docker 自托管可以共用同一份源码。两套环境的账号、聊天、知识库、模型配置和登录状态各自独立。开发版启用独立 Cookie 名称后，首次使用需重新登录。
+
+| 环境          | 配置文件        | 浏览器地址                        | PostgreSQL            |
+| ------------- | --------------- | --------------------------------- | --------------------- |
+| 本地开发      | `.env`          | [开发版](http://127.0.0.1:3000)   | 默认 `127.0.0.1:5432` |
+| Docker 自托管 | `.env.selfhost` | [自托管版](http://127.0.0.1:8080) | 仅容器网络可访问      |
+
+### 首次部署
+
+启动 Docker，确认 Compose 支持 `--wait` 和 `!override`。在项目根目录使用 POSIX Shell 执行以下命令。已有数据卷时先恢复配套配置，参见[密钥丢失与恢复](#密钥丢失与恢复)。
 
 ```bash
-pnpm env:init --selfhost
-docker compose up -d --build --wait
+pnpm selfhost:init
+pnpm selfhost:build
 ```
 
-没有安装 Node.js 和 pnpm 的主机也可以将 [docker/selfhost/.env.example](docker/selfhost/.env.example) 复制为根目录的 `.env`，按模板说明填写三个密码和两个密钥，再执行上面的 Docker 命令。保留 `SELFHOST_MODE=1`，并限制 `.env` 仅文件所有者可读写。
+`pnpm selfhost:init` 等价于 `pnpm env:init --selfhost`，只创建或补齐 `.env.selfhost`，不读取开发配置。请将两个环境的配置分别加密备份到仓库外。Compose 会启动 PostgreSQL、执行迁移，再启动后端和 Web。打开 [http://127.0.0.1:8080](http://127.0.0.1:8080) 注册或登录。默认仅允许本机访问，开放注册，关闭观测数据采集。
 
-Compose 会启动 PostgreSQL、执行迁移，再启动后端和 Web。自托管默认开放注册，关闭观测数据采集。首个用户和后续用户都可以通过网页注册。
+### 常用命令
 
-在部署主机打开 [http://127.0.0.1:8080](http://127.0.0.1:8080) 注册或登录。默认仅允许本机访问。如需通过域名访问，按模板说明配置 `COMPOSE_FILE` 和 `SELFHOST_DOMAIN`，确认域名解析正确且 TCP 80、443 端口可达，再运行 `docker compose up -d --wait`。
+| 命令                                         | 用途                                               |
+| -------------------------------------------- | -------------------------------------------------- |
+| `pnpm selfhost:ps`                           | 查看服务状态                                       |
+| `pnpm selfhost:logs agent`                   | 跟踪后端日志，省略服务名查看所有日志               |
+| `pnpm selfhost:up`                           | 启动服务或应用配置变更，不强制重新构建             |
+| `pnpm selfhost:restart`                      | 仅重启 Agent 和 Web，不重载环境配置或重跑迁移      |
+| `pnpm selfhost:build`                        | 重新构建并启动，包含构建上下文内尚未提交的源码变更 |
+| `pnpm selfhost:down`                         | 停止自托管项目并保留数据卷，开发数据库继续运行     |
+| `pnpm selfhost:compose logs --tail 50 agent` | 将 Compose 子命令及参数传给自托管入口              |
 
-使用 `docker compose ps` 查看服务状态，使用 `docker compose logs -f agent` 查看后端日志。执行 `docker compose down` 停止服务并保留数据卷。
+日常开发时，修改源码不会自动更新已运行的镜像。`pnpm db:down` 仅停止开发数据库。不要给 `down` 添加 `-v`，该选项会删除数据卷。
+
+需要域名访问时，在 `.env.selfhost` 中按模板设置 `COMPOSE_FILE` 和 `SELFHOST_DOMAIN`，确认域名解析正确且 TCP 80、443 可达，再运行 `pnpm selfhost:up`。不要设置 `COMPOSE_PROJECT_NAME`。
+
+### 不安装 Node.js 和 pnpm
+
+首次部署时，将 [自托管模板](docker/selfhost/.env.example) 复制为根目录的 `.env.selfhost`，执行 `chmod 600 .env.selfhost`。保留单独一行 `SELFHOST_MODE=1`，按模板生成三个独立密码和两个密钥。然后执行以下命令。
+
+```bash
+sh docker/selfhost/compose.sh up -d --build --wait
+```
+
+此脚本与 `pnpm selfhost:compose` 共用同一个入口，会清除终端中可能覆盖部署配置的同名变量。直接使用 `docker compose --env-file .env.selfhost up -d --build --wait` 时，请在干净的终端运行，先清除已导出的同名配置和 Compose 项目、文件选择变量。原生 CLI 会跳过脚本的模式值检查。省略 `--env-file` 会默认读取开发用的 `.env`。
 
 ## 暂停和恢复注册
 
-默认允许新用户注册。如果要临时暂停注册，在项目根目录的 `.env` 中设置 `BACKEND_REGISTRATION_OPEN=false`。用户点击「立即注册」后会看到暂停提示，已有账号仍可登录和使用。
+默认允许新用户注册。如果要临时暂停注册，在对应环境的配置文件（开发用 `.env`，自托管用 `.env.selfhost`）中设置 `BACKEND_REGISTRATION_OPEN=false`。用户点击「立即注册」后会看到暂停提示，已有账号仍可登录和使用。
 
 修改后需要重新加载后端配置。
 
 - 本地开发时，停止并重新运行 `pnpm dev` 或 `pnpm dev:backend`。
-- Docker 自托管时，在部署目录运行 `docker compose up -d --wait`，让 Compose 按新环境变量重建服务。
+- Docker 自托管时，在项目根目录运行 `pnpm selfhost:up`，让 Compose 按新环境变量重建服务。
 
-恢复注册时，将该变量改为 `true` 或移除，再按上述方式重新加载。旧部署中显式设置的 `false` 会保留，运行 `pnpm env:init --selfhost` 不会将其改为 `true`。
+恢复注册时，将该变量改为 `true` 或移除，再按上述方式重新加载。重复初始化会保留显式设置的 `false`。
 
 ## 密钥丢失与恢复
 
-**丢失 `.env` 不会删除数据库中的数据，但重新运行 `pnpm env:init` 无法找回原来的密钥。** 两种初始化模式都会为缺失的密钥生成新值。若要继续使用原数据库，先从对应环境的备份恢复 `.env`，再启动服务。不要删除数据库卷。
+**丢失配置文件不会删除数据库中的数据，但重新初始化无法找回原来的密钥。** 两种初始化模式都会为缺失的密钥生成新值。若要继续使用原数据库，先从备份恢复开发用的 `.env` 或自托管用的 `.env.selfhost`，再启动服务。不要删除数据库卷。
 
 | 丢失的配置                                     | 影响与处理                                                                                                                                                                   |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BACKEND_ENCRYPTION_KEY`                       | 原密钥永久丢失后，无法解密已保存的模型、语音识别和联网搜索 API Key。数据库备份中的密文也无法还原。使用新密钥后，需要重新配置受影响的连接，必要时向供应商申请新的 API Key。   |
 | `BACKEND_SECRET`                               | 更换后，原有登录 Cookie 的签名无法通过验证，用户需要重新登录。账号和密码不会因此被删除。                                                                                     |
 | `APP_DB_PASSWORD`、`OBSERVABILITY_DB_PASSWORD` | 对应的业务库或观测库连接会因密码不匹配而失败。恢复原密码，或由数据库管理员重置对应账号的密码。本地开发还需同步更新 `DATABASE_URL` 和 `OBSERVABILITY_DATABASE_URL` 中的密码。 |
-| `POSTGRES_PASSWORD`                            | 无法再用原密码登录 PostgreSQL 管理员账号。应用使用独立账号，管理员密码丢失本身不影响已有应用连接。修改 `.env` 不会重置已有数据卷中的密码。                                   |
+| `POSTGRES_PASSWORD`                            | 无法再用原密码登录 PostgreSQL 管理员账号。应用使用独立账号，管理员密码丢失本身不影响已有应用连接。修改配置文件不会重置已有数据卷中的密码。                                   |
 
-**自托管备份需单独保管密钥。** [备份脚本](docker/selfhost/backup.sh) 只在清单中记录两个后端密钥的指纹，不包含密钥原文或 `.env`。任一密钥与备份时的值不符，[恢复脚本](docker/selfhost/restore.sh) 都会在预检阶段停止。请为每份数据库备份保留对应版本的加密 `.env` 备份。
+### 自托管离线备份与恢复
+
+[备份脚本](docker/selfhost/backup.sh) 记录密钥指纹，不包含密钥或配置文件。请单独加密保存对应版本的 `.env.selfhost` 并记录构建所用的源码版本。备份前停止 Web、后端以及其他数据库客户端，等待迁移结束，保留已停止的 Agent 容器和运行中的 PostgreSQL。不要先执行 `down`。
+
+```bash
+pnpm selfhost:compose stop web agent
+sh docker/selfhost/backup.sh feynman-learn-partner-selfhost /absolute/path/to/new-backup
+pnpm selfhost:up
+```
+
+将示例路径换成仓库外尚不存在的绝对路径，父目录须已存在。备份失败时也可用 `pnpm selfhost:up` 恢复源服务。
+
+[恢复脚本](docker/selfhost/restore.sh) 只接受与源项目不同的空目标项目，拒绝开发、测试项目和已有数据卷。切换到备份对应的构建版本，使用匹配的配置文件。下例中的 `feynman-restored` 是独立的恢复项目。
+
+```bash
+sh docker/selfhost/restore.sh feynman-restored /absolute/path/to/new-backup
+```
+
+备份和恢复均默认使用 `.env.selfhost`，可在维护命令前加 `SELFHOST_ENV_FILE=/absolute/path/to/backup.env` 指定文件。校验和、构建版本或密钥指纹不匹配时，恢复会在创建业务卷前停止。成功后仅运行目标 PostgreSQL，旧会话已清除。确认端口空闲后，在干净的终端使用 `docker compose -p feynman-restored --env-file .env.selfhost up -d --wait` 启动目标，文件路径须与恢复时一致。常规 `pnpm selfhost:up` 仍指向默认项目。
 
 ## 常用检查
 

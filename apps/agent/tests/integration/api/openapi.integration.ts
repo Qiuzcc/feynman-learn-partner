@@ -28,6 +28,11 @@ test('公开探针与注册状态无需登录，身份查询必须登录', async
       openapi: '3.1.0',
       info: { title: 'API', version: '1' },
     })
+    assert.deepEqual(spec.components?.securitySchemes?.session, {
+      type: 'apiKey',
+      in: 'cookie',
+      name: 'better-auth.session_token',
+    })
     assert.ok(spec.paths?.['/identity']?.get?.responses?.[401])
     assert.ok(spec.paths?.['/readyz']?.get?.responses?.[503])
     assert.equal(spec.paths?.['/chat/{agentId}'], undefined)
@@ -47,6 +52,7 @@ test('开发后端从完整注册表提供 OpenAPI，非回环监听不注册文
     origins: [baseURL],
     secret: randomBytes(32).toString('hex'),
     encryptionKey: randomBytes(32).toString('base64'),
+    cookiePrefix: 'feynman-dev' as const,
     mountApiDocs: (...args: Parameters<typeof mountApiDocs>) => {
       registered = args[0].routes
       mountApiDocs(...args)
@@ -81,6 +87,10 @@ test('开发后端从完整注册表提供 OpenAPI，非回环监听不注册文
     const { valid, errors } = await validate(spec)
     assert.equal(valid, true, JSON.stringify(errors))
     assert.equal(spec.openapi, '3.1.0')
+    assert.equal(
+      spec.components.securitySchemes.session.name,
+      'feynman-dev.session_token',
+    )
     verifyDocument(registered, spec.paths)
     for (const group of Object.values(spec.paths))
       for (const op of Object.values(
