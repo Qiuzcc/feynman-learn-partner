@@ -1,3 +1,4 @@
+import { ScrollableContent } from './scrollable-content'
 import {
   forwardRef,
   memo,
@@ -246,10 +247,12 @@ function ToolFallbackContent({
 
 function ToolFallbackArgs({
   argsText,
+  streaming,
   className,
   ...props
 }: React.ComponentProps<'div'> & {
   argsText?: string
+  streaming?: boolean
 }) {
   if (!argsText) return null
 
@@ -259,9 +262,15 @@ function ToolFallbackArgs({
       className={cn('aui-tool-fallback-args', className)}
       {...props}
     >
-      <pre className="aui-tool-fallback-args-value bg-muted/50 text-foreground/90 rounded-md p-2.5 text-xs break-words whitespace-pre-wrap">
-        {argsText}
-      </pre>
+      <ScrollableContent
+        follow={streaming}
+        label="调用参数"
+        className="max-h-[min(200px,25dvh)]"
+      >
+        <pre className="aui-tool-fallback-args-value bg-muted/50 text-foreground/90 rounded-md p-2.5 text-xs break-words whitespace-pre-wrap">
+          {argsText}
+        </pre>
+      </ScrollableContent>
     </div>
   )
 }
@@ -287,10 +296,14 @@ const formatUnknownValue = (value: unknown, space?: number): string => {
 
 function ToolFallbackResult({
   result,
+  streaming,
+  isError,
   className,
   ...props
 }: React.ComponentProps<'div'> & {
   result?: unknown
+  streaming?: boolean
+  isError?: boolean
 }) {
   if (result === undefined) return null
 
@@ -303,9 +316,18 @@ function ToolFallbackResult({
       <p className="aui-tool-fallback-result-header text-muted-foreground text-xs font-medium">
         结果：
       </p>
-      <pre className="aui-tool-fallback-result-content bg-muted/50 text-foreground/90 mt-1 rounded-md p-2.5 text-xs break-words whitespace-pre-wrap">
-        {formatUnknownValue(result, 2)}
-      </pre>
+      <ScrollableContent
+        label={isError ? '错误详情' : '工具结果'}
+        follow={streaming}
+        className={cn(
+          'mt-1',
+          isError ? 'max-h-[min(160px,20dvh)]' : 'max-h-[min(280px,35dvh)]',
+        )}
+      >
+        <pre className="aui-tool-fallback-result-content bg-muted/50 text-foreground/90 rounded-md p-2.5 text-xs break-words whitespace-pre-wrap">
+          {formatUnknownValue(result, 2)}
+        </pre>
+      </ScrollableContent>
     </div>
   )
 }
@@ -337,9 +359,11 @@ function ToolFallbackError({
       <p className="aui-tool-fallback-error-header text-muted-foreground font-semibold">
         {headerText}
       </p>
-      <p className="aui-tool-fallback-error-reason text-muted-foreground break-words whitespace-pre-line">
-        {errorText}
-      </p>
+      <ScrollableContent label="错误详情" className="max-h-[min(160px,20dvh)]">
+        <p className="aui-tool-fallback-error-reason text-muted-foreground break-words whitespace-pre-line">
+          {errorText}
+        </p>
+      </ScrollableContent>
     </div>
   )
 }
@@ -1253,6 +1277,7 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
       <ToolFallbackContent>
         <ToolFallbackError status={status} />
         <ToolFallbackArgs
+          streaming={status?.type === 'running'}
           argsText={argsText}
           className={cn(isCancelled && 'opacity-60')}
         />
@@ -1286,7 +1311,11 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
             }}
           />
         )}
-        <ToolFallbackResult result={result} />
+        <ToolFallbackResult
+          result={result}
+          isError={isError}
+          streaming={status?.type === 'running'}
+        />
       </ToolFallbackContent>
     </ToolFallbackRoot>
   )

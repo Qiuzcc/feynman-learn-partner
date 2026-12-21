@@ -1,4 +1,4 @@
-import { CalendarDays, Clock3, Pencil, Star } from 'lucide-react'
+import { CalendarDays, Clock3, Download, Pencil, Star } from 'lucide-react'
 import { useState } from 'react'
 import { DocumentToolbar, type DocumentNavigation } from './document-toolbar'
 import { useDocumentOutline } from './document-outline'
@@ -23,6 +23,7 @@ export type DocumentEditorProps = {
   saving: boolean
   error: string | null
   confirmOpen: boolean
+  onExport: () => void
   onEdit: () => void
   onChange: (markdown: string) => void
   onUpdate: () => void
@@ -96,6 +97,7 @@ export function DocumentEditor({
   saving,
   error,
   confirmOpen,
+  onExport,
   onEdit,
   onChange,
   onUpdate,
@@ -143,7 +145,7 @@ export function DocumentEditor({
         )}
         {toggle}
         {progress}
-        {isEditing && (
+        {isEditing ? (
           <>
             <span
               role="status"
@@ -160,6 +162,17 @@ export function DocumentEditor({
               取消
             </button>
           </>
+        ) : (
+          <button
+            type="button"
+            aria-label="导出为 Markdown"
+            title="导出为 Markdown"
+            onClick={onExport}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-meta text-muted-foreground hover:bg-muted @max-[601px]:px-2"
+          >
+            <Download className="size-4" aria-hidden="true" />
+            <span className="@max-[601px]:hidden">导出</span>
+          </button>
         )}
         <button
           type="button"

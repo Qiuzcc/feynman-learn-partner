@@ -1,3 +1,4 @@
+import { ReasoningStep } from './reasoning-step.aui'
 import { Image as MessageImage } from './image'
 import { MarkdownText } from './markdown-text'
 import {
@@ -83,6 +84,12 @@ const messageGroupBy = groupPartByType({
   'standalone-tool-call': [],
 })
 
+const processGroupBy = groupPartByType({
+  reasoning: ['group-chainOfThought', 'group-reasoning'],
+  'tool-call': ['group-chainOfThought'],
+  'standalone-tool-call': [],
+})
+
 type ThreadGroupKey =
   'group-chainOfThought' | 'group-reasoning' | 'group-tool' | 'group-task'
 
@@ -91,18 +98,23 @@ const TASK_GROUP_PATH: readonly ThreadGroupKey[] = [
   'group-task',
 ]
 
-const taskAwareGroupBy = (
-  part: Parameters<typeof messageGroupBy>[0],
-  context?: Parameters<typeof messageGroupBy>[1],
-): readonly ThreadGroupKey[] => {
-  const path = messageGroupBy(part, context)
-  return part.type === 'tool-call' &&
-    part.messages !== undefined &&
-    path.length > 0 &&
-    !context?.toolUIs?.[part.toolName]?.length
-    ? TASK_GROUP_PATH
-    : path
-}
+const withTasks =
+  (base: typeof messageGroupBy) =>
+  (
+    part: Parameters<typeof messageGroupBy>[0],
+    context?: Parameters<typeof messageGroupBy>[1],
+  ): readonly ThreadGroupKey[] => {
+    const path = base(part, context)
+    return part.type === 'tool-call' &&
+      part.messages !== undefined &&
+      path.length > 0 &&
+      !context?.toolUIs?.[part.toolName]?.length
+      ? TASK_GROUP_PATH
+      : path
+  }
+
+const taskAwareGroupBy = withTasks(messageGroupBy)
+const processWithTasks = withTasks(processGroupBy)
 
 const MessageError: FC = () => {
   return (
@@ -144,11 +156,20 @@ export const AssistantMessage: FC = () => {
   const {
     Indicator,
     ToolFallback: ToolFallbackComponent = ToolFallback,
+    ProcessGroup,
     ToolGroup,
     ReasoningGroup,
     TaskGroup: TaskGroupComponent,
   } = useContext(ThreadComponentsContext)
-  const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy
+  const messageId = useAuiState(s => s.message.id)
+  const groupBy =
+    ProcessGroup && !ToolGroup
+      ? TaskGroupComponent
+        ? processWithTasks
+        : processGroupBy
+      : TaskGroupComponent
+        ? taskAwareGroupBy
+        : messageGroupBy
 
   const ACTION_BAR_PT = 'pt-1.5'
   // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
@@ -164,10 +185,22 @@ export const AssistantMessage: FC = () => {
         data-slot="aui_assistant-message-content"
         className="text-body text-foreground px-2 leading-relaxed wrap-break-word"
       >
-        <MessagePrimitive.GroupedParts groupBy={groupBy}>
+        <MessagePrimitive.GroupedParts
+          groupBy={groupBy}
+          indicator={ProcessGroup ? 'empty' : 'no-text'}
+        >
           {({ part, children }) => {
             switch (part.type) {
               case 'group-chainOfThought':
+                if (ProcessGroup)
+                  return (
+                    <ProcessGroup
+                      key={messageId + '-' + part.indices[0]}
+                      group={part}
+                    >
+                      {children}
+                    </ProcessGroup>
+                  )
                 return <div data-slot="aui_chain-of-thought">{children}</div>
               case 'group-task':
                 return TaskGroupComponent ? (
@@ -186,6 +219,7 @@ export const AssistantMessage: FC = () => {
                     <ReasoningGroup group={part}>{children}</ReasoningGroup>
                   )
                 }
+                if (ProcessGroup) return <ReasoningStep group={part} />
                 const running = part.status.type === 'running'
                 return (
                   <ReasoningRoot streaming={running}>

@@ -35,6 +35,8 @@ export type ThreadComponents = {
   Welcome?: ComponentType | undefined
   Indicator?: ComponentType | undefined
   ToolFallback?: ToolCallMessagePartComponent | undefined
+  ProcessGroup?:
+    ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>> | undefined
   ToolGroup?:
     ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>> | undefined
   ReasoningGroup?:

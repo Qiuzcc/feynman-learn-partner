@@ -12,7 +12,7 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 | `features/auth/`           | 会话验证、登录和退出、游客输入与登录引导                            | 通过认证上下文传递意图，不操作聊天运行时                                                                                                                     |
 | `features/chat/`           | 会话、消息、聊天运行时和聊天页面                                    | 业务组件将模型、文档操作和会话状态接入共享 UI                                                                                                                |
 | `features/settings/`       | 账户、模型、外观、对话、搜索和语音识别设置                          | 模型选项及其刷新归设置功能管理，聊天负责当前会话的选择                                                                                                       |
-| `features/knowledge-base/` | Markdown 单文件导入、知识库文档检索、收藏、编辑和删除               | 管理独立知识库页面，导入只提交文件名和 UTF-8 正文                                                                                                            |
+| `features/knowledge-base/` | Markdown 单篇导入与导出、知识库文档检索、收藏、编辑和删除           | 管理独立知识库页面，导入只提交文件名和 UTF-8 正文，详情页直接导出当前已保存的正文                                                                            |
 | `features/retelling/`      | 学习概览、复述准备、独立录音页、草稿与历史报告                      | 路由注入会话导航，采集模块仅通过回调交付内存中的音频帧                                                                                                       |
 | `features/knowledge-doc/`  | 会话关联的知识文档生成、步骤、预览及草稿                            | 由聊天集成层提供会话标识和打开面板的回调                                                                                                                     |
 | `components/`              | 跨功能界面，包括工作区布局、对话 UI、Markdown、主题、外观和基础控件 | 不导入功能实现或应用入口                                                                                                                                     |
@@ -80,6 +80,8 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 `components/assistant-ui/` 是独立的对话 UI 模块，边界覆盖 `elements/`、`hooks/` 和 `utils/`。生产代码仅直接依赖模块内部、第三方库、`components/ui/` 和 `lib/utils` 的 `cn`。不能从业务功能、工作区、其他产品组件或契约包获取策略、类型、常量或样式。
 
+- 聊天层通过 ThreadComponents.ProcessGroup 注入 ChatProcessGroup，负责按组读取消息、统计调用和组合摘要。共享层负责分组、时间线和局部展开状态，web-source.aui.tsx 定义来源展示类型。聊天层适配工具数据并传入来源，展示组件不引用业务类型。
+- ChatTool 通过 ThreadComponents.ToolFallback 接入。聊天层识别工具、解析输入和结果、转换状态，保留通用工具的审批与中断操作。WebSearch 和 WebFetch 只接收展示属性，复用 WebSourceLink，不读取聊天上下文。
 - [GuestHome](src/features/auth/guest-home.tsx) 和登录态的聊天界面共用 [PureComposer](src/components/assistant-ui/elements/pure-composer.tsx)、布局和建议控件。游客通过认证上下文编辑草稿，无需启动聊天运行时。登录态的 [Composer](src/components/assistant-ui/elements/composer.aui.tsx) 连接运行时，[ThreadSuggestions](src/components/assistant-ui/elements/thread-suggestions.aui.tsx) 读取建议并触发发送。产品欢迎标题由 `components/welcome-hero.tsx` 提供。
 - [Assistant](src/features/chat/components/assistant.tsx) 负责组装。通过 `ThreadComponents` 提供欢迎区、模型选择和用量等插槽，通过 `ThreadActions` 提供编辑、分叉和斜杠命令。命令定义在 Web 的 `lib/slash-commands.ts`，对话 UI 无需知道知识文档的业务流程。
 - 知识文档命令和卡片一起显示在执行命令时的最后一条可见消息之后。聊天层的 `KnowledgeDocTail` 优先使用服务端锚点，实时回复的 ID 尚未与历史记录对齐时回退到该次运行的客户端锚点。旧记录若指向用户提问，且同轮有回复，则显示在该轮最后一条回复之后。编辑操作仍只针对最后一条用户消息。

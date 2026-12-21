@@ -109,6 +109,7 @@ function Harness({
     saving,
     error,
     confirmOpen,
+    onExport: vi.fn(),
     onEdit: () => setIsEditing(true),
     onChange: setDraft,
     onUpdate: () => void save(draft, false),

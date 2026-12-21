@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
+import { downloadMarkdown } from './export-markdown'
 import { DocumentToolbar } from './document-toolbar'
 import { DocumentEditor } from '@/features/knowledge-base/document-editor'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
@@ -118,6 +119,16 @@ export function DocumentPage({
   const isCurrent = () =>
     !scope.signal.aborted && currentRequestKey.current === requestKey
   const dirty = document !== null && draft !== document.content
+
+  const handleExport = () => {
+    if (!document || !isCurrent() || masked || isEditing) return
+    try {
+      downloadMarkdown(document)
+      setError(null)
+    } catch {
+      setError('导出失败，请重试')
+    }
+  }
 
   const toggleFavorite = async () => {
     if (!document || !isCurrent() || favoritePending || saving || isEditing)
@@ -251,6 +262,7 @@ export function DocumentPage({
           confirmOpen={intent !== null}
           cancelling={intent === 'cancel'}
           onCancel={() => requestLeave('cancel')}
+          onExport={handleExport}
           onEdit={() => {
             setError(null)
             setIsEditing(true)
