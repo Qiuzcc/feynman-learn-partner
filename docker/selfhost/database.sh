@@ -11,10 +11,15 @@ case "$folder" in /*) ;; *) fail 'Expected absolute path';; esac
 parent=$(cd "$(dirname "$folder")" && pwd -P)
 case "$parent/" in "$(pwd -P)/"*) fail 'Keep backups outside the repository';; esac
 [ ! -L "$folder" ] || fail 'Unexpected symbolic link'
-unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES
-dc() {
-  docker compose -p "$project" --env-file "${SELFHOST_ENV_FILE:-.env}" -f compose.yaml "$@"
+. ./docker/selfhost/environment.sh
+env_file=${SELFHOST_ENV_FILE:-.env.selfhost}
+prepare_selfhost_env "$env_file"
+dc_file() {
+  compose_file=$1
+  shift
+  docker compose -p "$project" --env-file "$env_file" -f "$compose_file" "$@"
 }
+dc() { dc_file compose.yaml "$@"; }
 pg() { dc exec -T postgres "$@"; }
 query() { pg psql -XAtq -v ON_ERROR_STOP=1 -U postgres -d "$1" -c "$2"; }
 verify() { dc run --no-deps --rm -T agent node dist/verify-restore.mjs "$@"; }

@@ -10,7 +10,7 @@ done
 app=$(checksum "$folder/feynman_app.dump")
 obs=$(checksum "$folder/feynman_observability.dump")
 dc build agent >&2
-docker compose -p "$project" --env-file "${SELFHOST_ENV_FILE:-.env}" -f docker/selfhost/preflight.yaml run --rm -T --no-deps preflight node dist/verify-restore.mjs preflight "$project" "$app" "$obs" < "$folder/manifest.json"
+dc_file docker/selfhost/preflight.yaml run --rm -T --no-deps preflight node dist/verify-restore.mjs preflight "$project" "$app" "$obs" < "$folder/manifest.json"
 dc up -d --wait postgres
 check_db
 for db in feynman_app feynman_observability; do

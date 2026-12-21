@@ -162,3 +162,59 @@ test('终端导出的开发变量不能覆盖自托管配置，保留文件内 H
     )
   }
 })
+
+test('备份、恢复构建和预检共用选定的文件，预检失败停止恢复', t => {
+  for (const override of [undefined, 'backup keys.env']) {
+    const { cwd, env, write, run } = fixture(t)
+    for (const file of ['database.sh', 'backup.sh', 'restore.sh']) {
+      const path = join('docker/selfhost', file)
+      copyFileSync(join(root, path), join(cwd, path))
+    }
+    const selected = override ?? '.env.selfhost'
+    if (override) env.SELFHOST_ENV_FILE = override
+    else delete env.SELFHOST_ENV_FILE
+    write(selected, 'SELFHOST_MODE=1\n')
+    const dir = mkdtempSync(join(tmpdir(), 'backup-'))
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const folder = join(dir, 'backup')
+    writeFileSync(
+      join(cwd, 'bin/docker'),
+      `#!/bin/sh
+case "$1 $2" in
+  "volume inspect") exit 1 ;;
+  "compose -p")
+    [ -z "$BACKEND_SECRET$COMPOSE_FILE$COMPOSE_PROJECT_NAME" ] || exit 12
+    printf '%s\\n' "$5|$7|$8" >> calls
+    case "$8" in
+      ps) exit 15 ;;
+      run) exit 16 ;;
+    esac ;;
+esac
+exit 0
+`,
+    )
+    assert.throws(
+      () => run('sh', 'docker/selfhost/backup.sh', 'isolated', folder),
+      { status: 15 },
+    )
+    mkdirSync(folder)
+    for (const file of [
+      'manifest.json',
+      'feynman_app.dump',
+      'feynman_observability.dump',
+    ])
+      writeFileSync(join(folder, file), '{}')
+    assert.throws(
+      () => run('sh', 'docker/selfhost/restore.sh', 'isolated', folder),
+      { status: 16 },
+    )
+    assert.deepEqual(
+      readFileSync(join(cwd, 'calls'), 'utf8').trim().split('\n'),
+      [
+        selected + '|compose.yaml|ps',
+        selected + '|compose.yaml|build',
+        selected + '|docker/selfhost/preflight.yaml|run',
+      ],
+    )
+  }
+})
