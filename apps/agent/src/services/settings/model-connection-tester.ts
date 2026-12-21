@@ -2,6 +2,7 @@ import type { ModelTestResult, ProviderPreset } from '../../schemas/settings'
 import { createDeepSeekClient } from '../../mastra/tools/deepseek-client'
 
 export type ModelTestInput = {
+  signal?: AbortSignal
   apiKey: string
   models: Array<Pick<ProviderPreset, 'baseUrl'> & { modelId: string }>
 }
@@ -63,7 +64,10 @@ export async function testModelConnections(
               messages: [{ role: 'user', content: 'ping' }],
               max_tokens: 1,
             }),
-            signal: AbortSignal.timeout(30_000),
+            signal: input.signal
+              ? AbortSignal.any([input.signal, AbortSignal.timeout(30_000)])
+              : AbortSignal.timeout(30_000),
+            redirect: 'error',
           },
         )
 

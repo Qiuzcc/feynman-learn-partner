@@ -1,5 +1,7 @@
 import type { SearchClient } from '../../mastra/tools/search-client'
-import { createDeepSeekClient } from '../../mastra/tools/deepseek-client'
+import { connect, providerSearch, type ServiceContext } from './ai-services'
+import { resolveBailianCredential } from './bailian-credentials'
+import type { ConnectServicesInput } from '../../schemas/settings'
 import { openServiceKey, cleanUnusedCredentials } from './bailian-credentials'
 import {
   searchRecord,
@@ -50,8 +52,9 @@ import {
 
 export type Ref = { modelEntryId: string; connectionId: string }
 export type View = SettingsResponse
-type Tx = Parameters<Parameters<BackendPools['db']['transaction']>[0]>[0]
+export type Tx = Parameters<Parameters<BackendPools['db']['transaction']>[0]>[0]
 export type SettingsDeps = {
+  fetchImpl?: typeof fetch | undefined
   db: BackendPools['db']
   credentials: ReturnType<typeof createCredentials>
   modelTester?:
@@ -105,6 +108,30 @@ export class SettingsStore {
     readonly owner: { userId: string },
     private readonly deps: SettingsDeps,
   ) {}
+  private async serviceContext(
+    version: number,
+    signal: AbortSignal,
+  ): Promise<ServiceContext> {
+    signal.throwIfAborted()
+    const current = await this.getSettings()
+    if (current.version !== version)
+      throw new SettingsError(409, 'Settings version conflict')
+    return {
+      ...this.deps,
+      userId: this.owner.userId,
+      current,
+      signal,
+      defaults: row => initialDefaults(model(row)),
+      commit: work => this.transaction(version, work),
+    }
+  }
+  async connectServices(
+    version: number,
+    input: ConnectServicesInput,
+    signal: AbortSignal,
+  ) {
+    return connect(await this.serviceContext(version, signal), input)
+  }
   private scope(id: string, purpose: Scope['purpose'] = 'model'): Scope {
     return { userId: this.owner.userId, purpose, id }
   }
@@ -331,11 +358,25 @@ export class SettingsStore {
       .from(userSettings)
       .where(eq(userSettings.userId, this.owner.userId))
     if (!row?.active) return null
-    if (row.active === 'deepseek') {
-      const apiKey = await this.webSearchApiKey()
-      if (apiKey) return createDeepSeekClient({ apiKey, fetchImpl })
-    }
-    throw new SettingsError(409, 'Web search is unavailable')
+    const userId = this.owner.userId
+    const value = await searchRecord(db, userId, row.active)
+    if (!value) throw new SettingsError(409, 'Web search unavailable')
+    const shared = value.bailianCredentialId
+      ? await resolveBailianCredential(
+          db,
+          { userId, credentials: this.deps.credentials },
+          { connectionId: value.bailianCredentialId },
+        )
+      : null
+    const key =
+      shared?.apiKey ??
+      (await openServiceKey(
+        db,
+        this.deps.credentials,
+        searchScope(userId, row.active),
+        value,
+      ))
+    return providerSearch(row.active, key, shared?.workspaceId, fetchImpl)
   }
   async webSearchApiKey(): Promise<string | null> {
     const row = await searchRecord(this.deps.db, this.owner.userId, 'deepseek')

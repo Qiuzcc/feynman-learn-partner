@@ -181,3 +181,63 @@ export type SaveConversationDefaultsInput = z.output<typeof defaultsInput>
 export type UpdateModelInput = z.output<typeof updateSchema>
 
 export type SaveSpeechInput = z.input<typeof speechInput>
+
+const keyInput = z.string().trim().min(1).max(4096).meta({ writeOnly: true })
+const reference = z.strictObject({ connectionId: z.string().min(1).max(128) })
+const sharedSource = z.union([
+  reference,
+  z.strictObject({
+    workspaceId: workspace,
+    apiKey: keyInput.refine(k => !/^sk-sp-/i.test(k)),
+  }),
+])
+const ownSource = z.strictObject({ apiKey: keyInput })
+const batch = {
+  modelIds: z.array(z.string().min(1).max(256)).max(50),
+  speech: z.boolean(),
+  webSearch: z.boolean(),
+}
+export const connectServicesInput = z
+  .discriminatedUnion('provider', [
+    z.strictObject({
+      ...batch,
+      provider: z.literal('bailian'),
+      credentials: z.strictObject({ shared: sharedSource }),
+    }),
+    z.strictObject({
+      ...batch,
+      provider: z.literal('volcengine'),
+      credentials: z.strictObject({
+        models: z.union([reference, ownSource]).optional(),
+        speech: ownSource.optional(),
+        webSearch: ownSource.optional(),
+      }),
+    }),
+  ])
+  .refine(
+    v =>
+      !!(v.modelIds.length || v.speech || v.webSearch) &&
+      (v.provider === 'bailian' ||
+        (!!v.modelIds.length === !!v.credentials.models &&
+          v.speech === !!v.credentials.speech &&
+          v.webSearch === !!v.credentials.webSearch)),
+  )
+const probe = z.discriminatedUnion('ok', [
+  z.strictObject({ ok: z.literal(true) }),
+  z.strictObject({ ok: z.literal(false), errorCode: text }),
+])
+export const serviceResult = z.strictObject({
+  service: z.enum(['models', 'speech', 'webSearch']),
+  modelId: text.optional(),
+  status: z.enum(['saved', 'failed', 'skipped']),
+  autoSelected: z.boolean(),
+  errorCode: text.optional(),
+  steps: z.strictObject({ search: probe, fetch: probe }).optional(),
+})
+export const connectServicesResponse = z.strictObject({
+  settings: settingsView,
+  results: z.array(serviceResult),
+})
+export type ConnectServicesInput = z.output<typeof connectServicesInput>
+export type ConnectServicesResult = z.output<typeof connectServicesResponse>
+export type ServiceResult = z.output<typeof serviceResult>

@@ -1,0 +1,44 @@
+import { expect, it } from 'vitest'
+import { connectServicesInput } from '../../schemas/settings'
+import { runProbes } from './ai-services'
+it('并发不超过三项，结果按照输入顺序返回', async () => {
+  let busy = 0,
+    max = 0
+  const results = await runProbes(
+    [5, 4, 3, 2, 1].map(n => async () => {
+      max = Math.max(++busy, max)
+      await new Promise(resolve => setTimeout(resolve, n))
+      busy--
+      return n
+    }),
+    new AbortController().signal,
+  )
+  expect(max).toBe(3)
+  expect(results).toEqual([5, 4, 3, 2, 1])
+})
+it('校验开关、批次、凭据来源和工作空间', () => {
+  const base = {
+    provider: 'bailian',
+    modelIds: [],
+    speech: true,
+    webSearch: false,
+    credentials: { shared: { apiKey: 'test', workspaceId: 'ws-1' } },
+  }
+  expect(connectServicesInput.safeParse(base).success).toBe(true)
+  for (const change of [
+    { speech: false },
+    { modelIds: Array(51).fill('a') },
+    { baseUrl: 'http://fake' },
+    ...['sk-sp-test', ''].map(apiKey => ({
+      credentials: { shared: { apiKey, workspaceId: 'ws' } },
+    })),
+    {
+      credentials: {
+        shared: { ...base.credentials.shared, connectionId: 'x' },
+      },
+    },
+  ])
+    expect(connectServicesInput.safeParse({ ...base, ...change }).success).toBe(
+      false,
+    )
+})
