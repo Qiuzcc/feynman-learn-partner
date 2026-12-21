@@ -2,6 +2,7 @@ import { OpenAPIHono } from '@hono/zod-openapi'
 import { HTTPException } from 'hono/http-exception'
 import { createMiddleware } from 'hono/factory'
 import * as spec from './context.routes'
+import { filterWorkingMemoryToolEvents } from './working-memory-tool-events'
 import { output, businessError, internalError } from '../openapi'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
@@ -348,6 +349,7 @@ export function chatFor(deps: ChatDeps) {
             mastra: deps.mastra,
             agentId: 'personalAssistant',
             version: 'v7',
+            sendReasoning: true,
             params: {
               messages:
                 body.messages as unknown as ChatStreamHandlerParams['messages'],
@@ -387,7 +389,8 @@ export function chatFor(deps: ChatDeps) {
             },
             onError: () => 'Chat generation failed',
           })
-          const compacted = withAwaitedProactiveCompaction(stream, {
+          const visibleStream = filterWorkingMemoryToolEvents(stream)
+          const compacted = withAwaitedProactiveCompaction(visibleStream, {
             threshold: binding.contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT,
             shouldCompact: async () => {
               const usage = await contextService.usage(

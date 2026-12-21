@@ -43,23 +43,17 @@ async function assertStatus(response: Response, expected: number) {
   assert.equal(response.status, expected)
 }
 
-function streamText(raw: string): string {
+function streamEvents(raw: string) {
   return raw
     .split('\n')
-    .flatMap(line => {
-      if (!line.startsWith('data: ')) return []
-      try {
-        const event = JSON.parse(line.slice(6)) as {
-          type?: string
-          delta?: unknown
-        }
-        return event.type === 'text-delta' && typeof event.delta === 'string'
-          ? [event.delta]
-          : []
-      } catch {
-        return []
-      }
-    })
+    .filter(line => line.startsWith('data: {'))
+    .map(line => JSON.parse(line.slice(6)) as { type: string; delta?: string })
+}
+
+function streamText(raw: string): string {
+  return streamEvents(raw)
+    .filter(event => event.type === 'text-delta')
+    .map(event => event.delta)
     .join('')
 }
 
@@ -318,11 +312,50 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     const searchCallsBefore = providers.calls.filter(
       call => call.path === '/v1/tools/search',
     ).length
-    const searchStream = await chat(clientA, firstUrl, a2.id, 'joint-search')
+    const searchStream = await chat(
+      clientA,
+      firstUrl,
+      a2.id,
+      'joint-search-and-memory',
+    )
     await assertStatus(searchStream, 200)
+    const searchRaw = await searchStream.text()
+    const storage = createPostgresStorage(pools)
+    const memory = await storage.getStore('memory')
+    assert.ok(memory)
+    const resource = await memory.getResourceById({
+      resourceId: clientA.userId,
+    })
     assert.equal(
-      streamText(await searchStream.text()).includes('reply:joint-model-a'),
-      true,
+      JSON.parse(resource?.workingMemory ?? '{}').name,
+      'joint-private-name',
+    )
+    assert.doesNotMatch(
+      searchRaw,
+      /updateWorkingMemory|call-joint-memory|joint-private-name/,
+    )
+    assert.match(searchRaw, /webSearchTool/)
+    assert.equal(streamText(searchRaw), 'reply:joint-model-a')
+    assert.deepEqual(
+      streamEvents(searchRaw)
+        .filter(
+          event =>
+            event.type.startsWith('reasoning-') ||
+            event.type === 'tool-output-available' ||
+            event.type === 'text-start',
+        )
+        .map(({ type, delta }) => (type === 'reasoning-delta' ? delta : type)),
+      [
+        'reasoning-start',
+        'before-search',
+        'reasoning-end',
+        'tool-output-available',
+        'reasoning-start',
+        'after-search',
+        'reasoning-end',
+        'text-start',
+      ],
+      '实时回复应在搜索前后分别转发完整的思考事件，再开始正文',
     )
     assert.equal(
       providers.calls.filter(call => call.path === '/v1/tools/search').length >
@@ -340,7 +373,7 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     await assertStatus(startResponse, 201)
     const runId = (await startResponse.json()).runId
     // 工作流先持久化暂停状态，再释放线程执行权。等两者都完成后才发一次恢复请求。
-    const workflows = await createPostgresStorage(pools).getStore('workflows')
+    const workflows = await storage.getStore('workflows')
     assert.ok(workflows)
     const waitForStage = (stage: 'outline' | 'document') =>
       waitFor(

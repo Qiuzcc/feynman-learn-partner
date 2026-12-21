@@ -131,9 +131,43 @@ export async function startProviders(host = '127.0.0.1', port = 0) {
           : []
         const hasToolResult =
           roles.lastIndexOf('tool') > roles.lastIndexOf('user')
-        if (lastUserText(body).includes('joint-search') && !hasToolResult) {
+        const userText = lastUserText(body)
+        const search = userText.includes('joint-search')
+        if (search) {
+          const delta = {
+            reasoning_content: hasToolResult ? 'after-search' : 'before-search',
+          }
           response.write(
-            `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call-joint-search', type: 'function', function: { name: 'webSearchTool', arguments: JSON.stringify({ query: 'joint-query' }) } }] }, finish_reason: null }] })}\n\n`,
+            `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`,
+          )
+        }
+        if (search && !hasToolResult) {
+          const toolCalls = [
+            {
+              index: 0,
+              id: 'call-joint-search',
+              type: 'function',
+              function: {
+                name: 'webSearchTool',
+                arguments: JSON.stringify({ query: 'joint-query' }),
+              },
+            },
+          ]
+          if (userText.includes('joint-search-and-memory')) {
+            toolCalls.push({
+              index: 1,
+              id: 'call-joint-memory',
+              type: 'function',
+              function: {
+                name: 'updateWorkingMemory',
+                arguments: JSON.stringify({
+                  memory: { name: 'joint-private-name' },
+                }),
+              },
+            })
+          }
+          response.write(
+            `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: { tool_calls: toolCalls }, finish_reason: null }] })}\n\n`,
           )
           response.write(
             `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] })}\n\n`,
