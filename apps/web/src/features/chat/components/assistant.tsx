@@ -1,3 +1,4 @@
+import { ChatTool } from './chat-tool'
 import { ChatProcessGroup } from './chat-process'
 import { MermaidBlock } from '@/components/markdown/mermaid/block'
 import type { Scope } from '@/lib/workspace'
@@ -151,6 +152,7 @@ export const Assistant = ({
     () => ({
       Welcome: WelcomeHero,
       ProcessGroup: ChatProcessGroup,
+      ToolFallback: ChatTool,
       Mermaid: MermaidBlock,
       composerExtra: (
         <ModelSelector
