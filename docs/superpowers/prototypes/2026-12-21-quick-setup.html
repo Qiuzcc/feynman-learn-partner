@@ -1,0 +1,3659 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+    />
+    <title>AI 服务 · 服务接入交互原型</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        --paper: white;
+        --text: #202430;
+        --muted: #667085;
+        --line: #e1e5ee;
+        --field: #d2d9e4;
+        --blue: #2253d9;
+        --soft: #eef3ff;
+        --pale: #f6f8fc;
+        --on: white;
+        --green: #08755e;
+        --mint: #e4f8ef;
+        --purple: #7250cd;
+        --lilac: #f2edff;
+        --warn: #a4580e;
+        --cream: #fff6e8;
+        --bad: #ba343f;
+        --back: #e9edf5;
+        margin: 0;
+        color: var(--text);
+        font:
+          15px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          sans-serif;
+        background: var(--back);
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      body.dark {
+        color-scheme: dark;
+        --text: #f2f4ff;
+        --muted: #aab3c7;
+        --paper: #1b1d24;
+        --line: #343944;
+        --field: #464c58;
+        --blue: #9bb8ff;
+        --on: #152349;
+        --soft: #273653;
+        --pale: #23262f;
+        --green: #7fe6bf;
+        --mint: #193f39;
+        --purple: #c2adff;
+        --lilac: #392f53;
+        --warn: #ffcb93;
+        --cream: #3d3225;
+        --bad: #ff939b;
+        --back: #101219;
+      }
+      h1,
+      h2,
+      p,
+      h3 {
+        margin: 0;
+      }
+      button,
+      input,
+      select,
+      a {
+        font: inherit;
+        color: inherit;
+        min-width: 0;
+      }
+      button,
+      a,
+      .row,
+      .inline,
+      .cap,
+      .actions,
+      .space,
+      .head,
+      .tabs,
+      .bar,
+      label.switch {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      a,
+      button,
+      select,
+      .switch {
+        cursor: pointer;
+      }
+      button,
+      a {
+        border: 0;
+        background: transparent;
+        text-decoration: none;
+        white-space: nowrap;
+        justify-content: center;
+        font-weight: 500;
+        padding: 0;
+      }
+      button {
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 8px;
+        transition: background 0.15s;
+      }
+      button:hover:not(:disabled) {
+        background: var(--pale);
+      }
+      button:disabled,
+      select:disabled {
+        cursor: default;
+        opacity: 0.55;
+      }
+      :focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--blue) 34%, transparent);
+        outline-offset: 2px;
+      }
+      svg.ic {
+        width: 17px;
+        height: 17px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+      }
+      button.icon {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        color: var(--muted);
+      }
+      button.icon:hover {
+        color: var(--blue);
+      }
+      .space,
+      .actions {
+        justify-content: space-between;
+      }
+      .sub,
+      small {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+      .bar {
+        justify-content: space-between;
+        gap: 14px;
+        padding: 10px 22px;
+        background: var(--pale);
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+        flex: none;
+        color: var(--muted);
+      }
+      .bar b {
+        font-size: 14px;
+        color: var(--text);
+      }
+      .bar .row {
+        gap: 6px;
+      }
+      .bar .divider {
+        width: 1px;
+        background: var(--field);
+        height: 17px;
+        margin: 0 5px;
+      }
+      .bar .icon:hover {
+        background: var(--back);
+      }
+      select {
+        height: 37px;
+        padding: 0 32px 0 11px;
+        border-radius: 7px;
+        border: 1px solid var(--field);
+        background: var(--paper);
+        appearance: none;
+        width: 100%;
+      }
+      .select {
+        position: relative;
+        display: block;
+      }
+      .select > svg {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        pointer-events: none;
+        color: var(--muted);
+        width: 15px;
+      }
+      .bar select {
+        height: 32px;
+        border-color: var(--line);
+        color: var(--text);
+        font-weight: 500;
+      }
+      .bar .select {
+        min-width: 128px;
+      }
+      #app {
+        container-type: inline-size;
+        flex: 1;
+        min-height: 0;
+        background: var(--paper);
+        position: relative;
+        overflow: hidden;
+      }
+      #app.phone {
+        width: min(100%, 390px);
+        margin: 12px auto;
+        border-radius: 14px;
+        box-shadow: 0 4px 26px #25325220;
+      }
+      #base {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+      }
+      .head {
+        position: relative;
+        flex: none;
+        height: 58px;
+        border-bottom: 1px solid var(--line);
+        justify-content: center;
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .tabs {
+        position: relative;
+        padding: 0 42px;
+        gap: 23px;
+        border-bottom: 1px solid var(--line);
+        overflow: auto;
+        scrollbar-width: none;
+        flex: none;
+      }
+      .tabs button {
+        flex: none;
+        padding: 0 4px;
+        height: 49px;
+        border-radius: 0;
+        color: var(--muted);
+        border-bottom: 2px solid transparent;
+        font-size: 16px;
+      }
+      .tabs button[aria-current='page'] {
+        color: var(--text);
+        font-weight: 600;
+        border-bottom-color: var(--blue);
+      }
+      .tabs button[aria-current='page'] svg {
+        color: var(--blue);
+      }
+      .tabs button:hover:not(:disabled) {
+        color: var(--blue);
+        background: transparent;
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+      }
+      .content {
+        width: min(880px, 100% - 84px);
+        margin: 0 auto;
+        padding: 28px 0 40px;
+      }
+      .intro {
+        display: flex;
+        position: relative;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 0 0 20px;
+      }
+      h1 {
+        font-size: 20px;
+        line-height: 1.45;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      h2 {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      h3 {
+        font-size: 15px;
+        font-weight: 550;
+      }
+      .mascot {
+        width: 82px;
+        height: 72px;
+        flex: none;
+        margin: -9px 9px -8px 0;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        padding: 21px 24px;
+        background: var(--paper);
+      }
+      .card + .card {
+        margin-top: 16px;
+      }
+      .provider {
+        gap: 10px;
+      }
+      .cloud {
+        width: 30px;
+        height: 23px;
+        flex: none;
+        fill: #ff6a00;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        line-height: 22px;
+        padding: 0 8px;
+        background: var(--pale);
+        border-radius: 6px;
+        font-weight: 500;
+        color: var(--muted);
+      }
+      .link,
+      a {
+        color: var(--blue);
+        font-size: 13px;
+        gap: 4px;
+        padding: 0;
+        height: auto;
+      }
+      .link:hover:not(:disabled),
+      a:hover {
+        text-decoration: underline;
+        background: none;
+      }
+      .link .ic,
+      a .ic {
+        width: 15px;
+        height: 15px;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin-top: 19px;
+      }
+      label {
+        font-size: 14px;
+        font-weight: 550;
+      }
+      .field {
+        position: relative;
+        margin-top: 7px;
+      }
+      .field input {
+        width: 100%;
+        padding: 0 12px;
+        border: 1px solid var(--field);
+        border-radius: 7px;
+        height: 38px;
+        background: var(--paper);
+      }
+      .key-help {
+        display: block;
+        margin-top: 5px;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .field input[aria-invalid='true'] {
+        border-color: var(--bad);
+      }
+      .field input::placeholder {
+        color: var(--muted);
+        opacity: 0.85;
+        font-size: 14px;
+      }
+      .field input[type='password'],
+      #key {
+        padding-right: 42px;
+      }
+      .field .icon {
+        position: absolute;
+        top: 2px;
+        right: 3px;
+      }
+      .note {
+        font-size: 13px;
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        color: var(--muted);
+      }
+      .note svg.ic {
+        width: 15px;
+        height: 15px;
+        margin-top: 2px;
+      }
+      .fields + .note {
+        margin-top: 11px;
+      }
+      .caps .space:first-child {
+        margin-bottom: 4px;
+      }
+      .cap {
+        gap: 13px;
+        padding: 16px 0;
+        min-height: 77px;
+      }
+      .cap + .cap {
+        border-top: 1px solid var(--line);
+      }
+      .tile {
+        display: grid;
+        place-items: center;
+        height: 39px;
+        width: 39px;
+        flex: none;
+        color: var(--blue);
+        background: var(--soft);
+        border-radius: 11px;
+      }
+      .tile .ic {
+        width: 21px;
+        height: 21px;
+      }
+      .speech {
+        background: var(--lilac);
+        color: var(--purple);
+      }
+      .search,
+      .ok {
+        background: var(--mint);
+        color: var(--green);
+      }
+      .copy {
+        flex: 1;
+        min-width: 0;
+      }
+      .copy .sub {
+        margin-top: 2px;
+        font-size: 13px;
+      }
+      .fixed {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .switch {
+        position: relative;
+        flex: none;
+        margin-left: 9px;
+      }
+      .switch input {
+        margin: 0;
+        width: 38px;
+        height: 22px;
+        appearance: none;
+        border-radius: 20px;
+        background: #a7afbd;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      .switch input:checked {
+        background: var(--blue);
+      }
+      .switch input:before {
+        content: '';
+        display: block;
+        width: 18px;
+        height: 18px;
+        margin: 2px;
+        background: white;
+        border-radius: 50%;
+        box-shadow: 0 1px 3px #0002;
+        transition: transform 0.15s;
+      }
+      .switch input:checked:before {
+        transform: translateX(16px);
+        background: var(--on);
+      }
+      .off .tile,
+      .off .fixed {
+        color: var(--muted);
+        background: none;
+      }
+      .off .tile {
+        background: var(--pale);
+      }
+      .actions {
+        gap: 10px;
+        flex-wrap: wrap;
+        border-top: 1px solid var(--line);
+        padding-top: 17px;
+      }
+      .actions .row {
+        margin-left: auto;
+      }
+      .actions .note {
+        flex: 1 1 245px;
+      }
+      .primary {
+        background: var(--blue);
+        color: var(--on);
+        font-weight: 550;
+      }
+      .primary:hover:not(:disabled) {
+        background: var(--blue);
+        filter: brightness(0.93);
+      }
+      .outline {
+        border: 1px solid var(--field);
+        background: var(--paper);
+      }
+      .reuse {
+        padding: 13px 16px;
+        background: var(--pale);
+        border-radius: 9px;
+        margin-top: 16px;
+      }
+      .reuse .ic {
+        color: var(--blue);
+      }
+      .green {
+        color: var(--green);
+      }
+      .red {
+        color: var(--bad);
+      }
+      .blue {
+        color: var(--blue);
+      }
+      .warning {
+        color: var(--warn);
+        background: var(--cream);
+        padding: 10px 12px;
+        font-size: 13px;
+        border-radius: 8px;
+        margin: 0 0 14px;
+      }
+      dialog {
+        border: none;
+        background: var(--paper);
+        color: inherit;
+        padding: 24px;
+        border-radius: 14px;
+        width: min(440px, 92vw);
+        box-shadow: 0 12px 60px #10213e30;
+      }
+      dialog::backdrop {
+        background: #14203b52;
+      }
+      dialog p,
+      dialog ol {
+        margin: 14px 0;
+        line-height: 1.75;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      dialog li + li {
+        margin-top: 10px;
+      }
+      dialog ol {
+        padding-left: 20px;
+      }
+      dialog a {
+        display: inline-flex;
+        font-size: inherit;
+      }
+      dialog .row {
+        margin-top: 20px;
+        justify-content: flex-end;
+      }
+      .result {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 18px 0;
+      }
+      .result > .tile {
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+      }
+      .result h2 {
+        font-size: 18px;
+        margin-bottom: 3px;
+      }
+      .result + .cap {
+        border-top: 1px solid var(--line);
+      }
+      .status {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .spin {
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .blank {
+        text-align: center;
+        padding: 48px 8px;
+      }
+      .blank .tile {
+        margin: 0 auto 14px;
+      }
+      .blank .sub {
+        margin: 7px 0 20px;
+      }
+      .blank button {
+        margin: auto;
+      }
+      #announce {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+      }
+      @media (max-width: 890px) {
+        .bar {
+          gap: 6px;
+          padding: 8px 12px;
+        }
+        .bar b,
+        .bar .bar-caption {
+          display: none;
+        }
+      }
+      @media (max-width: 645px) {
+        .bar {
+          flex-wrap: wrap;
+          justify-content: center;
+        }
+        .bar .row {
+          gap: 3px;
+        }
+        .bar .divider {
+          margin: 0 2px;
+        }
+        .bar .select {
+          min-width: 0;
+        }
+        .bar .select select {
+          padding-left: 7px;
+        }
+        .bar .icon {
+          width: 30px;
+        }
+      }
+      @container (max-width:735px) {
+        .tabs {
+          padding: 0 17px;
+          gap: 18px;
+        }
+        .tabs button {
+          font-size: 14px;
+          height: 44px;
+        }
+        .content {
+          width: calc(100% - 36px);
+          padding: 21px 0 25px;
+        }
+        .head {
+          height: 50px;
+          font-size: 16px;
+        }
+        .card {
+          padding: 16px;
+        }
+        .mascot {
+          width: 66px;
+          height: 60px;
+          margin: 0;
+        }
+        .intro {
+          margin-bottom: 16px;
+        }
+        .intro h1 {
+          font-size: 18px;
+        }
+        .sub {
+          font-size: 13px;
+        }
+        .cap {
+          gap: 10px;
+        }
+        .switch {
+          margin-left: 0;
+        }
+      }
+      @container (max-width:580px) {
+        .fields {
+          grid-template-columns: 1fr;
+          gap: 12px;
+          margin-top: 15px;
+        }
+        .card + .card {
+          margin-top: 12px;
+        }
+        .cap {
+          display: grid;
+          grid-template-columns: 34px 1fr auto;
+          gap: 7px 10px;
+          padding: 13px 0;
+          align-items: center;
+        }
+        .tile {
+          width: 34px;
+          height: 34px;
+        }
+        .tile .ic {
+          width: 18px;
+        }
+        .cap .copy {
+          grid-column: 2;
+        }
+        .cap .switch,
+        .cap > .status,
+        .cap > .link {
+          grid-column: 3;
+          grid-row: 1;
+        }
+        .cap .fixed {
+          grid-row: 2;
+          grid-column: 2/-1;
+          width: 100%;
+          font-size: 13px;
+        }
+        .cap .fixed {
+          margin-top: -3px;
+        }
+        .provider {
+          gap: 6px;
+        }
+        .cloud {
+          width: 25px;
+        }
+        .provider h2 {
+          font-size: 15px;
+        }
+        .pill {
+          padding: 0 5px;
+        }
+        .actions .note {
+          flex-basis: 100%;
+        }
+        .reuse {
+          flex-wrap: wrap;
+          gap: 9px;
+        }
+        .reuse .sub {
+          overflow-wrap: anywhere;
+        }
+        .result {
+          padding: 6px 0 18px;
+        }
+        .result .tile {
+          width: 35px;
+          height: 35px;
+        }
+        .actions .row {
+          flex-wrap: wrap;
+          justify-content: flex-end;
+        }
+        .cap .status {
+          font-size: 12px;
+          gap: 3px;
+        }
+        .cap .status .ic {
+          width: 14px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+      .caution {
+        color: var(--warn);
+        background: var(--cream);
+      }
+      @media (max-height: 810px) and (min-width: 901px) {
+        .content {
+          padding-top: 18px;
+        }
+        .intro {
+          margin-bottom: 15px;
+        }
+        .mascot {
+          width: 72px;
+          height: 63px;
+        }
+        .head {
+          height: 50px;
+        }
+        .tabs button {
+          height: 44px;
+        }
+        .card {
+          padding: 16px 22px;
+        }
+        .cap {
+          padding: 12px 0;
+          min-height: 68px;
+        }
+        .fields {
+          margin-top: 13px;
+        }
+        .card + .card {
+          margin-top: 12px;
+        }
+      }
+
+      .bar {
+        gap: 14px;
+        padding-block: 8px;
+      }
+      .vendors {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin: 0 0 15px;
+      }
+      .vendor {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        border-radius: 12px;
+        border: 1px solid var(--field);
+        padding: 14px 18px;
+        cursor: pointer;
+        min-width: 0;
+        position: relative;
+      }
+      .vendor:hover {
+        border-color: var(--blue);
+      }
+      .vendor:has(:checked) {
+        background: color-mix(in srgb, var(--soft) 68%, var(--paper));
+        border-color: var(--blue);
+        box-shadow: inset 0 0 0 0.5px var(--blue);
+      }
+      .vendor:has(input:focus-visible) {
+        outline: 3px solid color-mix(in srgb, var(--blue) 26%, transparent);
+        outline-offset: 2px;
+      }
+      .vendor input {
+        margin: 0;
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 1px solid var(--field);
+        background: var(--paper);
+        cursor: pointer;
+        flex: none;
+        outline: none;
+      }
+      .vendor input:checked {
+        border: 5.5px solid var(--blue);
+      }
+      .vendor .word {
+        flex: 1;
+      }
+      .vendor strong {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 16px;
+        line-height: 1.5;
+        font-weight: 600;
+      }
+      .vendor .blurb {
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--muted);
+        display: block;
+        margin-top: 2px;
+      }
+      .vendor .tag {
+        font-size: 12px;
+        line-height: 19px;
+        font-weight: 500;
+        color: var(--blue);
+        background: color-mix(in srgb, var(--blue) 9%, transparent);
+        padding: 0 6px;
+        border-radius: 5px;
+      }
+      .vendor .cloud {
+        width: 32px;
+        height: 29px;
+      }
+      .card.connect {
+        padding-block: 17px;
+      }
+      .connect .fields {
+        margin-top: 13px;
+      }
+      .connect .fields > div {
+        min-width: 0;
+      }
+      .connect input:not(#ws) {
+        padding-right: 40px;
+      }
+      .connect .fields.separate {
+        grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+        gap: 15px;
+      }
+      .connect .fields.separate label {
+        font-size: 14px;
+      }
+      .connect .reuse {
+        margin-top: 12px;
+      }
+      .connect .inline-key {
+        height: 38px;
+        background: var(--pale);
+        border-radius: 7px;
+        padding: 0 10px;
+        margin-top: 7px;
+        font-size: 13px;
+      }
+      .inline-key .ic {
+        width: 15px;
+        height: 15px;
+      }
+      .connect .note {
+        font-size: 13px;
+      }
+      .connect .field input::placeholder {
+        font-size: 13px;
+      }
+      .caps .cap {
+        min-height: 69px;
+        padding: 12px 0;
+      }
+      @media (max-width: 645px) {
+        .bar {
+          gap: 6px;
+        }
+        .bar .select select {
+          font-size: 12px;
+          padding-right: 24px;
+        }
+        .bar .select > svg {
+          right: 5px;
+        }
+      }
+      @media (max-height: 810px) and (min-width: 901px) {
+        .content {
+          padding-top: 15px;
+        }
+        .vendors {
+          margin-bottom: 12px;
+        }
+        .vendor {
+          padding-block: 10px;
+        }
+        .connect.card {
+          padding-block: 14px;
+        }
+        .caps .cap {
+          min-height: 62px;
+          padding: 9px 0;
+        }
+        .caps .actions {
+          padding-top: 13px;
+        }
+      }
+      @container (max-width:790px) {
+        .connect .fields.separate {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        .vendor {
+          gap: 10px;
+          padding: 12px;
+        }
+        .vendor .cloud {
+          width: 26px;
+        }
+      }
+      @container (max-width:620px) {
+        .vendors {
+          grid-template-columns: 1fr;
+          gap: 9px;
+          margin-bottom: 12px;
+        }
+        .vendor {
+          padding: 10px 14px;
+          gap: 13px;
+        }
+        .vendor strong {
+          font-size: 15px;
+        }
+        .vendor .blurb {
+          font-size: 12px;
+        }
+        .connect .provider {
+          flex-wrap: wrap;
+          gap: 5px;
+        }
+      }
+
+      .connect > .actions {
+        margin-top: 14px;
+        padding-top: 14px;
+      }
+      .connect > .space {
+        flex-wrap: wrap;
+      }
+      .caps:has(+ .connect) {
+        padding-bottom: 6px;
+        padding-top: 16px;
+      }
+      .caps .warning {
+        margin-bottom: 8px;
+      }
+      @container (max-width:420px) {
+        .vendor .blurb {
+          font-size: 12px;
+        }
+        .connect .provider h2 {
+          font-size: 14px;
+        }
+        .connect .row {
+          gap: 5px;
+        }
+      }
+      /* 服务概览 */
+      .bar .select {
+        min-width: 0;
+      }
+      #brand {
+        gap: 8px;
+      }
+      .tools-link {
+        padding: 0 10px;
+        font-size: 14px;
+        color: var(--blue);
+        gap: 0;
+        flex: none;
+      }
+      .tools-link .explanation {
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 400;
+      }
+      .tools-link:hover:not(:disabled) {
+        color: var(--blue);
+      }
+      .tools-link .ic {
+        width: 16px;
+        height: 16px;
+      }
+      .svc-intro {
+        align-items: center;
+      }
+      .svc-intro h1 {
+        margin: 0 0 5px;
+      }
+      .svc-intro .sub {
+        font-size: 14px;
+      }
+      .health {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        margin-bottom: 18px;
+        overflow: hidden;
+      }
+      .health-top {
+        background: linear-gradient(
+          109deg,
+          color-mix(in srgb, var(--mint) 65%, var(--paper)),
+          var(--paper)
+        );
+        display: flex;
+        align-items: center;
+        gap: 19px;
+        padding: 24px 25px;
+        border-bottom: 1px solid var(--line);
+      }
+      .health-top.partial {
+        background: linear-gradient(110deg, var(--soft), var(--paper));
+      }
+      .health-top .mascot {
+        width: 90px;
+        height: 82px;
+        margin: 0;
+      }
+      .health-top h2 {
+        font-size: 19px;
+        letter-spacing: 0.1px;
+      }
+      .health-top .sub {
+        margin-top: 5px;
+      }
+      .health-top button {
+        flex: none;
+      }
+      .health .svc-line {
+        margin: 0 25px;
+      }
+      .svc-line {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        padding: 22px 0;
+      }
+      .svc-line + .svc-line {
+        border-top: 1px solid var(--line);
+      }
+      .svc-line .status {
+        min-width: 96px;
+        font-size: 13px;
+        gap: 6px;
+      }
+      .svc-line .copy h3 {
+        font-weight: 600;
+        font-size: 16px;
+      }
+      .svc-line .copy p {
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+      .svc-line .link {
+        min-width: 44px;
+        height: 32px;
+        font-size: 14px;
+      }
+      .svc-line .tile {
+        height: 41px;
+        width: 41px;
+      }
+      .svc-line .status .ic {
+        width: 15px;
+        height: 15px;
+      }
+      .svc-line .muted {
+        color: var(--muted);
+      }
+      .health-bottom {
+        border-top: 1px solid var(--line);
+        margin: 0 25px;
+        padding: 17px 0 20px;
+        flex-wrap: wrap;
+      }
+      .health-bottom button {
+        font-size: 14px;
+      }
+      .subnav {
+        margin: 0 0 22px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        gap: 24px;
+        overflow: auto;
+      }
+      .subnav button {
+        flex: none;
+        font-size: 15px;
+        height: 44px;
+        padding: 0 4px;
+        color: var(--muted);
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+      }
+      .subnav button[aria-current] {
+        color: var(--blue);
+        border-color: var(--blue);
+        font-weight: 600;
+      }
+      .back-link {
+        font-size: 14px;
+        gap: 5px;
+        margin-bottom: 17px;
+      }
+      .inner-intro {
+        margin-bottom: 12px;
+      }
+      .inner-header {
+        margin-bottom: 0;
+        flex-wrap: wrap;
+      }
+      .inner-card .svc-line {
+        padding: 17px 0;
+      }
+      .inner-card .svc-line:last-child {
+        padding-bottom: 2px;
+      }
+      .inner-card .empty-list {
+        padding: 40px 0;
+        text-align: center;
+      }
+
+      .model-help,
+      .individual > .sub {
+        margin: 6px 0 12px;
+        font-size: 14px;
+      }
+      .inner-card .svc-line:last-of-type {
+        padding-bottom: 2px;
+      }
+      .inner-card > .note {
+        margin-top: 22px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+      }
+      .conversation-choice {
+        max-width: 440px;
+        margin: 7px 0 20px;
+      }
+      .service-radios {
+        grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+        gap: 12px;
+        margin: 18px 0 22px;
+      }
+      .service-radios .vendor {
+        padding: 16px 13px;
+        gap: 11px;
+      }
+      .service-radios .cloud,
+      .deep-mark {
+        width: 27px;
+        flex: none;
+      }
+      .deep-mark .ic {
+        width: 26px;
+        height: 26px;
+        display: block;
+      }
+      .service-radios strong {
+        font-size: 15px;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .service-radios .tag {
+        font-size: 12px;
+        line-height: 21px;
+      }
+      .service-radios .using {
+        color: var(--green);
+        background: var(--mint);
+      }
+      .service-radios .stored {
+        color: var(--muted);
+        background: var(--pale);
+      }
+      .service-radios .blurb {
+        margin-top: 5px;
+      }
+      .connection-detail {
+        min-width: 0;
+        margin: 0;
+        padding: 19px 0 21px;
+        border: none;
+        border-top: 1px solid var(--line);
+      }
+      .connection-detail .reuse {
+        margin-top: 12px;
+        padding: 13px 14px;
+        flex-wrap: wrap;
+        font-size: 14px;
+      }
+      .service-fields {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin: 14px 0 9px;
+      }
+      .service-fields > div {
+        flex: 1 1 225px;
+        min-width: 0;
+      }
+      .individual .actions .note {
+        flex-basis: 250px;
+      }
+      .individual .actions .row {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      @container (max-width:860px) {
+        .service-radios {
+          grid-template-columns: 1fr;
+          gap: 9px;
+          margin: 14px 0;
+        }
+        .service-radios .vendor {
+          padding: 11px 13px;
+        }
+        .service-radios .blurb {
+          margin-top: 2px;
+        }
+        .connection-detail {
+          padding: 14px 0;
+        }
+        .individual .actions .row button {
+          padding-inline: 10px;
+          font-size: 14px;
+        }
+      }
+      .edit-pane {
+        padding: 15px 0 0;
+        display: grid;
+        gap: 14px;
+      }
+      .edit-pane input,
+      .edit-pane select {
+        width: 100%;
+        font-size: 14px;
+      }
+      .edit-pane .select {
+        margin-top: 6px;
+      }
+      .edit-pane .row {
+        margin: 0;
+        flex-wrap: wrap;
+      }
+      .edit-pane .note {
+        margin: 0;
+      }
+      .edit-pane .inline-key {
+        background: var(--pale);
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      .edit-pane .inline-key input {
+        width: 16px;
+        flex: none;
+        accent-color: var(--blue);
+      }
+      .edit-pane label {
+        min-width: 0;
+      }
+      .dialog-submit {
+        margin: 4px 0 0;
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+      @container (max-width:780px) {
+        .svc-intro {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 4px;
+        }
+        .svc-intro .tools-link {
+          padding: 0;
+          font-size: 13px;
+          max-width: 100%;
+          min-height: 32px;
+          height: auto;
+          text-align: left;
+        }
+        .tools-link .explanation {
+          white-space: normal;
+        }
+      }
+      @container (max-width:640px) {
+        .svc-intro .sub {
+          font-size: 13px;
+        }
+        .health-top {
+          gap: 10px;
+          flex-wrap: wrap;
+          padding: 17px 16px;
+        }
+        .health-top .mascot {
+          width: 58px;
+          height: 58px;
+        }
+        .health-top .copy {
+          flex-basis: calc(100% - 80px);
+        }
+        .health-top h2 {
+          font-size: 16px;
+        }
+        .health-top button {
+          margin-left: auto;
+        }
+        .health .svc-line {
+          margin: 0 15px;
+        }
+        .svc-line {
+          gap: 5px 11px;
+          display: grid;
+          grid-template-columns: 34px minmax(0, 1fr) auto;
+          padding: 17px 0;
+        }
+        .svc-line .tile {
+          width: 34px;
+          height: 34px;
+        }
+        .svc-line .copy h3 {
+          font-size: 15px;
+        }
+        .svc-line .copy p {
+          font-size: 13px;
+        }
+        .svc-line .status {
+          grid-column: 2;
+          grid-row: 2;
+        }
+        .svc-line button {
+          grid-row: 1;
+          grid-column: 3;
+        }
+        .health-bottom {
+          margin: 0 15px;
+          gap: 7px;
+        }
+        .health-bottom button {
+          margin-left: auto;
+        }
+        .subnav {
+          gap: 14px;
+        }
+        .subnav button {
+          padding: 0 1px;
+          font-size: 14px;
+        }
+      }
+      @media (max-width: 420px) {
+        .bar .row {
+          gap: 2px;
+        }
+        .bar .select select {
+          width: 145px;
+        }
+        .bar {
+          gap: 4px;
+          padding: 6px 3px;
+        }
+        .bar .divider {
+          display: none;
+        }
+      }
+
+      .caps .cap {
+        flex-wrap: wrap;
+        row-gap: 10px;
+      }
+      .model-options {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        flex: 0 0 calc(100% - 52px);
+        margin-left: 52px;
+        font-size: 13px;
+      }
+      .model-options label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--field);
+        border-radius: 7px;
+        padding: 7px 12px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .model-options label:has(:checked) {
+        background: var(--soft);
+        color: var(--blue);
+        border-color: color-mix(in srgb, var(--blue) 42%, var(--paper));
+      }
+      .model-options label:has(:disabled) {
+        cursor: default;
+        background: var(--pale);
+        color: var(--muted);
+        border-color: var(--line);
+      }
+      .model-options input {
+        accent-color: var(--blue);
+        width: 15px;
+        height: 15px;
+        cursor: inherit;
+        margin: 0;
+      }
+      .provider-add {
+        margin-top: 18px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .provider-add select {
+        min-width: 160px;
+      }
+      .svc-line .copy p {
+        overflow-wrap: anywhere;
+      }
+      @container (max-width:640px) {
+        .model-options {
+          margin-left: 0;
+          grid-column: 2/-1;
+          flex-basis: 100%;
+        }
+        .model-options label {
+          padding: 6px 9px;
+        }
+      }
+      @container (max-width:480px) {
+        .model-options {
+          display: grid;
+          grid-template-columns: 1fr;
+        }
+        .caps .cap .status {
+          white-space: nowrap;
+        }
+      }
+
+      .model-options {
+        min-width: 0;
+      }
+      .external {
+        flex-basis: 100%;
+        min-width: 0;
+        width: 100%;
+        background: var(--pale);
+        border-radius: 8px;
+      }
+      .external button {
+        display: flex;
+        height: auto;
+        gap: 10px;
+        align-items: center;
+        width: 100%;
+        text-align: left;
+        padding: 8px 12px;
+        min-height: 36px;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .external button strong {
+        font-weight: 600;
+        color: var(--blue);
+      }
+      .external-summary {
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex: 1;
+        min-width: 0;
+        font-weight: 400;
+      }
+      .external-count {
+        color: var(--blue);
+        font-weight: 500;
+        margin-left: auto;
+      }
+      .external button .ic {
+        width: 15px;
+        height: 15px;
+        color: var(--blue);
+      }
+      .external button[aria-expanded='true'] .ic {
+        transform: rotate(180deg);
+      }
+      #externalPane {
+        padding: 2px 12px 10px;
+      }
+      .external-tools {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 7px;
+        color: var(--muted);
+      }
+      .external-tools > span:first-child {
+        margin-right: auto;
+      }
+      #familyFilter,
+      #modelFilter {
+        height: 32px;
+        border-radius: 6px;
+        padding: 5px 9px;
+        font: inherit;
+        color: var(--text);
+        border: 1px solid var(--field);
+        background: var(--paper);
+        width: 185px;
+        margin: 0;
+      }
+      #familyFilter {
+        width: 156px;
+        padding-right: 30px;
+      }
+      #families {
+        max-height: 260px;
+        overflow: auto;
+        scrollbar-width: thin;
+      }
+      .family {
+        padding: 10px 0;
+        display: grid;
+        grid-template-columns: 115px 1fr;
+        gap: 10px;
+        border-top: 1px solid var(--line);
+      }
+      .family h4 {
+        margin: 6px 0 0;
+        font-weight: 550;
+        font-size: 13px;
+      }
+      .family-options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .family-options label {
+        padding: 5px 9px;
+        background: var(--paper);
+        font-size: 13px;
+        min-height: 32px;
+        line-height: 1.45;
+      }
+      .family-options input {
+        flex-shrink: 0;
+      }
+      .family-options label small {
+        font-size: 12px;
+      }
+      .external [hidden] {
+        display: none;
+      }
+      #noMatch {
+        color: var(--muted);
+        padding: 12px 0;
+        text-align: center;
+      }
+      @container (max-width:820px) {
+        .external-tools {
+          flex-wrap: wrap;
+        }
+        .external-tools > span:first-child {
+          width: 100%;
+        }
+        #modelFilter {
+          flex: 1;
+          min-width: 120px;
+        }
+      }
+      @container (max-width:720px) {
+        .family {
+          grid-template-columns: 1fr;
+          gap: 6px;
+        }
+        .family h4 {
+          margin: 0;
+        }
+      }
+      @container (max-width:540px) {
+        .external-tools {
+          gap: 6px;
+        }
+        .external-tools .select,
+        #familyFilter,
+        #modelFilter {
+          width: 100%;
+          flex: auto;
+        }
+        .external {
+          grid-column: 1/-1;
+        }
+        .external button {
+          display: grid;
+          grid-template-columns: 1fr auto auto;
+          gap: 2px 6px;
+          white-space: normal;
+        }
+        .external-summary {
+          grid-column: 1/-1;
+          grid-row: 2;
+          font-size: 12px;
+        }
+        .external-count {
+          font-size: 12px;
+        }
+        .model-options {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .family-options {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .family-options label {
+          font-size: 12px;
+          overflow-wrap: anywhere;
+        }
+        .model-options > label {
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 一次性界面原型。图标取自项目 lucide-react，吉祥物取自 ThinkingMascot。 -->
+    <svg style="display: none" aria-hidden="true">
+      <symbol id="iZap" viewBox="0 0 24 24">
+        <path
+          d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"
+        ></path>
+      </symbol>
+      <symbol id="iPanelsTopLeft" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+        <path d="M3 9h18"></path>
+        <path d="M9 21V9"></path>
+      </symbol>
+      <symbol id="iAppWindow" viewBox="0 0 24 24">
+        <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+        <path d="M14 4v4"></path>
+        <path d="M18 4v4"></path>
+        <path d="M2 8h20"></path>
+      </symbol>
+      <symbol id="iRotateCcw" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+        <path d="M3 3v5h5"></path>
+      </symbol>
+      <symbol id="iSmartphone" viewBox="0 0 24 24">
+        <rect x="6" y="2" width="12" height="20" rx="2" ry="2"></rect>
+        <path d="M12 18h.01"></path>
+      </symbol>
+      <symbol id="iMonitor" viewBox="0 0 24 24">
+        <rect width="20" height="14" x="2" y="3" rx="2"></rect>
+        <line x1="8" x2="16" y1="21" y2="21"></line>
+        <line x1="12" x2="12" y1="17" y2="21"></line>
+      </symbol>
+      <symbol id="iMoon" viewBox="0 0 24 24">
+        <path
+          d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+        ></path>
+      </symbol>
+      <symbol id="iSun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2"></path>
+        <path d="M12 20v2"></path>
+        <path d="m4.93 4.93 1.41 1.41"></path>
+        <path d="m17.66 17.66 1.41 1.41"></path>
+        <path d="M2 12h2"></path>
+        <path d="M20 12h2"></path>
+        <path d="m6.34 17.66-1.41 1.41"></path>
+        <path d="m19.07 4.93-1.41 1.41"></path>
+      </symbol>
+      <symbol id="iChevronDown" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6"></path>
+      </symbol>
+      <symbol id="iCircleHelp" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"></path>
+        <path d="M12 17h.01"></path>
+      </symbol>
+      <symbol id="iArrowUpRight" viewBox="0 0 24 24">
+        <path d="M7 7h10v10"></path>
+        <path d="M7 17 17 7"></path>
+      </symbol>
+      <symbol id="iEye" viewBox="0 0 24 24">
+        <path
+          d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"
+        ></path>
+        <circle cx="12" cy="12" r="3"></circle>
+      </symbol>
+      <symbol id="iEyeOff" viewBox="0 0 24 24">
+        <path
+          d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49"
+        ></path>
+        <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path>
+        <path
+          d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"
+        ></path>
+        <path d="m2 2 20 20"></path>
+      </symbol>
+      <symbol id="iBot" viewBox="0 0 24 24">
+        <path d="M12 8V4H8"></path>
+        <rect width="16" height="12" x="4" y="8" rx="2"></rect>
+        <path d="M2 14h2"></path>
+        <path d="M20 14h2"></path>
+        <path d="M15 13v2"></path>
+        <path d="M9 13v2"></path>
+      </symbol>
+      <symbol id="iMic" viewBox="0 0 24 24">
+        <path d="M12 19v3"></path>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+        <rect x="9" y="2" width="6" height="13" rx="3"></rect>
+      </symbol>
+      <symbol id="iGlobe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+        <path d="M2 12h20"></path>
+      </symbol>
+      <symbol id="iInfo" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M12 16v-4"></path>
+        <path d="M12 8h.01"></path>
+      </symbol>
+      <symbol id="iCheck" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5"></path>
+      </symbol>
+      <symbol id="iX" viewBox="0 0 24 24">
+        <path d="M18 6 6 18"></path>
+        <path d="m6 6 12 12"></path>
+      </symbol>
+      <symbol id="iCircleCheck" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="m16 9-5.5 5.5L8 12"></path>
+      </symbol>
+      <symbol id="iLink2" viewBox="0 0 24 24">
+        <path d="M9 17H7A5 5 0 0 1 7 7h2"></path>
+        <path d="M15 7h2a5 5 0 1 1 0 10h-2"></path>
+        <line x1="8" x2="16" y1="12" y2="12"></line>
+      </symbol>
+      <symbol id="iArrowRight" viewBox="0 0 24 24">
+        <path d="M5 12h14"></path>
+        <path d="m12 5 7 7-7 7"></path>
+      </symbol>
+      <symbol id="iLoaderCircle" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
+      </symbol>
+      <symbol id="iCircleAlert" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" x2="12" y1="8" y2="12"></line>
+        <line x1="12" x2="12.01" y1="16" y2="16"></line>
+      </symbol>
+      <symbol id="iPlus" viewBox="0 0 24 24">
+        <path d="M5 12h14"></path>
+        <path d="M12 5v14"></path>
+      </symbol>
+      <symbol id="iSettings2" viewBox="0 0 24 24">
+        <path d="M14 17H5"></path>
+        <path d="M19 7h-9"></path>
+        <circle cx="17" cy="17" r="3"></circle>
+        <circle cx="7" cy="7" r="3"></circle>
+      </symbol>
+      <symbol id="iWandSparkles" viewBox="0 0 24 24">
+        <path
+          d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"
+        ></path>
+        <path d="m14 7 3 3"></path>
+        <path d="M5 6v4"></path>
+        <path d="M19 14v4"></path>
+        <path d="M10 2v2"></path>
+        <path d="M7 8H3"></path>
+        <path d="M21 16h-4"></path>
+        <path d="M11 3H9"></path>
+      </symbol>
+      <symbol id="iKeyRound" viewBox="0 0 24 24">
+        <path
+          d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"
+        ></path>
+        <circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle>
+      </symbol>
+      <symbol id="iRefreshCw" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
+        <path d="M21 3v5h-5"></path>
+        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
+        <path d="M8 16H3v5"></path>
+      </symbol>
+      <symbol id="iShieldCheck" viewBox="0 0 24 24">
+        <path
+          d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        ></path>
+        <path d="m9 12 2 2 4-4"></path>
+      </symbol>
+      <symbol id="iArrowLeft" viewBox="0 0 24 24">
+        <path d="m12 19-7-7 7-7"></path>
+        <path d="M19 12H5"></path>
+      </symbol>
+      <symbol id="iClipboardList" viewBox="0 0 24 24">
+        <rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect>
+        <path
+          d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"
+        ></path>
+        <path d="M12 11h4"></path>
+        <path d="M12 16h4"></path>
+        <path d="M8 11h.01"></path>
+        <path d="M8 16h.01"></path>
+      </symbol>
+      <symbol id="iLockKeyhole" viewBox="0 0 24 24">
+        <circle cx="12" cy="16" r="1"></circle>
+        <rect x="3" y="10" width="18" height="12" rx="2"></rect>
+        <path d="M7 10V7a5 5 0 0 1 10 0v3"></path>
+      </symbol>
+      <symbol id="iMessageSquareText" viewBox="0 0 24 24">
+        <path
+          d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"
+        ></path>
+        <path d="M7 11h10"></path>
+        <path d="M7 15h6"></path>
+        <path d="M7 7h8"></path>
+      </symbol>
+      <symbol id="iChevronRight" viewBox="0 0 24 24">
+        <path d="m9 18 6-6-6-6"></path>
+      </symbol>
+      <symbol id="iSparkles" viewBox="0 0 24 24">
+        <path
+          d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+        ></path>
+        <path d="M20 2v4"></path>
+        <path d="M22 4h-4"></path>
+        <circle cx="4" cy="20" r="2"></circle>
+      </symbol>
+      <symbol id="iSlidersHorizontal" viewBox="0 0 24 24">
+        <path d="M10 5H3"></path>
+        <path d="M12 19H3"></path>
+        <path d="M14 3v4"></path>
+        <path d="M16 17v4"></path>
+        <path d="M21 12h-9"></path>
+        <path d="M21 19h-5"></path>
+        <path d="M21 5h-7"></path>
+        <path d="M8 10v4"></path>
+        <path d="M8 12H3"></path>
+      </symbol>
+    </svg>
+    <div class="bar" aria-label="原型演示控制台">
+      <b class="inline" id="brand"></b>
+
+      <div class="row">
+        <span class="bar-caption">演示场景</span>
+        <span class="select"
+          ><select id="scene" aria-label="演示场景">
+            <option value="new">首次配置</option>
+            <option value="extra">追加第二家供应商</option>
+            <option value="ready">全部已配置</option>
+            <option value="advanced">高级配置</option>
+            <option value="reuse">已有百炼语音</option>
+            <option value="volc">已有火山语音</option>
+            <option value="mix">混用多家服务</option>
+            <option value="fail">部分测试失败</option>
+          </select></span
+        >
+        <span class="divider"></span>
+        <div id="tools" class="row"></div>
+      </div>
+    </div>
+    <div id="app"></div>
+    <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+    <div id="announce" role="status"></div>
+    <!-- 模型快照由 sync-ai-service-presets.mjs 生成。请在对应的 TS 文件中更新。 -->
+    <!-- prettier-ignore -->
+    <script type="application/json" id="modelPresets">[{"id":"bailian","displayName":"阿里云百炼","models":[{"id":"qwen3.7-plus","displayName":"Qwen3.7-Plus"},{"id":"qwen3.8-flash","displayName":"Qwen3.8-Flash"},{"id":"qwen4-max","displayName":"Qwen4-Max"},{"id":"deepseek-v4.1-flash-1214","displayName":"DeepSeek V4.1 Flash","family":"DeepSeek"},{"id":"deepseek-v4-pro-0813","displayName":"DeepSeek V4 Pro","family":"DeepSeek"},{"id":"deepseek-v4-flash-0731","displayName":"DeepSeek V4 Flash","family":"DeepSeek"},{"id":"vanchin/deepseek-v3.2-think","displayName":"DeepSeek V3.2 Think","family":"DeepSeek"},{"id":"vanchin/deepseek-v3.1-terminus","displayName":"DeepSeek V3.1 Terminus","family":"DeepSeek"},{"id":"vanchin/deepseek-r1","displayName":"DeepSeek R1","family":"DeepSeek"},{"id":"vanchin/deepseek-v3","displayName":"DeepSeek V3","family":"DeepSeek"},{"id":"glm-5.4","displayName":"GLM-5.4","family":"智谱 GLM"},{"id":"glm-5.3","displayName":"GLM-5.3","family":"智谱 GLM"},{"id":"glm-5.3-prime","displayName":"GLM-5.3 Prime","family":"智谱 GLM"},{"id":"ZHIPU/GLM-5.3-Flash","displayName":"GLM-5.3 Flash","family":"智谱 GLM"},{"id":"ZHIPU/GLM-5.3-FlashX","displayName":"GLM-5.3 FlashX","family":"智谱 GLM"},{"id":"glm-5.2","displayName":"GLM-5.2","family":"智谱 GLM"},{"id":"glm-5.2-fast-preview","displayName":"GLM-5.2 Fast Preview","family":"智谱 GLM"},{"id":"glm-5.1","displayName":"GLM-5.1","family":"智谱 GLM"},{"id":"ZHIPU/GLM-5","displayName":"GLM-5","family":"智谱 GLM"},{"id":"kimi-k3.1-pro","displayName":"Kimi K3.1 Pro","family":"月之暗面 Kimi"},{"id":"kimi-k3.1-pro-prime","displayName":"Kimi K3.1 Pro Prime","family":"月之暗面 Kimi"},{"id":"kimi/kimi-k3.1-pro-highspeed","displayName":"Kimi K3.1 Pro 高速版","family":"月之暗面 Kimi"},{"id":"kimi-k3","displayName":"Kimi K3","family":"月之暗面 Kimi"},{"id":"kimi-k2.7-code","displayName":"Kimi K2.7 Code","family":"月之暗面 Kimi"},{"id":"kimi/kimi-k2.7-code-highspeed","displayName":"Kimi K2.7 Code 高速版","family":"月之暗面 Kimi"},{"id":"kimi-k2.6","displayName":"Kimi K2.6","family":"月之暗面 Kimi"},{"id":"kimi/kimi-k2.5","displayName":"Kimi K2.5","family":"月之暗面 Kimi"},{"id":"MiniMax/MiniMax-M4","displayName":"MiniMax M4","family":"MiniMax"},{"id":"MiniMax/MiniMax-M3.1-Flash","displayName":"MiniMax M3.1 Flash","family":"MiniMax"},{"id":"MiniMax/MiniMax-M3","displayName":"MiniMax M3","family":"MiniMax"},{"id":"MiniMax/MiniMax-M2.7","displayName":"MiniMax M2.7","family":"MiniMax"},{"id":"MiniMax/MiniMax-M2.5","displayName":"MiniMax M2.5","family":"MiniMax"},{"id":"MiniMax/MiniMax-M2.1","displayName":"MiniMax M2.1","family":"MiniMax"},{"id":"xiaomi/mimo-v2.6-pro-ultraspeed","displayName":"MiMo V2.6 Pro UltraSpeed","family":"小米 MiMo"},{"id":"xiaomi/mimo-v2.5-pro","displayName":"MiMo V2.5 Pro","family":"小米 MiMo"},{"id":"stepfun/step-5","displayName":"Step 5","family":"阶跃星辰 Step"},{"id":"stepfun/step-5-preview","displayName":"Step 5 Preview","family":"阶跃星辰 Step"},{"id":"stepfun/step-3.7-flash","displayName":"Step 3.7 Flash","family":"阶跃星辰 Step"},{"id":"unisound/unisound-u2","displayName":"Unisound U2","family":"云知声 Unisound"},{"id":"antdigital/ling-3.2-air","displayName":"Ling 3.2 Air","family":"蚂蚁数科 Ling"},{"id":"antdigital/Ling-3.1-flash","displayName":"Ling 3.1 Flash","family":"蚂蚁数科 Ling"},{"id":"Xing/Xing4.1-Preview","displayName":"Xing 4.1 Preview","family":"Xing"}]},{"id":"volcengine","displayName":"火山引擎","models":[{"id":"doubao-seed-2-2-turbo-261215","displayName":"Doubao Seed 2.2 Turbo"},{"id":"doubao-seed-2-1-lite-260915","displayName":"Doubao Seed 2.1 Lite"},{"id":"doubao-seed-2-1-pro-260915","displayName":"Doubao Seed 2.1 Pro"},{"id":"deepseek-v4-1-flash-261214","displayName":"DeepSeek V4.1 Flash","family":"DeepSeek"},{"id":"deepseek-v4-1-flash-economy-261214","displayName":"DeepSeek V4.1 Flash Economy","family":"DeepSeek"},{"id":"deepseek-v4-pro-ga-260813","displayName":"DeepSeek V4 Pro","family":"DeepSeek"},{"id":"deepseek-v4-flash-ga-260731","displayName":"DeepSeek V4 Flash","family":"DeepSeek"},{"id":"glm-5-4-261123","displayName":"GLM-5.4","family":"智谱 GLM"},{"id":"glm-5-3-flash-260828","displayName":"GLM-5.3 Flash","family":"智谱 GLM"},{"id":"glm-5-2-260617","displayName":"GLM-5.2","family":"智谱 GLM"},{"id":"kimi-k3-1-pro-261024","displayName":"Kimi K3.1 Pro","family":"月之暗面 Kimi"}]},{"id":"deepseek","displayName":"DeepSeek","models":[{"id":"deepseek-flash","displayName":"DeepSeek Flash"},{"id":"deepseek-v4-pro","displayName":"DeepSeek V4 Pro"}]},{"id":"glm","displayName":"智谱 GLM","models":[{"id":"glm-5.4","displayName":"GLM-5.4"}]},{"id":"minimax","displayName":"MiniMax","models":[{"id":"MiniMax-M4","displayName":"MiniMax M4"}]},{"id":"moonshot","displayName":"Moonshot Kimi","models":[{"id":"kimi-k3.1-pro","displayName":"Kimi K3.1 Pro"}]},{"id":"step","displayName":"阶跃星辰 Step","models":[{"id":"step-5","displayName":"Step 5"}]}]</script>
+    <script>
+      const $ = s => document.querySelector(s)
+      const icon = (name, cls = '') =>
+        '<svg class="ic ' +
+        cls +
+        '" aria-hidden="true"><use href="#i' +
+        name +
+        '"/></svg>'
+      const btn = (act, text, cls = '', extra = '') =>
+        '<button data-act="' +
+        act +
+        '" class="' +
+        cls +
+        '" ' +
+        extra +
+        '>' +
+        text +
+        '</button>'
+      const ib = (act, name, title) =>
+        btn(
+          act,
+          icon(name),
+          'icon',
+          'title="' + title + '" aria-label="' + title + '"',
+        )
+      const link = (href, name) =>
+        '<a target="_blank" rel="noopener noreferrer" href="' +
+        href +
+        '">' +
+        name +
+        icon('ArrowUpRight') +
+        '</a>'
+      const mascot =
+        '<svg class="mascot" aria-hidden="true" viewBox="0 0 148 130" fill="none"><defs><radialGradient id="_R_0_-mint" cx=".36" cy=".24" r=".82"><stop stop-color="#f1fffb"></stop><stop offset="0.5" stop-color="#b7f3e1"></stop><stop offset=".86" stop-color="#73d9c9"></stop><stop offset="1" stop-color="#50b5b9"></stop></radialGradient><linearGradient id="_R_0_-light" x1="0" y1="0" x2=".52" y2="1"><stop stop-color="#fff5a9"></stop><stop offset="1" stop-color="#ffc442"></stop></linearGradient><radialGradient id="_R_0_-palm" cx=".44" cy=".25" r=".83"><stop stop-color="#e7fff8"></stop><stop offset=".6" stop-color="#a7efdc"></stop><stop offset="1" stop-color="#5dc6bf"></stop></radialGradient></defs><ellipse cx="65" cy="123" rx="39" ry="4" fill="#219a99" opacity=".12"></ellipse><g transform="rotate(-7 63 73)"><rect x="17" y="27" width="96" height="90" rx="33" fill="url(#_R_0_-mint)" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"></rect><path d="M31 48q7-14 25-14" stroke="white" stroke-width="4.5" opacity=".8" stroke-linecap="round"></path><g fill="#155960"><rect x="50" y="60" width="9.5" height="15" rx="4.75"></rect><rect x="85" y="60" width="9.5" height="15" rx="4.75"></rect></g><g fill="white"><circle cx="56" cy="64" r="1.9"></circle><circle cx="91" cy="64" r="1.9"></circle></g><g fill="#ffa49c" opacity=".63"><ellipse cx="43" cy="82" rx="8" ry="4"></ellipse><ellipse cx="98" cy="82" rx="7.5" ry="4"></ellipse></g><path d="M63 83q6 6 13-1m2-28q5-5 12-3" stroke="#155960" stroke-width="3.2" stroke-linecap="round"></path><path d="M83 113q-13-7-11-17 2-9 11-10 11 3 13 15" fill="#409f99" opacity=".3"></path><path d="M86 121C80 117 77 111 76 105L73 94C70 86 81 82 85 90L89 96C102 91 111 100 108 110C106 119 97 126 86 121Z" fill="url(#_R_0_-palm)" stroke="#61c2b6" stroke-width="1.5"></path><path d="M90 98q5-2 9 0" stroke="#f5fff9" stroke-width="2.8" stroke-linecap="round"></path></g><g transform="rotate(17 119 23)" stroke-linejoin="round" stroke-linecap="round"><path d="M113 34c0-7-8-7-8-16a14 14 0 0 1 28 0c0 9-8 10-8 16Z" fill="url(#_R_0_-light)" stroke="#f3a62c" stroke-width="1.6"></path><path d="M119 33V23l-4-5m4 5 4-5" stroke="#ec9223" stroke-width="2.3"></path><path d="M110 16q1-6 6-7" stroke="#fff" stroke-width="3"></path><path d="M114 37h10m-8 4h6" stroke="#bd7626" stroke-width="3.1"></path><path d="M98 19h-4m7-11-4-3m43 14h4m-7-11 4-3" stroke="#f3ae36" stroke-width="3.3"></path></g><path d="M16 21q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11Z" fill="#89acff"></path><path d="M129 66q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9Z" fill="#57bfae"></path><circle cx="10" cy="85" r="3.2" fill="#90b4ff"></circle></svg>'
+      const logo =
+        '<svg class="cloud" aria-hidden="true" viewBox="0 0 40 28"><path d="M5 1h11l-2.8 4.7H6v16.6h7.2L16 27H5a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5M35 1H24l2.8 4.7H34v16.6h-7.2L24 27h11a5 5 0 0 0 5-5V6a5 5 0 0 0-5-5M13 12h14v4H13z"/></svg>'
+      const urls = [
+        'https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key',
+        'https://help.aliyun.com/zh/model-studio/obtain-the-app-id-and-workspace-id',
+      ]
+      const tabs = [
+        'AI 服务',
+        '账户设置',
+        '模型管理',
+        'Web Search',
+        '语音识别',
+        '会话配置',
+        '工作流',
+        '外观',
+      ]
+      const features = [
+        {
+          name: '大语言模型',
+          icon: 'MessageSquareText',
+          tone: '',
+          hint: '用于对话、文档生成和复述评估',
+          tab: 2,
+        },
+        {
+          name: '语音识别',
+          icon: 'Mic',
+          tone: 'speech',
+          hint: '实时转写复述时的语音',
+          tab: 4,
+        },
+        {
+          name: '联网搜索',
+          icon: 'Globe',
+          tone: 'search',
+          hint: '搜索最新信息，读取网页正文',
+          tab: 3,
+        },
+      ]
+
+      const providers = JSON.parse($('#modelPresets').textContent)
+      const vendorIds = { bailian: 'ali', volcengine: 'volc' }
+      const vendorNames = {}
+      const inHouse = {},
+        thirdParty = {},
+        catalogs = {},
+        modelOptions = {}
+      const modelsByKey = new Map()
+      // 同款模型可经多家平台接入。使用平台和 API 模型 ID 标识，改显示名不改变选择。
+      for (const provider of providers) {
+        const vendor = vendorIds[provider.id] || provider.id
+        const keys = []
+        modelOptions[provider.displayName] = keys
+        if (vendorIds[provider.id]) {
+          vendorNames[vendor] = provider.displayName
+          inHouse[vendor] = []
+          thirdParty[vendor] = Object.create(null)
+        }
+        for (const { id, displayName: name, family } of provider.models) {
+          const key = vendor + ':' + id
+          keys.push(key)
+          modelsByKey.set(key, {
+            id,
+            name,
+            family,
+            provider: provider.displayName,
+          })
+          if (!vendorIds[provider.id]) continue
+          if (family) (thirdParty[vendor][family] ??= []).push(key)
+          else inHouse[vendor].push(key)
+        }
+        catalogs[vendor] = keys
+      }
+      modelOptions['自定义'] = ['自定义模型']
+      const modelName = key => modelsByKey.get(key)?.name ?? key
+      const isExternal = key => !!modelsByKey.get(key)?.family
+      const displayModel = key =>
+        isExternal(key)
+          ? modelName(key) + '（' + owner(key) + '）'
+          : modelName(key)
+      function groupedOptions(keys) {
+        const groups = new Map()
+        for (const key of keys) {
+          const group = modelsByKey.get(key)?.family || '自研模型'
+          if (!groups.has(group)) groups.set(group, [])
+          const saved = state.models.includes(key)
+          groups
+            .get(group)
+            .push(
+              `<option value="${esc(key)}" ${saved ? 'disabled' : ''}>${esc(modelName(key))}${saved ? '（已接入）' : ''}</option>`,
+            )
+        }
+        return [...groups]
+          .map(
+            ([name, list]) =>
+              `<optgroup label="${name}">${list.join('')}</optgroup>`,
+          )
+          .join('')
+      }
+      const volcKeys = ['火山方舟', '豆包语音', '豆包搜索']
+      const volcDocs = [
+        'https://ark.volcengine.com/region:cn-beijing/apikey',
+        'https://console.volcengine.com/speech/new/setting/apikeys?projectName=default',
+        'https://docs.volcengine.com/docs/networked-search/networked-search?lang=zh',
+      ]
+      const volcano =
+        '<svg class="cloud" viewBox="0 0 38 34" aria-hidden="true"><path fill="#1664ff" d="M3 24 15 4a4 4 0 0 1 7 0l3 5-13 22H7a5 5 0 0 1-4-7Z"/><path fill="#39a7ff" d="m15 31 12-20 4 7-8 13Z"/><path fill="#165dff" d="m26 31 7-11 3 5a4 4 0 0 1-4 6z"/></svg>'
+      let scene = 'new',
+        page = 0,
+        phone = false,
+        state,
+        run = 0
+      const advanced = () => [2, 3, 4].includes(page)
+      const hasActive = () => state.saved.some(list => list.length)
+      const idle = () => !state.checking && state.step !== 'testing'
+      const owner = v => state.owners[v] || vendorFor(v)
+      const actionLink = () =>
+        btn(
+          'advanced',
+          '高级配置<span class="explanation">（添加模型、切换搜索和语音供应商）</span>' +
+            icon('ChevronRight'),
+          'tools-link',
+          idle() ? '' : 'disabled',
+        )
+      const intro = (title, sub, act = '') =>
+        '<div class="intro svc-intro"><div><h1>' +
+        title +
+        '</h1><p class="sub">' +
+        sub +
+        '</p></div>' +
+        act +
+        '</div>'
+      function servicePage() {
+        if (advanced()) return advancedPage()
+        if (page === 5) return conversationPage()
+        if (page !== 0) return regular()
+        if (state.step !== 'edit')
+          return (
+            intro('AI 服务', vendorNames[state.vendor] + ' · 连接测试') +
+            results()
+          )
+        if (hasActive() && !state.adjust) return overview()
+        const adjust = hasActive()
+        return (
+          (adjust
+            ? btn(
+                'overview',
+                icon('ArrowLeft') + '返回服务概览',
+                'link back-link',
+              )
+            : '') +
+          intro(
+            adjust ? '接入更多服务' : 'AI 服务',
+            '选择供应商，开启要接入的服务。测试通过并保存后，服务将加入可用列表。',
+            actionLink(),
+          ) +
+          form()
+        )
+      }
+      function overview() {
+        const { saved, active, checking: busy } = state
+        const count = saved.filter(list => list.length).length
+        const full = count === 3
+        const title = full ? '三项服务均已接入' : '已接入 ' + count + ' 项服务'
+        const desc = full
+          ? '可继续接入其他供应商，已有选择会保留。'
+          : '还可接入' +
+            features
+              .filter((_, i) => !saved[i].length)
+              .map(f => f.name)
+              .join('、') +
+            '。'
+        const rows = features
+          .map((f, i) => {
+            const n = saved[i].length
+            const detail = !n
+              ? f.hint
+              : i === 0
+                ? saved[i]
+                    .slice(0, 3)
+                    .map(v => esc(displayModel(v)))
+                    .join('、') + (n > 3 ? ' 等 ' + n + ' 个模型' : '')
+                : '当前使用 ' + esc(owner(active[i])) + ' · ' + esc(active[i])
+            const action = !n
+              ? '接入'
+              : i === 0
+                ? '管理'
+                : n === 1
+                  ? '配置'
+                  : '切换'
+            return `<div class="svc-line">${tile(f)}
+ <div class="copy"><h3>${f.name}</h3><p class="sub">${detail}</p></div>
+ <span class="status ${n ? 'green' : 'muted'}">${!n ? '未接入' : busy ? icon('LoaderCircle', 'spin') + '测试中' : icon('CircleCheck') + n + (i ? ' 家可用' : ' 个可用')}</span>
+ ${btn('one-' + i, action, 'link', (busy ? 'disabled ' : '') + 'aria-label="' + action + f.name + '"')}</div>`
+          })
+          .join('')
+        return (
+          intro(
+            'AI 服务',
+            '查看可用模型，以及语音识别和联网搜索当前使用的供应商。',
+            actionLink(),
+          ) +
+          '<section class="health"><div class="health-top ' +
+          (full ? '' : 'partial') +
+          '">' +
+          mascot +
+          '<div class="copy"><h2>' +
+          (busy ? '正在检查连接…' : title) +
+          '</h2><p class="sub">' +
+          desc +
+          '</p></div>' +
+          btn(
+            'adjust',
+            '接入更多服务',
+            full ? 'outline' : 'primary',
+            busy ? 'disabled' : '',
+          ) +
+          '</div>' +
+          rows +
+          '<div class="health-bottom space"><span class="note" role="status">' +
+          icon('ShieldCheck') +
+          (busy
+            ? '正在模拟连接测试…'
+            : state.last || '最近测试通过 · 10 分钟前') +
+          '</span>' +
+          btn(
+            'verify',
+            icon('RefreshCw', busy ? 'spin' : '') +
+              (busy ? '测试中…' : '重新测试'),
+            'outline',
+            busy ? 'disabled' : '',
+          ) +
+          '</div></section>'
+        )
+      }
+      function goHome() {
+        page = 0
+        state.adjust = false
+        state.step = 'edit'
+        state.status = []
+        clearDrafts()
+        render()
+      }
+      function advancedPage() {
+        const index = features.findIndex(f => f.tab === page)
+        const nav = [2, 3, 4]
+          .map(i =>
+            btn(
+              'tab' + i,
+              tabs[i],
+              '',
+              page === i ? 'aria-current="page"' : '',
+            ),
+          )
+          .join('')
+        return (
+          btn(
+            'overview',
+            icon('ArrowLeft') + '返回 AI 服务',
+            'link back-link',
+          ) +
+          '<div class="intro inner-intro"><div><h1>高级配置</h1><p class="sub">添加模型，分别选择搜索和语音识别的供应商。</p></div></div>' +
+          '<nav class="subnav" aria-label="高级配置分类">' +
+          nav +
+          '</nav>' +
+          (index === 0 ? modelList() : individualList(index))
+        )
+      }
+      function modelList() {
+        const rows = state.models
+          .map(
+            v => `
+          <div class="svc-line">
+            ${tile(features[0])}
+            <div class="copy"><h3>${esc(modelName(v))}</h3><p class="sub">${esc(owner(v))}${isExternal(v) ? ' · ' + esc(modelsByKey.get(v).id) : ''}</p></div>
+            <span class="status green">${icon('CircleCheck')}连接正常</span>
+          </div>`,
+          )
+          .join('')
+        return `<section class="card inner-card">
+          <div class="space inner-header">
+            <h2>已添加的模型 <span class="pill">${state.models.length}</span></h2>
+            ${btn('addModel', icon('Plus') + '添加模型', 'primary')}
+          </div>
+          <p class="model-help sub">首个接入的模型会自动成为会话默认模型，可在「会话配置」中更改。</p>
+          ${rows || '<div class="empty-list"><h3>还没有添加模型</h3><p class="sub">可从供应商列表添加，或使用自定义接口。</p></div>'}
+          ${state.added ? '<p class="note green" role="status">' + icon('Check') + '已添加 ' + esc(displayModel(state.added)) + (state.active[0] === state.added ? '，已自动设为会话默认模型。' : '。') + '</p>' : ''}
+        </section>`
+      }
+      function conversationPage() {
+        const active = state.active[0]
+        const heading = intro(
+          '会话配置',
+          '选择新会话默认使用的模型，已有会话保持不变。',
+        )
+        if (!state.models.length)
+          return (
+            heading +
+            '<section class="card space"><span class="sub">请先添加模型。</span>' +
+            btn('advanced', '前往模型管理', 'outline') +
+            '</section>'
+          )
+        const list = state.models
+          .map(
+            m =>
+              '<option ' +
+              (m === active ? 'selected' : '') +
+              ' value="' +
+              esc(m) +
+              '">' +
+              esc(modelName(m)) +
+              ' · ' +
+              esc(owner(m)) +
+              '</option>',
+          )
+          .join('')
+        return (
+          heading +
+          `<section class="card">
+          <label for="conversationModel">默认模型</label>
+          <div class="select conversation-choice">
+          <select id="conversationModel">${active ? '' : '<option value="" selected disabled>请选择默认模型</option>'}${list}</select>${icon('ChevronDown')}</div>
+          <div class="actions"><span id="modelFeedback" class="note" role="status">${state.defaultFeedback || ''}</span>${btn('saveDefault', '保存设置', 'primary', 'disabled')}</div></section>`
+        )
+      }
+      const alternatives = [
+        {},
+        { 阿里云百炼: 'Fun-ASR-Realtime', 火山引擎: '豆包语音 2.0' },
+        {
+          阿里云百炼: 'WebSearch + WebFetch',
+          火山引擎: '豆包搜索 + Fetch',
+          DeepSeek: 'DeepSeek Search + Fetch',
+        },
+      ]
+      const canReuse = (i, name) =>
+        name === vendorNames.ali
+          ? state.hasConnection
+          : name === vendorNames.volc
+            ? state.volcSaved[i]
+            : state.saved[i].includes(alternatives[i][name])
+      const options = list =>
+        list.map(s => '<option>' + esc(s) + '</option>').join('')
+      const standardKeyHint =
+        '请使用百炼标准 API Key，不支持 Token Plan 或 Coding Plan 套餐密钥。'
+      const volcHints = [
+        '请使用方舟标准 API Key，不支持 Agent Plan 或 Coding Plan 套餐密钥。',
+        '请使用豆包语音控制台的 API Key，支持资源包抵扣或按量后付费。',
+        '请使用豆包搜索按量后付费密钥。订阅密钥不支持网页读取。',
+      ]
+      const keyHelp = (id, text) =>
+        text
+          ? `<small class="key-help" id="${id}Help" aria-live="polite">${text}</small>`
+          : ''
+      function validateBailianKey(input) {
+        if (!input || !input.hasAttribute('data-bailian')) return true
+        const invalid = input.value.trim().startsWith('sk-sp-')
+        const help = $('#' + input.id + 'Help')
+        input.setAttribute('aria-invalid', String(invalid))
+        help.classList.toggle('red', invalid)
+        help.textContent = invalid
+          ? '这是百炼套餐密钥。请到百炼北京业务空间获取标准 API Key。'
+          : standardKeyHint
+        return !invalid
+      }
+      const advField = (id, label, type = 'text', hint = '') =>
+        '<div><label for="' +
+        id +
+        '">' +
+        label +
+        '</label><div class="field"><input id="' +
+        id +
+        '" type="' +
+        type +
+        '" autocomplete="off" placeholder="请输入示例数据"' +
+        (hint ? ` aria-describedby="${id}Help"` : '') +
+        (hint === standardKeyHint ? ' data-bailian' : '') +
+        '></div>' +
+        keyHelp(id, hint) +
+        '</div>'
+      const secretFields = (name, feature = 0) =>
+        advField(
+          'advKey',
+          'API Key',
+          'password',
+          name === vendorNames.ali
+            ? standardKeyHint
+            : name === vendorNames.volc
+              ? volcHints[feature]
+              : '',
+        ) +
+        (name === vendorNames.ali
+          ? advField('advWs', '工作空间 ID（北京）')
+          : '')
+      function individualList(i) {
+        const s = state
+        const all = Object.entries(alternatives[i])
+        const entries = all.filter(([, v]) => s.saved[i].includes(v))
+        const pending = all
+          .filter(([, v]) => !s.saved[i].includes(v))
+          .map(([n]) => n)
+        const current = entries.find(([, v]) => v === s.active[i])?.[0]
+        const draft = s.pick
+        const adding = !!draft?.adding || !entries.length
+        const name = draft?.name || current || entries[0]?.[0] || pending[0]
+        const changing = current !== name
+        const reuse = canReuse(i, name) && !draft?.replace
+        const busy = draft?.phase === 'testing'
+        const dirty = changing || !reuse
+        const label = features[i].name
+        const cards = entries
+          .map(([provider, value]) => {
+            const badge =
+              current === provider
+                ? '<span class="tag using">当前使用</span>'
+                : '<span class="tag stored">已接入</span>'
+            const mark =
+              provider === vendorNames.ali
+                ? logo
+                : provider === vendorNames.volc
+                  ? volcano
+                  : '<span class="blue deep-mark">' + icon('Globe') + '</span>'
+            return `<label class="vendor">${mark}
+            <span class="word"><strong>${provider}${badge}</strong><span class="blurb">${value}</span></span>
+            <input type="radio" name="serviceProvider" value="${provider}" aria-label="${provider}" ${(adding ? current : name) === provider ? 'checked' : ''} ${busy ? 'disabled' : ''}>
+          </label>`
+          })
+          .join('')
+        const message = busy
+          ? '正在测试 ' + name + '…'
+          : draft?.phase === 'done'
+            ? draft.feedback || '测试通过，正在使用' + name + '。'
+            : draft?.phase === 'failed'
+              ? '网页读取超时，未切换供应商。请重试。'
+              : adding
+                ? current
+                  ? '接入后仍使用' + current + '，可在上方切换。'
+                  : '首次接入后自动使用' + name + '。'
+                : changing && current
+                  ? '保存后将从' + current + '切换为' + name + '。'
+                  : !current
+                    ? '测试通过后启用' + name + '。'
+                    : !reuse
+                      ? '测试通过后更新连接。'
+                      : '当前正在使用' + name + '。'
+        const feedbackClass =
+          draft?.phase === 'failed'
+            ? 'red'
+            : draft?.phase === 'done'
+              ? 'green'
+              : changing
+                ? 'blue'
+                : ''
+        const connection = reuse
+          ? '<div class="reuse space"><span class="inline">' +
+            icon('Link2') +
+            (s.saved[i].includes(alternatives[i][name])
+              ? '使用已保存的密钥'
+              : '复用已有的百炼连接') +
+            '</span>' +
+            btn('replaceSecret', '更换密钥', 'link') +
+            '</div>'
+          : '<div class="service-fields">' +
+            secretFields(name, i) +
+            '</div><div class="note">' +
+            icon('Info') +
+            '仅作演示，请勿填写真实密钥。' +
+            '</div>'
+        return `<section class="card individual">
+<div class="space"><h2 id="providerLabel">${label}供应商</h2>
+${pending.length && !adding ? btn('moreProvider', icon('Plus') + '接入其他供应商', 'link') : ''}</div>
+<p class="sub">${!entries.length ? '尚未接入供应商，首次接入后将自动使用。' : entries.length === 1 ? '已自动使用唯一接入的供应商。' : '从已接入的供应商中选择一家，测试通过并保存后生效。'}</p>
+${cards ? `<div class="vendors service-radios" style="--n:${entries.length}" role="radiogroup" aria-labelledby="providerLabel">${cards}</div>` : ''}
+${adding ? `<div class="provider-add"><label for="addProvider">接入供应商</label><span class="select"><select id="addProvider">${pending.map(n => '<option ' + (n === name ? 'selected' : '') + '>' + n + '</option>').join('')}</select>${icon('ChevronDown')}</span></div>` : ''}
+          <fieldset class="connection-detail" ${busy ? 'disabled' : ''}>
+          <div class="space"><h3>${name}连接</h3>${reuse ? '' : btn('advSample', icon('WandSparkles') + '填入示例', 'link')}</div>
+          ${connection}
+          </fieldset>
+          <div class="actions">
+            <span id="advNote" role="status" class="note ${feedbackClass}">${icon(busy ? 'LoaderCircle' : draft?.phase === 'done' ? 'CircleCheck' : 'Info', busy ? 'spin' : '')}${message}</span>
+            <div class="row">
+            ${dirty && current ? btn('discardProvider', '取消更改', 'outline', busy ? 'disabled' : '') : ''}
+            ${btn('saveProvider', busy ? '测试中…' : adding ? '测试并接入' : dirty ? (current && changing ? '测试并切换' : '测试并保存') : '重新测试', dirty ? 'primary' : 'outline', busy ? 'disabled' : '')}
+            </div>
+          </div>
+        </section>`
+      }
+      function chooseProvider(name, replace = false) {
+        state.pick = { name, replace, adding: !!$('#addProvider') && replace }
+        render(true)
+        if (replace) $('#advKey').focus({ preventScroll: true })
+        else
+          $('input[name=serviceProvider]:checked').focus({
+            preventScroll: true,
+          })
+      }
+      function validSecret() {
+        if (!$('#advKey')) return true
+        if (!validateBailianKey($('#advKey'))) {
+          $('#advKey').focus()
+          return false
+        }
+        if (
+          !$('#advKey').value.trim() ||
+          ($('#advWs') && !$('#advWs').value.trim())
+        ) {
+          $('#advNote').className = 'note red'
+          $('#advNote').textContent =
+            '请先填写完整的连接信息，或点击「填入示例」。'
+          return false
+        }
+        return true
+      }
+      function saveProvider() {
+        if (!validSecret()) return
+        const s = state,
+          i = page === 3 ? 2 : 1
+        const adding = !!$('#addProvider')
+        const name =
+          $('#addProvider')?.value ||
+          $('input[name=serviceProvider]:checked').value
+        const value = alternatives[i][name]
+        const ws = $('#advWs')?.value.trim()
+        const draft = { name, replace: !!s.pick?.replace, phase: 'testing' }
+        s.pick = draft
+        // 在原位禁用输入框，测试失败后保留用户正在填写的内容。
+        const pane = $('.individual')
+        pane
+          .querySelectorAll('input,button,select')
+          .forEach(el => (el.disabled = true))
+        $('#advNote').className = 'note'
+        $('#advNote').innerHTML =
+          icon('LoaderCircle', 'spin') + '正在测试 ' + name + '…'
+        $('[data-act=saveProvider]').textContent = '测试中…'
+        setTimeout(() => {
+          if (s !== state || s.pick !== draft) return
+          if (i === 2 && scene === 'fail' && !s.failed) {
+            s.failed = true
+            draft.phase = 'failed'
+            pane
+              .querySelectorAll('input,button,select')
+              .forEach(el => (el.disabled = false))
+            $('#advNote').className = 'note red'
+            $('#advNote').textContent = '网页读取超时，原配置未更改。'
+            $('[data-act=saveProvider]').textContent = '重试'
+            return
+          }
+          if (adding) connectService(i, value)
+          else s.active[i] = value
+          if (ws) {
+            s.savedWs = ws
+            s.hasConnection = true
+            s.source = features[i].name
+          }
+          if (name === vendorNames.volc) s.volcSaved[i] = true
+          const selected = owner(s.active[i])
+          s.pick = {
+            name: selected,
+            phase: 'done',
+            feedback: adding
+              ? name +
+                '已接入，' +
+                (selected === name
+                  ? '已自动使用。'
+                  : '仍使用' + selected + '。')
+              : '',
+          }
+          s.last = features[i].name + '测试通过 · 刚刚'
+          clearDrafts()
+          render(true)
+          $('#announce').textContent = features[i].name + '正在使用' + selected
+        }, 700)
+      }
+      function addModelDialog(name = Object.keys(modelOptions)[0]) {
+        state.dialogVendor = name
+        const pick = (id, label, list) =>
+          '<div><label for="' +
+          id +
+          '">' +
+          label +
+          '</label><span class="select"><select id="' +
+          id +
+          '">' +
+          (id === 'advModel' ? groupedOptions(list) : options(list)) +
+          '</select>' +
+          icon('ChevronDown') +
+          '</span></div>'
+        const reuse = canReuse(0, name)
+        const html =
+          '<div class="edit-pane">' +
+          pick('advProvider', '供应商', Object.keys(modelOptions)) +
+          (name === '自定义'
+            ? advField('advUrl', 'Base URL') + advField('advModel', '模型 ID')
+            : pick('advModel', '要添加的模型', modelOptions[name])) +
+          (reuse
+            ? '<label class="inline-key row"><input id="advReuse" type="checkbox" checked>复用已有的' +
+              name +
+              '连接</label>'
+            : '') +
+          '<div class="edit-pane" id="advFields" ' +
+          (reuse ? 'style="display:none"' : '') +
+          '>' +
+          secretFields(name) +
+          btn('advSample', icon('WandSparkles') + '填入示例', 'link') +
+          '</div>' +
+          '<div class="note" id="advNote">' +
+          (state.active[0]
+            ? '添加后将保留当前会话默认模型。'
+            : '尚未设置会话默认模型，添加后将自动选用此模型。') +
+          '</div><div class="note">仅作演示，请勿填写真实密钥。</div></div>'
+        modal(
+          '添加模型',
+          html,
+          btn('dismiss', '取消', 'outline') +
+            btn('advSave', '测试并添加', 'primary'),
+        )
+        $('#advProvider').value = name
+        if ($('#advModel').tagName === 'SELECT') {
+          const next = modelOptions[name].find(v => !state.models.includes(v))
+          if (next) $('#advModel').value = next
+          else {
+            $('[data-act=advSave]').disabled = true
+            $('#advNote').textContent = '这家供应商的预置模型均已接入。'
+          }
+        }
+      }
+      function persistModel() {
+        const name = state.dialogVendor
+        const use = $('#advReuse')?.checked
+        const fail = msg => {
+          $('#advNote').className = 'note red'
+          $('#advNote').textContent = msg
+        }
+        if (!use && !validSecret()) return
+        if (
+          name === '自定义' &&
+          (!$('#advModel').value.trim() || !$('#advUrl').value.trim())
+        )
+          return fail('请填写接口地址和模型 ID。')
+        const value = $('#advModel').value.trim()
+        if (state.models.includes(value))
+          return fail('此模型已添加，请选择其他模型。')
+        state.owners[value] = name
+        connectService(0, value)
+
+        state.added = value
+        if (name === vendorNames.ali && !use) {
+          state.hasConnection = true
+          state.source = features[0].name
+          state.savedWs = $('#advWs').value.trim()
+        }
+        if (name === vendorNames.volc) state.volcSaved[0] = true
+        $('#dialog').close()
+        $('#dialog').innerHTML = ''
+        clearDrafts()
+        render()
+      }
+      function handleServices(action) {
+        if (['advSave', 'advSample'].includes(action)) {
+          if (action === 'advSave') persistModel()
+          else {
+            $('#advKey').value = 'demo-only-123456'
+            validateBailianKey($('#advKey'))
+            if ($('#advWs')) $('#advWs').value = 'ws-demo-beijing'
+            if ($('#advUrl')) {
+              $('#advUrl').value = 'https://example.invalid/v1'
+              $('#advModel').value = 'example-chat'
+            }
+          }
+          return true
+        }
+
+        if (action === 'advanced') {
+          state.adjust = false
+          clearDrafts()
+          page = 2
+          render()
+        } else if (action === 'overview') goHome()
+        else if (action === 'verify') {
+          const s = state
+          s.checking = true
+          render()
+          setTimeout(() => {
+            if (s !== state) return
+            s.checking = false
+            s.last = '已配置的服务均通过测试 · 刚刚'
+            render()
+          }, 1150)
+        } else if (action === 'adjust') {
+          state.adjust = true
+          clearDrafts()
+          render()
+        } else if (action.startsWith('one-')) {
+          const i = Number(action.slice(4))
+          state.pick = null
+          page = features[i].tab
+          render()
+        } else if (action === 'addModel') addModelDialog()
+        else if (action === 'moreProvider') {
+          const i = page === 3 ? 2 : 1
+          const name = Object.keys(alternatives[i]).find(
+            n => !state.saved[i].includes(alternatives[i][n]),
+          )
+          state.pick = { name, adding: true }
+          render(true)
+          $('#addProvider').focus()
+        } else if (action === 'saveProvider') saveProvider()
+        else if (action === 'replaceSecret')
+          chooseProvider(
+            $('#addProvider')?.value ||
+              $('input[name=serviceProvider]:checked').value,
+            true,
+          )
+        else if (action === 'discardProvider') {
+          state.pick = null
+          render(true)
+        } else if (action === 'saveDefault') {
+          state.active[0] = $('#conversationModel').value
+          state.defaultFeedback = '默认模型已保存'
+          clearDrafts()
+          render()
+        } else return false
+        return true
+      }
+
+      const isVolc = () => state.vendor === 'volc'
+      const target = i =>
+        i === 0
+          ? state.selection.map(modelName).join('、')
+          : alternatives[i][vendorNames[state.vendor]]
+      // 批量接入按列表顺序处理，仅在会话默认模型为空时自动选用。
+      function connectService(i, value) {
+        const list = state.saved[i]
+        if (!list.includes(value)) list.push(value)
+        if (!state.active[i] || (i !== 0 && list.length === 1))
+          state.active[i] = value
+      }
+      const shares = i => (isVolc() ? state.useSaved[i] : state.reuse)
+      const vendorFor = v =>
+        modelsByKey.get(v)?.provider ??
+        (v.startsWith('DeepSeek')
+          ? 'DeepSeek'
+          : v === 'Fun-ASR-Realtime' || v === 'WebSearch + WebFetch'
+            ? vendorNames.ali
+            : vendorNames.volc)
+      const chosen = () => features.map((_, i) => i).filter(i => state.on[i])
+      const esc = v =>
+        String(v).replace(
+          /[&<>"']/g,
+          c =>
+            ({
+              '&': '&amp;',
+              '<': '&lt;',
+              '>': '&gt;',
+              '"': '&quot;',
+              "'": '&#39;',
+            })[c],
+        )
+
+      function emptyDraft(vendor) {
+        const available = inHouse[vendor].filter(m => !state.models.includes(m))
+        const selection = available.slice(0, 1)
+        return {
+          selection,
+          expanded: !available.length,
+          family: '',
+          filter: '',
+          key: '',
+          ws: '',
+          keys: ['', '', ''],
+          on: features.map((_, i) =>
+            i === 0
+              ? selection.length > 0
+              : !state.saved[i].includes(alternatives[i][vendorNames[vendor]]),
+          ),
+          reuse: state.hasConnection,
+          useSaved: [...state.volcSaved],
+        }
+      }
+      function clearDrafts() {
+        state.drafts = {}
+        Object.assign(state, emptyDraft(state.vendor))
+      }
+      function selectVendor(next) {
+        const s = state
+        if (s.vendor === next || s.step !== 'edit') return
+        const {
+          selection,
+          key,
+          ws,
+          keys,
+          on,
+          reuse,
+          useSaved,
+          expanded,
+          family,
+          filter,
+        } = s
+        s.drafts[s.vendor] = {
+          selection,
+          key,
+          ws,
+          keys,
+          on,
+          reuse,
+          useSaved,
+          expanded,
+          family,
+          filter,
+        }
+        s.vendor = next
+        const draft = s.drafts[next] || emptyDraft(next)
+
+        Object.assign(s, draft)
+        render(true)
+        $('#vendor-' + next).focus({ preventScroll: true })
+        $('#announce').textContent =
+          '已选择' + vendorNames[next] + '，' + credentialHint()
+      }
+      function reset() {
+        run++
+        const complete = ['ready', 'advanced'].includes(scene)
+        const active = complete
+          ? [inHouse.ali[0], 'Fun-ASR-Realtime', 'WebSearch + WebFetch']
+          : scene === 'reuse'
+            ? ['', 'Fun-ASR-Realtime', '']
+            : scene === 'volc'
+              ? ['', '豆包语音 2.0', '']
+              : scene === 'mix'
+                ? [catalogs.deepseek[0], '豆包语音 2.0', '']
+                : scene === 'extra'
+                  ? [inHouse.volc[0], '豆包语音 2.0', '豆包搜索 + Fetch']
+                  : ['', '', '']
+        state = {
+          active,
+          vendor: scene === 'volc' ? 'volc' : 'ali',
+          hasConnection: complete || scene === 'reuse',
+          get models() {
+            return this.saved[0]
+          },
+          saved: active.map(v => (v ? [v] : [])),
+          owners: Object.create(null),
+          checking: false,
+          adjust: scene === 'extra',
+          volcSaved: active.map(v => !!v && vendorFor(v) === vendorNames.volc),
+          source: '语音识别',
+          step: 'edit',
+          status: [],
+          failed: false,
+        }
+        if (scene === 'advanced') {
+          state.models.push(catalogs.deepseek[0], catalogs.volc[0])
+          state.saved[1] = Object.values(alternatives[1])
+          state.saved[2] = Object.values(alternatives[2])
+          state.volcSaved.fill(true)
+        }
+        clearDrafts()
+        if (['fail', 'extra'].includes(scene)) sample()
+        page = scene === 'advanced' ? 2 : 0
+        render()
+      }
+      function sample() {
+        if (isVolc()) {
+          for (const i of chosen())
+            if (!shares(i))
+              state.keys[i] =
+                'demo-volc-' + ['ark', 'speech', 'search'][i] + '-123456'
+        } else {
+          state.ws = 'ws-demo-beijing'
+          state.key = 'sk-demo-only-123456'
+        }
+      }
+      function toolbar() {
+        $('#brand').innerHTML = icon('SlidersHorizontal') + '交互原型'
+
+        $('#tools').innerHTML =
+          ib('reset', 'RotateCcw', '重置场景') +
+          ib(
+            'phone',
+            phone ? 'Monitor' : 'Smartphone',
+            phone ? '桌面预览' : '手机预览',
+          ) +
+          ib(
+            'theme',
+            document.body.classList.contains('dark') ? 'Sun' : 'Moon',
+            '切换明暗主题',
+          )
+      }
+      function render(keep = false) {
+        const listTop = keep ? $('#families')?.scrollTop : 0
+        const top = keep ? $('main')?.scrollTop : 0
+        toolbar()
+        const busy = !idle()
+        const navButtons = tabs
+          .map((name, i) =>
+            [2, 3, 4].includes(i)
+              ? ''
+              : btn(
+                  'tab' + i,
+                  name,
+                  '',
+                  (page === i || (i === 0 && advanced())
+                    ? 'aria-current="page" '
+                    : '') + (busy ? 'disabled' : ''),
+                ),
+          )
+          .join('')
+        $('#app').innerHTML =
+          `<div id="base"><div class="head">设置</div><nav class="tabs" aria-label="设置分类">${navButtons}</nav><main><div class="content">${servicePage()}</div></main></div>`
+        const viewport = $('main')
+        if ($('#families')) {
+          if (state.filter || state.family) filterModels()
+          $('#families').scrollTop = listTop || 0
+        }
+        viewport.scrollTop = top || 0
+        const nav = $('.tabs'),
+          active = nav.querySelector('[aria-current]')
+        nav.scrollLeft = Math.max(
+          0,
+          active.offsetLeft - nav.clientWidth + active.offsetWidth + 25,
+        )
+        if ($('[data-act=test]')) update()
+      }
+
+      function vendorPicker() {
+        const options = Object.entries(vendorNames)
+          .map(([id, name]) => {
+            const ali = id === 'ali',
+              saved = ali ? state.hasConnection : state.volcSaved.some(Boolean)
+            const label = saved ? '已有连接' : ali ? '推荐' : ''
+            const help = ali
+              ? '共用 1 把密钥和 1 个工作空间 ID'
+              : '按功能分别填写，最多 3 把密钥'
+            return (
+              '<label class="vendor">' +
+              (ali ? logo : volcano) +
+              '<span class="word"><strong>' +
+              name +
+              (label ? '<span class="tag">' + label + '</span>' : '') +
+              '</strong><span class="blurb">' +
+              help +
+              '</span></span><input type="radio" name="vendor" id="vendor-' +
+              id +
+              '" value="' +
+              id +
+              '" aria-label="' +
+              name +
+              '" ' +
+              (state.vendor === id ? 'checked' : '') +
+              '></label>'
+            )
+          })
+          .join('')
+        return (
+          '<div class="vendors" role="radiogroup" aria-label="选择供应商">' +
+          options +
+          '</div>'
+        )
+      }
+      function credentialHint() {
+        if (!chosen().length) return '请选择要配置的功能'
+        if (!isVolc()) return state.reuse ? '复用已有连接' : '华北2（北京）'
+        const count = chosen().filter(i => !shares(i)).length
+        return count ? '需填写 ' + count + ' 把密钥' : '复用已有连接'
+      }
+      function volcFields() {
+        const s = state
+        const fields = chosen()
+          .map(i => {
+            const saved = s.volcSaved[i],
+              reuse = shares(i),
+              id = 'vkey' + i
+            const label = volcKeys[i] + ' API Key'
+            const top =
+              '<div class="space"><label for="' +
+              id +
+              '">' +
+              label +
+              '</label>' +
+              (saved && !reuse
+                ? btn('saved' + i, '复用', 'link')
+                : reuse
+                  ? ''
+                  : link(volcDocs[i], i === 2 ? '获取指引' : '获取')) +
+              '</div>'
+            const body = reuse
+              ? '<div class="inline-key space"><span class="inline green">' +
+                icon('Link2') +
+                '使用已有连接</span>' +
+                btn('fresh' + i, '更换', 'link') +
+                '</div>'
+              : '<div class="field"><input id="' +
+                id +
+                '" aria-describedby="' +
+                id +
+                'Help" type="password" autocomplete="off" spellcheck="false" placeholder="' +
+                ['输入模型密钥', '输入语音密钥', '输入按量后付费密钥'][i] +
+                '" value="' +
+                esc(s.keys[i]) +
+                '">' +
+                ib('show' + i, 'Eye', '显示' + label) +
+                '</div>' +
+                keyHelp(id, volcHints[i])
+            return '<div>' + top + body + '</div>'
+          })
+          .join('')
+        return (
+          '<div class="fields separate" style="--cols:' +
+          chosen().length +
+          '">' +
+          fields +
+          '</div><div class="note">' +
+          icon('Info') +
+          '<span>仅作演示，请勿填写真实密钥。</span></div>'
+        )
+      }
+      function modelChecks(s) {
+        const vendor = s.vendor,
+          keys = catalogs[vendor]
+        const external = keys.filter(isExternal)
+        const chosen = external.filter(m => s.selection.includes(m))
+        const connected = external.filter(m => s.models.includes(m))
+        const check = m => {
+          const saved = s.models.includes(m)
+          const meta = modelsByKey.get(m)
+          return `<label ${meta ? 'title="' + esc(meta.id) + '"' : ''}>
+  <input type="checkbox" name="model" id="model${keys.indexOf(m)}" value="${esc(m)}" ${saved || s.selection.includes(m) ? 'checked' : ''} ${saved ? 'disabled' : ''}>
+  ${esc(modelName(m))}${saved ? '<small>已接入</small>' : ''}</label>`
+        }
+        const families = Object.entries(thirdParty[vendor])
+        const groups = families
+          .map(
+            ([
+              family,
+              items,
+            ]) => `<div class="family" role="group" aria-label="${esc(family)}"><h4>${esc(family)}</h4>
+    <div class="family-options">${items.map(check).join('')}</div></div>`,
+          )
+          .join('')
+        const summary = chosen.length
+          ? chosen.map(modelName).join('、')
+          : families
+              .slice(0, 4)
+              .map(([family]) => family.split(' ').at(-1))
+              .join('、') + (families.length > 4 ? ' 等' : '')
+        const count = [
+          chosen.length ? '已选 ' + chosen.length + ' 个' : '',
+          connected.length ? '已接入 ' + connected.length + ' 个' : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+        return `<div class="model-options" role="group" aria-label="接入的模型">
+  ${inHouse[vendor].map(check).join('')}
+  ${
+    external.length
+      ? `<div class="external">
+  <button type="button" data-act="expandModels" aria-expanded="${s.expanded}" aria-controls="externalPane">
+   <strong>第三方模型</strong><span class="external-summary">${esc(summary)}</span>
+   <span class="external-count">${count || '共 ' + external.length + ' 个'}</span>${icon('ChevronDown')}
+  </button>
+  <div id="externalPane" ${s.expanded ? '' : 'hidden'}>
+    <div class="external-tools"><span>使用${vendorNames[vendor]}的密钥，部分模型需先在平台开通。</span>
+    <span class="select"><select id="familyFilter" aria-label="筛选模型系列">
+    <option value="">全部系列（${external.length}）</option>
+    ${families
+      .map(
+        ([family, items]) =>
+          `<option value="${esc(family)}" ${s.family === family ? 'selected' : ''}>${esc(family)}（${items.length}）</option>`,
+      )
+      .join('')}
+    </select>${icon('ChevronDown')}</span>
+    <input id="modelFilter" type="search" placeholder="搜索模型名称或 ID" aria-label="搜索第三方模型" value="${esc(s.filter)}" autocomplete="off"></div>
+    <div id="families">${groups}<p id="noMatch" hidden role="status">未找到匹配的模型，请尝试其他关键词。</p></div>
+  </div></div>`
+      : ''
+  }
+  ${s.on[0] && !s.selection.length ? '<span role="alert" class="red">请至少勾选一个新模型</span>' : ''}
+ </div>`
+      }
+      function filterModels() {
+        const normalize = str => str.toLowerCase().replace(/[\s.\-/]/g, '')
+        const term = normalize(state.filter)
+        const families = $('#families')
+        for (const group of families.querySelectorAll('.family')) {
+          for (const label of group.querySelectorAll('label')) {
+            const { family, name, id } = modelsByKey.get(
+              label.querySelector('input').value,
+            )
+            label.hidden =
+              (state.family && family !== state.family) ||
+              !normalize(family + name + id).includes(term)
+          }
+          group.hidden = !group.querySelector('label:not([hidden])')
+        }
+        $('#noMatch').hidden = !!families.querySelector('.family:not([hidden])')
+      }
+      function form() {
+        const s = state,
+          reuse = s.reuse,
+          models = catalogs[s.vendor]
+        const credentials = reuse
+          ? '<div class="reuse space"><div class="row">' +
+            icon('Link2') +
+            '<div><h3>使用「' +
+            s.source +
+            '」的百炼连接</h3><p class="sub">' +
+            esc(s.savedWs || 'ws-learning') +
+            ' · 无需再次输入密钥</p></div></div>' +
+            btn('other', '使用其他密钥', 'link') +
+            '</div>'
+          : '<div class="fields"><div><div class="space"><label for="key">API Key</label>' +
+            link(urls[0], '获取 API Key') +
+            '</div><div class="field"><input id="key" data-bailian aria-describedby="keyHelp" type="password" autocomplete="off" spellcheck="false" placeholder="输入百炼 API Key" value="' +
+            esc(s.key) +
+            '">' +
+            ib('eye', 'Eye', '显示 API Key') +
+            '</div>' +
+            keyHelp('key', standardKeyHint) +
+            '</div>' +
+            '<div><div class="space"><label for="ws">工作空间 ID</label>' +
+            btn('help', icon('CircleHelp') + '如何获取', 'link') +
+            '</div><div class="field"><input id="ws" autocomplete="off" spellcheck="false" placeholder="输入北京工作空间 ID" value="' +
+            esc(s.ws) +
+            '" maxlength="63"></div></div></div>' +
+            '<div class="note">' +
+            icon('Info') +
+            '<span>仅作演示，请勿填写真实密钥。' +
+            (s.hasConnection ? '新密钥仅用于本次选中的功能。' : '') +
+            '</span></div>'
+
+        const canSample = chosen().some(i => !shares(i))
+        const conn = chosen().length
+          ? '<section class="card connect"><div class="space"><div class="row provider"><h2>' +
+            vendorNames[s.vendor] +
+            '连接</h2><span class="pill">' +
+            credentialHint() +
+            '</span></div><div class="row">' +
+            (!isVolc() && !reuse && s.hasConnection
+              ? btn('reuse', '复用已有连接', 'link')
+              : '') +
+            (canSample
+              ? btn('sample', icon('WandSparkles') + '填入示例', 'link')
+              : '') +
+            '</div></div>' +
+            (isVolc() ? volcFields() : credentials)
+          : ''
+        const rows = features
+          .map((f, i) => {
+            const on = s.on[i]
+            const connected =
+              i === 0
+                ? models.every(m => s.models.includes(m))
+                : s.saved[i].includes(target(i))
+            const current = s.active[i]
+            const detail =
+              i === 0
+                ? connected
+                  ? '该供应商的模型均已接入。'
+                  : on
+                    ? '勾选要加入可用列表的模型。' +
+                      (s.active[0]
+                        ? '保留当前会话默认模型。'
+                        : s.selection.length
+                          ? '将自动把 ' +
+                            esc(modelName(s.selection[0])) +
+                            ' 设为会话默认模型。'
+                          : '首个接入的模型将成为会话默认模型。')
+                    : '开启后，可勾选这家供应商提供的一个或多个模型。'
+                : connected
+                  ? current === target(i)
+                    ? '当前正在使用。'
+                    : '已加入可选列表，可在「高级配置」中切换。'
+                  : '开启后，可在「' +
+                    tabs[f.tab] +
+                    '」中选择' +
+                    vendorNames[s.vendor] +
+                    '。' +
+                    (!on
+                      ? ''
+                      : current
+                        ? '仍使用' + owner(current) + '。'
+                        : '首次接入将自动选用。')
+            const control = connected
+              ? '<span class="status green">' +
+                icon('CircleCheck') +
+                '已接入</span>'
+              : `<label class="switch"><input role="switch" type="checkbox" data-feature="${i}" aria-label="接入${f.name}" aria-describedby="explain${i}" ${on ? 'checked' : ''}></label>`
+            const checks = i === 0 && (on || connected) ? modelChecks(s) : ''
+            return `<div class="cap ${on || connected ? '' : 'off'}">${tile(f)}
+<div class="copy"><h3>${f.name}</h3><p id="explain${i}" class="sub">${detail}</p></div>
+${i ? '<span class="fixed">' + target(i) + '</span>' : ''}${control}${checks}</div>`
+          })
+          .join('')
+        return (
+          vendorPicker() +
+          `<section class="card caps"><div class="space"><h2>选择接入的服务</h2><small>本次接入 ${chosen().length} 项</small></div>${rows}` +
+          (conn ? '</section>' + conn : '') +
+          '<div class="actions"><div class="note" id="hint">' +
+          icon('Info') +
+          (chosen().length
+            ? '测试可能产生费用，仅保存通过的项目。'
+            : models.every(m => s.models.includes(m)) &&
+                [1, 2].every(i => s.saved[i].includes(target(i)))
+              ? '这家供应商的服务均已接入，可选择其他供应商。'
+              : '请开启至少一项尚未接入的服务。') +
+          '</div><div class="row">' +
+          (s.adjust ? btn('overview', '取消', 'outline') : '') +
+          btn(
+            'test',
+            '测试并保存',
+            'primary',
+            !chosen().length ? 'disabled' : '',
+          ) +
+          '</div></div></section>'
+        )
+      }
+
+      function tile(f) {
+        return '<div class="tile ' + f.tone + '">' + icon(f.icon) + '</div>'
+      }
+      function update() {
+        const validKey = validateBailianKey($('#key'))
+        const ready = isVolc()
+          ? chosen().every(i => shares(i) || state.keys[i].trim())
+          : state.reuse || (state.key.trim() && state.ws.trim())
+        $('[data-act="test"]').disabled =
+          !validKey ||
+          (state.on[0] && !state.selection.length) ||
+          !ready ||
+          !chosen().length
+      }
+      function modal(title, html, actions) {
+        const d = $('#dialog')
+        d.innerHTML =
+          '<div class="space"><h2 id="dialogTitle">' +
+          title +
+          '</h2>' +
+          ib('dismiss', 'X', '关闭') +
+          '</div>' +
+          html +
+          '<div class="row">' +
+          actions +
+          '</div>'
+        d.showModal()
+      }
+      function start() {
+        if (state.step !== 'edit' || !chosen().length) return
+        if (!validateBailianKey($('#key'))) return
+        if (
+          !isVolc() &&
+          !state.reuse &&
+          !/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(
+            state.ws.trim(),
+          )
+        ) {
+          $('#hint').innerHTML =
+            '<span class="red">工作空间 ID 格式有误，请检查字母、数字和连字符。</span>'
+          $('#ws').focus()
+          return
+        }
+        test()
+      }
+      async function test(retry = false) {
+        const id = ++run,
+          s = state
+        if (!retry) {
+          s.status = s.on.map(v => (v ? 'wait' : 'skip'))
+        }
+        s.step = 'testing'
+        const wait = ms => new Promise(r => setTimeout(r, ms))
+        for (const i of chosen()) {
+          if (s.status[i] === 'ok') continue
+          s.status[i] = 'busy'
+          render()
+          $('#announce').textContent = '正在测试' + features[i].name
+          await wait(510)
+          if (id !== run) return
+          if (i === 2) {
+            s.status[i] = 'fetch'
+            render()
+            await wait(460)
+            if (id !== run) return
+          }
+          if (scene === 'fail' && i === 2 && !s.failed) {
+            s.status[i] = 'err'
+            s.failed = true
+          } else {
+            s.status[i] = 'ok'
+            if (i === 0) s.selection.forEach(m => connectService(i, m))
+            else connectService(i, target(i))
+            s.last = '最近测试通过 · 刚刚'
+            if (isVolc()) {
+              s.volcSaved[i] = true
+            } else if (!s.reuse && (!retry || !s.hasConnection)) {
+              s.savedWs = s.ws.trim()
+              s.hasConnection = true
+              s.source = features[chosen().find(k => s.status[k] === 'ok')].name
+            }
+          }
+        }
+        s.key = ''
+        s.keys = ['', '', '']
+        s.drafts = {}
+        if (s.hasConnection) s.ws = ''
+        s.step = 'done'
+        render()
+        $('#announce').textContent = s.status.includes('err')
+          ? '部分测试失败，已保存通过项'
+          : '配置已保存'
+      }
+      function results() {
+        const s = state,
+          busy = s.step === 'testing',
+          failure = s.status.includes('err'),
+          saved = s.status.filter(v => v === 'ok').length
+        const headline = busy
+          ? '正在测试连接…'
+          : failure
+            ? saved
+              ? '已保存 ' + saved + ' 项，1 项未通过'
+              : '联网搜索未通过测试'
+            : '服务已接入'
+        const msg = busy
+          ? '通过后自动保存，请稍候。'
+          : failure
+            ? '网页读取超时，联网搜索配置未更改。可以单独重试。'
+            : s.status[0] === 'ok'
+              ? '已添加 ' +
+                s.selection.length +
+                ' 个可用模型。' +
+                (s.selection.includes(s.active[0])
+                  ? '已自动将 ' +
+                    esc(displayModel(s.active[0])) +
+                    ' 设为会话默认模型，可在「会话配置」中更改。'
+                  : '会话默认模型仍为 ' + esc(displayModel(s.active[0])) + '。')
+              : '可在「高级配置」中查看或切换已接入的服务。'
+        const data = {
+          wait: ['等待测试', ''],
+          busy: ['测试中', 'blue'],
+          fetch: ['读取网页中', 'blue'],
+          ok: ['已保存', 'green'],
+          err: ['未保存', 'red'],
+          skip: ['保持不变', ''],
+        }
+        return (
+          '<section class="card"><div class="result"><div class="tile ' +
+          (busy ? '' : failure ? 'caution' : 'ok') +
+          '">' +
+          icon(
+            busy ? 'LoaderCircle' : failure ? 'CircleAlert' : 'CircleCheck',
+            busy ? 'spin' : '',
+          ) +
+          '</div><div><h2>' +
+          headline +
+          '</h2><p class="sub">' +
+          msg +
+          '</p></div></div>' +
+          features
+            .map((f, i) => {
+              const v = s.status[i],
+                label = data[v],
+                detail =
+                  v === 'skip'
+                    ? (i === 0
+                        ? s.models.map(displayModel).join('、')
+                        : s.active[i]) || '本次未接入'
+                    : v === 'err'
+                      ? '搜索正常 · 网页读取超时'
+                      : v === 'fetch'
+                        ? '搜索正常 · 正在测试网页读取'
+                        : i !== 0 && v === 'ok'
+                          ? vendorNames[s.vendor] +
+                            '已加入可选列表，' +
+                            (s.active[i] === target(i)
+                              ? '已自动使用。'
+                              : '仍使用' + owner(s.active[i]) + '。')
+                          : target(i)
+              return (
+                '<div class="cap">' +
+                tile(f) +
+                '<div class="copy"><h3>' +
+                f.name +
+                '</h3><p class="sub">' +
+                esc(detail) +
+                '</p></div><span class="status ' +
+                label[1] +
+                '">' +
+                (v === 'ok'
+                  ? icon('CircleCheck')
+                  : v === 'err'
+                    ? icon('CircleAlert')
+                    : ['busy', 'fetch'].includes(v)
+                      ? icon('LoaderCircle', 'spin')
+                      : '') +
+                (v === 'skip' && !s.saved[i].length ? '已跳过' : label[0]) +
+                '</span></div>'
+              )
+            })
+            .join('') +
+          '<div class="actions"><div class="note">' +
+          icon('ShieldCheck') +
+          '模拟测试，未向供应商发送数据。</div><div class="row">' +
+          (busy
+            ? btn('wait', '测试中…', 'primary', 'disabled')
+            : failure
+              ? btn('finish', '稍后处理', 'outline') +
+                btn('retry', icon('RefreshCw') + '仅重试失败项', 'primary')
+              : btn('finish', '查看服务概览' + icon('ArrowRight'), 'primary')) +
+          '</div></div></section>'
+        )
+      }
+      function regular() {
+        const [desc, info] = {
+          1: ['管理个人资料与账户安全。', '演示账户'],
+          6: ['管理知识文档生成各阶段的模型。', '跟随会话模型'],
+          7: [
+            '调整界面显示偏好。',
+            document.body.classList.contains('dark') ? '深色主题' : '浅色主题',
+          ],
+        }[page]
+        return (
+          intro(tabs[page], desc) +
+          '<section class="card space"><h2>' +
+          info +
+          '</h2>' +
+          (page === 7
+            ? btn('theme', '切换主题', 'outline')
+            : '<small>演示预览</small>') +
+          '</section>'
+        )
+      }
+      function edit() {
+        const s = state
+        if (s.step === 'done') {
+          clearDrafts()
+          s.step = 'edit'
+          s.status = []
+        }
+      }
+
+      function help() {
+        modal(
+          '获取百炼连接信息',
+          '<ol><li>打开' +
+            link(urls[0], '百炼控制台') +
+            '，地域选择「华北2（北京）」。</li><li>选择业务空间，复制该空间的标准 API Key。请勿使用 Token Plan 或 Coding Plan 套餐密钥。</li><li>点击右上角的业务空间名称，复制同一空间的 ID。' +
+            link(urls[1], '查看图文说明') +
+            '</li></ol><p>本原型仅供体验，请使用示例数据。</p>',
+          btn('dismiss', '知道了', 'outline') +
+            btn('sample', '填入示例', 'primary'),
+        )
+      }
+
+      document.addEventListener('input', e => {
+        if (e.target.id === 'advKey') validateBailianKey(e.target)
+      })
+      $('#dialog').addEventListener('change', e => {
+        if (e.target.id === 'advProvider') {
+          const v = e.target.value
+          $('#dialog').close()
+          addModelDialog(v)
+          $('#advProvider').focus()
+        }
+        if (e.target.id === 'advReuse')
+          $('#advFields').style.display = e.target.checked ? 'none' : 'grid'
+      })
+      $('#scene').parentElement.insertAdjacentHTML(
+        'beforeend',
+        icon('ChevronDown'),
+      )
+      $('#scene').onchange = e => {
+        scene = e.target.value
+        reset()
+      }
+      $('#app').addEventListener('input', e => {
+        if (e.target.id === 'modelFilter') {
+          state.filter = e.target.value
+          filterModels()
+          $('#families').scrollTop = 0
+          return
+        }
+        if (e.target.id.startsWith('vkey')) {
+          state.keys[Number(e.target.id.slice(-1))] = e.target.value
+          update()
+        } else if (['ws', 'key'].includes(e.target.id)) {
+          state[e.target.id] = e.target.value
+          update()
+        }
+      })
+      $('#app').addEventListener('change', e => {
+        if (e.target.id === 'familyFilter') {
+          state.family = e.target.value
+          filterModels()
+          $('#families').scrollTop = 0
+          return
+        }
+        if (e.target.name === 'serviceProvider') {
+          chooseProvider(e.target.value)
+          return
+        }
+        if (e.target.id === 'conversationModel') {
+          const dirty = e.target.value !== state.active[0]
+          $('[data-act=saveDefault]').disabled = !dirty
+          $('#modelFeedback').textContent = dirty ? '有未保存的更改' : ''
+          return
+        }
+        if (e.target.name === 'vendor') {
+          selectVendor(e.target.value)
+          return
+        }
+        const i = e.target.dataset.feature
+        if (i !== undefined) {
+          state.on[+i] = e.target.checked
+          render(true)
+          $('[data-feature="' + i + '"]').focus({ preventScroll: true })
+        } else if (e.target.name === 'model') {
+          state.selection = Array.from(
+            document.querySelectorAll(
+              'input[name=model]:checked:not(:disabled)',
+            ),
+            el => el.value,
+          )
+          render(true)
+          $('#' + e.target.id).focus({ preventScroll: true })
+        } else if (e.target.id === 'addProvider') {
+          state.pick = { name: e.target.value, adding: true }
+          render(true)
+          $('#addProvider').focus({ preventScroll: true })
+        }
+      })
+      document.addEventListener('click', e => {
+        const action = e.target.closest('[data-act]')?.dataset.act
+        if (!action) return
+
+        if (
+          action.startsWith('tab') ||
+          ['overview', 'advanced'].includes(action)
+        ) {
+          if (action === 'tab' + page) return
+          state.pick = null
+          state.added = ''
+          state.defaultFeedback = ''
+        }
+        if (action === 'expandModels') {
+          state.expanded = !state.expanded
+          $('#externalPane').hidden = !state.expanded
+          $('[data-act=expandModels]').setAttribute(
+            'aria-expanded',
+            String(state.expanded),
+          )
+          return
+        }
+        if (handleServices(action)) return
+        if ($('#dialog').open) {
+          $('#dialog').close()
+          $('#dialog').innerHTML = ''
+        }
+
+        if (action.startsWith('show')) {
+          const i = +action.slice(-1),
+            input = $('#vkey' + i),
+            show = input.type === 'password'
+          input.type = show ? 'text' : 'password'
+          const targetBtn = e.target.closest('button')
+          targetBtn.innerHTML = icon(show ? 'EyeOff' : 'Eye')
+          targetBtn.title = (show ? '隐藏' : '显示') + volcKeys[i] + ' API Key'
+          targetBtn.setAttribute('aria-label', targetBtn.title)
+          return
+        }
+        if (action.startsWith('fresh') || action.startsWith('saved')) {
+          const i = +action.slice(-1)
+          state.useSaved[i] = action.startsWith('saved')
+          state.keys[i] = ''
+          render(true)
+          return
+        }
+
+        if (action.startsWith('tab')) {
+          const next = +action.slice(3)
+          if (page === next) return
+          state.adjust = false
+          edit()
+          if (page === 0) {
+            clearDrafts()
+          }
+          page = next
+          if (!page) edit()
+          render()
+          return
+        }
+        switch (action) {
+          case 'phone':
+            phone = !phone
+            $('#app').classList.toggle('phone', phone)
+            toolbar()
+            break
+          case 'theme':
+            document.body.classList.toggle('dark')
+            toolbar()
+            if (page === 7) render()
+            break
+          case 'reset':
+            reset()
+            break
+          case 'sample':
+            sample()
+            render(true)
+            $('[data-act=test]').focus({ preventScroll: true })
+            break
+          case 'help':
+            help()
+            break
+          case 'eye': {
+            const inp = $('#key'),
+              show = inp.type === 'password'
+            inp.type = show ? 'text' : 'password'
+            $('[data-act=eye]').outerHTML = ib(
+              'eye',
+              show ? 'EyeOff' : 'Eye',
+              show ? '隐藏 API Key' : '显示 API Key',
+            )
+            $('[data-act=eye]').focus({ preventScroll: true })
+            break
+          }
+          case 'other':
+          case 'reuse':
+            state.reuse = action === 'reuse'
+            state.key = ''
+            state.ws = ''
+            render()
+            break
+          case 'test':
+            start()
+            break
+
+          case 'retry':
+            test(true)
+            break
+          case 'finish':
+            goHome()
+            break
+        }
+      })
+      document.addEventListener('keydown', e => {
+        if ($('#dialog').open) return
+        if (e.key === 'Escape' && advanced()) {
+          state.pick = null
+          goHome()
+        }
+        if (
+          e.key === 'Enter' &&
+          (['ws', 'key'].includes(e.target.id) ||
+            e.target.id.startsWith('vkey'))
+        )
+          $('[data-act=test]')?.click()
+      })
+      $('#scene').value = scene
+      reset()
+    </script>
+  </body>
+</html>
