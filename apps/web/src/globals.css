@@ -232,6 +232,7 @@
   scrollbar-color: transparent transparent;
 }
 
+[data-slot='process-scroll'].auto-hide-scrollbar:hover,
 .auto-hide-scrollbar[data-scrolling='true'] {
   scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent)
     transparent;
@@ -247,6 +248,7 @@
   background-color: transparent;
 }
 
+[data-slot='process-scroll'].auto-hide-scrollbar:hover::-webkit-scrollbar-thumb,
 .auto-hide-scrollbar[data-scrolling='true']::-webkit-scrollbar-thumb {
   background-color: color-mix(
     in oklab,

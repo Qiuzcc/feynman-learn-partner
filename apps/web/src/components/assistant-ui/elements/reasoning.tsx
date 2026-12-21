@@ -1,9 +1,9 @@
+import { ScrollableContent } from './scrollable-content'
 import {
   createContext,
   forwardRef,
   useCallback,
   useContext,
-  useEffect,
   useRef,
   useState,
   type ReactNode,
@@ -223,8 +223,6 @@ function ReasoningContent({
   children,
   ...props
 }: React.ComponentProps<typeof CollapsibleContent>) {
-  const isPreview = useContext(ReasoningPreviewContext)
-
   return (
     <CollapsibleContent
       data-slot="reasoning-content"
@@ -240,9 +238,7 @@ function ReasoningContent({
       )}
       {...props}
     >
-      <ReasoningFade side="top" />
       {children}
-      {isPreview ? <ReasoningFade /> : null}
     </CollapsibleContent>
   )
 }
@@ -253,56 +249,11 @@ function ReasoningText({
   ...props
 }: React.ComponentProps<'div'>) {
   const isPreview = useContext(ReasoningPreviewContext)
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const contentRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!isPreview) return
-    const scrollEl = scrollRef.current
-    const contentEl = contentRef.current
-    if (!scrollEl || !contentEl) return
-
-    let pinned = true
-    let lastScrollTop = scrollEl.scrollTop
-    let lastScrollHeight = scrollEl.scrollHeight
-    const isAtBottom = () =>
-      Math.abs(
-        scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight,
-      ) <= 1 || scrollEl.scrollHeight <= scrollEl.clientHeight
-
-    const pin = () => {
-      if (!pinned) return
-      scrollEl.scrollTop = scrollEl.scrollHeight
-    }
-    // A pin's own scroll event can arrive after new content grew the scroll
-    // height and read as "not at bottom"; only an upward move at unchanged
-    // scroll height is user intent.
-    const onScroll = () => {
-      if (isAtBottom()) {
-        pinned = true
-      } else if (
-        scrollEl.scrollTop < lastScrollTop &&
-        scrollEl.scrollHeight === lastScrollHeight
-      ) {
-        pinned = false
-      }
-      lastScrollTop = scrollEl.scrollTop
-      lastScrollHeight = scrollEl.scrollHeight
-    }
-
-    pin()
-    scrollEl.addEventListener('scroll', onScroll)
-    const observer = new ResizeObserver(pin)
-    observer.observe(contentEl)
-    return () => {
-      scrollEl.removeEventListener('scroll', onScroll)
-      observer.disconnect()
-    }
-  }, [isPreview])
-
   return (
-    <div
-      ref={scrollRef}
+    <ScrollableContent
+      label="思考内容"
+      follow={isPreview}
+      contentClassName="aui-reasoning-text-content space-y-4"
       data-slot="reasoning-text"
       className={cn(
         'aui-reasoning-text relative z-0 max-h-64 overflow-y-auto ps-6 pt-2 pb-2 leading-relaxed text-pretty',
@@ -322,10 +273,8 @@ function ReasoningText({
       )}
       {...props}
     >
-      <div ref={contentRef} className="aui-reasoning-text-content space-y-4">
-        {children}
-      </div>
-    </div>
+      {children}
+    </ScrollableContent>
   )
 }
 

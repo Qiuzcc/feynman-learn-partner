@@ -18,7 +18,7 @@ export function ProcessStep({
   children,
 }: PropsWithChildren<{ icon: LucideIcon }>) {
   return (
-    <div className="relative min-w-0 pb-4 ps-6 last:pb-0">
+    <div className="relative min-w-0 pb-4 ps-6 text-muted-foreground/95 last:pb-0">
       <Icon
         aria-hidden
         className="absolute -start-2 top-1 size-4 bg-background text-muted-foreground ring-4 ring-background"

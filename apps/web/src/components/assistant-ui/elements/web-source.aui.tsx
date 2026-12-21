@@ -31,12 +31,12 @@ export function WebSourceLink({ source }: { source: WebSource }) {
       target="_blank"
       rel="noopener noreferrer"
       title={source.title}
-      className="flex min-w-0 w-fit max-w-full items-center gap-2 rounded-md py-1 text-foreground hover:text-primary focus-visible:ring-2"
+      className="flex min-w-0 w-fit max-w-full items-center gap-2 rounded-md py-1 text-muted-foreground hover:text-primary focus-visible:text-primary focus-visible:ring-2"
     >
       <SiteIcon source={source} />
       <span className="truncate">{source.title}</span>
       {source.host !== source.title && (
-        <span className="hidden max-w-48 truncate text-meta text-muted-foreground sm:inline">
+        <span className="hidden max-w-48 truncate text-meta text-muted-foreground/95 sm:inline">
           {source.host}
         </span>
       )}

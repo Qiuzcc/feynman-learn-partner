@@ -1,3 +1,4 @@
+import { ScrollableContent } from './scrollable-content'
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { ProcessStep } from './chain-of-thought.aui'
@@ -19,7 +20,7 @@ export function WebSearch(props: WebSearchProps) {
   const results = props.status === 'complete' ? props.results : undefined
   return (
     <ProcessStep icon={Search}>
-      <div className="font-medium text-foreground wrap-anywhere">
+      <div className="font-medium text-foreground/75 wrap-anywhere">
         {props.query ||
           (props.status === 'complete' ? '网页搜索' : labels[props.status])}
       </div>
@@ -29,16 +30,22 @@ export function WebSearch(props: WebSearchProps) {
       {results && (
         <div className="mt-1 text-meta">
           {!results.length && '未找到结果'}
-          {(expanded ? results : results.slice(0, previewCount)).map(
-            (source, i) => (
-              <WebSourceLink key={source.url + '-' + i} source={source} />
-            ),
-          )}
+          <ScrollableContent
+            label="搜索结果"
+            enabled={expanded}
+            className="max-h-[min(240px,30dvh)]"
+          >
+            {(expanded ? results : results.slice(0, previewCount)).map(
+              (source, i) => (
+                <WebSourceLink key={source.url + '-' + i} source={source} />
+              ),
+            )}
+          </ScrollableContent>
           {results.length > previewCount && (
             <button
               type="button"
               aria-expanded={expanded}
-              className="py-1 text-meta text-primary hover:underline"
+              className="py-1 text-meta text-primary/85 hover:text-primary hover:underline focus-visible:text-primary"
               onClick={() => setExpanded(!expanded)}
             >
               {expanded
