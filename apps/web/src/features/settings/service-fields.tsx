@@ -157,6 +157,7 @@ export function BailianFields({
             <input
               className={settingsControlClass}
               id="workspace-id"
+              type="text"
               placeholder="输入北京工作空间 ID"
               autoComplete="off"
               value={draft.workspaceId}

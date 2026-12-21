@@ -1,3 +1,4 @@
+import { platformModelName } from '@/features/settings/models/model-options'
 import { ComposerPopover } from '@/components/assistant-ui/elements/composer-popover'
 import { ModelTrigger } from '@/components/assistant-ui/elements/pure-composer'
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
@@ -130,7 +131,7 @@ export function ModelSelector({
   const availableLimits = getAvailableContextLimits(
     selected?.contextWindow ?? null,
   )
-  const modelName = selected?.displayName ?? selected?.modelId
+  const modelName = selected ? platformModelName(selected) : undefined
   const triggerName =
     modelName ??
     (status === 'loading'

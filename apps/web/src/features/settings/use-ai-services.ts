@@ -61,6 +61,18 @@ export const validKey = (provider: string, key: string) =>
 export const validWorkspace = (id: string) =>
   /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(id.trim())
 
+export function connectedIds(view: View, provider: Platform, d: Draft) {
+  const ws =
+    view.reusableConnections.find(r => r.connectionId === d.connectionId)
+      ?.workspaceId ?? d.workspaceId.trim()
+  return view.models
+    .filter(
+      m =>
+        m.providerId === provider &&
+        (provider !== 'bailian' || m.baseUrl.startsWith('https://' + ws + '.')),
+    )
+    .map(m => m.modelId)
+}
 export function buildInput(
   view: View,
   provider: Platform,
@@ -68,8 +80,11 @@ export function buildInput(
 ): ConnectServicesInput | null {
   const preset = view.providerPresets.find(p => p.id === provider)
   if (!preset) return null
+  const connected = connectedIds(view, provider, d)
   const modelIds = d.models
-    ? preset.models.filter(m => d.modelIds.includes(m.id)).map(m => m.id)
+    ? preset.models
+        .filter(m => d.modelIds.includes(m.id) && !connected.includes(m.id))
+        .map(m => m.id)
     : []
   if (
     (d.models && !modelIds.length) ||
@@ -171,19 +186,34 @@ export function useAiServices(scope: Scope) {
       scope.signal.removeEventListener('abort', clear)
     }
   }, [scope, reload])
-  async function send(request: ConnectServicesInput | ManageServiceInput) {
+  async function send(
+    request: ConnectServicesInput | ManageServiceInput | ManageServiceInput[],
+  ) {
     if (!settings || pending.current || scope.signal.aborted) return
     const controller = new AbortController()
     pending.current = controller
     const signal = AbortSignal.any([controller.signal, scope.signal])
     const api = settingsApi({ ...scope, signal })
+    const retest = async (requests: ManageServiceInput[]) => {
+      let latest = settings
+      const reports: ServiceResult[] = []
+      for (const target of requests) {
+        signal.throwIfAborted()
+        const report = await api.manageService(latest.version, target)
+        latest = report.settings
+        reports.push(...report.results)
+      }
+      return { settings: latest, results: reports }
+    }
     setBusy(true)
     setError('')
     setResults([])
     try {
-      const response = await ('action' in request
-        ? api.manageService(settings.version, request)
-        : api.connectServices(settings.version, request))
+      const response = Array.isArray(request)
+        ? await retest(request)
+        : await ('action' in request
+            ? api.manageService(settings.version, request)
+            : api.connectServices(settings.version, request))
       if (signal.aborted) return
       const next = response.settings
       if (next.version < settings.version) throw Error('Stale response')
@@ -191,7 +221,7 @@ export function useAiServices(scope: Scope) {
       publishSettings(scope, next)
       setResults(response.results)
       const freshDrafts = fresh(next)
-      if (!('action' in request)) {
+      if (!Array.isArray(request) && !('action' in request)) {
         const failed = response.results.filter(r => r.status === 'failed')
         const modelIds = failed.flatMap(r => (r.modelId ? [r.modelId] : []))
         const retryDraft = freshDrafts[provider]
@@ -258,6 +288,27 @@ export function useAiServices(scope: Scope) {
       setSettings(undefined)
       setReload(n => n + 1)
     },
+    retest: () =>
+      settings &&
+      send([
+        ...settings.connections.map(c => ({
+          action: 'retest' as const,
+          service: 'models' as const,
+          connectionId: c.id,
+        })),
+        ...settings.speechSettings.providers
+          .filter(p => p.configured)
+          .map(p => ({
+            action: 'retest' as const,
+            service: 'speech' as const,
+            provider: p.provider,
+          })),
+        ...settings.searchSettings.providers.map(p => ({
+          action: 'retest' as const,
+          service: 'webSearch' as const,
+          provider: p.provider,
+        })),
+      ]),
     retry: () => setResults([]),
     submit: () => (input ? send(input) : undefined),
     manage: (request: ManageServiceInput) => send(request),

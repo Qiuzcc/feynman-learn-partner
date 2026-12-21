@@ -214,6 +214,7 @@ export function ModelSettings() {
 
   return (
     <SettingsPage
+      secondary
       title="模型管理"
       description="管理模型供应商与可用模型，添加后自动测试连接，测试通过才会保存。"
       action={

@@ -3,6 +3,7 @@ import { readPosition, writePosition } from '@/lib/storage/workspace-storage'
 
 const VALID_SETTINGS_ROUTES = [
   '/settings/account',
+  '/settings/ai-services',
   '/settings/models',
   '/settings/web-search',
   '/settings/speech',

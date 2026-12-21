@@ -17,6 +17,7 @@ describe('settings route storage', () => {
   })
 
   it.each([
+    '/settings/ai-services',
     '/settings/models',
     '/settings/web-search',
     '/settings/conversation',
