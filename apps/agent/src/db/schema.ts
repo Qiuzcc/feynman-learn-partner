@@ -180,6 +180,23 @@ export const speechSettings = app.table(
   t => [primaryKey({ columns: [t.userId, t.provider] })],
 )
 
+export type SearchProvider = 'deepseek' | 'bailian' | 'volcengine'
+export const webSearchSettings = app.table(
+  'web_search_settings',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    provider: text('provider').$type<SearchProvider>().notNull(),
+    encryptedApiKey: text('encrypted_api_key').notNull(),
+    nonce: text('nonce').notNull(),
+    status: text('status').notNull().default('untested'),
+    lastTestedAt: timestamp('last_tested_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    ...dates(),
+  },
+  t => [primaryKey({ columns: [t.userId, t.provider] })],
+)
 export const userSettings = app.table(
   'user_settings',
   {
@@ -198,6 +215,9 @@ export const userSettings = app.table(
     activeSpeechProvider: text(
       'active_speech_provider',
     ).$type<SpeechProvider>(),
+    activeWebSearchProvider: text(
+      'active_web_search_provider',
+    ).$type<SearchProvider>(),
     webSearchEncryptedApiKey: text('web_search_encrypted_api_key'),
     webSearchNonce: text('web_search_nonce'),
     webSearchStatus: text('web_search_status').default('untested').notNull(),
@@ -209,6 +229,11 @@ export const userSettings = app.table(
     ...dates(),
   },
   t => [
+    foreignKey({
+      columns: [t.userId, t.activeWebSearchProvider],
+      foreignColumns: [webSearchSettings.userId, webSearchSettings.provider],
+      name: 'user_settings_search_owner_fk',
+    }),
     foreignKey({
       columns: [t.userId, t.activeSpeechProvider],
       foreignColumns: [speechSettings.userId, speechSettings.provider],

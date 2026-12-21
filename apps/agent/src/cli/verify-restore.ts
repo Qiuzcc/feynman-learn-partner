@@ -1,8 +1,9 @@
+import { searchScope } from '../services/settings/search-settings'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import { createDatabasePools } from '../db/pools'
-import { modelConnections, userSettings } from '../db/schema'
+import { modelConnections, webSearchSettings } from '../db/schema'
 import { readBackendConfig } from '../config/env'
 import { createCredentials } from '../services/settings/credentials'
 
@@ -87,14 +88,12 @@ async function run() {
       )
       verified++
     }
-    for (const row of await pools.db.select().from(userSettings)) {
-      if (row.webSearchEncryptedApiKey !== null) {
-        credentials.open(
-          { userId: row.userId, id: row.userId, purpose: 'search' },
-          row.webSearchEncryptedApiKey,
-        )
-        verified++
-      }
+    for (const row of await pools.db.select().from(webSearchSettings)) {
+      credentials.open(
+        searchScope(row.userId, row.provider),
+        row.encryptedApiKey,
+      )
+      verified++
     }
     console.log('Verified credentials:', verified)
   } finally {

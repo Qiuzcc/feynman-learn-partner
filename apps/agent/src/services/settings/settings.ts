@@ -1,3 +1,8 @@
+import {
+  searchRecord,
+  searchScope,
+  writeSearchSettings,
+} from './search-settings'
 import type { SaveSpeechInput } from '../../schemas/settings'
 import { randomUUID } from 'node:crypto'
 import { and, eq, isNull, notInArray, or } from 'drizzle-orm'
@@ -119,6 +124,7 @@ export class SettingsStore {
       .from(modelConnections)
       .where(eq(modelConnections.userId, this.owner.userId))
       .orderBy(modelConnections.createdAt, modelConnections.id)
+    const legacy = await searchRecord(tx, this.owner.userId, 'deepseek')
     const snapshot: SettingsSnapshot = {
       workflowModels: s?.workflowModels ?? { mode: 'follow' },
       models: models.map(row => model(row)),
@@ -131,13 +137,13 @@ export class SettingsStore {
       })),
       webSearch: {
         provider: 'deepseek',
-        apiKeyConfigured: Boolean(s?.webSearchEncryptedApiKey),
-        status: (s?.webSearchStatus ??
+        apiKeyConfigured: Boolean(legacy),
+        status: (legacy?.status ??
           'untested') as SettingsSnapshot['webSearch']['status'],
-        ...(s?.webSearchLastTestedAt && {
-          lastTestedAt: s.webSearchLastTestedAt.toISOString(),
+        ...(legacy?.lastTestedAt && {
+          lastTestedAt: legacy.lastTestedAt.toISOString(),
         }),
-        ...(s?.webSearchLastError && { lastError: s.webSearchLastError }),
+        ...(legacy?.lastError && { lastError: legacy.lastError }),
       },
       conversationDefaults: {
         modelEntryId: s?.defaultModelEntryId ?? null,
@@ -304,16 +310,11 @@ export class SettingsStore {
     }
   }
   async webSearchApiKey(): Promise<string | null> {
-    const rows = await this.deps.db
-      .select()
-      .from(userSettings)
-      .where(eq(userSettings.userId, this.owner.userId))
-      .limit(1)
-    const sealed = rows[0]?.webSearchEncryptedApiKey
-    return sealed
+    const row = await searchRecord(this.deps.db, this.owner.userId, 'deepseek')
+    return row
       ? this.deps.credentials.open(
-          this.scope(this.owner.userId, 'search'),
-          sealed,
+          searchScope(this.owner.userId, 'deepseek'),
+          row.encryptedApiKey,
         )
       : null
   }
@@ -593,21 +594,7 @@ export class SettingsStore {
     })
   }
   async saveWebSearch(version: number, apiKey: string): Promise<View> {
-    const current = await this.getSettings()
-    const key = apiKey.trim()
-      ? apiKey
-      : current.webSearch.apiKeyConfigured
-        ? this.deps.credentials.open(
-            this.scope(this.owner.userId, 'search'),
-            (
-              await this.deps.db
-                .select()
-                .from(userSettings)
-                .where(eq(userSettings.userId, this.owner.userId))
-                .limit(1)
-            )[0]!.webSearchEncryptedApiKey!,
-          )
-        : ''
+    const key = apiKey.trim() || (await this.webSearchApiKey())
     if (!key) throw new SettingsError(400, 'API key is required')
     try {
       await (this.deps.webSearchTester ?? testWebSearchConnection)(key)
@@ -622,16 +609,19 @@ export class SettingsStore {
       key,
     )
     return this.transaction(version, async tx => {
-      await tx
-        .update(userSettings)
-        .set({
-          webSearchEncryptedApiKey: sealed,
-          webSearchNonce: JSON.parse(sealed).nonce,
-          webSearchStatus: 'connected',
-          webSearchLastTestedAt: new Date(),
-          webSearchLastError: null,
-        })
-        .where(eq(userSettings.userId, this.owner.userId))
+      await writeSearchSettings(
+        tx,
+        this.owner.userId,
+        {
+          provider: 'deepseek',
+          encryptedApiKey: sealed,
+          nonce: JSON.parse(sealed).nonce,
+          status: 'connected',
+          lastTestedAt: new Date(),
+          lastError: null,
+        },
+        false,
+      )
     })
   }
   async saveWorkflowModels(

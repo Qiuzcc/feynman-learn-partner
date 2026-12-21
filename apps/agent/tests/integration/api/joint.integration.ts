@@ -470,7 +470,7 @@ test('两个独立进程贯通真实登录到文档恢复', async () => {
     const settingsText = JSON.stringify(await getSettings(clientA, firstUrl))
     const runText = JSON.stringify(savedRun)
     const encrypted = await pools.appPool.query(
-      'SELECT encrypted_api_key AS value FROM app.model_connections WHERE user_id = ANY($1::text[]) UNION ALL SELECT web_search_encrypted_api_key FROM app.user_settings WHERE user_id = ANY($1::text[])',
+      'SELECT encrypted_api_key AS value FROM app.model_connections WHERE user_id = ANY($1::text[]) UNION ALL SELECT encrypted_api_key FROM app.web_search_settings WHERE user_id = ANY($1::text[])',
       [[ownerA, ownerB]],
     )
     const snapshots = await pools.appPool.query(
