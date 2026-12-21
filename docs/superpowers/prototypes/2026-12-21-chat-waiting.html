@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>回复前的等待反馈 · 动效对比</title>
+<style>
+:root{color-scheme:light;--paper:#fff;--bg:#f6f7fb;--ink:#20222b;--sub:#646b7e;--line:#dfe3ed;--accent:#eef0f8;--blue:#1d4ed8;--soft:#edf2ff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#1d1e26;--bg:#14151b;--ink:#f1f2f6;--sub:#adb3c3;--line:#363949;--accent:#2d3041;--blue:#a5b4fc;--soft:#272f4d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 system-ui,"PingFang SC","Microsoft Yahei",sans-serif}
+main{width:min(960px,92%);margin:clamp(26px,7vh,78px) auto}
+header,footer,.controls,.caption,.signal,.choice-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer,.caption{justify-content:space-between}
+h1{font-size:24px;letter-spacing:-.5px;margin:0 0 4px}
+p{margin:0;color:var(--sub)}
+button,select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);cursor:pointer;border-radius:9px;padding:7px 13px}
+button:hover,select:hover{border-color:var(--blue)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.options{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:24px 0 20px}
+.option{text-align:left;padding:17px 18px 20px;border-radius:14px;min-width:0}
+.option[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 .5px var(--blue)}
+.choice-title{font-size:14px;font-weight:600;gap:7px;margin-bottom:21px}
+.choice-title:after{content:"";margin-left:auto;border:1px solid var(--line);border-radius:50%;width:14px;height:14px;background:var(--paper)}
+[aria-pressed=true] .choice-title:after{border:5px solid var(--blue);width:6px;height:6px}
+small{font-size:12px;border-radius:5px;padding:1px 6px;background:var(--soft);color:var(--blue)}
+.signal{gap:9px;font-size:15px;line-height:26px;color:var(--sub);min-height:26px}
+.motion{display:inline-flex;align-items:center;justify-content:center;height:20px;gap:3px}
+i{display:block;width:3px;height:9px;border-radius:6px;background:var(--blue);animation:breathe 1.25s ease-in-out infinite}
+i:nth-child(2){height:16px;animation-delay:-.18s}
+i:nth-child(3){animation-delay:-.36s}
+@keyframes breathe{0%,100%{transform:scaleY(.55);opacity:.55}50%{transform:scaleY(1);opacity:1}}
+.dots{gap:5px}
+.dots i{width:7px;height:7px;animation:hop 1.1s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.14s}
+.dots i:nth-child(3){animation-delay:.28s}
+@keyframes hop{0%,60%,100%{opacity:.48;transform:translateY(0)}30%{opacity:1;transform:translateY(-4px)}}
+.shine{background:linear-gradient(105deg,var(--sub) 35%,var(--blue) 50%,var(--sub) 65%);background-size:300% 100%;background-clip:text;color:transparent;animation:sweep 2s linear infinite}
+@keyframes sweep{from{background-position:100%}to{background-position:0}}
+.old{height:12px;width:12px;border-radius:50%;background:var(--ink);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 5px 26px #23386305;overflow:hidden}
+.caption,footer{padding:14px 22px;font-size:13px;color:var(--sub)}
+.caption{border-bottom:1px solid var(--line)}
+.caption b{font-weight:600;color:var(--ink)}
+.link{background:none;border:0;padding:3px;color:var(--blue)}
+.chat{padding:32px clamp(18px,5vw,60px);min-height:264px}
+.ask{width:fit-content;margin-left:auto;background:var(--accent);padding:9px 17px;border-radius:18px;font-size:16px}
+#reply{margin-top:46px;line-height:1.8;font-size:16px}
+footer{border-top:1px solid var(--line)}
+.controls{gap:8px}
+.run{background:var(--blue);color:var(--paper);border:1px solid var(--blue);font-weight:500;padding:7px 15px}
+#note{font-size:13px;margin:15px 3px}
+@media(max-width:700px){.options{grid-template-columns:1fr;gap:8px;margin:17px 0}.option{padding:12px 13px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px}.choice-title{margin:0}.choice-title:after{display:none}.signal{font-size:14px}header p{font-size:13px}.caption,footer{padding:12px 14px}.chat{min-height:222px;padding-block:22px}#reply{margin-top:32px}.controls{gap:6px}select,.run{padding:6px 9px}h1{font-size:21px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}.shine{color:var(--sub);background:none}}
+</style>
+<main>
+<header><div><h1>回复前的等待反馈</h1><p>选择一种动效，在下方预览从提问到回复的过程。</p></div></header>
+<div class="options" role="group" aria-label="选择动效">
+<button class="option" aria-pressed="true" data-title="A · 呼吸短柱"><span class="choice-title">A · 呼吸短柱 <small>推荐</small></span><span class="signal"><span class="motion" aria-hidden="true"><i></i><i></i><i></i></span>正在准备回复</span></button>
+<button class="option" aria-pressed="false" data-title="B · 跳动三点"><span class="choice-title">B · 跳动三点</span><span class="signal" aria-label="正在准备回复"><span class="motion dots" aria-hidden="true"><i></i><i></i><i></i></span></span></button>
+<button class="option" aria-pressed="false" data-title="C · 文字扫光"><span class="choice-title">C · 文字扫光</span><span class="signal"><span class="shine">正在准备回复</span></span></button>
+</div>
+<section class="sheet">
+<div class="caption"><b id="title">A · 呼吸短柱</b><button id="original" class="link">对比原版灰点</button></div>
+<div class="chat"><div class="ask">什么是 protobuf?</div><div id="reply" role="status"></div></div>
+<footer>
+<div class="controls"><label for="mode">模拟场景</label><select id="mode"><option value="wait">持续等待</option><option value="direct">直接回复</option><option value="reason">先思考再回复</option><option value="slow">等待 10 秒</option></select></div>
+<button class="run" id="play">播放完整过程</button>
+</footer>
+</section>
+<p id="note"></p>
+</main>
+<script>
+const $ = id=>document.getElementById(id)
+const options=[...document.querySelectorAll('.option')]
+const notes=['沿用会话侧栏的呼吸节奏，配合文字，让用户知道问题已收到。','占用空间最小，适合短等待。等待较久时，用户可能想知道发生了什么。','文字本身就能说明状态，扫光较柔和，适合希望减少图标的界面。']
+const reply=$('reply'),mode=$('mode')
+const answer='Protobuf（Protocol Buffers）是一种把结构化数据编码成二进制的格式。你可以先在 .proto 文件里定义消息的字段，再用不同语言编写的程序读写同一份数据。'
+let selected=0,original=false,timers=[]
+function later(fn,delay){timers.push(setTimeout(fn,delay))}
+function render(){
+ timers.forEach(clearTimeout)
+ timers=[]
+ const scenario=mode.value
+ options.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(!original && i===selected)))
+ $('title').textContent=original?'原版 · 单个灰点':options[selected].dataset.title
+ $('original').textContent=original?'返回方案 '+ 'ABC'[selected]:'对比原版灰点'
+ $('play').textContent=scenario==='wait'?'播放完整过程':'重新播放'
+ $('note').textContent=original?'当前界面用单个圆点的明暗变化表示等待。':notes[selected]
+ if(original)reply.innerHTML='<div class="signal"><span class="old" aria-label="助手正在处理"></span></div>'
+ else reply.replaceChildren(options[selected].querySelector('.signal').cloneNode(true))
+ if(scenario==='wait')return
+ if(scenario==='reason')later(()=>{reply.innerHTML='<span class="signal"><span class="shine">正在思考…</span></span>'},1600)
+ if(!original&&scenario==='slow')later(()=>{const elapsed=document.createElement('span');reply.firstElementChild.append(elapsed);let seconds=5;function tick(){elapsed.textContent='已等待 '+seconds+++' 秒';if(seconds<10)later(tick,1000)}tick()},5000)
+ later(()=>{
+ let end=matchMedia('(prefers-reduced-motion: reduce)').matches?answer.length:8
+ function type(){reply.textContent=answer.slice(0,end);if(end<answer.length){end+=2;later(type,42)}}type()
+ },{direct:2200,reason:4100,slow:10000}[scenario])
+}
+options.forEach((button,i)=>button.onclick=()=>{selected=i;original=false;render()})
+$('original').onclick=()=>{original=!original;render()}
+mode.onchange=render
+$('play').onclick=()=>{if(mode.value==='wait')mode.value='reason';render()}
+render()
+</script>
+</html>

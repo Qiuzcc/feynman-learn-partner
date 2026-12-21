@@ -1,6 +1,7 @@
 import { useAuiState } from '@assistant-ui/react'
-import type { PropsWithChildren } from 'react'
+import { useEffect, useState, type PropsWithChildren } from 'react'
 import { ChainOfThoughtGroup } from '@/components/assistant-ui/elements/chain-of-thought.aui'
+import { ShimmerLabel } from '@/components/assistant-ui/elements/surfaces'
 import type { ThreadGroupPart } from '@/components/assistant-ui/elements/thread-components-context'
 import { SourceIcons } from '@/components/assistant-ui/elements/web-source.aui'
 import {
@@ -9,6 +10,35 @@ import {
   type ProcessPart,
 } from './chain-of-thought-summary'
 import { toolState } from './web-tool'
+
+const shimmerColor = '[--shimmer-color:var(--primary)]'
+
+export function ChatReplyIndicator() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const start = Date.now()
+    const timer = window.setInterval(() => {
+      const elapsed = Math.floor((Date.now() - start) / 1000)
+      if (elapsed >= 5) setSeconds(elapsed)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  return (
+    <span
+      data-slot="aui_assistant-message-indicator"
+      role="status"
+      className="inline-flex items-baseline gap-2 text-meta text-muted-foreground"
+    >
+      <ShimmerLabel className={shimmerColor}>正在准备回复…</ShimmerLabel>
+      {seconds > 0 && (
+        <span aria-hidden="true" className="text-caption tabular-nums">
+          已等待 {seconds} 秒
+        </span>
+      )}
+    </span>
+  )
+}
 
 export function ChatProcessGroup({
   group,
@@ -40,6 +70,7 @@ export function ChatProcessGroup({
     }
   }
   const summary = summarizeProcess(items)
+  const thinking = items.some(item => item.type === 'reasoning' && item.running)
   return (
     <ChainOfThoughtGroup
       group={group}
@@ -48,9 +79,12 @@ export function ChatProcessGroup({
       )}
       summary={
         <>
-          <span className="min-w-0 wrap-anywhere">
+          <ShimmerLabel
+            active={thinking}
+            className={`min-w-0 wrap-anywhere ${shimmerColor}`}
+          >
             {formatSummary(summary)}
-          </span>
+          </ShimmerLabel>
           <SourceIcons sources={summary.sources} />
         </>
       }

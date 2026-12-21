@@ -1,5 +1,5 @@
 import { ChatTool } from './chat-tool'
-import { ChatProcessGroup } from './chat-process'
+import { ChatProcessGroup, ChatReplyIndicator } from './chat-process'
 import { MermaidBlock } from '@/components/markdown/mermaid/block'
 import type { Scope } from '@/lib/workspace'
 import { KNOWLEDGE_DOC_COMMAND } from '@/lib/slash-commands'
@@ -151,6 +151,7 @@ export const Assistant = ({
   const components = useMemo<ThreadComponents>(
     () => ({
       Welcome: WelcomeHero,
+      Indicator: ChatReplyIndicator,
       ProcessGroup: ChatProcessGroup,
       ToolFallback: ChatTool,
       Mermaid: MermaidBlock,
