@@ -197,14 +197,12 @@ test('新用户百炼共享密钥可直接搜索、使用模型工具和语音�
     },
   })
   try {
-    await db
-      .insert(user)
-      .values({
-        id: userId,
-        email: userId + '@test.invalid',
-        name: 'test',
-        emailVerified: true,
-      })
+    await db.insert(user).values({
+      id: userId,
+      email: userId + '@test.invalid',
+      name: 'test',
+      emailVerified: true,
+    })
     const { settings } = await store.connectServices(
       0,
       {
@@ -247,6 +245,124 @@ test('新用户百炼共享密钥可直接搜索、使用模型工具和语音�
         call => call.host === 'test.cn-beijing.maas.aliyuncs.com',
       ),
     )
+  } finally {
+    await db.delete(user).where(eq(user.id, userId))
+    await pools.close()
+  }
+})
+
+test('火山三类密钥独立，追加百炼搜索不改选，切换失败保留原选择', async () => {
+  const pools = await prepareBackendDatabase(),
+    userId = randomUUID(),
+    db = pools.db
+  const credentials = createCredentials(randomBytes(32).toString('base64'))
+  const ali = createBailianFixture()
+  const requests = new Map<string, Set<string>>()
+  let denied = true
+  const store = new SettingsStore(
+    { userId },
+    {
+      db,
+      credentials,
+      fetchImpl: async (input, init) => {
+        const url = new URL(String(input))
+        if (url.hostname.endsWith('.maas.aliyuncs.com'))
+          return ali.fetchImpl(input, init)
+        const key = new Headers(init?.headers).get('authorization')!
+        const hosts = requests.get(key) ?? new Set()
+        hosts.add(url.hostname)
+        requests.set(key, hosts)
+        if (url.hostname === 'ark.cn-beijing.volces.com') {
+          assert.equal(url.pathname, '/api/v3/chat/completions')
+          return Response.json({ choices: [{ message: { content: 'ok' } }] })
+        }
+        if (url.pathname.endsWith('/fetch'))
+          return denied
+            ? new Response(null, { status: 403 })
+            : Response.json({
+                Result: { Data: { ContentText: 'text', StatusCode: 200 } },
+              })
+        return Response.json({
+          Result: {
+            WebResults: [{ Url: 'https://example.org', Title: 'Source' }],
+          },
+        })
+      },
+      openSpeech(config, emit) {
+        assert.equal(config.apiKey, 'voice-only')
+        assert.equal(config.provider, 'volcengine')
+        emit({ type: 'ready' })
+        return { send() {}, async finish() {}, abort() {} }
+      },
+    },
+  )
+  const signal = new AbortController().signal
+  try {
+    await db
+      .insert(user)
+      .values({
+        id: userId,
+        email: userId + '@test.invalid',
+        name: 'test',
+        emailVerified: true,
+      })
+    const input = {
+      provider: 'volcengine' as const,
+      modelIds: ['doubao-seed-2-2-turbo-261215'],
+      speech: true,
+      webSearch: true,
+      credentials: {
+        models: { apiKey: 'ark-only' },
+        speech: { apiKey: 'voice-only' },
+        webSearch: { apiKey: 'search-only' },
+      },
+    }
+    const first = await store.connectServices(0, input, signal)
+    assert.equal(first.settings.speechSettings.active, 'volcengine')
+    assert.equal(first.settings.searchSettings.active, null)
+    assert.equal(
+      first.results.find(r => r.service === 'webSearch')?.errorCode,
+      'permission',
+    )
+    denied = false
+    const added = await store.connectServices(1, input, signal)
+    assert.equal(added.settings.searchSettings.active, 'volcengine')
+    assert.deepEqual(
+      requests,
+      new Map([
+        ['Bearer ark-only', new Set(['ark.cn-beijing.volces.com'])],
+        ['Bearer search-only', new Set(['open.feedcoopapi.com'])],
+      ]),
+    )
+    const mixed = await store.connectServices(
+      2,
+      {
+        provider: 'bailian',
+        speech: false,
+        webSearch: true,
+        modelIds: [],
+        credentials: { shared: { apiKey: 'synthetic', workspaceId: 'test' } },
+      },
+      signal,
+    )
+    assert.equal(mixed.settings.searchSettings.active, 'volcengine')
+    assert.deepEqual(
+      mixed.settings.conversationDefaults,
+      first.settings.conversationDefaults,
+    )
+    const switched = await store.manageService(
+      3,
+      { action: 'switch', service: 'webSearch', provider: 'bailian' },
+      signal,
+    )
+    assert.equal(switched.settings.searchSettings.active, 'bailian')
+    denied = true
+    const rejected = await store.manageService(
+      4,
+      { action: 'switch', service: 'webSearch', provider: 'volcengine' },
+      signal,
+    )
+    assert.deepEqual(rejected.settings, switched.settings)
   } finally {
     await db.delete(user).where(eq(user.id, userId))
     await pools.close()

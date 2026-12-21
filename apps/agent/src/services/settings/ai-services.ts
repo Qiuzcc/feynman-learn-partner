@@ -13,7 +13,12 @@ import {
   type ServiceResult,
 } from '../../schemas/settings'
 import type { SettingsDeps, View, Tx } from './settings'
-import { getAiServicePresets, modelBaseUrl } from './ai-service-model-presets'
+import { createVolcengineSearchClient } from '../../mastra/tools/volcengine-search'
+import {
+  getAiServicePresets,
+  modelBaseUrl,
+  enabledPlatforms,
+} from './ai-service-model-presets'
 import {
   resolveBailianCredential,
   bindBailianCredential,
@@ -65,6 +70,8 @@ export function providerSearch(
   workspaceId?: string,
   fetchImpl: typeof fetch = fetch,
 ): SearchClient {
+  if (provider === 'volcengine')
+    return createVolcengineSearchClient({ apiKey, fetchImpl })
   if (provider === 'deepseek')
     return createDeepSeekClient({ apiKey, fetchImpl })
   if (provider === 'bailian' && workspaceId)
@@ -135,7 +142,9 @@ export async function connect(
   const input = parsed.data
   const { provider, modelIds } = input
   const { current, userId, db, credentials, signal } = ctx
-  const preset = getAiServicePresets(['bailian']).find(p => p.id === provider)
+  const preset = getAiServicePresets(enabledPlatforms).find(
+    p => p.id === provider,
+  )
   if (!preset || modelIds.some(id => !preset.models.some(m => m.id === id)))
     throw new SettingsError(400, 'Unknown platform or model')
   const selected = preset.models.filter(m => modelIds.includes(m.id))
@@ -202,37 +211,44 @@ export async function connect(
       }))
     else jobs.push(() => checkModel(ctx, modelKey, baseUrl, m.id))
   }
-  const voiceKey = shared?.apiKey ?? own?.speech?.apiKey
+  const storedSpeech = speech.providers.some(
+    p => p.provider === provider && p.configured,
+  )
+  const storedSearch = search.providers.some(p => p.provider === provider)
+  if (
+    (own?.speech && 'connectionId' in own.speech && !storedSpeech) ||
+    (own?.webSearch && 'connectionId' in own.webSearch && !storedSearch)
+  )
+    throw new SettingsError(400, 'Invalid service connection')
+  const voiceKey =
+    shared?.apiKey ??
+    (own?.speech && 'apiKey' in own.speech ? own.speech.apiKey : undefined)
   const voice =
     input.speech && voiceKey
       ? speechConfig(provider, voiceKey, shared?.workspaceId)
       : null
-  if (voice) {
-    if (speech.providers.some(p => p.provider === provider && p.configured))
-      skip('speech')
-    else
-      jobs.push(async () =>
-        outcome(
-          'speech',
-          await testSpeechConnection(voice, signal, ctx.openSpeech),
-        ),
-      )
+  if (input.speech && storedSpeech) skip('speech')
+  else if (voice) {
+    jobs.push(async () =>
+      outcome(
+        'speech',
+        await testSpeechConnection(voice, signal, ctx.openSpeech),
+      ),
+    )
   }
-  const searchKey = shared?.apiKey ?? own?.webSearch?.apiKey
-  if (input.webSearch && searchKey) {
-    if (search.providers.some(p => p.provider === provider)) skip('webSearch')
-    else
-      jobs.push(() =>
-        checkSearch(
-          providerSearch(
-            provider,
-            searchKey,
-            shared?.workspaceId,
-            ctx.fetchImpl,
-          ),
-          signal,
-        ),
-      )
+  const searchKey =
+    shared?.apiKey ??
+    (own?.webSearch && 'apiKey' in own.webSearch
+      ? own.webSearch.apiKey
+      : undefined)
+  if (input.webSearch && storedSearch) skip('webSearch')
+  else if (input.webSearch && searchKey) {
+    jobs.push(() =>
+      checkSearch(
+        providerSearch(provider, searchKey, shared?.workspaceId, ctx.fetchImpl),
+        signal,
+      ),
+    )
   }
   const results = await runProbes(jobs, signal)
   const passed = results.filter(r => r.status === 'saved')
@@ -251,15 +267,13 @@ export async function connect(
     for (const r of passed) {
       if (r.service === 'models' && modelKey) {
         if (insertConnection) {
-          await tx
-            .insert(modelConnections)
-            .values({
-              ...platform,
-              id: connectionId,
-              ...(ref
-                ? sharedKey(ref)
-                : sealedKey(ctx, 'model', connectionId, modelKey)),
-            })
+          await tx.insert(modelConnections).values({
+            ...platform,
+            id: connectionId,
+            ...(ref
+              ? sharedKey(ref)
+              : sealedKey(ctx, 'model', connectionId, modelKey)),
+          })
           insertConnection = false
         }
         const m = selected.find(item => item.id === r.modelId)!

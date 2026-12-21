@@ -234,8 +234,18 @@ export const connectServicesInput = z
       provider: z.literal('volcengine'),
       credentials: z.strictObject({
         models: z.union([reference, ownSource]).optional(),
-        speech: ownSource.optional(),
-        webSearch: ownSource.optional(),
+        speech: z
+          .union([
+            ownSource,
+            z.strictObject({ connectionId: z.literal('speech:volcengine') }),
+          ])
+          .optional(),
+        webSearch: z
+          .union([
+            ownSource,
+            z.strictObject({ connectionId: z.literal('webSearch:volcengine') }),
+          ])
+          .optional(),
       }),
     }),
   ])

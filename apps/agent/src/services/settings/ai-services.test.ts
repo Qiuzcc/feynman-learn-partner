@@ -68,3 +68,27 @@ it('仅明确不支持的能力在请求前被拦截，历史模型继续可用'
     }
   }
 })
+
+it('火山只接受本次勾选服务和同用途引用', () => {
+  const base = {
+    provider: 'volcengine',
+    speech: true,
+    webSearch: false,
+    modelIds: [],
+  }
+  for (const credentials of [
+    { speech: { apiKey: 'test' } },
+    { speech: { connectionId: 'speech:volcengine' } },
+  ])
+    expect(
+      connectServicesInput.safeParse({ ...base, credentials }).success,
+    ).toBe(true)
+  for (const credentials of [
+    { speech: { connectionId: 'webSearch:volcengine' } },
+    { speech: { apiKey: 'test' }, models: { apiKey: 'test' } },
+    { shared: { apiKey: 'test', workspaceId: 'ws' } },
+  ])
+    expect(
+      connectServicesInput.safeParse({ ...base, credentials }).success,
+    ).toBe(false)
+})

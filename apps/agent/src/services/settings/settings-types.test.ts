@@ -79,6 +79,7 @@ describe('PROVIDER_PRESETS', () => {
   it('contains the supported providers in display order', () => {
     expect(PROVIDER_PRESETS.map(item => item.id)).toEqual([
       'bailian',
+      'volcengine',
       'deepseek',
       'glm',
       'minimax',
