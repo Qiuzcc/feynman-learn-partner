@@ -1,9 +1,14 @@
+import { openServiceKey } from '../services/settings/bailian-credentials'
 import { searchScope } from '../services/settings/search-settings'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import { createDatabasePools } from '../db/pools'
-import { modelConnections, webSearchSettings } from '../db/schema'
+import {
+  speechSettings,
+  modelConnections,
+  webSearchSettings,
+} from '../db/schema'
 import { readBackendConfig } from '../config/env'
 import { createCredentials } from '../services/settings/credentials'
 
@@ -82,16 +87,29 @@ async function run() {
   try {
     let verified = 0
     for (const row of await pools.db.select().from(modelConnections)) {
-      credentials.open(
+      await openServiceKey(
+        pools.db,
+        credentials,
         { userId: row.userId, id: row.id, purpose: 'model' },
-        row.encryptedApiKey,
+        row,
       )
       verified++
     }
     for (const row of await pools.db.select().from(webSearchSettings)) {
-      credentials.open(
+      await openServiceKey(
+        pools.db,
+        credentials,
         searchScope(row.userId, row.provider),
-        row.encryptedApiKey,
+        row,
+      )
+      verified++
+    }
+    for (const row of await pools.db.select().from(speechSettings)) {
+      await openServiceKey(
+        pools.db,
+        credentials,
+        { userId: row.userId, id: row.provider, purpose: 'speech' },
+        row,
       )
       verified++
     }

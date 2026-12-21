@@ -107,6 +107,19 @@ export const threadExecutions = app.table('thread_executions', {
     .notNull(),
 })
 
+export const bailianCredentials = app.table(
+  'bailian_credentials',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    workspaceId: text('workspace_id').notNull(),
+    encryptedApiKey: text('encrypted_api_key').notNull(),
+    ...dates(),
+  },
+  t => [unique('bailian_id_owner').on(t.userId, t.id)],
+)
 export const modelConnections = app.table(
   'model_connections',
   {
@@ -117,11 +130,21 @@ export const modelConnections = app.table(
     providerId: text('provider_id').notNull(),
     providerName: text('provider_name').notNull(),
     baseUrl: text('base_url').notNull(),
-    encryptedApiKey: text('encrypted_api_key').notNull(),
-    nonce: text('nonce').notNull(),
+    encryptedApiKey: text('encrypted_api_key'),
+    bailianCredentialId: text('bailian_credential_id'),
+    nonce: text('nonce'),
     ...dates(),
   },
   t => [
+    foreignKey({
+      name: 'model_bailian_owner_fk',
+      columns: [t.userId, t.bailianCredentialId],
+      foreignColumns: [bailianCredentials.userId, bailianCredentials.id],
+    }),
+    check(
+      'model_credential_source',
+      sql`(${t.bailianCredentialId} IS NULL AND ${t.encryptedApiKey} IS NOT NULL AND ${t.nonce} IS NOT NULL) OR (${t.bailianCredentialId} IS NOT NULL AND ${t.providerId}='bailian' AND ${t.encryptedApiKey} IS NULL AND ${t.nonce} IS NULL)`,
+    ),
     unique('model_connections_id_owner_unique').on(t.id, t.userId),
     unique('model_connections_owner_provider_url_unique').on(
       t.userId,
@@ -173,11 +196,26 @@ export const speechSettings = app.table(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     provider: text('provider').$type<SpeechProvider>().notNull(),
-    encryptedApiKey: text('encrypted_api_key').notNull(),
+    encryptedApiKey: text('encrypted_api_key'),
+    bailianCredentialId: text('bailian_credential_id'),
     workspaceId: text('workspace_id'),
+    status: text('status').notNull().default('untested'),
+    lastTestedAt: timestamp('last_tested_at', { withTimezone: true }),
+    lastError: text('last_error'),
     ...dates(),
   },
-  t => [primaryKey({ columns: [t.userId, t.provider] })],
+  t => [
+    foreignKey({
+      name: 'speech_bailian_owner_fk',
+      columns: [t.userId, t.bailianCredentialId],
+      foreignColumns: [bailianCredentials.userId, bailianCredentials.id],
+    }),
+    check(
+      'speech_credential_source',
+      sql`(${t.bailianCredentialId} IS NULL AND ${t.encryptedApiKey} IS NOT NULL) OR (${t.bailianCredentialId} IS NOT NULL AND ${t.provider}='bailian' AND ${t.encryptedApiKey} IS NULL)`,
+    ),
+    primaryKey({ columns: [t.userId, t.provider] }),
+  ],
 )
 
 export type SearchProvider = 'deepseek' | 'bailian' | 'volcengine'
@@ -188,14 +226,26 @@ export const webSearchSettings = app.table(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     provider: text('provider').$type<SearchProvider>().notNull(),
-    encryptedApiKey: text('encrypted_api_key').notNull(),
-    nonce: text('nonce').notNull(),
+    encryptedApiKey: text('encrypted_api_key'),
+    bailianCredentialId: text('bailian_credential_id'),
+    nonce: text('nonce'),
     status: text('status').notNull().default('untested'),
     lastTestedAt: timestamp('last_tested_at', { withTimezone: true }),
     lastError: text('last_error'),
     ...dates(),
   },
-  t => [primaryKey({ columns: [t.userId, t.provider] })],
+  t => [
+    foreignKey({
+      name: 'search_bailian_owner_fk',
+      columns: [t.userId, t.bailianCredentialId],
+      foreignColumns: [bailianCredentials.userId, bailianCredentials.id],
+    }),
+    check(
+      'search_credential_source',
+      sql`(${t.bailianCredentialId} IS NULL AND ${t.encryptedApiKey} IS NOT NULL AND ${t.nonce} IS NOT NULL) OR (${t.bailianCredentialId} IS NOT NULL AND ${t.provider}='bailian' AND ${t.encryptedApiKey} IS NULL AND ${t.nonce} IS NULL)`,
+    ),
+    primaryKey({ columns: [t.userId, t.provider] }),
+  ],
 )
 export const userSettings = app.table(
   'user_settings',

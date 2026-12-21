@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 
 export type Scope = {
   userId: string
-  purpose: 'model' | 'search' | 'speech'
+  purpose: 'model' | 'search' | 'speech' | 'bailian'
   id: string
 }
 type Envelope = { version: 1; nonce: string; tag: string; ciphertext: string }

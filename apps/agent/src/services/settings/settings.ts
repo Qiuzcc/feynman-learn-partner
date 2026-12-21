@@ -1,3 +1,4 @@
+import { openServiceKey, cleanUnusedCredentials } from './bailian-credentials'
 import {
   searchRecord,
   searchScope,
@@ -213,7 +214,9 @@ export class SettingsStore {
         .returning({ id: userSettings.userId })
       if (!updated.length)
         throw new SettingsError(409, 'Settings version conflict')
-      return work(tx)
+      const result = await work(tx)
+      await cleanUnusedCredentials(tx, this.owner.userId)
+      return result
     })
   }
 
@@ -228,7 +231,7 @@ export class SettingsStore {
   ): Promise<SpeechSettingsResponse> {
     const { userId } = this.owner
     const { db, credentials, openSpeech } = this.deps
-    const config = await prepareSpeechSettings(
+    const { bailianCredentialId, ...config } = await prepareSpeechSettings(
       db,
       credentials,
       userId,
@@ -250,7 +253,10 @@ export class SettingsStore {
     // 验证期间不持有数据库锁。提交时再次比较版本，仅写入已验证的配置。
     return this.versionedChange(version, async tx => {
       signal.throwIfAborted()
-      await writeSpeechSettings(tx, credentials, userId, config)
+      await writeSpeechSettings(tx, credentials, userId, {
+        ...config,
+        bailianCredentialId,
+      })
       return readSpeechSettings(tx, userId)
     })
   }
@@ -269,7 +275,12 @@ export class SettingsStore {
     if (!rows[0]) throw new SettingsError(404, 'Model not found')
     return {
       row: rows[0],
-      key: this.deps.credentials.open(this.scope(id), rows[0].encryptedApiKey),
+      key: await openServiceKey(
+        this.deps.db,
+        this.deps.credentials,
+        this.scope(id),
+        rows[0],
+      ),
     }
   }
   async runtimeModel(
@@ -312,9 +323,11 @@ export class SettingsStore {
   async webSearchApiKey(): Promise<string | null> {
     const row = await searchRecord(this.deps.db, this.owner.userId, 'deepseek')
     return row
-      ? this.deps.credentials.open(
+      ? openServiceKey(
+          this.deps.db,
+          this.deps.credentials,
           searchScope(this.owner.userId, 'deepseek'),
-          row.encryptedApiKey,
+          row,
         )
       : null
   }
@@ -334,6 +347,8 @@ export class SettingsStore {
     return sanitized
   }
   async createModels(version: number, input: CreateModelsInput): Promise<View> {
+    if (['bailian', 'volcengine'].includes(input.providerId))
+      throw new SettingsError(400, 'Use AI service setup')
     if (
       input.providerId === 'custom' &&
       input.models.some(model => model.reasoningLevels?.length)
@@ -462,7 +477,12 @@ export class SettingsStore {
     const current = await this.getSettings()
     const target = current.models.find(model => model.id === id)
     if (!target) throw new SettingsError(404, 'Model not found')
-    const { key } = await this.secret(target.connectionId)
+    const { key, row } = await this.secret(target.connectionId)
+    if (
+      ['bailian', 'volcengine'].includes(row.providerId) &&
+      input.apiKey?.trim()
+    )
+      throw new SettingsError(400, 'Confirm service key replacement')
     const apiKey = input.apiKey?.trim() ? input.apiKey : key
     await this.test(apiKey, {
       apiKey,
@@ -471,19 +491,21 @@ export class SettingsStore {
         .map(model => ({ modelId: model.modelId, baseUrl: target.baseUrl })),
     })
     return this.transaction(version, async tx => {
-      const sealed = this.deps.credentials.seal(
-        this.scope(target.connectionId),
-        apiKey,
-      )
-      await tx
-        .update(modelConnections)
-        .set({ encryptedApiKey: sealed, nonce: JSON.parse(sealed).nonce })
-        .where(
-          and(
-            eq(modelConnections.id, target.connectionId),
-            eq(modelConnections.userId, this.owner.userId),
-          ),
+      if (input.apiKey?.trim()) {
+        const sealed = this.deps.credentials.seal(
+          this.scope(target.connectionId),
+          apiKey,
         )
+        await tx
+          .update(modelConnections)
+          .set({ encryptedApiKey: sealed, nonce: JSON.parse(sealed).nonce })
+          .where(
+            and(
+              eq(modelConnections.id, target.connectionId),
+              eq(modelConnections.userId, this.owner.userId),
+            ),
+          )
+      }
       await tx
         .update(modelEntries)
         .set({
