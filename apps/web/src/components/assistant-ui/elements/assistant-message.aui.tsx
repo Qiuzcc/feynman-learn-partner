@@ -1,3 +1,4 @@
+import { ReasoningStep } from './reasoning-step.aui'
 import { Image as MessageImage } from './image'
 import { MarkdownText } from './markdown-text'
 import {
@@ -115,17 +116,6 @@ const withTasks =
 const taskAwareGroupBy = withTasks(messageGroupBy)
 const processWithTasks = withTasks(processGroupBy)
 
-function ProcessText({ group }: { group: ThreadGroupPart }) {
-  return useAuiState(s =>
-    group.indices
-      .map(i => {
-        const p = s.message.parts[i]
-        return p?.type === 'reasoning' ? p.text : ''
-      })
-      .join(''),
-  )
-}
-
 const MessageError: FC = () => {
   return (
     <MessagePrimitive.Error>
@@ -229,7 +219,7 @@ export const AssistantMessage: FC = () => {
                     <ReasoningGroup group={part}>{children}</ReasoningGroup>
                   )
                 }
-                if (ProcessGroup) return <ProcessText group={part} />
+                if (ProcessGroup) return <ReasoningStep group={part} />
                 const running = part.status.type === 'running'
                 return (
                   <ReasoningRoot streaming={running}>
