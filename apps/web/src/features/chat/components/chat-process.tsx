@@ -43,6 +43,9 @@ export function ChatProcessGroup({
   return (
     <ChainOfThoughtGroup
       group={group}
+      requiresAction={items.some(
+        item => item.type === 'tool-call' && item.state === 'action',
+      )}
       summary={
         <>
           <span className="min-w-0 wrap-anywhere">

@@ -17,16 +17,34 @@ export function toolKind(name: string) {
 export type ToolState =
   'running' | 'action' | 'success' | 'failed' | 'cancelled'
 type ToolStateInput = {
+  toolName?: string
+  approval?: unknown
+  interrupt?: unknown
   status: ToolCallMessagePartStatus
   isError?: boolean
   isPreliminary?: boolean
 }
 export function toolState({
+  toolName,
+  approval,
+  interrupt,
   status,
   isError,
   isPreliminary,
 }: ToolStateInput): ToolState {
-  if (status.type === 'requires-action') return 'action'
+  if (status.type === 'requires-action') {
+    // The SDK prioritizes pending calls over cancellation. Server-side web
+    // tools have no client action when the stream ends without a result.
+    if (
+      status.reason === 'tool-calls' &&
+      !approval &&
+      !interrupt &&
+      toolName &&
+      toolKind(toolName) !== 'other'
+    )
+      return 'cancelled'
+    return 'action'
+  }
   if (status.type === 'incomplete')
     return status.reason === 'cancelled' ? 'cancelled' : 'failed'
   if (isError) return 'failed'

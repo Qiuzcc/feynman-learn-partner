@@ -27,7 +27,7 @@ export function WebSearch(props: WebSearchProps) {
         <div>{labels[props.status]}</div>
       )}
       {results && (
-        <div className="mt-1 text-sm">
+        <div className="mt-1 text-meta">
           {!results.length && '未找到结果'}
           {(expanded ? results : results.slice(0, previewCount)).map(
             (source, i) => (

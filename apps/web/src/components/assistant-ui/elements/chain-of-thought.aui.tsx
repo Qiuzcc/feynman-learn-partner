@@ -31,15 +31,19 @@ export function ProcessStep({
 export function ChainOfThoughtGroup({
   group,
   summary,
+  requiresAction = group.counts.requiresAction > 0,
   children,
-}: PropsWithChildren<{ group: ThreadGroupPart; summary: ReactNode }>) {
+}: PropsWithChildren<{
+  group: ThreadGroupPart
+  summary: ReactNode
+  requiresAction?: boolean
+}>) {
   const pending = useAuiState(
     s =>
       s.message.status?.type === 'running' &&
       group.indices.at(-1) === s.message.parts.length - 1,
   )
   const [choice, setChoice] = useState<boolean>()
-  const requiresAction = group.counts.requiresAction > 0
   const open = requiresAction || (choice ?? pending)
   const ref = useRef<HTMLDivElement>(null)
   const lock = useScrollLock(ref, 200)
@@ -47,7 +51,7 @@ export function ChainOfThoughtGroup({
     <CollapsibleRoot
       ref={ref}
       data-slot="aui_chain-of-thought"
-      className="my-2 min-w-0 text-sm text-muted-foreground"
+      className="my-2 min-w-0 text-meta text-muted-foreground"
       open={open}
       onOpenChange={next => {
         if (!requiresAction) {
