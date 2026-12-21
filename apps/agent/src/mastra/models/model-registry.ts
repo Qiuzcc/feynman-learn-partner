@@ -19,12 +19,14 @@ export type RuntimeModelResolver = (args: {
 export function createRuntimeModel(
   config: ConversationRuntimeConfig,
   apiKey: string,
+  fetchImpl?: typeof fetch,
 ): MastraModelConfig {
   return createOpenAICompatibleModel({
     baseURL: config.baseUrl,
     modelId: config.modelId,
     providerName: config.providerName,
     apiKey,
+    ...(fetchImpl ? { fetchImpl } : {}),
   })
 }
 

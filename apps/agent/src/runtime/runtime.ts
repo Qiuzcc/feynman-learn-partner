@@ -1,3 +1,4 @@
+import type { ConversationRuntimeConfig as ModelConfigForCapability } from '../services/settings/settings-types'
 import type { LanguageModel } from 'ai'
 import { RequestContext } from '@mastra/core/request-context'
 import type { MastraModelConfig } from '@mastra/core/llm'
@@ -12,7 +13,10 @@ import {
   toReasoningProviderOptions,
 } from '../mastra/models/model-registry'
 import type { SearchClient } from '../mastra/tools/search-client'
-import { modelReasoning } from '../services/settings/provider-presets'
+import {
+  modelReasoning,
+  PROVIDER_PRESETS,
+} from '../services/settings/provider-presets'
 import { getAvailableContextLimits } from '../services/settings/settings-types'
 import type { ConversationRuntimeConfig } from '../services/settings/settings-types'
 import { generateWelcomeSuggestions } from '../services/conversation/suggestions-service'
@@ -52,6 +56,21 @@ export class RuntimeError extends Error {
   }
 }
 
+export function requireModelCapability(
+  config: Pick<ModelConfigForCapability, 'providerId' | 'modelId'>,
+  capability: 'tools' | 'structuredOutput',
+) {
+  const model = PROVIDER_PRESETS.find(
+    p => p.id === config.providerId,
+  )?.models.find(m => m.id === config.modelId)
+  if (model?.[capability] === false)
+    throw new RuntimeError(
+      409,
+      capability === 'tools'
+        ? '此模型不支持工具调用，请切换模型。'
+        : '此模型不支持结构化输出，请更换会话默认模型后再评估。',
+    )
+}
 export function runtimeFor(deps: RuntimeDeps) {
   function bindingFromEntry(
     row: typeof modelEntries.$inferSelect,
@@ -212,12 +231,17 @@ export function runtimeFor(deps: RuntimeDeps) {
     return request
   }
 
-  async function resolveModel(owner: Owner, ref: Ref): Promise<LanguageModel> {
+  async function resolveModel(
+    owner: Owner,
+    ref: Ref,
+    capability?: 'tools',
+  ): Promise<LanguageModel> {
     const { config, apiKey } = await settingsFor(owner, {
       db: deps.db,
       credentials: deps.credentials,
     }).runtimeModel(ref)
-    return createRuntimeModel(config, apiKey) as LanguageModel
+    if (capability) requireModelCapability(config, capability)
+    return createRuntimeModel(config, apiKey, deps.fetchImpl) as LanguageModel
   }
 
   async function resolveGeneration(requestContext: RequestContext) {
@@ -227,18 +251,23 @@ export function runtimeFor(deps: RuntimeDeps) {
 
   async function resolveDefaultGeneration(owner: Owner) {
     const { binding, contextLimit } = await bindDefaultModel(owner)
-    const { model, providerOptions } = await generationFor(owner, binding)
+    const { model, providerOptions } = await generationFor(owner, binding, true)
     return { model: model as LanguageModel, providerOptions, contextLimit }
   }
 
-  async function generationFor(owner: Owner, binding: Binding) {
+  async function generationFor(
+    owner: Owner,
+    binding: Binding,
+    assessment = false,
+  ) {
     const { config, apiKey } = await settingsFor(owner, deps).runtimeModel(
       binding,
       binding.reasoningLevel,
     )
+    if (assessment) requireModelCapability(config, 'structuredOutput')
     const { reasoningLevel } = binding
     return {
-      model: createRuntimeModel(config, apiKey),
+      model: createRuntimeModel(config, apiKey, deps.fetchImpl),
       providerOptions: toReasoningProviderOptions({
         providerId: config.providerId,
         modelId: config.modelId,
@@ -317,6 +346,7 @@ export function runtimeFor(deps: RuntimeDeps) {
     })
     return generateWelcomeSuggestions({
       runtimeConfig: config,
+      ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
       apiKey,
       workingMemory,
       ...(signal ? { signal } : {}),

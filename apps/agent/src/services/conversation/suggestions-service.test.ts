@@ -56,6 +56,7 @@ describe('generateWelcomeSuggestions', () => {
     expect(mocks.createRuntimeModel).toHaveBeenCalledWith(
       runtimeConfig,
       'secret-key',
+      undefined,
     )
     const request = mocks.generateText.mock.calls[0]?.[0] as {
       prompt: string

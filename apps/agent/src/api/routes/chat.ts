@@ -282,7 +282,7 @@ export function chatFor(deps: ChatDeps) {
     const body = parseWith(requestSchema, await parseJson(request))
     const thread = await scoped.ownedThread(owner, body.memory.thread)
     const binding = await deps.runtime.bindModel(owner, thread.id)
-    await deps.runtime.resolveModel(owner, binding)
+    await deps.runtime.resolveModel(owner, binding, 'tools')
 
     const ready = deferred<Response>()
     const completion = deferred<void>()

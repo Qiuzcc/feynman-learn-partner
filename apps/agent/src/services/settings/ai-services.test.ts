@@ -42,3 +42,29 @@ it('校验开关、批次、凭据来源和工作空间', () => {
       false,
     )
 })
+
+import { requireModelCapability } from '../../runtime/runtime'
+import { PROVIDER_PRESETS } from './provider-presets'
+it('仅明确不支持的能力在请求前被拦截，历史模型继续可用', () => {
+  const m = PROVIDER_PRESETS.find(p => p.id === 'bailian')!.models[0]!
+  for (const action of ['tools', 'structuredOutput'] as const) {
+    const before = m[action]
+    try {
+      m[action] = false
+      expect(() =>
+        requireModelCapability(
+          { providerId: 'bailian', modelId: m.id },
+          action,
+        ),
+      ).toThrow(/模型/)
+      expect(() =>
+        requireModelCapability(
+          { providerId: 'bailian', modelId: 'legacy' },
+          action,
+        ),
+      ).not.toThrow()
+    } finally {
+      m[action] = before
+    }
+  }
+})

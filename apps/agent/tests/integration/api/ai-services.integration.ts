@@ -175,3 +175,80 @@ test('版本化接入接口不回显凭据，区分 400、409、422 和部分成
     await pools.close()
   }
 })
+import { createBailianFixture } from '../../helpers/providers'
+import { createWebFetchTool } from '../../../src/mastra/tools/web-fetch'
+import { createWebSearchTool } from '../../../src/mastra/tools/web-search'
+import { createSpeechResolver } from '../../../src/services/settings/speech'
+test('新用户百炼共享密钥可直接搜索、使用模型工具和语音，无 DeepSeek 请求', async () => {
+  const fixture = createBailianFixture()
+  const pools = await prepareBackendDatabase(),
+    userId = randomUUID(),
+    db = pools.db
+  const credentials = createCredentials(randomBytes(32).toString('base64'))
+  const owner = { userId, resourceId: userId }
+  const store = new SettingsStore(owner, {
+    db,
+    credentials,
+    fetchImpl: fixture.fetchImpl,
+    openSpeech(config, emit) {
+      assert.equal(config.provider, 'bailian')
+      emit({ type: 'ready' })
+      return { send() {}, async finish() {}, abort() {} }
+    },
+  })
+  try {
+    await db
+      .insert(user)
+      .values({
+        id: userId,
+        email: userId + '@test.invalid',
+        name: 'test',
+        emailVerified: true,
+      })
+    const { settings } = await store.connectServices(
+      0,
+      {
+        provider: 'bailian',
+        speech: true,
+        webSearch: true,
+        modelIds: ['qwen3.7-plus'],
+        credentials: { shared: { apiKey: 'synthetic', workspaceId: 'test' } },
+      },
+      new AbortController().signal,
+    )
+    assert.equal(settings.speechSettings.active, 'bailian')
+    assert.equal(settings.searchSettings.active, 'bailian')
+    assert.equal(settings.webSearch.apiKeyConfigured, false)
+    assert.equal(settings.reusableConnections.length, 1)
+    assert.equal(settings.reusableConnections[0]?.services.length, 3)
+    assert.equal(
+      (await createSpeechResolver({ db, credentials })(owner)).apiKey,
+      'synthetic',
+    )
+    const getClient = () => store.searchClient(fixture.fetchImpl)
+    assert.equal(
+      (await (await getClient())!.search({ query: 'test' })).results[0]?.title,
+      'Example',
+    )
+    const results = await createWebSearchTool({ getClient }).execute?.({
+      query: 'example',
+    })
+    assert.match(JSON.stringify(results), /Example/)
+    assert.match(
+      JSON.stringify(
+        await createWebFetchTool({ getClient }).execute?.({
+          url: 'https://example.com',
+        }),
+      ),
+      /example body/,
+    )
+    assert(
+      fixture.calls.every(
+        call => call.host === 'test.cn-beijing.maas.aliyuncs.com',
+      ),
+    )
+  } finally {
+    await db.delete(user).where(eq(user.id, userId))
+    await pools.close()
+  }
+})

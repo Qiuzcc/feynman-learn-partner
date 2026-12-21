@@ -237,3 +237,69 @@ export async function startProviders(host = '127.0.0.1', port = 0) {
       ),
   }
 }
+
+/** Only local, synthetic model and MCP responses. Never forward credentials. */
+export function createBailianFixture(modelUrl?: string) {
+  const calls: { host: string; path: string }[] = []
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const { hostname: host, pathname: path } = new URL(
+      input instanceof Request ? input.url : String(input),
+    )
+    calls.push({ host, path })
+    if (
+      host !== 'test.cn-beijing.maas.aliyuncs.com' ||
+      new Headers(init?.headers).get('authorization') !== 'Bearer synthetic'
+    )
+      return new Response(null, { status: 403 })
+    if (path === '/compatible-mode/v1/chat/completions') {
+      if (modelUrl)
+        return fetch(modelUrl + '/chat/completions', {
+          method: 'POST',
+          body: init?.body ?? null,
+          signal: init?.signal ?? null,
+        })
+      return Response.json({ choices: [{ message: { content: 'OK' } }] })
+    }
+    if (
+      !/^\/api\/v1\/mcp\/servers\/(WebSearch|WebFetch)\/tools(\/call)?$/.test(
+        path,
+      )
+    )
+      throw Error('Unexpected fixture request')
+    const search = path.includes('WebSearch')
+    const name = search ? 'web_search' : 'web_fetch'
+    if (!init?.body)
+      return Response.json({
+        success: true,
+        data: [
+          {
+            name,
+            inputSchema: {
+              properties: { [search ? 'query' : 'url']: { type: 'string' } },
+            },
+          },
+        ],
+      })
+    const body = JSON.parse(String(init.body))
+    if (body.tool_name !== name || !body.tool_params[search ? 'query' : 'url'])
+      return Response.json({ success: false })
+    const text = JSON.stringify(
+      search
+        ? {
+            results: [
+              {
+                url: 'https://example.com',
+                title: 'Example',
+                snippet: 'result',
+              },
+            ],
+          }
+        : { title: 'Example', content: 'example body' },
+    )
+    return Response.json({
+      success: true,
+      data: { isError: false, content: [{ type: 'text', text }] },
+    })
+  }
+  return { calls, fetchImpl }
+}

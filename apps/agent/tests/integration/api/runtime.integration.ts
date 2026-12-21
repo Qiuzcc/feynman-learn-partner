@@ -6,7 +6,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { user, userSettings } from '../../../src/db/schema'
 import type { RuntimeModelResolver } from '../../../src/mastra/models/model-registry'
 import { prepareBackendDatabase, registerClient } from '../../helpers/backend'
-import { startProviders } from '../../helpers/providers'
+import { createBailianFixture, startProviders } from '../../helpers/providers'
 import { startBackend } from '../../../src/api/server'
 
 const encryptionKey = randomBytes(32).toString('base64')
@@ -20,6 +20,7 @@ test('双用户并行解析各自模型及搜索', async t => {
   })
   const pools = await prepareBackendDatabase()
   const providers = await startProviders()
+  const ali = createBailianFixture(providers.url)
   const url = 'http://127.0.0.1:4194'
   const server = await startBackend({
     pools,
@@ -32,15 +33,17 @@ test('双用户并行解析各自模型及搜索', async t => {
       input.models.map(model => ({ modelId: model.modelId, success: true })),
     webSearchTester: async () => {},
     runtimeFetch: (input, init) =>
-      fetch(
-        typeof input === 'string'
-          ? input.replace(
-              'https://api.deepseek.com',
-              providers.url.replace(/\/v1$/, ''),
-            )
-          : input,
-        init,
-      ),
+      String(input).includes('maas.aliyuncs.com')
+        ? ali.fetchImpl(input, init)
+        : fetch(
+            typeof input === 'string'
+              ? input.replace(
+                  'https://api.deepseek.com',
+                  providers.url.replace(/\/v1$/, ''),
+                )
+              : input,
+            init,
+          ),
   })
   const suffix = randomUUID()
   const clientA = await registerClient(url, `${suffix}-a`)
@@ -198,6 +201,18 @@ test('双用户并行解析各自模型及搜索', async t => {
     const runtime = server.runtime
     const beforeMissing = providers.calls.length
     await assert.rejects(runtime.search(ownerC, 'missing'), { status: 409 })
+    assert.equal(providers.calls.length, beforeMissing)
+    await mutateSettings(clientC, 'POST', '/settings/ai-services', {
+      provider: 'bailian',
+      speech: false,
+      webSearch: true,
+      modelIds: [],
+      credentials: { shared: { apiKey: 'synthetic', workspaceId: 'test' } },
+    })
+    assert.equal(
+      (await runtime.search(ownerC, 'example')).results[0]?.title,
+      'Example',
+    )
     assert.equal(providers.calls.length, beforeMissing)
     const boundA = await runtime.bindModel(ownerA, a1.id)
     const boundB = await runtime.bindModel(ownerB, b1.id)

@@ -9,7 +9,7 @@ import { startBackend } from '../../src/api/server'
 import { user } from '../../src/db/schema'
 import { openSpeech } from '../../src/services/speech'
 import { prepareBackendDatabase, registerClient } from './backend'
-import { startProviders } from './providers'
+import { createBailianFixture, startProviders } from './providers'
 
 const [, , base, home] = process.argv
 assert.ok(base && home && process.send)
@@ -199,6 +199,7 @@ try {
     encryptionKey: randomBytes(32).toString('base64'),
     registrationOpen: true,
     observabilityEnabled: false,
+    runtimeFetch: createBailianFixture(modelUrl).fetchImpl,
     modelTester: async input =>
       input.models.map(({ modelId }) => ({ modelId, success: true })),
     openSpeech(config, emit, signal) {
