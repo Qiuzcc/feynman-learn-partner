@@ -99,3 +99,37 @@ export async function testWebSearchConnection(
     throw new Error(errorMessage(error, apiKey))
   }
 }
+
+import {
+  SearchError,
+  type SearchClient,
+} from '../../mastra/tools/search-client'
+export type ProbeResult =
+  { ok: true } | { ok: false; errorCode: SearchError['code'] | 'skipped' }
+export async function probeSearch(
+  client: SearchClient,
+  signal: AbortSignal,
+): Promise<{ search: ProbeResult; fetch: ProbeResult }> {
+  let search: ProbeResult = { ok: false, errorCode: 'skipped' }
+  try {
+    signal.throwIfAborted()
+    const result = await client.search({ query: 'W3C', count: 1 }, signal)
+    if (!result.results.length) throw new SearchError('format')
+    search = { ok: true }
+    const page = await client.fetchPage({ url: 'https://www.w3.org/' }, signal)
+    if (!page.content.trim()) throw new SearchError('format')
+    return { search, fetch: { ok: true } }
+  } catch (e) {
+    const failed: ProbeResult = {
+      ok: false,
+      errorCode: signal.aborted
+        ? 'cancelled'
+        : e instanceof SearchError
+          ? e.code
+          : 'unavailable',
+    }
+    return search.ok
+      ? { search, fetch: failed }
+      : { search: failed, fetch: { ok: false, errorCode: 'skipped' } }
+  }
+}
