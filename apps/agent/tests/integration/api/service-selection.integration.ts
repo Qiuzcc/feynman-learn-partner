@@ -39,7 +39,7 @@ test('追加、切换、重测和模型轮换隔离', async () => {
       name: 'test',
       emailVerified: true,
     })
-    const modelIds = ['qwen3.7-plus', 'qwen4-max']
+    const modelIds = ['qwen3.8-flash', 'qwen4-max']
     const a = await store.connectServices(
       0,
       {

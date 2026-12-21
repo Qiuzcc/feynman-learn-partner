@@ -19,7 +19,7 @@ test('按目录顺序保存通过项，失败、重复、取消和冲突没有�
       credentials,
       modelTester: async ({ models }) =>
         models.map(({ modelId }) =>
-          modelId === 'qwen3.7-plus'
+          modelId === 'qwen3.8-flash'
             ? { modelId, success: false, error: 'fake-secret' }
             : { modelId, success: true },
         ),
@@ -43,7 +43,7 @@ test('按目录顺序保存通过项，失败、重复、取消和冲突没有�
   )
   const input = {
     provider: 'bailian' as const,
-    modelIds: ['qwen4-max', 'qwen3.8-flash', 'qwen3.7-plus'],
+    modelIds: ['glm-5.4', 'qwen4-max', 'qwen3.8-flash'],
     speech: false,
     webSearch: true,
     credentials: { shared: { apiKey: 'fake-secret', workspaceId: 'ws' } },
@@ -58,7 +58,7 @@ test('按目录顺序保存通过项，失败、重复、取消和冲突没有�
     })
     const failed = await store.connectServices(
       0,
-      { ...input, modelIds: ['qwen3.7-plus'] },
+      { ...input, modelIds: ['qwen3.8-flash'] },
       signal,
     )
     assert.equal(failed.settings.version, 0)
@@ -72,7 +72,7 @@ test('按目录顺序保存通过项，失败、重复、取消和冲突没有�
     assert.equal(success.settings.version, 1)
     assert.equal(success.settings.models.length, 2)
     assert.equal(
-      success.settings.models.find(m => m.modelId === 'qwen3.8-flash')?.id,
+      success.settings.models.find(m => m.modelId === 'qwen4-max')?.id,
       success.settings.conversationDefaults.modelEntryId,
     )
     assert.equal((await readSearchSettings(db, userId)).active, null)
@@ -116,7 +116,7 @@ test('版本化接入接口不回显凭据，区分 400、409、422 和部分成
   const { userId, cookie } = await registerClient(url)
   const input = {
     provider: 'bailian',
-    modelIds: ['qwen3.7-plus'],
+    modelIds: ['qwen3.8-flash'],
     speech: false,
     webSearch: false,
     credentials: {
@@ -209,7 +209,7 @@ test('新用户百炼共享密钥可直接搜索、使用模型工具和语音�
         provider: 'bailian',
         speech: true,
         webSearch: true,
-        modelIds: ['qwen3.7-plus'],
+        modelIds: ['qwen3.8-flash'],
         credentials: { shared: { apiKey: 'synthetic', workspaceId: 'test' } },
       },
       new AbortController().signal,
@@ -298,14 +298,12 @@ test('火山三类密钥独立，追加百炼搜索不改选，切换失败保�
   )
   const signal = new AbortController().signal
   try {
-    await db
-      .insert(user)
-      .values({
-        id: userId,
-        email: userId + '@test.invalid',
-        name: 'test',
-        emailVerified: true,
-      })
+    await db.insert(user).values({
+      id: userId,
+      email: userId + '@test.invalid',
+      name: 'test',
+      emailVerified: true,
+    })
     const input = {
       provider: 'volcengine' as const,
       modelIds: ['doubao-seed-2-2-turbo-261215'],

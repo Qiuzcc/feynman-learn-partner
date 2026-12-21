@@ -100,7 +100,7 @@ async function exercise(page, home, { base, accounts }) {
     const settings = await (
       await page.request.get(base + '/settings', { headers })
     ).json()
-    assert.equal(settings.models[0].modelId, 'qwen3.7-plus')
+    assert.equal(settings.models[0].modelId, 'qwen3.8-flash')
     assert.equal(settings.searchSettings.active, 'bailian')
     assert.equal(settings.speechSettings.active, 'bailian')
     assert.equal(settings.webSearch.apiKeyConfigured, false)
@@ -242,7 +242,7 @@ async function exercise(page, home, { base, accounts }) {
     await button('新建会话').click()
     await page.getByLabel('消息输入框').fill('回顾学习进度')
     await button('发送消息').click()
-    await page.getByText('reply:qwen3.7-plus').waitFor()
+    await page.getByText('reply:qwen3.8-flash').waitFor()
     step = '退出并切换工作区'
     await go('settings/account')
     await button('退出登录').click()

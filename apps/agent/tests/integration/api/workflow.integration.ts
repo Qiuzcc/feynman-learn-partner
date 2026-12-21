@@ -271,7 +271,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
   try {
     await mutateSettings(clientA, firstUrl, 'POST', '/settings/ai-services', {
       provider: 'bailian',
-      modelIds: ['qwen3.7-plus'],
+      modelIds: ['qwen3.8-flash'],
       speech: false,
       webSearch: true,
       credentials: { shared: { apiKey: 'synthetic', workspaceId: 'test' } },
@@ -282,7 +282,7 @@ test('暂停后重启只允许本人恢复一次', async () => {
       aliRun,
       r => r.status === 'suspended' && r.stage === 'outline',
     )
-    assert(providers.calls.some(c => c.body.model === 'qwen3.7-plus'))
+    assert(providers.calls.some(c => c.body.model === 'qwen3.8-flash'))
     assert(ali.calls.every(c => c.host === 'test.cn-beijing.maas.aliyuncs.com'))
     await request(
       clientA,

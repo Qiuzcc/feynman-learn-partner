@@ -20,7 +20,6 @@ export const AI_SERVICE_MODEL_PRESETS: ProviderPreset[] = [
     id: 'bailian',
     displayName: '阿里云百炼',
     models: [
-      { id: 'qwen3.7-plus', displayName: 'Qwen3.7-Plus' },
       { id: 'qwen3.8-flash', displayName: 'Qwen3.8-Flash' },
       { id: 'qwen4-max', displayName: 'Qwen4-Max' },
       {
@@ -33,82 +32,16 @@ export const AI_SERVICE_MODEL_PRESETS: ProviderPreset[] = [
         displayName: 'DeepSeek V4 Pro',
         family: 'DeepSeek',
       },
-      {
-        id: 'deepseek-v4-flash-0731',
-        displayName: 'DeepSeek V4 Flash',
-        family: 'DeepSeek',
-      },
-      {
-        id: 'vanchin/deepseek-v3.2-think',
-        displayName: 'DeepSeek V3.2 Think',
-        family: 'DeepSeek',
-      },
-      {
-        id: 'vanchin/deepseek-v3.1-terminus',
-        displayName: 'DeepSeek V3.1 Terminus',
-        family: 'DeepSeek',
-      },
-      {
-        id: 'vanchin/deepseek-r1',
-        displayName: 'DeepSeek R1',
-        family: 'DeepSeek',
-      },
-      {
-        id: 'vanchin/deepseek-v3',
-        displayName: 'DeepSeek V3',
-        family: 'DeepSeek',
-      },
       { id: 'glm-5.4', displayName: 'GLM-5.4', family: '智谱 GLM' },
       { id: 'glm-5.3', displayName: 'GLM-5.3', family: '智谱 GLM' },
-      { id: 'glm-5.3-prime', displayName: 'GLM-5.3 Prime', family: '智谱 GLM' },
-      {
-        id: 'ZHIPU/GLM-5.3-Flash',
-        displayName: 'GLM-5.3 Flash',
-        family: '智谱 GLM',
-      },
-      {
-        id: 'ZHIPU/GLM-5.3-FlashX',
-        displayName: 'GLM-5.3 FlashX',
-        family: '智谱 GLM',
-      },
-      { id: 'glm-5.2', displayName: 'GLM-5.2', family: '智谱 GLM' },
-      {
-        id: 'glm-5.2-fast-preview',
-        displayName: 'GLM-5.2 Fast Preview',
-        family: '智谱 GLM',
-      },
-      { id: 'glm-5.1', displayName: 'GLM-5.1', family: '智谱 GLM' },
-      { id: 'ZHIPU/GLM-5', displayName: 'GLM-5', family: '智谱 GLM' },
       {
         id: 'kimi-k3.1-pro',
         displayName: 'Kimi K3.1 Pro',
         family: '月之暗面 Kimi',
       },
       {
-        id: 'kimi-k3.1-pro-prime',
-        displayName: 'Kimi K3.1 Pro Prime',
-        family: '月之暗面 Kimi',
-      },
-      {
         id: 'kimi/kimi-k3.1-pro-highspeed',
         displayName: 'Kimi K3.1 Pro 高速版',
-        family: '月之暗面 Kimi',
-      },
-      { id: 'kimi-k3', displayName: 'Kimi K3', family: '月之暗面 Kimi' },
-      {
-        id: 'kimi-k2.7-code',
-        displayName: 'Kimi K2.7 Code',
-        family: '月之暗面 Kimi',
-      },
-      {
-        id: 'kimi/kimi-k2.7-code-highspeed',
-        displayName: 'Kimi K2.7 Code 高速版',
-        family: '月之暗面 Kimi',
-      },
-      { id: 'kimi-k2.6', displayName: 'Kimi K2.6', family: '月之暗面 Kimi' },
-      {
-        id: 'kimi/kimi-k2.5',
-        displayName: 'Kimi K2.5',
         family: '月之暗面 Kimi',
       },
       {
@@ -122,26 +55,6 @@ export const AI_SERVICE_MODEL_PRESETS: ProviderPreset[] = [
         family: 'MiniMax',
       },
       {
-        id: 'MiniMax/MiniMax-M3',
-        displayName: 'MiniMax M3',
-        family: 'MiniMax',
-      },
-      {
-        id: 'MiniMax/MiniMax-M2.7',
-        displayName: 'MiniMax M2.7',
-        family: 'MiniMax',
-      },
-      {
-        id: 'MiniMax/MiniMax-M2.5',
-        displayName: 'MiniMax M2.5',
-        family: 'MiniMax',
-      },
-      {
-        id: 'MiniMax/MiniMax-M2.1',
-        displayName: 'MiniMax M2.1',
-        family: 'MiniMax',
-      },
-      {
         id: 'xiaomi/mimo-v2.6-pro-ultraspeed',
         displayName: 'MiMo V2.6 Pro UltraSpeed',
         family: '小米 MiMo',
@@ -152,16 +65,6 @@ export const AI_SERVICE_MODEL_PRESETS: ProviderPreset[] = [
         family: '小米 MiMo',
       },
       { id: 'stepfun/step-5', displayName: 'Step 5', family: '阶跃星辰 Step' },
-      {
-        id: 'stepfun/step-5-preview',
-        displayName: 'Step 5 Preview',
-        family: '阶跃星辰 Step',
-      },
-      {
-        id: 'stepfun/step-3.7-flash',
-        displayName: 'Step 3.7 Flash',
-        family: '阶跃星辰 Step',
-      },
       {
         id: 'unisound/unisound-u2',
         displayName: 'Unisound U2',
@@ -212,18 +115,7 @@ export const AI_SERVICE_MODEL_PRESETS: ProviderPreset[] = [
         displayName: 'DeepSeek V4 Pro',
         family: 'DeepSeek',
       },
-      {
-        id: 'deepseek-v4-flash-ga-260731',
-        displayName: 'DeepSeek V4 Flash',
-        family: 'DeepSeek',
-      },
       { id: 'glm-5-4-261123', displayName: 'GLM-5.4', family: '智谱 GLM' },
-      {
-        id: 'glm-5-3-flash-260828',
-        displayName: 'GLM-5.3 Flash',
-        family: '智谱 GLM',
-      },
-      { id: 'glm-5-2-260617', displayName: 'GLM-5.2', family: '智谱 GLM' },
       {
         id: 'kimi-k3-1-pro-261024',
         displayName: 'Kimi K3.1 Pro',

@@ -9,11 +9,11 @@ it('平台目录保持稳定顺序和独立调用 ID', () => {
       p.models.filter(m => m.family).length,
     ]),
   ).toEqual([
-    [3, 39],
-    [3, 8],
+    [2, 15],
+    [3, 5],
   ])
   expect(all.map(p => p.models[0]?.id)).toEqual([
-    'qwen3.7-plus',
+    'qwen3.8-flash',
     'doubao-seed-2-2-turbo-261215',
   ])
   expect(

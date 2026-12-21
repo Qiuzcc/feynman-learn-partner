@@ -136,7 +136,7 @@ test('0016 增量迁移后旧绑定可用，升级前后两份备份可独立恢
     5,
     {
       provider: 'bailian',
-      modelIds: ['qwen3.7-plus'],
+      modelIds: ['qwen3.8-flash'],
       webSearch: false,
       speech: false,
       credentials: { shared: { connectionId: 'speech:bailian' } },
@@ -145,7 +145,7 @@ test('0016 增量迁移后旧绑定可用，升级前后两份备份可独立恢
   )
   assert.equal(next.version, 6)
   assert.equal(next.models.length, 2)
-  const added = next.models.find(m => m.modelId === 'qwen3.7-plus')!
+  const added = next.models.find(m => m.modelId === 'qwen3.8-flash')!
   const restored = temporaryDatabase(dump()).pools
   assert.deepEqual(await bindings(restored), before)
   assert.equal(await verifyStoredCredentials(restored.db, credentials), 4)
