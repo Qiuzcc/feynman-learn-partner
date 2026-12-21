@@ -1,5 +1,6 @@
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { betterAuth } from 'better-auth'
+import { getCookies } from 'better-auth/cookies'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { user, session, account, verification } from '../db/schema'
 import type { createDatabasePools } from '../db/pools'
@@ -14,6 +15,7 @@ export type AuthOptions = {
   origins: string[]
   secret: string
   registrationOpen?: boolean
+  cookiePrefix?: 'feynman-dev'
 }
 export function createAuth(options: AuthOptions) {
   if (!options.secret.trim()) throw new Error('Missing authentication secret')
@@ -50,6 +52,7 @@ export function createAuth(options: AuthOptions) {
       }),
     },
     advanced: {
+      ...(options.cookiePrefix && { cookiePrefix: options.cookiePrefix }),
       defaultCookieAttributes: {
         sameSite: 'none',
         secure: true,
@@ -59,3 +62,7 @@ export function createAuth(options: AuthOptions) {
   })
 }
 export type Auth = ReturnType<typeof createAuth>
+
+export function sessionCookieName(auth: Auth): string {
+  return getCookies(auth.options).sessionToken.name
+}
