@@ -142,6 +142,43 @@ describe('ModelSelector', () => {
     )
   })
 
+  it('没有搜索框时打开面板聚焦当前模型，避免滚回第一项', async () => {
+    const user = userEvent.setup()
+    render(
+      <ModelSelector
+        {...props({ modelConfig: { ...config, modelEntryId: 'claude' } })}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: /claude/i }))
+    const selected = screen.getByRole('radio', { name: /claude/i })
+    await waitFor(() => expect(selected).toHaveFocus())
+  })
+
+  it('打开后收到会话配置时，将被遮挡的模型完整滚入列表可见区', async () => {
+    const user = userEvent.setup()
+    const input = props({ modelConfig: null })
+    const { rerender } = render(<ModelSelector {...input} />)
+    await user.click(screen.getByRole('button', { name: '选择模型' }))
+    const list = screen.getByRole('radiogroup', { name: '模型' })
+    const row = within(list).getByRole('radio', { name: /claude/i })
+    // jsdom 不计算布局，模拟第二行仅露出上半部分。
+    Object.defineProperty(list, 'clientHeight', { value: 90 })
+    Object.defineProperties(row, {
+      offsetTop: { value: 60 },
+      offsetHeight: { value: 60 },
+    })
+    rerender(
+      <ModelSelector
+        {...input}
+        modelConfig={{ ...config, modelEntryId: 'claude' }}
+      />,
+    )
+    expect(list.scrollTop).toBeLessThanOrEqual(row.offsetTop)
+    expect(list.scrollTop + list.clientHeight).toBeGreaterThanOrEqual(
+      row.offsetTop + row.offsetHeight,
+    )
+  })
+
   it('writes the full triple when the model changes', async () => {
     const user = userEvent.setup()
     const value = props()
@@ -271,6 +308,12 @@ describe('ModelSelector', () => {
       ),
     ).toHaveLength(1)
     expect(search).toHaveFocus()
+
+    const trigger = screen.getByRole('button', { name: /model-0/i })
+    await user.click(trigger)
+    await user.click(trigger)
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.getByRole('radio', { name: /model-0/i })).toBeVisible()
   })
 
   it('shows the empty state and navigates to model management', async () => {

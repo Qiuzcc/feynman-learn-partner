@@ -4,7 +4,7 @@ import { ModelTrigger } from '@/components/assistant-ui/elements/pure-composer'
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
 import { Check, Info, Loader2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
 import { CONTEXT_LIMIT_TIERS } from '@feynman-learn-partner/contracts'
@@ -112,6 +112,21 @@ export function ModelSelector({
   const [error, setError] = useState<string | null>(null)
   const [previousConfig, setPreviousConfig] = useState(modelConfig)
   const revision = useRef(0)
+  const selectedRow = useRef<HTMLButtonElement>(null)
+  const revealSelectedRow = useCallback((row: HTMLButtonElement | null) => {
+    selectedRow.current = row
+    const list = row?.parentElement
+    if (!row || !list) return
+    // 仅滚动模型列表，避免打开面板时带动外层对话。
+    const top = row.offsetTop
+    const height = row.offsetHeight
+    if (
+      top < list.scrollTop ||
+      top + height > list.scrollTop + list.clientHeight
+    ) {
+      list.scrollTop = top - (list.clientHeight - height) / 2
+    }
+  }, [])
   if (previousConfig !== modelConfig) {
     setPreviousConfig(modelConfig)
     setLocalConfig(null)
@@ -200,6 +215,7 @@ export function ModelSelector({
       return (
         <button
           key={model.id}
+          ref={open && current ? revealSelectedRow : undefined}
           type="button"
           role="radio"
           aria-checked={current}
@@ -228,6 +244,7 @@ export function ModelSelector({
           details.cancel()
           return
         }
+        if (nextOpen) setQuery('')
         setOpen(nextOpen)
       }}
     >
@@ -238,6 +255,9 @@ export function ModelSelector({
       </Popover.Trigger>
       <ComposerPopover
         align="start"
+        initialFocus={
+          models.length <= SEARCH_THRESHOLD ? selectedRow : undefined
+        }
         role="dialog"
         aria-label="会话模型设置"
         className="w-80"
@@ -296,7 +316,7 @@ export function ModelSelector({
               <div
                 role="radiogroup"
                 aria-label="模型"
-                className="flex max-h-56 flex-col gap-1 overflow-y-auto scrollbar-thin"
+                className="relative flex max-h-56 flex-col gap-1 overflow-y-auto scrollbar-thin"
               >
                 {modelRows()}
                 {filtered.length === 0 ? (
