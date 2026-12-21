@@ -359,6 +359,7 @@ function Setup({
                       <div className="mt-3">
                         <ServiceModelPicker
                           key={provider}
+                          platform={provider}
                           models={preset.models}
                           connectedIds={connected}
                           selectedIds={draft.modelIds}

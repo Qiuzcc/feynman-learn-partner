@@ -1,14 +1,27 @@
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ProviderModelPreset } from '@/lib/http/rpc-types'
 import { settingsControlClass, SettingsSelect } from './settings-ui'
+import type { Platform } from './use-ai-services'
+
+function ActivationHint({ children }: { children: string }) {
+  return (
+    <p className="flex items-start gap-2 text-meta text-muted-foreground">
+      <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      {children}
+    </p>
+  )
+}
+
 export function ServiceModelPicker({
+  platform,
   models,
   connectedIds,
   selectedIds,
   onChange,
 }: {
+  platform: Platform
   models: ProviderModelPreset[]
   connectedIds: string[]
   selectedIds: string[]
@@ -67,6 +80,11 @@ export function ServiceModelPicker({
   }
   return (
     <div className="grid min-w-0 gap-2">
+      {platform === 'volcengine' && (
+        <ActivationHint>
+          接入前，请先在火山方舟控制台开通所选模型的服务。
+        </ActivationHint>
+      )}
       <div className="flex flex-wrap gap-2">
         {models.filter(m => !m.family).map(option)}
       </div>
@@ -84,6 +102,11 @@ export function ServiceModelPicker({
             <ChevronDown className="size-4 group-open:rotate-180" />
           </summary>
           <div className="grid gap-2 p-3 pt-1">
+            {platform === 'bailian' && (
+              <ActivationHint>
+                部分第三方模型需先在阿里云百炼控制台开通，才能接入。
+              </ActivationHint>
+            )}
             <div className="flex flex-wrap gap-2">
               <input
                 type="search"

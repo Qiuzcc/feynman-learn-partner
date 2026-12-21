@@ -63,9 +63,10 @@ it('首次接入按目录顺序提交，筛选和收起不丢勾选，失败项�
   expect(screen.getAllByRole('switch')).toHaveLength(3)
   await user.click(first)
   await user.click(screen.getByText('第三方模型'))
+  expect(screen.getByText(/需先在阿里云百炼控制台开通/)).toBeVisible()
   await user.click(screen.getByRole('checkbox', { name: /third/ }))
   await user.type(screen.getByLabelText('筛选模型'), 'no-match')
-  await user.click(screen.getByText(/第三方模型/))
+  await user.click(screen.getByText('第三方模型', { selector: 'summary' }))
   await user.click(first)
   fireEvent.change(screen.getByLabelText('工作空间 ID'), {
     target: { value: 'ws' },
@@ -126,6 +127,9 @@ it('火山按开关独立收集密钥，切换卡片保留本次选择', async (
   })
   await renderWithRouter({ initialEntries: ['/settings/ai-services'] })
   await user.click(await screen.findByRole('radio', { name: /火山引擎/ }))
+  expect(screen.getByText(/在火山方舟控制台开通所选模型的服务/)).toBeVisible()
+  await user.click(screen.getByText('第三方模型'))
+  expect(screen.queryByText(/需先在阿里云百炼控制台开通/)).toBeNull()
   expect(screen.getByLabelText('方舟 API Key')).toHaveAccessibleDescription(
     /Agent Plan/,
   )
@@ -136,6 +140,7 @@ it('火山按开关独立收集密钥，切换卡片保留本次选择', async (
     target: { value: 'test-voice' },
   })
   await user.click(screen.getByRole('switch', { name: '大语言模型' }))
+  expect(screen.queryByText(/火山方舟控制台/)).toBeNull()
   await user.click(screen.getByRole('switch', { name: '联网搜索' }))
   await user.click(screen.getByRole('radio', { name: /阿里云/ }))
   expect(screen.getByLabelText('API Key')).toHaveValue('')

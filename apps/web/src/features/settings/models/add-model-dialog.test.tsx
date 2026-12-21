@@ -461,6 +461,22 @@ describe('AddModelDialog', () => {
   })
 })
 
+it('火山引擎仅列出自研模型时也提示先开通服务', async () => {
+  const user = userEvent.setup()
+  renderDialog({
+    providerPresets: [
+      {
+        ...snapshot.providerPresets[0]!,
+        id: 'volcengine',
+        displayName: '火山引擎',
+        models: [{ id: 'seed' }],
+      },
+    ],
+  })
+  await user.selectOptions(screen.getByLabelText('供应商'), 'volcengine')
+  expect(screen.getByText(/在火山方舟控制台开通所选模型的服务/)).toBeVisible()
+})
+
 it('百炼按模型多选，复用已有工作空间且不提交默认值', async () => {
   const user = userEvent.setup()
   apiMocks.connectServices.mockResolvedValue({
@@ -486,6 +502,9 @@ it('百炼按模型多选，复用已有工作空间且不提交默认值', asyn
     ],
   })
   await user.selectOptions(screen.getByLabelText('供应商'), 'bailian')
+  expect(screen.queryByText(/火山方舟控制台/)).toBeNull()
+  await user.click(screen.getByText('第三方模型'))
+  expect(screen.getByText(/需先在阿里云百炼控制台开通/)).toBeVisible()
   await user.click(screen.getByLabelText('qwen'))
   expect(screen.queryByLabelText('API Key')).toBeNull()
   await user.click(screen.getByRole('button', { name: '保存模型' }))

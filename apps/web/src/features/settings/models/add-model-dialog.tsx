@@ -349,6 +349,7 @@ export function AddModelDialog({
                 {platform ? (
                   <ServiceModelPicker
                     key={platform}
+                    platform={platform}
                     models={provider.models}
                     connectedIds={[...existingModelIds]}
                     selectedIds={selectedModels}
