@@ -65,6 +65,23 @@ async function exercise(page, home, { base, accounts }) {
     const headers = { origin: home, 'X-Expected-User-Id': accounts[0].userId }
     await go('settings/ai-services')
     await page.getByRole('textbox', { name: '工作空间 ID' }).waitFor()
+    for (const width of [320, 375, 1280]) {
+      await page.setViewportSize({ width, height: 850 })
+      await page.emulateMedia({ colorScheme: width === 375 ? 'dark' : 'light' })
+      await page.getByRole('radio', { name: /火山引擎/ }).check()
+      await page.getByLabel('方舟 API Key', { exact: true }).fill('ark-example')
+      const panel = page.getByRole('tabpanel')
+      assert.equal(
+        await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1),
+        true,
+        'AI 服务横向溢出 ' + width,
+      )
+      await page.getByRole('radio', { name: /阿里云百炼/ }).check()
+      assert.equal(
+        await page.getByLabel('API Key', { exact: true }).inputValue(),
+        '',
+      )
+    }
     await page.getByRole('textbox', { name: '工作空间 ID' }).fill('test')
     await page.getByLabel('API Key', { exact: true }).fill('synthetic')
     await button('测试并保存').click()
@@ -77,6 +94,14 @@ async function exercise(page, home, { base, accounts }) {
     assert.equal(settings.searchSettings.active, 'bailian')
     assert.equal(settings.speechSettings.active, 'bailian')
     assert.equal(settings.webSearch.apiKeyConfigured, false)
+    await button('接入更多服务').click()
+    await page.getByRole('radio', { name: /火山引擎/ }).check()
+    assert.equal(
+      await page.getByLabel('方舟 API Key', { exact: true }).inputValue(),
+      '',
+    )
+    await button('取消').click()
+    await page.getByText('三项服务均已接入').waitFor()
     step = '导入 Markdown'
     await go('knowledge')
     await page.getByLabel('选择 Markdown 文件').setInputFiles({

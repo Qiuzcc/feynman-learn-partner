@@ -18,7 +18,8 @@ import type {
   ServiceResult,
 } from '@/lib/http/rpc-types'
 import { SettingsCard, SettingsPage } from './settings-ui'
-import { BailianFields, ProviderCard } from './service-fields'
+import { ApiKeyField } from './api-key-field'
+import { BailianFields, ProviderCard, links } from './service-fields'
 import { ServiceModelPicker } from './service-model-picker'
 import {
   useAiServices,
@@ -178,6 +179,42 @@ function Overview({
   )
 }
 
+function VolcengineFields({ form }: { form: ServiceForm }) {
+  const { draft, patch } = form
+  const fields = [
+    { service: 'models', key: 'modelKey', label: '方舟 API Key' },
+    { service: 'speech', key: 'speechKey', label: '豆包语音 API Key' },
+    { service: 'webSearch', key: 'searchKey', label: '豆包搜索 API Key' },
+  ] as const
+  const needed = fields.filter(
+    f => draft[f.service] && !(f.service === 'models' && draft.modelRef),
+  )
+  const missing = needed.filter(f => !draft[f.key].trim()).length
+  return (
+    <div className="grid gap-4">
+      <p className="text-meta text-muted-foreground">
+        按服务分别填写，密钥不能混用。
+        {missing ? '还需填写 ' + missing + ' 把密钥。' : '所需密钥已齐备。'}
+      </p>
+      {draft.models && draft.modelRef && (
+        <p className="rounded-md bg-muted p-3 text-meta">
+          已复用方舟模型连接。更换密钥请前往模型管理。
+        </p>
+      )}
+      {needed.map(f => (
+        <ApiKeyField
+          key={f.key}
+          provider="volcengine"
+          service={f.service}
+          label={f.label}
+          value={draft[f.key]}
+          href={links[f.service]}
+          onChange={value => patch({ [f.key]: value })}
+        />
+      ))}
+    </div>
+  )
+}
 function Setup({
   form,
   view,
@@ -224,6 +261,16 @@ function Setup({
             badge="推荐"
             note="共用 1 把密钥和 1 个工作空间 ID"
           />
+          {view.providerPresets.some(
+            p => p.id === 'volcengine' && p.enabled,
+          ) && (
+            <ProviderCard
+              provider="volcengine"
+              selected={provider === 'volcengine'}
+              onChange={() => form.select('volcengine')}
+              note="按功能分别填写，最多 3 把密钥"
+            />
+          )}
         </div>
         <SettingsCard
           title="选择接入的服务"
@@ -270,8 +317,12 @@ function Setup({
                       {s !== 'models' && (
                         <span className="ml-auto hidden text-meta text-muted-foreground @min-[540px]:block">
                           {s === 'speech'
-                            ? 'Fun-ASR-Realtime'
-                            : 'WebSearch + WebFetch'}
+                            ? provider === 'bailian'
+                              ? 'Fun-ASR-Realtime'
+                              : '豆包语音'
+                            : provider === 'bailian'
+                              ? 'WebSearch + WebFetch'
+                              : '豆包搜索 + Fetch'}
                         </span>
                       )}
                       {existing[s] ? (
@@ -331,12 +382,16 @@ function Setup({
           }
         >
           {count > 0 ? (
-            <BailianFields
-              view={view}
-              draft={draft}
-              patch={patch}
-              service="models"
-            />
+            provider === 'volcengine' ? (
+              <VolcengineFields form={form} />
+            ) : (
+              <BailianFields
+                view={view}
+                draft={draft}
+                patch={patch}
+                service="models"
+              />
+            )
           ) : (
             <p className="text-meta">请选择本次要接入的服务。</p>
           )}
@@ -344,7 +399,9 @@ function Setup({
             <p className="mr-auto flex items-center gap-2 text-caption text-muted-foreground">
               <Info className="size-4 shrink-0" />
               测试可能产生费用，仅保存通过的项目。
-              {draft.webSearch && '首次访问可能自动开通百炼工具。'}
+              {provider === 'bailian' &&
+                draft.webSearch &&
+                '首次访问可能自动开通百炼工具。'}
             </p>
             {cancel && (
               <Button type="button" variant="outline" onClick={cancel}>

@@ -95,3 +95,63 @@ it('首次接入按目录顺序提交，筛选和收起不丢勾选，失败项�
     credentials: { shared: { connectionId: 'new' } },
   })
 })
+it('火山按开关独立收集密钥，切换卡片保留本次选择', async () => {
+  const user = userEvent.setup()
+  const sent: unknown[] = []
+  const settings = {
+    ...view,
+    providerPresets: [
+      ...view.providerPresets,
+      {
+        id: 'volcengine',
+        enabled: true,
+        models: [
+          { id: 'seed' },
+          { id: 'glm-5-4-261123', displayName: 'GLM-5.4', family: 'GLM' },
+        ],
+      },
+    ],
+  }
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (String(url).endsWith('/settings/ai-services')) {
+      sent.push(JSON.parse(String(init.body)))
+      return Response.json({
+        settings,
+        results: [{ service: 'speech', status: 'saved' }],
+      })
+    }
+    return Response.json(
+      String(url).endsWith('/settings') ? settings : { conversations: [] },
+    )
+  })
+  await renderWithRouter({ initialEntries: ['/settings/ai-services'] })
+  await user.click(await screen.findByRole('radio', { name: /火山引擎/ }))
+  expect(screen.getByLabelText('方舟 API Key')).toHaveAccessibleDescription(
+    /Agent Plan/,
+  )
+  expect(screen.getByLabelText('豆包搜索 API Key')).toHaveAccessibleDescription(
+    /订阅密钥/,
+  )
+  fireEvent.change(screen.getByLabelText('豆包语音 API Key'), {
+    target: { value: 'test-voice' },
+  })
+  await user.click(screen.getByRole('switch', { name: '大语言模型' }))
+  await user.click(screen.getByRole('switch', { name: '联网搜索' }))
+  await user.click(screen.getByRole('radio', { name: /阿里云/ }))
+  expect(screen.getByLabelText('API Key')).toHaveValue('')
+  await user.click(screen.getByRole('radio', { name: /火山引擎/ }))
+  expect(screen.queryByLabelText('豆包搜索 API Key')).toBeNull()
+  expect(screen.queryByLabelText('方舟 API Key')).toBeNull()
+  await user.click(screen.getByText('测试并保存'))
+  await waitFor(() =>
+    expect(sent).toEqual([
+      {
+        provider: 'volcengine',
+        modelIds: [],
+        speech: true,
+        webSearch: false,
+        credentials: { speech: { apiKey: 'test-voice' } },
+      },
+    ]),
+  )
+})
