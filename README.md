@@ -2,7 +2,7 @@
 
 基于 Mastra 的学习助手，支持对话、费曼复述、知识库和知识文档生成。Web 和 Electron 桌面端共用同一个后端。
 
-开发前端或后端，请从[本地开发](#本地开发)开始。想用 Docker 运行整套服务，请直接看 [Docker 自托管](#docker-自托管)。
+开发前端或后端，请从[本地开发](#本地开发)开始。想用 Docker 运行整套服务，请直接看 [Docker 自托管](#docker-自托管)。云服务器使用独立 PostgreSQL 时请看 [ECS 与 RDS 部署](#ecs-与-rds-部署)。
 
 首次使用复述时，先在知识库导入 Markdown，再配置默认模型和语音识别。旧版用户升级前请先阅读[费曼复述使用与部署](docs/operations/retelling.md)，了解工作记忆切换、清理和回退边界。
 
@@ -164,6 +164,103 @@ pnpm dev:desktop
 ```
 
 `pnpm dev:desktop` 会启动占用 3000 端口的前端开发服务器和 Electron。首次使用时也可以先在 Web 端完成注册和模型配置。
+
+## ECS 与 RDS 部署
+
+### 本地验证
+
+在项目根目录运行。Mac 上需要 Docker Desktop 支持 `linux/amd64`。使用 `pnpm run deploy`，省略 `run` 会调用 pnpm 自带的 deploy 命令。
+
+```bash
+pnpm run deploy
+python3 -B docker/production/test_init.py
+python3 -B docker/production/test_retention.py
+node --test docker/production/*.test.mjs
+```
+
+默认只构建三个标记为 `local-verify` 的镜像。测试在独立 Compose 项目里创建 PostgreSQL 17 和随机凭据，执行迁移，通过随机回环端口检查首页、注册状态和会话，结束后清理测试容器、网络和卷。无需在本地设置 RDS 密码。开发用的 `.env` 和自托管用的 `.env.selfhost` 保持原样。
+
+### 首次配置服务器
+
+服务器需安装 Docker、Compose（支持 `!override`）、Bash 和 flock。通过 SSH 别名 `aliyun` 连接，也可用 `DEPLOY_HOST` 指定其他别名。服务器需要能访问 RDS 内网和外部模型服务。为两个库各设一个同名普通账号，授予对应库建 Schema 和表的权限。
+
+首次部署时，在本地项目根目录的交互式终端执行。两端需要 Python 3.6 或更高版本，服务器需安装 psql。若已有生产数据，应先恢复配套的原配置和密钥。
+
+```bash
+pnpm production:init
+```
+
+确认域名、RDS 内网地址、端口后，依次输入 `feynman_app` 和 `feynman_observability` 的原始密码。密码在 SSH 终端中隐藏输入，脚本自动编码并写入 `RDS_APP_URL` 和 `RDS_OBS_URL`。可在本机 Git 忽略的 `.env.production.local` 中设置 `SELFHOST_DOMAIN`、`RDS_HOST`、`RDS_PORT` 三个非敏感默认值，每行一个 `名称=值`，无需引号。不要在本机模板或默认值文件中填写密码。
+
+脚本仅对两个数据库执行登录和建 Schema 权限检查，在 ECS 上独立生成认证和加密密钥，按[模板](docker/production/.env.example)创建 `/opt/feynman/.env.production`，权限为 `0600`。已有文件会停止初始化并原样保留。请加密备份到服务器之外。默认开放注册，关闭观测和 HTTPS，Web 仅监听服务器回环地址。初始化不会迁移数据库或启动服务。
+
+### 发布与回退
+
+在项目根目录执行。默认比较**当前工作区**与目标 ECS 上一次成功发布的构建输入，包含未提交和未跟踪的源码。发布可能执行真实迁移，先确认数据库有恢复点、旧应用兼容新表结构。
+
+```bash
+pnpm run deploy publish        # 自动选择，等同于 publish auto
+pnpm run deploy publish web    # 强制更新 Web，不切换 Agent
+pnpm run deploy publish agent  # 强制更新 Agent，迁移输入有变时同时执行迁移
+pnpm run deploy publish all    # 全量构建、上传、迁移和启动
+```
+
+| 自动模式检测到的变化                                              | 发布行为                                   |
+| ----------------------------------------------------------------- | ------------------------------------------ |
+| Web 源码、前端依赖清单、Web Dockerfile、Caddy 配置                | 只更新 Web                                 |
+| Agent 一般源码、构建脚本                                          | 只更新 Agent                               |
+| Drizzle 迁移、迁移连接校验、Agent 依赖清单或共用的后端 Dockerfile | 更新 Agent 和迁移镜像，先执行迁移          |
+| 共享 contracts                                                    | 更新 Web 和 Agent                          |
+| 根依赖清单、锁文件、工作区配置、基础 tsconfig 或 .dockerignore    | 全量                                       |
+| 仅生产 Compose、HTTPS 覆盖文件或 release.sh                       | 上传发布配置，Compose 按差异应用，不传镜像 |
+| 仅文档或无构建输入变化                                            | 跳过发布                                   |
+
+**首次使用新版命令时运行自动或全量发布。** ECS 的 `/opt/feynman/.current-release` 记录成功版本。首次、上次切换中断、旧版归档、对应本地归档缺失或校验失败时，自动模式回退到全量。没有有效基准，或共享依赖、契约、发布配置有变化时，手动单端发布会停止。只发布一端不会把另一端的未发布改动标为已上线。若已有共享镜像被手动删除，使用 `publish all` 或 `restore` 补齐。
+
+单端更新使用 Compose 的 `--no-deps`，不会重建另一端。更新 Agent 本身仍可能中断该进程中的请求。构建期间若发现输入或服务器基准变化，请重新发布。修改 Docker 构建上下文时同步检查 `docker/production/plan.mjs` 的输入分组。要刷新未体现在工作区文件中的基础镜像等外部变化，使用全量模式。
+
+首次回环验收可运行 `ssh -N -L 8080:127.0.0.1:8080 aliyun`。
+
+通过隧道在浏览器打开 http://127.0.0.1:8080，先停止占用该端口的本地自托管服务。默认开放注册。要暂停注册，在 ECS 的 `/opt/feynman/.env.production` 中设置 `BACKEND_REGISTRATION_OPEN=false`。每次修改配置后，在 ECS 上运行 `bash /opt/feynman/releases/当前版本/release.sh apply` 以当前镜像重新应用配置，跳过迁移。
+
+启用公网前确认备案、DNS 和安全组入站 TCP 80、443。设置 `PRODUCTION_HTTPS=true` 和 `SELFHOST_DOMAIN`（只填域名），再应用配置。Caddy 保留证书卷并自动申请证书。通过实际域名检查 HTTPS、登录和实时语音。
+
+### 本地归档与恢复
+
+`pnpm run deploy publish` 构建后先在 `artifacts/releases/<版本号>/` 生成完整归档。每一版都含 `agent.tar.gz`、`migrate.tar.gz`、`web.tar.gz`、固定镜像标签的 Compose 文件、HTTPS 覆盖文件、`release.sh`、记录构建输入和镜像版本的 `manifest.json` 及 `SHA256SUMS`。未变化的镜像包从基准归档复制，本次只上传变化的包和配置文件。删除旧归档后保留的版本仍可独立恢复。旧版单包 `images.tar.gz` 仍支持校验、恢复。上传失败的完整归档仍可重试。该目录不进 Git，重要版本请另存到其他设备。
+
+```bash
+# 仅本机操作。仅给旧版三个同标签镜像补单包归档时，先确认工作区的 Compose 和发布脚本与该版本一致
+pnpm run deploy archive 版本号
+pnpm run deploy verify 版本号
+
+# 在服务器重新部署本地归档，跳过构建，仍会执行数据库迁移
+pnpm run deploy restore 版本号
+
+# 仅切换 ECS 上已有的版本，跳过上传和迁移
+pnpm run deploy rollback 版本号
+```
+
+恢复只使用可信来源的归档。上传前及 ECS 加载前都会校验文件完整性，已有同版本发布配置不一致时会停止。新服务器先安装运行环境、恢复 `/opt/feynman/.env.production` 并准备好 RDS。归档不含生产环境文件、数据库数据和 Caddy 证书卷。应用回退不会恢复数据库，先确认旧应用兼容当前表结构。迁移失败时不会切换应用。启动失败时检查容器状态和日志。RDS 使用云端备份，勿使用本地自托管的备份恢复脚本。
+
+### 发布保留策略
+
+在 Mac 项目根目录的 `.env.production.local` 中配置。以下是默认值，单位为版本，每个发布版本引用 agent、web 和 migrate 各一个镜像，多个版本可共享镜像。
+
+```dotenv
+# 本地完整归档
+DEPLOY_LOCAL_KEEP=5
+# 本机 Docker 发布镜像
+DEPLOY_LOCAL_IMAGE_KEEP=3
+# ECS Docker 发布镜像及对应发布目录
+DEPLOY_REMOTE_KEEP=3
+```
+
+各项独立生效，填写 1 至 999999 的十进制整数。终端同名环境变量优先，例如 `DEPLOY_REMOTE_KEEP=4 pnpm run deploy publish`。发布时由本地传入保留数量，无需修改服务器的生产配置或重新初始化。
+
+- `publish` 和 `restore` 在迁移和启动检查成功后执行清理。失败时保留历史版本。清理异常会单独告警，已上线版本继续运行。
+- 归档保留本次及按归档创建时间排序的最近几份，跳过损坏或缺少文件的目录。手动 `archive` 只轮换本地归档。构建、校验和 `rollback` 不触发清理。
+- 按版本号中的 UTC 发布时间排序，优先保留本次版本。先计算所有保留版本引用的镜像，再清理无引用的旧标签。容器仍在使用的镜像、非正式标签和其他项目不会被删除。ECS 仅清理文件组成符合发布约定的旧目录，保留额外文件、密钥、数据库和卷。受保护资源可能使实际数量超过配置值。设置为 1 时可能无法直接使用 `rollback`，请另存重要归档。
 
 ## Docker 自托管
 

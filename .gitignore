@@ -20,3 +20,5 @@ apps/desktop/release/
 data/
 logs/
 apps/agent/.rpc/
+
+/artifacts/
