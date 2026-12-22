@@ -1,3 +1,7 @@
+import { publicError } from '../guest/errors'
+import type { GuestOperation } from '../../runtime/runtime'
+import { assertGuestDocumentWrite } from './documents'
+import { PublicServiceIssueSchema } from '@feynman-learn-partner/contracts'
 import { randomUUID } from 'node:crypto'
 import type { KnowledgeDocResumePayload } from '../../schemas/workflows'
 import type { Memory } from '@mastra/memory'
@@ -148,6 +152,18 @@ function savedView(
 export function workflowFor(owner: Owner, deps: WorkflowDeps) {
   const scoped = memoryFor(deps)
   const store = documentsFor(owner, deps.db)
+  async function reserveStage(): Promise<GuestOperation | undefined> {
+    if (owner.kind !== 'anonymous') return
+    return {
+      first: [
+        await deps.runtime.usage.reserve(owner, 'model', 1, randomUUID()),
+      ],
+    }
+  }
+  async function release(guest?: GuestOperation) {
+    for (const call of guest?.first ?? [])
+      await deps.runtime.usage.settle(call.callId, 0)
+  }
   const legacy = new KnowledgeDocService({
     getMemory: async () => deps.memory,
     getWorkflow: () => deps.workflow,
@@ -414,6 +430,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
       owner,
       threadId,
       async execution => {
+        let guest: GuestOperation | undefined
         try {
           await scoped.ownedThread(owner, threadId)
           await scoped.assertNoActiveKnowledgeRun(owner, threadId)
@@ -424,6 +441,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
           })
           const anchorMessageId = lastVisibleMessageId(messages)
           const models = await deps.runtime.bindWorkflowModels(owner, threadId)
+          guest = await reserveStage()
           runId = randomUUID()
           await store.register(
             { runId, threadId, anchorMessageId, ...models },
@@ -431,6 +449,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
           )
           const requestContext = deps.runtime.requestContext({
             owner,
+            guest,
             binding: models.outline,
             threadId,
             generation: execution.generation,
@@ -456,6 +475,8 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
         } catch (error) {
           ready.reject(error)
           throw error
+        } finally {
+          await release(guest)
         }
       },
     )
@@ -485,6 +506,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
       owner,
       initial.threadId,
       async execution => {
+        let guest: GuestOperation | undefined
         try {
           const run = await registration(runId)
           if (
@@ -521,8 +543,31 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
             contextUsageLimit: null,
           }
           try {
-            await deps.runtime.resolveModel(owner, binding)
-          } catch {
+            if (owner.kind === 'anonymous' && resume.key === 'document') {
+              await deps.db.transaction(tx =>
+                assertGuestDocumentWrite(tx, owner, resume.content, true),
+              )
+            } else {
+              await deps.runtime.resolveModel(owner, binding)
+              guest = await reserveStage()
+            }
+          } catch (error) {
+            if (error instanceof Error && error.message.startsWith('guest_'))
+              throw error
+            const issue = publicError(error)
+            if (issue) {
+              await store.updateRun(
+                runId,
+                {
+                  blockedStage: 'document',
+                  blockedCode: issue.code,
+                  blockedScope: issue.scope ?? null,
+                  blockedService: issue.service,
+                },
+                execution.generation,
+              )
+              throw issue
+            }
             await store.updateRun(
               runId,
               { status: 'failed', suspendedStep: null, updatedAt: new Date() },
@@ -532,12 +577,21 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
           }
           await store.updateRun(
             runId,
-            { status: 'running', suspendedStep: null, updatedAt: new Date() },
+            {
+              status: 'running',
+              blockedStage: null,
+              blockedCode: null,
+              blockedScope: null,
+              blockedService: null,
+              suspendedStep: null,
+              updatedAt: new Date(),
+            },
             execution.generation,
           )
           await clearDraft(run.threadId, runId)
           const requestContext = deps.runtime.requestContext({
             owner,
+            guest,
             binding,
             threadId: run.threadId,
             generation: execution.generation,
@@ -560,6 +614,8 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
         } catch (error) {
           ready.reject(error)
           throw error
+        } finally {
+          await release(guest)
         }
       },
     )
@@ -626,6 +682,16 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
       (view.status === 'suspended' && view.stage === 'outline')
     ) {
       view.generationModels = await store.generationModels(run)
+    }
+    if (run.blockedStage === 'outline' || run.blockedStage === 'document') {
+      const issue = PublicServiceIssueSchema.safeParse({
+        code: run.blockedCode,
+        error: run.blockedCode,
+        service: run.blockedService,
+        ...(run.blockedScope && { scope: run.blockedScope }),
+      })
+      if (issue.success)
+        view.blocked = { stage: run.blockedStage, issue: issue.data }
     }
     return view
   }

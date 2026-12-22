@@ -1,5 +1,7 @@
 import type { Hono, Context } from 'hono'
 
+import { publicError } from '../../services/guest/errors'
+import { DocumentError } from '../../services/document/documents'
 import { ExecutionError } from '../../services/execution/execution'
 import { MemoryError } from '../../services/conversation/memory'
 import { RuntimeError } from '../../runtime/runtime'
@@ -57,6 +59,13 @@ export function workflowRoutes(
     await next()
   })
   routes.onError((error, c) => {
+    const issue = publicError(error)
+    if (issue) return Response.json(issue.payload(), { status: issue.status })
+    if (error instanceof DocumentError)
+      return businessError(c, spec, error.status, {
+        error: error.message,
+        code: error.message,
+      })
     if (error instanceof HTTPException && [400, 415].includes(error.status))
       return c.json({ error: 'Invalid JSON body' }, 400)
     if (

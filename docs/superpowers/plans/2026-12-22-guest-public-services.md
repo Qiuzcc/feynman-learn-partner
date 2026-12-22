@@ -292,7 +292,7 @@ pnpm typecheck:web
 
 **接口**　`assertGuestDocumentWrite(tx: Tx, owner: Owner, content: string, creating: boolean): Promise<void>`。`KnowledgeDocRun` 增加 `blocked?: {stage:'outline'|'document',issue:PublicServiceIssue}`。超量使用 `guest_library_full`，单篇过长 `guest_document_too_long`。
 
-- [ ] **1. 写失败测试**　已有 4 篇同时导入和保存第 5 篇。满库编辑、删除再导入，中文与 emoji 的 20000/20001 码点。大纲完成后模型耗尽、服务撤掉、密钥轮换和旧绑定恢复。
+- [x] **1. 写失败测试**　已有 4 篇同时导入和保存第 5 篇。满库编辑、删除再导入，中文与 emoji 的 20000/20001 码点。大纲完成后模型耗尽、服务撤掉、密钥轮换和旧绑定恢复。
 
 ```ts
 assert.equal(savedCount, 5)
@@ -301,22 +301,22 @@ assert.equal(outlineCalls, 1)
 assert.equal(recoveryCalls, 0)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认并发超存或恢复丢失已确认的大纲。
+- [x] **2. 验证失败**　执行下列命令，确认并发超存或恢复丢失已确认的大纲。
 
 ```bash
 pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-documents.integration.ts tests/integration/api/documents.integration.ts tests/integration/api/workflow.integration.ts
 ```
 
-- [ ] **3. 实现**　在文档服务统一锁游客行、检查未删除数量与 Unicode 码点。仅新增占名额。保留正式用户原上限。复用原联合外键和阶段绑定，确认、查询、保存已生成产物不计量，真正调用模型才消费。
-- [ ] **4. 接入与异常处理**　阶段开始前预占，受阻保留最近确认版本和 blocked 字段，poll 可恢复，重试成功才清。重启只对账不重复生成，模型变更不偷偷改旧工作流。更新普通 HTTP 错误和工作流输出严格 Schema，允许本人查看、修改、删除和导出。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。并发不超存，失败可恢复，不能跨游客访问。
+- [x] **3. 实现**　在文档服务统一锁游客行、检查未删除数量与 Unicode 码点。仅新增占名额。保留正式用户原上限。复用原联合外键和阶段绑定，确认、查询、保存已生成产物不计量，真正调用模型才消费。
+- [x] **4. 接入与异常处理**　阶段开始前预占，受阻保留最近确认版本和 blocked 字段，poll 可恢复，重试成功才清。重启只对账不重复生成，模型变更不偷偷改旧工作流。更新普通 HTTP 错误和工作流输出严格 Schema，允许本人查看、修改、删除和导出。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。并发不超存，失败可恢复，不能跨游客访问。
 
 ```bash
 pnpm typecheck:agent
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(agent): 限制游客文档容量并保留工作流进度" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(agent): 限制游客文档容量并保留工作流进度" -- "${task_files[@]}"`。
 
 ### Task 9：语音分段预占与到限封存
 
