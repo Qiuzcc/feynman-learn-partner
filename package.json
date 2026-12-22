@@ -5,6 +5,8 @@
   "scripts": {
     "prepare": "husky",
     "env:init": "node scripts/env-init.mjs",
+    "production:init": "python3 -B docker/production/init.py",
+    "deploy": "bash docker/production/deploy.sh",
     "selfhost:init": "pnpm env:init --selfhost",
     "selfhost:compose": "sh docker/selfhost/compose.sh",
     "selfhost:up": "pnpm selfhost:compose up -d --wait",

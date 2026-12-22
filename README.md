@@ -2,7 +2,7 @@
 
 基于 Mastra 的学习助手，支持对话、费曼复述、知识库和知识文档生成。Web 和 Electron 桌面端共用同一个后端。
 
-开发前端或后端，请从[本地开发](#本地开发)开始。想用 Docker 运行整套服务，请直接看 [Docker 自托管](#docker-自托管)。
+开发前端或后端，请从[本地开发](#本地开发)开始。想用 Docker 运行整套服务，请直接看 [Docker 自托管](#docker-自托管)。云服务器使用独立 PostgreSQL 时请看 [ECS 与 RDS 部署](#ecs-与-rds-部署)。
 
 首次使用复述时，先在知识库导入 Markdown，再配置默认模型和语音识别。旧版用户升级前请先阅读[费曼复述使用与部署](docs/operations/retelling.md)，了解工作记忆切换、清理和回退边界。
 
@@ -164,6 +164,49 @@ pnpm dev:desktop
 ```
 
 `pnpm dev:desktop` 会启动占用 3000 端口的前端开发服务器和 Electron。首次使用时也可以先在 Web 端完成注册和模型配置。
+
+## ECS 与 RDS 部署
+
+### 本地验证
+
+在项目根目录运行。Mac 上需要 Docker Desktop 支持 `linux/amd64`。使用 `pnpm run deploy`，省略 `run` 会调用 pnpm 自带的 deploy 命令。
+
+```bash
+pnpm run deploy
+python3 -B docker/production/test_init.py
+node --test docker/production/*.test.mjs
+```
+
+默认只构建三个标记为 `local-verify` 的镜像。测试在独立 Compose 项目里创建 PostgreSQL 17 和随机凭据，执行迁移，通过随机回环端口检查首页、注册状态和会话，结束后清理测试容器、网络和卷。无需在本地设置 RDS 密码。开发用的 `.env` 和自托管用的 `.env.selfhost` 保持原样。
+
+### 首次配置服务器
+
+服务器需安装 Docker、Compose（支持 `!override`）、Bash 和 flock。通过 SSH 别名 `aliyun` 连接，也可用 `DEPLOY_HOST` 指定其他别名。服务器需要能访问 RDS 内网和外部模型服务。为两个库各设一个同名普通账号，授予对应库建 Schema 和表的权限。
+
+首次部署时，在本地项目根目录的交互式终端执行。两端需要 Python 3.6 或更高版本，服务器需安装 psql。若已有生产数据，应先恢复配套的原配置和密钥。
+
+```bash
+pnpm production:init
+```
+
+确认域名、RDS 内网地址、端口后，依次输入 `feynman_app` 和 `feynman_observability` 的原始密码。密码在 SSH 终端中隐藏输入，脚本自动编码并写入 `RDS_APP_URL` 和 `RDS_OBS_URL`。可在本机 Git 忽略的 `.env.production.local` 中设置 `SELFHOST_DOMAIN`、`RDS_HOST`、`RDS_PORT` 三个非敏感默认值，每行一个 `名称=值`，无需引号。不要在本机模板或默认值文件中填写密码。
+
+脚本仅对两个数据库执行登录和建 Schema 权限检查，在 ECS 上独立生成认证和加密密钥，按[模板](docker/production/.env.example)创建 `/opt/feynman/.env.production`，权限为 `0600`。已有文件会停止初始化并原样保留。请加密备份到服务器之外。默认开放注册，关闭观测和 HTTPS，Web 仅监听服务器回环地址。初始化不会迁移数据库或启动服务。
+
+### 发布与回退
+
+发布会把**当前工作区**构建的镜像及两个 Compose 文件和发布脚本传到 ECS，执行真实迁移。先确认数据库有恢复点，旧应用兼容新表结构。在 Mac 上运行以下命令。
+
+```bash
+pnpm run deploy publish
+ssh -N -L 8080:127.0.0.1:8080 aliyun
+```
+
+通过隧道在浏览器打开 http://127.0.0.1:8080，先停止占用该端口的本地自托管服务。默认开放注册。要暂停注册，在 ECS 的 `/opt/feynman/.env.production` 中设置 `BACKEND_REGISTRATION_OPEN=false`。每次修改配置后，在 ECS 上运行 `bash /opt/feynman/releases/当前版本/release.sh apply` 以当前镜像重新应用配置，跳过迁移。
+
+启用公网前确认备案、DNS 和安全组入站 TCP 80、443。设置 `PRODUCTION_HTTPS=true` 和 `SELFHOST_DOMAIN`（只填域名），再应用配置。Caddy 保留证书卷并自动申请证书。通过实际域名检查 HTTPS、登录和实时语音。
+
+记录发布输出的版本号。迁移失败时不会切换应用。启动失败时检查容器状态和日志。确认旧版本兼容当前数据库后，可在 Mac 上运行 `pnpm run deploy rollback 旧版本号`。回退复用服务器上的旧镜像与当前配置，不恢复数据。保留可回退版本的镜像和发布目录，按磁盘余量清理更早版本。RDS 使用云端备份，勿使用本地自托管的备份恢复脚本。
 
 ## Docker 自托管
 
