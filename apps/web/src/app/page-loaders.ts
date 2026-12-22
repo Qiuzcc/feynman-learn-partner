@@ -1,7 +1,15 @@
 import { preloadMarkdownEditor } from '@/components/markdown/async-markdown-editor'
 import { createAsyncView } from '@/components/ui/async-view'
-import { getCachedSettingsRoute } from '@/features/settings/settings-route-storage'
-import type { Scope } from '@/lib/workspace'
+import { preloadMarkdownText } from '@/components/assistant-ui/elements/async-markdown-text'
+import { preloadMermaid } from '@/components/markdown/mermaid/engine'
+
+export const conversationList = createAsyncView(
+  async () => ({
+    default: (await import('@/features/chat/components/conversation-list'))
+      .ConversationList,
+  }),
+  '会话列表',
+)
 
 export const retellingSession = createAsyncView(
   async () => ({
@@ -23,8 +31,6 @@ export const knowledgePage = createAsyncView(
   '知识库',
 )
 export const documentPage = createAsyncView(async () => {
-  // 只读详情也用编辑器。与详情页脚本并行下载，失败由编辑区独立重试。
-  void preloadMarkdownEditor().catch(() => {})
   return {
     default: (await import('@/features/knowledge-base/document-page'))
       .DocumentPage,
@@ -101,19 +107,19 @@ export const settingsPages = {
   ),
 }
 
-export async function preloadPage(path: string, scope: Scope): Promise<void> {
-  if (scope.signal.aborted) return
-  if (path === '/' || path.startsWith('/chat/')) return chatPage.preload()
-  if (path === '/knowledge') return knowledgePage.preload()
-  if (path === '/retellings') return overviewPage.preload()
-  if (path === '/settings' || path === '/settings/account') {
-    const target =
-      path === '/settings/account'
-        ? path
-        : (getCachedSettingsRoute(scope) ?? '/settings/ai-services')
-    await Promise.all([
-      settingsLayout.preload(),
-      settingsPages[target].preload(),
-    ])
-  }
+// 仅收集应用层入口，页面自己决定何时挂载和请求数据。
+export function getIdleLoaders(): ReadonlyArray<() => Promise<void>> {
+  return [
+    chatPage.preload,
+    conversationList.preload,
+    preloadMarkdownText,
+    knowledgePage.preload,
+    documentPage.preload,
+    preloadMarkdownEditor,
+    overviewPage.preload,
+    retellingSession.preload,
+    settingsLayout.preload,
+    ...Object.values(settingsPages).map(page => page.preload),
+    preloadMermaid,
+  ]
 }

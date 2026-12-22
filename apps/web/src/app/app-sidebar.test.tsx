@@ -104,39 +104,13 @@ describe('AppSidebar', () => {
   })
 })
 
-it('signals mouse and keyboard intent without navigating or warming guest destinations', async () => {
+it('waits for keyboard activation before navigating', async () => {
   const user = userEvent.setup()
-  const onIntent = vi.fn()
-  await renderWithProbeRouter(
-    <>
-      <AppSidebar primaryAction={null} onIntent={onIntent}>
-        {null}
-      </AppSidebar>
-      <LocationProbe />
-    </>,
-    { initialEntries: ['/'] },
-  )
+  await renderSidebar('/')
   const target = screen.getByRole('button', { name: '知识库' })
   await user.hover(target)
-  expect(onIntent).toHaveBeenCalledWith('/knowledge')
-  onIntent.mockClear()
   target.focus()
-  expect(onIntent).toHaveBeenCalledWith('/knowledge')
-  expect(screen.getByTestId('pathname')).toHaveTextContent('/')
+  expect(screen.getByTestId('pathname')).toHaveTextContent(/^\/$/)
+  await user.keyboard('{Enter}')
+  expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
 })
-it.each([{ guest: true }, { offline: true }])(
-  'skips intent when unavailable %o',
-  async props => {
-    const onIntent = vi.fn()
-    await renderWithProbeRouter(
-      <AppSidebar {...props} primaryAction={null} onIntent={onIntent}>
-        {null}
-      </AppSidebar>,
-      { initialEntries: ['/'] },
-    )
-    const target = screen.getByRole('button', { name: '知识库' })
-    await userEvent.setup().hover(target)
-    target.focus()
-    expect(onIntent).not.toHaveBeenCalled()
-  },
-)

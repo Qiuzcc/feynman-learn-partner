@@ -8,23 +8,14 @@ import {
   type LayoutChangedMeta,
   type PanelSize,
 } from 'react-resizable-panels'
-import { preloadPage } from './page-loaders'
+import { conversationList } from './page-loaders'
 import { OfflinePage } from './offline-page'
 import { GuestHome } from '@/features/auth/guest-home'
 import { useAuth } from '@/features/auth/auth-context'
 import { useSession } from '@/features/auth/session-provider'
 import { Outlet, useMatches, useNavigate } from '@tanstack/react-router'
 
-const { View: ConversationList } = createAsyncView(
-  async () => ({
-    default: (await import('@/features/chat/components/conversation-list'))
-      .ConversationList,
-  }),
-  '会话列表',
-)
-
 import { AppSidebar } from './app-sidebar'
-import { createAsyncView } from '@/components/ui/async-view'
 import { NewConversationButton } from '@/features/chat/components/new-conversation-button'
 import { WorkspaceLayoutProvider } from '@/components/workspace/workspace-context'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
@@ -95,11 +86,6 @@ export function AppShell({
 
   const sidebar = (
     <AppSidebar
-      onIntent={
-        state.kind === 'ready' && !guest && !offline
-          ? path => void preloadPage(path, state.scope).catch(() => {})
-          : undefined
-      }
       guest={guest}
       offline={offline}
       name={state.kind === 'ready' ? state.account.name : ''}
@@ -112,7 +98,7 @@ export function AppShell({
       }
     >
       {chat && (
-        <ConversationList
+        <conversationList.View
           conversations={chat.conversations}
           selectedId={route === '/chat/$threadId' ? chat.loadedThreadId : null}
           pending={chat.pending}

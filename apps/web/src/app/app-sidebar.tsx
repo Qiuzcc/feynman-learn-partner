@@ -9,7 +9,6 @@ import { useDesktopWindowed } from '@/components/workspace/use-desktop-traffic-l
 import { cn } from '@/lib/utils'
 
 type AppSidebarProps = {
-  onIntent?: (path: string) => void
   primaryAction: ReactNode
   children: ReactNode
   guest?: boolean
@@ -19,7 +18,6 @@ type AppSidebarProps = {
 }
 
 export function AppSidebar({
-  onIntent,
   primaryAction,
   children,
   guest,
@@ -27,11 +25,6 @@ export function AppSidebar({
   name,
   openAuth,
 }: AppSidebarProps) {
-  function intent(path: string) {
-    if (!onIntent || guest || offline) return {}
-    const prepare = () => onIntent(path)
-    return { onMouseEnter: prepare, onFocus: prepare }
-  }
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const isDesktopWindowed = useDesktopWindowed()
@@ -69,7 +62,6 @@ export function AppSidebar({
               <button
                 type="button"
                 key={path}
-                {...intent(path)}
                 disabled={offline}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
@@ -112,7 +104,6 @@ export function AppSidebar({
           variant="ghost"
           className="mr-auto min-w-0 shrink disabled:opacity-50"
           disabled={offline}
-          {...intent('/settings/account')}
           aria-label={guest ? '登录' : name || '账户设置'}
           onClick={() =>
             guest ? openAuth?.('login') : navigate({ to: '/settings/account' })
@@ -137,7 +128,6 @@ export function AppSidebar({
           size="icon-lg"
           className="text-muted-foreground hover:text-foreground disabled:opacity-50"
           disabled={offline}
-          {...intent('/settings')}
           aria-label="设置"
           title="设置"
           aria-current={pathname === '/settings' ? 'page' : undefined}

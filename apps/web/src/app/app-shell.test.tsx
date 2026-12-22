@@ -989,8 +989,23 @@ describe('AppShell routing', () => {
     expect(view.router.state.location.pathname).toBe('/knowledge/doc-1')
   })
 
+  it('does not speculate on sidebar focus or hover', async () => {
+    const { knowledgePage } = await import('./page-loaders')
+    const load = vi.spyOn(knowledgePage, 'preload').mockResolvedValue()
+    await renderShell('/chat/new')
+    const button = await screen.findByRole('button', { name: '知识库' })
+    await userEvent.setup().hover(button)
+    button.focus()
+    expect(load).not.toHaveBeenCalled()
+    load.mockRestore()
+  })
+
   it('renders the document editor at a direct knowledge document url', async () => {
+    const editor = await import('@/components/markdown/async-markdown-editor')
+    const load = vi.spyOn(editor, 'preloadMarkdownEditor').mockResolvedValue()
     const view = await renderShell('/knowledge/doc-1')
+    await waitFor(() => expect(load).toHaveBeenCalledOnce())
+    load.mockRestore()
 
     expect(
       await screen.findByRole('button', { name: '编辑' }),

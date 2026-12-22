@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { preloadPage } from '../page-loaders'
+import { chatPage } from '../page-loaders'
 import { Navigate, useLocation } from '@tanstack/react-router'
 import { IS_DESKTOP } from '@/lib/config'
 import { Button } from '@/components/ui/button'
@@ -24,8 +24,12 @@ export function WorkspaceGate() {
   const { auth, mounted, masked, redirectTo, showAuth, deepLink, cancel } =
     useWorkspaceLifecycle(state, pathname)
   useEffect(() => {
-    if (mounted && (pathname === '/' || pathname.startsWith('/chat/')))
-      void preloadPage(pathname, mounted.scope).catch(() => {})
+    if (
+      mounted &&
+      !mounted.scope.signal.aborted &&
+      (pathname === '/' || pathname.startsWith('/chat/'))
+    )
+      void chatPage.preload().catch(() => {})
   }, [mounted, pathname])
   const ready = state.kind === 'ready'
   const storageBlocked = 'reason' in state && state.reason === 'storage'

@@ -70,7 +70,7 @@ expect(load).toHaveBeenCalledTimes(2)
 
 **接口：** 在 page-loaders 导出 `conversationList` 和 `getIdleLoaders(): ReadonlyArray<() => Promise<void>>`。复用既有 View 的 preload，消息入口补导出 `preloadMarkdownText()`。Mermaid 引擎导出 `preloadMermaid(): Promise<void>`，与 renderDiagram 共用同一个字面量动态导入。
 
-- [ ] 替换旧预测测试。验证悬停和聚焦不加载模块，点击及键盘导航、设置上次位置、游客外观仍工作。使用 spy 分别验证只准备详情、真正进入详情，以及 Mermaid 导入与绘制的区别。
+- [x] 替换旧预测测试。验证悬停和聚焦不加载模块，点击及键盘导航、设置上次位置、游客外观仍工作。使用 spy 分别验证只准备详情、真正进入详情，以及 Mermaid 导入与绘制的区别。
 
 ```ts
 await documentPage.preload()
@@ -81,11 +81,11 @@ expect(mermaid.initialize).not.toHaveBeenCalled()
 expect(mermaid.render).not.toHaveBeenCalled()
 ```
 
-- [ ] 运行 `pnpm --filter web test page-loaders app-sidebar app-shell engine-preload`，确认缺少导出且原详情预加载会额外启动编辑器。
-- [ ] 把 AppShell 的会话列表异步定义移至 page-loaders，确保前后台使用同一个实例。固定顺序为聊天视图、会话列表、消息渲染器、知识库列表、详情、编辑器、复述概览、录音页、设置布局、八项 `Object.values(settingsPages)`、Mermaid 公共入口。测试对照各函数身份及顺序，不只断言总数。清单只引用函数，不在构造时调用。避免从游客入口静态引入重型实现。
-- [ ] 移除 `preloadPage(path, scope)`、侧栏 intent、onIntent 与历史目标预测。WorkspaceGate 保留现有已挂载和聊天目标条件，直接调用 `chatPage.preload()` 并处理拒绝。保留 `routes/settings/index.tsx` 的读取及 `route.tsx` 的写入。
-- [ ] 详情加载函数只导入页面。将 `preloadMarkdownEditor()` 放在实际文档路由的 effect 中，与详情 View 同一轮启动，不等待文档数据。Mermaid 只导入公共包，初始化、渲染、校验和原绘图任务队列保持原位。
-- [ ] 重跑上述测试和 `pnpm --filter web test settings-layout settings-route-storage guest-flow mermaid`。运行 `pnpm --filter web build --manifest`，核对首屏静态引用不含编辑器、消息渲染器和 Mermaid 引擎包。提交 `refactor(web): 集中异步模块并移除侧栏预加载预测`。
+- [x] 运行 `pnpm --filter web test page-loaders app-sidebar app-shell engine-preload`，确认缺少导出且原详情预加载会额外启动编辑器。
+- [x] 把 AppShell 的会话列表异步定义移至 page-loaders，确保前后台使用同一个实例。固定顺序为聊天视图、会话列表、消息渲染器、知识库列表、详情、编辑器、复述概览、录音页、设置布局、八项 `Object.values(settingsPages)`、Mermaid 公共入口。测试对照各函数身份及顺序，不只断言总数。清单只引用函数，不在构造时调用。避免从游客入口静态引入重型实现。
+- [x] 移除 `preloadPage(path, scope)`、侧栏 intent、onIntent 与历史目标预测。WorkspaceGate 保留现有已挂载和聊天目标条件，直接调用 `chatPage.preload()` 并处理拒绝。保留 `routes/settings/index.tsx` 的读取及 `route.tsx` 的写入。
+- [x] 详情加载函数只导入页面。将 `preloadMarkdownEditor()` 放在实际文档路由的 effect 中，与详情 View 同一轮启动，不等待文档数据。Mermaid 只导入公共包，初始化、渲染、校验和原绘图任务队列保持原位。
+- [x] 重跑上述测试和 `pnpm --filter web test settings-layout settings-route-storage guest-flow mermaid`。运行 `pnpm --filter web build --manifest`，核对首屏静态引用不含编辑器、消息渲染器和 Mermaid 引擎包。提交 `refactor(web): 集中异步模块并移除侧栏预加载预测`。
 
 ### Task 3：由实际页面报告首屏可用
 
