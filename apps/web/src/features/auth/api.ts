@@ -67,12 +67,17 @@ export async function signIn(
   email: string,
   password: string,
   signal: AbortSignal,
+  scope?: Scope,
 ): Promise<void> {
-  await request('/auth/sign-in/email', {
-    method: 'POST',
-    signal,
-    body: JSON.stringify({ email, password }),
-  })
+  await request(
+    '/auth/sign-in/email',
+    {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({ email, password }),
+    },
+    scope ? workspaceFetch({ ...scope, onInvalid: undefined }) : fetch,
+  )
 }
 
 export async function registrationOpen(signal: AbortSignal): Promise<boolean> {
@@ -93,12 +98,17 @@ export async function signUp(
   email: string,
   password: string,
   signal: AbortSignal,
+  scope?: Scope,
 ): Promise<void> {
-  await request('/auth/sign-up/email', {
-    method: 'POST',
-    signal,
-    body: JSON.stringify({ name, email, password }),
-  })
+  await request(
+    '/auth/sign-up/email',
+    {
+      method: 'POST',
+      signal,
+      body: JSON.stringify({ name, email, password }),
+    },
+    scope ? workspaceFetch({ ...scope, onInvalid: undefined }) : fetch,
+  )
 }
 
 export async function updateName(scope: Scope, name: string): Promise<void> {

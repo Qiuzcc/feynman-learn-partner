@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { GuestSwitchDialog } from '@/features/auth/guest-switch-dialog'
+import { useEffect, useRef, useState } from 'react'
 import { chatPage } from '../page-loaders'
 import { Navigate, useLocation } from '@tanstack/react-router'
 import { IS_DESKTOP } from '@/lib/config'
@@ -40,6 +41,36 @@ export function WorkspaceGate() {
     )
       void chatPage.preload().catch(() => {})
   }, [mounted, pathname])
+  const [switching, setSwitching] = useState<{
+    epoch: number
+    confirmed: boolean
+  } | null>(null)
+  const trigger = useRef<HTMLElement | null>(null)
+  const drain = useRef<(() => Promise<void>) | null>(null)
+  const anonymous = mounted?.scope.kind === 'anonymous' ? mounted.scope : null
+  const switchActive =
+    switching && anonymous && switching.epoch === anonymous.epoch
+  function returnToWork() {
+    setSwitching(null)
+    window.setTimeout(() => trigger.current?.focus(), 0)
+  }
+  const context = {
+    ...auth,
+    drain,
+    openAuth: (next: Parameters<typeof auth.openAuth>[0]) => {
+      if (!anonymous) return auth.openAuth(next)
+      trigger.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null
+      void (drain.current?.() ?? Promise.resolve())
+        .then(() => {
+          if (!anonymous.signal.aborted)
+            setSwitching({ epoch: anonymous.epoch, confirmed: false })
+        })
+        .catch(() => {})
+    },
+  }
   const ready = state.kind === 'ready'
   const storageBlocked = 'reason' in state && state.reason === 'storage'
   const offline =
@@ -53,7 +84,16 @@ export function WorkspaceGate() {
     (state.kind === 'guest' || state.kind === 'checking') &&
     showAuth
   return (
-    <AuthContext.Provider value={auth}>
+    <AuthContext.Provider value={context}>
+      {switchActive &&
+        (switching.confirmed ? (
+          <AuthDialog cancel={returnToWork} />
+        ) : (
+          <GuestSwitchDialog
+            onReturn={returnToWork}
+            onContinue={() => setSwitching({ ...switching, confirmed: true })}
+          />
+        ))}
       {mounted !== null && (
         <WorkspaceProviders
           key={mounted.scope.epoch}

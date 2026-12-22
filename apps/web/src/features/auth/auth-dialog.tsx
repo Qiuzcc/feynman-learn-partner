@@ -7,7 +7,12 @@ import { useSession } from './session-provider'
 import { PasswordField } from './password-field'
 
 export function AuthDialog({ cancel }: { cancel: () => void }) {
-  const { verify, state } = useSession()
+  const { verify, state, withIdentityChange } = useSession()
+  const scope =
+    state.kind === 'ready' && state.scope.kind === 'anonymous'
+      ? state.scope
+      : undefined
+  const eligible = state.kind === 'guest' || !!scope
   const [mode, setMode] = useState<'login' | 'register' | 'paused'>('login')
   const register = mode === 'register'
   const [pending, setPending] = useState(false)
@@ -43,7 +48,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submission.current || state.kind !== 'guest') return
+    if (submission.current || !eligible) return
     const form = event.currentTarget
     const data = new FormData(form)
     const password = String(data.get('password'))
@@ -59,20 +64,29 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
     setPending(true)
     setError('')
     try {
-      if (register)
-        await signUp(
-          String(data.get('name')).trim(),
-          email.trim(),
-          password,
-          signal,
-        )
-      else await signIn(email.trim(), password, signal)
-      signal.throwIfAborted()
-      form.reset()
-      setMode('login')
-      await verify()
+      await withIdentityChange(async () => {
+        scope?.signal.throwIfAborted()
+        if (register)
+          await signUp(
+            String(data.get('name')).trim(),
+            email.trim(),
+            password,
+            signal,
+            scope,
+          )
+        else await signIn(email.trim(), password, signal, scope)
+        signal.throwIfAborted()
+        form.reset()
+        setMode('login')
+        await verify()
+      })
       setError(register ? '注册成功，请登录' : '尚未建立会话，请重新登录')
     } catch (error) {
+      if (
+        scope &&
+        (!(error instanceof ConversationApiError) || error.status === 409)
+      )
+        await verify()
       if (
         register &&
         error instanceof ConversationApiError &&
@@ -114,7 +128,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
           <form onSubmit={submit}>
             <fieldset
               className="grid gap-4 [&_input]:h-9 [&_input]:w-full [&_input]:rounded-md [&_input]:border [&_input]:bg-background [&_input]:pl-2"
-              disabled={pending || state.kind !== 'guest'}
+              disabled={pending || !eligible}
             >
               {register && (
                 <label className="grid gap-2">

@@ -86,7 +86,10 @@ export function AppShell({
 
   const sidebar = (
     <AppSidebar
-      guest={guest}
+      guest={
+        guest || (state.kind === 'ready' && state.scope.kind === 'anonymous')
+      }
+      anonymous={state.kind === 'ready' && state.scope.kind === 'anonymous'}
       offline={offline}
       name={state.kind === 'ready' ? state.account.name : ''}
       openAuth={next => {

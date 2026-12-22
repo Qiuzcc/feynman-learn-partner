@@ -30,6 +30,7 @@ import { compactThreadContext } from '../conversations/compact-thread-context'
 import { getContextUsage } from '../conversations/api'
 import type { HistoryPage } from '../messages/history-page'
 import { useHistoryPaging } from './history-paging'
+import { PublicModelMenu } from '@/components/workspace/public-model-menu'
 import { ModelSelector } from './model-selector'
 
 export type AssistantProps = {
@@ -42,6 +43,7 @@ export type AssistantProps = {
     input: ConversationModelConfigInput,
   ) => Promise<{ ok: true } | { ok: false; message: string }>
   modelOptions: {
+    publicName?: string
     models: Parameters<typeof ModelSelector>[0]['models']
     status: Parameters<typeof ModelSelector>[0]['status']
   }
@@ -155,16 +157,21 @@ export const Assistant = ({
       ProcessGroup: ChatProcessGroup,
       ToolFallback: ChatTool,
       Mermaid: MermaidBlock,
-      composerExtra: (
-        <ModelSelector
-          key={threadId}
-          onRetry={() => invalidateModelOptions(scope)}
-          modelConfig={modelConfig}
-          models={modelOptions.models}
-          status={modelOptions.status}
-          onChange={onModelConfigChange}
-        />
-      ),
+      composerExtra:
+        scope.kind === 'anonymous' ? (
+          <PublicModelMenu
+            displayName={modelOptions.publicName ?? '公共模型'}
+          />
+        ) : (
+          <ModelSelector
+            key={threadId}
+            onRetry={() => invalidateModelOptions(scope)}
+            modelConfig={modelConfig}
+            models={modelOptions.models}
+            status={modelOptions.status}
+            onChange={onModelConfigChange}
+          />
+        ),
       ComposerContextUsage: ({ disabled }) => (
         <ContextUsageSlot
           disabled={disabled}

@@ -529,7 +529,7 @@ pnpm typecheck:web
 
 **接口**　`GuestSwitchDialog({onReturn,onContinue})` 两个回调均为 `() => void`。`PublicModelMenu({displayName}: {displayName:string})` 只展示。`signIn`、`signUp` 在原参数末增加 `scope?: Scope`，匿名切换时传 workspaceFetch。
 
-- [ ] **1. 写失败测试**　游客与未建号入口、注册关闭、设置深链、输入错误、弹窗内切换表单、Esc、登录中途取消、录音未封存、生成未完成和跨页登录成功。 启用已有正式工作区后不展示游客说明。
+- [x] **1. 写失败测试**　游客与未建号入口、注册关闭、设置深链、输入错误、弹窗内切换表单、Esc、登录中途取消、录音未封存、生成未完成和跨页登录成功。 启用已有正式工作区后不展示游客说明。
 
 ```ts
 expect(within(menu).queryByRole('button',{name:/登录|注册/})).toBeNull()
@@ -537,22 +537,22 @@ expect(originalTrigger).toHaveFocus()
 expect(draft).toHaveValue(before)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认匿名 ready 不展示登录框或显示个人配置。
+- [x] **2. 验证失败**　执行下列命令，确认匿名 ready 不展示登录框或显示个人配置。
 
 ```bash
 pnpm --filter web test src/app/app-sidebar.test.tsx src/features/auth/guest-flow.test.tsx src/app/workspace/workspace-gate.test.tsx src/features/chat/components/model-selector.test.tsx src/features/settings/settings-layout.test.tsx
 ```
 
-- [ ] **3. 实现**　按原型 01–03、06 分开游客说明与登录。模型面板只有公共模型、选中标记与「由平台提供，登录后可配置自己的模型。」不添加分隔线和登录按钮。外观可用，其他个人设置及直达路由统一走认证意图。
-- [ ] **4. 接入与异常处理**　只有已建号游客出现「切换账号前，请保存学习成果」及三个导出位置，按钮「返回导出」「继续登录」。保留背景工作区，停止并等待录音封存，失败留在原处。切换表单不重复提醒，取消或失败恢复焦点和编辑。成功复核再释放旧 Scope，保持会员原行为。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。只有已建号游客收到一次提醒，菜单和所有正常页面无额度显示。
+- [x] **3. 实现**　按原型 01–03、06 分开游客说明与登录。模型面板只有公共模型、选中标记与「由平台提供，登录后可配置自己的模型。」不添加分隔线和登录按钮。外观可用，其他个人设置及直达路由统一走认证意图。
+- [x] **4. 接入与异常处理**　只有已建号游客出现「切换账号前，请保存学习成果」及三个导出位置，按钮「返回导出」「继续登录」。保留背景工作区，停止并等待录音封存，失败留在原处。切换表单不重复提醒，取消或失败恢复焦点和编辑。成功复核再释放旧 Scope，保持会员原行为。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。只有已建号游客收到一次提醒，菜单和所有正常页面无额度显示。
 
 ```bash
 pnpm --filter web check:deps
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(web): 完善游客侧栏和切换账号前提醒" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(web): 完善游客侧栏和切换账号前提醒" -- "${task_files[@]}"`。
 
 ### Task 16：聊天与文档生成的受限反馈
 

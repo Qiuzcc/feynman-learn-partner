@@ -7,7 +7,7 @@ export const Route = createFileRoute('/settings/')({
     const { state } = useSession()
     if (state.kind === 'checking') return null
     const to =
-      state.kind === 'ready'
+      state.kind === 'ready' && state.scope.kind === 'member'
         ? (getCachedSettingsRoute(state.scope) ?? '/settings/ai-services')
         : '/settings/appearance'
     return <Navigate to={to} replace />

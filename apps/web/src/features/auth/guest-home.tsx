@@ -1,4 +1,6 @@
-import { useRef } from 'react'
+import { readPublicStatus } from '@/lib/http/public-services'
+import { PublicModelMenu } from '@/components/workspace/public-model-menu'
+import { useRef, useEffect, useState } from 'react'
 import { ContextUsageTrigger } from '@/components/assistant-ui/elements/context-usage-trigger'
 import {
   AttachmentButton,
@@ -63,6 +65,19 @@ export function GuestHome() {
 
 function GuestComposer() {
   const { draft, setDraft, openAuth, beginGuest, starting } = useAuth()
+  const { state } = useSession()
+  const [model, setModel] = useState<string | null>(null)
+  useEffect(() => {
+    if (state.kind !== 'guest') return
+    const controller = new AbortController()
+    void readPublicStatus(controller.signal)
+      .then(s => {
+        if (!controller.signal.aborted && s)
+          setModel(s.model.displayName ?? '公共模型')
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [state.kind])
   const input = useRef<HTMLTextAreaElement>(null)
   const login = () => openAuth('login')
   const isEmpty = !draft.trim()
@@ -96,7 +111,11 @@ function GuestComposer() {
           startActions={
             <>
               <AttachmentButton onClick={login} />
-              <ModelTrigger onClick={login} />
+              {model ? (
+                <PublicModelMenu displayName={model} />
+              ) : (
+                <ModelTrigger onClick={login} />
+              )}
             </>
           }
           endActions={
