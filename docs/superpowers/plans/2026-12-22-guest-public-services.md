@@ -326,7 +326,7 @@ pnpm typecheck:web
 
 **接口**　`createSpeechUsage(owner: Owner, usage: ReturnType<typeof createUsage>, now: () => number)` 返回 `{start(): Promise<void>, renew(): Promise<boolean>, close(): Promise<void>}`。StreamEvent 启动 error.code 增加两种公共错误，stopped 增加可选 `reason: 'public_quota_exhausted'`。
 
-- [ ] **1. 写失败测试**　模拟时钟与厂商，剩 4 秒、已用 2 秒后停止、接近日界、网络失败、末句延迟、手动停止与到限同时发生、其他标签登录。
+- [x] **1. 写失败测试**　模拟时钟与厂商，剩 4 秒、已用 2 秒后停止、接近日界、网络失败、末句延迟、手动停止与到限同时发生、其他标签登录。
 
 ```ts
 assert.equal(reservedSeconds, 4)
@@ -335,22 +335,22 @@ assert.equal(seals, 1)
 assert.equal(stopped.session.segments.at(-1)?.text, '最后一句')
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认超时仍转发或同时发两个结束事件。
+- [x] **2. 验证失败**　执行下列命令，确认超时仍转发或同时发两个结束事件。
 
 ```bash
 pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-speech.integration.ts tests/integration/api/retelling-stream.integration.ts tests/integration/api/speech-settings.integration.ts
 ```
 
-- [ ] **3. 实现**　保留 Origin/Cookie、首帧用户、revision、epoch、语音供应商校验。先检查身份和草稿版本，按当日剩余秒数、个人和全站余量及 15 秒的最小值预占，未能打开上游则释放。限制并行连接、帧速率和空闲连接，按实际连接秒向上取整，跨日分段。 由 Task 4 的 usage 提供 `reserveSpeech(owner: Owner, callId: string): Promise<Reservation>`，在同一锁内计算实际可占秒数。
-- [ ] **4. 接入与异常处理**　续占失败先关音频入口，再复用 finish → pending → seal 顺序。正常到限发含 reason 的 stopped 快照，异常收尾重读已确认内容。关闭、取消、租约到期和进程退出均幂等结算。会员协议不变。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。开录被拒时上游零连接，中途到限尾句不丢且只结算一次。
+- [x] **3. 实现**　保留 Origin/Cookie、首帧用户、revision、epoch、语音供应商校验。先检查身份和草稿版本，按当日剩余秒数、个人和全站余量及 15 秒的最小值预占，未能打开上游则释放。限制并行连接、帧速率和空闲连接，按实际连接秒向上取整，跨日分段。 由 Task 4 的 usage 提供 `reserveSpeech(owner: Owner, callId: string): Promise<Reservation>`，在同一锁内计算实际可占秒数。
+- [x] **4. 接入与异常处理**　续占失败先关音频入口，再复用 finish → pending → seal 顺序。正常到限发含 reason 的 stopped 快照，异常收尾重读已确认内容。关闭、取消、租约到期和进程退出均幂等结算。会员协议不变。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。开录被拒时上游零连接，中途到限尾句不丢且只结算一次。
 
 ```bash
 pnpm typecheck:agent
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(retelling): 控制游客录音时长并保留转写" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(retelling): 控制游客录音时长并保留转写" -- "${task_files[@]}"`。
 
 ### Task 10：复述评估按版本复用并准确传递失败
 

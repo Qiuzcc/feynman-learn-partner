@@ -215,6 +215,7 @@ export async function startBackend(options: BackendOptions) {
     reconciliationTimer.unref()
   }
   const streams = mountRetellingStream(app, {
+    usage: backend.runtime.usage,
     db: options.pools.db,
     requireOwner,
     resolveSpeech: createSpeechResolver({

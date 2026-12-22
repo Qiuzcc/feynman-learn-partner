@@ -17,7 +17,12 @@ import type { SpeechEvent, SpeechStream } from '../../services/speech/types'
 import { HttpError } from '../middleware/access'
 
 type Code = Extract<StreamEvent, { type: 'error' }>['code']
+import { createSpeechUsage } from '../../services/guest/speech-usage'
+import type { Usage } from '../../services/guest/usage'
+import { publicError } from '../../services/guest/errors'
+import { limits, acquireSlot } from '../../services/guest/limits'
 type Dependencies = {
+  usage: Usage
   db: BackendPools['db']
   requireOwner: (headers: Headers) => Promise<Owner>
   resolveSpeech: ReturnType<typeof createSpeechResolver>
@@ -25,6 +30,9 @@ type Dependencies = {
 }
 
 function errorCode(error: unknown): Code {
+  const issue = publicError(error)
+  if (issue)
+    return issue.code === 'public_service_busy' ? 'unavailable' : issue.code
   if (error instanceof SettingsError) return 'not_configured'
   if (error instanceof HttpError && error.status === 401)
     return 'authentication_required'
@@ -51,7 +59,31 @@ function connect(
   let epoch: number | undefined
   let speech: SpeechStream | undefined
   let done = false
-  let bytes = 0
+  let bytes = 0,
+    started = 0,
+    lastFrame = 0
+  let releaseSlot: (() => void) | undefined
+  let renewal: ReturnType<typeof setTimeout> | undefined
+  const meter =
+    owner.kind === 'anonymous'
+      ? createSpeechUsage(owner, deps.usage, Date.now)
+      : undefined
+  function scheduleRenewal() {
+    if (!meter) return
+    renewal = setTimeout(() => {
+      enqueue(async () => {
+        if (phase !== 'ready' && phase !== 'starting') return
+        if (Date.now() - lastFrame > 30000) return fail('timeout')
+        await verify()
+        if (!(await meter!.renew())) {
+          if (phase === 'starting') return fail('public_quota_exhausted')
+          stop('pause', true)
+          return
+        }
+        if (phase === 'ready' || phase === 'starting') scheduleRenewal()
+      })
+    }, meter.remaining())
+  }
   let pending = Promise.resolve()
   let timer = setTimeout(() => fail('timeout'), 5000)
 
@@ -62,6 +94,8 @@ function connect(
     clearTimeout(timer)
     phase = 'closed'
     controller.abort()
+    clearTimeout(renewal)
+    releaseSlot?.()
     ws.close()
     release()
   }
@@ -88,10 +122,14 @@ function connect(
     phase = 'closed'
     clearTimeout(timer)
     controller.abort()
-    pending = pending.then(sealInterrupted).finally(() => {
-      send({ type: 'error', code })
-      close()
-    })
+    pending = pending
+      .then(sealInterrupted)
+      .then(() => meter?.close())
+      .catch(() => {})
+      .finally(() => {
+        send({ type: 'error', code })
+        close()
+      })
   }
 
   function enqueue(operation: () => Promise<void>) {
@@ -155,6 +193,33 @@ function connect(
     }
   }
 
+  function stop(reason: 'pause' | 'segment', exhausted = false) {
+    if (phase !== 'ready' || !speech) return
+    clearTimeout(renewal)
+    phase = 'stopping'
+    // finish 等待厂商终态，尾句可能在等待中到达。仅 done 后才把封存排在所有写入之后。
+    void speech!
+      .finish()
+      .then(() => {
+        if (phase !== 'stopping') return
+        if (!done) return fail('network')
+        enqueue(async () => {
+          if (controller.signal.aborted) return
+          await verify()
+          if (controller.signal.aborted) return
+          const session = await sessions.seal(id, epoch!, reason)
+          await meter?.close()
+          if (!controller.signal.aborted)
+            send({
+              type: 'stopped',
+              session,
+              ...(exhausted && { reason: 'public_quota_exhausted' as const }),
+            })
+          close()
+        })
+      })
+      .catch(() => fail('network'))
+  }
   function message(data: WSMessageReceive) {
     if (phase === 'closed') return
     try {
@@ -169,16 +234,38 @@ function connect(
           await verify()
           const config = await deps.resolveSpeech(owner)
           if (controller.signal.aborted) return
+          if (meter) {
+            const current = await sessions.get(id)
+            if (
+              current.revision !== input.revision ||
+              current.status !== 'draft'
+            )
+              return fail('conflict')
+            releaseSlot = acquireSlot('speech:' + owner.userId, limits.speech)
+            await meter.start()
+            if (controller.signal.aborted) return
+          }
           epoch = (await sessions.begin(id, input.revision, input.action)).epoch
           if (controller.signal.aborted) return
           scheduleCheck()
+          await meter?.markSent()
+          if (controller.signal.aborted) return
+          started = lastFrame = Date.now()
+          scheduleRenewal()
           speech = deps.openSpeech(config, receive, controller.signal)
         })
         return
       }
+      if (phase === 'stopping') return
       if (phase !== 'ready' || !speech) return fail('protocol')
       if (data instanceof ArrayBuffer) {
         if (!data.byteLength || data.byteLength % 2) return fail('protocol')
+        if (meter) {
+          lastFrame = Date.now()
+          if (!meter.remaining()) return
+          if (bytes + data.byteLength > 32000 + (lastFrame - started) * 32)
+            return fail('protocol')
+        }
         bytes += data.byteLength
         speech.send(new Uint8Array(data))
         return
@@ -187,23 +274,7 @@ function connect(
       const input = StreamClientMessageSchema.parse(JSON.parse(data))
       if (input.type !== 'stop') return fail('protocol')
       const { reason } = input
-      phase = 'stopping'
-      // finish 等待厂商终态，尾句可能在等待中到达。仅 done 后才把封存排在所有写入之后。
-      void speech
-        .finish()
-        .then(() => {
-          if (phase !== 'stopping') return
-          if (!done) return fail('network')
-          enqueue(async () => {
-            if (controller.signal.aborted) return
-            await verify()
-            if (controller.signal.aborted) return
-            const session = await sessions.seal(id, epoch!, reason)
-            if (!controller.signal.aborted) send({ type: 'stopped', session })
-            close()
-          })
-        })
-        .catch(() => fail('network'))
+      stop(reason)
     } catch {
       fail('protocol')
     }

@@ -67,7 +67,11 @@ export const StreamEventSchema = z.discriminatedUnion('type', [
     revision: count,
     transcriptVersion: count,
   }),
-  z.strictObject({ type: z.literal('stopped'), session: SessionViewSchema }),
+  z.strictObject({
+    type: z.literal('stopped'),
+    reason: z.literal('public_quota_exhausted').optional(),
+    session: SessionViewSchema,
+  }),
   z.strictObject({
     type: z.literal('error'),
     code: z.enum([
@@ -80,6 +84,9 @@ export const StreamEventSchema = z.discriminatedUnion('type', [
       'authentication_required',
       'not_found',
       'conflict',
+      'public_service_unavailable',
+      'public_quota_exhausted',
+      'rate_limited',
       'not_configured',
       'unavailable',
     ]),

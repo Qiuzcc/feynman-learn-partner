@@ -184,6 +184,8 @@ export function createUsage(db: Db, config: PublicServices) {
   }
   return {
     reserve,
+    reserveSpeech: (owner: Owner, id: string) =>
+      reserve(owner, 'speech', 15, id),
     reserveGroup,
     check,
     available,
