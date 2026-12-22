@@ -1,3 +1,5 @@
+import { retireGuest } from '../services/guest/workspaces'
+import { eq, and } from 'drizzle-orm'
 import { anonymous } from 'better-auth/plugins/anonymous'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { betterAuth } from 'better-auth'
@@ -21,7 +23,45 @@ export type AuthOptions = {
 export function createAuth(options: AuthOptions) {
   if (!options.secret.trim()) throw new Error('Missing authentication secret')
   const auth = betterAuth({
-    plugins: [anonymous({ disableDeleteAnonymousUser: true })],
+    plugins: [
+      anonymous({
+        disableDeleteAnonymousUser: true,
+        async onLinkAccount({ anonymousUser, newUser, ctx }) {
+          const oldId = anonymousUser.user.id
+          if (oldId === newUser.user.id) return
+          try {
+            await options.db.transaction(async tx => {
+              const [member] = await tx
+                .select()
+                .from(user)
+                .where(
+                  and(
+                    eq(user.id, newUser.user.id),
+                    eq(user.isAnonymous, false),
+                  ),
+                )
+              if (!member) throw Error('Member required')
+              await retireGuest(tx, oldId)
+            })
+          } catch {
+            if (
+              'responseHeaders' in ctx.context &&
+              ctx.context.responseHeaders instanceof Headers
+            )
+              ctx.context.responseHeaders.delete('set-cookie')
+            await options.db
+              .delete(session)
+              .where(
+                and(
+                  eq(session.id, newUser.session.id),
+                  eq(session.userId, newUser.user.id),
+                ),
+              )
+            throw new APIError('SERVICE_UNAVAILABLE')
+          }
+        },
+      }),
+    ],
     baseURL: options.baseURL,
     basePath: '/auth',
     trustedOrigins: options.origins,
@@ -40,6 +80,8 @@ export function createAuth(options: AuthOptions) {
     },
     hooks: {
       before: createAuthMiddleware(async ctx => {
+        if (ctx.body && Object.hasOwn(ctx.body, 'isAnonymous'))
+          throw new APIError('BAD_REQUEST')
         if (
           ctx.path === '/update-user' &&
           (typeof ctx.body?.name !== 'string' ||

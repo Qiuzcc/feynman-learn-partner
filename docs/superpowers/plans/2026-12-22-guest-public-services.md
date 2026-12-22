@@ -226,7 +226,7 @@ pnpm typecheck:agent
 
 **接口**　复用 `retireGuest(tx, userId)`。增加 `assertGuestAccess(owner: Owner, method: string, path: string): void` 和 `retireAfterLink(oldId: string, next: Owner): Promise<void>`。夹具用同库同 secret 的 `createAuth` 服务端调用插件，初始化测试工作区并传递 Cookie，不开放测试 HTTP 后门。 `createAuth` 与后端测试实例共用 `startFixture` 的 options，对外不返回 token。
 
-- [ ] **1. 写失败测试**　错误密码、邮箱冲突、跨页旧表单、注册关闭、登录已有账号、成功注册、重复回调和切换事务失败。逐项请求设置读写和测试、设备管理、更新用户、改密、匿名原生路径。
+- [x] **1. 写失败测试**　错误密码、邮箱冲突、跨页旧表单、注册关闭、登录已有账号、成功注册、重复回调和切换事务失败。逐项请求设置读写和测试、设备管理、更新用户、改密、匿名原生路径。
 
 ```ts
 assert.equal((await readOldIdentity()).status, 401)
@@ -234,21 +234,21 @@ assert.equal((await readNewIdentity()).kind, 'member')
 assert.equal(movedThreads, 0)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认匿名身份仍能访问个人接口或成功后遗留旧会话。
+- [x] **2. 验证失败**　执行下列命令，确认匿名身份仍能访问个人接口或成功后遗留旧会话。
 
 ```bash
 pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/auth/guest-switch.integration.ts tests/integration/auth/account.integration.ts tests/integration/auth/session.integration.ts tests/integration/api/expected-user.integration.ts
 ```
 
-- [ ] **3. 实现**　在 /auth/* 直接放行之前检查账户类型。允许身份复核、退出和持有正确预期用户头的邮箱认证，其他个人管理全部拒绝。业务接口按已登记路径逐项放行，禁止传入身份或利用注册字段指定 isAnonymous。保留注册关闭、跨域和版本冲突语义。
-- [ ] **4. 接入与异常处理**　onLinkAccount 只对不同正式身份，事务锁原匿名行、置 retired 并撤销全部旧会话。提交前不下发新 Cookie。失败保留原会话并撤销本次新会话，响应丢失先核实，不自动重提。退出同样停止旧身份，不能删除正式用户其他设备会话。 会员退出不触发游客回收。将 Task 4 写入限频接入访问控制，释放动作放入 finally。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。失败原工作区可用，成功后旧会话失效，新旧数据零合并。
+- [x] **3. 实现**　在 /auth/* 直接放行之前检查账户类型。允许身份复核、退出和持有正确预期用户头的邮箱认证，其他个人管理全部拒绝。业务接口按已登记路径逐项放行，禁止传入身份或利用注册字段指定 isAnonymous。保留注册关闭、跨域和版本冲突语义。
+- [x] **4. 接入与异常处理**　onLinkAccount 只对不同正式身份，事务锁原匿名行、置 retired 并撤销全部旧会话。提交前不下发新 Cookie。失败保留原会话并撤销本次新会话，响应丢失先核实，不自动重提。退出同样停止旧身份，不能删除正式用户其他设备会话。 会员退出不触发游客回收。将 Task 4 写入限频接入访问控制，释放动作放入 finally。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。失败原工作区可用，成功后旧会话失效，新旧数据零合并。
 
 ```bash
 pnpm typecheck:agent
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(auth): 隔离游客权限与账号切换" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(auth): 隔离游客权限与账号切换" -- "${task_files[@]}"`。
 
 ### Task 7：聊天、工具和记忆共用额度并保留输入
 
