@@ -60,7 +60,7 @@ async function client(p, signup = false, email = 'first@example.com') {
         origin: url,
         cookie,
         'content-type': 'application/json',
-        'X-Expected-User-Id': user,
+        ...(user && { 'X-Expected-User-Id': user }),
         ...(version == null ? {} : { 'If-Match': '"' + version + '"' }),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -164,7 +164,17 @@ test('同卷重建、拒绝错误目标和损坏备份、新卷恢复后旧会�
         BACKEND_OBSERVABILITY_ENABLED: 'true',
       })
       for (const p of [source, target]) {
-        setup(p, data)
+        setup(
+          p,
+          p === source
+            ? {
+                ...data,
+                BACKEND_PUBLIC_MODEL_PROVIDER: 'deepseek',
+                BACKEND_PUBLIC_MODEL_ID: 'deepseek-flash',
+                BACKEND_PUBLIC_MODEL_API_KEY: 'synthetic-only',
+              }
+            : data,
+        )
         p.files.push(join(root, 'docker/selfhost/tests/compose.smoke.yaml'))
       }
       const dir = join(source.dir, 'backup')
@@ -187,6 +197,21 @@ test('同卷重建、拒绝错误目标和损坏备份、新卷恢复后旧会�
         ).status
       up(source)
       const { cookie, id, documentId } = await seed(source)
+      const guest = await fetch(
+        'http://' + source.compose('port', 'web', '8080') + '/guest-sessions',
+        {
+          method: 'POST',
+          headers: { origin: url, 'content-type': 'application/json' },
+          body: JSON.stringify({ intent: 'knowledge' }),
+        },
+      )
+      assert.equal(guest.status, 201)
+      assert.equal((await guest.json()).kind, 'anonymous')
+      const guestCookie = guest.headers
+        .getSetCookie()
+        .map(line => line.split(';')[0])
+        .join('; ')
+      assert.equal(await session(source, guestCookie), 200)
       const pg = source.compose('ps', '-q', 'postgres')
       const original = volume(source)
       source.compose('up', '--force-recreate', '-d', '--wait')
@@ -229,6 +254,7 @@ test('同卷重建、拒绝错误目标和损坏备份、新卷恢复后旧会�
       assert.equal(target.compose('ps', '-q', 'web', 'agent'), '')
       up(target)
       assert.equal(await session(target, cookie), 401)
+      assert.equal(await session(target, guestCookie), 401)
       for (const p of [target, source]) {
         if (p === source) up(source)
         assert.equal(
@@ -240,8 +266,20 @@ test('同卷重建、拒绝错误目标和损坏备份、新卷恢复后旧会�
           '42',
         )
         assert.equal(
-          sql(p, 'feynman_app', 'SELECT count(*) FROM auth."user"'),
+          sql(
+            p,
+            'feynman_app',
+            'SELECT count(*) FROM auth."user" WHERE NOT is_anonymous',
+          ),
           '2',
+        )
+        assert.equal(
+          sql(
+            p,
+            'feynman_app',
+            "SELECT count(*) FROM app.model_connections WHERE credential_source='public' AND encrypted_api_key IS NULL",
+          ),
+          '1',
         )
         const { call } = await client(p)
         const version = (await call('/settings')).version

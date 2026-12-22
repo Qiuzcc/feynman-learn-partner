@@ -87,7 +87,9 @@ def launch():
             if key in ('RDS_HOST', 'RDS_PORT', 'SELFHOST_DOMAIN'):
                 defaults[key] = value.strip()
     template = script.with_name('.env.example').read_text()
-    for key in ('RDS_APP_URL', 'RDS_OBS_URL', 'BACKEND_SECRET', 'BACKEND_ENCRYPTION_KEY'):
+    for key in ('RDS_APP_URL', 'RDS_OBS_URL', 'BACKEND_SECRET', 'BACKEND_ENCRYPTION_KEY',
+                'BACKEND_PUBLIC_MODEL_API_KEY', 'BACKEND_PUBLIC_SEARCH_API_KEY',
+                'BACKEND_PUBLIC_SPEECH_API_KEY'):
         if re.findall(r'^\s*' + key + r'[ \t]*=(.*)$', template, re.M) != ['']:
             sys.exit('请保持生产模板中的凭据字段为空')
     print('连接 {}，请核对目标地址后输入两个普通账号密码。'.format(host), flush=True)

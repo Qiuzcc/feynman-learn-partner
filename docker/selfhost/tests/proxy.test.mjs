@@ -98,6 +98,7 @@ test('同源页面、API 和可取消事件流', t =>
     )
     for (const path of [
       '/auth/get-session',
+      '/public-services/status',
       '/identity',
       '/retellings',
       '/retellings/12345678-1234-1234-1234-123456789abc',
@@ -110,7 +111,11 @@ test('同源页面、API 和可取消事件流', t =>
     ]) {
       assert.equal((await (await get(path)).json()).url, path)
     }
-    for (const path of ['/chat/personalAssistant?q=1', '/settings/models']) {
+    for (const path of [
+      '/guest-sessions',
+      '/chat/personalAssistant?q=1',
+      '/settings/models',
+    ]) {
       for (const method of ['POST', 'OPTIONS']) {
         const res = await get(path, {
           method,

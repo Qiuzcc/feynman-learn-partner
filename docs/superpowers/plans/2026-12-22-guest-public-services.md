@@ -662,14 +662,14 @@ pnpm typecheck:web
 
 **接口**　沿用 `BACKEND_PUBLIC_` 的 10 个服务字段、6 个限额字段与独立 `BACKEND_REGISTRATION_OPEN`，不添加总开关。恢复沿用 `verifyStoredCredentials`。
 
-- [ ] **1. 写失败测试**　生产、自托管及本地初始化分别覆盖全空、单组缺字段、0、合成凭据、重复初始化与含匿名绑定的备份恢复。 先读取现有恢复脚本的隔离项目前置检查，端口占用时不能终止其他项目。
+- [x] **1. 写失败测试**　生产、自托管及本地初始化分别覆盖全空、单组缺字段、0、合成凭据、重复初始化与含匿名绑定的备份恢复。 先读取现有恢复脚本的隔离项目前置检查，端口占用时不能终止其他项目。
 
 ```ts
 assert.equal(agent.environment.BACKEND_PUBLIC_MODEL_WORKSPACE_ID, 'demo-workspace')
 assert.equal(web.environment?.BACKEND_PUBLIC_MODEL_API_KEY, undefined)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认Compose 渲染丢失公共变量或恢复尝试解密公共绑定。
+- [x] **2. 验证失败**　执行下列命令，确认Compose 渲染丢失公共变量或恢复尝试解密公共绑定。
 
 ```bash
 node --test --test-concurrency=1 scripts/env-init.test.mjs docker/selfhost/tests/compose.test.mjs docker/production/production.test.mjs
@@ -677,15 +677,15 @@ python3 -B -m unittest discover -s docker/production -p test_init.py
 node --test --test-concurrency=1 docker/selfhost/tests/recovery.test.mjs
 ```
 
-- [ ] **3. 实现**　模板列出独立的模型、搜索、语音及日限额，复用项目初始化规则保留已有值。仅后端运行时接收，不进入 Web、镜像层、发布日志、构建变量。校验自托管白名单和生产初始化。
-- [ ] **4. 接入与异常处理**　说明空配置回到登录、仅配置模型、日界、供应商实际调用计数与费用区别、可信代理 IP、撤除密钥、回收监控和恢复流程。记录先迁移再升级前后端最后注入配置的次序。回退旧版本前撤销匿名会话并处理临时绑定。更新 HTTP 操作清单与复述说明。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。模板与 Compose 输出一致，旧配置不变，恢复不依赖公共密钥，个人密钥仍严格验证。
+- [x] **3. 实现**　模板列出独立的模型、搜索、语音及日限额，复用项目初始化规则保留已有值。仅后端运行时接收，不进入 Web、镜像层、发布日志、构建变量。校验自托管白名单和生产初始化。
+- [x] **4. 接入与异常处理**　说明空配置回到登录、仅配置模型、日界、供应商实际调用计数与费用区别、可信代理 IP、撤除密钥、回收监控和恢复流程。记录先迁移再升级前后端最后注入配置的次序。回退旧版本前撤销匿名会话并处理临时绑定。更新 HTTP 操作清单与复述说明。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。模板与 Compose 输出一致，旧配置不变，恢复不依赖公共密钥，个人密钥仍严格验证。
 
 ```bash
 git diff --check
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(deploy): 透传公共服务配置并记录恢复流程" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(deploy): 透传公共服务配置并记录恢复流程" -- "${task_files[@]}"`。
 
 ### Task 20：整链路验收与回退演练
 

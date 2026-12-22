@@ -17,6 +17,10 @@ const template = readFileSync(
   'utf8',
 )
 const defaults = parseEnv(template)
+for (const [key, value] of Object.entries(defaults)) {
+  if (/^BACKEND_PUBLIC_.*_API_KEY$/.test(key) && value)
+    throw new Error('请保持模板中的公共服务密钥为空')
+}
 const target = selfhost ? '.env.selfhost' : '.env'
 const file = lstatSync(target, { throwIfNoEntry: false })
 if (file && !file.isFile())

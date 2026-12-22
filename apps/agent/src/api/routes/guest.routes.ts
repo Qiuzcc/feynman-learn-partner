@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Auth } from '../../auth/auth'
@@ -159,7 +160,11 @@ export function guestRoutes({ auth, db, config, origins }: GuestRouteDeps) {
         c.env as
           { incoming?: { socket?: { remoteAddress?: string } } } | undefined
       )?.incoming?.socket?.remoteAddress
-      checkRate('create:' + (remote ?? 'local'), limits.creation, 60000)
+      const forwarded = config.trustedCaddy
+        ? c.req.header('X-Guest-Client-IP')
+        : undefined
+      const ip = forwarded && isIP(forwarded) ? forwarded : remote
+      checkRate('create:' + (ip ?? 'local'), limits.creation, 60000)
       if (!config.model) throw new PublicServiceError('model')
       const [global] = await db
         .select()

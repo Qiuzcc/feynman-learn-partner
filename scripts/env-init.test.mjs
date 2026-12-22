@@ -213,3 +213,22 @@ test(
     assert.equal(read(), 'BACKEND_SECRET=keep')
   },
 )
+
+test('旧配置保留公共服务凭据和显式零值，补齐其余字段', t => {
+  const { run, read } = fixture(
+    t,
+    'BACKEND_PUBLIC_MODEL_API_KEY=synthetic-only\nBACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS=0\n',
+  )
+  assert.doesNotMatch(run(), /synthetic-only/)
+  const env = parseEnv(read())
+  assert.equal(env.BACKEND_PUBLIC_MODEL_API_KEY, 'synthetic-only')
+  assert.equal(env.BACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS, '0')
+  assert.equal(env.BACKEND_PUBLIC_SPEECH_API_KEY, '')
+  assert.equal(
+    Object.keys(env).filter(k => k.startsWith('BACKEND_PUBLIC_')).length,
+    16,
+  )
+  const saved = read()
+  run()
+  assert.equal(read(), saved)
+})

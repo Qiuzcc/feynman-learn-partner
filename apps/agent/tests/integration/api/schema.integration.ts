@@ -40,10 +40,13 @@ test('重复迁移保留数据且拒绝跨用户引用', async () => {
         .filter(name => name !== 'thread_executions'),
       [
         'bailian_credentials',
+        'guest_workspaces',
         'knowledge_documents',
         'knowledge_runs',
         'model_connections',
         'model_entries',
+        'public_usage_daily',
+        'public_usage_reservations',
         'retelling_reports',
         'retelling_segments',
         'retelling_sessions',

@@ -103,6 +103,7 @@ export function readPublicServices(env: NodeJS.ProcessEnv) {
       search: search.limits,
       speech: speech.limits,
     },
+    trustedCaddy: env.BACKEND_TRUSTED_PROXY === 'caddy',
     diagnostics,
   }
 }

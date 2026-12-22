@@ -4,7 +4,9 @@
 
 开发前端或后端，请从[本地开发](#本地开发)开始。想用 Docker 运行整套服务，请直接看 [Docker 自托管](#docker-自托管)。云服务器使用独立 PostgreSQL 时请看 [ECS 与 RDS 部署](#ecs-与-rds-部署)。
 
-首次使用复述时，先在知识库导入 Markdown，再配置默认模型和语音识别。旧版用户升级前请先阅读[费曼复述使用与部署](docs/operations/retelling.md)，了解工作记忆切换、清理和回退边界。
+云端可提供[游客公共服务](docs/operations/guest-public-services.md)。首次发问或进入知识库、复述页时按需建立游客工作区。游客可导出成果，登录或注册后仅使用个人配置，游客记录不会转入账号。部署默认未配置公共凭据。
+
+使用个人服务首次复述时，先在知识库导入 Markdown，再配置默认模型和语音识别。旧版用户升级前请先阅读[费曼复述使用与部署](docs/operations/retelling.md)，了解工作记忆切换、清理和回退边界。
 
 ## 项目架构
 
@@ -107,7 +109,7 @@ pnpm dev
 文档可匿名查阅，示例使用虚构数据。**试调会发送真实请求，写操作会修改数据，调用模型可能产生费用。** 建议使用测试账号。
 
 1. 在同一浏览器的 [Web 应用](http://127.0.0.1:3000) 登录。前后端使用相同的主机名，避免混用 `localhost` 和 `127.0.0.1`。
-2. 在文档中打开 `GET /identity`，选择 **Test Request** 并发送。浏览器自动携带会话 Cookie。将返回的 `userId` 填入受保护操作的 `X-Expected-User-Id` 请求头。`GET /readyz` 与 `GET /auth/registration-status` 无需登录。
+2. 在文档中打开 `GET /identity`，选择 **Test Request** 并发送。浏览器自动携带会话 Cookie。将返回的 `userId` 填入受保护操作的 `X-Expected-User-Id` 请求头。`GET /readyz`、`GET /auth/registration-status` 与 `GET /public-services/status` 支持未登录访问。游客首次操作通过 `POST /guest-sessions` 建立会话，已建号的工作区按预期身份发送请求。
 3. 设置写操作还需先查询 `GET /settings` 或 `GET /settings/speech`，将对应版本填入 `If-Match`，例如 `"3"`，保留双引号。收到 409 时检查错误内容，`identity_changed` 表示需要重新确认账户，版本冲突则重新读取配置后再决定是否提交。收到 500 时先核对写入结果，避免重复操作。
 
 三个文档地址（包括 `/docs/scalar.js`）仅由本地开发入口提供。监听地址须为 `127.0.0.1`，`BACKEND_BASE_URL` 必须使用同端口的本机 HTTP 地址。保留同源配置和 Host 检查。普通后端、生产构建、自托管与监听 `0.0.0.0` 时均不提供文档，请勿转发开发端口。
