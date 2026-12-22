@@ -360,7 +360,7 @@ pnpm typecheck:web
 
 **接口**　保留 `createSaveReport(db, resolveDefaultGeneration)(owner, sessionId, transcriptVersion): Promise<Report>`。复用 `toPublicIssue`，在评估配置和调用两处识别公共错误，认领与提交以 assessmentToken 为准。
 
-- [ ] **1. 写失败测试**　语音耗尽后提交有效转写，重复同版、并发认领、模型不支持结构化输出、额度不足、厂商超时、授权撤销、历史查看和重试同步。
+- [x] **1. 写失败测试**　语音耗尽后提交有效转写，重复同版、并发认领、模型不支持结构化输出、额度不足、厂商超时、授权撤销、历史查看和重试同步。
 
 ```ts
 assert.equal(first.id, second.id)
@@ -369,23 +369,23 @@ assert.equal(afterDenied.assessmentToken, null)
 assert.equal(afterDenied.status, 'draft')
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认公共限额被翻成个人配置缺失或重复扣费。
+- [x] **2. 验证失败**　执行下列命令，确认公共限额被翻成个人配置缺失或重复扣费。
 
 ```bash
 pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-reports.integration.ts tests/integration/api/retelling-reports.integration.ts tests/integration/api/retelling-finish.integration.ts
 pnpm --filter agent test src/services/retelling/assessment.test.ts
 ```
 
-- [ ] **3. 实现**　先验归属、转写版本、状态和已有报告，未命中才认领评估。结构化模型从公共默认绑定解析，保留评估 maxRetries=0。评估不再检查语音余额。 创建新复述需要语音和结构化模型两个预检通过，已保存草稿的继续录音只查语音。
-- [ ] **4. 接入与异常处理**　错误优先按公共类型处理，再走原 RetellingError 映射。成功写回时复核身份和 token，失败释放本轮认领，不覆盖旧报告与完成次数。补齐 HTTP 状态与错误结构。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。同版本复用不扣费，超时可重试，失败不算结束。
+- [x] **3. 实现**　先验归属、转写版本、状态和已有报告，未命中才认领评估。结构化模型从公共默认绑定解析，保留评估 maxRetries=0。评估不再检查语音余额。 创建新复述需要语音和结构化模型两个预检通过，已保存草稿的继续录音只查语音。
+- [x] **4. 接入与异常处理**　错误优先按公共类型处理，再走原 RetellingError 映射。成功写回时复核身份和 token，失败释放本轮认领，不覆盖旧报告与完成次数。补齐 HTTP 状态与错误结构。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。同版本复用不扣费，超时可重试，失败不算结束。
 
 ```bash
 pnpm typecheck:agent
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(retelling): 复用游客报告并区分评估受限原因" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(retelling): 复用游客报告并区分评估受限原因" -- "${task_files[@]}"`。
 
 ### Task 11：回收失效游客及 Mastra 状态
 

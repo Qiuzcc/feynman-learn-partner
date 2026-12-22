@@ -1,3 +1,6 @@
+import { PublicServiceError, publicError } from '../../services/guest/errors'
+import { createUsage } from '../../services/guest/usage'
+import type { PublicServices } from '../../config/public-services'
 import type { Context, Hono } from 'hono'
 import { OpenAPIHono } from '@hono/zod-openapi'
 import type { Owner } from '../../auth/identity'
@@ -21,6 +24,8 @@ function group() {
     },
   })
   routes.onError((error, c) => {
+    const issue = publicError(error)
+    if (issue) return Response.json(issue.payload(), { status: issue.status })
     if (error instanceof HTTPException && error.status === 400)
       return c.json({ error: 'Invalid request' }, 400)
     if (
@@ -87,25 +92,35 @@ export function mountRetellings(
   app: Hono,
   requireOwner: (headers: Headers) => Promise<Owner>,
   db: BackendPools['db'],
+  services?: PublicServices,
 ) {
-  app.route('/', retellingRoutes(requireOwner, db))
+  app.route('/', retellingRoutes(requireOwner, db, services))
 }
 export function retellingRoutes(
   requireOwner: (headers: Headers) => Promise<Owner>,
   db: BackendPools['db'],
+  services?: PublicServices,
 ) {
   const owner = (c: Context) => requireOwner(c.req.raw.headers)
   const store = async (c: Context) => sessionsFor(await owner(c), db)
   return group()
-    .openapi(spec.createRetelling, async c =>
-      c.json(
+    .openapi(spec.createRetelling, async c => {
+      const current = await owner(c)
+      if (current.kind === 'anonymous') {
+        if (!services || services.model?.entry.structuredOutput === false)
+          throw new PublicServiceError('model')
+        const usage = createUsage(db, services)
+        await usage.check(current, 'model')
+        await usage.check(current, 'speech')
+      }
+      return c.json(
         output(
           spec.createRetelling,
-          await (await store(c)).create(c.req.valid('json')),
+          await sessionsFor(current, db).create(c.req.valid('json')),
         ),
         200,
-      ),
-    )
+      )
+    })
     .openapi(spec.retellingOverview, async c => {
       const { date, timeZone } = c.req.valid('query')
       return c.json(

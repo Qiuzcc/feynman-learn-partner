@@ -97,7 +97,7 @@ export function createBackendApp(options: BackendOptions) {
     openSpeech: options.openSpeech,
   })
   mountDocuments(app, requireOwner, options.pools.db)
-  mountRetellings(app, requireOwner, options.pools.db)
+  mountRetellings(app, requireOwner, options.pools.db, options.publicServices)
   const apiRoutes = (['GET', 'POST'] as const).map(method =>
     registerApiRoute('/auth/*', {
       method,
