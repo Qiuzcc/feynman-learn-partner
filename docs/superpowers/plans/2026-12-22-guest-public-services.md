@@ -495,7 +495,7 @@ pnpm typecheck:web
 
 **接口**　`beginGuest(intent: GuestIntent): Promise<void>`、`takeGuestIntent(scope: Scope): GuestIntent | null`。GuestIntent 区分 restore、send 携 text，以及 knowledge、retellings。应用层持有操作 ID、origin、预期匿名 ID 和 epoch。使用 Task 13 的 startGuest 和 readPublicStatus。 `Session.withIdentityChange<T>(action: () => Promise<T>): Promise<T>` 统一保护建号、登录和退出。
 
-- [ ] **1. 写失败测试**　中文输入法回车、双击、StrictMode 重挂载、两标签并发、首次访问知识库和复述、旧私有深链、不可用模型、创建后断线、用户主动登录。
+- [x] **1. 写失败测试**　中文输入法回车、双击、StrictMode 重挂载、两标签并发、首次访问知识库和复述、旧私有深链、不可用模型、创建后断线、用户主动登录。
 
 ```ts
 expect(startGuest).toHaveBeenCalledTimes(1)
@@ -504,22 +504,22 @@ expect(send).toHaveBeenCalledTimes(1)
 expect(personalSettings).not.toHaveBeenCalled()
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认旧版提交只弹登录，DraftTransfer 仅填文字。
+- [x] **2. 验证失败**　执行下列命令，确认旧版提交只弹登录，DraftTransfer 仅填文字。
 
 ```bash
 pnpm --filter web test src/features/auth/guest-flow.test.tsx src/app/workspace/workspace-gate.test.tsx src/app/app-sidebar.test.tsx src/features/chat/conversations/conversations-provider.test.tsx src/features/settings/models/use-model-options.test.tsx
 ```
 
-- [ ] **3. 实现**　将 GuestHome、AppSidebar 和 WorkspaceGate 的访客入口交应用层路由协调。按 origin 用跨页锁串行，锁内复核，降级为本页合并与身份广播取消。仅主动发送或进入两类列表建号。无配置保留输入，私有详情不建号。无会话主动登录只恢复输入。
-- [ ] **4. 接入与异常处理**　加载匿名只读默认模型，静态建议不发付费请求。先核对身份并等待对应草稿 runtime，再原子消费意图，复用 composer、ensureDraftThread 和原传输。失败重读原线程，已落库的消息显示重试，未确认不重放。未建号页不静态引入聊天运行时。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。正常发送一次，空闲、预加载与身份竞争零自动调用，草稿不跨身份。
+- [x] **3. 实现**　将 GuestHome、AppSidebar 和 WorkspaceGate 的访客入口交应用层路由协调。按 origin 用跨页锁串行，锁内复核，降级为本页合并与身份广播取消。仅主动发送或进入两类列表建号。无配置保留输入，私有详情不建号。无会话主动登录只恢复输入。
+- [x] **4. 接入与异常处理**　加载匿名只读默认模型，静态建议不发付费请求。先核对身份并等待对应草稿 runtime，再原子消费意图，复用 composer、ensureDraftThread 和原传输。失败重读原线程，已落库的消息显示重试，未确认不重放。未建号页不静态引入聊天运行时。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。正常发送一次，空闲、预加载与身份竞争零自动调用，草稿不跨身份。
 
 ```bash
 pnpm --filter web check:deps
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(web): 首次使用自动建立游客工作区" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(web): 首次使用自动建立游客工作区" -- "${task_files[@]}"`。
 
 ### Task 15：游客侧栏、登录前提醒与原地返回
 

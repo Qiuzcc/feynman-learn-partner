@@ -62,7 +62,7 @@ export function GuestHome() {
 }
 
 function GuestComposer() {
-  const { draft, setDraft, openAuth } = useAuth()
+  const { draft, setDraft, openAuth, beginGuest, starting } = useAuth()
   const input = useRef<HTMLTextAreaElement>(null)
   const login = () => openAuth('login')
   const isEmpty = !draft.trim()
@@ -72,7 +72,7 @@ function GuestComposer() {
       <ComposerForm
         onSubmit={event => {
           event.preventDefault()
-          if (!isEmpty) openAuth('draft')
+          if (!isEmpty && !starting) beginGuest?.({ type: 'send', text: draft })
         }}
       >
         <PureComposer
@@ -102,7 +102,7 @@ function GuestComposer() {
           endActions={
             <>
               <ContextUsageTrigger percent={0} onClick={login} />
-              <SendButton type="submit" disabled={isEmpty} />
+              <SendButton type="submit" disabled={isEmpty || starting} />
             </>
           }
         />

@@ -1,3 +1,4 @@
+import { readPublicStatus } from '@/lib/http/public-services'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { ModelEntry, SettingsResponse } from '@/lib/http/rpc-types'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
@@ -6,6 +7,7 @@ import type { Scope } from '@/lib/workspace'
 import { settingsApi, type SettingsView } from '../api'
 
 export type ModelOptions = {
+  publicName?: string
   models: ModelEntry[]
   defaults: SettingsResponse['conversationDefaults'] | null
   status: 'loading' | 'ready' | 'error'
@@ -35,6 +37,29 @@ function createStore(scope: Scope) {
 
   function load() {
     const current = ++generation
+    if (scope.kind === 'anonymous') {
+      void readPublicStatus(scope.signal, scope)
+        .then(status => {
+          if (current !== generation || scope.signal.aborted) return
+          publish({
+            status: 'ready',
+            models: [],
+            publicName: status?.model.displayName ?? '公共模型',
+            defaults: status?.model.modelEntryId
+              ? {
+                  modelEntryId: status.model.modelEntryId,
+                  reasoningLevel: null,
+                  contextUsageLimit: 200000,
+                }
+              : null,
+          })
+        })
+        .catch(() => {
+          if (!scope.signal.aborted)
+            publish({ models: [], defaults: null, status: 'error' })
+        })
+      return
+    }
     settingsApi(scope)
       .getSettings()
       .then(view => {

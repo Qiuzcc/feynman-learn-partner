@@ -191,10 +191,16 @@ export class Session {
     else if (this.state.kind === 'unavailable') void this.verify()
   }
 
+  withIdentityChange = async <T>(action: () => Promise<T>): Promise<T> => {
+    if (!navigator.locks) return action()
+    return navigator.locks.request('identity:' + MASTRA_URL, action)
+  }
   signOut = () => {
     const target =
       this.state.kind === 'ready' ? this.state.account.id : this.pending
-    return target ? this.run(target) : Promise.resolve()
+    return target
+      ? this.withIdentityChange(() => this.run(target))
+      : Promise.resolve()
   }
 
   private async run(target: string | null, silent = false): Promise<void> {

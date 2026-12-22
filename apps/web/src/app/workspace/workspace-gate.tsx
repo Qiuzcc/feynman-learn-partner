@@ -21,8 +21,17 @@ const { View: WorkspaceProviders } = createAsyncView(
 export function WorkspaceGate() {
   const { state, verify, signOut } = useSession()
   const { pathname } = useLocation()
-  const { auth, mounted, masked, redirectTo, showAuth, deepLink, cancel } =
-    useWorkspaceLifecycle(state, pathname)
+  const {
+    auth,
+    mounted,
+    masked,
+    redirectTo,
+    showAuth,
+    deepLink,
+    cancel,
+    problem,
+    dismiss,
+  } = useWorkspaceLifecycle(state, pathname)
   useEffect(() => {
     if (
       mounted &&
@@ -80,6 +89,31 @@ export function WorkspaceGate() {
             </div>
           )}
           <AppShell guest protectedPath={deepLink} offline={offline} />
+        </div>
+      )}
+      {problem && state.kind === 'guest' && (
+        <div
+          role="alert"
+          className="fixed z-50 bottom-6 left-1/2 -translate-x-1/2 max-w-[92vw] rounded-xl border bg-popover shadow-lg p-4"
+        >
+          <p className="text-body">
+            {'issue' in problem && problem.issue
+              ? '当前暂未提供此项免费体验。登录后可使用自己配置的服务。'
+              : '暂时无法使用，请稍后重试。'}
+          </p>
+          <div className="flex justify-end gap-2 mt-3">
+            <Button variant="ghost" onClick={dismiss}>
+              返回
+            </Button>
+            <Button
+              onClick={() => {
+                dismiss()
+                auth.openAuth('login')
+              }}
+            >
+              登录
+            </Button>
+          </div>
         </div>
       )}
       {redirectTo && <Navigate to={redirectTo} replace />}

@@ -38,7 +38,7 @@ export function AppShell({
   protectedPath?: boolean
 }) {
   const chat = useContext(ConversationsContext)
-  const { openAuth, setDraft } = useAuth()
+  const { openAuth, setDraft, beginGuest } = useAuth()
   const { state } = useSession()
   const navigate = useNavigate()
   const route = useMatches({ select: matches => matches.at(-1)?.routeId })
@@ -89,7 +89,17 @@ export function AppShell({
       guest={guest}
       offline={offline}
       name={state.kind === 'ready' ? state.account.name : ''}
-      openAuth={openAuth}
+      openAuth={next => {
+        if (
+          guest &&
+          typeof next === 'object' &&
+          (next.path === '/knowledge' || next.path === '/retellings')
+        )
+          beginGuest?.({
+            type: next.path === '/knowledge' ? 'knowledge' : 'retellings',
+          })
+        else openAuth(next)
+      }}
       primaryAction={
         <NewConversationButton
           pending={offline || !!chat?.pending}

@@ -58,6 +58,8 @@ beforeEach(() => {
   privateRequests.length = posts.length = 0
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const path = new URL(url, location.origin).pathname
+    if (path === '/public-services/status')
+      return new Response(null, { status: 404 })
     if (offline) return new Response(null, { status: 503 })
     if (path === '/auth/registration-status')
       return Response.json({ open: registrationOpen })
@@ -156,7 +158,7 @@ it('keeps guest typing local, restores focus on escape and transfers text once w
   expect(input).toHaveValue('draft')
   fireEvent.keyDown(input, { key: 'Enter' })
   fireEvent.keyDown(input, { key: 'Enter' })
-  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  expect(await screen.findAllByRole('dialog')).toHaveLength(1)
   await user.keyboard('{Escape}')
   await waitFor(() => expect(input).toHaveFocus())
   expect(input).toHaveValue('draft')
@@ -399,4 +401,44 @@ it('prompts for login before adding a guest attachment', async () => {
   await user.click(screen.getByRole('button', { name: '添加附件' }))
   expect(await screen.findByRole('dialog')).toBeInTheDocument()
   expect(privateRequests).toHaveLength(0)
+})
+it('有公共模型时双击首发只建号并发送一次', async () => {
+  const original = fetch
+  let created = false,
+    count = 0
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const path = new URL(url, location.origin).pathname
+    if (path === '/public-services/status')
+      return Response.json({
+        model: {
+          available: true,
+          displayName: 'Public',
+          modelEntryId: 'model',
+        },
+      })
+    if (path === '/guest-sessions') {
+      created = true
+      count++
+      return Response.json({ kind: 'anonymous', userId: 'guest' })
+    }
+    if (created && path === '/auth/get-session')
+      return Response.json({
+        user: { id: 'guest', name: '', email: '', isAnonymous: true },
+      })
+    if (created && path === '/identity')
+      return Response.json({ userId: 'guest', kind: 'anonymous' })
+    return original(url, init)
+  })
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  const input = screen.getByRole('textbox')
+  input.focus()
+  await user.keyboard('学习')
+  expect(input).toHaveValue('学习')
+  fireEvent.keyDown(input, { key: 'Enter' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+  expect(setText).toHaveBeenCalledWith('学习')
+  expect(count).toBe(1)
+  expect(screen.queryByRole('dialog')).toBeNull()
 })

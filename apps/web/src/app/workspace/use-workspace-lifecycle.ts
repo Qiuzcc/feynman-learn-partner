@@ -1,10 +1,16 @@
-import { useState } from 'react'
+import { useSession } from '@/features/auth/session-provider'
+import { readSession } from '@/features/auth/api'
+import type { GuestIntent } from '@/features/auth/guest-intent'
+import { readPublicStatus, startGuest } from '@/lib/http/public-services'
+import { ConversationApiError } from '@/lib/http/request'
+import { useState, useRef, useEffect } from 'react'
 import type { SessionState } from '@/features/auth/session'
 import type { Scope } from '@/lib/workspace'
 import { useAuthNavigation } from './use-auth-navigation'
 
 type MountedWorkspace = {
   scope: Scope
+  autoSend: boolean
   skipSuggestions: boolean
   takeGuestDraft: () => string | null
 }
@@ -26,6 +32,59 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
     pathname,
     state.kind === 'signingOut',
   )
+  const { verify, withIdentityChange } = useSession()
+  const [pending, setPending] = useState<{
+    id: string
+    intent: GuestIntent
+  } | null>(null)
+  const [problem, setProblem] = useState<Error | null>(null)
+  const [starting, setStarting] = useState(false)
+  const operation = useRef<AbortController | null>(null)
+  useEffect(() => () => operation.current?.abort(), [])
+  async function beginGuest(action: GuestIntent) {
+    if (operation.current || state.kind !== 'guest') return
+    if (state.expired) return openAuth('login')
+    const token = new AbortController()
+    operation.current = token
+    const signal = AbortSignal.any([token.signal, AbortSignal.timeout(15000)])
+    setStarting(true)
+    setProblem(null)
+    let attempted = false
+    try {
+      await withIdentityChange(async () => {
+        signal.throwIfAborted()
+        if (!(await readPublicStatus(signal)))
+          return openAuth(
+            action.type === 'send' ? 'draft' : { path: '/' + action.type },
+          )
+        if (await readSession(signal)) {
+          await verify()
+          return
+        }
+        attempted = true
+        const id = await startGuest(
+          action.type === 'send' ? 'chat' : action.type,
+          signal,
+        )
+        signal.throwIfAborted()
+        setPending({ id, intent: action })
+        await verify()
+      })
+    } catch (e) {
+      if (!token.signal.aborted) {
+        setPending(null)
+        if (
+          attempted &&
+          (!(e instanceof ConversationApiError) || e.status === 409)
+        )
+          await verify()
+        setProblem(e instanceof Error ? e : Error('请稍后重试'))
+      }
+    } finally {
+      operation.current = null
+      setStarting(false)
+    }
+  }
   // 区分首次验证和游客登录，身份复核期间保留已验证的工作区。
   const [workspace, setWorkspace] = useState<
     'initial' | 'guest' | MountedWorkspace
@@ -37,15 +96,25 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
     (state.kind === 'guest' ||
       state.kind === 'signingOut' ||
       (ready && mounted.scope.epoch !== state.scope.epoch))
+  const action =
+    ready &&
+    state.scope.kind === 'anonymous' &&
+    pending?.id === state.scope.userId
+      ? pending.intent
+      : null
   const target = reset
     ? '/'
-    : intent === 'account'
-      ? '/settings/account'
-      : typeof intent === 'object' && intent
-        ? intent.path
-        : draft.trim() && (pathname === '/' || pathname === '/chat/new')
-          ? '/chat/new'
-          : pathname
+    : action
+      ? action.type === 'send'
+        ? '/chat/new'
+        : '/' + action.type
+      : intent === 'account'
+        ? '/settings/account'
+        : typeof intent === 'object' && intent
+          ? intent.path
+          : draft.trim() && (pathname === '/' || pathname === '/chat/new')
+            ? '/chat/new'
+            : pathname
   const redirect = (ready || reset) && target !== pathname
 
   // 等待目标路由到位，再在同一次提交前处理挂载、草稿和登录意图。
@@ -57,22 +126,38 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
     } else if (ready && !mounted) {
       setWorkspace({
         scope: state.scope,
+        autoSend: action?.type === 'send',
         skipSuggestions:
-          workspace === 'guest' || Boolean(intent || draft.trim()),
+          state.scope.kind === 'anonymous' ||
+          workspace === 'guest' ||
+          Boolean(intent || draft.trim()),
         takeGuestDraft: createDraftReader(
-          pathname === '/chat/new' ? draft : null,
+          pathname === '/chat/new'
+            ? action?.type === 'send'
+              ? action.text
+              : !pending && state.scope.kind === 'member'
+                ? draft
+                : null
+            : null,
         ),
       })
     }
     if (reset || ready) {
+      if (pending) setPending(null)
+      if (problem) setProblem(null)
       if (draft) setDraft('')
       if (intent) clearIntent()
     }
   }
 
   return {
+    problem,
+    dismiss: () => setProblem(null),
     auth: {
       openAuth,
+      beginGuest,
+      starting,
+      autoSend: mounted?.autoSend ?? false,
       draft,
       setDraft,
       takeGuestDraft: mounted?.takeGuestDraft ?? noDraft,

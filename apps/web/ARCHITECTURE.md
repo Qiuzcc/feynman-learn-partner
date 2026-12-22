@@ -131,6 +131,7 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 - `pnpm typecheck:web` 先生成 `apps/agent/.rpc`。`pnpm dev` 会监听声明变化。Vite 构建会擦除类型导入，Web 自托管镜像无需后端源码。运行时由服务端校验普通 JSON，复述 WebSocket 由接收方按共享 Zod 协议校验。聊天流沿用 `AssistantChatTransport`，Better Auth 托管操作沿用原生请求。
 - 受身份约束的请求使用 [workspaceFetch](src/lib/http/workspace-fetch.ts) 等工作区感知的请求路径，保留来源校验、用户标识及调用方取消信号。异步结果写回前确认所属工作区仍有效。
 - [位置存储](src/lib/storage/workspace-storage.ts) 按来源、用户和用途隔离会话与设置位置。会话位置使用 localStorage，设置位置使用 sessionStorage，失效的 Scope 不再写入。
+- 首页首次主动发送或访问知识库与复述概览时，应用层通过浏览器锁串行创建匿名工作区。一次性操作仅绑定于服务端确认的同一匿名用户和当前工作区代次。草稿运行时就绪后再发送，普通登录只填回输入。
 - 登录后进入新对话时，[DraftTransfer](src/app/workspace/draft-transfer.tsx) 等待活动草稿运行时就绪，再取走本次登录携带的文本并填入输入框。草稿最多读取一次，避免重复覆盖用户输入。
 
 ### 聊天运行时与路由

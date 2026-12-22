@@ -26,6 +26,7 @@ export function useSession() {
   const state = useSyncExternalStore(session.subscribe, () => session.state)
   return {
     state,
+    withIdentityChange: session.withIdentityChange,
     verify: session.notifyAndVerify,
     signOut: session.signOut,
     isCurrent: session.isCurrent,

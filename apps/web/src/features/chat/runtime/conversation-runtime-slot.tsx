@@ -110,7 +110,7 @@ export function ConversationRuntimeSlot({
         modelOptions.defaults?.contextUsageLimit)
       : conversation?.contextUsageLimit) ?? DEFAULT_CONTEXT_USAGE_LIMIT
   const modelBlockReason =
-    isDraft && modelOptions.status === 'ready'
+    scope.kind === 'member' && isDraft && modelOptions.status === 'ready'
       ? modelOptions.models.length === 0
         ? { placeholder: '请先配置模型，即可开始对话', disableTools: true }
         : !draftModelConfig && !modelOptions.defaults?.modelEntryId
