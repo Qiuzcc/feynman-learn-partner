@@ -1,3 +1,5 @@
+import type { PublicServiceIssue } from '@feynman-learn-partner/contracts'
+import { ServiceFeedback } from '@/features/auth/service-feedback'
 import { ChatTool } from './chat-tool'
 import { ChatProcessGroup, ChatReplyIndicator } from './chat-process'
 import { MermaidBlock } from '@/components/markdown/mermaid/block'
@@ -34,6 +36,8 @@ import { PublicModelMenu } from '@/components/workspace/public-model-menu'
 import { ModelSelector } from './model-selector'
 
 export type AssistantProps = {
+  issue?: PublicServiceIssue
+  onRetryOffline?: () => void
   actions?: Omit<ThreadActions, 'editableMessageId' | 'slashCommand'>
   scope: Scope
   threadId: string
@@ -91,6 +95,8 @@ const ContextUsageSlot: FC<{
 }
 
 export const Assistant = ({
+  issue,
+  onRetryOffline,
   actions,
   scope,
   threadId,
@@ -157,6 +163,11 @@ export const Assistant = ({
       ProcessGroup: ChatProcessGroup,
       ToolFallback: ChatTool,
       Mermaid: MermaidBlock,
+      composerNotice: issue ? (
+        <ServiceFeedback issue={issue} onRetryOffline={onRetryOffline} />
+      ) : knowledgeDoc?.issue && !knowledgeDoc.run ? (
+        <ServiceFeedback issue={knowledgeDoc.issue} />
+      ) : null,
       composerExtra:
         scope.kind === 'anonymous' ? (
           <PublicModelMenu
@@ -189,6 +200,10 @@ export const Assistant = ({
       modelConfig,
       onModelConfigChange,
       modelOptions,
+      issue,
+      onRetryOffline,
+      knowledgeDoc?.issue,
+      knowledgeDoc?.run,
       hasKnowledgeDoc,
     ],
   )

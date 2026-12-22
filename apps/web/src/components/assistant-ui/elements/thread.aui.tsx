@@ -142,9 +142,11 @@ const ThreadRoot: FC<{
   canSend,
   sendDisabledReason,
 }) => {
-  const { Welcome = ThreadWelcome, ExchangeTail } = useContext(
-    ThreadComponentsContext,
-  )
+  const {
+    Welcome = ThreadWelcome,
+    composerNotice,
+    ExchangeTail,
+  } = useContext(ThreadComponentsContext)
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   const navigationRef = useRef<MessageMinimapController | null>(null)
   const hasMessages = useAuiState(s => s.thread.messages.length > 0)
@@ -182,6 +184,7 @@ const ThreadRoot: FC<{
           >
             <ThreadScrollToBottom />
             <ThreadFollowupSuggestions canSend={canSend} />
+            {composerNotice}
             <Composer
               autoFocus={autoFocus}
               canSend={canSend}

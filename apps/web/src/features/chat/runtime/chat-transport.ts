@@ -1,3 +1,4 @@
+import { throwApiError } from '@/lib/http/request'
 import { AssistantChatTransport } from '@assistant-ui/ai-sdk'
 import type { UIMessage } from 'ai'
 
@@ -11,6 +12,7 @@ type ChatTransportOptions = {
   beforeSend?: () => Promise<string>
   onUserMessage?: (threadId: string, message: UIMessage) => void
   getReplaceFromMessageId?: () => string | null
+  takeDisableSearch?: () => boolean
   onEditStart?: () => void
 }
 
@@ -21,13 +23,21 @@ export function createChatTransport({
   beforeSend,
   onUserMessage,
   getReplaceFromMessageId,
+  takeDisableSearch,
   onEditStart,
 }: ChatTransportOptions) {
+  const send = workspaceFetch(scope, fetchImpl)
   let activeThreadId = threadId
   return new AssistantChatTransport({
     api: `${scope.origin}/chat/personalAssistant`,
-    fetch: workspaceFetch(scope, fetchImpl),
-    async prepareSendMessagesRequest({ messages }) {
+    fetch: async (input, init) => {
+      const response = await send(input, init)
+      if (scope.kind === 'anonymous' && !response.ok)
+        return throwApiError(response, scope.signal)
+      return response
+    },
+    async prepareSendMessagesRequest({ messages, trigger }) {
+      const offline = takeDisableSearch?.()
       scope.signal.throwIfAborted()
       const replaceFromMessageId = getReplaceFromMessageId?.()
       const latestMessage = messages.at(-1)
@@ -61,6 +71,11 @@ export function createChatTransport({
       return {
         body: {
           messages: [newestMessage],
+          ...(offline ? { disableSearch: true } : {}),
+          ...(scope.kind === 'anonymous' &&
+          (offline || trigger === 'regenerate-message')
+            ? { regenerate: true }
+            : {}),
           memory: { thread: activeThreadId },
           ...(replaceFromMessageId ? { replaceFromMessageId } : {}),
         },

@@ -1,3 +1,4 @@
+import type { PublicServiceIssue } from '@feynman-learn-partner/contracts'
 import {
   createContext,
   useCallback,
@@ -20,6 +21,7 @@ export type KnowledgeDocContextValue = {
   runs: KnowledgeDocRun[]
   run: KnowledgeDocRun | null
   loading: boolean
+  issue?: PublicServiceIssue
   error: string | null
   stale: boolean
   blocksSend: boolean
@@ -57,6 +59,7 @@ export function KnowledgeDocProvider({
     run,
     runs,
     loading,
+    issue,
     error,
     stale,
     start: createRun,
@@ -303,6 +306,7 @@ export function KnowledgeDocProvider({
       runs,
       run,
       loading,
+      issue,
       error,
       stale,
       blocksSend,
@@ -324,6 +328,7 @@ export function KnowledgeDocProvider({
       runs,
       run,
       loading,
+      issue,
       error,
       stale,
       blocksSend,

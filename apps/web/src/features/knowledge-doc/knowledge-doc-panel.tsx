@@ -1,3 +1,4 @@
+import { ServiceFeedback } from '@/features/auth/service-feedback'
 import { ArrowUpRight, CircleCheck, FileText, X } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 
@@ -32,6 +33,7 @@ export function KnowledgeDocPanel({ onClose }: { onClose?: () => void }) {
   const {
     run,
     loading,
+    issue,
     error,
     stale,
     editorDraft,
@@ -92,6 +94,7 @@ export function KnowledgeDocPanel({ onClose }: { onClose?: () => void }) {
         )}
       </header>
 
+      {issue && <ServiceFeedback issue={issue} />}
       {error ? (
         <div
           role="alert"

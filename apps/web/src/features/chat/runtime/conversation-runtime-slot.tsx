@@ -1,3 +1,8 @@
+import { ConversationApiError } from '@/lib/http/request'
+import {
+  PublicServiceIssueSchema,
+  type PublicServiceIssue,
+} from '@feynman-learn-partner/contracts'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import {
   AssistantRuntimeProvider,
@@ -77,6 +82,8 @@ export function ConversationRuntimeSlot({
   } = useConversations()
   const scope = useWorkspaceScope()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
+  const [issue, setIssue] = useState<PublicServiceIssue>()
+  const offline = useRef(false)
   const chatRef = useRef<ChatHelpers>(undefined)
   const isDraft = threadId === DRAFT_THREAD_ID
   const modelOptions = useModelOptions()
@@ -141,6 +148,7 @@ export function ConversationRuntimeSlot({
   const viewTarget = target?.runtimeKey === runtimeKey ? target.element : null
 
   const beforeSend = useCallback(async () => {
+    setIssue(undefined)
     if (!tryReserveRun(runtimeKey, threadId)) {
       throw new Error(RUN_LIMIT_MESSAGE)
     }
@@ -195,6 +203,11 @@ export function ConversationRuntimeSlot({
         scope,
         threadId,
         beforeSend,
+        takeDisableSearch: () => {
+          const value = offline.current
+          offline.current = false
+          return value
+        },
         onUserMessage: handleUserMessage,
         getReplaceFromMessageId: () => {
           const messageId = replaceFromMessageIdRef.current
@@ -218,6 +231,10 @@ export function ConversationRuntimeSlot({
     transport,
     suggestions: hasMessages ? [] : suggestions,
     onData: part => {
+      if (!scope.signal.aborted && part.type === 'data-public-service') {
+        setIssue(PublicServiceIssueSchema.safeParse(part.data).data)
+        return
+      }
       if (scope.signal.aborted || part.type !== 'data-thread-title') return
       const data = part.data
       if (!data || typeof data !== 'object') return
@@ -235,8 +252,10 @@ export function ConversationRuntimeSlot({
       releaseRun(runtimeKey)
       finishEditMutation()
     },
-    onError: () => {
+    onError: error => {
       if (scope.signal.aborted) return
+      if (error instanceof ConversationApiError && error.issue)
+        setIssue(error.issue)
       releaseRun(runtimeKey)
       finishEditMutation()
     },
@@ -303,6 +322,21 @@ export function ConversationRuntimeSlot({
       {viewTarget
         ? createPortal(
             <Assistant
+              issue={issue}
+              onRetryOffline={() => {
+                const chat = chatRef.current
+                if (
+                  !chat ||
+                  scope.signal.aborted ||
+                  chat.status === 'streaming' ||
+                  chat.status === 'submitted'
+                )
+                  return
+                offline.current = true
+                void chat.regenerate().finally(() => {
+                  offline.current = false
+                })
+              }}
               actions={chatActions}
               scope={scope}
               threadId={resolvedThreadId}

@@ -562,7 +562,7 @@ pnpm typecheck:web
 
 **接口**　`PublicServiceNotice({issue,onLogin,onRetryOffline?,registrationOpen})` 仅接收 PublicServiceIssue、回调和注册状态。`createChatTransport` 增 `takeDisableSearch?: () => boolean`，单轮发送 disableSearch。
 
-- [ ] **1. 写失败测试**　分别模拟 HTTP 拒绝和 SSE 中断、登录取消、额度恢复、搜索拒绝再普通对话、切线程及文档正文阶段受阻。
+- [x] **1. 写失败测试**　分别模拟 HTTP 拒绝和 SSE 中断、登录取消、额度恢复、搜索拒绝再普通对话、切线程及文档正文阶段受阻。
 
 ```ts
 expect(screen.getByText('今日免费模型额度已用完')).toBeVisible()
@@ -570,22 +570,22 @@ expect(retryBody.disableSearch).toBe(true)
 expect(userMessages).toHaveLength(1)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认额度错误显示为通用失败或丢失文字。
+- [x] **2. 验证失败**　执行下列命令，确认额度错误显示为通用失败或丢失文字。
 
 ```bash
 pnpm --filter web test src/features/chat/runtime/chat-transport.test.ts src/features/chat/runtime/chat-runtime-integration.test.tsx src/features/chat/components/assistant.test.tsx src/features/knowledge-doc/knowledge-doc-exchange.test.tsx src/features/knowledge-doc/use-knowledge-doc-run.test.ts
 ```
 
-- [ ] **3. 实现**　按规格的受限交互表区分个人、全站、配置缺失和临时故障，只有操作失败才挂载提示。Issue 归原 runtimeKey 或 runId，Scope、重试成功或任务变化时清理。SSE 事件不进入回答与导出文本。
-- [ ] **4. 接入与异常处理**　「改用普通对话」只响应用户点击，重用原问题、不再搜索。保留大纲、正文和修改，刷新从 blocked 恢复。登录回调由上层注入，不能从组件直接读取会话。 工作流 blocked、语音到限及评估反馈复用同一展示边界，不在共享组件中存储业务状态。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。覆盖场景 10、11、13、14，正常或接近上限时没有预警。
+- [x] **3. 实现**　按规格的受限交互表区分个人、全站、配置缺失和临时故障，只有操作失败才挂载提示。Issue 归原 runtimeKey 或 runId，Scope、重试成功或任务变化时清理。SSE 事件不进入回答与导出文本。
+- [x] **4. 接入与异常处理**　「改用普通对话」只响应用户点击，重用原问题、不再搜索。保留大纲、正文和修改，刷新从 blocked 恢复。登录回调由上层注入，不能从组件直接读取会话。 工作流 blocked、语音到限及评估反馈复用同一展示边界，不在共享组件中存储业务状态。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。覆盖场景 10、11、13、14，正常或接近上限时没有预警。
 
 ```bash
 pnpm --filter web check:deps
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(chat): 在操作位置提示公共服务受限" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(chat): 在操作位置提示公共服务受限" -- "${task_files[@]}"`。
 
 ### Task 17：示例导入、文档容量和 Markdown 下载
 
