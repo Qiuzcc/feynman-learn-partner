@@ -57,3 +57,32 @@ it('uses a single pending import and renders the latest props in every slot', as
   expect(screen.queryByLabelText('partial')).toBeNull()
   expect(load).toHaveBeenCalledTimes(1)
 })
+
+it('tries again on first visit after an unattended failure', async () => {
+  const load = vi
+    .fn(async () => ({ default: Loaded }))
+    .mockRejectedValueOnce(Error('offline'))
+  const { View, preload } = createAsyncView(load, 'test')
+  await expect(preload()).rejects.toThrow('offline')
+  render(<View name="current" />)
+  expect(await screen.findByLabelText('current')).toBeVisible()
+  expect(load).toHaveBeenCalledTimes(2)
+})
+
+it('keeps a failed foreground join local until the user retries', async () => {
+  const pending = Promise.withResolvers<{ default: typeof Loaded }>()
+  const load = vi
+    .fn(async () => ({ default: Loaded }))
+    .mockReturnValueOnce(pending.promise)
+  const { View, preload } = createAsyncView(load, 'test')
+  const request = preload()
+  render(<View name="current" />)
+  pending.reject(Error('offline'))
+  await expect(request).rejects.toThrow()
+  await screen.findByRole('alert')
+  expect(load).toHaveBeenCalledTimes(1)
+  await preload()
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(await screen.findByLabelText('current')).toBeVisible()
+  expect(load).toHaveBeenCalledTimes(2)
+})
