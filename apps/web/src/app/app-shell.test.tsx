@@ -1328,3 +1328,20 @@ describe('AppShell sidebar collapse persistence', () => {
     )
   })
 })
+
+it('starts the workspace queue only when a real knowledge page has loaded', async () => {
+  const pages = await import('./page-loaders')
+  const warm = vi.fn(async () => {})
+  const loaders = vi.spyOn(pages, 'getIdleLoaders').mockReturnValue([warm])
+  const pending = Promise.withResolvers<[]>()
+  knowledgeMocks.listKnowledgeDocuments.mockReturnValueOnce(pending.promise)
+  try {
+    await renderShell('/knowledge')
+    expect(warm).not.toHaveBeenCalled()
+    pending.resolve([])
+    await waitFor(() => expect(warm).toHaveBeenCalledOnce())
+    expect(knowledgeMocks.visitKnowledgeDocument).not.toHaveBeenCalled()
+  } finally {
+    loaders.mockRestore()
+  }
+})

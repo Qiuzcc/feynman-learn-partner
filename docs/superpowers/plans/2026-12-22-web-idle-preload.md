@@ -156,7 +156,7 @@ await vi.waitFor(() => expect(third).toHaveBeenCalledTimes(1))
 
 **接口：** 导出 `WorkspacePreload({ scope, masked, children }: { scope: Scope; masked: boolean; children: ReactNode }): ReactElement`。使用 PageReadyContext、getIdleLoaders() 和 createIdlePreloader(loaders, scope.signal)。浏览器环境条件由队列自身管理。
 
-- [ ] 用可控队列和真实 createAsyncView 做集成断言。覆盖游客、离线页、遮罩、登录恢复、首屏前切页、同一 Scope 复核、退出换户和 StrictMode 重挂载。模拟首批阻塞时访问末批模块，再访问正在预加载的模块。
+- [x] 用可控队列和真实 createAsyncView 做集成断言。覆盖游客、离线页、遮罩、登录恢复、首屏前切页、同一 Scope 复核、退出换户和 StrictMode 重挂载。模拟首批阻塞时访问末批模块，再访问正在预加载的模块。
 
 ```tsx
 expect(nextPageLoad).not.toHaveBeenCalled()
@@ -166,10 +166,10 @@ await NextPage.preload()
 expect(nextPageLoad).toHaveBeenCalledTimes(1)
 ```
 
-- [ ] 运行 `pnpm --filter web test workspace-preload workspace-gate app-shell`，确认缺少工作区接入。测试还应证明只准备模块时未挂载目标页面，未增加业务接口、录音和绘图调用。
-- [ ] 在 WorkspaceProviders 现有遮罩和作用域内包住 AppShell，覆盖独立录音路由。每个 Scope 在 effect 内创建一次队列，清理时 dispose。使用 TanStack Router 已提交位置及当前导航状态区分首个目标，导航未结束或遮罩期间不提供就绪回调。首屏前切页时使旧回调失效，当前目标可用后记住本 Scope 已就绪，撤去观察，不随每次导航重建队列或重挂载子树。
-- [ ] 已就绪且未遮罩时启用，复核遮罩时立即停发，恢复后延续游标。Scope 切换时清空旧就绪标记并校验回调归属，旧导入完成只可更新模块缓存。前台直接调用原加载器，不经过调度器。用两种先后顺序验证用户与队列共享同一请求。
-- [ ] 重跑定向测试及 `pnpm --filter web test idle-preload page-ready guest-flow desktop-offline async-view`。确认旧回调和已取消的空闲事件不能启动下载，草稿、设置位置、录音及聊天挂载状态维持原行为。提交 `perf(web): 首屏可用后在工作区空闲预加载剩余模块`。
+- [x] 运行 `pnpm --filter web test workspace-preload workspace-gate app-shell`，确认缺少工作区接入。测试还应证明只准备模块时未挂载目标页面，未增加业务接口、录音和绘图调用。
+- [x] 在 WorkspaceProviders 现有遮罩和作用域内包住 AppShell，覆盖独立录音路由。每个 Scope 在 effect 内创建一次队列，清理时 dispose。使用 TanStack Router 已提交位置及当前导航状态区分首个目标，导航未结束或遮罩期间不提供就绪回调。首屏前切页时使旧回调失效，当前目标可用后记住本 Scope 已就绪，撤去观察，不随每次导航重建队列或重挂载子树。
+- [x] 已就绪且未遮罩时启用，复核遮罩时立即停发，恢复后延续游标。Scope 切换时清空旧就绪标记并校验回调归属，旧导入完成只可更新模块缓存。前台直接调用原加载器，不经过调度器。用两种先后顺序验证用户与队列共享同一请求。
+- [x] 重跑定向测试及 `pnpm --filter web test idle-preload page-ready guest-flow desktop-offline async-view`。确认旧回调和已取消的空闲事件不能启动下载，草稿、设置位置、录音及聊天挂载状态维持原行为。提交 `perf(web): 首屏可用后在工作区空闲预加载剩余模块`。
 
 ### Task 6：复测首屏和首次切页，记录收益与成本
 

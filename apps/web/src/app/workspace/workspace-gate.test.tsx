@@ -114,3 +114,11 @@ it('waits for the requested private page and discards a guest draft outside new 
   expect(view.result.current.redirectTo).toBeNull()
   expect(view.result.current.auth.takeGuestDraft()).toBeNull()
 })
+
+it('does not create a preload queue for a guest', async () => {
+  const load = vi.spyOn(await import('../page-loaders'), 'getIdleLoaders')
+  render(<WorkspaceGate />)
+  await vi.dynamicImportSettled()
+  expect(load).not.toHaveBeenCalled()
+  load.mockRestore()
+})
