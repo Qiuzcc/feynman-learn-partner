@@ -1,3 +1,4 @@
+import { readPublicServices } from './public-services'
 import { createCredentials } from '../services/settings/credentials'
 
 export class ConfigError extends Error {}
@@ -75,6 +76,7 @@ export function readBackendConfig(env: NodeJS.ProcessEnv) {
     throw new ConfigError('BACKEND_ENCRYPTION_KEY')
   }
   return {
+    publicServices: readPublicServices(env),
     listen,
     baseURL: base.origin,
     origins,

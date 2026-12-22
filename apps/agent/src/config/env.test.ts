@@ -94,3 +94,13 @@ it.each(['short', 'g'.repeat(64)])(
     )
   },
 )
+it('关闭注册仍解析公共配置', () =>
+  expect(
+    readBackendConfig({
+      ...env,
+      BACKEND_REGISTRATION_OPEN: 'false',
+      BACKEND_PUBLIC_MODEL_PROVIDER: 'deepseek',
+      BACKEND_PUBLIC_MODEL_ID: 'deepseek-flash',
+      BACKEND_PUBLIC_MODEL_API_KEY: 'fake',
+    }).publicServices.model?.provider,
+  ).toBe('deepseek'))

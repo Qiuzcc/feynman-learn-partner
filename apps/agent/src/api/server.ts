@@ -36,6 +36,8 @@ export type BackendOptions = Omit<AuthOptions, 'db'> & {
   modelTester?: (input: ModelTestInput) => Promise<ModelTestResult[]>
   webSearchTester?: (key: string) => Promise<void>
   openSpeech?: typeof openSpeech
+  publicServices?: import('../config/public-services').PublicServices
+  publicFetchImpl?: typeof fetch
   runtimeFetch?: typeof fetch
 }
 
