@@ -1,7 +1,7 @@
 import { preloadMarkdownEditor } from '@/components/markdown/async-markdown-editor'
 import { createAsyncView } from '@/components/ui/async-view'
 import { preloadMarkdownText } from '@/components/assistant-ui/elements/async-markdown-text'
-import { preloadMermaid } from '@/components/markdown/mermaid/engine'
+import { preloadMermaid } from '@/components/markdown/mermaid/load-mermaid'
 
 export const conversationList = createAsyncView(
   async () => ({

@@ -1,9 +1,6 @@
 import type { Request, Diagram } from './cache'
 import { validateSvg } from './svg'
-const loadMermaid = () => import('mermaid')
-export async function preloadMermaid(): Promise<void> {
-  await loadMermaid()
-}
+import { loadMermaid } from './load-mermaid'
 
 let serial = 0
 // The runtime holds the shared engine slot across initialization and rendering.

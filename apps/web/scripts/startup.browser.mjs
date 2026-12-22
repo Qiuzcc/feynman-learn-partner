@@ -1,7 +1,8 @@
 // Use only a disposable test account with a known history. No messages are sent.
+import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { gzipBytes, summarize } from './startup-metrics.mjs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { gzipBytes, summarize, scriptPaths } from './startup-metrics.mjs'
 const {
   STARTUP_URL: home,
   STARTUP_STATE: storageState,
@@ -15,10 +16,9 @@ if (
   !['before', 'after'].includes(label)
 )
   throw Error('Missing STARTUP_* settings')
-const out = new URL(
-  '../../../artifacts/web-startup/' + label + '/',
-  import.meta.url,
-)
+const out = process.env.STARTUP_OUT_DIR
+  ? pathToFileURL(process.env.STARTUP_OUT_DIR + '/' + label + '/')
+  : new URL('../../../artifacts/web-startup/' + label + '/', import.meta.url)
 mkdirSync(out, { recursive: true })
 const browser = await chromium.launch()
 const thread = '/#/chat/' + encodeURIComponent(id)
@@ -62,7 +62,7 @@ async function measure(name, path) {
           if (new URL(r.url()).pathname.endsWith('.js'))
             responses.set(r.url(), r)
         }
-        page.on('response', receive)
+        if (!process.env.STARTUP_OUT_DIR) page.on('response', receive)
         const session = page.waitForResponse(
           r => r.url().endsWith('/auth/get-session') && r.ok(),
         )
@@ -123,6 +123,8 @@ async function measure(name, path) {
           ]
           return {
             ms: Math.round(performance.now()),
+            idleStart:
+              performance.getEntriesByName('web-idle-start')[0]?.startTime,
             fcp: performance.getEntriesByName('first-contentful-paint')[0]
               ?.startTime,
             requests: entries.map(r => ({
@@ -137,8 +139,25 @@ async function measure(name, path) {
         const { ScriptDuration, V8CompileDuration } = await metrics()
         page.off('response', receive)
         const files = new Map()
-        for (const [url, response] of responses)
-          files.set(url, await response.body())
+        // Chromium may discard a response body across reloads. In local comparison
+        // runs, use the exact hashed files that Resource Timing saw complete.
+        if (process.env.STARTUP_OUT_DIR) {
+          for (const path of scriptPaths(sample.requests)) {
+            files.set(path, readFileSync(new URL('out' + path, out)))
+          }
+          if (!files.size) throw Error('Missing startup scripts')
+          sample.criticalGzip = gzipBytes(
+            new Map(
+              scriptPaths(sample.requests, sample.idleStart).map(path => [
+                path,
+                files.get(path),
+              ]),
+            ),
+          )
+        } else {
+          for (const [url, response] of responses)
+            files.set(url, await response.body())
+        }
         rows.push({
           mode,
           ...sample,

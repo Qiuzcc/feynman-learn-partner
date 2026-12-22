@@ -13,3 +13,18 @@ export function gzipBytes(files) {
   for (const body of files.values()) bytes += gzipSync(body).length
   return bytes
 }
+
+export function idlePhase(at, start, end) {
+  if (start === undefined || at < start) return 'before'
+  return end === undefined || at < end ? 'during' : 'after'
+}
+
+export function scriptPaths(requests, until = Infinity) {
+  return [
+    ...new Set(
+      requests
+        .filter(r => r.start < until && /^\/assets\/[\w.-]+\.js$/.test(r.path))
+        .map(r => r.path),
+    ),
+  ]
+}

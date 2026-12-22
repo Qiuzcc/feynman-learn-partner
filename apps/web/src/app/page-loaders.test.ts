@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import * as editor from '@/components/markdown/async-markdown-editor'
 import { preloadMarkdownText } from '@/components/assistant-ui/elements/async-markdown-text'
-import { preloadMermaid } from '@/components/markdown/mermaid/engine'
+import { preloadMermaid } from '@/components/markdown/mermaid/load-mermaid'
 import {
   getIdleLoaders,
   chatPage,

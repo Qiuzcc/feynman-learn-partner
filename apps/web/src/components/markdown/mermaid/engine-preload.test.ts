@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { preloadMermaid } from './engine'
+import { preloadMermaid } from './load-mermaid'
 const engine = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }))
 const imported = vi.hoisted(() => vi.fn())
 vi.mock('mermaid', () => {
