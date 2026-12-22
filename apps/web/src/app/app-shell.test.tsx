@@ -396,7 +396,7 @@ describe('AppShell', () => {
       'true',
     )
     expect(
-      screen.getByRole('button', { name: '打开 Conversation B' }),
+      await screen.findByRole('button', { name: '打开 Conversation B' }),
     ).toBeInTheDocument()
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
     expect(Object.keys(window.localStorage)).toEqual([

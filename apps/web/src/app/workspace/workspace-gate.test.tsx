@@ -46,7 +46,18 @@ beforeEach(() => {
   session = { kind: 'guest' }
 })
 
-it('commits login and logout without nested workspace updates', () => {
+it('does not mount a delayed workspace after logout', async () => {
+  session = ready(testScope)
+  const gate = render(<WorkspaceGate />)
+  expect(screen.queryByRole('textbox')).toBeNull()
+  session = { kind: 'guest' }
+  gate.rerender(<WorkspaceGate />)
+  session = ready({ ...testScope, userId: 'other', epoch: testScope.epoch + 1 })
+  gate.rerender(<WorkspaceGate />)
+  expect(await screen.findByRole('textbox')).toHaveAccessibleName('other')
+})
+
+it('commits login and logout without nested workspace updates', async () => {
   const phases: string[] = []
   const gate = () => (
     <Profiler id="gate" onRender={(_, phase) => phases.push(phase)}>
@@ -57,17 +68,17 @@ it('commits login and logout without nested workspace updates', () => {
   expect(screen.queryByRole('textbox')).toBeNull()
   session = ready(testScope)
   view.rerender(gate())
-  expect(screen.getByRole('textbox')).toBeVisible()
+  expect(await screen.findByRole('textbox')).toBeVisible()
   session = { kind: 'signingOut', retry: false }
   view.rerender(gate())
   expect(screen.queryByRole('textbox', { hidden: true })).toBeNull()
   expect(phases).not.toContain('nested-update')
 })
 
-it('preserves the masked workspace only for the same session epoch', () => {
+it('preserves the masked workspace only for the same session epoch', async () => {
   session = ready(testScope)
   const view = render(<WorkspaceGate />)
-  const input = screen.getByRole('textbox')
+  const input = await screen.findByRole('textbox')
   fireEvent.change(input, { target: { value: 'private edit' } })
   session = { kind: 'checking' }
   view.rerender(<WorkspaceGate />)

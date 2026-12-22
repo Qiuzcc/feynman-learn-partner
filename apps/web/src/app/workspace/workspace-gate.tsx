@@ -5,8 +5,16 @@ import { AuthContext } from '@/features/auth/auth-context'
 import { AuthDialog } from '@/features/auth/auth-dialog'
 import { useSession } from '@/features/auth/session-provider'
 import { AppShell } from '../app-shell'
-import { WorkspaceProviders } from '../providers/workspace-providers'
+import { createAsyncView } from '@/components/ui/async-view'
 import { useWorkspaceLifecycle } from './use-workspace-lifecycle'
+
+const { View: WorkspaceProviders } = createAsyncView(
+  async () => ({
+    default: (await import('../providers/workspace-providers'))
+      .WorkspaceProviders,
+  }),
+  '工作区',
+)
 
 export function WorkspaceGate() {
   const { state, verify, signOut } = useSession()

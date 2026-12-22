@@ -103,7 +103,7 @@ assert.doesNotMatch(
 
 **接口：** 在 ui 内导出 `createAsyncView<P extends object>(load: () => Promise<{ default: ComponentType<P> }>, label: string): { View: ComponentType<P>, preload: () => Promise<void> }`。模块级创建，命名导出映射为 default。把加载状态与已解析组件按模块共享，业务 props 和错误呈现归各实例。预加载调用方处理拒绝，不弹出未访问页面的错误。
 
-- [ ] 先写并发、失败重试及卸载晚到测试。以可手动完成的 Promise 阻塞加载，在真实门控测试模拟游客 → A → 退出 → B，断言 A 从未显示，正常登录草稿仅移交一次，复核期间已挂载工作区实例不变。
+- [x] 先写并发、失败重试及卸载晚到测试。以可手动完成的 Promise 阻塞加载，在真实门控测试模拟游客 → A → 退出 → B，断言 A 从未显示，正常登录草稿仅移交一次，复核期间已挂载工作区实例不变。
 
 ```tsx
 const view = createAsyncView(load, '工作区')
@@ -113,10 +113,10 @@ expect(load).toHaveBeenCalledTimes(1)
 expect(await screen.findByText('已就绪')).toBeVisible()
 ```
 
-- [ ] 运行 `pnpm --filter web test async-view workspace-gate app-shell desktop-offline app-storage-failure`，确认缺少工厂或原静态引用过早加载。
-- [ ] 仅捕获模块导入失败。等待中显示局部 status，失败提供 alert、重试及保留输入后手动刷新提示。清除失败的 Promise，使再次调用确实执行加载函数。测试先拒绝再成功、连续失败不 reload、业务组件异常不会被误判为分包失效。
-- [ ] WorkspaceGate 只在 `mounted !== null` 时渲染异步 WorkspaceProviders，保留 `key={mounted.scope.epoch}`、masked、skipSuggestions 和身份复核逻辑。AppShell 保留共享侧栏与新对话按钮，通过异步 ConversationList 隔离登录态列表，沿用现有 props。确认轻量首页未通过重导出带回运行时。将依赖异步挂载的测试改为等待真实就绪条件，保留原身份与嵌套更新断言。
-- [ ] 重跑上述测试、依赖检查和 `pnpm --filter web build --manifest`。核对游客首页不请求 WorkspaceProviders、ConversationRuntimeSlot 或列表实现。路由引入的编辑器在后续任务单独验证。提交 `perf(web): 按身份加载工作区并支持局部重试`。
+- [x] 运行 `pnpm --filter web test async-view workspace-gate app-shell desktop-offline app-storage-failure`，确认缺少工厂或原静态引用过早加载。
+- [x] 仅捕获模块导入失败。等待中显示局部 status，失败提供 alert、重试及保留输入后手动刷新提示。清除失败的 Promise，使再次调用确实执行加载函数。测试先拒绝再成功、连续失败不 reload、业务组件异常不会被误判为分包失效。
+- [x] WorkspaceGate 只在 `mounted !== null` 时渲染异步 WorkspaceProviders，保留 `key={mounted.scope.epoch}`、masked、skipSuggestions 和身份复核逻辑。AppShell 保留共享侧栏与新对话按钮，通过异步 ConversationList 隔离登录态列表，沿用现有 props。确认轻量首页未通过重导出带回运行时。将依赖异步挂载的测试改为等待真实就绪条件，保留原身份与嵌套更新断言。
+- [x] 重跑上述测试、依赖检查和 `pnpm --filter web build --manifest`。核对游客首页不请求 WorkspaceProviders、ConversationRuntimeSlot 或列表实现。路由引入的编辑器在后续任务单独验证。提交 `perf(web): 按身份加载工作区并支持局部重试`。
 
 ### Task 4：拆分页面并按导航意图预加载
 

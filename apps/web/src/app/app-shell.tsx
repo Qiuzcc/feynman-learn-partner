@@ -14,8 +14,16 @@ import { useAuth } from '@/features/auth/auth-context'
 import { useSession } from '@/features/auth/session-provider'
 import { Outlet, useMatches, useNavigate } from '@tanstack/react-router'
 
+const { View: ConversationList } = createAsyncView(
+  async () => ({
+    default: (await import('@/features/chat/components/conversation-list'))
+      .ConversationList,
+  }),
+  '会话列表',
+)
+
 import { AppSidebar } from './app-sidebar'
-import { ConversationList } from '@/features/chat/components/conversation-list'
+import { createAsyncView } from '@/components/ui/async-view'
 import { NewConversationButton } from '@/features/chat/components/new-conversation-button'
 import { WorkspaceLayoutProvider } from '@/components/workspace/workspace-context'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
