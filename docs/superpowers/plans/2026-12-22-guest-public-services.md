@@ -162,29 +162,29 @@ pnpm typecheck:web
 
 **接口**　`createUsage(db: Db, config: PublicServices)` 返回 `reserve(owner: Owner, service: PublicService, units: number, callId: string): Promise<Reservation>`、`markSent(callId: string): Promise<void>`、`settle(callId: string, used: number): Promise<void>`、`recoverExpired(): Promise<number>`。`PublicService = 'model' | 'search' | 'speech'`。Reservation 含 callId、day、units、expiresAt。`PublicServiceError` 携带 status、code、service、scope?。 `type Usage = ReturnType<typeof createUsage>`，`available(owner: Owner, service: PublicService): Promise<boolean>`。 `G/limits.ts` 导出 `acquireSlot(key: string, max: number): () => void` 和 `checkRate(key: string, limit: number, windowMs: number): void`，超限抛 rate_limited。
 
-- [ ] **1. 写失败测试**　两个池争最后一份，分别触发个人及全站拒绝，重复调用 ID、预占后崩溃、已发未结、午夜结算、正式账号路径。用合成时钟验证来源分区、过期释放和并发槽回收。
+- [x] **1. 写失败测试**　两个池争最后一份，分别触发个人及全站拒绝，重复调用 ID、预占后崩溃、已发未结、午夜结算、正式账号路径。用合成时钟验证来源分区、过期释放和并发槽回收。
 
 ```ts
 assert.equal(results.filter(r => r.status === 'fulfilled').length, 1)
 assert.deepEqual(totals, { used: 1, reserved: 0 })
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认并发请求目前不能保证只有一笔获准。
+- [x] **2. 验证失败**　执行下列命令，确认并发请求目前不能保证只有一笔获准。
 
 ```bash
 pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-usage.integration.ts
 pnpm --filter agent test src/services/guest/limits.test.ts
 ```
 
-- [ ] **3. 实现**　按数据库时间的 Asia/Shanghai 业务日，短事务依次锁工作区、全站和个人行。两级均满足 used + reserved + units ≤ limit 才预占。支持 `reserveGroup(owner, service, callIds: string[]): Promise<Reservation[]>` 原子申请多笔，每个调用独立结算。重用 ID 不授予第二次发送权。 限频使用进程内有界时间窗，按可信客户端来源与操作分区，过期删除。可信代理不明时仅认直连地址。建号、写入和并发阈值在 `G/limits.ts` 集中定义，采用测试注入的小阈值验证，单实例频控不替代 PostgreSQL 的全站用量限制。
-- [ ] **4. 接入与异常处理**　锁定原业务日按预占、已发送、已结算或已释放流转。未发送可释放，发出后结果不明按预占算。新增 `available(owner, service): Promise<boolean>` 仅预检。拒绝区分 user/global，计量库故障 503。厂商调用永远在事务外，会员跳过计量。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。跨实例、重放、故障及跨日用量断言通过，无一侧多扣或负值。
+- [x] **3. 实现**　按数据库时间的 Asia/Shanghai 业务日，短事务依次锁工作区、全站和个人行。两级均满足 used + reserved + units ≤ limit 才预占。支持 `reserveGroup(owner, service, callIds: string[]): Promise<Reservation[]>` 原子申请多笔，每个调用独立结算。重用 ID 不授予第二次发送权。 限频使用进程内有界时间窗，按可信客户端来源与操作分区，过期删除。可信代理不明时仅认直连地址。建号、写入和并发阈值在 `G/limits.ts` 集中定义，采用测试注入的小阈值验证，单实例频控不替代 PostgreSQL 的全站用量限制。
+- [x] **4. 接入与异常处理**　锁定原业务日按预占、已发送、已结算或已释放流转。未发送可释放，发出后结果不明按预占算。新增 `available(owner, service): Promise<boolean>` 仅预检。拒绝区分 user/global，计量库故障 503。厂商调用永远在事务外，会员跳过计量。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。跨实例、重放、故障及跨日用量断言通过，无一侧多扣或负值。
 
 ```bash
 pnpm typecheck:agent
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(agent): 原子预占和结算公共服务用量" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(agent): 原子预占和结算公共服务用量" -- "${task_files[@]}"`。
 
 ### Task 5：建立只读公共模型绑定和计量传输
 
