@@ -165,6 +165,22 @@ pnpm dev:desktop
 
 `pnpm dev:desktop` 会启动占用 3000 端口的前端开发服务器和 Electron。首次使用时也可以先在 Web 端完成注册和模型配置。
 
+### macOS 桌面端打包
+
+在项目根目录的 `.env.production.local` 中设置 `SELFHOST_DOMAIN`（例如 `SELFHOST_DOMAIN=app.example.com`），已有部署域名时可直接复用。运行以下命令生成安装包，产物位于 `apps/desktop/release/`。
+
+```bash
+pnpm package:desktop
+```
+
+打包时优先使用终端传入的非空 `VITE_BACKEND_BASE_URL`，否则将文件中的域名拼成 HTTPS 地址。两者均未配置时会停止打包。打包脚本不会读取开发用的 `.env`。地址会写入前端资源和 Electron 主进程，更换地址后需要重新打包。
+
+如需临时指定其他服务，请使用完整地址，不带 API 路径。
+
+```bash
+VITE_BACKEND_BASE_URL=https://staging.example.com pnpm package:desktop
+```
+
 ## ECS 与 RDS 部署
 
 ### 本地验证

@@ -9,7 +9,7 @@
   "scripts": {
     "build:main": "node scripts/build-main.mjs",
     "dev": "node scripts/build-main.mjs && DESKTOP_RENDERER_URL=http://localhost:3000 electron .",
-    "package": "node scripts/package-resources.mjs && node scripts/build-main.mjs && electron-builder --mac",
+    "package": "node scripts/package.mjs && electron-builder --mac",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
