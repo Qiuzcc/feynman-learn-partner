@@ -4,8 +4,8 @@ import { DocumentToolbar, type DocumentNavigation } from './document-toolbar'
 import { useDocumentOutline } from './document-outline'
 import './document.css'
 
+import { AsyncMarkdownEditor } from '@/components/markdown/async-markdown-editor'
 import {
-  MarkdownEditor,
   type MarkdownEditorHandle,
   type MarkdownHeading,
 } from '@/components/markdown/markdown-editor'
@@ -30,6 +30,8 @@ export type DocumentEditorProps = {
   onBack: () => void
   onContinueEditing: () => void
   onDiscard: () => void
+  editorReady: boolean
+  onReadyChange: (ready: boolean) => void
   editorRef: React.Ref<MarkdownEditorHandle>
   editorSession: number
   cancelling: boolean
@@ -104,6 +106,8 @@ export function DocumentEditor({
   onBack,
   onContinueEditing,
   onDiscard,
+  editorReady,
+  onReadyChange,
   editorRef,
   editorSession,
   cancelling,
@@ -177,7 +181,9 @@ export function DocumentEditor({
         <button
           type="button"
           className="bg-primary hover:bg-primary-hover text-primary-foreground inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-meta font-medium disabled:opacity-50"
-          disabled={favoritePending || (isEditing && (!dirty || saving))}
+          disabled={
+            favoritePending || (isEditing && (!editorReady || !dirty || saving))
+          }
           aria-busy={saving || undefined}
           onClick={isEditing ? onUpdate : onEdit}
         >
@@ -201,7 +207,8 @@ export function DocumentEditor({
               editing={isEditing}
               hideTitle={isEditing && titleMatch}
             />
-            <MarkdownEditor
+            <AsyncMarkdownEditor
+              onReadyChange={onReadyChange}
               onHeadingsChange={setHeadings}
               readingTitle={document.title}
               onTitleMatch={setTitleMatch}
@@ -232,6 +239,7 @@ export function DocumentEditor({
         disabled={saving}
         busy={saving}
         error={error}
+        secondaryDisabled={!editorReady}
         onSecondary={onConfirmSave}
         confirmLabel="放弃更改"
         onConfirm={onDiscard}

@@ -143,17 +143,17 @@ expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
 
 **接口：** 通过 Task 3 工厂导出 `AsyncMarkdownEditor: ComponentType<MarkdownEditorProps>`、`preloadMarkdownEditor(): Promise<void>`。类型通过 import type 复用。保留 React 19 ref 和 `MarkdownEditorHandle.flush(): void`。增加可选 `onReadyChange?: (ready: boolean) => void`，以 Crepe 创建且初始只读状态同步成功为准，不能仅判断 ref 存在。
 
-- [ ] 使用延迟导入和延迟 create 的测试替身。验证进入知识库详情时文档请求与编辑器代码并行，列表和生成中面板不触发加载。加载失败保留正文和返回操作。未就绪时点击更新、确认保存和快捷键都不能提交。
+- [x] 使用延迟导入和延迟 create 的测试替身。验证进入知识库详情时文档请求与编辑器代码并行，列表和生成中面板不触发加载。加载失败保留正文和返回操作。未就绪时点击更新、确认保存和快捷键都不能提交。
 
 ```tsx
 fireEvent.keyDown(window, { key: 's', ctrlKey: true })
 expect(apiMocks.updateKnowledgeDocument).not.toHaveBeenCalled()
 ```
 
-- [ ] 运行 `pnpm --filter web test document-page document-editor knowledge-doc-panel markdown-editor`，确认静态加载或就绪前保存断言失败。
-- [ ] 两处使用同一异步组件，Crepe、CodeMirror 和编辑器专属样式留在实现模块内。详情在请求开始时预加载，保留只读阅读、目录、密度和编辑模式同实例。聊天只在原有 suspended 分支渲染，收起不销毁。加载错误在编辑区重试，创建失败可在局部重新创建，原草稿由父级持有。
-- [ ] DocumentPage 在 documentId 或 editorSession 改变时重置就绪状态，给 DocumentEditor 传入 `editorReady: boolean` 与 `onReadyChange: (ready: boolean) => void`，同步更新测试替身。旧实例销毁后忽略迟到回调。更新按钮及共用 save 入口在未就绪时阻止写入，就绪后先 flush 再读取最新正文。保留失焦同步、取消、返回和未保存确认逻辑。聊天卡片继续使用现有工作流，不增加依赖编辑器的确认条件。
-- [ ] 重跑上述测试及 `pnpm --filter web test mermaid-host mermaid-preview`、依赖检查和生产构建。验证切换文档时旧加载晚到、只读转编辑、输入后立即保存、嵌套代码块失焦与面板收起重开。普通聊天无编辑器脚本及专属样式请求，两入口复用同一模块。提交 `perf(web): 延迟加载文档编辑器并保护保存时序`。
+- [x] 运行 `pnpm --filter web test document-page document-editor knowledge-doc-panel markdown-editor`，确认静态加载或就绪前保存断言失败。
+- [x] 两处使用同一异步组件，Crepe、CodeMirror 和编辑器专属样式留在实现模块内。详情在请求开始时预加载，保留只读阅读、目录、密度和编辑模式同实例。聊天只在原有 suspended 分支渲染，收起不销毁。加载错误在编辑区重试，创建失败可在局部重新创建，原草稿由父级持有。
+- [x] DocumentPage 在 documentId 或 editorSession 改变时重置就绪状态，给 DocumentEditor 传入 `editorReady: boolean` 与 `onReadyChange: (ready: boolean) => void`，同步更新测试替身。旧实例销毁后忽略迟到回调。更新按钮及共用 save 入口在未就绪时阻止写入，就绪后先 flush 再读取最新正文。保留失焦同步、取消、返回和未保存确认逻辑。聊天卡片继续使用现有工作流，不增加依赖编辑器的确认条件。
+- [x] 重跑上述测试及 `pnpm --filter web test mermaid-host mermaid-preview`、依赖检查和生产构建。验证切换文档时旧加载晚到、只读转编辑、输入后立即保存、嵌套代码块失焦与面板收起重开。普通聊天无编辑器脚本及专属样式请求，两入口复用同一模块。提交 `perf(web): 延迟加载文档编辑器并保护保存时序`。
 
 ### Task 6：正文和推理共用按需加载的 Markdown 渲染器
 

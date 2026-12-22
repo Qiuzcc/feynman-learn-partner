@@ -9,6 +9,7 @@ import { KnowledgeDocProvider } from './knowledge-doc-context'
 import { KnowledgeDocExchangeSlot } from './knowledge-doc-exchange'
 import { KnowledgeDocPanel } from './knowledge-doc-panel'
 
+const editorLoaded = vi.hoisted(() => vi.fn())
 const apiMocks = vi.hoisted(() => ({
   listKnowledgeDocRuns: vi.fn(),
   cancelKnowledgeDocRun: vi.fn(),
@@ -21,6 +22,7 @@ const apiMocks = vi.hoisted(() => ({
 vi.mock('@/features/knowledge-doc/api', () => ({ runApi: () => apiMocks }))
 
 vi.mock('@/components/markdown/markdown-editor', async () => {
+  editorLoaded()
   const { useState } = await import('react')
   return {
     MarkdownEditor: ({
@@ -101,6 +103,8 @@ describe('KnowledgeDocPanel', () => {
     await renderPanel()
     await flush()
 
+    await vi.dynamicImportSettled()
+    expect(editorLoaded).not.toHaveBeenCalled()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 

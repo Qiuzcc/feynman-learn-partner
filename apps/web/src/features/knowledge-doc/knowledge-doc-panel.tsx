@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 
 import { Button } from '@/components/ui/button'
 import { ScrollViewport } from '@/components/ui/scroll-viewport'
-import { MarkdownEditor } from '@/components/markdown/markdown-editor'
+import { AsyncMarkdownEditor } from '@/components/markdown/async-markdown-editor'
 import { KNOWLEDGE_DOC_COMMAND } from '@/lib/slash-commands'
 import { cn } from '@/lib/utils'
 import type { KnowledgeDocRun } from '@/lib/http/rpc-types'
@@ -156,7 +156,7 @@ export function KnowledgeDocPanel({ onClose }: { onClose?: () => void }) {
             ) : null}
           </div>
         ) : run.status === 'suspended' ? (
-          <MarkdownEditor
+          <AsyncMarkdownEditor
             density="compact"
             defaultValue={initialContent}
             onChange={setEditorContent}

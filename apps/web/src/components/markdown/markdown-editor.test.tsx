@@ -1,4 +1,4 @@
-import { act, render, waitFor } from '@testing-library/react'
+import { act, render, waitFor, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MarkdownEditor } from './markdown-editor'
@@ -202,6 +202,22 @@ describe('MarkdownEditor', () => {
     expect(instance.setReadonly).not.toHaveBeenCalled()
   })
 
+  it('only reports readiness after successful creation and can retry locally', async () => {
+    const ready = vi.fn()
+    render(
+      <MarkdownEditor
+        defaultValue="draft"
+        onChange={() => {}}
+        onReadyChange={ready}
+      />,
+    )
+    latest().createError = Error('failed')
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(ready).not.toHaveBeenCalledWith(true)
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    await waitFor(() => expect(ready).toHaveBeenCalledWith(true))
+    expect(latest().config.defaultValue).toBe('draft')
+  })
   it('applies readonly only after create resolves', async () => {
     let resolveCreate!: () => void
     render(<MarkdownEditor defaultValue="" onChange={() => {}} readOnly />)
