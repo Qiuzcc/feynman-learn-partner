@@ -2,6 +2,11 @@ import { MastraStorageExporter, Observability } from '@mastra/observability'
 import type { initStorageWithObservability } from './lifecycle'
 
 const sensitiveFields = [
+  'transcript',
+  'markdown',
+  'audio',
+  'report',
+  'publicServices',
   'password',
   'passwd',
   'apiKey',

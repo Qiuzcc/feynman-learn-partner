@@ -1,3 +1,5 @@
+import { guestStorage } from '../mastra/storage/guest-cleanup'
+import { createGuestCleanup } from '../services/guest/cleanup'
 import { ownerById } from '../auth/identity'
 import { serve } from '@hono/node-server'
 import { once } from 'node:events'
@@ -235,6 +237,19 @@ export async function startBackend(options: BackendOptions) {
     port: options.listen?.port ?? Number(new URL(options.baseURL).port),
   })
   await once(server, 'listening')
+  const cleanup = createGuestCleanup(
+    options.pools.db,
+    guestStorage,
+    backend.runtime.usage,
+  )
+  const timer = setInterval(
+    () =>
+      void cleanup
+        .runOnce()
+        .catch(() => console.error('Guest maintenance unavailable')),
+    60000,
+  )
+  timer.unref()
   return {
     url: options.baseURL,
     mastra: backend.mastra,
@@ -246,6 +261,8 @@ export async function startBackend(options: BackendOptions) {
     runtime: backend.runtime,
     close: async () => {
       closing = true
+      clearInterval(timer)
+      await cleanup.stop()
       if (reconciliationTimer) clearInterval(reconciliationTimer)
       try {
         await streams.close()

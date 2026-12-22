@@ -116,6 +116,7 @@ export async function releaseOwnership(
   throw lastError
 }
 
+import { ownerById } from '../../auth/identity'
 export function executionFor(
   pools: BackendPools,
   workflows: Workflows,
@@ -131,11 +132,19 @@ export function executionFor(
   let closing = false
   return {
     async withExecution<T>(
-      owner: { userId: string },
+      owner: { userId: string; kind?: 'anonymous' | 'member' },
       threadId: string,
       work: (execution: Execution) => Promise<T>,
     ): Promise<T> {
       if (closing) throw new ExecutionError(503, 'Backend is shutting down')
+      const checkOwner = async () => {
+        if (
+          owner.kind === 'anonymous' &&
+          (await ownerById(pools.db, owner.userId))?.kind !== 'anonymous'
+        )
+          throw new ExecutionError(401, 'identity_changed')
+      }
+      await checkOwner()
       const current = await workflows.getRunOwnership({ runId: threadId })
       if (current?.live) throw new ExecutionError(409, 'Thread is busy')
       const ownerId = randomUUID()
@@ -170,7 +179,8 @@ export function executionFor(
       const renewTimer = setInterval(() => {
         if (renewing || controller.signal.aborted) return
         renewing = true
-        void renewOwnership(workflows, fence, leaseMs)
+        void checkOwner()
+          .then(() => renewOwnership(workflows, fence, leaseMs))
           .catch(() => {
             controller.abort(
               new ExecutionError(409, 'Execution ownership lost'),
@@ -182,6 +192,7 @@ export function executionFor(
       }, renewIntervalMs)
       renewTimer.unref()
       try {
+        await checkOwner()
         if (!(await memory.raiseRunFence(fence)))
           throw new ExecutionError(409, 'Execution superseded')
         const generation = BigInt(claim.record.generation)

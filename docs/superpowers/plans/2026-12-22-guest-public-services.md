@@ -395,7 +395,7 @@ pnpm typecheck:web
 
 **接口**　`createGuestCleanup(db: Db, storage: GuestStorage, usage: ReturnType<typeof createUsage>)` 返回 `{runOnce(): Promise<number>, stop(): Promise<void>}`。`GuestStorage.purge(userId: string, threadIds: string[], runIds: string[]): Promise<void>` 在存储层实现，由启动层注入。
 
-- [ ] **1. 写失败测试**　两个实例同时领取，7 天边界有活动，后台心跳、孤立账号、半途失败重启、录音中、评估认领、切换账号、包含密钥和原文的合成观测。
+- [x] **1. 写失败测试**　两个实例同时领取，7 天边界有活动，后台心跳、孤立账号、半途失败重启、录音中、评估认领、切换账号、包含密钥和原文的合成观测。
 
 ```ts
 assert.equal(await cleanup.runOnce(), 1)
@@ -404,21 +404,21 @@ assert.equal(globalUsedAfter, globalUsedBefore)
 assert.deepEqual(memberAfter, memberBefore)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认删除用户后仍遗留资源记忆或重复领取。
+- [x] **2. 验证失败**　执行下列命令，确认删除用户后仍遗留资源记忆或重复领取。
 
 ```bash
 pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-cleanup.integration.ts tests/integration/mastra/storage.integration.ts tests/integration/api/observability.integration.ts
 ```
 
-- [ ] **3. 实现**　主动作业更新 lastActiveAt。定时分批锁定连续 7 天无操作或已 retired 的匿名行，按状态与租约防重复。核实用户类型及活动时间，撤会话、停新操作、等待在途任务退出，再结算过期预占。处理中断可重领，启动失败孤立账号超过初始化宽限期才回收。 清理期间新请求和任务续租均核对状态。对于开启事务失败且工作区缺失的用户，仅处理确认是匿名身份并超过初始化宽限期的记录。
-- [ ] **4. 接入与异常处理**　保留 ID 到 Mastra 清理完成。查本人所有线程含克隆、消息、观察记忆、资源工作记忆、工作流快照，按执行权与归属删除核验，再回收复述、文档、绑定、业务行和 auth.user。不得删全站计数。记录安全汇总和重试阶段，关服等待清理退出。 在测试中模拟日界清除过期的已结算记录，保留未结算和当日全局计数。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。隔离 PostgreSQL 中跨用户对照数据、快照和聚合计数符合断言，观测无原文和密钥。
+- [x] **3. 实现**　主动作业更新 lastActiveAt。定时分批锁定连续 7 天无操作或已 retired 的匿名行，按状态与租约防重复。核实用户类型及活动时间，撤会话、停新操作、等待在途任务退出，再结算过期预占。处理中断可重领，启动失败孤立账号超过初始化宽限期才回收。 清理期间新请求和任务续租均核对状态。对于开启事务失败且工作区缺失的用户，仅处理确认是匿名身份并超过初始化宽限期的记录。
+- [x] **4. 接入与异常处理**　保留 ID 到 Mastra 清理完成。查本人所有线程含克隆、消息、观察记忆、资源工作记忆、工作流快照，按执行权与归属删除核验，再回收复述、文档、绑定、业务行和 auth.user。不得删全站计数。记录安全汇总和重试阶段，关服等待清理退出。 在测试中模拟日界清除过期的已结算记录，保留未结算和当日全局计数。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。隔离 PostgreSQL 中跨用户对照数据、快照和聚合计数符合断言，观测无原文和密钥。
 
 ```bash
 pnpm typecheck:agent
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(agent): 回收过期游客及关联学习数据" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(agent): 回收过期游客及关联学习数据" -- "${task_files[@]}"`。
 
 ### Task 12：挂载受控建号和公共能力接口
 
