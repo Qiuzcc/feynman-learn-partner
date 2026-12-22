@@ -1,3 +1,4 @@
+import { ownerById } from '../auth/identity'
 import { serve } from '@hono/node-server'
 import { once } from 'node:events'
 import { Hono } from 'hono'
@@ -155,10 +156,9 @@ export async function startBackend(options: BackendOptions) {
   const reconciliationRetries = new Map<string, string>()
   for (const run of pendingRuns) {
     try {
-      await workflowFor(
-        { userId: run.userId, resourceId: run.userId },
-        workflowDeps,
-      ).reconcile(run.id)
+      const owner = await ownerById(options.pools.db, run.userId)
+      if (!owner) continue
+      await workflowFor(owner, workflowDeps).reconcile(run.id)
     } catch (error) {
       if (!(
         error instanceof Error &&
@@ -178,10 +178,12 @@ export async function startBackend(options: BackendOptions) {
       for (const [runId, userId] of reconciliationRetries) {
         if (closing) return
         try {
-          await workflowFor(
-            { userId, resourceId: userId },
-            workflowDeps,
-          ).reconcile(runId)
+          const owner = await ownerById(options.pools.db, userId)
+          if (!owner) {
+            reconciliationRetries.delete(runId)
+            continue
+          }
+          await workflowFor(owner, workflowDeps).reconcile(runId)
           reconciliationRetries.delete(runId)
         } catch (error) {
           if (!(

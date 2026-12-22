@@ -21,6 +21,7 @@ it('身份响应含额外凭据时只能返回固定的 500', async () => {
   try {
     const app = identityRoutes(async () => ({
       userId: 'demo',
+      kind: 'member',
       resourceId: 'demo',
       apiKey: 'private',
     }))

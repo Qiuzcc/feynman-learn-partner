@@ -130,29 +130,29 @@ pnpm typecheck:agent
 
 **接口**　`resolveIdentity(auth: Auth, headers: Headers): Promise<Owner | null>`、`ownerById(db: Db, userId: string): Promise<Owner | null>`，`retireGuest(tx: Tx, userId: string): Promise<void>`。测试夹具 `seedGuest(db: Db): Promise<Owner>` 只向隔离库写入合成身份和 active 工作区。 `activateGuest(tx: Tx, userId: string): Promise<void>` 和 `touchGuest(db: Db, userId: string): Promise<void>` 分别处理初始化和活动。
 
-- [ ] **1. 写失败测试**　插入正式、有效匿名、缺工作区及 retired 身份。核对 /identity、过期会话、DB 中断、后台工作流恢复。
+- [x] **1. 写失败测试**　插入正式、有效匿名、缺工作区及 retired 身份。核对 /identity、过期会话、DB 中断、后台工作流恢复。
 
 ```ts
 assert.equal((await ownerById(db, memberId))?.kind, 'member')
 assert.equal(await ownerById(db, retiredId), null)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认旧 Owner 不含 kind。
+- [x] **2. 验证失败**　执行下列命令，确认旧 Owner 不含 kind。
 
 ```bash
 pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/auth/guest-identity.integration.ts tests/integration/auth/identity.integration.ts tests/integration/api/openapi.integration.ts tests/integration/api/runtime.integration.ts tests/integration/api/ai-services.integration.ts tests/integration/api/service-selection.integration.ts tests/integration/api/speech-settings.integration.ts tests/integration/api/retelling-finish.integration.ts tests/integration/api/joint.integration.ts tests/integration/api/memory.integration.ts tests/integration/api/conversations.integration.ts
 ```
 
-- [ ] **3. 实现**　启用已安装的 anonymous 插件并设置 disableDeleteAnonymousUser。实现唯一的持久化身份判定，只有活动匿名行才可返回 anonymous。失效返回 401，查询失败返回 503。按主动作业更新 lastActiveAt，不由心跳或预取续期。 从本项起，涉及 kind 的模拟 Owner 必须显式提供类型，不能将生产属性改成可选。
-- [ ] **4. 接入与异常处理**　更新身份严格 Schema、OpenAPI 示例、RPC 探针、Owner 构造与测试夹具。启动对账和重试均调用 ownerById，失效任务交给清理。原生匿名、删除路由继续封闭，先拒绝匿名业务访问，后续任务逐项开放。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。已有会员和后台工作流可用，匿名占位邮箱不会作为授权依据。
+- [x] **3. 实现**　启用已安装的 anonymous 插件并设置 disableDeleteAnonymousUser。实现唯一的持久化身份判定，只有活动匿名行才可返回 anonymous。失效返回 401，查询失败返回 503。按主动作业更新 lastActiveAt，不由心跳或预取续期。 从本项起，涉及 kind 的模拟 Owner 必须显式提供类型，不能将生产属性改成可选。
+- [x] **4. 接入与异常处理**　更新身份严格 Schema、OpenAPI 示例、RPC 探针、Owner 构造与测试夹具。启动对账和重试均调用 ownerById，失效任务交给清理。原生匿名、删除路由继续封闭，先拒绝匿名业务访问，后续任务逐项开放。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。已有会员和后台工作流可用，匿名占位邮箱不会作为授权依据。
 
 ```bash
 pnpm typecheck:agent
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(auth): 区分游客工作区与正式账号" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(auth): 区分游客工作区与正式账号" -- "${task_files[@]}"`。
 
 ### Task 4：实现双重额度与预占结算
 

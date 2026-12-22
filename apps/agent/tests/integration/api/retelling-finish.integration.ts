@@ -57,7 +57,7 @@ async function read<T>(res: Response): Promise<T> {
 async function fixture() {
   const { userId, cookie } = await registerClient(url)
   users.push(userId)
-  const owner = { userId, resourceId: userId }
+  const owner = { kind: 'member' as const, userId, resourceId: userId }
   const store = sessionsFor(owner, pools.db)
   const documents = documentsFor(owner, pools.db)
   const add = () =>

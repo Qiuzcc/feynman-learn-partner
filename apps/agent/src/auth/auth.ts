@@ -1,3 +1,4 @@
+import { anonymous } from 'better-auth/plugins/anonymous'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { betterAuth } from 'better-auth'
 import { getCookies } from 'better-auth/cookies'
@@ -19,7 +20,8 @@ export type AuthOptions = {
 }
 export function createAuth(options: AuthOptions) {
   if (!options.secret.trim()) throw new Error('Missing authentication secret')
-  return betterAuth({
+  const auth = betterAuth({
+    plugins: [anonymous({ disableDeleteAnonymousUser: true })],
     baseURL: options.baseURL,
     basePath: '/auth',
     trustedOrigins: options.origins,
@@ -60,6 +62,7 @@ export function createAuth(options: AuthOptions) {
       },
     },
   })
+  return Object.assign(auth, { ownerDb: options.db })
 }
 export type Auth = ReturnType<typeof createAuth>
 

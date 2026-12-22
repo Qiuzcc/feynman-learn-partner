@@ -103,6 +103,7 @@ export function mountAccessControl(app: Hono, auth: Auth) {
       return next()
     try {
       const owner = await requireOwner(raw.headers)
+      if (owner.kind === 'anonymous') return c.body(null, 403)
       // 浏览器 WebSocket 无法设置业务请求头，仅此升级路径在首帧校验账户。
       if (!streamUpgrade(c)) checkExpectedUser(raw.headers, owner.userId)
       // 路由沿用本次校验的主体，不再次解析会话。

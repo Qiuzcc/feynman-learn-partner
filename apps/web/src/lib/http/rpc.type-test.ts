@@ -4,6 +4,8 @@ const res = await client.identity.$get()
 if (res.status === 200) {
   const body = await res.json()
   const id: string = body.userId
+  const kind: 'anonymous' | 'member' = body.kind
+  void kind
   void id
   // @ts-expect-error 身份响应不包含凭据
   void body.apiKey

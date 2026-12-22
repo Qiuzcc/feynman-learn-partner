@@ -18,6 +18,7 @@ test('身份接口隔离当前会话，数据库故障时拒绝返回身份', as
   assert.notEqual(ia, ib)
   const check = async (client: typeof a, id: string) => {
     assert.deepEqual(await (await client.http.get('/identity')).json(), {
+      kind: 'member',
       userId: id,
       resourceId: id,
     })

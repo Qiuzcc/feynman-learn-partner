@@ -13,8 +13,12 @@ const registrationSchema = z
   .strictObject({ open: z.boolean() })
   .openapi({ example: { open: true } })
 const identitySchema = z
-  .strictObject({ userId: z.string(), resourceId: z.string() })
-  .openapi({ example: { userId: 'demo', resourceId: 'demo' } })
+  .strictObject({
+    kind: z.enum(['anonymous', 'member']),
+    userId: z.string(),
+    resourceId: z.string(),
+  })
+  .openapi({ example: { kind: 'member', userId: 'demo', resourceId: 'demo' } })
 const tags = ['服务与身份']
 const health = createRoute({
   method: 'get',
