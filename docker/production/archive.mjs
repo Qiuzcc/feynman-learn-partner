@@ -161,27 +161,51 @@ function manifest() {
   }
 }
 
+async function loadBaseline(tag, inputs) {
+  if (!tag)
+    throw Error('服务器没有成功发布基准，首次发布请执行 pnpm run deploy all。')
+  if (!pattern.test(tag)) throw Error('无效服务器基准')
+  const dir = join(root, tag)
+  let meta
+  try {
+    meta = await verify(dir, tag)
+  } catch (error) {
+    const reason = error.code === 'ENOENT' ? '归档或文件缺失' : '归档校验失败'
+    throw Error(
+      `服务器版本 ${tag} 的本地${reason}。请从备份恢复 ${dir} 后重试，或确认后执行 pnpm run deploy all。`,
+    )
+  }
+  if (
+    meta.format !== format ||
+    !Object.keys(inputs).every(key => /^[a-f0-9]{64}$/.test(meta.inputs?.[key]))
+  )
+    throw Error(
+      `版本 ${tag} 的归档没有有效的构建输入，无法增量发布。请执行 pnpm run deploy all 建立新基准。`,
+    )
+  return meta
+}
+
 // stdout 是 deploy.sh 的传输清单，构建日志只写 stderr。
 async function publish() {
-  let base, previous
-  if (baseline && option !== 'all') {
-    if (!pattern.test(baseline)) throw Error('无效服务器基准')
-    previous = join(root, baseline)
-    try {
-      const meta = await verify(previous, baseline)
-      if (meta.format === format && meta.inputs) base = meta
-    } catch {
-      console.error('本地没有通过校验的基准归档')
-    }
-  }
-  if (!base) console.error('将执行全量发布以建立基准')
   const before = snapshot()
+  const base = option === 'all' ? null : await loadBaseline(baseline, before)
+  if (base) {
+    const changes = Object.keys(before).filter(
+      k => before[k] !== base.inputs[k],
+    )
+    console.error(`基准版本 ${baseline}，变更组 ${changes.join('、') || '无'}`)
+  }
   const {
     build: changed,
     inputs,
     configure,
   } = plan(option, before, base?.inputs)
   if (!changed.length && !configure) return
+  const services = changed.filter(r => r !== 'migrate')
+  const scope = !configure && services.length === 1 ? services[0] : 'both'
+  console.error(
+    `构建镜像 ${changed.join('、') || '无'}，应用范围 ${scope === 'both' ? 'agent、web' : scope}，数据库迁移${changed.includes('migrate') ? '执行' : '跳过'}`,
+  )
   for (const role of changed) build(role, version)
   if (JSON.stringify(snapshot()) !== JSON.stringify(before))
     throw Error('构建过程中输入已变化，请重试')
@@ -193,10 +217,8 @@ async function publish() {
       changed.includes(r) ? image(r, version) : base.images[i],
     ),
   }
-  await create(meta, changed, previous)
+  await create(meta, changed, base && join(root, base.version))
   await verify(target, version)
-  const services = changed.filter(r => r !== 'migrate')
-  const scope = !configure && services.length === 1 ? services[0] : 'both'
   console.log([scope, ...changed.map(tar)].join(' '))
 }
 async function prune(keep) {

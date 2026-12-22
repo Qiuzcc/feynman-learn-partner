@@ -86,19 +86,30 @@ export function snapshot(root = '.') {
 export function plan(mode, now, base) {
   if (!['auto', 'web', 'agent', 'all'].includes(mode))
     throw Error('发布范围应为 auto、web、agent 或 all')
+  const all = mode === 'all'
+  if (!all && Object.keys(groups).some(k => !base?.[k]))
+    throw Error('缺少完整发布基准，请恢复基准归档或执行 pnpm run deploy all。')
+  if (!all && now.common !== base.common)
+    throw Error(
+      '公共构建输入已变更，请确认迁移和重启范围后执行 pnpm run deploy all。',
+    )
   const manual = mode === 'web' || mode === 'agent'
   const changed = k => !base || now[k] !== base[k]
-  const all = mode === 'all' || changed('common')
   const both = all || changed('contracts')
   const configure = changed('config')
   if (manual && (both || configure))
     throw Error(
-      '缺少基准或共享输入已变更，请使用 publish 自动发布或 publish all',
+      '共享契约或发布配置已变更，无法只发布一端，请使用 pnpm run deploy 自动判断范围。',
     )
   const migrate = all || (mode !== 'web' && changed('migrate'))
   const agent =
     both || migrate || mode === 'agent' || (!manual && changed('agent'))
   const web = both || mode === 'web' || (!manual && changed('web'))
+  // 多组独立变更也可能合并为全量，不能仅检查 common。
+  if (!all && web && migrate)
+    throw Error(
+      '本次变更需要同时构建 Web、Agent 和迁移镜像，请确认后执行 pnpm run deploy all。',
+    )
   const inputs = { ...now }
   // 手动只发一端时，另一端未发布的差异必须留给下次自动检测。
   if (!agent) inputs.agent = base.agent

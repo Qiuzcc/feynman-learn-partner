@@ -28,7 +28,7 @@ compose() {
 # 包括本次未传输的镜像，确保每个版本在本机都能完整回退。
 compose --profile migration config --images | while IFS= read -r ref; do
   release_docker image inspect "$ref" >/dev/null || {
-    echo '镜像缺失，请执行 publish all 或从完整归档 restore' >&2
+    echo '镜像缺失，请检查服务器状态后执行 pnpm run deploy all 或使用 pnpm run deploy restore 版本号。' >&2
     exit 1
   }
 done
