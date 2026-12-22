@@ -38,3 +38,22 @@ it('allows retry after failed import without resetting its siblings', async () =
   expect(draft).toHaveValue('keep')
   expect(load).toHaveBeenCalledTimes(3)
 })
+
+it('uses a single pending import and renders the latest props in every slot', async () => {
+  const pending = Promise.withResolvers<{ default: typeof Loaded }>()
+  const load = vi.fn(() => pending.promise)
+  const { View } = createAsyncView(load, 'test')
+  const tree = (name: string) => (
+    <>
+      <View name="reasoning" />
+      <View name={name} />
+    </>
+  )
+  const view = render(tree('partial'))
+  view.rerender(tree('final'))
+  pending.resolve({ default: Loaded })
+  expect(await screen.findByLabelText('final')).toBeVisible()
+  expect(screen.getByLabelText('reasoning')).toBeVisible()
+  expect(screen.queryByLabelText('partial')).toBeNull()
+  expect(load).toHaveBeenCalledTimes(1)
+})

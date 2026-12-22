@@ -1,6 +1,6 @@
 import { ReasoningStep } from './reasoning-step.aui'
 import { Image as MessageImage } from './image'
-import { MarkdownText } from './markdown-text'
+import { AsyncMarkdownText } from './async-markdown-text'
 import {
   Reasoning,
   ReasoningContent,
@@ -234,7 +234,7 @@ export const AssistantMessage: FC = () => {
                 )
               }
               case 'text':
-                return <MarkdownText />
+                return <AsyncMarkdownText />
               case 'reasoning':
                 return <Reasoning {...part} />
               case 'tool-call':

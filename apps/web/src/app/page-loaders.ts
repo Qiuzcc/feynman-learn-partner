@@ -1,3 +1,4 @@
+import { preloadMarkdownEditor } from '@/components/markdown/async-markdown-editor'
 import { createAsyncView } from '@/components/ui/async-view'
 import { getCachedSettingsRoute } from '@/features/settings/settings-route-storage'
 import type { Scope } from '@/lib/workspace'
@@ -21,13 +22,14 @@ export const knowledgePage = createAsyncView(
   }),
   '知识库',
 )
-export const documentPage = createAsyncView(
-  async () => ({
+export const documentPage = createAsyncView(async () => {
+  // 只读详情也用编辑器。与详情页脚本并行下载，失败由编辑区独立重试。
+  void preloadMarkdownEditor().catch(() => {})
+  return {
     default: (await import('@/features/knowledge-base/document-page'))
       .DocumentPage,
-  }),
-  '文档',
-)
+  }
+}, '文档')
 export const overviewPage = createAsyncView(
   async () => ({
     default: (await import('@/features/retelling/overview-page')).OverviewPage,

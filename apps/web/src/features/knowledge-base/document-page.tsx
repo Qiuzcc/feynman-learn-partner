@@ -18,7 +18,6 @@ import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { ConversationApiError } from '@/lib/http/request'
 
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
-import { preloadMarkdownEditor } from '@/components/markdown/async-markdown-editor'
 import type { MarkdownEditorHandle } from '@/components/markdown/markdown-editor'
 
 type LeaveIntent = 'back' | 'cancel'
@@ -84,7 +83,6 @@ export function DocumentPage({
     if (scope.signal.aborted || !documentId) return
     let active = true
 
-    void preloadMarkdownEditor().catch(() => {})
     void knowledgeApi(scope)
       .visitKnowledgeDocument(documentId)
       .then(loaded => {

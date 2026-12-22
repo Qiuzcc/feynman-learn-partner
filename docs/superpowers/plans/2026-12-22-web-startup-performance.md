@@ -161,7 +161,7 @@ expect(apiMocks.updateKnowledgeDocument).not.toHaveBeenCalled()
 
 **接口：** 用 Task 3 工厂在模块级导出 `AsyncMarkdownText: ComponentType`，通过 `import('./markdown-text')` 读取 MarkdownText。正文与推理复用相同实例和导入 Promise，无业务 props。
 
-- [ ] 扩展 ThreadHarness 测试。模拟正文、推理交错及等待期间更新，模块未解析时输入框仍可用，解析后展示最新版本。工厂测试用可控 loader 锁定同时挂载的请求数。
+- [x] 扩展 ThreadHarness 测试。模拟正文、推理交错及等待期间更新，模块未解析时输入框仍可用，解析后展示最新版本。工厂测试用可控 loader 锁定同时挂载的请求数。
 
 ```tsx
 render(
@@ -173,9 +173,9 @@ render(
 await waitFor(() => expect(load).toHaveBeenCalledTimes(1))
 ```
 
-- [ ] 运行 `pnpm --filter web test markdown-text async-view` 并检查空白新对话构建请求，确认现有静态引入无法满足隔离要求。将共享工厂断言放入 Task 3 创建的 `src/components/ui/async-view.test.tsx`。
-- [ ] 替换两处静态引用，等待和失败仅占用当前消息内容区。所有可见消息同时复用模块，不缓存消息文本、不改变流式分块。保留 Mermaid 注入、语言包按需加载、虚拟列表测量和既有滚动策略。
-- [ ] 重跑定向测试、`pnpm --filter web test mermaid`、依赖检查和生产构建。浏览器核对游客和新对话没有消息渲染器请求，历史页多条消息只获取一次。对比长对话回看、推理展开、首条流式回复、公式、代码、Mermaid 和深浅主题。若历史首屏新增明显串行下载，在 `src/features/chat/runtime/conversation-runtime-slot.tsx` 仅针对非空 initialMessages 并行调用同一模块导出的 `preloadMarkdownText(): Promise<void>`，处理拒绝并复测，证实有效再保留。提交 `perf(web): 按消息需要加载 Markdown 渲染器`。
+- [x] 运行 `pnpm --filter web test markdown-text async-view` 并检查空白新对话构建请求，确认现有静态引入无法满足隔离要求。将共享工厂断言放入 Task 3 创建的 `src/components/ui/async-view.test.tsx`。
+- [x] 替换两处静态引用，等待和失败仅占用当前消息内容区。所有可见消息同时复用模块，不缓存消息文本、不改变流式分块。保留 Mermaid 注入、语言包按需加载、虚拟列表测量和既有滚动策略。
+- [x] 重跑定向测试、`pnpm --filter web test mermaid`、依赖检查和生产构建。浏览器核对游客和新对话没有消息渲染器请求，历史页多条消息只获取一次。对比长对话回看、推理展开、首条流式回复、公式、代码、Mermaid 和深浅主题。若历史首屏新增明显串行下载，在 `src/features/chat/runtime/conversation-runtime-slot.tsx` 仅针对非空 initialMessages 并行调用同一模块导出的 `preloadMarkdownText(): Promise<void>`，处理拒绝并复测，证实有效再保留。提交 `perf(web): 按消息需要加载 Markdown 渲染器`。
 
 ### Task 7：比较前后数据并作出停止决定
 

@@ -35,3 +35,11 @@ it('ignores unavailable or unknown destinations', async () => {
   await preloadPage('/knowledge', testScope)
   expect(load).toHaveBeenCalledOnce()
 })
+
+it('starts loading the editor together with document page code', async () => {
+  const editor = await import('@/components/markdown/async-markdown-editor')
+  const load = vi.spyOn(editor, 'preloadMarkdownEditor').mockResolvedValue()
+  const { documentPage } = await import('./page-loaders')
+  await documentPage.preload()
+  expect(load).toHaveBeenCalledOnce()
+})
