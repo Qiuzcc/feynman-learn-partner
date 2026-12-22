@@ -124,7 +124,7 @@ expect(await screen.findByText('已就绪')).toBeVisible()
 
 **接口：** 用 Task 3 的 `createAsyncView` 在应用层导出 `chatPage`、`knowledgePage`、`documentPage`、`overviewPage`、`retellingSession`、`settingsLayout` 和按八个设置路径索引的 `settingsPages`，除 retellingSession 接收 `{ sessionId: string, onBack: () => void }` 外各自保留原组件 props。导出 `preloadPage(path: string, scope: Scope): Promise<void>`。映射不导入路由树。AppSidebar 新增可选 `onIntent?: (path: string) => void`，AppShell 持有身份判断。
 
-- [ ] 写测试，逐项检查访客、离线、已登录的指针和键盘导航。设置按钮只准备缓存目标或默认 AI 服务及布局。账户按钮只准备账户及布局。未知目标和过期 Scope 不做事。
+- [x] 写测试，逐项检查访客、离线、已登录的指针和键盘导航。设置按钮只准备缓存目标或默认 AI 服务及布局。账户按钮只准备账户及布局。未知目标和过期 Scope 不做事。
 
 ```tsx
 await user.hover(screen.getByRole('button', { name: '知识库' }))
@@ -132,10 +132,10 @@ expect(onIntent).toHaveBeenCalledWith('/knowledge')
 expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
 ```
 
-- [ ] 运行 `pnpm --filter web test page-loaders app-sidebar app-shell workspace-gate room-page`，确认原入口不触发预加载。断言首个 hover 与后续 focus、click 复用模块，预加载不挂载页面、不请求数据、不采集声音。
-- [ ] 本仓库安装的 TanStack `lazyRouteComponent` 在模块丢失时可能主动刷新。选用规格允许的显式异步组件，保持 `vite.config.ts` 现有路由生成方式。路由保留参数、布局、重定向、阻塞和导航，替换页面静态导入为对应的 `.View`。`useRetelling` 静态引用采集与连接实现。把该 Hook、`useBlocker`、离开前 `drain()` 和 RoomPage 一起移入应用层 `RetellingSessionRoute` 异步视图，由文件路由传入 sessionId 和 onBack，保持相同阻塞语义。
-- [ ] 仅 AppShell 在已登录且非离线时传入 onIntent。侧栏通过 mouseenter 和 focus 触发，与点击导航分离。设置路径用 `getCachedSettingsRoute(scope) ?? '/settings/ai-services'`，保留游客访问外观。WorkspaceGate 首次挂载有效工作区时为 `/` 与 `/chat/<id>` 并行准备 chatPage，不等历史返回。业务运行时继续由 WorkspaceProviders 持有。
-- [ ] 重跑定向测试、依赖检查和生产构建。用真实路由验证设置恢复、游客外观、录音离开、聊天跨页生成、草稿和后台评估。检查游客首页与聊天没有无关页面请求，直达只获取匹配页面。沿用 Vite 公共依赖提取，记录共享块的静态引用者，禁止按全部 node_modules 合包。提交 `perf(web): 按路由和导航意图加载页面`。
+- [x] 运行 `pnpm --filter web test page-loaders app-sidebar app-shell workspace-gate room-page`，确认原入口不触发预加载。断言首个 hover 与后续 focus、click 复用模块，预加载不挂载页面、不请求数据、不采集声音。
+- [x] 本仓库安装的 TanStack `lazyRouteComponent` 在模块丢失时可能主动刷新。选用规格允许的显式异步组件，保持 `vite.config.ts` 现有路由生成方式。路由保留参数、布局、重定向、阻塞和导航，替换页面静态导入为对应的 `.View`。`useRetelling` 静态引用采集与连接实现。把该 Hook、`useBlocker`、离开前 `drain()` 和 RoomPage 一起移入应用层 `RetellingSessionRoute` 异步视图，由文件路由传入 sessionId 和 onBack，保持相同阻塞语义。
+- [x] 仅 AppShell 在已登录且非离线时传入 onIntent。侧栏通过 mouseenter 和 focus 触发，与点击导航分离。设置路径用 `getCachedSettingsRoute(scope) ?? '/settings/ai-services'`，保留游客访问外观。WorkspaceGate 首次挂载有效工作区时为 `/` 与 `/chat/<id>` 并行准备 chatPage，不等历史返回。业务运行时继续由 WorkspaceProviders 持有。
+- [x] 重跑定向测试、依赖检查和生产构建。用真实路由验证设置恢复、游客外观、录音离开、聊天跨页生成、草稿和后台评估。检查游客首页与聊天没有无关页面请求，直达只获取匹配页面。沿用 Vite 公共依赖提取，记录共享块的静态引用者，禁止按全部 node_modules 合包。提交 `perf(web): 按路由和导航意图加载页面`。
 
 ### Task 5：共用异步编辑器并保护未保存内容
 

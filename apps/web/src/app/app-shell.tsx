@@ -8,6 +8,7 @@ import {
   type LayoutChangedMeta,
   type PanelSize,
 } from 'react-resizable-panels'
+import { preloadPage } from './page-loaders'
 import { OfflinePage } from './offline-page'
 import { GuestHome } from '@/features/auth/guest-home'
 import { useAuth } from '@/features/auth/auth-context'
@@ -94,6 +95,11 @@ export function AppShell({
 
   const sidebar = (
     <AppSidebar
+      onIntent={
+        state.kind === 'ready' && !guest && !offline
+          ? path => void preloadPage(path, state.scope).catch(() => {})
+          : undefined
+      }
       guest={guest}
       offline={offline}
       name={state.kind === 'ready' ? state.account.name : ''}

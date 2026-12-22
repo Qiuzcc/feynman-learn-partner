@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-
-import { WorkflowSettings } from '@/features/settings/workflow-settings'
+import { settingsPages } from '@/app/page-loaders'
 
 export const Route = createFileRoute('/settings/workflow')({
-  component: WorkflowSettings,
+  component: settingsPages['/settings/workflow'].View,
 })

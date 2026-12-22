@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
 import { useConversations } from '@/features/chat/conversations/conversations-context'
-import { ChatPage } from '@/features/chat/pages/chat-page'
+import { chatPage } from '@/app/page-loaders'
 
 export const Route = createFileRoute('/chat/$threadId')({
   component: ChatRouteComponent,
@@ -19,7 +19,7 @@ function ChatRouteComponent() {
   const switching = loadedThreadId !== null && loadedThreadId !== threadId
   return (
     <div className="h-full" hidden={switching} inert={switching}>
-      <ChatPage
+      <chatPage.View
         sidebarCollapsed={layout.sidebarCollapsed}
         onToggleSidebar={layout.onToggleSidebar}
       />
