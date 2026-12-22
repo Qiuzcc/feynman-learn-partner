@@ -22,6 +22,9 @@ import type { createCredentials } from '../services/settings/credentials'
 export type BackendStorageOptions = {
   observabilityEnabled?: boolean
   credentials: ReturnType<typeof createCredentials>
+  publicServices?:
+    import('../config/public-services').PublicServices | undefined
+  publicFetchImpl?: typeof fetch | undefined
   fetchImpl?: typeof fetch
 }
 
@@ -59,6 +62,8 @@ export async function createBackendStorage(
   const memory = createAgentMemory(store, resolveMemoryModel)
   if (options)
     runtime = runtimeFor({
+      publicServices: options.publicServices,
+      publicFetchImpl: options.publicFetchImpl,
       db: pools.db,
       credentials: options.credentials,
       memory,

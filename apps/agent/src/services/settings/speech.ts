@@ -1,3 +1,4 @@
+import { PublicServiceError } from '../guest/errors'
 import { openServiceKey } from './bailian-credentials'
 import { workspace, speechInput } from '../../schemas/settings'
 import { and, eq } from 'drizzle-orm'
@@ -200,15 +201,23 @@ export async function writeSpeechSettings(
 }
 
 export function createSpeechResolver({
+  publicServices,
   db,
   credentials,
 }: {
   db: Database
+  publicServices?:
+    import('../../config/public-services').PublicServices | undefined
   credentials: Credentials
 }) {
   return async function resolveSpeech({
     userId,
+    kind,
   }: Owner): Promise<SpeechConfig> {
+    if (kind === 'anonymous') {
+      if (!publicServices?.speech) throw new PublicServiceError('speech')
+      return publicServices.speech
+    }
     const [row] = await db
       .select({ setting: speechSettings })
       .from(userSettings)

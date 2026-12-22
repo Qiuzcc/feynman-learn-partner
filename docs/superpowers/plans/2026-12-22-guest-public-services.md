@@ -194,7 +194,7 @@ pnpm typecheck:agent
 
 **接口**　`ensurePublicBinding(tx: Tx, userId: string, config: PublicServices): Promise<Binding>`，`publicFetch(owner: Owner, service: 'model' | 'search', usage: ReturnType<typeof createUsage>, transport: typeof fetch, first?: Reservation): typeof fetch`。复用 `runtimeFor`、`providerSearch` 和 `createSpeechResolver`。 把现有 Binding 的数据形状移至 `S/settings-types.ts`，runtime 引用并保持旧类型出口，禁止设置反向依赖 runtime。
 
-- [ ] **1. 写失败测试**　同一用户并发初始化、伪造引用、会员无配置、密钥轮换、模型变更、服务撤掉、百炼两次请求、DeepSeek 重试。
+- [x] **1. 写失败测试**　同一用户并发初始化、伪造引用、会员无配置、密钥轮换、模型变更、服务撤掉、百炼两次请求、DeepSeek 重试。
 
 ```ts
 assert.equal(connection.encryptedApiKey, null)
@@ -202,21 +202,21 @@ assert.equal(connection.bailianCredentialId, null)
 assert.equal(publicCallsForMember, 0)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认游客解析仍要求个人密钥。
+- [x] **2. 验证失败**　执行下列命令，确认游客解析仍要求个人密钥。
 
 ```bash
 pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-runtime.integration.ts tests/integration/api/runtime.integration.ts tests/integration/api/search-settings.integration.ts
 ```
 
-- [ ] **3. 实现**　按用户和预设幂等写真实连接、条目及默认绑定。公共绑定匹配 owner、来源、供应商、服务端地址和模型 ID 才可用。换密钥不换绑定，换模型时新请求重绑，旧工作流保留原引用。搜索和语音只用环境配置，不创建个人凭据。
-- [ ] **4. 接入与异常处理**　在 bindModel、bindDefaultModel、bindWorkflowModels、推理参数、generationFor、resolveModel、搜索及语音入口统一选源。实际发出前 markSent，消费一次性首笔预占或新申请。百炼工具描述与调用成组申请两次，未发的释放。重试独立计费，限额拒绝不重试。模型构造和配置读取零扣费。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。撤掉凭据仍能读历史。伪造来源被拒，实际请求数与结算一致，快照不含密钥。
+- [x] **3. 实现**　按用户和预设幂等写真实连接、条目及默认绑定。公共绑定匹配 owner、来源、供应商、服务端地址和模型 ID 才可用。换密钥不换绑定，换模型时新请求重绑，旧工作流保留原引用。搜索和语音只用环境配置，不创建个人凭据。
+- [x] **4. 接入与异常处理**　在 bindModel、bindDefaultModel、bindWorkflowModels、推理参数、generationFor、resolveModel、搜索及语音入口统一选源。实际发出前 markSent，消费一次性首笔预占或新申请。百炼工具描述与调用成组申请两次，未发的释放。重试独立计费，限额拒绝不重试。模型构造和配置读取零扣费。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。撤掉凭据仍能读历史。伪造来源被拒，实际请求数与结算一致，快照不含密钥。
 
 ```bash
 pnpm typecheck:agent
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(agent): 统一解析公共服务与无密钥模型绑定" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(agent): 统一解析公共服务与无密钥模型绑定" -- "${task_files[@]}"`。
 
 ### Task 6：隔离游客权限并安全切换正式身份
 

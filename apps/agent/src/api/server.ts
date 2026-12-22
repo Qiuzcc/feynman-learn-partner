@@ -111,6 +111,8 @@ export function createBackendApp(options: BackendOptions) {
 export async function startBackend(options: BackendOptions) {
   const { app, apiRoutes, requireOwner } = createBackendApp(options)
   const backend = await createBackendStorage(options.pools, apiRoutes, {
+    publicServices: options.publicServices,
+    publicFetchImpl: options.publicFetchImpl,
     observabilityEnabled: options.observabilityEnabled ?? true,
     credentials: createCredentials(options.encryptionKey),
     ...(options.runtimeFetch ? { fetchImpl: options.runtimeFetch } : {}),
@@ -216,6 +218,7 @@ export async function startBackend(options: BackendOptions) {
     db: options.pools.db,
     requireOwner,
     resolveSpeech: createSpeechResolver({
+      publicServices: options.publicServices,
       db: options.pools.db,
       credentials: createCredentials(options.encryptionKey),
     }),

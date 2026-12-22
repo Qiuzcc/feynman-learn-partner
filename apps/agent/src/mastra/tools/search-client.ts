@@ -1,3 +1,4 @@
+import { PublicServiceError } from '../../services/guest/errors'
 import { z } from 'zod'
 const unicodeLength = (value: string) => Array.from(value).length
 
@@ -100,7 +101,7 @@ export async function searchRequest(
       )
     return await response.json()
   } catch (e) {
-    if (e instanceof SearchError) throw e
+    if (e instanceof PublicServiceError || e instanceof SearchError) throw e
     throw new SearchError(
       signal?.aborted
         ? 'cancelled'
