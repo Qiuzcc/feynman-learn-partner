@@ -33,3 +33,6 @@ export function publicError(error: unknown): PublicServiceError | undefined {
     if (error instanceof PublicServiceError) return error
   }
 }
+export function toPublicIssue(error: unknown) {
+  return publicError(error)?.payload() ?? null
+}

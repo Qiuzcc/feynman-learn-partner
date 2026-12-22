@@ -73,7 +73,8 @@ export async function createBackendStorage(
   const personalAssistant = runtime
     ? createPersonalAssistant({
         memory,
-        model: resolveMemoryModel,
+        model: async ({ requestContext }) =>
+          (await runtime!.resolveGeneration(requestContext)).model,
         getSearchClient: runtime.getRequestSearchClient,
       })
     : undefined

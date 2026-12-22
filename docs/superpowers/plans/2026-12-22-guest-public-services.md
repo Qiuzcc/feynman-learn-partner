@@ -258,7 +258,7 @@ pnpm typecheck:agent
 
 **接口**　共享 `PublicServiceIssue = {error: string, code: 'public_service_unavailable' | 'public_quota_exhausted' | 'rate_limited', service: 'model' | 'search' | 'speech', scope?: 'user' | 'global'}` 与 Zod Schema。`toPublicIssue(error: unknown): PublicServiceIssue | null`。聊天体增加可选 `disableSearch?: true`。SSE 使用 `{type:'data-public-service',data:issue}`。
 
-- [ ] **1. 写失败测试**　重复消息 ID、并发首次发送、编辑重发余额为零、流中耗尽、搜索失败后普通重生成、欢迎建议、自动标题与观察记忆，恶意传入 modelConfig 或 memory.options。
+- [x] **1. 写失败测试**　重复消息 ID、并发首次发送、编辑重发余额为零、流中耗尽、搜索失败后普通重生成、欢迎建议、自动标题与观察记忆，恶意传入 modelConfig 或 memory.options。
 
 ```ts
 assert.equal(replay.status, 409)
@@ -267,22 +267,22 @@ assert.equal(mainRequests, 1)
 assert.deepEqual(historyAfterDeniedEdit, originalHistory)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认重复提交或受限编辑仍改变历史。
+- [x] **2. 验证失败**　执行下列命令，确认重复提交或受限编辑仍改变历史。
 
 ```bash
 pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-chat.integration.ts tests/integration/api/chat.integration.ts tests/integration/api/conversations.integration.ts tests/integration/api/openapi.integration.ts
 ```
 
-- [ ] **3. 实现**　复用 ownedThread 和 withExecution，在执行权内检查操作语义与已落库首发 ID，先为主模型预占再允许替换或启动流。把首笔限定在主请求，标题、整理、压缩、后台与重试逐次计量，客户端不得覆盖上下文或工具策略。游客只有静态欢迎建议，后台失败不覆盖回答。 使用共享包单一服务枚举，避免两套类型漂移。 复用 Task 4 并发槽及现有上下文档位，游客请求正文在合并系统指令和工具内容后再次按模型上下文校验，输出上限不得高于剩余上下文。
-- [ ] **4. 接入与异常处理**　游客每轮最多 6 步，上游失败至多重试 1 次，额度拒绝零重试。按模型预设与现有上下文约束限制输入输出。联网受阻仅在实际需要时返回受限原因，普通重试不启用工具。流前 HTTP 403/429，流中专用事件并正常释放执行权，事件不进记忆。会员维持原 100 步上限。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。三种故障可区分，模型对象创建零费用，已完成回复可读。
+- [x] **3. 实现**　复用 ownedThread 和 withExecution，在执行权内检查操作语义与已落库首发 ID，先为主模型预占再允许替换或启动流。把首笔限定在主请求，标题、整理、压缩、后台与重试逐次计量，客户端不得覆盖上下文或工具策略。游客只有静态欢迎建议，后台失败不覆盖回答。 使用共享包单一服务枚举，避免两套类型漂移。 复用 Task 4 并发槽及现有上下文档位，游客请求正文在合并系统指令和工具内容后再次按模型上下文校验，输出上限不得高于剩余上下文。
+- [x] **4. 接入与异常处理**　游客每轮最多 6 步，上游失败至多重试 1 次，额度拒绝零重试。按模型预设与现有上下文约束限制输入输出。联网受阻仅在实际需要时返回受限原因，普通重试不启用工具。流前 HTTP 403/429，流中专用事件并正常释放执行权，事件不进记忆。会员维持原 100 步上限。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。三种故障可区分，模型对象创建零费用，已完成回复可读。
 
 ```bash
 pnpm typecheck:agent
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(chat): 对游客生成和工具调用实施限额" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(chat): 对游客生成和工具调用实施限额" -- "${task_files[@]}"`。
 
 ### Task 8：文档容量与可恢复的知识工作流
 

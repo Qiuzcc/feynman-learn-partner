@@ -3,7 +3,7 @@ import { PROVIDER_PRESETS } from '../services/settings/provider-presets'
 import { modelBaseUrl } from '../services/settings/ai-service-model-presets'
 import { speechConfig } from '../services/settings/speech'
 
-export type Service = 'model' | 'search' | 'speech'
+export type Service = import('@feynman-learn-partner/contracts').PublicService
 export type PublicServices = ReturnType<typeof readPublicServices>
 
 export function readPublicServices(env: NodeJS.ProcessEnv) {
