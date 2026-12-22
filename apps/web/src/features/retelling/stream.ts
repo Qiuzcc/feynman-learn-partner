@@ -36,7 +36,10 @@ export async function connectStream(
     scope.signal.removeEventListener('abort', abort)
     ws.close()
   }
-  function fail(code?: Extract<StreamEvent, { type: 'error' }>['code']) {
+  function fail(
+    code?: Extract<StreamEvent, { type: 'error' }>['code'],
+    scopeOfLimit?: 'global' | 'user',
+  ) {
     if (phase === 'closed') return
     close()
     const error = new Error(code ?? 'aborted')
@@ -44,7 +47,12 @@ export async function connectStream(
     stopping?.reject(error)
     if (code === 'identity_changed' || code === 'authentication_required')
       scope.onInvalid?.()
-    if (code) onEvent({ type: 'error', code })
+    if (code)
+      onEvent({
+        type: 'error',
+        code,
+        ...(scopeOfLimit && { scope: scopeOfLimit }),
+      })
   }
   function abort() {
     fail()
@@ -110,13 +118,17 @@ export async function connectStream(
           if (phase === 'starting') return fail('protocol')
           break
         case 'stopped':
-          if (!stopping || event.session.id !== session.id)
+          if (
+            phase === 'starting' ||
+            (!stopping && !event.reason) ||
+            event.session.id !== session.id
+          )
             return fail('protocol')
           close()
-          stopping.resolve(event.session)
+          stopping?.resolve(event.session)
           break
         case 'error':
-          return fail(event.code)
+          return fail(event.code, event.scope)
         default:
           return fail('protocol')
       }

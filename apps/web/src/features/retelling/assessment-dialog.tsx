@@ -1,3 +1,4 @@
+import { ServiceFeedback } from '@/features/auth/service-feedback'
 import { useState } from 'react'
 import { LoaderCircle, Mic, PanelsTopLeft } from 'lucide-react'
 import type { SessionView } from '@feynman-learn-partner/contracts'
@@ -79,8 +80,10 @@ export function AssessmentDialog({
           <DialogTitle>
             {intent === 'assess' ? '评估未完成' : '无法读取最新报告'}
           </DialogTitle>
+          {review.issue && <ServiceFeedback issue={review.issue} />}
           <p role="alert">
-            已保留确认的转写和此前的报告。{failureMessages[review.failure]}
+            已保留确认的转写和此前的报告。
+            {!review.issue && failureMessages[review.failure]}
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={closeReview}>
@@ -180,7 +183,11 @@ function Rounds({
             ))}
           </select>
         )}
-        <ReportView report={report} previous={reports[index - 1]} />
+        <ReportView
+          title={session.title}
+          report={report}
+          previous={reports[index - 1]}
+        />
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-t px-5 py-3.5">
         {session.status === 'finished' ? (

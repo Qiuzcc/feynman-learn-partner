@@ -1,3 +1,6 @@
+import { ServiceFeedback } from '@/features/auth/service-feedback'
+import { useOptionalWorkspaceScope } from '@/components/workspace/workspace-scope'
+import { downloadMarkdown } from '@/lib/download-markdown'
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -246,6 +249,8 @@ function Dock({ room, children }: { room: Room; children?: ReactNode }) {
 }
 
 export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
+  const scope = useOptionalWorkspaceScope()
+  const [downloadFailed, setDownloadFailed] = useState(false)
   const { session, phase, mode = 'closed', error } = room
   const { data } = useRetellingQuery(loadReadiness)
   const inset = useDesktopTrafficLightInset(true)
@@ -323,6 +328,30 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
           </Button>
         )}
       </header>
+      {room.issue && <ServiceFeedback issue={room.issue} />}
+      {scope?.kind === 'anonymous' &&
+      session?.segments.length &&
+      phase !== 'recording' ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            if (scope.signal.aborted) return
+            try {
+              downloadMarkdown({
+                title: session.title + '-复述转写',
+                content: session.segments.map(s => s.text).join('\n\n'),
+              })
+              setDownloadFailed(false)
+            } catch {
+              setDownloadFailed(true)
+            }
+          }}
+        >
+          导出转写
+        </Button>
+      ) : null}
+      {downloadFailed && <p role="alert">导出失败，请重试</p>}
       {error && (
         <div
           role="alert"

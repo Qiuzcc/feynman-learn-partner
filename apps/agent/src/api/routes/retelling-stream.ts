@@ -76,7 +76,8 @@ function connect(
         if (Date.now() - lastFrame > 30000) return fail('timeout')
         await verify()
         if (!(await meter!.renew())) {
-          if (phase === 'starting') return fail('public_quota_exhausted')
+          if (phase === 'starting')
+            return fail('public_quota_exhausted', meter?.exhaustedScope())
           stop('pause', true)
           return
         }
@@ -117,7 +118,7 @@ function connect(
   }
 
   // 中断可与 begin 或 append 并发。等已接收的确认句处理完，且仅封存本代。
-  function fail(code: Code) {
+  function fail(code: Code, scope?: 'global' | 'user') {
     if (phase === 'closed') return
     phase = 'closed'
     clearTimeout(timer)
@@ -127,13 +128,15 @@ function connect(
       .then(() => meter?.close())
       .catch(() => {})
       .finally(() => {
-        send({ type: 'error', code })
+        send({ type: 'error', code, ...(scope && { scope }) })
         close()
       })
   }
 
   function enqueue(operation: () => Promise<void>) {
-    pending = pending.then(operation).catch(error => fail(errorCode(error)))
+    pending = pending
+      .then(operation)
+      .catch(error => fail(errorCode(error), publicError(error)?.scope))
   }
 
   async function verify() {
@@ -213,7 +216,10 @@ function connect(
             send({
               type: 'stopped',
               session,
-              ...(exhausted && { reason: 'public_quota_exhausted' as const }),
+              ...(exhausted && {
+                reason: 'public_quota_exhausted' as const,
+                scope: meter?.exhaustedScope(),
+              }),
             })
           close()
         })

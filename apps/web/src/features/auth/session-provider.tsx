@@ -12,7 +12,7 @@ const SessionContext = createContext<Session | null>(null)
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session] = useState(() => new Session())
-  useEffect(session.mount, [session])
+  useEffect(() => session.mount(), [session])
   return (
     <SessionContext.Provider value={session}>
       {children}

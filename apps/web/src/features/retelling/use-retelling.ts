@@ -1,3 +1,5 @@
+import type { PublicServiceIssue } from '@feynman-learn-partner/contracts'
+import { ConversationApiError } from '@/lib/http/request'
 import { useContext, useEffect, useState } from 'react'
 import type {
   AccessMode,
@@ -24,6 +26,7 @@ type Phase =
   | 'error'
 type Intent = 'assess' | 'history' | 'finish'
 type State = {
+  issue?: PublicServiceIssue
   session?: SessionView
   review?:
     | { intent: Intent; phase: 'loading' }
@@ -32,6 +35,7 @@ type State = {
     | {
         intent: Intent
         phase: 'failed'
+        issue?: PublicServiceIssue
         failure: ReviewFailure
         reportId?: string
       }
@@ -47,6 +51,7 @@ type State = {
 type Recording = {
   controller: AbortController
   permissionTimer?: ReturnType<typeof setTimeout>
+  final?: SessionView
   modeFailed?: boolean
   unconfirmed?: boolean
   capture?: Awaited<ReturnType<typeof startCapture>>
@@ -185,7 +190,44 @@ function createRoom(
         },
       })
     }
+    if (event.type === 'stopped' && event.reason) {
+      recording.final = event.session
+      release()
+      restore(event.session)
+      update({
+        issue: {
+          error: event.reason,
+          code: event.reason,
+          service: 'speech',
+          scope: event.scope,
+        },
+      })
+    }
     if (event.type === 'error') {
+      if (
+        scope.kind === 'anonymous' &&
+        [
+          'public_quota_exhausted',
+          'public_service_unavailable',
+          'rate_limited',
+          'not_configured',
+          'unavailable',
+        ].includes(event.code)
+      ) {
+        const code =
+          event.code === 'public_quota_exhausted' ||
+          event.code === 'rate_limited'
+            ? event.code
+            : event.code === 'unavailable'
+              ? 'public_service_busy'
+              : 'public_service_unavailable'
+        release()
+        update({
+          issue: { code, service: 'speech', scope: event.scope, error: code },
+        })
+        void reload()
+        return
+      }
       recover(
         recording,
         event.code === 'conflict'
@@ -210,6 +252,7 @@ function createRoom(
     active = recording
     update({
       phase: 'connecting',
+      issue: undefined,
       error: undefined,
       segment: Math.max(
         1,
@@ -301,6 +344,7 @@ function createRoom(
       }
       return saved
     } catch (error) {
+      if (recording.final) return recording.final
       recover(recording)
       throw error
     }
@@ -346,9 +390,11 @@ function createRoom(
       ...scope,
       signal: AbortSignal.any([local, AbortSignal.timeout(180_000)]),
     })
-    function fail(failure: ReviewFailure) {
+    function fail(failure: ReviewFailure, issue?: PublicServiceIssue) {
       if (!local.aborted && reviewing === request)
-        update({ review: { intent, phase: 'failed', failure, reportId } })
+        update({
+          review: { intent, phase: 'failed', failure, reportId, issue },
+        })
     }
     update({ review: { intent, phase: 'loading' } })
     try {
@@ -389,7 +435,10 @@ function createRoom(
         return fail('conflict')
       update({ review: { intent, phase: 'ready', reportId } })
     } catch (error) {
-      fail(state.error === conflict ? 'conflict' : reviewFailure(error))
+      fail(
+        state.error === conflict ? 'conflict' : reviewFailure(error),
+        error instanceof ConversationApiError ? error.issue : undefined,
+      )
     } finally {
       if (reviewing === request) {
         reviewing = undefined

@@ -1,3 +1,4 @@
+import { readPublicStatus } from '@/lib/http/public-services'
 import { useEffect, useState } from 'react'
 import type { AccessMode } from '@feynman-learn-partner/contracts'
 import type { PatchRetellingInput } from '@/lib/http/rpc-types'
@@ -49,6 +50,17 @@ export function retellingApi(scope: Scope) {
         scope.signal,
       ),
     async readiness() {
+      if (scope.kind === 'anonymous') {
+        const status = await readPublicStatus(scope.signal, scope)
+        return {
+          provider: status?.speech.available
+            ? status.speech.displayName
+            : undefined,
+          model: status?.model.structuredOutput
+            ? status.model.modelEntryId
+            : undefined,
+        }
+      }
       const [speech, settings] = await Promise.all([
         api.settings.speech.$get().then(res => readJson(res, scope.signal)),
         api.settings.$get().then(res => readJson(res, scope.signal)),

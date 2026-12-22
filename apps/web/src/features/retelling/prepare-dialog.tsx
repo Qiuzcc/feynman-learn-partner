@@ -1,3 +1,6 @@
+import { ServiceFeedback } from '@/features/auth/service-feedback'
+import type { PublicServiceIssue } from '@feynman-learn-partner/contracts'
+import { ConversationApiError } from '@/lib/http/request'
 import { useEffect, useState, useRef } from 'react'
 import { BookOpen, CircleCheck, List, Mic, ScanLine } from 'lucide-react'
 import type { AccessMode } from '@feynman-learn-partner/contracts'
@@ -41,14 +44,15 @@ export function PrepareDialog({
   const scope = useWorkspaceScope()
   const [mode, setMode] = useState<AccessMode>('closed')
   const { data, failed, retry } = useRetellingQuery(loadReadiness)
+  const guest = scope.kind === 'anonymous'
+  const [issue, setIssue] = useState<PublicServiceIssue>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(false)
   const creating = useRef<AbortController | null>(null)
   useEffect(() => () => creating.current?.abort(), [scope])
   async function start() {
     if (
-      !data?.provider ||
-      !data.model ||
+      (!guest && (!data?.provider || !data.model)) ||
       creating.current ||
       scope.signal.aborted
     )
@@ -58,14 +62,19 @@ export function PrepareDialog({
     const signal = AbortSignal.any([scope.signal, controller.signal])
     setPending(true)
     setError(false)
+    setIssue(undefined)
     try {
       const session = await retellingApi({ ...scope, signal }).create(
         documentId,
         mode,
       )
       if (!signal.aborted) onOpen(session.id)
-    } catch {
-      if (!signal.aborted) setError(true)
+    } catch (cause) {
+      if (!signal.aborted) {
+        if (cause instanceof ConversationApiError && cause.issue)
+          setIssue(cause.issue)
+        else setError(true)
+      }
     } finally {
       if (!signal.aborted) setPending(false)
       creating.current = null
@@ -113,7 +122,9 @@ export function PrepareDialog({
             录音中可以切换查阅方式，评估标准相同。
           </p>
         </div>
-        {failed ? (
+        {guest ? (
+          issue && <ServiceFeedback issue={issue} />
+        ) : failed ? (
           <p role="alert">
             无法读取设置。
             <Button variant="link" onClick={retry}>
@@ -144,7 +155,7 @@ export function PrepareDialog({
           </p>
         )}
         <Button
-          disabled={!data?.provider || !data.model || pending}
+          disabled={(!guest && (!data?.provider || !data.model)) || pending}
           className="h-10 justify-self-end px-4 text-meta"
           onClick={start}
         >

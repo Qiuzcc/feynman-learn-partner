@@ -6,7 +6,7 @@ export const AuthContext = createContext<{
   beginGuest?: (intent: import('./guest-intent').GuestIntent) => void
   autoSend?: boolean
   starting?: boolean
-  drain?: { current: (() => Promise<void>) | null }
+  registerDrain?: (fn: () => Promise<void>) => () => void
   draft: string
   setDraft: (text: string) => void
   takeGuestDraft: () => string | null

@@ -202,8 +202,7 @@ export const Assistant = ({
       modelOptions,
       issue,
       onRetryOffline,
-      knowledgeDoc?.issue,
-      knowledgeDoc?.run,
+      knowledgeDoc,
       hasKnowledgeDoc,
     ],
   )

@@ -1,3 +1,6 @@
+import { ServiceFeedback } from '@/features/auth/service-feedback'
+import type { PublicServiceIssue } from '@feynman-learn-partner/contracts'
+import { ConversationApiError } from '@/lib/http/request'
 import { createContext, useState, type ReactNode } from 'react'
 import { CircleAlert, CircleCheck, X } from 'lucide-react'
 import type { Report, SessionView } from '@feynman-learn-partner/contracts'
@@ -10,7 +13,7 @@ type Job = DocumentSession &
   (
     | { phase: 'pending' }
     | { phase: 'done'; report: Report; opening?: boolean }
-    | { phase: 'failed'; message: string }
+    | { phase: 'failed'; issue?: PublicServiceIssue; message: string }
   )
 export const AssessmentContext = createContext<{
   jobs: Job[]
@@ -41,6 +44,8 @@ export function AssessmentProvider({
           id,
           title,
           phase: 'failed',
+          issue:
+            error instanceof ConversationApiError ? error.issue : undefined,
           message: failureMessages[reviewFailure(error)],
         }),
     )
@@ -90,7 +95,7 @@ export function AssessmentProvider({
                     <span className="truncate text-meta text-muted-foreground">
                       {job.title}
                     </span>
-                    {job.phase === 'failed' && (
+                    {job.phase === 'failed' && !job.issue && (
                       <span className="text-meta text-muted-foreground">
                         {job.message}
                       </span>
@@ -100,6 +105,9 @@ export function AssessmentProvider({
                     </span>
                   </span>
                 </button>
+                {job.phase === 'failed' && job.issue && (
+                  <ServiceFeedback issue={job.issue} />
+                )}
                 <Button
                   variant="ghost"
                   size="icon-sm"

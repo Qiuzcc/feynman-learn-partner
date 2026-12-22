@@ -628,7 +628,7 @@ pnpm typecheck:web
 
 **接口**　`reportMarkdown(title: string, report: Report & {transcript?: string[]}): string`。保留 `retellingApi(scope).readiness()` 会员路径，匿名使用 readPublicStatus。消费 Task 9 的终态事件和 Task 10 的错误。
 
-- [ ] **1. 写失败测试**　模拟端上暂停与服务端到限竞争、首帧拒绝、语音耗尽仍可评估、评估被拒、后台通知、已有多轮报告及移动端。
+- [x] **1. 写失败测试**　模拟端上暂停与服务端到限竞争、首帧拒绝、语音耗尽仍可评估、评估被拒、后台通知、已有多轮报告及移动端。
 
 ```ts
 expect(stopCapture).toHaveBeenCalledTimes(1)
@@ -637,22 +637,22 @@ expect(markdown).toContain('第 2 轮')
 expect(markdown).not.toContain(otherRound)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认收到服务端主动 stopped 未停止采集，或准备页仍请求个人设置。
+- [x] **2. 验证失败**　执行下列命令，确认收到服务端主动 stopped 未停止采集，或准备页仍请求个人设置。
 
 ```bash
 pnpm --filter web test src/features/retelling/api.test.ts src/features/retelling/stream.test.ts src/features/retelling/room-page.test.tsx src/features/retelling/assessment-flow.test.tsx src/features/retelling/overview-page.test.tsx src/features/retelling/report-markdown.test.ts
 ```
 
-- [ ] **3. 实现**　尝试开始前核验可用性，失败不申请麦克风。仅显示本次已录时长。允许无本地主动 stop 的终态，先关采集、应用最终快照，再提示「今日免费录音时长已用完」。异常重读确认句。提交评估不检查语音余额，保留原轮次与通知。
-- [ ] **4. 接入与异常处理**　当前与历史报告提供「导出 Markdown」。只序列化选中轮次的标题、轮次、掌握数、反馈、变化、追问、知识点状态与理由、已有转写，调用共享下载，不带原音频。保留报告返回与继续复述操作。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。场景 07–09、12、15 及会员复述回归通过，无低余额预警。
+- [x] **3. 实现**　尝试开始前核验可用性，失败不申请麦克风。仅显示本次已录时长。允许无本地主动 stop 的终态，先关采集、应用最终快照，再提示「今日免费录音时长已用完」。异常重读确认句。提交评估不检查语音余额，保留原轮次与通知。
+- [x] **4. 接入与异常处理**　当前与历史报告提供「导出 Markdown」。只序列化选中轮次的标题、轮次、掌握数、反馈、变化、追问、知识点状态与理由、已有转写，调用共享下载，不带原音频。保留报告返回与继续复述操作。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。场景 07–09、12、15 及会员复述回归通过，无低余额预警。
 
 ```bash
 pnpm --filter web check:deps
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(retelling): 支持游客复述到限处理与报告导出" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(retelling): 支持游客复述到限处理与报告导出" -- "${task_files[@]}"`。
 
 ### Task 19：部署透传、恢复验证及运行手册
 

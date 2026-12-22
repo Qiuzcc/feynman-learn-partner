@@ -350,7 +350,11 @@ function Rounds({ session }: { session: SessionDetail }) {
             <MemoryRetry id={session.id} report={finalReport} />
           </div>
         )}
-        <ReportView report={report} previous={reports[index - 1]} />
+        <ReportView
+          title={session.title}
+          report={report}
+          previous={reports[index - 1]}
+        />
       </div>
     </>
   )

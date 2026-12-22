@@ -69,11 +69,13 @@ export const StreamEventSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({
     type: z.literal('stopped'),
+    scope: z.enum(['user', 'global']).optional(),
     reason: z.literal('public_quota_exhausted').optional(),
     session: SessionViewSchema,
   }),
   z.strictObject({
     type: z.literal('error'),
+    scope: z.enum(['user', 'global']).optional(),
     code: z.enum([
       'auth',
       'timeout',

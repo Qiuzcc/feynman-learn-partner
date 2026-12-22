@@ -19,16 +19,13 @@ export function RetellingSessionRoute({
     room.phase === 'connecting' ||
     room.phase === 'draining' ||
     room.saving
-  const drain = useContext(AuthContext)?.drain
+  const registerDrain = useContext(AuthContext)?.registerDrain
   useEffect(() => {
-    if (!drain || !busy) return
-    drain.current = async () => {
+    if (!registerDrain || !busy) return
+    return registerDrain(async () => {
       await room.drain()
-    }
-    return () => {
-      drain.current = null
-    }
-  }, [busy, drain, room])
+    })
+  }, [busy, registerDrain, room])
   useBlocker({
     disabled: !busy || !room.session,
     shouldBlockFn: async () => {

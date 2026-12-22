@@ -58,7 +58,12 @@ export function WorkspaceGate() {
   }
   const context = {
     ...auth,
-    drain,
+    registerDrain: (fn: () => Promise<void>) => {
+      drain.current = fn
+      return () => {
+        if (drain.current === fn) drain.current = null
+      }
+    },
     openAuth: (next: Parameters<typeof auth.openAuth>[0]) => {
       if (!anonymous) return auth.openAuth(next)
       trigger.current =

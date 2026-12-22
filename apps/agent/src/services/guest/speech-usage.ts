@@ -8,6 +8,7 @@ export function createSpeechUsage(
   now: () => number,
 ) {
   let current: Reservation | undefined
+  let exhaustedScope: 'global' | 'user' | undefined
   let since = 0
   async function start() {
     current = await usage.reserveSpeech(owner, randomUUID())
@@ -29,7 +30,11 @@ export function createSpeechUsage(
       await markSent()
       return true
     } catch (error) {
-      if (publicError(error)?.code === 'public_quota_exhausted') return false
+      const issue = publicError(error)
+      if (issue?.code === 'public_quota_exhausted') {
+        exhaustedScope = issue.scope
+        return false
+      }
       throw error
     }
   }
@@ -38,6 +43,7 @@ export function createSpeechUsage(
     markSent,
     renew,
     close,
+    exhaustedScope: () => exhaustedScope,
     remaining: () =>
       current ? Math.max(0, since + current.units * 1000 - now()) : 0,
   }
