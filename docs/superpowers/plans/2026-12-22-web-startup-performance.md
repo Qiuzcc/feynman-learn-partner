@@ -80,7 +80,7 @@ assert.equal(
 
 **接口：** 保留现有 `@page`、`@api` 和最终文件服务的匹配顺序。成功的哈希资源响应为 `Cache-Control: public, max-age=31536000, immutable`，HTML 为 `no-cache`。静态 HTML、JS、CSS 和 SVG 按请求协商 gzip，API 不套用以上策略。
 
-- [ ] 扩展已有 `withProject` 测试，从 HTML 提取实际 JS、CSS。分别发送 gzip 与 identity 请求，核对解码后内容一致、编码与 Vary 正确。检查根地址、改写页及直接访问 index.html 的重新验证，测试不存在但文件名带哈希的资源。
+- [x] 扩展已有 `withProject` 测试，从 HTML 提取实际 JS、CSS。分别发送 gzip 与 identity 请求，核对解码后内容一致、编码与 Vary 正确。检查根地址、改写页及直接访问 index.html 的重新验证，测试不存在但文件名带哈希的资源。
 
 ```js
 assert.equal(gzip.headers.get('content-encoding'), 'gzip')
@@ -93,9 +93,9 @@ assert.doesNotMatch(
 )
 ```
 
-- [ ] 运行 `node --test docker/selfhost/tests/proxy.test.mjs`，确认原配置缺少响应头。Docker 不可用时记录环境阻断，不能把基础设施错误当作断言失败。
-- [ ] 在静态处理分支匹配文本和实际 Vite 哈希命名，按成功响应设置不可变缓存，排除未哈希文件、错误页和接口。保留代理透传、流式取消和 WebSocket 握手。
-- [ ] 重跑上述命令，确认两种站点地址均通过 Caddy 校验，缺失资源、同名页面和 API、事件流取消与 WebSocket 断言全绿。提交 `perf(web): 启用静态资源压缩和版本缓存`。
+- [x] 运行 `node --test docker/selfhost/tests/proxy.test.mjs`，确认原配置缺少响应头。Docker 不可用时记录环境阻断，不能把基础设施错误当作断言失败。
+- [x] 在静态处理分支匹配文本和实际 Vite 哈希命名，按成功响应设置不可变缓存，排除未哈希文件、错误页和接口。保留代理透传、流式取消和 WebSocket 握手。
+- [x] 重跑上述命令，确认两种站点地址均通过 Caddy 校验，缺失资源、同名页面和 API、事件流取消与 WebSocket 断言全绿。提交 `perf(web): 启用静态资源压缩和版本缓存`。
 
 ### Task 3：隔离登录工作区并提供局部重试
 

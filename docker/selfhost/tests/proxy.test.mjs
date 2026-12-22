@@ -47,6 +47,33 @@ test('同源页面、API 和可取消事件流', t =>
     const base = 'http://' + compose('port', 'web', '8080')
     const get = (path, options = {}) =>
       fetch(base + path, { signal: AbortSignal.timeout(5000), ...options })
+    const index = await get('/index.html')
+    assert.equal(index.headers.get('cache-control'), 'no-cache')
+    const page = await index.text()
+    for (const ext of ['js', 'css']) {
+      const url = page
+        .match(new RegExp('"/assets/[^"]+\\.' + ext + '"'))?.[0]
+        .slice(1, -1)
+      assert.ok(url)
+      const gzip = await get(url, { headers: { 'accept-encoding': 'gzip' } })
+      const plain = await get(url, {
+        headers: { 'accept-encoding': 'identity' },
+      })
+      assert.equal(gzip.headers.get('content-encoding'), 'gzip')
+      assert.match(gzip.headers.get('vary') ?? '', /accept-encoding/i)
+      assert.equal(plain.headers.get('content-encoding'), null)
+      assert.equal(
+        plain.headers.get('cache-control'),
+        'public, max-age=31536000, immutable',
+      )
+      assert.equal(await gzip.text(), await plain.text())
+    }
+    const missing = await get('/assets/missing-AbCd1234.js')
+    assert.equal(missing.status, 404)
+    assert.doesNotMatch(
+      missing.headers.get('cache-control') ?? '',
+      /immutable|31536000/,
+    )
     for (const path of [
       '/',
       '/settings',
@@ -57,9 +84,9 @@ test('同源页面、API 和可取消事件流', t =>
       '/retellings/12345678-1234-1234-1234-123456789abc',
       '/knowledge/x',
     ]) {
-      const html = await (
-        await get(path, { headers: { accept: 'text/html' } })
-      ).text()
+      const response = await get(path, { headers: { accept: 'text/html' } })
+      assert.equal(response.headers.get('cache-control'), 'no-cache')
+      const html = await response.text()
       const src = html.match(/src="(\/assets\/[^"]+.js)"/)?.[1]
       assert.ok(src, path)
       assert.equal((await get(src)).status, 200)
