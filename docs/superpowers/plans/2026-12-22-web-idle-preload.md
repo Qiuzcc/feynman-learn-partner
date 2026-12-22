@@ -123,7 +123,7 @@ await waitFor(() => expect(ready).toHaveBeenCalledTimes(1))
 
 **接口：** 导出 `createIdlePreloader(loaders: readonly (() => Promise<void>)[], signal: AbortSignal): { setEnabled(value: boolean): void; dispose(): void }`。初始未启用。仅管理本实例的游标、当前批次、待调度回调和浏览器监听器。
 
-- [ ] 模拟空闲回调和计时器，使用受控 Promise 让首项拒绝、第二项迟迟不完成。验证没有第三项启动，整批结束后必须再等一次空闲。
+- [x] 模拟空闲回调和计时器，使用受控 Promise 让首项拒绝、第二项迟迟不完成。验证没有第三项启动，整批结束后必须再等一次空闲。
 
 ```ts
 const a = Promise.withResolvers<void>()
@@ -145,10 +145,10 @@ runIdle()
 await vi.waitFor(() => expect(third).toHaveBeenCalledTimes(1))
 ```
 
-- [ ] 运行 `pnpm --filter web test idle-preload`，确认调度器不存在。补充空数组、同步抛错、奇数尾批、重复启用、无空闲预算、预先中止及运行中释放用例。
-- [ ] 用单一调度函数检查开关、可见性、在线状态、可选 `navigator.connection?.saveData`、中止状态、剩余项、在途批次与已有回调。优先 requestIdleCallback，预算为零重新排队，不强制超时启动。缺少该 API 时每批用 200 ms 定时器让出主线程。执行前再次检查，取至多两项，以 Promise 包装同步异常并用 Promise.allSettled 等待整批。失败不弹错、不重复入队，清单耗尽后停止并解绑监听。首次派发前和全部结算后分别写入 `performance.mark` 的 `web-idle-start`、`web-idle-end`，不携带身份或路径。测试确认中止后没有完成标记。
-- [ ] 监听 visibilitychange、online、offline 及可用的 connection.change。隐藏、离线、遮罩或节流时取消未执行回调，保留游标，恢复后重新申请空闲。abort 和 dispose 幂等清理，已发起导入允许结束，旧回调不得重启队列。测试操作系统缺少网络信息 API 时仍可工作。
-- [ ] 重跑定向测试，核对暂停恢复只产生一个待执行回调，全部结束或释放后不遗留计时器及监听器。提交 `feat(web): 增加可暂停的空闲分批预加载队列`。
+- [x] 运行 `pnpm --filter web test idle-preload`，确认调度器不存在。补充空数组、同步抛错、奇数尾批、重复启用、无空闲预算、预先中止及运行中释放用例。
+- [x] 用单一调度函数检查开关、可见性、在线状态、可选 `navigator.connection?.saveData`、中止状态、剩余项、在途批次与已有回调。优先 requestIdleCallback，预算为零重新排队，不强制超时启动。缺少该 API 时每批用 200 ms 定时器让出主线程。执行前再次检查，取至多两项，以 Promise 包装同步异常并用 Promise.allSettled 等待整批。失败不弹错、不重复入队，清单耗尽后停止并解绑监听。首次派发前和全部结算后分别写入 `performance.mark` 的 `web-idle-start`、`web-idle-end`，不携带身份或路径。测试确认中止后没有完成标记。
+- [x] 监听 visibilitychange、online、offline 及可用的 connection.change。隐藏、离线、遮罩或节流时取消未执行回调，保留游标，恢复后重新申请空闲。abort 和 dispose 幂等清理，已发起导入允许结束，旧回调不得重启队列。测试操作系统缺少网络信息 API 时仍可工作。
+- [x] 重跑定向测试，核对暂停恢复只产生一个待执行回调，全部结束或释放后不遗留计时器及监听器。提交 `feat(web): 增加可暂停的空闲分批预加载队列`。
 
 ### Task 5：接入已登录工作区并验证前台优先
 
