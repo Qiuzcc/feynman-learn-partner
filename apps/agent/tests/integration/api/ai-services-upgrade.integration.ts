@@ -5,7 +5,6 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { databaseEnv, testContainer } from '../../helpers/postgres'
 import { createDatabasePools, type BackendPools } from '../../../src/db/pools'
-import { user } from '../../../src/db/schema'
 import { createCredentials } from '../../../src/services/settings/credentials'
 import { SettingsStore } from '../../../src/services/settings/settings'
 import { verifyStoredCredentials } from '../../../src/services/settings/verify-credentials'
@@ -28,13 +27,11 @@ async function migrate(
 const userId = 'owner'
 const ref = { modelEntryId: 'old', connectionId: 'conn' }
 const credentials = createCredentials(randomBytes(32).toString('base64'))
-async function seed({ appPool, db }: BackendPools) {
-  await db.insert(user).values({
-    id: userId,
-    name: 'test',
-    email: 'owner@test.invalid',
-    emailVerified: true,
-  })
+async function seed({ appPool }: BackendPools) {
+  await appPool.query(
+    `insert into auth."user" (id,name,email,email_verified) values ('owner','test','owner@test.invalid',true)`,
+  )
+
   const model = credentials.seal(
     { userId, purpose: 'model', id: 'conn' },
     'old-model',
@@ -126,7 +123,7 @@ test('0016 增量迁移后旧绑定可用，升级前后两份备份可独立恢
   const before = await bindings(pools)
   assert.equal(before.length, 1)
   const original = dump()
-  await migrate(pools, 17, 18)
+  await migrate(pools, 17, 19)
   assert.deepEqual(await bindings(pools), before)
   assert.equal(await verifyStoredCredentials(pools.db, credentials), 3)
   const store = settings(pools)

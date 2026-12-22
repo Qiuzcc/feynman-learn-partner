@@ -1,4 +1,5 @@
 import {
+  date,
   boolean,
   bigint,
   check,
@@ -38,6 +39,7 @@ export const user = auth.table('user', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
+  isAnonymous: boolean('is_anonymous').notNull().default(false),
   emailVerified: boolean('email_verified').default(false).notNull(),
   image: text('image'),
   ...dates(),
@@ -130,6 +132,11 @@ export const modelConnections = app.table(
     providerId: text('provider_id').notNull(),
     providerName: text('provider_name').notNull(),
     baseUrl: text('base_url').notNull(),
+    credentialSource: text('credential_source', {
+      enum: ['personal', 'public'],
+    })
+      .notNull()
+      .default('personal'),
     encryptedApiKey: text('encrypted_api_key'),
     bailianCredentialId: text('bailian_credential_id'),
     nonce: text('nonce'),
@@ -143,7 +150,7 @@ export const modelConnections = app.table(
     }),
     check(
       'model_credential_source',
-      sql`(${t.bailianCredentialId} IS NULL AND ${t.encryptedApiKey} IS NOT NULL AND ${t.nonce} IS NOT NULL) OR (${t.bailianCredentialId} IS NOT NULL AND ${t.providerId}='bailian' AND ${t.encryptedApiKey} IS NULL AND ${t.nonce} IS NULL)`,
+      sql`(${t.credentialSource}='public' AND ${t.bailianCredentialId} IS NULL AND ${t.encryptedApiKey} IS NULL AND ${t.nonce} IS NULL) OR (${t.credentialSource}='personal' AND ((${t.bailianCredentialId} IS NULL AND ${t.encryptedApiKey} IS NOT NULL AND ${t.nonce} IS NOT NULL) OR (${t.bailianCredentialId} IS NOT NULL AND ${t.providerId}='bailian' AND ${t.encryptedApiKey} IS NULL AND ${t.nonce} IS NULL)))`,
     ),
     unique('model_connections_id_owner_unique').on(t.id, t.userId),
     unique('model_connections_owner_provider_url_unique').on(
@@ -326,6 +333,10 @@ export const knowledgeRuns = app.table(
     ).$type<ReasoningLevel>(),
     status: text('status').notNull(),
     savedAt: timestamp('saved_at', { withTimezone: true }),
+    blockedStage: text('blocked_stage'),
+    blockedCode: text('blocked_code'),
+    blockedService: text('blocked_service'),
+    blockedScope: text('blocked_scope'),
     suspendedStep: text('suspended_step'),
     ...dates(),
   },
@@ -522,6 +533,73 @@ export const retellingReports = app.table(
       t.userId,
       t.documentId,
       t.contentVersion,
+    ),
+  ],
+)
+
+const instant = (name: string) => timestamp(name, { withTimezone: true })
+export const guestWorkspaces = app.table(
+  'guest_workspaces',
+  {
+    userId: text('user_id')
+      .primaryKey()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    status: text('status', { enum: ['active', 'retired', 'deleting'] })
+      .notNull()
+      .default('active'),
+    lastActiveAt: instant('last_active_at').notNull().defaultNow(),
+    cleanupStage: text('cleanup_stage').notNull().default('pending'),
+    retryAt: instant('retry_at'),
+    leaseUntil: instant('lease_until'),
+  },
+  t => [
+    index('guest_cleanup_idx').on(t.status, t.lastActiveAt),
+    check('guest_status', sql`${t.status} in ('active','retired','deleting')`),
+  ],
+)
+
+const businessDay = () => ({
+  day: date('day').notNull(),
+  service: text('service', { enum: ['model', 'search', 'speech'] }).notNull(),
+})
+export const publicUsageDaily = app.table(
+  'public_usage_daily',
+  {
+    ...businessDay(),
+    scope: text('scope', { enum: ['global', 'user'] }).notNull(),
+    subject: text('subject').notNull(),
+    reserved: integer('reserved').notNull().default(0),
+    used: integer('used').notNull().default(0),
+  },
+  t => [
+    primaryKey({ columns: [t.day, t.service, t.scope, t.subject] }),
+    check(
+      'daily_values',
+      sql`${t.used}>=0 AND ${t.reserved}>=0 AND ${t.scope} in ('user','global') AND ${t.service} in ('model','search','speech')`,
+    ),
+  ],
+)
+export const publicUsageReservations = app.table(
+  'public_usage_reservations',
+  {
+    ...businessDay(),
+    callId: text('call_id').primaryKey(),
+    userId: text('user_id').notNull(),
+    units: integer('units').notNull(),
+    used: integer('used').notNull().default(0),
+    status: text('status', {
+      enum: ['reserved', 'sent', 'settled', 'released'],
+    })
+      .notNull()
+      .default('reserved'),
+    expiresAt: instant('expires_at').notNull(),
+  },
+  t => [
+    index('usage_expiry_idx').on(t.status, t.expiresAt),
+    index('usage_owner_idx').on(t.userId),
+    check(
+      'reservation_values',
+      sql`${t.units}>0 and ${t.used} between 0 and ${t.units} and ${t.status} in ('reserved','sent','settled','released') and ${t.service} in ('model','search','speech')`,
     ),
   ],
 )

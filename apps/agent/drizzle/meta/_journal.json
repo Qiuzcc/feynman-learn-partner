@@ -134,6 +134,13 @@
       "when": 1797844233202,
       "tag": "0018_bailian_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797934115834,
+      "tag": "0019_guest_public_services",
+      "breakpoints": true
     }
   ]
 }

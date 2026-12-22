@@ -1,8 +1,10 @@
+import { eq } from 'drizzle-orm'
 import { openServiceKey } from './bailian-credentials'
 import { searchScope } from './search-settings'
 import type { createCredentials } from './credentials'
 import type { BackendPools } from '../../db/pools'
 import {
+  user,
   speechSettings,
   modelConnections,
   webSearchSettings,
@@ -13,6 +15,20 @@ export async function verifyStoredCredentials(
 ) {
   let verified = 0
   for (const row of await db.select().from(modelConnections)) {
+    if (row.credentialSource === 'public') {
+      const [owner] = await db
+        .select({ anonymous: user.isAnonymous })
+        .from(user)
+        .where(eq(user.id, row.userId))
+      if (
+        !owner?.anonymous ||
+        row.nonce !== null ||
+        row.encryptedApiKey !== null ||
+        row.bailianCredentialId !== null
+      )
+        throw Error('Invalid public binding')
+      continue
+    }
     await openServiceKey(
       db,
       credentials,

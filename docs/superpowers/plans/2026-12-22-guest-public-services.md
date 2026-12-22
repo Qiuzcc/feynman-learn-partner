@@ -99,28 +99,28 @@ pnpm typecheck:agent
 
 **接口**　保留 `verifyStoredCredentials(db: Db, credentials): Promise<number>`，仅计实际解密数。导出 `guestWorkspaces`、`publicUsageDaily`、`publicUsageReservations`。
 
-- [ ] **1. 写失败测试**　从 0018 升级含直连密钥和百炼共享密钥的库。插入公共连接、非法混合密钥、重复计数键、负值及错误用户关联。首次 SQL 生成前只对已存在的 0018 结构验证目标列，生成后再验证完整升级路径。
+- [x] **1. 写失败测试**　从 0018 升级含直连密钥和百炼共享密钥的库。插入公共连接、非法混合密钥、重复计数键、负值及错误用户关联。首次 SQL 生成前只对已存在的 0018 结构验证目标列，生成后再验证完整升级路径。
 
 ```ts
 assert.equal(oldUser.isAnonymous, false)
 assert.equal(await verifyStoredCredentials(db, credentials), 2)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认新表或来源列不存在。
+- [x] **2. 验证失败**　执行下列命令，确认新表或来源列不存在。
 
 ```bash
 pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-schema.integration.ts tests/integration/auth/schema.integration.ts tests/integration/api/bailian-credentials.integration.ts
 ```
 
-- [ ] **3. 实现**　auth.user 增加非空 isAnonymous 默认 false。model_connections 增 `credentialSource: personal | public` 默认 personal，保留两种原凭据约束，公共来源三项凭据必须全空。恢复校验仅对真实匿名用户的合法公共行跳过解密，损坏的个人凭据仍报错。knowledge_runs 新增可空的 blockedStage、blockedCode、blockedService、blockedScope。
-- [ ] **4. 接入与异常处理**　按规格「持久化与并发规则」建三表与唯一键、非负检查、状态和过期索引。预占记录保存已结算量和到期时间，清理租约归工作区，日计数不级联删除。执行 `pnpm --filter agent exec drizzle-kit generate --name guest_public_services`，核对实际编号、SQL、快照与 journal，不重写旧迁移。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。旧行回填正确，重复迁移无副作用，个人密钥校验与恢复正常。
+- [x] **3. 实现**　auth.user 增加非空 isAnonymous 默认 false。model_connections 增 `credentialSource: personal | public` 默认 personal，保留两种原凭据约束，公共来源三项凭据必须全空。恢复校验仅对真实匿名用户的合法公共行跳过解密，损坏的个人凭据仍报错。knowledge_runs 新增可空的 blockedStage、blockedCode、blockedService、blockedScope。
+- [x] **4. 接入与异常处理**　按规格「持久化与并发规则」建三表与唯一键、非负检查、状态和过期索引。预占记录保存已结算量和到期时间，清理租约归工作区，日计数不级联删除。执行 `pnpm --filter agent exec drizzle-kit generate --name guest_public_services`，核对实际编号、SQL、快照与 journal，不重写旧迁移。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。旧行回填正确，重复迁移无副作用，个人密钥校验与恢复正常。
 
 ```bash
 pnpm typecheck:agent
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(agent): 增加游客工作区和公共用量存储" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(agent): 增加游客工作区和公共用量存储" -- "${task_files[@]}"`。
 
 ### Task 3：统一身份解析与匿名工作区状态
 
