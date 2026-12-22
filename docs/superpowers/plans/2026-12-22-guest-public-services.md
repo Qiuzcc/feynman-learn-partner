@@ -428,7 +428,7 @@ pnpm typecheck:agent
 
 **接口**　`guestRoutes(deps: GuestRouteDeps)` 由 createBackendApp 传入 auth、db、配置和 usage。`GET /public-services/status` 返回 model、search、speech 的可用性、模型展示名，匿名时附本人必要模型选项和语音名。`POST /guest-sessions` 只收 `{intent:'chat'|'knowledge'|'retellings'}`，响应 `{userId,kind:'anonymous'}`。 `GuestRouteDeps` 还包括由 createBackendApp 创建的 auth 实例、可信来源解析与限频函数。operationId 固定为 readPublicServiceStatus、createGuestSession。 `PublicStatus` 从 OpenAPI 推导，model 包含 available、displayName 与可选 modelEntryId、structuredOutput，search 包含 available，speech 包含 available 和 displayName。
 
-- [ ] **1. 写失败测试**　无配置、仅模型、注册关闭、角色冲突、非白名单来源、直接调用插件、残缺配置、并发、限频与初始化故障。验证真实 Set-Cookie、重启后复用、RPC 和 OpenAPI 清单。
+- [x] **1. 写失败测试**　无配置、仅模型、注册关闭、角色冲突、非白名单来源、直接调用插件、残缺配置、并发、限频与初始化故障。验证真实 Set-Cookie、重启后复用、RPC 和 OpenAPI 清单。
 
 ```ts
 assert.equal(created.status, 201)
@@ -437,22 +437,22 @@ assert.equal(first.userId, next.userId)
 assert.deepEqual(Object.keys(first).sort(), ['kind','userId'])
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认两个操作尚未挂载。
+- [x] **2. 验证失败**　执行下列命令，确认两个操作尚未挂载。
 
 ```bash
 pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-access.integration.ts tests/integration/api/openapi.integration.ts tests/integration/auth/guest-switch.integration.ts
 ```
 
-- [ ] **3. 实现**　在 CORS 与来源检查之后、/auth/* 转发之外注册应用路由，精确开放这两个方法与路径。GET no-store 不建号、不扣费、不返回数字额度及私密配置。已有匿名按预期身份复核，无配置仍可访问历史。会员请求建号返回 409 identity_changed，不覆盖 Cookie。 不配置公共模型时创建请求不写用户表。 GET 预览只查配置，带 Scope 时检查 X-Expected-User-Id，任何状态不输出余额、重置时间和地址。
-- [ ] **4. 接入与异常处理**　POST 要求白名单 Origin、JSON、可信 IP 限频和模型可用预检。复用有效匿名，不为无可用模型的新访客建号。服务端调用插件，事务内初始化工作区、绑定及默认设置后发送 Cookie，失败补偿。区分 403、429、503。接入 RPC、operationId、独立覆盖清单与严格响应校验，保留原生鉴权路径禁入。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。两项新操作覆盖完整，旧版无配置部署继续登录，登录和注册切换用真实 HTTP 再测。
+- [x] **3. 实现**　在 CORS 与来源检查之后、/auth/* 转发之外注册应用路由，精确开放这两个方法与路径。GET no-store 不建号、不扣费、不返回数字额度及私密配置。已有匿名按预期身份复核，无配置仍可访问历史。会员请求建号返回 409 identity_changed，不覆盖 Cookie。 不配置公共模型时创建请求不写用户表。 GET 预览只查配置，带 Scope 时检查 X-Expected-User-Id，任何状态不输出余额、重置时间和地址。
+- [x] **4. 接入与异常处理**　POST 要求白名单 Origin、JSON、可信 IP 限频和模型可用预检。复用有效匿名，不为无可用模型的新访客建号。服务端调用插件，事务内初始化工作区、绑定及默认设置后发送 Cookie，失败补偿。区分 403、429、503。接入 RPC、operationId、独立覆盖清单与严格响应校验，保留原生鉴权路径禁入。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。两项新操作覆盖完整，旧版无配置部署继续登录，登录和注册切换用真实 HTTP 再测。
 
 ```bash
 pnpm typecheck:agent
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(api): 提供可复用的游客会话及公共能力接口" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(api): 提供可复用的游客会话及公共能力接口" -- "${task_files[@]}"`。
 
 ### Task 13：Web 会话、客户端错误与只读能力
 

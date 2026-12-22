@@ -1,3 +1,5 @@
+import { guestRoutes } from './routes/guest.routes'
+import { readPublicServices } from '../config/public-services'
 import { guestStorage } from '../mastra/storage/guest-cleanup'
 import { createGuestCleanup } from '../services/guest/cleanup'
 import { ownerById } from '../auth/identity'
@@ -88,6 +90,15 @@ export function createBackendApp(options: BackendOptions) {
         clearTimeout(timer)
       }
     }, options.registrationOpen !== false),
+  )
+  app.route(
+    '/',
+    guestRoutes({
+      db: options.pools.db,
+      auth,
+      origins: options.origins,
+      config: options.publicServices ?? readPublicServices({}),
+    }),
   )
   const requireOwner = mountAccessControl(app, auth)
   mountSettings(app, requireOwner, {
