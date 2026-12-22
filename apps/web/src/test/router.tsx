@@ -55,6 +55,10 @@ export async function renderWithRouter(options: RouterOptions = {}) {
     </FontSizeProvider>,
   )
   await flushRouter(router)
+  // 路由提交后，工作区与页面可能仍在导入。仅等代码，不等待业务请求。
+  await act(async () => {
+    await vi.dynamicImportSettled()
+  })
   return { ...result, router }
 }
 

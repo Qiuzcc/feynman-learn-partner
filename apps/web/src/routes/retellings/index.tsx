@@ -3,7 +3,7 @@ import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
-import { OverviewPage } from '@/features/retelling/overview-page'
+import { overviewPage } from '@/app/page-loaders'
 
 export const Route = createFileRoute('/retellings/')({
   component: RetellingsRoute,
@@ -26,7 +26,7 @@ function RetellingsRoute() {
           />
         }
       />
-      <OverviewPage
+      <overviewPage.View
         onOpen={sessionId =>
           void navigate({ to: '/retellings/$sessionId', params: { sessionId } })
         }

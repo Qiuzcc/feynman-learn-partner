@@ -3,6 +3,7 @@ import {
   type Ref,
   useImperativeHandle,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from 'react'
@@ -22,6 +23,7 @@ import './markdown-editor.css'
 export type MarkdownEditorHandle = { flush: () => void }
 export type MarkdownEditorProps = {
   ref?: Ref<MarkdownEditorHandle>
+  onReadyChange?: (ready: boolean) => void
   onHeadingsChange?: (items: MarkdownHeading[]) => void
   readingTitle?: string
   onTitleMatch?: (matches: boolean) => void
@@ -35,7 +37,27 @@ export type MarkdownEditorProps = {
   minimal?: boolean
 }
 
-export function MarkdownEditor({
+export function MarkdownEditor(props: MarkdownEditorProps) {
+  const [failed, setFailed] = useState(false)
+  if (failed)
+    return (
+      <div role="alert" className="p-4 text-meta">
+        编辑器初始化失败，
+        <button
+          type="button"
+          className="underline"
+          onClick={() => setFailed(false)}
+        >
+          重试
+        </button>
+      </div>
+    )
+  return <EditorInstance {...props} onFailure={() => setFailed(true)} />
+}
+
+function EditorInstance({
+  onReadyChange,
+  onFailure,
   ref,
   onHeadingsChange,
   readingTitle,
@@ -48,7 +70,9 @@ export function MarkdownEditor({
   hideToolbar = false,
   scrollable = true,
   minimal = false,
-}: MarkdownEditorProps) {
+}: MarkdownEditorProps & { onFailure: () => void }) {
+  const notifyReady = useEffectEvent((value: boolean) => onReadyChange?.(value))
+  const fail = useEffectEvent(onFailure)
   const [hosts, setHosts] = useState<MermaidHost[]>([])
   const [copied, setCopied] = useState(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -126,13 +150,16 @@ export function MarkdownEditor({
         readyRef.current = true
         return setEditorReadOnly(crepe, syncedReadOnlyRef.current)
       })
+      .then(() => {
+        if (!disposed) notifyReady(true)
+      })
       .catch(() => {
-        // Milkdown lifecycle failures must not become unhandled rejections,
-        // especially when creation settles after teardown.
+        if (!disposed) fail()
       })
 
     return () => {
       disposed = true
+      notifyReady(false)
       flushRef.current = null
       focusEvents.abort()
       stopObserving()

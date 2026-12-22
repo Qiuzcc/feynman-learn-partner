@@ -21,6 +21,19 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 例如，改动侧栏、分隔条和草稿工具栏的展示时看 `components/workspace/`。决定哪个用户的工作区应挂载时看 `app/workspace/`。修改聊天中的模型选择行为时看 `features/chat/components/`，模型选项来源则在 `features/settings/models/`。
 
+## 首屏与异步加载
+
+- [WorkspaceGate](src/app/workspace/workspace-gate.tsx) 根据现有身份与导航决定是否挂载异步 WorkspaceProviders。游客、离线提示、基础布局和登录校验保留在入口。复核遮罩不销毁已挂载工作区。聊天与后台任务的生命周期仍归工作区。
+- [页面加载器](src/app/page-loaders.ts) 将页面代码与静态路由定义分开。路由保留地址、参数和重定向。工作区挂载时为首页和聊天地址准备聊天视图。主动访问直接加载目标模块，侧栏悬停和聚焦不再预测目标。设置页仍恢复上次位置。独立复述页的 [应用层视图](src/app/retelling-session-route.tsx) 与采集逻辑一同加载，继续在离开前等待 drain。
+- [异步视图](src/components/ui/async-view.tsx) 按模块共享加载请求及结果。调用方负责 props、身份校验和状态。后台失败只释放在途请求，用户首次访问重新尝试。前台导入失败可局部重试，旧资源失效时提示用户保留输入后手动刷新。页面渲染异常由原有错误边界处理。
+- [消息渲染器](src/components/assistant-ui/elements/async-markdown-text.tsx) 在出现正文或推理时立即加载，也可由空闲队列提前准备，保留 Mermaid 原有的延迟计算。[编辑器](src/components/markdown/async-markdown-editor.tsx) 和专属样式由知识库详情与知识文档面板共用。详情页脚本与编辑器并行下载。生成面板仅在进入编辑分支时使用编辑器。知识库等待创建和初始只读状态同步完成才允许提交。
+
+[工作区预加载](src/app/workspace/workspace-preload.tsx) 仅在已登录工作区内运行。页面通过 [PageReadyContext](src/components/workspace/page-ready.ts) 报告当前目标就绪。聊天等待输入框可用，恢复历史还需末条消息进入视口且内容模块已加载。知识库、复述和设置使用页面现有的数据及编辑器状态。遮罩、重定向与已离开的页面不能启动队列。首次就绪后不再跟随导航重建队列。
+
+[空闲队列](src/app/workspace/idle-preload.ts) 每次空闲最多调度两个应用加载器，整批结束后再申请空闲，缺少空闲 API 时延迟 200 ms。页面隐藏、身份复核、离线或节省流量时暂停。Scope 释放时清理回调和监听器，已发起的导入允许完成。性能标记 `web-idle-start` 与 `web-idle-end` 记录首次派发和全部结算，结束标记不保证每项都成功。
+
+清单覆盖全部异步业务页面、会话列表、消息渲染器、编辑器和 Mermaid 公共入口。后台仅导入代码和样式，不挂载页面、请求业务数据、绘图或采集音频。详情和编辑器在队列中独立计数。第三方内部的语言包、图表和 WASM 由库自行加载，实际 HTTP 并发可能高于两项。
+
 ## 当前依赖方向
 
 箭头表示源码引用。应用组装层可以使用业务功能和共享能力。业务功能可以使用共享能力，不能引用应用入口。共享组件、共享 Hooks 和基础库不能引用功能或入口。第三方包与仓库内业务契约分开看待。

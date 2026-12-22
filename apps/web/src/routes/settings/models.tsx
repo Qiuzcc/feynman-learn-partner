@@ -1,11 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-
-import { ModelSettings } from '@/features/settings/models/model-settings'
+import { settingsPages } from '@/app/page-loaders'
 
 export const Route = createFileRoute('/settings/models')({
-  component: ModelsRouteComponent,
+  component: settingsPages['/settings/models'].View,
 })
-
-function ModelsRouteComponent() {
-  return <ModelSettings />
-}

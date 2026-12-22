@@ -2,7 +2,8 @@ import { RUN_LIMIT_MESSAGE } from '@/features/chat/conversations/chat-runtime-re
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { fireEvent, screen } from '@testing-library/react'
+import { PageReadyContext } from '@/components/workspace/page-ready'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -249,6 +250,7 @@ function draftValue(
 async function renderRoute(
   value: ConversationsContextValue,
   options: {
+    ready?: () => void
     initialEntries?: string[]
     sidebarCollapsed?: boolean
     onToggleSidebar?: () => void
@@ -265,10 +267,12 @@ async function renderRoute(
         <KnowledgeDocBridge>
           <ChatRuntimeViewProvider>
             <ChatRuntimeHost />
-            <ChatPage
-              sidebarCollapsed={sidebarCollapsed}
-              onToggleSidebar={onToggleSidebar}
-            />
+            <PageReadyContext.Provider value={options.ready ?? null}>
+              <ChatPage
+                sidebarCollapsed={sidebarCollapsed}
+                onToggleSidebar={onToggleSidebar}
+              />
+            </PageReadyContext.Provider>
           </ChatRuntimeViewProvider>
         </KnowledgeDocBridge>
       </ConversationsContext.Provider>
@@ -278,6 +282,19 @@ async function renderRoute(
 }
 
 describe('ChatRoute', () => {
+  it('reports a new chat only after the portal receives the composer', async () => {
+    const ready = vi.fn()
+    await renderRoute(draftValue(), { ready })
+    const portal = await screen.findByTestId('assistant')
+    await new Promise(requestAnimationFrame)
+    expect(ready).not.toHaveBeenCalled()
+    const shell = document.createElement('div')
+    shell.dataset.slot = 'aui_composer-shell'
+    shell.append(document.createElement('textarea'))
+    portal.append(shell)
+    await waitFor(() => expect(ready).toHaveBeenCalledOnce())
+  })
+
   it('renders the assistant without a doc separator by default', async () => {
     await renderRoute(createValue())
 
@@ -316,7 +333,9 @@ describe('ChatRoute', () => {
           <KnowledgeDocBridge>
             <ChatRuntimeViewProvider>
               <ChatRuntimeHost />
-              <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+              <PageReadyContext.Provider value={null}>
+                <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+              </PageReadyContext.Provider>
             </ChatRuntimeViewProvider>
           </KnowledgeDocBridge>
         </ConversationsContext.Provider>
@@ -350,7 +369,9 @@ describe('ChatRoute', () => {
           <KnowledgeDocBridge>
             <ChatRuntimeViewProvider>
               <ChatRuntimeHost />
-              <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+              <PageReadyContext.Provider value={null}>
+                <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+              </PageReadyContext.Provider>
             </ChatRuntimeViewProvider>
           </KnowledgeDocBridge>
         </ConversationsContext.Provider>
@@ -415,7 +436,9 @@ describe('ChatRoute', () => {
           <KnowledgeDocBridge>
             <ChatRuntimeViewProvider>
               <ChatRuntimeHost />
-              <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+              <PageReadyContext.Provider value={null}>
+                <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+              </PageReadyContext.Provider>
             </ChatRuntimeViewProvider>
           </KnowledgeDocBridge>
         </ConversationsContext.Provider>
@@ -435,7 +458,9 @@ describe('ChatRoute', () => {
           <KnowledgeDocBridge>
             <ChatRuntimeViewProvider>
               <ChatRuntimeHost />
-              <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+              <PageReadyContext.Provider value={null}>
+                <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+              </PageReadyContext.Provider>
             </ChatRuntimeViewProvider>
           </KnowledgeDocBridge>
         </ConversationsContext.Provider>
@@ -522,7 +547,9 @@ describe('ChatRoute', () => {
           <KnowledgeDocBridge>
             <ChatRuntimeViewProvider>
               <ChatRuntimeHost />
-              <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+              <PageReadyContext.Provider value={null}>
+                <ChatPage sidebarCollapsed={false} onToggleSidebar={() => {}} />
+              </PageReadyContext.Provider>
             </ChatRuntimeViewProvider>
           </KnowledgeDocBridge>
         </ConversationsContext.Provider>

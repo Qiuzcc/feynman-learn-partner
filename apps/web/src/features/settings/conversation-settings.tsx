@@ -123,6 +123,7 @@ export function ConversationSettings() {
 
   return (
     <SettingsPage
+      ready={!loading && !loadError && !!settings}
       title="会话配置"
       description="设置仅应用于新建会话，不改变已有会话。"
     >

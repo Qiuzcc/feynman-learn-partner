@@ -103,3 +103,14 @@ describe('AppSidebar', () => {
     )
   })
 })
+
+it('waits for keyboard activation before navigating', async () => {
+  const user = userEvent.setup()
+  await renderSidebar('/')
+  const target = screen.getByRole('button', { name: '知识库' })
+  await user.hover(target)
+  target.focus()
+  expect(screen.getByTestId('pathname')).toHaveTextContent(/^\/$/)
+  await user.keyboard('{Enter}')
+  expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
+})

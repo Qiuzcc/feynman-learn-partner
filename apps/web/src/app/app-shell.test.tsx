@@ -396,7 +396,7 @@ describe('AppShell', () => {
       'true',
     )
     expect(
-      screen.getByRole('button', { name: '打开 Conversation B' }),
+      await screen.findByRole('button', { name: '打开 Conversation B' }),
     ).toBeInTheDocument()
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
     expect(Object.keys(window.localStorage)).toEqual([
@@ -989,8 +989,23 @@ describe('AppShell routing', () => {
     expect(view.router.state.location.pathname).toBe('/knowledge/doc-1')
   })
 
+  it('does not speculate on sidebar focus or hover', async () => {
+    const { knowledgePage } = await import('./page-loaders')
+    const load = vi.spyOn(knowledgePage, 'preload').mockResolvedValue()
+    await renderShell('/chat/new')
+    const button = await screen.findByRole('button', { name: '知识库' })
+    await userEvent.setup().hover(button)
+    button.focus()
+    expect(load).not.toHaveBeenCalled()
+    load.mockRestore()
+  })
+
   it('renders the document editor at a direct knowledge document url', async () => {
+    const editor = await import('@/components/markdown/async-markdown-editor')
+    const load = vi.spyOn(editor, 'preloadMarkdownEditor').mockResolvedValue()
     const view = await renderShell('/knowledge/doc-1')
+    await waitFor(() => expect(load).toHaveBeenCalledOnce())
+    load.mockRestore()
 
     expect(
       await screen.findByRole('button', { name: '编辑' }),
@@ -1312,4 +1327,21 @@ describe('AppShell sidebar collapse persistence', () => {
       runtimeKey,
     )
   })
+})
+
+it('starts the workspace queue only when a real knowledge page has loaded', async () => {
+  const pages = await import('./page-loaders')
+  const warm = vi.fn(async () => {})
+  const loaders = vi.spyOn(pages, 'getIdleLoaders').mockReturnValue([warm])
+  const pending = Promise.withResolvers<[]>()
+  knowledgeMocks.listKnowledgeDocuments.mockReturnValueOnce(pending.promise)
+  try {
+    await renderShell('/knowledge')
+    expect(warm).not.toHaveBeenCalled()
+    pending.resolve([])
+    await waitFor(() => expect(warm).toHaveBeenCalledOnce())
+    expect(knowledgeMocks.visitKnowledgeDocument).not.toHaveBeenCalled()
+  } finally {
+    loaders.mockRestore()
+  }
 })

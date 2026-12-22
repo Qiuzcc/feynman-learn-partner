@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-action=${1:-build}
+action=${1-auto}
 host=${DEPLOY_HOST:-aliyun}
 base=/opt/feynman/releases
 [[ $host =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || exit 2
 usage() {
-  echo '用法：pnpm run deploy [build|publish [auto|web|agent|all]|archive 版本|verify 版本|restore 版本|rollback 版本]' >&2
+  echo '用法：pnpm run deploy [auto|web|agent|all|archive 版本|verify 版本|restore 版本|rollback 版本]' >&2
+  echo '默认增量发布到 ECS。仅构建本地镜像请使用 pnpm build:docker。' >&2
   exit 2
 }
 case $action in
-  build)
+  auto|web|agent|all)
     [[ $# -le 1 ]] || usage
-    exec node docker/production/archive.mjs build ;;
-  publish)
-    [[ $# -le 2 && ${2:-auto} =~ ^(auto|web|agent|all)$ ]] || usage
+    mode=$action
+    action=publish
     tag="$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD)-$$" ;;
   archive|verify|restore|rollback)
     [[ $# == 2 && $2 =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7,64}-[0-9]+$ ]] || usage
@@ -34,12 +34,19 @@ case $action in
     node docker/production/archive.mjs create "$tag"
     exec node docker/production/archive.mjs prune "$tag" "$archives" ;;
   publish)
-    current=$(ssh "$host" "cd $base && if test ! -e ../.pending-release && test -f ../.current-release; then cat ../.current-release; fi")
-    if [[ -n $current ]]; then
-      [[ $current =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7,64}-[0-9]+$ ]] || exit 1
+    current=$(ssh "$host" "cd $base && if test -e ../.pending-release; then echo pending; elif test -f ../.current-release; then cat ../.current-release; fi")
+    if [[ $current == pending ]]; then
+      echo '检测到未完成的发布，请检查 ECS 上的 .pending-release、容器状态和迁移日志。' >&2
+      [[ $mode == all ]] || exit 1
+      baseline=pending
+    elif [[ -n $current ]]; then
+      [[ $current =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7,64}-[0-9]+$ ]] || {
+        echo '服务器版本号无效，请检查 ECS 上的 .current-release。' >&2
+        exit 1
+      }
       baseline=$current
     fi
-    transfer=$(node docker/production/archive.mjs publish "$tag" "${2:-auto}" "$current")
+    transfer=$(node docker/production/archive.mjs publish "$tag" "$mode" "$current")
     if [[ -z $transfer ]]; then echo '构建输入未变化，跳过发布'; exit 0; fi ;;
   restore)
     transfer=$(node docker/production/archive.mjs restore "$tag") ;;

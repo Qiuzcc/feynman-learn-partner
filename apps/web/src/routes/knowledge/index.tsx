@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
-import { KnowledgePage } from '@/features/knowledge-base/knowledge-page'
+import { knowledgePage } from '@/app/page-loaders'
 
 export const Route = createFileRoute('/knowledge/')({
   component: KnowledgeRouteComponent,
@@ -10,7 +10,7 @@ export const Route = createFileRoute('/knowledge/')({
 function KnowledgeRouteComponent() {
   const layout = useWorkspaceLayout()
   return (
-    <KnowledgePage
+    <knowledgePage.View
       sidebarCollapsed={layout.sidebarCollapsed}
       onToggleSidebar={layout.onToggleSidebar}
     />

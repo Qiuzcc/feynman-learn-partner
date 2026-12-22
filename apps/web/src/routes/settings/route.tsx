@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { createFileRoute, useLocation } from '@tanstack/react-router'
 import { useSession } from '@/features/auth/session-provider'
-import { SettingsRouteLayout } from '@/features/settings/settings-layout'
+import { settingsLayout } from '@/app/page-loaders'
 import { rememberSettingsRoute } from '@/features/settings/settings-route-storage'
 
 export const Route = createFileRoute('/settings')({
@@ -11,6 +11,6 @@ export const Route = createFileRoute('/settings')({
     useEffect(() => {
       if (state.kind === 'ready') rememberSettingsRoute(state.scope, pathname)
     }, [state, pathname])
-    return <SettingsRouteLayout />
+    return <settingsLayout.View />
   },
 })

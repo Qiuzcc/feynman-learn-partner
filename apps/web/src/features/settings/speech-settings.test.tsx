@@ -1,3 +1,4 @@
+import { PageReadyContext } from '@/components/workspace/page-ready'
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -19,7 +20,7 @@ const settings = {
     ],
   },
 }
-function show() {
+function show(ready: (() => void) | null = null) {
   const transport = vi.fn<typeof fetch>(async (_, init) =>
     init?.method === 'PUT'
       ? Response.json({
@@ -29,12 +30,20 @@ function show() {
       : Response.json(settings),
   )
   vi.stubGlobal('fetch', transport)
-  render(<SpeechSettings />, { wrapper: withWorkspaceScope() })
+  render(
+    <PageReadyContext.Provider value={ready}>
+      <SpeechSettings />
+    </PageReadyContext.Provider>,
+    { wrapper: withWorkspaceScope() },
+  )
   return transport
 }
 it('只有已接入的服务可选，追加语音只发送该服务密钥', async () => {
   const user = userEvent.setup(),
-    transport = show()
+    ready = vi.fn(),
+    transport = show(ready)
+  expect(ready).not.toHaveBeenCalled()
+  await waitFor(() => expect(ready).toHaveBeenCalledOnce())
   expect(await screen.findByRole('radio')).toBeChecked()
   await user.click(screen.getByRole('button', { name: /火山引擎/ }))
   expect(screen.queryByLabelText('工作空间 ID')).toBeNull()

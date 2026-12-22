@@ -100,7 +100,9 @@ it('keeps raw reasoning inside the disclosure and markdown in the answer', async
   expect(groups()[0].textContent?.match(/\d+/g)).toEqual(['1', '1'])
   fireEvent.click(groups()[0])
   expect(await screen.findByText(thought.text)).toBeVisible()
-  expect(container.querySelectorAll('strong')).toHaveLength(1)
+  await waitFor(() =>
+    expect(container.querySelectorAll('strong')).toHaveLength(1),
+  )
   expect(screen.getAllByRole('link')).toHaveLength(2)
   expect(container).not.toHaveTextContent('hidden page')
 })

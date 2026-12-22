@@ -31,6 +31,7 @@
     "test:web": "pnpm --filter web test",
     "test:db": "pnpm --filter agent test:db",
     "build": "pnpm --filter agent build && pnpm --filter web build",
+    "build:docker": "node docker/production/archive.mjs build",
     "package:desktop": "pnpm --filter desktop package",
     "selfhost:init": "pnpm env:init --selfhost",
     "selfhost:compose": "sh docker/selfhost/compose.sh",

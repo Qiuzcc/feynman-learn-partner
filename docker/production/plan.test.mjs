@@ -14,7 +14,8 @@ test('按构建输入识别工作区内容，独立记录未发布的另一端',
   }
   const base = snapshot(root)
   const auto = () => plan('auto', snapshot(root), base)
-  assert.deepEqual(plan('auto', base, null).build, ['agent', 'migrate', 'web'])
+  assert.throws(() => plan('auto', base, null))
+  assert.deepEqual(plan('all', base, null).build, ['agent', 'migrate', 'web'])
   assert.throws(() => plan('web', base, null))
   for (const path of [
     'README.md',
@@ -40,9 +41,10 @@ test('按构建输入识别工作区内容，独立记录未发布的另一端',
     'agent',
     'migrate',
   ])
+  assert.throws(auto, /deploy all/)
   put('packages/contracts/src/type.ts')
   assert.throws(() => plan('web', snapshot(root), base))
-  assert.deepEqual(auto().build, ['agent', 'migrate', 'web'])
+  assert.throws(auto, /deploy all/)
   const before = snapshot(root)
   rmSync(join(root, 'apps/web/src/button.tsx'))
   assert.deepEqual(plan('auto', snapshot(root), before).build, ['web'])
@@ -60,10 +62,16 @@ test('共享契约、部署配置和强制发布', () => {
     'agent',
     'web',
   ])
-  assert.deepEqual(plan('auto', { ...base, common: 'new' }, base).build, [
+  for (const mode of ['auto', 'web', 'agent']) {
+    assert.throws(
+      () => plan(mode, { ...base, common: 'new' }, base),
+      /deploy all/,
+    )
+    assert.throws(() => plan(mode, base, { ...base, config: undefined }))
+  }
+  assert.deepEqual(plan('auto', { ...base, migrate: 'new' }, base).build, [
     'agent',
     'migrate',
-    'web',
   ])
   const config = plan('auto', { ...base, config: 'new' }, base)
   assert.deepEqual(config.build, [])

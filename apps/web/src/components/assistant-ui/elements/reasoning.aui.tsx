@@ -5,7 +5,7 @@ import {
   type ReasoningMessagePartComponent,
   type ReasoningGroupComponent,
 } from '@assistant-ui/react'
-import { MarkdownText } from './markdown-text'
+import { AsyncMarkdownText } from './async-markdown-text'
 import {
   ANIMATION_DURATION,
   ReasoningRoot as ReasoningRootBase,
@@ -60,7 +60,7 @@ const ReasoningRoot = forwardRef<
   )
 })
 
-const ReasoningImpl: ReasoningMessagePartComponent = () => <MarkdownText />
+const ReasoningImpl: ReasoningMessagePartComponent = () => <AsyncMarkdownText />
 
 const ReasoningGroupImpl: ReasoningGroupComponent = ({
   children,

@@ -1,3 +1,4 @@
+import { usePageReady } from '@/components/workspace/page-ready'
 import { useState } from 'react'
 import { Plus, Link2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -28,6 +29,7 @@ export function ServiceProviderSettings({
   const [preview, setPreview] = useState<Provider>()
   const [edit, setEdit] = useState<'add' | 'replace'>()
   const [notice, setNotice] = useState('')
+  usePageReady(!!settings)
   if (!settings)
     return error ? (
       <p role="alert">

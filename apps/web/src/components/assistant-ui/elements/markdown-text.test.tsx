@@ -1,6 +1,6 @@
 import type { UIMessage } from 'ai'
 import { render, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { ThreadHarness } from './test/thread-harness'
 
@@ -46,7 +46,37 @@ function renderMarkdown(text: string) {
   return render(<ThreadHarness initialMessages={initialMessages} />)
 }
 
+const imports = vi.hoisted(() => ({ count: 0 }))
+vi.mock('./markdown-text', async importOriginal => {
+  imports.count++
+  return importOriginal<typeof import('./markdown-text')>()
+})
 describe('MarkdownText', () => {
+  it('keeps a new conversation usable without the message renderer', async () => {
+    const { getByRole } = render(<ThreadHarness initialMessages={[]} />)
+    expect(getByRole('textbox', { name: '消息输入框' })).toBeEnabled()
+    await vi.dynamicImportSettled()
+    expect(imports.count).toBe(0)
+  })
+  it('shares the renderer across reasoning and text', async () => {
+    const { findByText } = render(
+      <ThreadHarness
+        initialMessages={[
+          {
+            id: 'thought',
+            role: 'assistant',
+            parts: [
+              { type: 'reasoning', text: 'prior' },
+              { type: 'text', text: 'final' },
+            ],
+          },
+        ]}
+      />,
+    )
+    expect(await findByText('final')).toBeVisible()
+    expect(imports.count).toBe(1)
+  })
+
   it('highlights fenced code instead of leaving it as plain text', async () => {
     const { container } = renderMarkdown(
       ['```ts', 'const answer = 42', '```'].join('\n'),

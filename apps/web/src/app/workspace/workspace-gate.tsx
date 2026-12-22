@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { chatPage } from '../page-loaders'
 import { Navigate, useLocation } from '@tanstack/react-router'
 import { IS_DESKTOP } from '@/lib/config'
 import { Button } from '@/components/ui/button'
@@ -5,14 +7,30 @@ import { AuthContext } from '@/features/auth/auth-context'
 import { AuthDialog } from '@/features/auth/auth-dialog'
 import { useSession } from '@/features/auth/session-provider'
 import { AppShell } from '../app-shell'
-import { WorkspaceProviders } from '../providers/workspace-providers'
+import { createAsyncView } from '@/components/ui/async-view'
 import { useWorkspaceLifecycle } from './use-workspace-lifecycle'
+
+const { View: WorkspaceProviders } = createAsyncView(
+  async () => ({
+    default: (await import('../providers/workspace-providers'))
+      .WorkspaceProviders,
+  }),
+  '工作区',
+)
 
 export function WorkspaceGate() {
   const { state, verify, signOut } = useSession()
   const { pathname } = useLocation()
   const { auth, mounted, masked, redirectTo, showAuth, deepLink, cancel } =
     useWorkspaceLifecycle(state, pathname)
+  useEffect(() => {
+    if (
+      mounted &&
+      !mounted.scope.signal.aborted &&
+      (pathname === '/' || pathname.startsWith('/chat/'))
+    )
+      void chatPage.preload().catch(() => {})
+  }, [mounted, pathname])
   const ready = state.kind === 'ready'
   const storageBlocked = 'reason' in state && state.reason === 'storage'
   const offline =

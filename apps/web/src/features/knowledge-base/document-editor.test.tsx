@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { preloadMarkdownEditor } from '@/components/markdown/async-markdown-editor'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { KnowledgeDocumentDetail } from '@/lib/http/rpc-types'
 import { DocumentEditor, type DocumentEditorProps } from './document-editor'
@@ -120,6 +121,8 @@ function Harness({
       setConfirmOpen(false)
       back()
     },
+    editorReady: true,
+    onReadyChange: vi.fn(),
     editorRef: null,
     editorSession: 0,
     cancelling: false,
@@ -134,6 +137,8 @@ function change(markdown: string) {
     crepeState.instances.at(-1)?.change?.(markdown)
   })
 }
+
+beforeAll(preloadMarkdownEditor)
 
 beforeEach(() => {
   crepeState.instances.length = 0

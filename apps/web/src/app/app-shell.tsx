@@ -8,6 +8,7 @@ import {
   type LayoutChangedMeta,
   type PanelSize,
 } from 'react-resizable-panels'
+import { conversationList } from './page-loaders'
 import { OfflinePage } from './offline-page'
 import { GuestHome } from '@/features/auth/guest-home'
 import { useAuth } from '@/features/auth/auth-context'
@@ -15,7 +16,6 @@ import { useSession } from '@/features/auth/session-provider'
 import { Outlet, useMatches, useNavigate } from '@tanstack/react-router'
 
 import { AppSidebar } from './app-sidebar'
-import { ConversationList } from '@/features/chat/components/conversation-list'
 import { NewConversationButton } from '@/features/chat/components/new-conversation-button'
 import { WorkspaceLayoutProvider } from '@/components/workspace/workspace-context'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
@@ -98,7 +98,7 @@ export function AppShell({
       }
     >
       {chat && (
-        <ConversationList
+        <conversationList.View
           conversations={chat.conversations}
           selectedId={route === '/chat/$threadId' ? chat.loadedThreadId : null}
           pending={chat.pending}

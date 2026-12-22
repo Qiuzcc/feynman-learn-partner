@@ -1,11 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-
-import { WebSearchSettings } from '@/features/settings/web-search-settings'
+import { settingsPages } from '@/app/page-loaders'
 
 export const Route = createFileRoute('/settings/web-search')({
-  component: WebSearchRouteComponent,
+  component: settingsPages['/settings/web-search'].View,
 })
-
-function WebSearchRouteComponent() {
-  return <WebSearchSettings />
-}

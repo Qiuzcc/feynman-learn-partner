@@ -1,3 +1,4 @@
+import { usePageReady } from '@/components/workspace/page-ready'
 import type { ComponentProps, ReactNode } from 'react'
 import { ChevronDown, CircleAlert, CircleCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -27,12 +28,14 @@ export function SettingsSelect({
 }
 
 export function SettingsPage({
+  ready = true,
   title,
   secondary,
   description,
   action,
   children,
 }: {
+  ready?: boolean
   title: string
   secondary?: boolean
   description: ReactNode
@@ -40,6 +43,7 @@ export function SettingsPage({
   children: ReactNode
 }) {
   const Heading = secondary ? 'h2' : 'h1'
+  usePageReady(ready)
   return (
     <section className="@container mx-auto max-w-[880px] wrap-anywhere">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">

@@ -1,3 +1,4 @@
+import { usePageReady } from '@/components/workspace/page-ready'
 import {
   useCallback,
   useEffectEvent,
@@ -49,6 +50,7 @@ export function DocumentPage({
   const [document, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
   const masked = useWorkspaceMasked()
   const editorRef = useRef<MarkdownEditorHandle>(null)
+  const [editorReady, setEditorReady] = useState(false)
   const [editorSession, setEditorSession] = useState(0)
   const [draft, setDraftState] = useState('')
   // A shortcut can flush and submit before React commits the new draft.
@@ -151,7 +153,14 @@ export function DocumentPage({
   }
 
   const save = async (returnAfter: boolean) => {
-    if (!isCurrent() || !document || !isEditing || saving || favoritePending)
+    if (
+      !isCurrent() ||
+      !document ||
+      !isEditing ||
+      !editorReady ||
+      saving ||
+      favoritePending
+    )
       return
     editorRef.current?.flush()
     const content = latest.current
@@ -231,6 +240,7 @@ export function DocumentPage({
 
   const loaded = loadedKey === requestKey
   const currentDocument = loaded ? document : null
+  usePageReady(!!currentDocument && editorReady)
 
   const navigation = { sidebarCollapsed, onToggleSidebar, reserveTrafficLights }
   return (
@@ -257,6 +267,8 @@ export function DocumentPage({
           dirty={dirty}
           saving={saving}
           error={error}
+          editorReady={editorReady}
+          onReadyChange={setEditorReady}
           editorRef={editorRef}
           editorSession={editorSession}
           confirmOpen={intent !== null}

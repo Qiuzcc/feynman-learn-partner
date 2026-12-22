@@ -21,7 +21,11 @@ else
   stage=$3 expected=$4 scope=$5
   shift 5
   current=none
-  if [[ ! -e ../.pending-release && -f $marker ]]; then current=$(cat "$marker"); fi
+  if [[ -e ../.pending-release ]]; then
+    current=pending
+  elif [[ -f $marker ]]; then
+    current=$(cat "$marker")
+  fi
   if [[ $action == publish && $current != "$expected" ]]; then
     echo '服务器版本在构建期间已改变，请重新发布' >&2
     exit 1

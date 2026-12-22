@@ -1,6 +1,14 @@
+import { PageReadyContext } from '@/components/workspace/page-ready'
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
-import { fireEvent, act, render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  act,
+  render,
+  screen,
+  within,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   Outlet,
@@ -30,7 +38,7 @@ vi.mock('@/features/knowledge-base/api', () => ({
 }))
 const edits = vi.hoisted(() => ({ pending: undefined as string | undefined }))
 vi.mock('@/components/markdown/markdown-editor', async () => {
-  const { useImperativeHandle } = await import('react')
+  const { useImperativeHandle, useEffect } = await import('react')
   return {
     MarkdownEditor: ({
       ref,
@@ -38,13 +46,18 @@ vi.mock('@/components/markdown/markdown-editor', async () => {
       onChange,
       readOnly,
       minimal,
+      onReadyChange,
     }: {
       ref: React.Ref<{ flush(): void }>
       defaultValue: string
       onChange: (value: string) => void
       readOnly: boolean
       minimal: boolean
+      onReadyChange?: (value: boolean) => void
     }) => {
+      useEffect(() => {
+        onReadyChange?.(!delayReady)
+      }, [onReadyChange])
       useImperativeHandle(ref, () => ({
         flush() {
           if (edits.pending !== undefined) {
@@ -99,7 +112,10 @@ function NavigationProbe() {
   )
 }
 
-async function renderRoute(entry = '/knowledge/doc-1') {
+async function renderRoute(
+  entry = '/knowledge/doc-1',
+  ready: (() => void) | null = null,
+) {
   const rootRoute = createRootRoute({
     component: () => (
       <>
@@ -121,12 +137,14 @@ async function renderRoute(entry = '/knowledge/doc-1') {
   function DocumentRouteComponent() {
     const { documentId } = documentRoute.useParams()
     return (
-      <DocumentPage
-        key={documentId}
-        documentId={documentId}
-        sidebarCollapsed={false}
-        onToggleSidebar={vi.fn()}
-      />
+      <PageReadyContext.Provider value={ready}>
+        <DocumentPage
+          key={documentId}
+          documentId={documentId}
+          sidebarCollapsed={false}
+          onToggleSidebar={vi.fn()}
+        />
+      </PageReadyContext.Provider>
     )
   }
   const routeTree = rootRoute.addChildren([listRoute, documentRoute])
@@ -150,7 +168,9 @@ async function renderRoute(entry = '/knowledge/doc-1') {
   }
 }
 
+let delayReady = false
 beforeEach(() => {
+  delayReady = false
   conversationState.scope = testScope
   apiMocks.visitKnowledgeDocument.mockReset().mockResolvedValue(document)
   apiMocks.setKnowledgeDocumentFavorite.mockReset()
@@ -159,7 +179,9 @@ beforeEach(() => {
 
 describe('KnowledgeDocumentRoute', () => {
   it('visits and renders the document in readonly mode by default', async () => {
-    await renderRoute()
+    const ready = vi.fn()
+    await renderRoute(undefined, ready)
+    await waitFor(() => expect(ready).toHaveBeenCalledOnce())
     expect(
       await screen.findByRole('textbox', { name: '文档正文' }),
     ).toHaveValue(document.content)
@@ -607,4 +629,17 @@ it('ignores a late save after a change of workspace', async () => {
   await screen.findByDisplayValue('新工作区')
   await act(async () => pending.resolve({ ...document, content: '旧工作区' }))
   expect(screen.getByRole('textbox')).toHaveValue('新工作区')
+})
+
+it('blocks button and shortcut writes while editor is still initializing', async () => {
+  delayReady = true
+  await renderRoute()
+  const input = await screen.findByRole('textbox', { name: '文档正文' })
+  fireEvent.click(screen.getByRole('button', { name: '编辑' }))
+  fireEvent.change(input, { target: { value: 'draft' } })
+  fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+  expect(apiMocks.updateKnowledgeDocument).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: '返回' }))
+  expect(screen.getByRole('button', { name: '保存并返回' })).toBeDisabled()
 })

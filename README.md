@@ -165,20 +165,36 @@ pnpm dev:desktop
 
 `pnpm dev:desktop` 会启动占用 3000 端口的前端开发服务器和 Electron。首次使用时也可以先在 Web 端完成注册和模型配置。
 
+### macOS 桌面端打包
+
+在项目根目录的 `.env.production.local` 中设置 `SELFHOST_DOMAIN`（例如 `SELFHOST_DOMAIN=app.example.com`），已有部署域名时可直接复用。运行以下命令生成安装包，产物位于 `apps/desktop/release/`。
+
+```bash
+pnpm package:desktop
+```
+
+打包时优先使用终端传入的非空 `VITE_BACKEND_BASE_URL`，否则将文件中的域名拼成 HTTPS 地址。两者均未配置时会停止打包。打包脚本不会读取开发用的 `.env`。地址会写入前端资源和 Electron 主进程，更换地址后需要重新打包。
+
+如需临时指定其他服务，请使用完整地址，不带 API 路径。
+
+```bash
+VITE_BACKEND_BASE_URL=https://staging.example.com pnpm package:desktop
+```
+
 ## ECS 与 RDS 部署
 
 ### 本地验证
 
-在项目根目录运行。Mac 上需要 Docker Desktop 支持 `linux/amd64`。使用 `pnpm run deploy`，省略 `run` 会调用 pnpm 自带的 deploy 命令。
+在项目根目录运行。Mac 上需要 Docker Desktop 支持 `linux/amd64`。**仅构建本地镜像请用 `pnpm build:docker`。旧命令 `pnpm run deploy` 现在会连接 ECS 并尝试发布。**
 
 ```bash
-pnpm run deploy
+pnpm build:docker
 python3 -B docker/production/test_init.py
 python3 -B docker/production/test_retention.py
 node --test docker/production/*.test.mjs
 ```
 
-默认只构建三个标记为 `local-verify` 的镜像。测试在独立 Compose 项目里创建 PostgreSQL 17 和随机凭据，执行迁移，通过随机回环端口检查首页、注册状态和会话，结束后清理测试容器、网络和卷。无需在本地设置 RDS 密码。开发用的 `.env` 和自托管用的 `.env.selfhost` 保持原样。
+`pnpm build:docker` 只构建三个标记为 `local-verify` 的镜像。测试在独立 Compose 项目里创建 PostgreSQL 17 和随机凭据，执行迁移，通过随机回环端口检查首页、注册状态和会话，结束后清理测试容器、网络和卷。无需在本地设置 RDS 密码。开发用的 `.env` 和自托管用的 `.env.selfhost` 保持原样。
 
 ### 首次配置服务器
 
@@ -196,14 +212,16 @@ pnpm production:init
 
 ### 发布与回退
 
-在项目根目录执行。默认比较**当前工作区**与目标 ECS 上一次成功发布的构建输入，包含未提交和未跟踪的源码。发布可能执行真实迁移，先确认数据库有恢复点、旧应用兼容新表结构。
+在项目根目录执行，保留 `run` 以免调用 pnpm 自带的 deploy 命令。旧的 `publish` 子命令已移除。发布比较**当前工作区**与目标 ECS 上一次成功发布的构建输入，包含未提交和未跟踪的源码。脚本会在构建前列出检测到的变更组和实际发布范围，随后直接执行。增量部署也可能执行数据库迁移，请先确认数据库有恢复点、旧应用兼容新表结构。
 
 ```bash
-pnpm run deploy publish        # 自动选择，等同于 publish auto
-pnpm run deploy publish web    # 强制更新 Web，不切换 Agent
-pnpm run deploy publish agent  # 强制更新 Agent，迁移输入有变时同时执行迁移
-pnpm run deploy publish all    # 全量构建、上传、迁移和启动
+pnpm run deploy        # 自动增量，等同于 pnpm run deploy auto
+pnpm run deploy web    # 强制更新 Web，不切换 Agent
+pnpm run deploy agent  # 强制更新 Agent，迁移输入有变时同时执行迁移
+pnpm run deploy all    # 显式全量构建、上传、迁移和启动
 ```
+
+**首次发布或升级旧版命令时**，确认可以执行迁移和更新全部服务后，使用 `pnpm run deploy all` 建立完整基准。本次命令调整修改了根 `package.json`，旧基准会检测到公共构建输入变化。
 
 | 自动模式检测到的变化                                              | 发布行为                                   |
 | ----------------------------------------------------------------- | ------------------------------------------ |
@@ -211,11 +229,16 @@ pnpm run deploy publish all    # 全量构建、上传、迁移和启动
 | Agent 一般源码、构建脚本                                          | 只更新 Agent                               |
 | Drizzle 迁移、迁移连接校验、Agent 依赖清单或共用的后端 Dockerfile | 更新 Agent 和迁移镜像，先执行迁移          |
 | 共享 contracts                                                    | 更新 Web 和 Agent                          |
-| 根依赖清单、锁文件、工作区配置、基础 tsconfig 或 .dockerignore    | 全量                                       |
+| 根依赖清单、锁文件、工作区配置、基础 tsconfig 或 .dockerignore    | 停止，提示显式全量部署                     |
+| 多组变更合计需构建 Web、Agent 和迁移三个镜像                      | 停止，提示显式全量部署                     |
 | 仅生产 Compose、HTTPS 覆盖文件或 release.sh                       | 上传发布配置，Compose 按差异应用，不传镜像 |
 | 仅文档或无构建输入变化                                            | 跳过发布                                   |
 
-**首次使用新版命令时运行自动或全量发布。** ECS 的 `/opt/feynman/.current-release` 记录成功版本。首次、上次切换中断、旧版归档、对应本地归档缺失或校验失败时，自动模式回退到全量。没有有效基准，或共享依赖、契约、发布配置有变化时，手动单端发布会停止。只发布一端不会把另一端的未发布改动标为已上线。若已有共享镜像被手动删除，使用 `publish all` 或 `restore` 补齐。
+自动和单端发布都需要有效基准。检测失败会在构建和上传前停止，不会自动切换到全量。
+
+- ECS 的 `/opt/feynman/.current-release` 记录成功版本。若对应的本地归档缺失或损坏，从可信备份补齐 `artifacts/releases/<版本号>/`，用 `pnpm run deploy verify <版本号>` 校验后重试。若无法补齐、归档属于旧版或缺少构建输入，请确认后显式全量部署。
+- 若存在 `/opt/feynman/.pending-release`，先检查上次发布是否还在进行、容器状态及迁移日志。确认中断原因并处理后，可回退到已知成功版本或显式全量部署。不要直接删除标记来绕过检查。
+- 共享契约或发布配置变化时，单端发布会停止，可改用自动判断。只发布一端不会把另一端的未发布改动标为已上线。若已删除服务器需要的镜像，可使用 `pnpm run deploy all` 或 `pnpm run deploy restore <版本号>` 补齐。
 
 单端更新使用 Compose 的 `--no-deps`，不会重建另一端。更新 Agent 本身仍可能中断该进程中的请求。构建期间若发现输入或服务器基准变化，请重新发布。修改 Docker 构建上下文时同步检查 `docker/production/plan.mjs` 的输入分组。要刷新未体现在工作区文件中的基础镜像等外部变化，使用全量模式。
 
@@ -227,7 +250,7 @@ pnpm run deploy publish all    # 全量构建、上传、迁移和启动
 
 ### 本地归档与恢复
 
-`pnpm run deploy publish` 构建后先在 `artifacts/releases/<版本号>/` 生成完整归档。每一版都含 `agent.tar.gz`、`migrate.tar.gz`、`web.tar.gz`、固定镜像标签的 Compose 文件、HTTPS 覆盖文件、`release.sh`、记录构建输入和镜像版本的 `manifest.json` 及 `SHA256SUMS`。未变化的镜像包从基准归档复制，本次只上传变化的包和配置文件。删除旧归档后保留的版本仍可独立恢复。旧版单包 `images.tar.gz` 仍支持校验、恢复。上传失败的完整归档仍可重试。该目录不进 Git，重要版本请另存到其他设备。
+发布命令构建后先在 `artifacts/releases/<版本号>/` 生成完整归档。每一版都含 `agent.tar.gz`、`migrate.tar.gz`、`web.tar.gz`、固定镜像标签的 Compose 文件、HTTPS 覆盖文件、`release.sh`、记录构建输入和镜像版本的 `manifest.json` 及 `SHA256SUMS`。未变化的镜像包从基准归档复制，本次只上传变化的包和配置文件。删除旧归档后保留的版本仍可独立恢复。旧版单包 `images.tar.gz` 仍支持校验、恢复。上传失败的完整归档仍可重试。该目录不进 Git，重要版本请另存到其他设备。
 
 ```bash
 # 仅本机操作。仅给旧版三个同标签镜像补单包归档时，先确认工作区的 Compose 和发布脚本与该版本一致
@@ -256,7 +279,7 @@ DEPLOY_LOCAL_IMAGE_KEEP=3
 DEPLOY_REMOTE_KEEP=3
 ```
 
-各项独立生效，填写 1 至 999999 的十进制整数。终端同名环境变量优先，例如 `DEPLOY_REMOTE_KEEP=4 pnpm run deploy publish`。发布时由本地传入保留数量，无需修改服务器的生产配置或重新初始化。
+各项独立生效，填写 1 至 999999 的十进制整数。终端同名环境变量优先，例如 `DEPLOY_REMOTE_KEEP=4 pnpm run deploy`。发布时由本地传入保留数量，无需修改服务器的生产配置或重新初始化。
 
 - `publish` 和 `restore` 在迁移和启动检查成功后执行清理。失败时保留历史版本。清理异常会单独告警，已上线版本继续运行。
 - 归档保留本次及按归档创建时间排序的最近几份，跳过损坏或缺少文件的目录。手动 `archive` 只轮换本地归档。构建、校验和 `rollback` 不触发清理。

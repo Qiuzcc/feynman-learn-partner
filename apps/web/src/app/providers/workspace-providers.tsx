@@ -5,6 +5,7 @@ import type { Scope } from '@/lib/workspace'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { WorkspaceMask } from '@/components/workspace/workspace-mask'
 import { ConversationsProvider } from '@/features/chat/conversations/conversations-provider'
+import { WorkspacePreload } from '../workspace/workspace-preload'
 import { AppShell } from '../app-shell'
 import { DraftTransfer } from '../workspace/draft-transfer'
 import { ChatRuntimeHost } from '@/features/chat/runtime/chat-runtime-host'
@@ -47,7 +48,9 @@ export function WorkspaceProviders({
                   <ChatRuntimeHost />
                   <DraftTransfer />
                   <AssessmentProvider onOpen={openSession}>
-                    <AppShell />
+                    <WorkspacePreload scope={scope} masked={masked}>
+                      <AppShell />
+                    </WorkspacePreload>
                   </AssessmentProvider>
                 </ChatRuntimeViewProvider>
               </KnowledgeDocBridge>

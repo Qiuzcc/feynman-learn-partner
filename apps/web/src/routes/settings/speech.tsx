@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { SpeechSettings } from '@/features/settings/speech-settings'
+import { settingsPages } from '@/app/page-loaders'
 
 export const Route = createFileRoute('/settings/speech')({
-  component: SpeechSettings,
+  component: settingsPages['/settings/speech'].View,
 })

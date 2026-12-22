@@ -1,11 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-
-import { ConversationSettings } from '@/features/settings/conversation-settings'
+import { settingsPages } from '@/app/page-loaders'
 
 export const Route = createFileRoute('/settings/conversation')({
-  component: ConversationRouteComponent,
+  component: settingsPages['/settings/conversation'].View,
 })
-
-function ConversationRouteComponent() {
-  return <ConversationSettings />
-}

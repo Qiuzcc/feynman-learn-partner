@@ -1,3 +1,4 @@
+import { PageReadyContext } from '@/components/workspace/page-ready'
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
@@ -40,13 +41,19 @@ const document: KnowledgeDocumentSummary = {
   lastAccessedAt: '2026-01-02T00:00:00.000Z',
 }
 
-async function renderRoute(collapsed = false, onToggleSidebar = vi.fn()) {
+async function renderRoute(
+  collapsed = false,
+  onToggleSidebar = vi.fn(),
+  ready: (() => void) | null = null,
+) {
   await renderWithProbeRouter(
     <TestWorkspace>
-      <KnowledgePage
-        sidebarCollapsed={collapsed}
-        onToggleSidebar={onToggleSidebar}
-      />
+      <PageReadyContext.Provider value={ready}>
+        <KnowledgePage
+          sidebarCollapsed={collapsed}
+          onToggleSidebar={onToggleSidebar}
+        />
+      </PageReadyContext.Provider>
     </TestWorkspace>,
   )
   return onToggleSidebar
@@ -151,9 +158,12 @@ describe('KnowledgeRoute', () => {
   it('首次加载期间不猜测总数，空库返回后显示零', async () => {
     const pending = deferred<KnowledgeDocumentSummary[]>()
     apiMocks.listKnowledgeDocuments.mockReturnValueOnce(pending.promise)
-    await renderRoute()
+    const ready = vi.fn()
+    await renderRoute(false, vi.fn(), ready)
+    expect(ready).not.toHaveBeenCalled()
     expect(screen.queryByLabelText('文档总数')).not.toBeInTheDocument()
     await act(async () => pending.resolve([]))
+    await waitFor(() => expect(ready).toHaveBeenCalledOnce())
     expect(screen.getByLabelText('文档总数')).toHaveTextContent('0')
     expect(
       screen.getAllByRole('button', { name: /导入 Markdown/ }),
