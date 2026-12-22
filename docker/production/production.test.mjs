@@ -159,6 +159,7 @@ function sandbox(t) {
     'docker/production/release.sh',
     'docker/production/deploy.sh',
     'docker/production/archive.mjs',
+    'docker/production/retention.py',
   ])
     copyFileSync(join(root, file), join(cwd, file))
   writeFileSync(join(dir, 'git'), '#!/bin/bash\necho abcdef0\n', {
@@ -273,4 +274,26 @@ if [[ -f "${dir}/corrupt" ]]; then echo invalid >> "$dest/images.tar.gz"; fi
   assert.notEqual(call('restore', version).status, 0)
   assert.equal(readFileSync(join(dir, 'events'), 'utf8'), '')
   assert.deepEqual(readdirSync(join(server, 'releases')), [version])
+})
+
+test('保留参数在构建前验证，发布失败不清理，手工归档按配置轮换', t => {
+  const { dir, call, releases } = sandbox(t)
+  const config = join(dir, 'repo', '.env.production.local')
+  writeFileSync(config, 'DEPLOY_LOCAL_KEEP=0\n')
+  assert.notEqual(call('publish').status, 0)
+  writeFileSync(config, 'DEPLOY_LOCAL_KEEP=1\n')
+  for (const tag of [
+    '20261222T022431Z-abcdef0-1',
+    '20261222T022431Z-abcdef0-2',
+  ])
+    assert.equal(call('archive', tag).status, 0)
+  assert.equal(readdirSync(releases).length, 1)
+  writeFileSync(join(dir, 'events'), '')
+  writeFileSync(join(dir, 'scp'), '#!/bin/bash\nexit 1\n')
+  assert.notEqual(call('publish').status, 0)
+  assert.equal(readdirSync(releases).length, 2)
+  assert.doesNotMatch(
+    readFileSync(join(dir, 'events'), 'utf8'),
+    /image rm|python3 - remote/,
+  )
 })

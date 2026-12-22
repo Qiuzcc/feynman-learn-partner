@@ -19,6 +19,11 @@ case $action in
   *) echo '用法：pnpm run deploy [build|publish|archive 版本|verify 版本|restore 版本|rollback 版本]' >&2; exit 2 ;;
 esac
 
+if [[ $action != build && $action != verify ]]; then
+  limits=$(python3 -B docker/production/retention.py settings)
+  read -r archives local_images remote_images <<< "$limits"
+fi
+
 build() {
   docker buildx build --load --platform linux/amd64 -t "feynman-$1:$tag" \
     -f "docker/selfhost/$2.Dockerfile" "${@:3}" .
@@ -35,9 +40,13 @@ if [[ $action == publish || $action == archive ]]; then
 else
   node docker/production/archive.mjs verify "$tag"
 fi
+if [[ $action == archive ]]; then
+  exec node docker/production/archive.mjs prune "$tag" "$archives"
+fi
 [[ $action == publish || $action == restore ]] || exit 0
 
 # 仅发送固定清单。每次使用独立临时目录，校验成功后才加载。
+repo=$PWD
 cd "artifacts/releases/$tag"
 stage="$base/.upload-$tag-$$-$RANDOM"
 echo "上传版本 $tag 至 $host"
@@ -59,3 +68,10 @@ if ! test -e \$dir; then
   cp compose.production.yaml compose.https.yaml release.sh \$dir/
 fi
 bash \$dir/release.sh publish"
+
+# 只有 release.sh 中的 compose up --wait 成功后才轮换各端资源。
+cd "$repo"
+warn() { echo "应用已发布，$1清理未完成，请检查上方错误" >&2; }
+ssh "$host" "cd $base && python3 - remote $tag $remote_images" < docker/production/retention.py || warn 服务器
+python3 -B docker/production/retention.py local "$tag" "$local_images" || warn 本地镜像
+node docker/production/archive.mjs prune "$tag" "$archives" || warn 本地归档

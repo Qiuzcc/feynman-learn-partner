@@ -107,7 +107,7 @@ async function create() {
   }
 }
 
-async function prune() {
+async function prune(keep) {
   const previous = []
   for (const tag of await readdir(root)) {
     if (!pattern.test(tag) || tag === version) continue
@@ -118,9 +118,9 @@ async function prune() {
       console.warn('跳过未通过校验的目录 ' + path)
     }
   }
-  // 补档旧版时按归档时间排序，保留本次及此前四份完整归档。
+  // 补档旧版时按归档时间排序，保留本次及最近的完整归档。
   previous.sort((a, b) => b.time - a.time)
-  for (const { path } of previous.slice(4)) {
+  for (const { path } of previous.slice(keep - 1)) {
     await rm(path, { recursive: true })
     console.log('已清理旧归档 ' + path)
   }
@@ -129,10 +129,14 @@ async function prune() {
 try {
   if (!pattern.test(version || '')) throw Error('请指定完整的发布版本号')
   if (action === 'create') await create()
-  else if (action !== 'verify') throw Error('未知归档操作')
+  else if (!['verify', 'prune'].includes(action)) throw Error('未知归档操作')
   await verify(target, version)
   console.log('归档校验通过 ' + target)
-  if (action === 'create') await prune()
+  if (action === 'prune') {
+    const count = process.argv[4]
+    if (!/^[1-9][0-9]{0,5}$/.test(count)) throw Error('无效的归档保留数量')
+    await prune(Number(count))
+  }
 } catch (error) {
   console.error(error.message)
   process.exitCode = 1

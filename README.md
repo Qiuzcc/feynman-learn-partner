@@ -174,6 +174,7 @@ pnpm dev:desktop
 ```bash
 pnpm run deploy
 python3 -B docker/production/test_init.py
+python3 -B docker/production/test_retention.py
 node --test docker/production/*.test.mjs
 ```
 
@@ -208,7 +209,7 @@ ssh -N -L 8080:127.0.0.1:8080 aliyun
 
 ### 本地归档与恢复
 
-`pnpm run deploy publish` 构建后先在 `artifacts/releases/<版本号>/` 生成归档，再上传同一份文件。目录含三份镜像合并的 `images.tar.gz`、两份 Compose 文件、`release.sh`、版本和镜像清单 `manifest.json` 及 `SHA256SUMS`。归档完成后按创建时间只保留最近 5 份通过校验的本地归档，跳过无关目录或损坏的归档。上传失败的完整归档仍可重试。该目录不进 Git，重要版本请另存到其他设备。
+`pnpm run deploy publish` 构建后先在 `artifacts/releases/<版本号>/` 生成归档，再上传同一份文件。目录含三份镜像合并的 `images.tar.gz`、两份 Compose 文件、`release.sh`、版本和镜像清单 `manifest.json` 及 `SHA256SUMS`。上传失败的完整归档仍可重试。该目录不进 Git，重要版本请另存到其他设备。
 
 ```bash
 # 仅本机操作。给现有带版本号的三份 Docker 镜像补档时，先确认工作区的 Compose 和发布脚本与该版本一致
@@ -222,7 +223,26 @@ pnpm run deploy restore 版本号
 pnpm run deploy rollback 版本号
 ```
 
-恢复只使用可信来源的归档。上传前及 ECS 加载前都会校验文件完整性，已有同版本发布配置不一致时会停止。新服务器先安装运行环境、恢复 `/opt/feynman/.env.production` 并准备好 RDS。归档不含生产环境文件、数据库数据和 Caddy 证书卷。应用回退不会恢复数据库，先确认旧应用兼容当前表结构。迁移失败时不会切换应用。启动失败时检查容器状态和日志。保留可回退版本的服务器镜像和发布目录，按磁盘余量清理更早版本。RDS 使用云端备份，勿使用本地自托管的备份恢复脚本。
+恢复只使用可信来源的归档。上传前及 ECS 加载前都会校验文件完整性，已有同版本发布配置不一致时会停止。新服务器先安装运行环境、恢复 `/opt/feynman/.env.production` 并准备好 RDS。归档不含生产环境文件、数据库数据和 Caddy 证书卷。应用回退不会恢复数据库，先确认旧应用兼容当前表结构。迁移失败时不会切换应用。启动失败时检查容器状态和日志。RDS 使用云端备份，勿使用本地自托管的备份恢复脚本。
+
+### 发布保留策略
+
+在 Mac 项目根目录的 `.env.production.local` 中配置。以下是默认值，单位为版本，每个镜像版本包含 agent、web 和 migrate 三个标签。
+
+```dotenv
+# 本地完整归档
+DEPLOY_LOCAL_KEEP=5
+# 本机 Docker 发布镜像
+DEPLOY_LOCAL_IMAGE_KEEP=3
+# ECS Docker 发布镜像及对应发布目录
+DEPLOY_REMOTE_KEEP=3
+```
+
+各项独立生效，填写 1 至 999999 的十进制整数。终端同名环境变量优先，例如 `DEPLOY_REMOTE_KEEP=4 pnpm run deploy publish`。发布时由本地传入保留数量，无需修改服务器的生产配置或重新初始化。
+
+- `publish` 和 `restore` 在迁移和启动检查成功后执行清理。失败时保留历史版本。清理异常会单独告警，已上线版本继续运行。
+- 归档保留本次及按归档创建时间排序的最近几份，跳过损坏或缺少文件的目录。手动 `archive` 只轮换本地归档。构建、校验和 `rollback` 不触发清理。
+- 镜像按版本号中的 UTC 发布时间排序，优先保留本次版本。容器引用的标签、非正式标签、镜像不齐的版本和其他项目不清理。ECS 仅清理含三个标准发布文件的对应目录，不删除数据库、密钥或卷。受保护资源可能使实际保留数量超过配置值。设置为 1 时可能无法直接使用 `rollback`，请另存重要归档。
 
 ## Docker 自托管
 
