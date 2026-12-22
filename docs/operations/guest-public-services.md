@@ -48,3 +48,16 @@ COMMIT;
 SELECT count(*) FROM auth."user" WHERE is_anonymous;
 SELECT count(*) FROM app.model_connections WHERE credential_source='public';
 ```
+
+## 隔离验收
+
+先运行 `pnpm db:test:up`。下列测试与其他数据库集成测试串行执行，复用测试项目守卫和本地模拟服务。退出时回收本次创建的游客及正式账号。浏览器测试在 390×844 和 1350×852 下检查空库和有文档的选材位置，验证聊天、文档、报告下载及无配置重启。模拟设备提供音频，语音转写和模型响应均来自夹具。
+
+```sh
+pnpm --filter web exec node --test --test-concurrency=1 scripts/guest-public-services.browser.mjs scripts/retelling.browser.mjs
+GUEST_DESKTOP=1 pnpm --filter web exec node --test scripts/guest-public-services.browser.mjs
+```
+
+第二条命令只用于本机桌面验收。它使用 Playwright 启动与桌面开发命令相同的 Electron 主进程，使用独立临时用户目录、localhost:3000 测试渲染器和动态回环后端。若端口忙则直接退出。检查首问、模拟离开一小时再聚焦触发身份核验、原生 Markdown 下载及登录切换。未覆盖真实系统休眠、物理麦克风、生产供应商或签名安装包。
+
+本次验收通过了两种视口下的游客流程、正式账号复述回归和 Electron 隔离验证。撤除公共配置后，原有成果仍可下载。另已在隔离环境验证反向代理和数据库备份恢复。

@@ -156,6 +156,20 @@ export const Assistant = ({
     ],
   )
 
+  const ComposerContextUsage = useMemo<
+    ThreadComponents['ComposerContextUsage']
+  >(
+    () =>
+      ({ disabled }) => (
+        <ContextUsageSlot
+          disabled={disabled}
+          scope={scope}
+          threadId={threadId}
+          contextUsageLimit={contextUsageLimit}
+        />
+      ),
+    [scope, threadId, contextUsageLimit],
+  )
   const components = useMemo<ThreadComponents>(
     () => ({
       Welcome: WelcomeHero,
@@ -183,20 +197,13 @@ export const Assistant = ({
             onChange={onModelConfigChange}
           />
         ),
-      ComposerContextUsage: ({ disabled }) => (
-        <ContextUsageSlot
-          disabled={disabled}
-          scope={scope}
-          threadId={threadId}
-          contextUsageLimit={contextUsageLimit}
-        />
-      ),
+      ComposerContextUsage,
       ...(hasKnowledgeDoc ? { ExchangeTail: KnowledgeDocTail } : {}),
     }),
     [
       scope,
       threadId,
-      contextUsageLimit,
+      ComposerContextUsage,
       modelConfig,
       onModelConfigChange,
       modelOptions,

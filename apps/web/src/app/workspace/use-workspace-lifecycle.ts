@@ -120,7 +120,11 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
   // 等待目标路由到位，再在同一次提交前处理挂载、草稿和登录意图。
   if (!redirect) {
     if (reset) {
-      setWorkspace(state.kind === 'guest' ? 'guest' : 'initial')
+      setWorkspace(
+        state.kind === 'guest' || mounted.scope.kind === 'anonymous'
+          ? 'guest'
+          : 'initial',
+      )
     } else if (state.kind === 'guest' && workspace !== 'guest') {
       setWorkspace('guest')
     } else if (ready && !mounted) {

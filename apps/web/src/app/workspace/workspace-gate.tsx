@@ -3,7 +3,7 @@ import { ServiceFeedback } from '@/features/auth/service-feedback'
 import { GuestSwitchDialog } from '@/features/auth/guest-switch-dialog'
 import { useEffect, useRef, useState } from 'react'
 import { chatPage } from '../page-loaders'
-import { Navigate, useLocation } from '@tanstack/react-router'
+import { Navigate, useMatches } from '@tanstack/react-router'
 import { IS_DESKTOP } from '@/lib/config'
 import { Button } from '@/components/ui/button'
 import { AuthContext } from '@/features/auth/auth-context'
@@ -23,7 +23,10 @@ const { View: WorkspaceProviders } = createAsyncView(
 
 export function WorkspaceGate() {
   const { state, verify, signOut } = useSession()
-  const { pathname } = useLocation()
+  // 导航开始时 location 已切换，Outlet 可能仍对应上一个账号。等路由实际匹配再挂载。
+  const pathname = useMatches({
+    select: matches => matches.at(-1)?.pathname.replace(/\/$/, '') || '/',
+  })
   const {
     auth,
     mounted,

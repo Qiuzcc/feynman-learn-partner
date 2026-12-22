@@ -303,6 +303,20 @@ export function ConversationRuntimeSlot({
     updateRuntimeRunning,
   ])
 
+  const retryOffline = useCallback(() => {
+    const chat = chatRef.current
+    if (
+      !chat ||
+      scope.signal.aborted ||
+      chat.status === 'streaming' ||
+      chat.status === 'submitted'
+    )
+      return
+    offline.current = true
+    void chat.regenerate().finally(() => {
+      offline.current = false
+    })
+  }, [scope])
   const chatActions = useMemo(
     () => ({
       onEditSubmit: (messageId: string) => {
@@ -323,20 +337,7 @@ export function ConversationRuntimeSlot({
         ? createPortal(
             <Assistant
               issue={issue}
-              onRetryOffline={() => {
-                const chat = chatRef.current
-                if (
-                  !chat ||
-                  scope.signal.aborted ||
-                  chat.status === 'streaming' ||
-                  chat.status === 'submitted'
-                )
-                  return
-                offline.current = true
-                void chat.regenerate().finally(() => {
-                  offline.current = false
-                })
-              }}
+              onRetryOffline={retryOffline}
               actions={chatActions}
               scope={scope}
               threadId={resolvedThreadId}

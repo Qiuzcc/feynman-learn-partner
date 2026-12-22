@@ -19,7 +19,7 @@ vi.mock('@/features/auth/session-provider', () => ({
   useSession: () => ({ state: session }),
 }))
 vi.mock('@tanstack/react-router', () => ({
-  useLocation: () => ({ pathname: '/' }),
+  useMatches: () => '/',
   useNavigate: () => vi.fn(),
 }))
 vi.mock('@/features/auth/auth-dialog', () => ({ AuthDialog: () => null }))

@@ -10,6 +10,7 @@ import { useDesktopWindowed } from '@/components/workspace/use-desktop-traffic-l
 import { cn } from '@/lib/utils'
 
 type AppSidebarProps = {
+  onNavigate?: () => void
   primaryAction: ReactNode
   children: ReactNode
   guest?: boolean
@@ -20,6 +21,7 @@ type AppSidebarProps = {
 }
 
 export function AppSidebar({
+  onNavigate,
   primaryAction,
   children,
   guest,
@@ -71,11 +73,11 @@ export function AppSidebar({
                   'disabled:pointer-events-none disabled:opacity-50 hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-body text-foreground hover:text-foreground',
                   active && 'bg-primary-soft font-medium text-primary',
                 )}
-                onClick={() =>
-                  guest && !anonymous
-                    ? openAuth?.({ path })
-                    : navigate({ to: path })
-                }
+                onClick={() => {
+                  onNavigate?.()
+                  if (guest && !anonymous) openAuth?.({ path })
+                  else void navigate({ to: path })
+                }}
               >
                 <Icon
                   aria-hidden="true"
@@ -126,9 +128,11 @@ export function AppSidebar({
           className="mr-auto min-w-0 shrink disabled:opacity-50"
           disabled={offline}
           aria-label={guest ? '登录' : name || '账户设置'}
-          onClick={() =>
-            guest ? openAuth?.('login') : navigate({ to: '/settings/account' })
-          }
+          onClick={() => {
+            onNavigate?.()
+            if (guest) openAuth?.('login')
+            else void navigate({ to: '/settings/account' })
+          }}
         >
           {!guest && (
             <span
@@ -150,9 +154,10 @@ export function AppSidebar({
           aria-label="设置"
           title="设置"
           aria-current={pathname === '/settings' ? 'page' : undefined}
-          onClick={() =>
-            navigate({ to: guest ? '/settings/appearance' : '/settings' })
-          }
+          onClick={() => {
+            onNavigate?.()
+            void navigate({ to: guest ? '/settings/appearance' : '/settings' })
+          }}
         >
           <Settings aria-hidden="true" />
         </Button>

@@ -28,7 +28,7 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 - [异步视图](src/components/ui/async-view.tsx) 按模块共享加载请求及结果。调用方负责 props、身份校验和状态。后台失败只释放在途请求，用户首次访问重新尝试。前台导入失败可局部重试，旧资源失效时提示用户保留输入后手动刷新。页面渲染异常由原有错误边界处理。
 - [消息渲染器](src/components/assistant-ui/elements/async-markdown-text.tsx) 在出现正文或推理时立即加载，也可由空闲队列提前准备，保留 Mermaid 原有的延迟计算。[编辑器](src/components/markdown/async-markdown-editor.tsx) 和专属样式由知识库详情与知识文档面板共用。详情页脚本与编辑器并行下载。生成面板仅在进入编辑分支时使用编辑器。知识库等待创建和初始只读状态同步完成才允许提交。
 
-[工作区预加载](src/app/workspace/workspace-preload.tsx) 仅在已登录工作区内运行。页面通过 [PageReadyContext](src/components/workspace/page-ready.ts) 报告当前目标就绪。聊天等待输入框可用，恢复历史还需末条消息进入视口且内容模块已加载。知识库、复述和设置使用页面现有的数据及编辑器状态。遮罩、重定向与已离开的页面不能启动队列。首次就绪后不再跟随导航重建队列。
+[工作区预加载](src/app/workspace/workspace-preload.tsx) 仅在已验证的匿名或正式工作区内运行。页面通过 [PageReadyContext](src/components/workspace/page-ready.ts) 报告当前目标就绪。聊天等待输入框可用，恢复历史还需末条消息进入视口且内容模块已加载。知识库、复述和设置使用页面现有的数据及编辑器状态。遮罩、重定向与已离开的页面不能启动队列。首次就绪后不再跟随导航重建队列。
 
 [空闲队列](src/app/workspace/idle-preload.ts) 每次空闲最多调度两个应用加载器，整批结束后再申请空闲，缺少空闲 API 时延迟 200 ms。页面隐藏、身份复核、离线或节省流量时暂停。Scope 释放时清理回调和监听器，已发起的导入允许完成。性能标记 `web-idle-start` 与 `web-idle-end` 记录首次派发和全部结算，结束标记不保证每项都成功。
 
@@ -153,3 +153,7 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 ### 游客资料与导出
 
 复述路由把选材请求交给知识库路由。知识库按需加载示例，用户选定后走原有 Markdown 校验和导入请求。复述模块无需依赖知识库模块。下载统一使用 `src/lib/download-markdown.ts`，各页面在下载前检查当前工作区和文档版本。公共服务提示由业务层传入，通用展示组件不查询账号与配额。
+
+### 窄屏与账号切换
+
+当可用宽度不足以并排显示 200 像素的会话栏和 360 像素的正文时，AppShell 将同一会话栏放入对话框。会话栏切换不重新挂载正文。WorkspaceGate 用已经匹配的路由判断是否可以挂载下一工作区，并统一处理索引路由末尾的斜线。仅观察 location 会在旧 Outlet 仍可见时提前发出文档访问请求。
