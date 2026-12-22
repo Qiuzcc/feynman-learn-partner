@@ -9,6 +9,7 @@ it.each(['版本冲突', '提交后断网'])(
     const scope = {
       origin: location.origin,
       userId: 'u',
+      kind: 'member' as const,
       epoch: 1,
       signal: controller.signal,
     }

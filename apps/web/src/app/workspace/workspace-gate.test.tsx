@@ -38,7 +38,12 @@ function ready(scope: Scope): SessionState {
   return {
     kind: 'ready',
     scope,
-    account: { id: scope.userId, name: 'Test', email: 'test@example.org' },
+    account: {
+      kind: scope.kind,
+      id: scope.userId,
+      name: 'Test',
+      email: 'test@example.org',
+    },
   }
 }
 

@@ -9,6 +9,7 @@ import {
 
 let controller: AbortController
 let scope: {
+  kind: 'member'
   origin: string
   userId: string
   epoch: number
@@ -30,6 +31,7 @@ beforeEach(() => {
   scope = {
     origin: location.origin,
     userId: 'A',
+    kind: 'member' as const,
     epoch: 1,
     signal: controller.signal,
   }

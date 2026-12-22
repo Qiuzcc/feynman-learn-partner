@@ -462,7 +462,7 @@ pnpm typecheck:web
 
 **接口**　`Account.kind` 与实际工作区 `Scope.kind` 使用 `'anonymous' | 'member'`。`readPublicStatus(signal: AbortSignal, scope?: Scope)` 从 RPC 推导响应，`startGuest(intent: 'chat'|'knowledge'|'retellings', signal: AbortSignal): Promise<string>` 返回 userId。`ConversationApiError` 保留 issue。 `readPublicStatus(signal, scope?)` 返回 `Promise<PublicStatus | null>`，null 专指旧接口 404。
 
-- [ ] **1. 写失败测试**　会话与 identity 不一致、匿名重连、已退出标签页晚到响应、桌面离线、接口 404、403/429/503 与原 401/409。
+- [x] **1. 写失败测试**　会话与 identity 不一致、匿名重连、已退出标签页晚到响应、桌面离线、接口 404、403/429/503 与原 401/409。
 
 ```ts
 expect(session.state).toMatchObject({kind:'ready',scope:{kind:'anonymous'}})
@@ -470,22 +470,22 @@ expect(oldScope.signal.aborted).toBe(true)
 expect(onInvalid).not.toHaveBeenCalled()
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认匿名身份被当正式账号或缺少错误字段。
+- [x] **2. 验证失败**　执行下列命令，确认匿名身份被当正式账号或缺少错误字段。
 
 ```bash
 pnpm --filter web test
 ```
 
-- [ ] **3. 实现**　更新 readAccount 和 Session.accept，核对两次读取的身份。区分无会话 guest 和匿名 ready。旧后端缺 kind 仅在确认不支持新接口且不是匿名会话时兼容已有会员。更换账号或身份类型释放旧 Scope、通知其他页、清理原游客存储键，不清设备偏好。同步类型夹具及 postSignOut 等 Scope 构造点。
-- [ ] **4. 接入与异常处理**　用 publicClient 和 workspaceClient 分别读取未建号和已建号能力，Scope 内缓存随 abort 丢弃。旧接口 404 保留登录，网络故障显示重试。扩展 throwApiError，只有 401 或 identity_changed 触发身份复核。更新 Web 架构文档。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。匿名、会员、未建号、离线和旧后端的请求与跳转各自独立。
+- [x] **3. 实现**　更新 readAccount 和 Session.accept，核对两次读取的身份。区分无会话 guest 和匿名 ready。旧后端缺 kind 仅在确认不支持新接口且不是匿名会话时兼容已有会员。更换账号或身份类型释放旧 Scope、通知其他页、清理原游客存储键，不清设备偏好。同步类型夹具及 postSignOut 等 Scope 构造点。
+- [x] **4. 接入与异常处理**　用 publicClient 和 workspaceClient 分别读取未建号和已建号能力，Scope 内缓存随 abort 丢弃。旧接口 404 保留登录，网络故障显示重试。扩展 throwApiError，只有 401 或 identity_changed 触发身份复核。更新 Web 架构文档。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。匿名、会员、未建号、离线和旧后端的请求与跳转各自独立。
 
 ```bash
 pnpm --filter web check:deps
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(web): 识别匿名工作区与公共服务错误" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(web): 识别匿名工作区与公共服务错误" -- "${task_files[@]}"`。
 
 ### Task 14：首次操作建号和一次性发送
 

@@ -120,7 +120,7 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 ### 身份与工作区
 
-[Session](src/features/auth/session.ts) 管理身份验证和工作区的 [Scope](src/lib/workspace.ts)。Scope 包含服务来源、用户、工作区代次和取消信号。释放工作区会中止旧信号，新工作区按 `epoch` 重新挂载，避免跨用户复用会话和交互状态。Mermaid 的已完成图表按上节规则共享。
+[Session](src/features/auth/session.ts) 管理身份验证和工作区的 [Scope](src/lib/workspace.ts)。Scope 包含服务来源、用户、身份类型、工作区代次和取消信号。无会话首页使用 guest，匿名与正式工作区均使用 ready。两次身份查询必须一致。游客工作区失效时清理本地位置。公共服务查询由 lib/http/public-services 发起，匿名请求使用当前 Scope，403 和 429 不触发换户。释放工作区会中止旧信号，新工作区按 `epoch` 重新挂载，避免跨用户复用会话和交互状态。Mermaid 的已完成图表按上节规则共享。
 
 [工作区生命周期](src/app/workspace/use-workspace-lifecycle.ts) 协调登录意图、游客草稿、重定向和挂载。阻塞式身份复核期间遮蔽已验证的工作区并禁用交互，保留布局尺寸以免虚拟列表卸载消息。退出或身份变化时释放旧工作区，异步请求仍需遵守取消信号。
 

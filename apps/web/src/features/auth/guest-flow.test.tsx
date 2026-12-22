@@ -67,7 +67,8 @@ beforeEach(() => {
           ? { user: { id: 'a', name: 'Alice', email: 'a@example.org' } }
           : null,
       )
-    if (path === '/identity') return Response.json({ userId: 'a' })
+    if (path === '/identity')
+      return Response.json({ kind: 'member', userId: 'a' })
     if (path.endsWith('/settings')) {
       privateRequests.push(path)
       return Response.json({

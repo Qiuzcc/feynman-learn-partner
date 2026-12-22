@@ -14,6 +14,7 @@ it('reuses memory on remount and only generates the requested theme', async () =
     origin: 'test',
     userId: 'a',
     signal: new AbortController().signal,
+    kind: 'member' as const,
     epoch: 1,
   }
   const view = (show = true) => (

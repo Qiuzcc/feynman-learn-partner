@@ -68,7 +68,13 @@ function Probe() {
   )
 }
 function start(path = '/') {
-  const scope = { origin, userId: 'alice', signal: controller.signal, epoch: 1 }
+  const scope = {
+    origin,
+    userId: 'alice',
+    signal: controller.signal,
+    kind: 'member' as const,
+    epoch: 1,
+  }
   return renderWithProbeRouter(
     <WorkspaceScopeProvider scope={scope}>
       <ConversationsProvider>
@@ -181,7 +187,13 @@ it('ignores suggestions delivered after invalidation', async () => {
   expect(screen.getByTestId('state').textContent).toBe('new:')
 })
 it('binds stream cancellation to the sending scope without declaring an owner', async () => {
-  const scope = { origin, userId: 'alice', signal: controller.signal, epoch: 1 }
+  const scope = {
+    origin,
+    userId: 'alice',
+    signal: controller.signal,
+    kind: 'member' as const,
+    epoch: 1,
+  }
   network.mockResolvedValueOnce(new Response(new ReadableStream()))
   await createChatTransport({ scope, threadId: 'b' }).sendMessages({
     chatId: 'b',

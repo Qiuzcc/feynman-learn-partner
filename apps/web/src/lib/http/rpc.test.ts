@@ -6,6 +6,7 @@ it('queries identity before workspace binding and rejects stale data after switc
   const scope = {
     origin: location.origin,
     userId: 'one',
+    kind: 'member' as const,
     epoch: 1,
     signal: controller.signal,
   }

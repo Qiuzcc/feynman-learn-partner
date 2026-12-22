@@ -59,7 +59,7 @@ function backend() {
           id && { user: { id, name: id, email: `${id}@example.org` } },
         )
       case '/identity':
-        return Response.json({ userId: server.owner || id })
+        return Response.json({ kind: 'member', userId: server.owner || id })
       case '/auth/sign-out':
         server.logout(
           init.method,
@@ -160,7 +160,7 @@ it('retires the desktop scope when the session changes even if the owner check h
     await vi.advanceTimersByTimeAsync(0)
     expect(initial.scope.signal.aborted).toBe(true)
     expect(session.state.kind).toBe('checking')
-    owner.resolve(Response.json({ userId: 'B' }))
+    owner.resolve(Response.json({ kind: 'member', userId: 'B' }))
     await vi.advanceTimersByTimeAsync(0)
     expect(ready(session).account.id).toBe('B')
   } finally {
@@ -368,4 +368,22 @@ it('distinguishes local storage denial from service failure and recovers only af
   expect(session.state).toMatchObject({ kind: 'checking', reason: 'storage' })
   await retry
   expect(ready(session).account.id).toBe('A')
+})
+
+import { readAccount } from './api'
+it('拒绝匿名 Cookie 和正式身份不一致', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({
+          user: { id: 'a', name: 'n', email: '', isAnonymous: true },
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ userId: 'a', kind: 'member' })),
+  )
+  await expect(readAccount(new AbortController().signal)).rejects.toThrow(
+    'Identity mismatch',
+  )
 })

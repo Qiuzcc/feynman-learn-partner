@@ -8,6 +8,7 @@ function fixture(response = new Response(null, { status: 204 })) {
   const scope = {
     origin: location.origin,
     userId: 'A',
+    kind: 'member' as const,
     epoch: 1,
     signal: controller.signal,
   }
