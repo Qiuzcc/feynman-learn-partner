@@ -1,3 +1,4 @@
+import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { createFileRoute } from '@tanstack/react-router'
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
@@ -10,6 +11,7 @@ export const Route = createFileRoute('/retellings/')({
 })
 
 function RetellingsRoute() {
+  const scope = useWorkspaceScope()
   const navigate = Route.useNavigate()
   const { sidebarCollapsed, onToggleSidebar } = useWorkspaceLayout()
   return (
@@ -27,6 +29,15 @@ function RetellingsRoute() {
         }
       />
       <overviewPage.View
+        onImportSample={
+          scope.kind === 'anonymous'
+            ? () =>
+                void navigate({
+                  to: '/knowledge',
+                  search: { fromRetelling: true },
+                })
+            : undefined
+        }
         onOpen={sessionId =>
           void navigate({ to: '/retellings/$sessionId', params: { sessionId } })
         }

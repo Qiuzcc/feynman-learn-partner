@@ -595,7 +595,7 @@ pnpm typecheck:web
 
 **接口**　`downloadMarkdown({title,content}: {title:string, content:string}): void` 迁到 Web lib，删除旧实现和已迁移的旧测试。`loadSamples(): Promise<readonly {fileName:string;content:string}[]>` 经动态导入读取。复述入口用 `onImportSample?: () => void`，路由负责返回。
 
-- [ ] **1. 写失败测试**　游客空库、正常文件上传、取消、快速双击、满库编辑、超长内容、服务撤掉后下载、非法文件名、中文编码和下载链接释放。
+- [x] **1. 写失败测试**　游客空库、正常文件上传、取消、快速双击、满库编辑、超长内容、服务撤掉后下载、非法文件名、中文编码和下载链接释放。
 
 ```ts
 expect(importDocument).toHaveBeenCalledTimes(1)
@@ -603,22 +603,22 @@ expect(await blob.text()).toBe(savedContent)
 expect(revokeObjectURL).toHaveBeenCalledTimes(1)
 ```
 
-- [ ] **2. 验证失败**　执行下列命令，确认复述空状态没有示例入口或预览无法下载。
+- [x] **2. 验证失败**　执行下列命令，确认复述空状态没有示例入口或预览无法下载。
 
 ```bash
 pnpm --filter web test src/lib/download-markdown.test.ts src/features/knowledge-base/knowledge-page.test.tsx src/features/knowledge-base/document-page.test.tsx src/features/knowledge-doc/knowledge-doc-panel.test.tsx src/features/retelling/overview-page.test.tsx
 ```
 
-- [ ] **3. 实现**　空状态按需提供天空、复利、递归三篇短文，复用 UTF-8 和扩展名校验与现有导入接口，导入后按来源返回。不可自动写入。标题、空状态和列表是横幅的后续兄弟节点。5 篇与 2 万码点只在受阻时提示，编辑与删除可用。
-- [ ] **4. 接入与异常处理**　复用安全文件名与 Blob 生命周期，详情导出已保存内容，生成面板导出当前已完成正文，未保存编辑提示先保存或复制。切换 Scope 后禁止下载旧数据。保留聊天已有复制和单条导出。
-- [ ] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。无公共配置也可导出历史，示例不进首屏、不自动占容量，正式导入维持现状。
+- [x] **3. 实现**　空状态按需提供天空、复利、递归三篇短文，复用 UTF-8 和扩展名校验与现有导入接口，导入后按来源返回。不可自动写入。标题、空状态和列表是横幅的后续兄弟节点。5 篇与 2 万码点只在受阻时提示，编辑与删除可用。
+- [x] **4. 接入与异常处理**　复用安全文件名与 Blob 生命周期，详情导出已保存内容，生成面板导出当前已完成正文，未保存编辑提示先保存或复制。切换 Scope 后禁止下载旧数据。保留聊天已有复制和单条导出。
+- [x] **5. 验证通过**　重跑步骤 2 的命令，再执行下列检查。无公共配置也可导出历史，示例不进首屏、不自动占容量，正式导入维持现状。
 
 ```bash
 pnpm --filter web check:deps
 pnpm typecheck:web
 ```
 
-- [ ] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(web): 支持游客示例导入与知识成果导出" -- "${task_files[@]}"`。
+- [x] **6. 独立提交**　按全局约束核对暂存范围，执行 `git commit --only -m "feat(web): 支持游客示例导入与知识成果导出" -- "${task_files[@]}"`。
 
 ### Task 18：复述准备、录音中止和评估报告导出
 

@@ -9,7 +9,8 @@ import {
 } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
-import { downloadMarkdown } from './export-markdown'
+import { documentLimitMessage } from '@/lib/document-error'
+import { downloadMarkdown } from '@/lib/download-markdown'
 import { DocumentToolbar } from './document-toolbar'
 import { DocumentEditor } from '@/features/knowledge-base/document-editor'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
@@ -36,6 +37,7 @@ export type DocumentPageProps = {
 }
 
 function errorMessage(error: unknown): string {
+  if (documentLimitMessage(error)) return documentLimitMessage(error)!
   return error instanceof Error ? error.message : String(error)
 }
 

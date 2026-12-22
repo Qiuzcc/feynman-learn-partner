@@ -1,3 +1,4 @@
+import { documentLimitMessage } from '@/lib/document-error'
 import type { PublicServiceIssue } from '@feynman-learn-partner/contracts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -100,7 +101,9 @@ export function useKnowledgeDocRun({
   )
   const fail = useCallback(
     (cause: unknown) => {
-      const error = cause instanceof Error ? cause.message : String(cause)
+      const error =
+        documentLimitMessage(cause) ??
+        (cause instanceof Error ? cause.message : String(cause))
       const issue =
         cause instanceof ConversationApiError ? cause.issue : undefined
       apply(old => ({

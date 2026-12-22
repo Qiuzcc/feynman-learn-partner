@@ -1,3 +1,6 @@
+import { documentLimitMessage } from '@/lib/document-error'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { loadSamples } from './import-markdown'
 import { usePageReady } from '@/components/workspace/page-ready'
 import {
   useCallback,
@@ -26,6 +29,8 @@ import { MarkdownFileError, readMarkdown } from './import-markdown'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 
 export type KnowledgePageProps = {
+  fromRetelling?: boolean
+  onReturn?: () => void
   sidebarCollapsed: boolean
   onToggleSidebar: () => void
 }
@@ -35,6 +40,8 @@ function errorMessage(error: unknown): string {
 }
 
 export function KnowledgePage({
+  fromRetelling,
+  onReturn,
   sidebarCollapsed,
   onToggleSidebar,
 }: KnowledgePageProps) {
@@ -84,6 +91,34 @@ export function KnowledgePage({
   const [importing, setImporting] = useState(false)
   const importPending = useRef(false)
 
+  const [selecting, setSelecting] = useState(
+    !!fromRetelling && scope.kind === 'anonymous',
+  )
+  const [samples, setSamples] = useState<
+    Awaited<ReturnType<typeof loadSamples>>
+  >([])
+  useEffect(() => {
+    if (!selecting) return
+    let live = true
+    void loadSamples()
+      .then(items => {
+        if (live) setSamples(items)
+      })
+      .catch(() => {
+        if (live) {
+          setSelecting(false)
+          setError('示例加载失败，请重试')
+        }
+      })
+    return () => {
+      live = false
+    }
+  }, [selecting])
+  function closeSamples() {
+    if (importPending.current) return
+    setSelecting(false)
+    onReturn?.()
+  }
   async function handleImport(file: File) {
     if (scope.signal.aborted || importPending.current) return
     importPending.current = true
@@ -94,6 +129,11 @@ export function KnowledgePage({
       if (scope.signal.aborted) return
       await knowledgeApi(scope).importMarkdown(input)
       if (!scope.signal.aborted) {
+        setSelecting(false)
+        if (onReturn) {
+          onReturn()
+          return
+        }
         setTotal(null)
         reloadDocuments()
       }
@@ -102,7 +142,7 @@ export function KnowledgePage({
         setError(
           cause instanceof MarkdownFileError
             ? cause.message
-            : '导入失败，请重试',
+            : (documentLimitMessage(cause) ?? '导入失败，请重试'),
         )
     } finally {
       importPending.current = false
@@ -281,6 +321,54 @@ export function KnowledgePage({
               <ReadingMascot className="relative w-full drop-shadow-[0_9px_10px_#308c892a]" />
             </div>
           </section>
+          {scope.kind === 'anonymous' &&
+            total?.scope === scope &&
+            total.count === 0 &&
+            !loading && (
+              <Button
+                variant="outline"
+                className="mb-4"
+                onClick={() => setSelecting(true)}
+              >
+                导入示例文档
+              </Button>
+            )}
+          {selecting && (
+            <Dialog
+              open
+              onOpenChange={open => {
+                if (!open) closeSamples()
+              }}
+            >
+              <DialogContent className="p-6">
+                <DialogTitle>导入示例文档</DialogTitle>
+                {samples.map(({ fileName, content }) => (
+                  <Button
+                    key={fileName}
+                    variant="outline"
+                    disabled={importing}
+                    onClick={() =>
+                      void handleImport(
+                        new File([content], fileName, {
+                          type: 'text/markdown',
+                        }),
+                      )
+                    }
+                  >
+                    {fileName.slice(0, -3)}
+                  </Button>
+                ))}
+                {error && <p role="alert">{error}</p>}
+                <Button
+                  variant="ghost"
+                  disabled={importing}
+                  onClick={closeSamples}
+                >
+                  取消
+                </Button>
+              </DialogContent>
+            </Dialog>
+          )}
           <DocumentList
             documents={documents}
             tab={tab}

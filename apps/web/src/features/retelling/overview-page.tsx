@@ -1,3 +1,4 @@
+import { ReadingMascot } from '@/components/mascots/reading-mascot'
 import { usePageReady } from '@/components/workspace/page-ready'
 import { useState } from 'react'
 import {
@@ -172,10 +173,12 @@ function Week({
 }
 
 function Documents({
+  guest,
   docs,
   start,
   history,
 }: {
+  guest?: boolean
   docs: Doc[]
   start: (doc: Doc, action?: 'new') => void
   history: (doc: Doc, id: string) => void
@@ -197,7 +200,7 @@ function Documents({
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-title font-bold">
-          我的文档{' '}
+          {guest ? '选择复述材料' : '我的文档'}{' '}
           <span className="text-meta font-normal text-muted-foreground">
             · {docs.length} 篇
           </span>
@@ -424,7 +427,13 @@ function History({
   )
 }
 
-export function OverviewPage({ onOpen }: { onOpen: (id: string) => void }) {
+export function OverviewPage({
+  onImportSample,
+  onOpen,
+}: {
+  onImportSample?: () => void
+  onOpen: (id: string) => void
+}) {
   const [panel, setPanel] = useState<Panel | null>(null)
   const today = new Date()
   const { data, failed, retry } = useRetellingQuery(
@@ -458,22 +467,58 @@ export function OverviewPage({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className="@container min-h-0 flex-1 overflow-y-auto">
       <main className="mx-auto mt-8 mb-16 max-w-[1192px] px-4 @2xl:px-9">
-        <div className="flex items-center justify-between">
-          <h1 className="text-page font-bold tracking-tight">学习概览</h1>
-          <span className="flex items-center gap-2 text-meta text-muted-foreground">
-            <CalendarDays className="size-4" />
-            {today.toLocaleDateString('zh-CN', {
-              month: 'long',
-              day: 'numeric',
-              weekday: 'long',
-            })}
-          </span>
-        </div>
-        <div className="mt-5 mb-8 grid gap-[18px] @4xl:grid-cols-[1.25fr_1fr]">
-          <Suggestion doc={recommendation(docs)} start={start} />
-          <Week overview={data} onDay={day => setPanel({ kind: 'day', day })} />
-        </div>
-        <Documents docs={docs} start={start} history={history} />
+        {onImportSample ? (
+          <section className="mb-7 flex items-center gap-4 rounded-2xl bg-linear-to-br from-primary-soft to-teal-500/10 p-5 @lg:p-8">
+            <ListeningMascot className="w-20 shrink-0 @lg:w-28" />
+            <div>
+              <h1 className="text-title font-bold">准备好讲给我听了吗？</h1>
+              <p className="mt-2 text-meta text-muted-foreground">
+                选一篇知识文档，讲完后我会给你反馈和追问。
+              </p>
+            </div>
+          </section>
+        ) : (
+          <>
+            <div className="flex items-center justify-between">
+              <h1 className="text-page font-bold tracking-tight">学习概览</h1>
+              <span className="flex items-center gap-2 text-meta text-muted-foreground">
+                <CalendarDays className="size-4" />
+                {today.toLocaleDateString('zh-CN', {
+                  month: 'long',
+                  day: 'numeric',
+                  weekday: 'long',
+                })}
+              </span>
+            </div>
+            <div className="mt-5 mb-8 grid gap-[18px] @4xl:grid-cols-[1.25fr_1fr]">
+              <Suggestion doc={recommendation(docs)} start={start} />
+              <Week
+                overview={data}
+                onDay={day => setPanel({ kind: 'day', day })}
+              />
+            </div>
+          </>
+        )}
+        {onImportSample && !docs.length ? (
+          <>
+            <h2 className="text-title font-bold">选择复述材料</h2>
+            <section className="mt-4 flex flex-col items-center gap-3 rounded-xl border px-5 py-8 text-center">
+              <ReadingMascot className="w-24" />
+              <h3 className="font-semibold">还没有知识文档</h3>
+              <p className="text-meta text-muted-foreground">
+                从对话生成知识文档，或在知识库导入 Markdown 后开始复述。
+              </p>
+              <Button onClick={onImportSample}>导入示例文档</Button>
+            </section>
+          </>
+        ) : (
+          <Documents
+            guest={!!onImportSample}
+            docs={docs}
+            start={start}
+            history={history}
+          />
+        )}
       </main>
       {panel?.kind === 'prepare' && (
         <PrepareDialog
