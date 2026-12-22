@@ -196,12 +196,30 @@ pnpm production:init
 
 ### 发布与回退
 
-发布会把**当前工作区**构建的镜像及两个 Compose 文件和发布脚本传到 ECS，执行真实迁移。先确认数据库有恢复点，旧应用兼容新表结构。在 Mac 上运行以下命令。
+在项目根目录执行。默认比较**当前工作区**与目标 ECS 上一次成功发布的构建输入，包含未提交和未跟踪的源码。发布可能执行真实迁移，先确认数据库有恢复点、旧应用兼容新表结构。
 
 ```bash
-pnpm run deploy publish
-ssh -N -L 8080:127.0.0.1:8080 aliyun
+pnpm run deploy publish        # 自动选择，等同于 publish auto
+pnpm run deploy publish web    # 强制更新 Web，不切换 Agent
+pnpm run deploy publish agent  # 强制更新 Agent，迁移输入有变时同时执行迁移
+pnpm run deploy publish all    # 全量构建、上传、迁移和启动
 ```
+
+| 自动模式检测到的变化                                              | 发布行为                                   |
+| ----------------------------------------------------------------- | ------------------------------------------ |
+| Web 源码、前端依赖清单、Web Dockerfile、Caddy 配置                | 只更新 Web                                 |
+| Agent 一般源码、构建脚本                                          | 只更新 Agent                               |
+| Drizzle 迁移、迁移连接校验、Agent 依赖清单或共用的后端 Dockerfile | 更新 Agent 和迁移镜像，先执行迁移          |
+| 共享 contracts                                                    | 更新 Web 和 Agent                          |
+| 根依赖清单、锁文件、工作区配置、基础 tsconfig 或 .dockerignore    | 全量                                       |
+| 仅生产 Compose、HTTPS 覆盖文件或 release.sh                       | 上传发布配置，Compose 按差异应用，不传镜像 |
+| 仅文档或无构建输入变化                                            | 跳过发布                                   |
+
+**首次使用新版命令时运行自动或全量发布。** ECS 的 `/opt/feynman/.current-release` 记录成功版本。首次、上次切换中断、旧版归档、对应本地归档缺失或校验失败时，自动模式回退到全量。没有有效基准，或共享依赖、契约、发布配置有变化时，手动单端发布会停止。只发布一端不会把另一端的未发布改动标为已上线。若已有共享镜像被手动删除，使用 `publish all` 或 `restore` 补齐。
+
+单端更新使用 Compose 的 `--no-deps`，不会重建另一端。更新 Agent 本身仍可能中断该进程中的请求。构建期间若发现输入或服务器基准变化，请重新发布。修改 Docker 构建上下文时同步检查 `docker/production/plan.mjs` 的输入分组。要刷新未体现在工作区文件中的基础镜像等外部变化，使用全量模式。
+
+首次回环验收可运行 `ssh -N -L 8080:127.0.0.1:8080 aliyun`。
 
 通过隧道在浏览器打开 http://127.0.0.1:8080，先停止占用该端口的本地自托管服务。默认开放注册。要暂停注册，在 ECS 的 `/opt/feynman/.env.production` 中设置 `BACKEND_REGISTRATION_OPEN=false`。每次修改配置后，在 ECS 上运行 `bash /opt/feynman/releases/当前版本/release.sh apply` 以当前镜像重新应用配置，跳过迁移。
 
@@ -209,10 +227,10 @@ ssh -N -L 8080:127.0.0.1:8080 aliyun
 
 ### 本地归档与恢复
 
-`pnpm run deploy publish` 构建后先在 `artifacts/releases/<版本号>/` 生成归档，再上传同一份文件。目录含三份镜像合并的 `images.tar.gz`、两份 Compose 文件、`release.sh`、版本和镜像清单 `manifest.json` 及 `SHA256SUMS`。上传失败的完整归档仍可重试。该目录不进 Git，重要版本请另存到其他设备。
+`pnpm run deploy publish` 构建后先在 `artifacts/releases/<版本号>/` 生成完整归档。每一版都含 `agent.tar.gz`、`migrate.tar.gz`、`web.tar.gz`、固定镜像标签的 Compose 文件、HTTPS 覆盖文件、`release.sh`、记录构建输入和镜像版本的 `manifest.json` 及 `SHA256SUMS`。未变化的镜像包从基准归档复制，本次只上传变化的包和配置文件。删除旧归档后保留的版本仍可独立恢复。旧版单包 `images.tar.gz` 仍支持校验、恢复。上传失败的完整归档仍可重试。该目录不进 Git，重要版本请另存到其他设备。
 
 ```bash
-# 仅本机操作。给现有带版本号的三份 Docker 镜像补档时，先确认工作区的 Compose 和发布脚本与该版本一致
+# 仅本机操作。仅给旧版三个同标签镜像补单包归档时，先确认工作区的 Compose 和发布脚本与该版本一致
 pnpm run deploy archive 版本号
 pnpm run deploy verify 版本号
 
@@ -227,7 +245,7 @@ pnpm run deploy rollback 版本号
 
 ### 发布保留策略
 
-在 Mac 项目根目录的 `.env.production.local` 中配置。以下是默认值，单位为版本，每个镜像版本包含 agent、web 和 migrate 三个标签。
+在 Mac 项目根目录的 `.env.production.local` 中配置。以下是默认值，单位为版本，每个发布版本引用 agent、web 和 migrate 各一个镜像，多个版本可共享镜像。
 
 ```dotenv
 # 本地完整归档
@@ -242,7 +260,7 @@ DEPLOY_REMOTE_KEEP=3
 
 - `publish` 和 `restore` 在迁移和启动检查成功后执行清理。失败时保留历史版本。清理异常会单独告警，已上线版本继续运行。
 - 归档保留本次及按归档创建时间排序的最近几份，跳过损坏或缺少文件的目录。手动 `archive` 只轮换本地归档。构建、校验和 `rollback` 不触发清理。
-- 镜像按版本号中的 UTC 发布时间排序，优先保留本次版本。容器引用的标签、非正式标签、镜像不齐的版本和其他项目不清理。ECS 仅清理含三个标准发布文件的对应目录，不删除数据库、密钥或卷。受保护资源可能使实际保留数量超过配置值。设置为 1 时可能无法直接使用 `rollback`，请另存重要归档。
+- 按版本号中的 UTC 发布时间排序，优先保留本次版本。先计算所有保留版本引用的镜像，再清理无引用的旧标签。容器仍在使用的镜像、非正式标签和其他项目不会被删除。ECS 仅清理文件组成符合发布约定的旧目录，保留额外文件、密钥、数据库和卷。受保护资源可能使实际数量超过配置值。设置为 1 时可能无法直接使用 `rollback`，请另存重要归档。
 
 ## Docker 自托管
 

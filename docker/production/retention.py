@@ -1,5 +1,6 @@
 """本地和 ECS 共用的发布镜像清理规则。仅删除明确的版本标签。"""
 import fcntl
+import json
 import os
 from pathlib import Path
 import re
@@ -33,34 +34,71 @@ def docker(*args):
     return subprocess.check_output(['docker', *args], universal_newlines=True)
 
 
+def references(folder):
+    """旧版每个目录自带三个同名标签，新版以清单中固定的引用为准。"""
+    manifest = folder / 'manifest.json'
+    if not manifest.exists():
+        return [repo + ':' + folder.name for repo in ROLES]
+    if manifest.is_symlink() or not manifest.is_file():
+        sys.exit('清单路径无效，停止清理')
+    data = json.loads(manifest.read_text())
+    refs = data['images']
+    if (data['version'] != folder.name or data['format'] not in
+            ('feynman-release-v1', 'feynman-release-v2') or len(refs) != len(ROLES)
+            or any(not ref.startswith(repo + ':') or not TAG.fullmatch(ref[len(repo)+1:])
+                   for repo, ref in zip(ROLES, refs))):
+        sys.exit('清单格式无效，停止清理')
+    return refs
+
+
 def clean(current, keep, releases=None):
     images = set(docker('image', 'ls', '--format', '{{.Repository}}:{{.Tag}}').splitlines())
     used = set(docker('ps', '-a', '--format', '{{.Image}}').splitlines())
-    tags = set()
-    for ref in images:
-        repo, _, tag = ref.rpartition(':')
-        if repo in ROLES and TAG.fullmatch(tag):
-            tags.add(tag)
+    root = releases if releases is not None else Path('artifacts/releases')
+    groups, protected, incomplete = {}, set(), set()
+    if root.is_dir():
+        for folder in root.iterdir():
+            if not TAG.fullmatch(folder.name) or folder.is_symlink() or not folder.is_dir():
+                continue
+            groups[folder.name] = references(folder)
+            if releases is not None:
+                names = {p.name for p in folder.iterdir()}
+                if '.incomplete' in names:
+                    incomplete.add(folder.name)
+                    names.remove('.incomplete')
+                if (names not in (set(FILES), set(FILES) | {'manifest.json'}) or
+                        any(p.is_symlink() or not p.is_file() for p in folder.iterdir())):
+                    protected.add(folder.name)
 
-    # 本次可能是恢复旧版，或本地没有该版本镜像。先为实际存在的当前版本留位。
-    remaining = sorted(tags - {current}, reverse=True)
-    for tag in remaining[keep - int(current in tags):]:
-        refs = [repo + ':' + tag for repo in ROLES]
-        if any(ref in used for ref in refs) or not images.issuperset(refs):
-            continue
+    if releases is None:
+        # 本地镜像可比本地归档保留更久，也可只构建了单个服务。
+        for repo in ROLES:
+            for ref in images:
+                tag = ref.partition(':')[2]
+                if ref.startswith(repo + ':') and TAG.fullmatch(tag) and not (root / tag).exists():
+                    groups.setdefault(tag, []).append(ref)
+
+    retained = {current} | set(sorted(groups.keys() - {current} - incomplete, reverse=True)[:keep-1])
+    retained.update(protected)
+    # 先求所有保留版本引用的并集。清掉旧目录也不能删除仍被新版复用的镜像。
+    pinned = {ref for tag in retained for ref in groups.get(tag, [])}
+    for tag, refs in groups.items():
+        if (used - pinned).intersection(refs):
+            retained.add(tag)
+    pinned.update(ref for tag in retained for ref in groups.get(tag, []))
+    for tag in sorted(groups.keys() - retained):
+        stale = [ref for ref in groups[tag] if ref in images and ref not in pinned and ref not in used]
+        if stale:
+            docker('image', 'rm', *stale)
+            images.difference_update(stale)
         if releases is not None:
             folder = releases / tag
-            if folder.is_symlink() or not folder.is_dir():
-                continue
-            if {p.name for p in folder.iterdir()} != set(FILES) or any(
-                    p.is_symlink() or not p.is_file() for p in folder.iterdir()):
-                continue
-        docker('image', 'rm', *refs)
-        if releases is not None:
-            for name in FILES:
-                (folder / name).unlink()
+            for name in (*FILES, 'manifest.json', '.incomplete'):
+                if (folder / name).exists():
+                    (folder / name).unlink()
             folder.rmdir()
-        print('已清理旧发布版本 ' + tag)
+        if stale or releases is not None:
+            print('已清理旧发布版本 ' + tag)
 
 
 if __name__ == '__main__':
@@ -71,7 +109,10 @@ if __name__ == '__main__':
         if not TAG.fullmatch(current) or not re.fullmatch('[1-9][0-9]{0,5}', count):
             sys.exit('无效的版本或保留数量')
         if mode == 'remote':
-            with open('../.release.lock', 'a') as lock:
+            with open('../.publish.lock', 'a') as publishing, open('../.release.lock', 'a') as lock:
+                fcntl.flock(publishing, fcntl.LOCK_EX)
+                if Path('../.current-release').read_text().strip() != current:
+                    sys.exit('当前版本已更新，跳过本次清理')
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 clean(current, int(count), Path.cwd())
         elif mode == 'local':

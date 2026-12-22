@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { root, settings } from '../selfhost/tests/fixture.mjs'
 
@@ -104,27 +104,31 @@ test('发布生成可校验的归档，重部署直接使用备份，损坏后�
   assert.equal(output.status, 0, output.stderr)
   const [tag] = readdirSync(releases)
   const archive = join(releases, tag)
-  assert.deepEqual(readdirSync(archive).sort(), [
-    'SHA256SUMS',
-    'compose.https.yaml',
-    'compose.production.yaml',
-    'images.tar.gz',
-    'manifest.json',
-    'release.sh',
-  ])
+  assert.deepEqual(
+    readdirSync(archive).sort(),
+    [
+      'SHA256SUMS',
+      'compose.https.yaml',
+      'compose.production.yaml',
+      'agent.tar.gz',
+      'migrate.tar.gz',
+      'web.tar.gz',
+      'manifest.json',
+      'release.sh',
+    ].sort(),
+  )
   const manifest = JSON.parse(readFileSync(join(archive, 'manifest.json')))
   assert.equal(manifest.version, tag)
   assert.equal(manifest.images.length, 3)
   assert.match(events(), /docker save /)
-  assert.match(events(), /scp .*images.tar.gz/)
+  assert.match(events(), /scp .*agent.tar.gz.*migrate.tar.gz.*web.tar.gz/)
   assert.doesNotMatch(events(), /scp .*\.env/)
   reset()
   assert.equal(call('restore', tag).status, 0)
   assert.doesNotMatch(events(), /docker build|docker save/)
-  assert.match(events(), /sha256sum -c/)
-  assert.match(events(), /release.sh publish/)
+  assert.match(events(), /scp .*agent.tar.gz.*web.tar.gz/)
   reset()
-  writeFileSync(join(archive, 'images.tar.gz'), 'bad')
+  writeFileSync(join(archive, 'web.tar.gz'), 'bad')
   assert.notEqual(call('restore', tag).status, 0)
   assert.notEqual(call('restore', '../bad').status, 0)
   assert.equal(events(), '')
@@ -159,6 +163,8 @@ function sandbox(t) {
     'docker/production/release.sh',
     'docker/production/deploy.sh',
     'docker/production/archive.mjs',
+    'docker/production/plan.mjs',
+    'docker/production/receive.sh',
     'docker/production/retention.py',
   ])
     copyFileSync(join(root, file), join(cwd, file))
@@ -182,6 +188,8 @@ function mockTools(t) {
       join(dir, tool),
       `#!/bin/bash
 echo "${tool} $* $RELEASE_TAG $RDS_APP_URL" >> "${dir}/events"
+if [[ "$*" == *"image inspect"* && -e "${dir}/missing" ]]; then exit 1; fi
+if [[ "$*" == *"config --images"* ]]; then echo feynman-web:mock; fi
 if [[ "$1" == save ]]; then printf fake-image; fi
 if [[ "$*" == *"run "* && -e "${dir}/fail" ]]; then exit 42; fi
 `,
@@ -234,8 +242,7 @@ test('发布不继承本地配置，迁移失败停止，回退只切换镜像',
   assert.match(events(), / run .*migrate.*\n.* up .*--wait/)
 })
 
-test('模拟 ECS 首次接收和同版本恢复，传输损坏不会调用 Docker', t => {
-  const { dir, call, releases } = sandbox(t)
+function mockRemote({ dir }) {
   const server = join(dir, 'server')
   mkdirSync(join(server, 'releases'), { recursive: true })
   writeFileSync(join(server, '.env.production'), 'PRODUCTION_HTTPS=false\n', {
@@ -255,11 +262,19 @@ bash -c "$cmd"
     join(dir, 'scp'),
     `#!/bin/bash
 set -e
-dest="${server}/releases/$(basename "$7")"
-cp "$1" "$2" "$3" "$4" "$5" "$6" "$dest/"
-if [[ -f "${dir}/corrupt" ]]; then echo invalid >> "$dest/images.tar.gz"; fi
+dest="${server}/releases/$(basename "\${!#}")"
+echo "scp $*" >> "${dir}/events"
+cp "\${@:1:$#-1}" "$dest/"
+if [[ -f "${dir}/corrupt" ]]; then echo invalid >> "$dest/web.tar.gz"; fi
 `,
   )
+  return server
+}
+
+test('模拟 ECS 首次接收和同版本恢复，传输损坏不会调用 Docker', t => {
+  const ctx = sandbox(t)
+  const { dir, call, releases } = ctx
+  const server = mockRemote(ctx)
   const first = call('publish')
   assert.equal(first.status, 0, first.stderr)
   const [version] = readdirSync(releases)
@@ -267,12 +282,15 @@ if [[ -f "${dir}/corrupt" ]]; then echo invalid >> "$dest/images.tar.gz"; fi
   assert.equal(restore.status, 0, restore.stderr)
   assert.match(
     readFileSync(join(dir, 'events'), 'utf8'),
-    /docker load -i images.tar.gz[\s\S]* up -d/,
+    /docker load -i agent.tar.gz[\s\S]* up -d/,
   )
   writeFileSync(join(dir, 'corrupt'), '')
   writeFileSync(join(dir, 'events'), '')
   assert.notEqual(call('restore', version).status, 0)
-  assert.equal(readFileSync(join(dir, 'events'), 'utf8'), '')
+  assert.doesNotMatch(
+    readFileSync(join(dir, 'events'), 'utf8'),
+    /docker load| up -d/,
+  )
   assert.deepEqual(readdirSync(join(server, 'releases')), [version])
 })
 
@@ -296,4 +314,99 @@ test('保留参数在构建前验证，发布失败不清理，手工归档按�
     readFileSync(join(dir, 'events'), 'utf8'),
     /image rm|python3 - remote/,
   )
+})
+
+test('增量发布按成功基准选择服务，支持独立恢复和回退', t => {
+  const ctx = sandbox(t)
+  const { dir, call, releases } = ctx
+  const server = mockRemote(ctx)
+  const active = () =>
+    readFileSync(join(server, '.current-release'), 'utf8').trim()
+  const meta = tag =>
+    JSON.parse(readFileSync(join(releases, tag, 'manifest.json')))
+  const put = name => {
+    const file = join(dir, 'repo', name)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, 'new')
+  }
+  function run(...args) {
+    writeFileSync(join(dir, 'events'), '')
+    const r = call(...args)
+    assert.equal(r.status, 0, r.stderr)
+    return readFileSync(join(dir, 'events'), 'utf8')
+  }
+  run('publish')
+  const first = active()
+  put('README.md')
+  assert.doesNotMatch(run('publish'), /buildx|scp | up /)
+  put('apps/web/src/app.tsx')
+  const web = run('publish')
+  assert.match(web, /buildx .*feynman-web:/)
+  assert.match(web, /scp .*web.tar.gz/)
+  assert.match(web, / up .*--no-deps web/)
+  assert.doesNotMatch(
+    web,
+    /buildx .*feynman-agent|scp .*agent.tar.gz| run .*migrate/,
+  )
+  const second = active()
+  assert.equal(meta(second).images[0], meta(first).images[0])
+  put('apps/agent/src/handler.ts')
+  const agent = run('publish')
+  assert.match(agent, / up .*--no-deps agent/)
+  assert.doesNotMatch(
+    agent,
+    /buildx .*feynman-web|scp .*web.tar.gz| run .*migrate/,
+  )
+  const third = active()
+  assert.equal(meta(third).images[2], meta(second).images[2])
+  put('apps/agent/drizzle/002.sql')
+  writeFileSync(join(dir, 'fail'), '')
+  assert.notEqual(call('publish').status, 0)
+  rmSync(join(dir, 'fail'))
+  assert.match(run('publish'), / run .*migrate/)
+  run('rollback', second)
+  assert.equal(active(), second)
+  assert.match(
+    run('restore', third),
+    /scp .*agent.tar.gz.*migrate.tar.gz.*web.tar.gz/,
+  )
+  assert.equal(active(), third)
+  assert.match(run('publish', 'all'), /buildx .*feynman-web/)
+})
+
+test('仅改配置不传镜像，未完成切换后自动全量，仍能恢复旧归档', t => {
+  const ctx = sandbox(t)
+  const server = mockRemote(ctx)
+  const { dir, call } = ctx
+  function run(...args) {
+    writeFileSync(join(dir, 'events'), '')
+    const result = call(...args)
+    assert.equal(result.status, 0, result.stderr)
+    return readFileSync(join(dir, 'events'), 'utf8')
+  }
+  const legacy = '20250101T000000Z-abcdef0-10'
+  run('archive', legacy)
+  assert.match(run('restore', legacy), /docker load -i images.tar.gz/)
+  assert.match(run('publish'), /scp .*agent.tar.gz.*migrate.tar.gz.*web.tar.gz/)
+  writeFileSync(join(dir, 'repo', 'compose.https.yaml'), 'services: {}\n')
+  const config = run('publish')
+  assert.match(config, / up .*agent web/)
+  assert.doesNotMatch(config, /buildx|scp .*tar.gz| run .*migrate/)
+  writeFileSync(join(server, '.pending-release'), 'interrupted')
+  assert.match(run('publish'), /scp .*agent.tar.gz.*migrate.tar.gz.*web.tar.gz/)
+})
+
+test('手动发布仅选一端，缺少依赖镜像时拒绝切换', t => {
+  const ctx = sandbox(t)
+  const { dir, call } = ctx
+  const server = mockRemote(ctx)
+  assert.notEqual(call('publish', 'agent').status, 0)
+  assert.notEqual(call('publish', 'typo').status, 0)
+  assert.equal(call('publish', 'all').status, 0)
+  assert.equal(call('publish', 'web').status, 0)
+  const current = () => readFileSync(join(server, '.current-release'), 'utf8')
+  const before = current()
+  writeFileSync(join(dir, 'missing'), '')
+  assert.notEqual(call('publish', 'agent').status, 0)
+  assert.equal(current(), before)
 })

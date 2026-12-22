@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
+import { constants, createReadStream } from 'node:fs'
 import {
   copyFile,
   lstat,
@@ -13,24 +13,25 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { join } from 'node:path'
+import { pattern, roles, snapshot, plan } from './plan.mjs'
 
 const root = 'artifacts/releases'
-const pattern = /^\d{8}T\d{6}Z-[0-9a-f]{7,64}-\d+$/
-const files = [
-  'images.tar.gz',
-  'compose.production.yaml',
-  'compose.https.yaml',
-  'release.sh',
-  'manifest.json',
-]
-const [action, version] = process.argv.slice(2)
+const configs = ['compose.production.yaml', 'compose.https.yaml', 'release.sh']
+const [action, version, option, baseline] = process.argv.slice(2)
 const target = join(root, version || '')
-const images = imageNames(version)
-const format = 'feynman-release-v1'
+const legacy = 'feynman-release-v1'
+const format = 'feynman-release-v2'
+const image = (role, tag) => 'feynman-' + role + ':' + tag
+const tar = role => role + '.tar.gz'
 
-async function sums(dir) {
+function files(meta) {
+  const archives = meta.format === legacy ? ['images.tar.gz'] : roles.map(tar)
+  return [...archives, ...configs, 'manifest.json']
+}
+
+async function sums(dir, meta) {
   const lines = []
-  for (const file of files) {
+  for (const file of files(meta)) {
     const path = join(dir, file)
     if (!(await lstat(path)).isFile()) throw Error('无效归档文件 ' + file)
     const hash = createHash('sha256')
@@ -42,78 +43,172 @@ async function sums(dir) {
 
 async function verify(dir, tag) {
   if (!(await lstat(dir)).isDirectory()) throw Error('无效归档目录')
-  const list = await readdir(dir)
-  if (
-    list.length !== files.length + 1 ||
-    !(await lstat(join(dir, 'SHA256SUMS'))).isFile() ||
-    (await readFile(join(dir, 'SHA256SUMS'), 'utf8')) !== (await sums(dir))
-  )
-    throw Error('归档校验失败 ' + tag)
   const meta = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'))
   if (
-    !Number.isFinite(Date.parse(meta.createdAt)) ||
-    meta.format !== format ||
+    ![legacy, format].includes(meta.format) ||
     meta.version !== tag ||
     meta.platform !== 'linux/amd64' ||
-    JSON.stringify(meta.images) !== JSON.stringify(imageNames(tag))
+    !Number.isFinite(Date.parse(meta.createdAt)) ||
+    !Array.isArray(meta.images) ||
+    meta.images.length !== roles.length ||
+    !roles.every((role, i) => {
+      const ref = meta.images[i]
+      if (typeof ref !== 'string') return false
+      const source = ref.split(':')[1]
+      return (
+        pattern.test(source) &&
+        ref === image(role, source) &&
+        (meta.format !== legacy || source === tag)
+      )
+    })
   )
     throw Error('归档版本或镜像不匹配')
-  return Date.parse(meta.createdAt)
+  if (
+    (await readdir(dir)).length !== files(meta).length + 1 ||
+    !(await lstat(join(dir, 'SHA256SUMS'))).isFile() ||
+    (await readFile(join(dir, 'SHA256SUMS'), 'utf8')) !==
+      (await sums(dir, meta))
+  )
+    throw Error('归档校验失败 ' + tag)
+  return meta
 }
 
-function imageNames(tag) {
-  return ['agent', 'migrate', 'web'].map(role => 'feynman-' + role + ':' + tag)
+function build(role, tag) {
+  const web = role === 'web'
+  execFileSync(
+    'docker',
+    [
+      'buildx',
+      'build',
+      '--load',
+      '--platform',
+      'linux/amd64',
+      '-t',
+      image(role, tag),
+      '-f',
+      'docker/selfhost/' + (web ? 'web' : 'agent') + '.Dockerfile',
+      ...(web ? [] : ['--target', role === 'agent' ? 'runtime' : 'migrate']),
+      '.',
+    ],
+    { stdio: ['ignore', 2, 2] },
+  )
 }
 
-async function create() {
+function save(dir, file, refs) {
+  execFileSync(
+    'bash',
+    [
+      '-o',
+      'pipefail',
+      '-c',
+      'docker save "$@" | gzip -1 > "$0"',
+      file,
+      ...refs,
+    ],
+    { cwd: dir, stdio: ['ignore', 2, 2] },
+  )
+}
+
+async function create(meta, changed, previous) {
   await mkdir(root, { recursive: true })
   if ((await readdir(root)).includes(version))
     throw Error('归档已存在，拒绝覆盖')
   const tmp = await mkdtemp(join(root, '.packing-'))
   try {
-    for (const file of files.slice(1, 4)) {
+    for (const file of configs)
       await copyFile(
         file === 'release.sh' ? 'docker/production/release.sh' : file,
         join(tmp, file),
       )
-    }
-    execFileSync(
-      'bash',
-      [
-        '-o',
-        'pipefail',
-        '-c',
-        'docker save "$@" | gzip -1 > images.tar.gz',
-        'save',
-        ...images,
-      ],
-      { cwd: tmp, stdio: 'inherit' },
-    )
-    const meta = {
-      format,
-      version,
-      createdAt: new Date().toISOString(),
-      platform: 'linux/amd64',
-      images,
+    if (meta.format === legacy) save(tmp, 'images.tar.gz', meta.images)
+    else {
+      // 固化完整镜像引用，回退时不需要解析旧版本之间的链式依赖。
+      const path = join(tmp, configs[0])
+      let yaml = await readFile(path, 'utf8')
+      for (const [i, role] of roles.entries()) {
+        const marker = image(role, '${RELEASE_TAG:?Set RELEASE_TAG}')
+        if (!yaml.includes(marker))
+          throw Error('生产 Compose 缺少镜像占位符 ' + role)
+        yaml = yaml.replace(marker, meta.images[i])
+        if (changed.includes(role)) save(tmp, tar(role), [meta.images[i]])
+        else
+          await copyFile(
+            join(previous, tar(role)),
+            join(tmp, tar(role)),
+            constants.COPYFILE_FICLONE,
+          )
+      }
+      await writeFile(path, yaml)
     }
     await writeFile(
       join(tmp, 'manifest.json'),
       JSON.stringify(meta, null, 2) + '\n',
     )
-    await writeFile(join(tmp, 'SHA256SUMS'), await sums(tmp))
+    await writeFile(join(tmp, 'SHA256SUMS'), await sums(tmp, meta))
     await rename(tmp, target)
   } finally {
     await rm(tmp, { recursive: true, force: true })
   }
 }
 
+function manifest() {
+  return {
+    format: legacy,
+    version,
+    createdAt: new Date().toISOString(),
+    platform: 'linux/amd64',
+    images: roles.map(role => image(role, version)),
+  }
+}
+
+// stdout 是 deploy.sh 的传输清单，构建日志只写 stderr。
+async function publish() {
+  let base, previous
+  if (baseline && option !== 'all') {
+    if (!pattern.test(baseline)) throw Error('无效服务器基准')
+    previous = join(root, baseline)
+    try {
+      const meta = await verify(previous, baseline)
+      if (meta.format === format && meta.inputs) base = meta
+    } catch {
+      console.error('本地没有通过校验的基准归档')
+    }
+  }
+  if (!base) console.error('将执行全量发布以建立基准')
+  const before = snapshot()
+  const {
+    build: changed,
+    inputs,
+    configure,
+  } = plan(option, before, base?.inputs)
+  if (!changed.length && !configure) return
+  for (const role of changed) build(role, version)
+  if (JSON.stringify(snapshot()) !== JSON.stringify(before))
+    throw Error('构建过程中输入已变化，请重试')
+  const meta = {
+    ...manifest(),
+    format,
+    inputs,
+    images: roles.map((r, i) =>
+      changed.includes(r) ? image(r, version) : base.images[i],
+    ),
+  }
+  await create(meta, changed, previous)
+  await verify(target, version)
+  const services = changed.filter(r => r !== 'migrate')
+  const scope = !configure && services.length === 1 ? services[0] : 'both'
+  console.log([scope, ...changed.map(tar)].join(' '))
+}
 async function prune(keep) {
   const previous = []
   for (const tag of await readdir(root)) {
     if (!pattern.test(tag) || tag === version) continue
     const path = join(root, tag)
     try {
-      previous.push({ path, time: await verify(path, tag) })
+      previous.push({
+        path,
+        time: Date.parse((await verify(path, tag)).createdAt),
+      })
     } catch {
       console.warn('跳过未通过校验的目录 ' + path)
     }
@@ -126,17 +221,32 @@ async function prune(keep) {
   }
 }
 
-try {
+async function main() {
+  if (action === 'build') {
+    for (const role of roles) build(role, 'local-verify')
+    return
+  }
   if (!pattern.test(version || '')) throw Error('请指定完整的发布版本号')
-  if (action === 'create') await create()
-  else if (!['verify', 'prune'].includes(action)) throw Error('未知归档操作')
-  await verify(target, version)
+  if (action === 'publish') return publish()
+  if (action === 'create') await create(manifest())
+  else if (!['restore', 'verify', 'prune'].includes(action))
+    throw Error('未知归档操作')
+  const meta = await verify(target, version)
+  if (action === 'restore') {
+    console.log(
+      'both ' +
+        (meta.format === legacy ? 'images.tar.gz' : roles.map(tar).join(' ')),
+    )
+    return
+  }
   console.log('归档校验通过 ' + target)
   if (action === 'prune') {
-    const count = process.argv[4]
-    if (!/^[1-9][0-9]{0,5}$/.test(count)) throw Error('无效的归档保留数量')
-    await prune(Number(count))
+    if (!/^[1-9][0-9]{0,5}$/.test(option)) throw Error('无效的归档保留数量')
+    await prune(Number(option))
   }
+}
+try {
+  await main()
 } catch (error) {
   console.error(error.message)
   process.exitCode = 1

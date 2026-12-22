@@ -1,4 +1,5 @@
 import os
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -43,6 +44,20 @@ class RetentionTest(unittest.TestCase):
         self.assertEqual({tuple(c[0]) for c in docker.call_args_list[2:]}, {
             ('image','rm', *[r + ':' + tag for r in retention.ROLES])
             for tag in self.tags[2:4]})
+
+    @patch('retention.docker')
+    def test_incremental(self, docker):
+        old, active = self.tags[0], self.tags[-1]
+        shared = ['feynman-agent:' + old, 'feynman-migrate:' + old]
+        refs = shared + ['feynman-web:' + active]
+        (self.base / active / 'manifest.json').write_text(json.dumps({
+            'version': active, 'format': 'feynman-release-v2', 'images': refs}))
+        docker.side_effect = ['\n'.join(self.images), 'feynman-agent:' + old] + [''] * 8
+        retention.clean(active, 1, self.base)
+        self.assertEqual([p.name for p in self.base.iterdir()], [active])
+        removed = [arg for call in docker.call_args_list[2:] for arg in call[0][2:]]
+        self.assertIn('feynman-web:' + old, removed)
+        self.assertTrue(set(removed).isdisjoint(refs))
 
     @patch('retention.docker')
     def test_local(self, docker):

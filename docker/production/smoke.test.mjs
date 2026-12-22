@@ -67,6 +67,32 @@ test('本地 amd64 镜像对临时外部 PostgreSQL 迁移，启动并代理登�
     compose('up', '-d', '--wait', 'db')
     compose('run', '--rm', '--no-deps', 'migrate')
     compose('up', '-d', '--wait', '--wait-timeout', '120', 'agent', 'web')
+    // 用临时标签模拟单端镜像升级，确认另一端容器没有被替换。
+    const changed = join(dir, 'changed.json')
+    const services = {}
+    files.push(changed)
+    for (const [role, untouched] of [
+      ['web', 'agent'],
+      ['agent', 'web'],
+    ]) {
+      writeFileSync(changed, JSON.stringify({ services }))
+      const old = compose('ps', '-q', role)
+      const other = compose('ps', '-q', untouched)
+      services[role] = { labels: { 'test.revision': 'next' } }
+      writeFileSync(changed, JSON.stringify({ services }))
+      compose(
+        'up',
+        '-d',
+        '--no-build',
+        '--wait',
+        '--wait-timeout',
+        '120',
+        '--no-deps',
+        role,
+      )
+      assert.notEqual(compose('ps', '-q', role), old)
+      assert.equal(compose('ps', '-q', untouched), other)
+    }
     const base = 'http://' + compose('port', 'web', '8080')
     const page = await fetch(base, { headers: { Accept: 'text/html' } })
     assert.equal(page.status, 200)

@@ -18,15 +18,29 @@ case "$(grep '^PRODUCTION_HTTPS=' "$config")" in
   PRODUCTION_HTTPS=false) ;;
   *) echo '请明确设置 PRODUCTION_HTTPS=true 或 false' >&2; exit 1 ;;
 esac
+release_docker() {
+  env -i HOME="$HOME" PATH="$PATH" RELEASE_TAG="$tag" docker "$@"
+}
 compose() {
-  env -i HOME="$HOME" PATH="$PATH" RELEASE_TAG="$tag" docker compose \
+  release_docker compose \
     --env-file "$config" -p feynman-production "${files[@]}" "$@"
 }
-compose config -q
+# 包括本次未传输的镜像，确保每个版本在本机都能完整回退。
+compose --profile migration config --images | while IFS= read -r ref; do
+  release_docker image inspect "$ref" >/dev/null || {
+    echo '镜像缺失，请执行 publish all 或从完整归档 restore' >&2
+    exit 1
+  }
+done
 case ${1:-} in
-  publish) compose run --rm --no-deps migrate ;;
+  publish) if [[ ${3:-yes} == yes ]]; then compose run --rm --no-deps migrate; fi ;;
   rollback|apply) ;; # 回退应用前由操作者确认数据库结构仍兼容
   *) exit 2 ;;
 esac
-compose up -d --no-build --wait --wait-timeout 120 agent web
+case ${2:-both} in
+  web|agent) targets=(--no-deps "$2") ;;
+  both) targets=(agent web) ;;
+  *) exit 2 ;;
+esac
+compose up -d --no-build --wait --wait-timeout 120 "${targets[@]}"
 printf '当前应用版本 %s\n' "$tag"
