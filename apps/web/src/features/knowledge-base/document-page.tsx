@@ -1,3 +1,4 @@
+import { usePageReady } from '@/components/workspace/page-ready'
 import {
   useCallback,
   useEffectEvent,
@@ -239,6 +240,7 @@ export function DocumentPage({
 
   const loaded = loadedKey === requestKey
   const currentDocument = loaded ? document : null
+  usePageReady(!!currentDocument && editorReady)
 
   const navigation = { sidebarCollapsed, onToggleSidebar, reserveTrafficLights }
   return (

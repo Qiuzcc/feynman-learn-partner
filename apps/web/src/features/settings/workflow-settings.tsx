@@ -207,6 +207,7 @@ export function WorkflowSettings() {
 
   return (
     <SettingsPage
+      ready={!loading && !loadError && !!settings}
       title="工作流"
       description="设置仅对新任务生效，不影响进行中的任务。"
     >

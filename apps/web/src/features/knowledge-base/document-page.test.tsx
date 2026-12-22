@@ -1,6 +1,14 @@
+import { PageReadyContext } from '@/components/workspace/page-ready'
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
-import { fireEvent, act, render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  act,
+  render,
+  screen,
+  within,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   Outlet,
@@ -104,7 +112,10 @@ function NavigationProbe() {
   )
 }
 
-async function renderRoute(entry = '/knowledge/doc-1') {
+async function renderRoute(
+  entry = '/knowledge/doc-1',
+  ready: (() => void) | null = null,
+) {
   const rootRoute = createRootRoute({
     component: () => (
       <>
@@ -126,12 +137,14 @@ async function renderRoute(entry = '/knowledge/doc-1') {
   function DocumentRouteComponent() {
     const { documentId } = documentRoute.useParams()
     return (
-      <DocumentPage
-        key={documentId}
-        documentId={documentId}
-        sidebarCollapsed={false}
-        onToggleSidebar={vi.fn()}
-      />
+      <PageReadyContext.Provider value={ready}>
+        <DocumentPage
+          key={documentId}
+          documentId={documentId}
+          sidebarCollapsed={false}
+          onToggleSidebar={vi.fn()}
+        />
+      </PageReadyContext.Provider>
     )
   }
   const routeTree = rootRoute.addChildren([listRoute, documentRoute])
@@ -166,7 +179,9 @@ beforeEach(() => {
 
 describe('KnowledgeDocumentRoute', () => {
   it('visits and renders the document in readonly mode by default', async () => {
-    await renderRoute()
+    const ready = vi.fn()
+    await renderRoute(undefined, ready)
+    await waitFor(() => expect(ready).toHaveBeenCalledOnce())
     expect(
       await screen.findByRole('textbox', { name: '文档正文' }),
     ).toHaveValue(document.content)

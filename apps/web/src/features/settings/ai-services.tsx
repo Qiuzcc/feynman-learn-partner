@@ -477,6 +477,7 @@ export function AiServices() {
   const failed = results.filter(r => r.status === 'failed').length
   return (
     <SettingsPage
+      ready={!!view}
       title="AI 服务"
       description={
         overview

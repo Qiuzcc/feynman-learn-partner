@@ -44,7 +44,7 @@ export function createAsyncView<P extends object>(
     }, [current])
     if (current === 'failed')
       return (
-        <div role="alert" className="p-4 text-meta">
+        <div data-async-pending role="alert" className="p-4 text-meta">
           {label}加载失败，请检查网络后
           <button
             type="button"
@@ -58,7 +58,11 @@ export function createAsyncView<P extends object>(
       )
     if (typeof current === 'string')
       return (
-        <div role="status" className="p-2 text-meta text-muted-foreground">
+        <div
+          data-async-pending
+          role="status"
+          className="p-2 text-meta text-muted-foreground"
+        >
           正在加载{label}…
         </div>
       )

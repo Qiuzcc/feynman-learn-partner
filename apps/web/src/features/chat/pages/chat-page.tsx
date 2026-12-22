@@ -1,3 +1,4 @@
+import { useChatPageReady } from './use-chat-page-ready'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Group,
@@ -76,6 +77,12 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
   const runtimeHasMessages =
     runtimeRecord?.hasMessages ??
     (runtimeRecord?.initialMessages.length ?? 0) > 0
+  const root = useRef<HTMLElement>(null)
+  useChatPageReady(
+    root,
+    !pending && !!loadedThreadId && !!runtimeRecord?.runtime,
+    runtimeHasMessages,
+  )
   const canShowDocPanel =
     !isDraft &&
     loadedThreadId !== null &&
@@ -184,7 +191,10 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
               }
             />
           )}
-          <main className="relative flex min-h-0 min-w-0 flex-1 @container">
+          <main
+            ref={root}
+            className="relative flex min-h-0 min-w-0 flex-1 @container"
+          >
             {error ? (
               <div
                 role="alert"

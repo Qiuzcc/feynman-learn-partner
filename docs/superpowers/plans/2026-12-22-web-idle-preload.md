@@ -97,7 +97,7 @@ expect(mermaid.render).not.toHaveBeenCalled()
 
 **接口：** 导出 `PageReadyContext = createContext<(() => void) | null>(null)`、`usePageReady(ready: boolean): void`。聊天页使用 `useChatPageReady(root: RefObject<HTMLElement | null>, available: boolean, hasMessages: boolean): void`。缺少接收方时不启动观察。页面不接触资源清单或队列。
 
-- [ ] 先在页面测试中注入 spy。用可控帧和可见性测试替身，覆盖空会话、隐藏的旧会话、输入框禁用、骨架、虚拟列表末项仍在视口外、消息模块仍待加载、准备中卸载。模拟真实路由切换时，旧回调必须失效。
+- [x] 先在页面测试中注入 spy。用可控帧和可见性测试替身，覆盖空会话、隐藏的旧会话、输入框禁用、骨架、虚拟列表末项仍在视口外、消息模块仍待加载、准备中卸载。模拟真实路由切换时，旧回调必须失效。
 
 ```tsx
 const ready = vi.fn()
@@ -112,10 +112,10 @@ page.rerender(tree(true))
 await waitFor(() => expect(ready).toHaveBeenCalledTimes(1))
 ```
 
-- [ ] 让 Probe 调用 usePageReady。运行 `pnpm --filter web test page-ready chat-page knowledge-page document-page overview-page settings-ui speech-settings app-shell`，确认缺少就绪入口和实际页面上报。
-- [ ] 就绪条件成立后在 effect 中通过下一次绘制机会报告，条件撤销、回调更换和卸载时取消。聊天页在当前内容容器内检查 `!pending`、运行时已挂载、非 hidden/inert、可用的消息输入框。空会话无需等消息。历史会话还需末行内容可见、骨架及末行异步占位消失。列表用 `data-last-message` 标记 `item.index === count - 1`，占位用 `data-async-pending`。用局部 MutationObserver 跟踪挂载和替换，以 IntersectionObserver 确认可见，首次检查覆盖已经渲染的情况。目标切换、报告成功或卸载时解除观察，不轮询、不读取消息正文。
-- [ ] 复用当前页面数据。知识库与概览等首批数据成功，空结果也可用。详情等当前文档匹配且 editorReady。录音页等当前 room.session 可用。设置页在 SettingsPage 增加 `ready?: boolean`，默认 true 供外观和账户使用，异步页传入表单数据可用条件。语音和搜索在 ServiceProviderSettings 的提前返回前按 settings 状态调用 hook。加载、错误、布局、重定向和隐藏内容均不能提前报告，所有 hook 保持无条件调用。
-- [ ] 重跑定向测试及 `pnpm --filter web test virtual-message-list settings-layout model-settings workflow-settings room-page`。确认状态从加载到成功才上报，失败后重试有效，无接收方时原交互不变。提交 `feat(web): 在目标页面可操作后报告首屏就绪`。
+- [x] 让 Probe 调用 usePageReady。运行 `pnpm --filter web test page-ready chat-page knowledge-page document-page overview-page settings-ui speech-settings app-shell`，确认缺少就绪入口和实际页面上报。
+- [x] 就绪条件成立后在 effect 中通过下一次绘制机会报告，条件撤销、回调更换和卸载时取消。聊天页在当前内容容器内检查 `!pending`、运行时已挂载、非 hidden/inert、可用的消息输入框。空会话无需等消息。历史会话还需末行内容可见、骨架及末行异步占位消失。列表用 `data-last-message` 标记 `item.index === count - 1`，占位用 `data-async-pending`。用局部 MutationObserver 跟踪挂载和替换，以 IntersectionObserver 确认可见，首次检查覆盖已经渲染的情况。目标切换、报告成功或卸载时解除观察，不轮询、不读取消息正文。
+- [x] 复用当前页面数据。知识库与概览等首批数据成功，空结果也可用。详情等当前文档匹配且 editorReady。录音页等当前 room.session 可用。设置页在 SettingsPage 增加 `ready?: boolean`，默认 true 供外观和账户使用，异步页传入表单数据可用条件。语音和搜索在 ServiceProviderSettings 的提前返回前按 settings 状态调用 hook。加载、错误、布局、重定向和隐藏内容均不能提前报告，所有 hook 保持无条件调用。
+- [x] 重跑定向测试及 `pnpm --filter web test virtual-message-list settings-layout model-settings workflow-settings room-page`。确认状态从加载到成功才上报，失败后重试有效，无接收方时原交互不变。提交 `feat(web): 在目标页面可操作后报告首屏就绪`。
 
 ### Task 4：实现每批最多两项的空闲队列
 

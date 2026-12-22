@@ -1,3 +1,4 @@
+import { usePageReady } from '@/components/workspace/page-ready'
 import {
   useCallback,
   useEffect,
@@ -70,6 +71,7 @@ export function KnowledgePage({
   }, [])
   const loadKey = requestKey + ':' + reloadVersion
   const loading = query !== debouncedQuery || completed?.key !== loadKey
+  usePageReady(!loading && !completed?.error)
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] =
     useState<KnowledgeDocumentSummary | null>(null)

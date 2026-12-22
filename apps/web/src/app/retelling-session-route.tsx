@@ -1,3 +1,4 @@
+import { usePageReady } from '@/components/workspace/page-ready'
 import { useBlocker } from '@tanstack/react-router'
 import { RoomPage } from '@/features/retelling/room-page'
 import { useRetelling } from '@/features/retelling/use-retelling'
@@ -10,6 +11,7 @@ export function RetellingSessionRoute({
   onBack: () => void
 }) {
   const room = useRetelling(sessionId)
+  usePageReady(room.session?.id === sessionId)
   const busy =
     room.phase === 'recording' ||
     room.phase === 'connecting' ||

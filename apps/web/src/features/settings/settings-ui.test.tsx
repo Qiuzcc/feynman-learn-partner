@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { PageReadyContext } from '@/components/workspace/page-ready'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
-import { SettingsActions } from './settings-ui'
+import { SettingsPage, SettingsActions } from './settings-ui'
 
 it('keeps recovery separate from form submission and announces feedback once', async () => {
   const user = userEvent.setup()
@@ -27,4 +28,20 @@ it('keeps recovery separate from form submission and announces feedback once', a
   expect(submit).not.toHaveBeenCalled()
   await user.click(save!)
   expect(submit).toHaveBeenCalledOnce()
+})
+
+it('waits for the settings form when required', async () => {
+  const report = vi.fn()
+  const tree = (ready: boolean) => (
+    <PageReadyContext.Provider value={report}>
+      <SettingsPage ready={ready} title="a" description="b">
+        {null}
+      </SettingsPage>
+    </PageReadyContext.Provider>
+  )
+  const page = render(tree(false))
+  await new Promise(requestAnimationFrame)
+  expect(report).not.toHaveBeenCalled()
+  page.rerender(tree(true))
+  await waitFor(() => expect(report).toHaveBeenCalledOnce())
 })

@@ -1,3 +1,4 @@
+import { usePageReady } from '@/components/workspace/page-ready'
 import { useState } from 'react'
 import {
   CalendarDays,
@@ -430,6 +431,7 @@ export function OverviewPage({ onOpen }: { onOpen: (id: string) => void }) {
     loadOverview,
     today.toLocaleDateString('sv-SE'),
   )
+  usePageReady(!!data && !failed)
   if (failed)
     return (
       <p className="m-auto" role="alert">

@@ -213,6 +213,7 @@ export function VirtualMessageList({
             <div
               key={item.key}
               data-index={item.index}
+              data-last-message={item.index === count - 1 || undefined}
               ref={virtualizer.measureElement}
               style={{
                 position: 'absolute',

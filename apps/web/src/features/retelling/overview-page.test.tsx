@@ -1,3 +1,4 @@
+import { PageReadyContext } from '@/components/workspace/page-ready'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -111,10 +112,16 @@ function setup(
     return new Response(null, { status: 404 })
   })
   vi.stubGlobal('fetch', fetcher)
-  render(<OverviewPage onOpen={onOpen} />, {
-    wrapper: withWorkspaceScope(scope),
-  })
-  return { onOpen, creates, user: userEvent.setup(), fetcher }
+  const ready = vi.fn()
+  render(
+    <PageReadyContext.Provider value={ready}>
+      <OverviewPage onOpen={onOpen} />
+    </PageReadyContext.Provider>,
+    {
+      wrapper: withWorkspaceScope(scope),
+    },
+  )
+  return { ready, onOpen, creates, user: userEvent.setup(), fetcher }
 }
 
 it('同文档三轮只算一次完成', async () => {
@@ -208,7 +215,9 @@ it('搜索和状态筛选仅作用于列表，原文已删除只能回看', asyn
 })
 
 it('空库引导到知识库', async () => {
-  setup([])
+  const { ready } = setup([])
+  expect(ready).not.toHaveBeenCalled()
+  await waitFor(() => expect(ready).toHaveBeenCalledOnce())
   expect(await screen.findByRole('link', { name: /知识库/ })).toHaveAttribute(
     'href',
     '#/knowledge',
