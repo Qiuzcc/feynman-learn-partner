@@ -48,15 +48,57 @@ async function worker() {
         networkStrategy: 'public',
         collectorEndpoint,
         metricFlushIntervalMs: 400,
+        spanProcessors: [
+          {
+            setContextManager() {},
+            onStart() {},
+            async forceFlush() {},
+            async shutdown() {},
+            onEnd(span) {
+              process.send({
+                kind: span.kind,
+                name: span.name,
+                attributes: span.attributes,
+                ...span.spanContext(),
+                parent: span.parentSpanContext?.spanId,
+              })
+            },
+          },
+        ],
       },
       message => console.info(message),
     )
   }
-  const http = await import('node:http')
-  const server = http.createServer((req, res) => {
+  const { Hono } = await import('hono')
+  const { serve } = await import('@hono/node-server')
+  const { tsImport } = await import('tsx/esm/api')
+  const { httpTelemetry } = await tsImport(
+    '../../src/api/http-telemetry.ts',
+    import.meta.url,
+  )
+  const app = new Hono()
+  if (telemetry) app.use('*', httpTelemetry(telemetry))
+  app.get('/', c => {
     global.gc()
-    res.end('ok')
+    return c.text('ok')
   })
+  app.post('/chat/personalAssistant', c => c.text('PRIVATE_TEST_SENTINEL', 500))
+  app.get('/conversations/:id/messages', c => c.text('ok'))
+  app.get(
+    '/slow',
+    () =>
+      new Response(
+        new ReadableStream({
+          async start(controller) {
+            controller.enqueue(new TextEncoder().encode('first'))
+            await delay(620)
+            if (controller.desiredSize !== null) controller.close()
+          },
+        }),
+      ),
+  )
+  const server = serve({ fetch: app.fetch, hostname: host, port: 0 })
+  await once(server, 'listening')
   process.on('message', async cmd => {
     if (cmd === 'close') {
       server.close()
@@ -64,7 +106,7 @@ async function worker() {
       process.disconnect()
     }
   })
-  process.send(await listen(server))
+  process.send('http://' + host + ':' + server.address().port)
 }
 if (process.send && process.argv[1] === fileURLToPath(import.meta.url))
   await worker()
@@ -100,6 +142,10 @@ export async function withApmFixture(
   )
   child.stdout.on('data', data => logs.push(data.toString()))
   child.stderr.on('data', data => logs.push(data.toString()))
+  const spans = []
+  child.on('message', span => {
+    if (typeof span === 'object') spans.push(span)
+  })
   const exit = once(child, 'exit')
   const timer = setTimeout(() => child.kill('SIGKILL'), 20000)
   try {
@@ -120,7 +166,7 @@ export async function withApmFixture(
     child.send('close')
     const [code] = await exit
     assert.equal(code, 0, logs.join(''))
-    return { ...reports, logs: logs.join('') }
+    return { ...reports, spans, logs: logs.join('') }
   } finally {
     clearTimeout(timer)
     if (child.exitCode === null && !child.signalCode) child.kill('SIGKILL')

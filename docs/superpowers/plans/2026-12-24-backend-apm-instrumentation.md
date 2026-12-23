@@ -69,7 +69,7 @@
 
 **接口** 用 `Telemetry.bindRequest(requestId: string): void` 替代 `http.run/complete`，空实现无副作用。保留 `httpTelemetry(telemetry)`、`requestContext(req)` 和 `createProbe()` 返回的可调用对象及 `close()`。依赖任务 1 的夹具和任务 2 的策略。测试驱动进程用 IPC 获取服务进程的 Span 摘要，浏览器探针只转发测试追踪头。
 
-- [ ] 写 `inbound` 场景。真实 Node 监听端口接入 Hono 中间件，发出带父链路的聊天 POST、并发动态路径、慢流、500、404、预检、健康检查和断连请求。先运行 `pnpm --filter agent build && node apps/agent/tests/smoke/apm-native.mjs inbound`，预期缺标准请求指标。对单个请求和对应批次分别断言，不能按收到的批次数替代实际调用次数。
+- [x] 写 `inbound` 场景。真实 Node 监听端口接入 Hono 中间件，发出带父链路的聊天 POST、并发动态路径、慢流、500、404、预检、健康检查和断连请求。先运行 `pnpm --filter agent build && node apps/agent/tests/smoke/apm-native.mjs inbound`，预期缺标准请求指标。对单个请求和对应批次分别断言，不能按收到的批次数替代实际调用次数。
 
 ```js
 // 仅筛选这次请求的服务端 Span，独立核对标准指标批次。
@@ -80,12 +80,12 @@ assert.ok(metrics.includes('arms_rpc_requests_count'))
 assert.ok(metrics.includes('arms_rpc_requests_seconds'))
 ```
 
-- [ ] 重写 `createProbe`，通过回环请求查询已结束的 Server Span，按请求号关联，保留返回的 `requestId/traceId/parent`。让 `checkSampling()` 验证有效父级、未采样父级、非法父级和独立根采样。迁移 `telemetry-export.mjs` 中的手动 HTTP 驱动，保留业务指标、分桶、请求号和敏感值断言。原有禁止所有 socket 的模拟器仅用于纯业务导出，真实 HTTP 交给新夹具。
-- [ ] 在同一提交中启用 HTTP 入站并删除 `httpObserver`、`SafeHttp`、手动父级提取、重复状态及结束逻辑。暂设 `disableOutgoingRequestInstrumentation: true` 至任务 4。保留请求号原适用范围、WeakMap、CORS 和响应头。调用 SDK 当前上下文获取 Span 并绑定编号，禁止自行结束自动 Span。追踪异常、未采样或无活动 Span 时业务仅执行一次。
-- [ ] 核对测试中对 `http` 禁用的旧断言及所有 `Telemetry` 替身。验证 `X-Request-Id` 不接受调用者伪造、并发不串号、流不被预读。保留开发终端的采样和请求关联提示，不打印 URL、编号或请求内容。
-- [ ] 重跑构建和 `inbound`。每个被采样的正常请求只有一个 Server Span。断言实际 HTTP 批次含 `arms_rpc_requests_count`、`arms_rpc_requests_seconds`，按请求增量验证 500 错误、慢请求与动态路径聚合。未采样仍计数。确认签名、密码、Cookie 等测试值不在解压后的业务载荷、指标、错误事件或日志中。
-- [ ] 运行 `pnpm --filter agent exec node --import tsx --test tests/integration/api/http-telemetry.integration.ts`、`node apps/agent/tests/smoke/telemetry-export.mjs` 和 `node --input-type=module -e "const m = await import('./apps/agent/tests/smoke/telemetry.smoke.mjs'); await m.checkBootstrap(); await m.checkSampling()"`，预期全部通过。
-- [ ] 提交 `refactor(agent): 由 HTTP 插桩接管服务端请求追踪和统计`。
+- [x] 重写 `createProbe`，通过回环请求查询已结束的 Server Span，按请求号关联，保留返回的 `requestId/traceId/parent`。让 `checkSampling()` 验证有效父级、未采样父级、非法父级和独立根采样。迁移 `telemetry-export.mjs` 中的手动 HTTP 驱动，保留业务指标、分桶、请求号和敏感值断言。原有禁止所有 socket 的模拟器仅用于纯业务导出，真实 HTTP 交给新夹具。
+- [x] 在同一提交中启用 HTTP 入站并删除 `httpObserver`、`SafeHttp`、手动父级提取、重复状态及结束逻辑。暂设 `disableOutgoingRequestInstrumentation: true` 至任务 4。保留请求号原适用范围、WeakMap、CORS 和响应头。调用 SDK 当前上下文获取 Span 并绑定编号，禁止自行结束自动 Span。追踪异常、未采样或无活动 Span 时业务仅执行一次。
+- [x] 核对测试中对 `http` 禁用的旧断言及所有 `Telemetry` 替身。验证 `X-Request-Id` 不接受调用者伪造、并发不串号、流不被预读。保留开发终端的采样和请求关联提示，不打印 URL、编号或请求内容。
+- [x] 重跑构建和 `inbound`。每个被采样的正常请求只有一个 Server Span。断言实际 HTTP 批次含 `arms_rpc_requests_count`、`arms_rpc_requests_seconds`，按请求增量验证 500 错误、慢请求与动态路径聚合。未采样仍计数。确认签名、密码、Cookie 等测试值不在解压后的业务载荷、指标、错误事件或日志中。
+- [x] 运行 `pnpm --filter agent exec node --import tsx --test tests/integration/api/http-telemetry.integration.ts`、`node apps/agent/tests/smoke/telemetry-export.mjs` 和 `node --input-type=module -e "const m = await import('./apps/agent/tests/smoke/telemetry.smoke.mjs'); await m.checkBootstrap(); await m.checkSampling()"`，预期全部通过。
+- [x] 提交 `refactor(agent): 由 HTTP 插桩接管服务端请求追踪和统计`。
 
 ### Task 4：开启出站 HTTP、HTTPS 和 Undici
 

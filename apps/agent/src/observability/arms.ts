@@ -1,10 +1,9 @@
 import { NodeSDK, type NodeSDKConfiguration } from '@loongsuite/cms_node_sdk'
-import { SpanKind, SpanStatusCode } from '@opentelemetry/api'
+import { networkPolicy } from './http-policy'
 import { readFileSync } from 'node:fs'
-import { AsyncLocalStorage } from 'node:async_hooks'
 import type { ApmDebug } from './debug'
 import type { ApmConfig } from '../config/apm'
-import { createTelemetry, type HttpObserver, type Telemetry } from './telemetry'
+import { createTelemetry, type Telemetry } from './telemetry'
 import { createSignalSink, customCounter } from './signals'
 
 // 1.0.13 merges defaults. An empty object would enable automatic AI and HTTP capture.
@@ -24,8 +23,10 @@ function release() {
 }
 export function armsOptions(c: ApmConfig): NodeSDKConfiguration {
   const { mode, rootPercent, ...connection } = c
+  const policy = networkPolicy()
   return {
     ...connection,
+    ...policy,
     remoteConfig: { mode: 'local' },
     content: { genai: { enabled: false } },
     openTelemetryCompatibility: { enabled: false },
@@ -41,6 +42,10 @@ export function armsOptions(c: ApmConfig): NodeSDKConfiguration {
     },
     instrumentations: {
       ...Object.fromEntries(plugins.map(k => [k, { enabled: false }])),
+      http: {
+        ...policy.instrumentations?.http,
+        disableOutgoingRequestInstrumentation: true,
+      },
       runtime: {
         enabled: true,
         collectV8HeapMetrics: true,
@@ -64,70 +69,6 @@ export function armsOptions(c: ApmConfig): NodeSDKConfiguration {
     metricEnableRuntimeStats: false,
   }
 }
-export function httpObserver(sdk: NodeSDK, debug?: ApmDebug): HttpObserver {
-  const local = new AsyncLocalStorage<HttpObserver['complete']>()
-  return {
-    async run(input, next) {
-      let execute = next,
-        finish = () => {}
-      try {
-        const cm = sdk.getContextManager(),
-          tm = sdk.getTracerManager(),
-          root = tm.deleteSpan(cm.active())
-        const parent = input.traceparent
-          ? sdk
-              .getPropagationManager()
-              .extract(root, { traceparent: input.traceparent })
-          : root
-        const span = tm.getTracer('flp').startSpan(
-          input.method + ' ' + input.route,
-          {
-            kind: SpanKind.SERVER,
-            attributes: {
-              'http.route': input.route,
-              'http.request.method': input.method,
-              'flp.request_id': input.requestId,
-            },
-          },
-          parent,
-        )
-        debug?.(
-          `HTTP span${input.route === '/chat/personalAssistant' ? ' chat.stream' : ''} recording=${span.isRecording()} parent=${!!input.traceparent}`,
-        )
-        const ctx = tm.setSpan(parent, span)
-        let complete = false
-        const close: HttpObserver['complete'] = (status, code) => {
-          if (complete) return
-          complete = true
-          try {
-            span.setAttribute('http.response.status_code', status)
-            if (status >= 500) {
-              span.setStatus({ code: SpanStatusCode.ERROR })
-              span.addEvent('exception', {
-                'exception.type': code ?? 'unknown',
-              })
-            }
-          } catch {
-          } finally {
-            try {
-              span.end()
-            } catch {}
-          }
-        }
-        finish = () => close(500)
-        execute = () => local.run(close, () => cm.with(ctx, next))
-      } catch {
-        debug?.('HTTP span unavailable')
-      }
-      try {
-        return await execute()
-      } finally {
-        finish()
-      }
-    },
-    complete: (status, code) => local.getStore()?.(status, code),
-  }
-}
 export async function createArmsTelemetry(
   config: ApmConfig,
   debug?: ApmDebug,
@@ -148,7 +89,22 @@ export async function createArmsTelemetry(
     let closing: Promise<void> | undefined
     return {
       ...telemetry,
-      http: httpObserver(sdk, debug),
+      bindRequest(id) {
+        const span = sdk
+          .getTracerManager()
+          .getSpan(sdk.getContextManager().active())
+        span?.setAttribute('flp.request_id', id)
+        debug?.(`HTTP span recording=${span?.isRecording() ?? false}`)
+      },
+      withoutBaggage(next) {
+        // Do not let inbound W3C baggage flow to third-party providers.
+        const cm = sdk.getContextManager()
+        const pm = sdk.getPropagationManager()
+        const current = cm.active()
+        return pm.getBaggage(current)
+          ? cm.with(pm.deleteBaggage(current), next)
+          : next()
+      },
       shutdown: () => (closing ??= sdk.shutdown()),
     }
   } catch {

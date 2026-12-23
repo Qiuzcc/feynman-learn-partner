@@ -6,12 +6,6 @@ import type { OperationContext } from '../observability/operation'
 const contexts = new WeakMap<Request, OperationContext>()
 export const requestContext = (req: Request): OperationContext =>
   contexts.get(req) ?? {}
-export function validParent(value: string | undefined) {
-  const parts = value?.match(/^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/)
-  return parts && !/^0+$/.test(parts[1]!) && !/^0+$/.test(parts[2]!)
-    ? value
-    : undefined
-}
 const routes = [
   '/chat/personalAssistant',
   '/public-services/status',
@@ -36,19 +30,17 @@ export function safeRoute(method: string, path: string): string | null {
 export function httpTelemetry(telemetry: Telemetry): MiddlewareHandler {
   return async (c, next) => {
     if (telemetry === noopTelemetry) return next()
-    const method = c.req.method,
-      route = safeRoute(method, c.req.path)
-    if (!route) return next()
-    const requestId = randomUUID(),
-      traceparent = validParent(c.req.header('traceparent'))
-    contexts.set(c.req.raw, { requestId })
-    return telemetry.http.run(
-      { method, route, requestId, ...(traceparent && { traceparent }) },
-      async () => {
-        await next()
-        c.header('X-Request-Id', requestId)
-        telemetry.http.complete(c.res.status)
-      },
-    )
+    return telemetry.withoutBaggage(async () => {
+      if (!safeRoute(c.req.method, c.req.path)) return next()
+      const requestId = randomUUID()
+      contexts.set(c.req.raw, { requestId })
+      try {
+        telemetry.bindRequest(requestId)
+      } catch {
+        /* optional */
+      }
+      await next()
+      c.header('X-Request-Id', requestId)
+    })
   }
 }

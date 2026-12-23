@@ -25,7 +25,89 @@ async function runtime() {
   )
   assert.equal(off.metrics.length + off.metadata.length + off.traces.length, 0)
 }
-const scenarios = { runtime }
+function verifyClean({ metrics, traces, metadata, logs }) {
+  for (const payload of [...metrics, ...traces, ...metadata, logs])
+    assert.ok(
+      !payload.includes('PRIVATE_TEST_SENTINEL'),
+      'secret in exported telemetry',
+    )
+}
+async function inbound() {
+  const unsampled = await withApmFixture(
+    { source: true, rootPercent: 0 },
+    async ({ origin }) => {
+      const response = await fetch(origin + '/chat/personalAssistant', {
+        method: 'POST',
+      })
+      assert.ok(response.headers.get('X-Request-Id'))
+      await response.text()
+    },
+  )
+  assert.equal(unsampled.spans.length, 0)
+  assert.ok(
+    Buffer.concat(unsampled.metrics).includes('arms_rpc_requests_count'),
+  )
+  const parent = 'b'.repeat(16)
+  const traceId = 'a'.repeat(32)
+  const ids = new Map()
+  const result = await withApmFixture({}, async ({ origin }) => {
+    const res = await fetch(
+      origin + '/chat/personalAssistant?token=PRIVATE_TEST_SENTINEL',
+      {
+        method: 'POST',
+        headers: {
+          traceparent: '00-' + traceId + '-' + parent + '-01',
+          cookie: 'sid=PRIVATE_TEST_SENTINEL',
+          'X-Request-Id': 'caller',
+        },
+      },
+    )
+    assert.equal(res.status, 500)
+    await res.text()
+    ids.set('POST /chat/personalAssistant', res.headers.get('X-Request-Id'))
+    await Promise.all(
+      ['dynamicA', 'dynamicB'].map(async id => {
+        const path = '/conversations/' + id + '/messages'
+        const r = await fetch(origin + path)
+        ids.set('GET ' + path, r.headers.get('X-Request-Id'))
+        await r.text()
+      }),
+    )
+    await (await fetch(origin + '/readyz')).text()
+    await (
+      await fetch(origin + '/chat/personalAssistant', { method: 'OPTIONS' })
+    ).text()
+    assert.equal((await fetch(origin + '/new-route')).status, 404)
+    const slow = await fetch(origin + '/slow')
+    assert.equal(await slow.text(), 'first')
+    await (await fetch(origin + '/slow')).body.cancel()
+    await delay(60)
+  })
+  verifyClean(result)
+  const metrics = Buffer.concat(result.metrics)
+  for (const suffix of ['count', 'seconds', 'error_count', 'slow_count'])
+    assert.ok(
+      metrics.includes('arms_rpc_requests_' + suffix),
+      'missing HTTP ' + suffix,
+    )
+  assert.ok(metrics.includes('/conversations/:id/messages'))
+  assert.ok(!metrics.includes('dynamicA'))
+  const servers = result.spans.filter(s => s.kind === 1)
+  assert.equal(servers.length, 6)
+  assert.ok(servers.some(s => s.name === 'GET /new-route'))
+  assert.equal(new Set(ids.values()).size, 3)
+  for (const [name, id] of ids) {
+    assert.ok(id && id !== 'caller')
+    const matching = servers.filter(s => s.attributes['flp.request_id'] === id)
+    assert.equal(matching.length, 1)
+    assert.equal(matching[0].name, name)
+    if (name.startsWith('POST')) {
+      assert.equal(matching[0].traceId, traceId)
+      assert.equal(matching[0].parent, parent)
+    }
+  }
+}
+const scenarios = { runtime, inbound }
 const scenario = process.argv[2]
 assert.ok(scenario === 'all' || Object.hasOwn(scenarios, scenario))
 for (const [name, test] of Object.entries(scenarios)) {

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { safeRoute, validParent } from './http-telemetry'
-it('drops excluded paths and invalid contexts', () => {
+import { safeRoute } from './http-telemetry'
+it('limits request IDs to supported paths', () => {
   for (const p of [
     '/auth/login',
     '/settings',
@@ -9,10 +9,7 @@ it('drops excluded paths and invalid contexts', () => {
     '/documents/foo/bar/baz',
   ])
     expect(safeRoute('GET', p)).toBeNull()
-  for (const p of [
-    '00-' + '0'.repeat(32) + '-aaaaaaaaaaaaaaaa-01',
-    'too long'.repeat(100),
-    '00-123',
-  ])
-    expect(validParent(p)).toBeUndefined()
+  expect(safeRoute('GET', '/conversations/id/messages')).toBe(
+    '/conversations/:id/messages',
+  )
 })
