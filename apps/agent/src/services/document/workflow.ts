@@ -36,6 +36,10 @@ import type { Owner } from '../../auth/identity'
 import type { BackendPools } from '../../db/pools'
 
 type WorkflowDeps = {
+  documents?:
+    | import('../../observability/document-operation').DocumentObserver
+    | undefined
+  context?: import('../../observability/operation').OperationContext
   memory: Memory
   execution: ReturnType<typeof executionFor>
   runtime: BackendRuntime
@@ -154,7 +158,10 @@ function savedView(
 
 export function workflowFor(owner: Owner, deps: WorkflowDeps) {
   const scoped = memoryFor(deps)
-  const store = documentsFor(owner, deps.db)
+  const store = documentsFor(owner, deps.db, deps.documents, {
+    ...deps.context,
+    actor: owner.kind,
+  })
   async function reserveStage(): Promise<GuestOperation | undefined> {
     if (owner.kind !== 'anonymous') return
     return {
@@ -337,152 +344,163 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     guest?: GuestOperation,
     review?: 'outline' | 'document',
   ) {
-    const snapshotKey = { workflowName: KNOWLEDGE_DOC_WORKFLOW_ID, runId }
-    let snapshot: Awaited<
-      ReturnType<WorkflowsStorage['loadWorkflowSnapshot']>
-    > = null
-    let fence: RunFence | undefined
-    let renewTimer: ReturnType<typeof setInterval> | undefined
-    let stopTimer: ReturnType<typeof setInterval> | undefined
-    let run: WorkflowRun | undefined
-    let cancel = () => {}
+    deps.documents?.start(runId, execution.generation, {
+      ...deps.context,
+      actor: owner.kind,
+    })
     try {
-      const current = await deps.workflows.getRunOwnership({ runId })
-      if (current?.live)
-        throw new KnowledgeWorkflowError(409, 'Workflow run is busy')
-      const ownerId = randomUUID()
-      const claim = await deps.workflows.claimRunOwnership({
-        runId,
-        ownerId,
-        leaseMs: 300000,
-        expectedGeneration: current?.generation ?? 0,
-      })
-      if (!claim.acquired)
-        throw new KnowledgeWorkflowError(409, 'Workflow run is busy')
-      fence = { runId, generation: claim.record.generation, ownerId }
-      const claimedFence = fence
-      let renewing = false
-      cancel = () => {
-        if (!run) return
-        void withRunFence(claimedFence, () => run!.cancel()).catch(() => {})
-      }
-      renewTimer = setInterval(() => {
-        if (renewing || execution.signal.aborted) return
-        renewing = true
-        void renewOwnership(deps.workflows, claimedFence, 300000)
-          .catch(cancel)
-          .finally(() => {
-            renewing = false
-          })
-      }, 60000)
-      renewTimer.unref()
-      execution.signal.addEventListener('abort', cancel, { once: true })
-      run = await deps.workflow.createRun({
-        runId,
-        resourceId: owner.resourceId,
-      })
-      if ((await registration(runId)).status === 'cancelling') return
-      if (execution.signal.aborted) {
-        cancel()
-        throw new ExecutionError(409, 'Execution stopped')
-      }
-      let checking = false
-      stopTimer = setInterval(async () => {
-        if (checking) return
-        checking = true
-        try {
-          if ((await store.getRun(runId))?.status === 'cancelling' && stopTimer)
-            cancel()
-        } catch {
-          // 临时读取失败时由下一轮继续检查，执行权失效仍由续租逻辑中断。
-        } finally {
-          checking = false
-        }
-      }, 500)
-      stopTimer.unref()
-      // 保留确认前的暂停点，执行失败后仍由本次运行的持有者恢复。
-      if (review) {
-        snapshot = await deps.workflows.loadWorkflowSnapshot(snapshotKey)
-        if (snapshot?.status !== 'suspended')
-          throw new KnowledgeWorkflowError(409, 'Missing review snapshot')
-      }
-      const result = await withRunFence(claimedFence, () =>
-        launch(run!, requestContext),
-      )
-      if (review && result.status === 'failed') throw Error('Workflow failed')
-      await syncResult(runId, threadId, result, execution.generation)
-    } catch (error) {
-      const document = await store.savedDocument(runId)
-      const issue = guest?.blocked ?? publicError(error)
-      if (
-        !document &&
-        review &&
-        snapshot?.status === 'suspended' &&
-        fence &&
-        !execution.signal.aborted &&
-        (await registration(runId)).status === 'running'
-      ) {
-        // Mastra 在失败时会释放执行权。只在同一线程仍持有执行权时重新认领。
-        const latest = await deps.workflows.getRunOwnership({ runId })
-        if (!latest?.live) {
-          const ownerId = randomUUID()
-          const claim = await deps.workflows.claimRunOwnership({
-            runId,
-            ownerId,
-            leaseMs: 300000,
-            expectedGeneration: latest?.generation ?? 0,
-          })
-          if (!claim.acquired)
-            throw new KnowledgeWorkflowError(409, 'Workflow run is busy')
-          fence = { runId, ownerId, generation: claim.record.generation }
-        }
-        const restored = await deps.workflows.persistWorkflowSnapshot({
-          ...snapshotKey,
-          resourceId: owner.resourceId,
-          snapshot,
-          fence,
-          expectedStatus: ['failed', 'running', 'suspended'],
+      const snapshotKey = { workflowName: KNOWLEDGE_DOC_WORKFLOW_ID, runId }
+      let snapshot: Awaited<
+        ReturnType<WorkflowsStorage['loadWorkflowSnapshot']>
+      > = null
+      let fence: RunFence | undefined
+      let renewTimer: ReturnType<typeof setInterval> | undefined
+      let stopTimer: ReturnType<typeof setInterval> | undefined
+      let run: WorkflowRun | undefined
+      let cancel = () => {}
+      try {
+        const current = await deps.workflows.getRunOwnership({ runId })
+        if (current?.live)
+          throw new KnowledgeWorkflowError(409, 'Workflow run is busy')
+        const ownerId = randomUUID()
+        const claim = await deps.workflows.claimRunOwnership({
+          runId,
+          ownerId,
+          leaseMs: 300000,
+          expectedGeneration: current?.generation ?? 0,
         })
-        if (restored === false)
-          throw new KnowledgeWorkflowError(409, 'Workflow run changed')
-        await store.updateRun(
+        if (!claim.acquired)
+          throw new KnowledgeWorkflowError(409, 'Workflow run is busy')
+        fence = { runId, generation: claim.record.generation, ownerId }
+        const claimedFence = fence
+        let renewing = false
+        cancel = () => {
+          if (!run) return
+          void withRunFence(claimedFence, () => run!.cancel()).catch(() => {})
+        }
+        renewTimer = setInterval(() => {
+          if (renewing || execution.signal.aborted) return
+          renewing = true
+          void renewOwnership(deps.workflows, claimedFence, 300000)
+            .catch(cancel)
+            .finally(() => {
+              renewing = false
+            })
+        }, 60000)
+        renewTimer.unref()
+        execution.signal.addEventListener('abort', cancel, { once: true })
+        run = await deps.workflow.createRun({
           runId,
-          {
-            status: 'suspended',
-            suspendedStep: stepIdForKey(review),
-            blockedStage: 'document',
-            blockedCode:
-              issue?.code ??
-              (review === 'document' ? 'save_failed' : 'public_service_busy'),
-            blockedScope: issue?.scope ?? null,
-            blockedService: issue?.service ?? 'model',
-            updatedAt: new Date(),
-          },
-          execution.generation,
+          resourceId: owner.resourceId,
+        })
+        if ((await registration(runId)).status === 'cancelling') return
+        if (execution.signal.aborted) {
+          cancel()
+          throw new ExecutionError(409, 'Execution stopped')
+        }
+        let checking = false
+        stopTimer = setInterval(async () => {
+          if (checking) return
+          checking = true
+          try {
+            if (
+              (await store.getRun(runId))?.status === 'cancelling' &&
+              stopTimer
+            )
+              cancel()
+          } catch {
+            // 临时读取失败时由下一轮继续检查，执行权失效仍由续租逻辑中断。
+          } finally {
+            checking = false
+          }
+        }, 500)
+        stopTimer.unref()
+        // 保留确认前的暂停点，执行失败后仍由本次运行的持有者恢复。
+        if (review) {
+          snapshot = await deps.workflows.loadWorkflowSnapshot(snapshotKey)
+          if (snapshot?.status !== 'suspended')
+            throw new KnowledgeWorkflowError(409, 'Missing review snapshot')
+        }
+        const result = await withRunFence(claimedFence, () =>
+          launch(run!, requestContext),
         )
-        return
+        if (review && result.status === 'failed') throw Error('Workflow failed')
+        await syncResult(runId, threadId, result, execution.generation)
+      } catch (error) {
+        const document = await store.savedDocument(runId)
+        const issue = guest?.blocked ?? publicError(error)
+        if (
+          !document &&
+          review &&
+          snapshot?.status === 'suspended' &&
+          fence &&
+          !execution.signal.aborted &&
+          (await registration(runId)).status === 'running'
+        ) {
+          // Mastra 在失败时会释放执行权。只在同一线程仍持有执行权时重新认领。
+          const latest = await deps.workflows.getRunOwnership({ runId })
+          if (!latest?.live) {
+            const ownerId = randomUUID()
+            const claim = await deps.workflows.claimRunOwnership({
+              runId,
+              ownerId,
+              leaseMs: 300000,
+              expectedGeneration: latest?.generation ?? 0,
+            })
+            if (!claim.acquired)
+              throw new KnowledgeWorkflowError(409, 'Workflow run is busy')
+            fence = { runId, ownerId, generation: claim.record.generation }
+          }
+          const restored = await deps.workflows.persistWorkflowSnapshot({
+            ...snapshotKey,
+            resourceId: owner.resourceId,
+            snapshot,
+            fence,
+            expectedStatus: ['failed', 'running', 'suspended'],
+          })
+          if (restored === false)
+            throw new KnowledgeWorkflowError(409, 'Workflow run changed')
+          await store.updateRun(
+            runId,
+            {
+              status: 'suspended',
+              suspendedStep: stepIdForKey(review),
+              blockedStage: 'document',
+              blockedCode:
+                issue?.code ??
+                (review === 'document' ? 'save_failed' : 'public_service_busy'),
+              blockedScope: issue?.scope ?? null,
+              blockedService: issue?.service ?? 'model',
+              updatedAt: new Date(),
+            },
+            execution.generation,
+          )
+          return
+        }
+        if (document)
+          await store.updateRun(
+            runId,
+            { status: 'completed', suspendedStep: null, updatedAt: new Date() },
+            execution.generation,
+          )
+        else
+          await store.updateRun(
+            runId,
+            { status: 'failed', suspendedStep: null, updatedAt: new Date() },
+            execution.generation,
+          )
+      } finally {
+        clearInterval(stopTimer)
+        stopTimer = undefined
+        if (renewTimer) clearInterval(renewTimer)
+        execution.signal.removeEventListener('abort', cancel)
+        if (fence) await releaseOwnership(deps.workflows, fence, 300000)
+        const latest = await registration(runId)
+        if (latest.status === 'cancelling')
+          await finishCancellation(latest, execution)
       }
-      if (document)
-        await store.updateRun(
-          runId,
-          { status: 'completed', suspendedStep: null, updatedAt: new Date() },
-          execution.generation,
-        )
-      else
-        await store.updateRun(
-          runId,
-          { status: 'failed', suspendedStep: null, updatedAt: new Date() },
-          execution.generation,
-        )
     } finally {
-      clearInterval(stopTimer)
-      stopTimer = undefined
-      if (renewTimer) clearInterval(renewTimer)
-      execution.signal.removeEventListener('abort', cancel)
-      if (fence) await releaseOwnership(deps.workflows, fence, 300000)
-      const latest = await registration(runId)
-      if (latest.status === 'cancelling')
-        await finishCancellation(latest, execution)
+      deps.documents?.release(runId, execution.generation)
     }
   }
 
@@ -784,49 +802,58 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
     const run = await registration(runId)
     if (['completed', 'failed', 'cancelled'].includes(run.status)) return
     await deps.execution.withExecution(owner, run.threadId, async execution => {
-      const current = await registration(runId)
-      if (['completed', 'failed', 'cancelled'].includes(current.status)) return
-      if (current.status === 'cancelling')
-        return finishCancellation(current, execution)
-      const document = await store.savedDocument(runId)
-      if (document || current.savedAt) {
-        await store.updateRun(
-          runId,
-          { status: 'completed', suspendedStep: null, updatedAt: new Date() },
-          execution.generation,
-        )
-        return
-      }
-      if (!current.modelEntryId || !current.connectionId) {
+      deps.documents?.start(runId, execution.generation, {
+        actor: owner.kind,
+        recovered: true,
+      })
+      try {
+        const current = await registration(runId)
+        if (['completed', 'failed', 'cancelled'].includes(current.status))
+          return
+        if (current.status === 'cancelling')
+          return finishCancellation(current, execution)
+        const document = await store.savedDocument(runId)
+        if (document || current.savedAt) {
+          await store.updateRun(
+            runId,
+            { status: 'completed', suspendedStep: null, updatedAt: new Date() },
+            execution.generation,
+          )
+          return
+        }
+        if (!current.modelEntryId || !current.connectionId) {
+          await store.updateRun(
+            runId,
+            { status: 'failed', suspendedStep: null, updatedAt: new Date() },
+            execution.generation,
+          )
+          return
+        }
+        const state = await stateFor(current)
+        if (state?.status === 'suspended') {
+          const suspendedStep =
+            createWorkflowStateReader(state).getSuspendedStep()
+          if (suspendedStep) {
+            await store.updateRun(
+              runId,
+              {
+                status: 'suspended',
+                suspendedStep: suspendedStep.stepId,
+                updatedAt: new Date(),
+              },
+              execution.generation,
+            )
+            return
+          }
+        }
         await store.updateRun(
           runId,
           { status: 'failed', suspendedStep: null, updatedAt: new Date() },
           execution.generation,
         )
-        return
+      } finally {
+        deps.documents?.release(runId, execution.generation)
       }
-      const state = await stateFor(current)
-      if (state?.status === 'suspended') {
-        const suspendedStep =
-          createWorkflowStateReader(state).getSuspendedStep()
-        if (suspendedStep) {
-          await store.updateRun(
-            runId,
-            {
-              status: 'suspended',
-              suspendedStep: suspendedStep.stepId,
-              updatedAt: new Date(),
-            },
-            execution.generation,
-          )
-          return
-        }
-      }
-      await store.updateRun(
-        runId,
-        { status: 'failed', suspendedStep: null, updatedAt: new Date() },
-        execution.generation,
-      )
     })
   }
 

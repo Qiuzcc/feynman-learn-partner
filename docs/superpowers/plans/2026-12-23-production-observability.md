@@ -277,24 +277,24 @@
 - 前置　Task 5、6。使用 requestContext(request)、Telemetry.beginOperation(operation, context)、OperationHandle.finish(result)。
 - 产出　`createDocumentObserver(telemetry: Telemetry): DocumentObserver`，`start(runId: string, context: OperationContext): void`、`committed(runId: string, result: Result): void`、`release(runId: string): void`。注入 `createBackendStorage` 和 workflow 依赖。运行号仅供进程内查找。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `savedThenCompleted → assert.equal(terminal.length,1)`
   - `rollbackOrSuspended → assert.equal(terminal.length,0)`
   - `staleGeneration → assert.equal(loserEvents.length,0)`
   - `recovery → assert.notEqual(recovered.operationId,prior.operationId)`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/workflow.integration.ts tests/integration/api/guest-documents.integration.ts`，预期保存、暂停与恢复缺少可验证的提交后通知。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/workflow.integration.ts tests/integration/api/guest-documents.integration.ts`，预期保存、暂停与恢复缺少可验证的提交后通知。
 
-- [ ] **步骤 3　绑定当前运行上下文**　创建返回 201 只计 HTTP 接收。沿用运行记录和代次保护，在实际生成上下文建立独立随机号。审核等待、重试、轮询均不报终态。仅在存活任务内保存映射，暂停释放引用，重启接管用新号和 `recovered=true`，不把 runId 发到云端。
+- [x] **步骤 3　绑定当前运行上下文**　创建返回 201 只计 HTTP 接收。沿用运行记录和代次保护，在实际生成上下文建立独立随机号。审核等待、重试、轮询均不报终态。仅在存活任务内保存映射，暂停释放引用，重启接管用新号和 `recovered=true`，不把 runId 发到云端。
 
-- [ ] **步骤 4　只在事务提交后通知**　检查 `runtime/mastra.ts` 中 saveDocument 调用的 `documentsFor(...).save` 和 workflow 中 `store.updateRun` 两条提交路径。在原锁和事务内判定自己是否写入终态，事务成功返回后仅由胜方通知。已有文档、旧代次、回滚、重复完成不通知。保持外部返回结构。
+- [x] **步骤 4　只在事务提交后通知**　检查 `runtime/mastra.ts` 中 saveDocument 调用的 `documentsFor(...).save` 和 workflow 中 `store.updateRun` 两条提交路径。在原锁和事务内判定自己是否写入终态，事务成功返回后仅由胜方通知。已有文档、旧代次、回滚、重复完成不通知。保持外部返回结构。
 
-- [ ] **步骤 5　验证并发与恢复**　并发覆盖保存胜出、失败、取消、恢复和进程退出。记录最后阶段，释放操作引用。提交到通知之间退出允许漏记，不通过扫描历史记录补发。
+- [x] **步骤 5　验证并发与恢复**　并发覆盖保存胜出、失败、取消、恢复和进程退出。记录最后阶段，释放操作引用。提交到通知之间退出允许漏记，不通过扫描历史记录补发。
 
-- [ ] **步骤 6　验证通过**　重跑 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/workflow.integration.ts tests/integration/api/guest-documents.integration.ts`。另跑 `pnpm --filter agent exec vitest run src/observability/document-operation.test.ts` 通过，数据库中每次有效终态变更至多一条，恢复信号不包含业务编号。
+- [x] **步骤 6　验证通过**　重跑 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/workflow.integration.ts tests/integration/api/guest-documents.integration.ts`。另跑 `pnpm --filter agent exec vitest run src/observability/document-operation.test.ts` 通过，数据库中每次有效终态变更至多一条，恢复信号不包含业务编号。
 
-- [ ] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 在文档终态提交后记录观测结果"`。
+- [x] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 在文档终态提交后记录观测结果"`。
 
 ### Task 9：复述录音与评估独立计量
 

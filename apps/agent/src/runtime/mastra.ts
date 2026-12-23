@@ -20,6 +20,8 @@ import { documentsFor } from '../services/document/documents'
 import type { createCredentials } from '../services/settings/credentials'
 
 export type BackendStorageOptions = {
+  documents?:
+    import('../observability/document-operation').DocumentObserver | undefined
   observabilityEnabled?: boolean
   credentials: ReturnType<typeof createCredentials>
   publicServices?:
@@ -94,7 +96,7 @@ export async function createBackendStorage(
           const request = await runtime.assertRequest(context.requestContext)
           if (request.threadId !== input.threadId)
             throw new Error('Workflow thread mismatch')
-          return documentsFor(request.owner, pools.db).save(
+          return documentsFor(request.owner, pools.db, options?.documents).save(
             input.runId,
             input.title,
             input.content,

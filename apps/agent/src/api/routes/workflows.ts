@@ -1,3 +1,4 @@
+import { requestContext } from '../http-telemetry'
 import type { Hono, Context } from 'hono'
 
 import { publicError } from '../../services/guest/errors'
@@ -54,7 +55,13 @@ export function workflowRoutes(
     },
   })
   routes.use('/knowledge-docs/runs/*', async (c, next) => {
-    c.set('store', workflowFor(await requireOwner(c.req.raw.headers), deps))
+    c.set(
+      'store',
+      workflowFor(await requireOwner(c.req.raw.headers), {
+        ...deps,
+        context: requestContext(c.req.raw),
+      }),
+    )
     rejectClientIdentity(c)
     await next()
   })

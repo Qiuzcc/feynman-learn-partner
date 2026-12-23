@@ -1,3 +1,4 @@
+import { createDocumentObserver } from '../observability/document-operation'
 import { httpTelemetry } from './http-telemetry'
 import { noopTelemetry } from '../observability/telemetry'
 import { guestRoutes } from './routes/guest.routes'
@@ -138,8 +139,13 @@ export function createBackendApp(options: BackendOptions) {
 
 export async function startBackend(options: BackendOptions) {
   const { app, apiRoutes, requireOwner } = createBackendApp(options)
+  const documents =
+    options.telemetry && options.telemetry !== noopTelemetry
+      ? createDocumentObserver(options.telemetry)
+      : undefined
   const backend = await createBackendStorage(options.pools, apiRoutes, {
     publicServices: options.publicServices,
+    documents,
     publicFetchImpl: options.publicFetchImpl,
     observabilityEnabled: options.observabilityEnabled ?? true,
     credentials: createCredentials(options.encryptionKey),
@@ -170,6 +176,7 @@ export async function startBackend(options: BackendOptions) {
   if (!backend.workflow)
     throw new Error('Knowledge workflow runtime is not configured')
   const workflowDeps = {
+    documents,
     db: options.pools.db,
     memory: backend.memory,
     execution: backend.execution,

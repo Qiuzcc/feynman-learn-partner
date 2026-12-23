@@ -1,3 +1,5 @@
+import { createTelemetry } from '../../../src/observability/telemetry'
+import type { Signal } from '../../../src/observability/operation'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test from 'node:test'
@@ -39,7 +41,9 @@ test('暂停后重启只允许本人恢复一次', async () => {
   const ali = createBailianFixture(providers.url)
   const firstUrl = 'http://127.0.0.1:4221'
   const secondUrl = 'http://127.0.0.1:4222'
+  const events: Signal[] = []
   const options = {
+    telemetry: createTelemetry(s => events.push(s)),
     pools,
     secret: 'backend-test-secret-at-least-32-characters',
     encryptionKey: randomBytes(32).toString('base64'),
@@ -485,6 +489,12 @@ test('暂停后重启只允许本人恢复一次', async () => {
       run => run.status === 'success' && run.stage === 'saved',
     )
     const saved = await getRun(runId)
+    const completed = () =>
+      events.filter(
+        e => e.operation === 'document.generate' && e.outcome === 'succeeded',
+      )
+    assert.equal(completed().length, 1)
+    assert.ok(!JSON.stringify(completed()).includes(runId))
     assert.equal(saved.result.documentId.length > 0, true)
     const cancel = (id: string, discardDraft = false, client = clientA) =>
       request(client, secondUrl, 'POST', `/knowledge-docs/runs/${id}/cancel`, {
@@ -552,6 +562,12 @@ test('暂停后重启只允许本人恢复一次', async () => {
     assert.equal((await getRun(cancelledId)).draft, '我的草稿')
     await assertStatus(await cancel(cancelledId, true), 200)
     const discarded = (await (await cancel(cancelledId)).json()).run
+    assert.equal(completed().length, 1)
+    assert.ok(
+      events.some(
+        e => e.operation === 'document.generate' && e.outcome === 'cancelled',
+      ),
+    )
     assert.equal(discarded.status, 'cancelled')
     assert.equal(discarded.anchorMessageId, anchor)
     assert.equal(discarded.draft, null)
