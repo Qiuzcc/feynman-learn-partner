@@ -87,6 +87,15 @@ async function smoke() {
     await import('../apps/agent/tests/smoke/telemetry.smoke.mjs')
   await checkBootstrap()
   await checkSampling()
+  execFileSync(
+    process.execPath,
+    ['apps/agent/tests/smoke/telemetry-export.mjs'],
+    {
+      env: {},
+      timeout: 10000,
+      stdio: 'inherit',
+    },
+  )
   await verifyBuild('agent', 'apps/agent/dist')
   build('web', 'build', { VITE_BACKEND_BASE_URL: '' })
   await verifyBuild('web', 'apps/web/out')

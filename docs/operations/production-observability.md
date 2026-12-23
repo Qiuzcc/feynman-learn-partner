@@ -27,6 +27,7 @@
 
 - `RUM_SESSION_PERCENT` 默认 100，`RUM_TRACE_PERCENT` 默认 10。均为 0–100 的百分数，0 分别关闭客户端采集、客户端追踪头。Electron 会话换算为 0–1。`APM_ROOT_TRACE_PERCENT` 默认 5，父决定优先。根采样设为 0 仍可能继承父决定。指标不按 Trace 采样比放大。
 - 在 `flp.operation.total` 按 operation、outcome、actor 查总量，`flp.failure.total` 按 operation、stage、code 查失败。耗时用 `flp.operation.duration` 和 `flp.chat.first_text`，单位毫秒。`flp.public.issue` 按 service、code、scope 统计。`flp.telemetry.dropped` 仅计本地指标写入异常，另查平台接收和限流。
+- 上述名称与毫秒单位用于代码内记录。锁定版本 SDK 的实际导出名为 `arms_flp.operation.total`、`arms_flp.failure.total` 和 `arms_flp.public.issue`。同类丢弃计数按 `arms_flp.telemetry.dropped` 查找。耗时桶 `arms_nodejs_flp_operation_duration_seconds_bucket`、`arms_nodejs_flp_chat_first_text_seconds_bucket` 单位为秒。每批为增量，按 `le` 累积，按窗口加总同一桶后计算 P95。首文本设置了 8 秒桶，避免跨阈值插值。平台可能重写名称，配置告警前用实际接收的时间序列核对单位、标签与聚合方式。
 - 业务操作包括 `guest.status`、`guest.create`、`guest.cleanup`、`chat.stream`、`document.generate`、`retelling.stream`、`retelling.assess`。成功、失败、取消、中断、拒绝分别为 `succeeded`、`failed`、`cancelled`、`interrupted`、`rejected`。排障号只在明细出现。
 - 浏览器和渲染端只允许固定业务路径、指定后端和禁止重定向的 fetch 进入追踪。认证、密钥、带查询或动态 ID 的客户端请求、XHR、主进程自动网络监控、原生崩溃、录屏、控制台、RPC、SQL、模型内容和自动日志关联不在覆盖范围。主进程只尝试启动与安全错误事件，崩溃退出前不保证送达。Electron Beta 升级须复测 IPC、采样单位和禁发行为。
 
@@ -70,7 +71,7 @@
 | 同意、拒绝、身份变化     | 生命周期测试覆盖迟到初始化、失效绑定和撤销。浏览器和渲染端撤销后再次请求不再注入父链路或新增上报。                                                                 |
 | 单端启停、SDK 故障       | 开关组合按模块测试。Web 采集端模拟 404、429、断网和请求悬挂时业务请求仍完成。未在全栈持续压测下验证队列溢出及各端故障组合。                                        |
 | 请求关联、流式失败与限额 | 固定采样下对比客户端 Span ID 和服务端父 ID，校验响应编号和未采样父决定。聊天、文档、游客和复述终态另由单元及集成测试验证。未对真实代理和云端索引作保证。           |
-| 测试替身                 | 前端拦截上报，Hono 使用真实 Node SDK 和内存处理器，业务指标使用替身。没有向线上资源发送测试数据。                                                                  |
+| 测试替身                 | 前端拦截上报，Hono 使用真实 Node SDK 和内存处理器，另在隔离进程拦截生产导出器的序列化请求，核对指标名、阈值桶与排障号隔离。没有向线上资源发送测试数据。            |
 
 本次类型检查、单元测试、后端及 Mastra PostgreSQL 集成测试、构建后启动、Web lint 和构建均通过，无遗留基线失败或新增失败。部署方尚需在控制台完成应用授权、数据保留、告警与预算设置，验证生产接收和查询，并核对真实负载下的损失与退出时间。
 

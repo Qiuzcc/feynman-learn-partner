@@ -1,21 +1,32 @@
 import type { NodeSDK } from '@loongsuite/cms_node_sdk'
 import { SpanStatusCode } from '@opentelemetry/api'
 import type { SignalSink } from './operation'
+// CMS 1.0.13 filters unknown application counters. Its exporter consumes this
+// routing attribute before writing the label set. Histograms use a separate path.
+export const customCounter = { 'cms.apm.metric.type': 'custom' } as const
 export function createSignalSink(sdk: NodeSDK): SignalSink {
   const m = sdk.getMeter('flp')
   const count = m.createCounter('flp.operation.total'),
     duration = m.createHistogram('flp.operation.duration', { unit: 'ms' }),
-    first = m.createHistogram('flp.chat.first_text', { unit: 'ms' }),
+    first = m.createHistogram('flp.chat.first_text', {
+      unit: 'ms',
+      // Preserve a bucket edge at the alert threshold, even across replicas.
+      boundaries: [
+        0, 50, 100, 250, 500, 750, 1000, 2500, 5000, 7500, 8000, 10000, 15000,
+        30000, 60000,
+      ],
+    }),
     failure = m.createCounter('flp.failure.total'),
     issue = m.createCounter('flp.public.issue')
   return s => {
     const { operation, outcome, stage, actor = 'unknown', code = 'unknown' } = s
     for (const { service, code, scope } of s.issues ?? [])
-      issue.add(1, { service, code, scope: scope ?? 'other' })
-    count.add(1, { operation, outcome, actor })
+      issue.add(1, { ...customCounter, service, code, scope: scope ?? 'other' })
+    count.add(1, { ...customCounter, operation, outcome, actor })
     duration.record(s.durationMs, { operation, outcome })
     if (s.firstTextMs !== undefined) first.record(s.firstTextMs, { actor })
-    if (outcome === 'failed') failure.add(1, { operation, stage, code })
+    if (outcome === 'failed')
+      failure.add(1, { ...customCounter, operation, stage, code })
     try {
       const span = sdk
         .getTracerManager()

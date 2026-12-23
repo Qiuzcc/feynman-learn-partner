@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { ApmConfig } from '../config/apm'
 import { createTelemetry, type HttpObserver, type Telemetry } from './telemetry'
-import { createSignalSink } from './signals'
+import { createSignalSink, customCounter } from './signals'
 
 // 1.0.13 merges defaults. An empty object would enable automatic AI and HTTP capture.
 const plugins =
@@ -130,7 +130,7 @@ export async function createArmsTelemetry(
       try {
         sink(s)
       } catch {
-        dropped.add(1, { reason: 'sink' })
+        dropped.add(1, { ...customCounter, reason: 'sink' })
       }
     })
     let closing: Promise<void> | undefined

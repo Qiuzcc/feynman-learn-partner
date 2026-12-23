@@ -64,6 +64,8 @@ test('runbook threshold table and rollback', () => {
     '90%',
     'ARMS_LICENSE_KEY',
     'X-Request-Id',
+    'arms_flp.operation.total',
+    'arms_nodejs_flp_chat_first_text_seconds_bucket',
   ])
     assert.ok(doc.includes(term), term)
 })
