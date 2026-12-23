@@ -1,9 +1,10 @@
+import { useConversationList } from './use-conversation-list'
 import { ConversationsProvider } from './conversations-provider'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1181,4 +1182,35 @@ describe('ConversationsProvider', () => {
     expect(view.router.history.length).toBe(lengthBefore + 1)
     expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
   })
+})
+
+it('skips disposed, disabled and anonymous suggestion requests', async () => {
+  const view = renderHook(() => useConversationList(testScope, false))
+  view.unmount()
+  renderHook(() =>
+    useConversationList({ ...testScope, kind: 'anonymous' }, false),
+  )
+  renderHook(() => useConversationList(testScope, true))
+  await act(async () => {})
+  expect(apiMocks.getWelcomeSuggestions).not.toHaveBeenCalled()
+})
+
+it('ignores suggestions arriving after a workspace change', async () => {
+  const old = Promise.withResolvers<string[]>()
+  apiMocks.getWelcomeSuggestions
+    .mockReturnValueOnce(old.promise)
+    .mockResolvedValue(['new'])
+  const { result, rerender } = renderHook(
+    scope => useConversationList(scope, false),
+    { initialProps: testScope },
+  )
+  await waitFor(() =>
+    expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledOnce(),
+  )
+  rerender({ ...testScope, epoch: 2, userId: 'other' })
+  await waitFor(() =>
+    expect(result.current.welcomeSuggestions).toEqual(['new']),
+  )
+  await act(async () => old.resolve(['stale']))
+  expect(result.current.welcomeSuggestions).toEqual(['new'])
 })

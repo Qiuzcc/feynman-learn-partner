@@ -139,11 +139,13 @@ expect(result.current.runningCount).toBe(0)
 
 **接口**　保留 `useConversationList(scope: Scope, skipSuggestions: boolean)` 与 `getWelcomeSuggestions(scope, { signal }): Promise<string[]>`。工作区持有建议，草稿复用。
 
-- [ ] **写测试**　保留 18–19 的 `expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledTimes(1)`。新增 `skips disposed and anonymous suggestion requests`，卸载早于派发、匿名、skip 三种情况均零次。切 Scope 后让旧请求最后返回，断言当前建议不变。
-- [ ] **确认红灯**　`webStrict conversations-provider.test -t 'suggestion'`，定位到首次加载发生两次。
-- [ ] **实现**　保留同步 guard 及 AbortController，延迟一轮微任务后再次核对两个 signal 再发起 POST。清理时取消，返回后仍检查有效性。保持列表 refresh、失败降级和草稿复用逻辑独立，不跨工作区缓存。
-- [ ] **验证**　`webBoth conversations-provider.test chat-runtime-integration.test guest-flow.test`。符合条件的首次加载恰好一次，新草稿不额外生成。Task 12 从请求侧再次计数。
-- [ ] **提交**　`fix(chat): 避免重挂载重复生成欢迎建议`
+- [x] **写测试**　保留 18–19 的 `expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledTimes(1)`。新增 `skips disposed and anonymous suggestion requests`，卸载早于派发、匿名、skip 三种情况均零次。切 Scope 后让旧请求最后返回，断言当前建议不变。
+- [x] **确认红灯**　`webStrict conversations-provider.test -t 'suggestion'`，定位到首次加载发生两次。
+- [x] **实现**　保留同步 guard 及 AbortController，延迟一轮微任务后再次核对两个 signal 再发起 POST。清理时取消，返回后仍检查有效性。保持列表 refresh、失败降级和草稿复用逻辑独立，不跨工作区缓存。
+- [x] **验证**　`webBoth conversations-provider.test chat-runtime-integration.test guest-flow.test`。符合条件的首次加载恰好一次，新草稿不额外生成。Task 12 从请求侧再次计数。
+- [x] **提交**　`fix(chat): 避免重挂载重复生成欢迎建议`
+
+**执行记录**　首次加载一次，早退、匿名和禁用为零，旧请求不覆盖新工作区。双组各 90 项通过。
 
 ### Task 5：限制文档访问写入并验证预加载复用
 

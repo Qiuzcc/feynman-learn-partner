@@ -30,12 +30,16 @@ export function useConversationList(scope: Scope, skipSuggestions: boolean) {
     if (scope.kind === 'anonymous' || scope.signal.aborted || skipSuggestions)
       return
     const controller = new AbortController()
-    void getWelcomeSuggestions(scope, { signal: controller.signal })
-      .then(result => {
-        if (!scope.signal.aborted && !controller.signal.aborted)
-          setWelcomeSuggestions(result)
-      })
-      .catch(() => {})
+    // POST 可能触发模型生成，先让同一轮的清理取消尚未发出的请求。
+    queueMicrotask(() => {
+      if (controller.signal.aborted || scope.signal.aborted) return
+      void getWelcomeSuggestions(scope, { signal: controller.signal })
+        .then(result => {
+          if (!scope.signal.aborted && !controller.signal.aborted)
+            setWelcomeSuggestions(result)
+        })
+        .catch(() => {})
+    })
     return () => controller.abort()
   }, [scope, skipSuggestions])
 
