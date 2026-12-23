@@ -366,7 +366,7 @@
 - 前置　Task 10。使用 Task 10 的公开 JSON 契约、IS_DESKTOP 和 resolveServiceOrigin。
 - 产出　`ClientTelemetry.reportError(summary: ErrorSummary): void`、`noopClient: ClientTelemetry`。`parseConfig(raw: unknown): PublicConfig | null`。`createRuntime(deps: RuntimeDeps): ClientRuntime` 暴露 `start(): Promise<void>`、`setAllowed(value: boolean): void`、`bindScope(signal: AbortSignal): () => void`、`dispose(): void` 和稳定的 client。注入配置读取器和 `load(config: PublicConfig, signal: AbortSignal): Promise<ClientAdapter>`。适配器实现报告与同步禁发 `stop(): void`。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `desktopNoBridge → expect(fetch).not.toHaveBeenCalled()`
   - `htmlOrStringFalse → expect(load).not.toHaveBeenCalled()`
@@ -376,17 +376,17 @@
   - `zeroSession → expect(startSdk).not.toHaveBeenCalled()`
   - `beforeReady → expect(replayed).toHaveLength(0)`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter web exec vitest run src/app/telemetry/config.test.ts src/app/telemetry/runtime.test.ts`，预期缺少不依赖厂商 SDK 的客户端生命周期。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter web exec vitest run src/app/telemetry/config.test.ts src/app/telemetry/runtime.test.ts`，预期缺少不依赖厂商 SDK 的客户端生命周期。
 
-- [ ] **步骤 3　定义空实现与生命周期**　lib 仅放类型和空实现。摘要限制为枚举 code、stage、最多 5 个可信构建帧与可选 UUID。app 持有实例，按 `IS_DESKTOP` 选唯一读取器和懒加载器，测试两种构建变量。配置和授权就绪前使用空实现。按页面或窗口合并并发 start，配置读取和加载各复用进行中的 Promise。重复设置相同授权不重启，dispose 幂等且不可重新启动。初始化异常在边界处理，先封出站再清理。
+- [x] **步骤 3　定义空实现与生命周期**　lib 仅放类型和空实现。摘要限制为枚举 code、stage、最多 5 个可信构建帧与可选 UUID。app 持有实例，按 `IS_DESKTOP` 选唯一读取器和懒加载器，测试两种构建变量。配置和授权就绪前使用空实现。按页面或窗口合并并发 start，配置读取和加载各复用进行中的 Promise。重复设置相同授权不重启，dispose 幂等且不可重新启动。初始化异常在边界处理，先封出站再清理。
 
-- [ ] **步骤 4　安全读取配置**　浏览器只读一次同源配置，`credentials: omit`、`redirect: error`、`cache: no-store`，建议 1500ms 超时。拒绝非 JSON、404、重定向、HTML、非布尔、超范围和错误目标。校验 HTTPS、允许的阿里云主机边界、精确路径、唯一 workspace 与 service_id，拒绝用户名、额外参数和片段。部署方负责核对目标资源归属。
+- [x] **步骤 4　安全读取配置**　浏览器只读一次同源配置，`credentials: omit`、`redirect: error`、`cache: no-store`，建议 1500ms 超时。拒绝非 JSON、404、重定向、HTML、非布尔、超范围和错误目标。校验 HTTPS、允许的阿里云主机边界、精确路径、唯一 workspace 与 service_id，拒绝用户名、额外参数和片段。部署方负责核对目标资源归属。
 
-- [ ] **步骤 5　隔离两种目标**　Vite 仅浏览器开发服务提供 dev 配置，保持 envDir、envPrefix 隔离。桌面只读受限桥，缺失或拒绝即停。按规格 7.3 固定字段，采样缺省 100/10，零追踪不注入。同步架构文档记录所有者与依赖方向。 浏览器与桌面在无公开配置时也要能读自己的构建号。用构建时生成的固定标识统一客户端和公开配置的 release，禁止读取服务端版本。
+- [x] **步骤 5　隔离两种目标**　Vite 仅浏览器开发服务提供 dev 配置，保持 envDir、envPrefix 隔离。桌面只读受限桥，缺失或拒绝即停。按规格 7.3 固定字段，采样缺省 100/10，零追踪不注入。同步架构文档记录所有者与依赖方向。 浏览器与桌面在无公开配置时也要能读自己的构建号。用构建时生成的固定标识统一客户端和公开配置的 release，禁止读取服务端版本。
 
-- [ ] **步骤 6　验证通过**　重跑 `pnpm --filter web exec vitest run src/app/telemetry/config.test.ts src/app/telemetry/runtime.test.ts`。测试全部通过，配置延迟不阻塞 UI，空实现不写缓存、不监听、不改 fetch，开发配置不暴露服务端变量。
+- [x] **步骤 6　验证通过**　重跑 `pnpm --filter web exec vitest run src/app/telemetry/config.test.ts src/app/telemetry/runtime.test.ts`。测试全部通过，配置延迟不阻塞 UI，空实现不写缓存、不监听、不改 fetch，开发配置不暴露服务端变量。
 
-- [ ] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(web): 建立客户端观测边界和单平台装配"`。
+- [x] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(web): 建立客户端观测边界和单平台装配"`。
 
 ### Task 12：用户授权、工作区切换与撤销
 

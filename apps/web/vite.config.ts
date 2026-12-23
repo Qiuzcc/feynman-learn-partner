@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+import { devConfig } from './src/app/telemetry/config'
 import { resolveServiceOrigin } from './src/lib/workspace'
 
 const desktop = process.env.DESKTOP_BUILD === '1'
@@ -35,6 +36,19 @@ export default defineConfig({
   envDir: false,
   envPrefix: [],
   plugins: [
+    !desktop && {
+      name: 'dev-rum-config',
+      apply: 'serve',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (req.method !== 'GET' || req.url !== '/rum-config.json')
+            return next()
+          res.setHeader('Cache-Control', 'no-store')
+          res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify(devConfig(process.env, release)))
+        })
+      },
+    },
     {
       name: 'release',
       apply: 'build',
