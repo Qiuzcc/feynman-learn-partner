@@ -6,6 +6,7 @@ export const operations = [
   'chat.stream',
   'document.generate',
   'retelling.stream',
+  'speech.recognize',
   'retelling.assess',
 ] as const
 export type Operation = (typeof operations)[number]
@@ -14,6 +15,7 @@ export type Stage =
   | 'generation'
   | 'first_text'
   | 'save'
+  | 'recognition'
   | 'seal'
   | 'assessment'
   | 'cleanup'
@@ -24,6 +26,8 @@ export type FailureCode =
   | 'public_service_busy'
   | 'rate_limited'
   | 'public_service_unavailable'
+  | 'SPEECH_AUTH'
+  | 'SPEECH_PROTOCOL'
   | 'SPEECH_TIMEOUT'
   | 'provider'
   | 'stream'
@@ -45,6 +49,7 @@ export type Result = {
   code?: FailureCode
 }
 export type OperationContext = {
+  provider?: 'bailian' | 'volcengine'
   actor?: 'anonymous' | 'member' | 'unknown'
   requestId?: string
   operationId?: string
@@ -99,6 +104,8 @@ export function begin(
             Number.isSafeInteger(deletedCount) &&
             deletedCount >= 0 && { deletedCount }),
           actor,
+          ...(operation === 'speech.recognize' &&
+            context.provider && { provider: context.provider }),
           stage,
           outcome,
           durationMs: performance.now() - start,

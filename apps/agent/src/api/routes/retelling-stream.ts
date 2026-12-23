@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { observeSpeech } from '../../observability/speech-operation'
 import { classifyPublicIssue } from '../../observability/public-issue'
 import type { Telemetry } from '../../observability/telemetry'
 import type { OperationHandle, Result } from '../../observability/operation'
@@ -57,6 +58,7 @@ function connect(
   release: () => void,
 ) {
   let op: OperationHandle | undefined
+  let recognition: ReturnType<typeof observeSpeech> | undefined
   let cause: Result | undefined
   function recordIssue(code: string, scope?: 'global' | 'user') {
     const issue = classifyPublicIssue({
@@ -163,6 +165,9 @@ function connect(
               )
             ? { outcome: 'rejected', code: 'validation' }
             : { outcome: 'failed', code: 'provider' })
+    recognition?.stop(
+      cause.outcome === 'cancelled' ? 'cancelled' : 'interrupted',
+    )
     clearTimeout(timer)
     controller.abort()
     pending = pending
@@ -222,12 +227,14 @@ function connect(
           if (phase !== 'closed') send(event)
         })
       case 'error':
+        recognition?.event('error', event.code)
         return fail(
           meter && event.code === 'auth'
             ? 'public_service_unavailable'
             : event.code,
         )
       case 'done':
+        recognition?.event('done')
         done = true
         return
       case 'final': {
@@ -299,10 +306,11 @@ function connect(
         if (input.expectedUserId !== owner.userId)
           return fail('identity_changed')
         phase = 'starting'
+        const operationId = randomUUID()
         if (deps.telemetry)
           op = deps.telemetry.beginOperation('retelling.stream', {
             actor: owner.kind,
-            operationId: randomUUID(),
+            operationId,
           })
         clearTimeout(timer)
         enqueue(async () => {
@@ -323,7 +331,20 @@ function connect(
           epoch = (await sessions.begin(id, input.revision, input.action)).epoch
           if (controller.signal.aborted) return
           scheduleCheck()
-          speech = deps.openSpeech(config, receive, controller.signal)
+          if (deps.telemetry)
+            recognition = observeSpeech(
+              deps.telemetry.beginOperation('speech.recognize', {
+                actor: owner.kind,
+                operationId,
+                provider: config.provider,
+              }),
+            )
+          try {
+            speech = deps.openSpeech(config, receive, controller.signal)
+          } catch (error) {
+            recognition?.event('error', 'network')
+            throw error
+          }
         })
         return
       }

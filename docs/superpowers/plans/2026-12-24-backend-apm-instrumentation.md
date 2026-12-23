@@ -113,7 +113,7 @@ assert.equal(debugOutput.includes(secretSentinel), false)
 
 **接口** 增加操作值 `speech.recognize`、可选维度 `provider: 'bailian' | 'volcengine'`。由路由调用 `observeSpeech(handle: OperationHandle)`，返回 `event(type: 'done' | 'error', code?: SpeechErrorCode): void` 和 `stop(outcome: 'cancelled' | 'interrupted'): void`。错误类型在路由侧从现有 SpeechEvent 提取，限五种错误码。观测层使用自身的字面量联合，避免从观测层反向依赖语音服务。
 
-- [ ] 写 `speech settles once`。覆盖同步失败、ready 后失败、done 后保存失败、取消与错误竞态、未调用供应商。运行 `pnpm --filter agent test src/observability`，预期缺少供应商操作和维度。在单测中让 done 后紧跟 abort，在集成测试中另验保存失败。
+- [x] 写 `speech settles once`。覆盖同步失败、ready 后失败、done 后保存失败、取消与错误竞态、未调用供应商。运行 `pnpm --filter agent test src/observability`，预期缺少供应商操作和维度。在单测中让 done 后紧跟 abort，在集成测试中另验保存失败。
 
 ```ts
 observer.event('done')
@@ -123,10 +123,10 @@ expect(sink).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
 }))
 ```
 
-- [ ] 将复述操作号复用于识别 Span。在 `deps.openSpeech` 前启动业务计时，终态在转交原有回调前记录。同步抛错按网络失败处理并维持原流程。沿用父操作的主动取消、身份变化和停机原因计 cancelled，意外断连计 interrupted。正常 pause、segment 均等待 done。不能以 `finish()` resolve 或握手成功代替 done。
-- [ ] 在 operation 结算中显式传递受限 provider。复用 `flp.operation.total`、`flp.operation.duration`、`flp.failure.total`，仅语音识别附加 provider，Span 标记 `flp.provider`。为识别操作增加阶段 `recognition`，将 auth、timeout、network、provider、protocol 分别映射到 `SPEECH_AUTH`、`SPEECH_TIMEOUT`、`connection`、`provider`、`SPEECH_PROTOCOL`，禁用原始帧、密钥、音频与转写。复跑单测，验证原七种操作标签不变。
-- [ ] Docker 可用时运行 `pnpm db:test:up`，确认独立测试库 5433。执行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/retelling-stream.integration.ts tests/integration/api/guest-speech.integration.ts`。两家模拟上游都应通过，确认协议、配额和终态无回归。仅在本任务启动测试库时执行 `pnpm db:test:down`。
-- [ ] 提交 `feat(agent): 记录实时语音识别供应商的耗时和结果`。
+- [x] 将复述操作号复用于识别 Span。在 `deps.openSpeech` 前启动业务计时，终态在转交原有回调前记录。同步抛错按网络失败处理并维持原流程。沿用父操作的主动取消、身份变化和停机原因计 cancelled，意外断连计 interrupted。正常 pause、segment 均等待 done。不能以 `finish()` resolve 或握手成功代替 done。
+- [x] 在 operation 结算中显式传递受限 provider。复用 `flp.operation.total`、`flp.operation.duration`、`flp.failure.total`，仅语音识别附加 provider，Span 标记 `flp.provider`。为识别操作增加阶段 `recognition`，将 auth、timeout、network、provider、protocol 分别映射到 `SPEECH_AUTH`、`SPEECH_TIMEOUT`、`connection`、`provider`、`SPEECH_PROTOCOL`，禁用原始帧、密钥、音频与转写。复跑单测，验证原七种操作标签不变。
+- [x] Docker 可用时运行 `pnpm db:test:up`，确认独立测试库 5433。执行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/retelling-stream.integration.ts tests/integration/api/guest-speech.integration.ts`。两家模拟上游都应通过，确认协议、配额和终态无回归。仅在本任务启动测试库时执行 `pnpm db:test:down`。
+- [x] 提交 `feat(agent): 记录实时语音识别供应商的耗时和结果`。
 
 ### Task 6：接入回归入口并更新排查手册
 

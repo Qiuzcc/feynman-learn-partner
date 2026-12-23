@@ -23,11 +23,23 @@ export function createSignalSink(sdk: NodeSDK, debug?: ApmDebug): SignalSink {
     const { operation, outcome, stage, actor = 'unknown', code = 'unknown' } = s
     for (const { service, code, scope } of s.issues ?? [])
       issue.add(1, { ...customCounter, service, code, scope: scope ?? 'other' })
-    count.add(1, { ...customCounter, operation, outcome, actor })
-    duration.record(s.durationMs, { operation, outcome })
+    const provider =
+      operation === 'speech.recognize' &&
+      (s.provider === 'bailian' || s.provider === 'volcengine')
+        ? s.provider
+        : undefined
+    const dimensions = provider ? { provider } : {}
+    count.add(1, { ...customCounter, operation, outcome, actor, ...dimensions })
+    duration.record(s.durationMs, { operation, outcome, ...dimensions })
     if (s.firstTextMs !== undefined) first.record(s.firstTextMs, { actor })
     if (outcome === 'failed')
-      failure.add(1, { ...customCounter, operation, stage, code })
+      failure.add(1, {
+        ...customCounter,
+        operation,
+        stage,
+        code,
+        ...dimensions,
+      })
     const label =
       debug && operations.includes(operation) ? operation : 'unknown'
     if (debug) {
@@ -45,6 +57,7 @@ export function createSignalSink(sdk: NodeSDK, debug?: ApmDebug): SignalSink {
         .startSpan(operation, {
           attributes: {
             'flp.operation': operation,
+            ...(provider && { 'flp.provider': provider }),
             ...(s.deletedCount !== undefined && {
               'flp.deleted_count': s.deletedCount,
             }),

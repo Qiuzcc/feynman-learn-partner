@@ -45,3 +45,38 @@ test('unsampled signal exports metrics without raw fields or ids', () => {
   expect(JSON.stringify(data)).not.toContain(extra.message)
   expect(JSON.stringify(data)).not.toContain(extra.requestId)
 })
+test('only speech recognition labels provider on metrics and spans', () => {
+  const labels: Record<string, string>[] = []
+  const write = (_: number, attrs: Record<string, string>) => labels.push(attrs)
+  const instrument = () => ({ add: write, record: write })
+  const sink = createSignalSink({
+    getMeter: () => ({
+      createHistogram: instrument,
+      createCounter: instrument,
+    }),
+    getTracerManager: () => ({
+      getTracer: () => ({
+        startSpan: (
+          _: string,
+          { attributes }: { attributes: Record<string, string> },
+        ) => {
+          labels.push(attributes)
+          return { setStatus() {}, end() {} }
+        },
+      }),
+    }),
+  } as unknown as NodeSDK)
+  for (const operation of ['speech.recognize', 'retelling.stream'] as const) {
+    sink({
+      operation,
+      provider: 'volcengine',
+      stage: 'recognition',
+      durationMs: 1,
+      outcome: 'failed',
+    })
+  }
+  expect(labels).toHaveLength(8)
+  expect(labels.slice(0, 3).every(d => d.provider === 'volcengine')).toBe(true)
+  expect(labels[3]?.['flp.provider']).toBe('volcengine')
+  expect(JSON.stringify(labels.slice(4))).not.toContain('volcengine')
+})
