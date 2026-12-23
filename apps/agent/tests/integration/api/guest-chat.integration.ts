@@ -1,3 +1,5 @@
+import { createTelemetry } from '../../../src/observability/telemetry'
+import type { Signal } from '../../../src/observability/operation'
 import {
   DocumentStore,
   documentsFor,
@@ -23,7 +25,9 @@ async function setup(t: test.TestContext, limit = '1') {
     BACKEND_PUBLIC_MODEL_API_KEY: 'test',
     BACKEND_PUBLIC_MODEL_USER_DAILY_CALLS: limit,
   })
+  const signals: Signal[] = []
   const options = {
+    telemetry: createTelemetry(s => signals.push(s)),
     pools,
     baseURL,
     origins: [baseURL],
@@ -68,6 +72,7 @@ async function setup(t: test.TestContext, limit = '1') {
       ...extra,
     })
   return {
+    signals,
     store: documentsFor({ kind: 'anonymous', userId: g.id }, pools.db),
     post,
     thread,
@@ -81,7 +86,7 @@ async function setup(t: test.TestContext, limit = '1') {
   }
 }
 test('游客首问、重复提交、限额与历史', async t => {
-  const { chat, thread, id, msg, calls } = await setup(t)
+  const { chat, thread, id, msg, calls, signals } = await setup(t)
   assert.equal((await chat({ memory: { thread, options: {} } })).status, 400)
   const first = await chat()
   assert.equal(first.status, 200)
@@ -103,6 +108,10 @@ test('游客首问、重复提交、限额与历史', async t => {
   })
   assert.equal(edit.status, 429)
   assert.equal((await edit.json()).code, 'public_quota_exhausted')
+  assert.deepEqual(
+    signals.filter(s => s.operation === 'chat.stream').map(s => s.outcome),
+    ['rejected', 'succeeded', 'rejected', 'rejected'],
+  )
   assert.equal(calls(), 1)
 })
 

@@ -34,7 +34,10 @@ function externalFetch(baseUrl: string): typeof fetch {
   }
 }
 
-type StartupOptions = Pick<BackendOptions, 'mountApiDocs' | 'cookiePrefix'>
+type StartupOptions = Pick<
+  BackendOptions,
+  'mountApiDocs' | 'cookiePrefix' | 'telemetry'
+>
 
 export async function main(
   env: NodeJS.ProcessEnv,
@@ -94,7 +97,7 @@ export async function main(
 const invoked =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
 export function runBackendCli(options: StartupOptions = {}) {
-  main(process.env, options).catch((error: unknown) => {
+  return main(process.env, options).catch((error: unknown) => {
     let reason = 'database or runtime initialization'
     if (error instanceof ConfigError)
       reason = 'invalid configuration: ' + error.message

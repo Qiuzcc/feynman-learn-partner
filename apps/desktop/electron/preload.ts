@@ -1,6 +1,16 @@
-import { ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 
-// 只同步布局所需的布尔状态，不向页面暴露 Electron 接口。
+if (process.isMainFrame)
+  contextBridge.exposeInMainWorld('diagnostics', {
+    read: () => ipcRenderer.invoke('diagnostics:read'),
+    onDisabled(callback: () => void) {
+      const notify = () => callback()
+      ipcRenderer.on('diagnostics:disabled', notify)
+      return () => {
+        ipcRenderer.off('diagnostics:disabled', notify)
+      }
+    },
+  })
 ipcRenderer.on('window-fullscreen', (_, fullScreen: boolean) => {
   document.documentElement?.toggleAttribute(
     'data-desktop-fullscreen',

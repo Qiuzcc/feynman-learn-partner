@@ -352,3 +352,25 @@ it('只在用户指定的重试中禁用搜索，保留问题 ID 并解析受限
     JSON.parse(String(fetchImpl.mock.calls[1]![1]?.body)),
   ).not.toHaveProperty('disableSearch')
 })
+it('binds response id at fetch time even for a 200 stream', async () => {
+  const id = '2c37c25c-4909-4f76-b19b-410e1f814ddb'
+  const keep = vi.fn(),
+    beginAttempt = vi.fn(() => keep)
+  const response = emptyStreamResponse()
+  response.headers.set('X-Request-Id', id)
+  const transport = createChatTransport({
+    scope: testScope,
+    threadId: 't',
+    beginAttempt,
+    fetchImpl: async () => response,
+  })
+  await transport.sendMessages({
+    chatId: 't',
+    messages,
+    messageId: undefined,
+    trigger: 'submit-message',
+    abortSignal: new AbortController().signal,
+  })
+  expect(beginAttempt).toHaveBeenCalledOnce()
+  expect(keep.mock.calls[0]?.[0]).toBe(id)
+})

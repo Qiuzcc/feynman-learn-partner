@@ -1,3 +1,5 @@
+import type { DocumentObserver } from '../../observability/document-operation'
+import type { OperationContext } from '../../observability/operation'
 import { guestWorkspaces } from '../../db/schema'
 import { limits } from '../guest/limits'
 import { activeGuest } from '../guest/workspaces'
@@ -137,6 +139,8 @@ export class DocumentStore {
   constructor(
     readonly owner: DocumentOwner,
     private readonly db: BackendPools['db'],
+    private readonly observer?: DocumentObserver,
+    private readonly operationContext: OperationContext = {},
   ) {}
   private async assertGeneration(tx: Tx, threadId: string, generation: number) {
     const rows = await tx
@@ -272,7 +276,7 @@ export class DocumentStore {
     >,
     generation: number,
   ): Promise<void> {
-    await this.db.transaction(async tx => {
+    const changed = await this.db.transaction(async tx => {
       const current = await tx
         .select({ threadId: knowledgeRuns.threadId })
         .from(knowledgeRuns)
@@ -308,7 +312,19 @@ export class DocumentStore {
             eq(knowledgeRuns.userId, this.owner.userId),
           ),
         )
+      return true
     })
+    if (
+      changed &&
+      (values.status === 'failed' ||
+        values.status === 'completed' ||
+        values.status === 'cancelled')
+    ) {
+      this.observer?.start(runId, generation, this.operationContext)
+      this.observer?.committed(runId, generation, {
+        outcome: values.status === 'completed' ? 'succeeded' : values.status,
+      })
+    }
   }
   async savedDocument(runId: string) {
     const rows = await this.db
@@ -354,8 +370,10 @@ export class DocumentStore {
     content: string,
     generation: number,
   ) {
+    this.observer?.saving(runId, generation)
     validateContentLength(content)
-    return this.db.transaction(async tx => {
+    let won = false
+    const result = await this.db.transaction(async tx => {
       const current = await tx
         .select({ threadId: knowledgeRuns.threadId })
         .from(knowledgeRuns)
@@ -421,8 +439,12 @@ export class DocumentStore {
           updatedAt: now,
         })
         .where(eq(knowledgeRuns.id, runId))
+      won = true
       return { documentId: id, savedAt: now.toISOString() }
     })
+    if (won)
+      this.observer?.committed(runId, generation, { outcome: 'succeeded' })
+    return result
   }
   async list(
     options: KnowledgeDocumentListOptions,
@@ -549,6 +571,11 @@ export class DocumentStore {
       )
   }
 }
-export function documentsFor(owner: DocumentOwner, db: BackendPools['db']) {
-  return new DocumentStore(owner, db)
+export function documentsFor(
+  owner: DocumentOwner,
+  db: BackendPools['db'],
+  observer?: DocumentObserver,
+  context?: OperationContext,
+) {
+  return new DocumentStore(owner, db, observer, context)
 }

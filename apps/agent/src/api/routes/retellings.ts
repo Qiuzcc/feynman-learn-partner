@@ -1,3 +1,5 @@
+import type { Telemetry } from '../../observability/telemetry'
+import { requestContext } from '../http-telemetry'
 import { PublicServiceError, publicError } from '../../services/guest/errors'
 import { createUsage } from '../../services/guest/usage'
 import type { PublicServices } from '../../config/public-services'
@@ -48,17 +50,22 @@ export function mountRetellingReports(
   db: BackendPools['db'],
   resolveModel: BackendRuntime['resolveDefaultGeneration'],
   writeProgress: ReturnType<typeof createWriteProgress>,
+  telemetry?: Telemetry,
 ) {
-  app.route('/', reportRoutes(requireOwner, db, resolveModel, writeProgress))
+  app.route(
+    '/',
+    reportRoutes(requireOwner, db, resolveModel, writeProgress, telemetry),
+  )
 }
 export function reportRoutes(
   requireOwner: (headers: Headers) => Promise<Owner>,
   db: BackendPools['db'],
   resolveModel: BackendRuntime['resolveDefaultGeneration'],
   writeProgress: ReturnType<typeof createWriteProgress>,
+  telemetry?: Telemetry,
 ) {
   const owner = (c: Context) => requireOwner(c.req.raw.headers)
-  const saveReport = createSaveReport(db, resolveModel)
+  const saveReport = createSaveReport(db, resolveModel, telemetry)
   const finish = createFinish(db, writeProgress)
   return group()
     .openapi(spec.finishRetelling, async c =>
@@ -82,6 +89,7 @@ export function reportRoutes(
             await owner(c),
             c.req.valid('param').id,
             c.req.valid('json').transcriptVersion,
+            requestContext(c.req.raw),
           ),
         ),
         200,

@@ -41,33 +41,39 @@ importers:
       '@hono/zod-openapi':
         specifier: ^1.6.4
         version: 1.6.4(hono@4.13.24)(zod@4.6.7)
+      '@loongsuite/cms_node_sdk':
+        specifier: 1.0.13
+        version: 1.0.13(supports-color@11.0.0)
       '@mastra/ai-sdk':
         specifier: ^1.12.2
-        version: 1.12.2(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)
+        version: 1.12.2(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)
       '@mastra/core':
         specifier: ^1.87.0
-        version: 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+        version: 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
       '@mastra/hono':
         specifier: 1.7.31
-        version: 1.7.31(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(hono@4.13.24)(zod@4.6.7)
+        version: 1.7.31(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(hono@4.13.24)(zod@4.6.7)
       '@mastra/memory':
         specifier: ^1.42.0
-        version: 1.42.0(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(supports-color@7.2.0)
+        version: 1.42.0(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(supports-color@7.2.0)
       '@mastra/observability':
         specifier: ^1.25.1
-        version: 1.25.1(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)
+        version: 1.25.1(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)
       '@mastra/pg':
         specifier: 1.40.1
-        version: 1.40.1(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))
+        version: 1.40.1(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))
+      '@opentelemetry/api':
+        specifier: 1.9.0
+        version: 1.9.0
       ai:
         specifier: ^7.1.1
         version: 7.1.1(zod@4.6.7)
       better-auth:
         specifier: 1.7.30
-        version: 1.7.30(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vue@3.5.47(typescript@7.0.2))
+        version: 1.7.30(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vue@3.5.47(typescript@7.0.2))
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+        version: 0.45.4(@opentelemetry/api@1.9.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
       hono:
         specifier: 4.13.24
         version: 4.13.24
@@ -107,7 +113,7 @@ importers:
         version: 0.28.2
       mastra:
         specifier: ^1.41.0
-        version: 1.41.0(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(bare-buffer@3.7.4)(rxjs@7.8.2)(supports-color@7.2.0)(zod@4.6.7)
+        version: 1.41.0(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(@opentelemetry/api@1.9.0)(bare-buffer@3.7.4)(rxjs@7.8.2)(supports-color@7.2.0)(zod@4.6.7)
       playwright:
         specifier: ^1.66.0
         version: 1.66.0
@@ -116,9 +122,13 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/desktop:
+    dependencies:
+      '@arms/rum-electron':
+        specifier: 0.0.10-beta.2
+        version: 0.0.10-beta.2(electron@45.7.0(supports-color@11.0.0))
     devDependencies:
       '@types/node':
         specifier: ^24.19.4
@@ -137,22 +147,25 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/web:
     dependencies:
       '@ai-sdk/react':
         specifier: ^4.0.196
         version: 4.0.196(react@19.3.1)(zod@4.6.7)
+      '@arms/rum-browser':
+        specifier: 0.1.21
+        version: 0.1.21(@babel/runtime@7.29.17)
       '@assistant-ui/ai-sdk':
         specifier: ^0.0.20
-        version: 0.0.20(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react@19.3.1)(zod@4.6.7)
+        version: 0.0.20(@opentelemetry/api@1.9.0)(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react@19.3.1)(zod@4.6.7)
       '@assistant-ui/react':
         specifier: ^0.15.38
-        version: 0.15.38(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        version: 0.15.38(@opentelemetry/api@1.9.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@assistant-ui/react-streamdown':
         specifier: ^0.3.23
-        version: 0.3.23(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@streamdown/cjk@1.0.5(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@11.0.0))(react@19.3.1)(supports-color@11.0.0)(unified@11.0.5))(@streamdown/code@2.0.1(react@19.3.1))(@streamdown/math@1.0.4(react@19.3.1)(supports-color@11.0.0))(@streamdown/mermaid@1.0.4(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@11.0.0)
+        version: 0.3.23(@assistant-ui/react@0.15.38(@opentelemetry/api@1.9.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@streamdown/cjk@1.0.5(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@11.0.0))(react@19.3.1)(supports-color@11.0.0)(unified@11.0.5))(@streamdown/code@2.0.1(react@19.3.1))(@streamdown/math@1.0.4(react@19.3.1)(supports-color@11.0.0))(@streamdown/mermaid@1.0.4(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@11.0.0)
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -255,7 +268,7 @@ importers:
         version: 1.170.1(@tanstack/react-router@1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(supports-color@11.0.0)(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@testing-library/jest-dom':
         specifier: ^8.0.0
-        version: 8.0.0(@testing-library/dom@10.4.2)(vitest@5.1.2(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 8.0.0(@testing-library/dom@10.4.2)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
       '@testing-library/react':
         specifier: ^16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -312,7 +325,7 @@ importers:
         version: 8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/contracts:
     dependencies:
@@ -437,6 +450,27 @@ packages:
 
   '@antfu/install-pkg@2.1.0':
     resolution: {integrity: sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw==}
+
+  '@arms/rum-browser@0.1.21':
+    resolution: {integrity: sha512-vOIQ9yfjAjTKIVfEI7XSW1BYv9EM4TzbSAOmhs2Pb/Tw24UgR2WXwW+0YFn6IHfM5B168YKjrkZwAb9c0da2lw==}
+    peerDependencies:
+      '@babel/runtime': ^7.24.5
+
+  '@arms/rum-core@0.1.11':
+    resolution: {integrity: sha512-+2jSiao098xiKDYcRcMPDieZx3F4QEyhrU53/CWz9JJxabPQ9Jto9nOeJ5i/gzXNC0aBuWujqPAJtZI40rEpmw==}
+
+  '@arms/rum-core@0.1.14':
+    resolution: {integrity: sha512-MESVsOZrM5ofsvLtvbarXc2Fo3dcoaK/wWsfptsB7x9vzWuA++o3dBVMzvknm7O0Yttpwlkru6l1qUd4FVfung==}
+
+  '@arms/rum-electron@0.0.10-beta.2':
+    resolution: {integrity: sha512-yoxfTaZiAiJjsOhBJpGN3Xcn63Ewim7FG3e6pxujagmjyeMh40jFjXb0jEnnsW4qesuoOtvrEn0eEbOKss2JVg==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      '@trpc/server': '*'
+      electron: '>=28.0.0'
+    peerDependenciesMeta:
+      '@trpc/server':
+        optional: true
 
   '@assistant-ui/ai-sdk@0.0.20':
     resolution: {integrity: sha512-W9U6+9s9y9OMKi8dRgmU114rR5FJjobAMXjoLb7PPXIOSAXMpMeXDNFu+gkBjl2zEO/nWesNh/Eg+NzKvRIIFg==}
@@ -1789,6 +1823,33 @@ packages:
   '@lezer/yaml@1.0.4':
     resolution: {integrity: sha512-2lrrHqxalACEbxIbsjhqGpSW8kWpUKuY6RHgnSAFZa6qK62wvnPxA8hGOwOoDbwHcOFs5M4o27mjGu+P7TvBmw==}
 
+  '@loongsuite/cms_context@1.0.13':
+    resolution: {integrity: sha512-i4FVtOCixMClMb+Wncfqwmy++pPki+V7UK+AIItTL2bybTaKJsxezblmvFRrWDIVlReZ2MCTUtHAtjnjp02MHA==}
+
+  '@loongsuite/cms_core@1.0.13':
+    resolution: {integrity: sha512-yZROLIZPljM21WAb2d+37xLkSUldNGHfac6WjZ/IZMOdZJ7GhW1UiC76e3VVyB2n3TRbbYjk4EmMhKMDAp916g==}
+
+  '@loongsuite/cms_exporters@1.0.13':
+    resolution: {integrity: sha512-d+0xWe2aUjRM+yRIjs5Tw/F+oExlMgblH+ofjJCAk1vkWxjk1HpULT7D3axaG7omnHsC+WCkyiBcd0B0nSj0Lw==}
+
+  '@loongsuite/cms_instrumentations@1.0.13':
+    resolution: {integrity: sha512-Zu/6EyejOJCIrwLc0hdyHVmd7ar1cgupg1JA70AEMfEM0ylUSLq0a+pFe4YFEOQzrS/f7wdw7MxnSuUX72CBqg==}
+
+  '@loongsuite/cms_logs@1.0.13':
+    resolution: {integrity: sha512-gqL3Hl3W5ubFZX79Y16fII9TivPA0BaWKF0ZANqwLPil6wbG8ukVGg4FYBJ1v30+CGAXfLvi4J8JyqHiqZ8AWw==}
+
+  '@loongsuite/cms_metrics@1.0.13':
+    resolution: {integrity: sha512-nUJcKKdARbA6rclSAYXek5Q6+qbjC/gwJjVz5vA25fvh44o5C99RjUxNGsFNrnc2OGcZmOfAH+WH3xQWNmKaFA==}
+
+  '@loongsuite/cms_node_sdk@1.0.13':
+    resolution: {integrity: sha512-FhtdEtj8Lzm3w8llm7wRdZRqZp4AUDlErK3WlfinLOL2jQ9Gd2pj9AAEvDSUGFaocKdGIHY4drpVlwCGPvUSdQ==}
+
+  '@loongsuite/cms_propagators@1.0.13':
+    resolution: {integrity: sha512-Cfdu6T1KVDgmagGN/VPe6Tzu8OYx8vNi9Zji+RFbKVkNVJ2InGn1dzxVvRr0lcgmsmqt//qCpO6L55bCKe1mfg==}
+
+  '@loongsuite/cms_trace@1.0.13':
+    resolution: {integrity: sha512-kO4EvTJqKtxmDS7kZULzIzaz2CzF0ztxBJA93DvwySdYB276AY+p4xD6jMAKDO7doesUIZco9oXSc9MKRpNi3w==}
+
   '@lukeed/csprng@1.1.0':
     resolution: {integrity: sha512-Z7C/xXCiGWsg0KuKsHTKJxbWhpI3Vs5GwLfOean7MGyVFGqdRgBbAjOCh6u4bbjPc/8MJ2pZmK/0DLdCbivLDA==}
     engines: {node: '>=8'}
@@ -2017,6 +2078,10 @@ packages:
 
   '@ocavue/utils@1.13.0':
     resolution: {integrity: sha512-ijFatGrF/34hL15xZG+YmgO3k22+bKZH5VBjfAUvH6OY512RN99/kITo48GEgjVl8glzq9bbA/PX4szj5uyYSg==}
+
+  '@opentelemetry/api@1.9.0':
+    resolution: {integrity: sha512-3giAOQvZiH5F9bMlMiv8+GSPMeqg0dbaeo58/0SlA9sxSqZhnUtxzX9/2FzyhS9sWQf5S0GJE0AKBrFqjpeYcg==}
+    engines: {node: '>=8.0.0'}
 
   '@optimize-lodash/rollup-plugin@6.0.0':
     resolution: {integrity: sha512-zTNVDRHGcezQCT2UVK7CSqJi7YKyM1YTJPvCkbE3NecHCsI/mdlizXGqcXgoshzyemsfscY7Tf8MmGnor2HAFg==}
@@ -3086,6 +3151,15 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@rrweb/record@2.0.1':
+    resolution: {integrity: sha512-vv1arNDrlWW6tmDnLKPEhnZf14OY3Q6nrl+JTNN+RoGRRoWQHb4sNy/Hlg/xlnAlob/OQyYwLPOMZZOYnwWouQ==}
+
+  '@rrweb/types@2.4.1':
+    resolution: {integrity: sha512-RRjPtRY0dd7Bmk9aXisFGSG31KePRDNnD0/jA5M4es107CK4z50OXunZ1Ujp9i+objWJTsUtm6si0J4/H98EwQ==}
+
+  '@rrweb/utils@2.4.1':
+    resolution: {integrity: sha512-FNxLDP97jJVXaIodFt8fsJd5bJvcEjQSCm+Wl/rW4ehUgQBTcL5BS6vlNfC7DRt9ZO59otHoCqqp15gJTHGDUw==}
+
   '@scalar/agent-chat@0.12.69':
     resolution: {integrity: sha512-opS1QjLvsATcgklV2U/tqknmAu7o+pH/ZdZ97vISg6fIABsBU7BZphM25E0jYvxR946k5fhOpM4KZbui67EnLg==}
     engines: {node: '>=22'}
@@ -3575,6 +3649,9 @@ packages:
 
   '@types/convert-source-map@2.0.3':
     resolution: {integrity: sha512-ag0BfJLZf6CQz8VIuRIEYQ5Ggwk/82uvTQf27RcpyDNbY0Vw49LIPqAxk5tqYfrCs9xDaIMvl4aj7ZopnYL8bA==}
+
+  '@types/css-font-loading-module@0.0.7':
+    resolution: {integrity: sha512-nl09VhutdjINdWyXxHWN/w9zlNCfr60JUqJbd24YXUuCwgeL0TpFSdElCwb6cxfB6ybE19Gjj4g0jsgkXxKv1Q==}
 
   '@types/d3-array@3.2.2':
     resolution: {integrity: sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw==}
@@ -4096,6 +4173,9 @@ packages:
     resolution: {integrity: sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA==}
     engines: {node: '>=10.0.0'}
 
+  '@xstate/fsm@1.6.5':
+    resolution: {integrity: sha512-b5o1I6aLNeYlU/3CPlj/Z91ybk1gUsKT+5NAJI+2W4UjvS5KLG28K9v5UvNoFVjHV8PajVZ00RH3vnjyQO7ZAw==}
+
   abbrev@4.0.0:
     resolution: {integrity: sha512-a1wflyaL0tHtJSmLSOVybYhy22vRih4eduhhrkcjgrWGnRfrZtovJ2FRjxuTtkkj47O/baf0R86QU5OuYpz8fA==}
     engines: {node: ^20.17.0 || >=22.9.0}
@@ -4103,6 +4183,11 @@ packages:
   abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
     engines: {node: '>=6.5'}
+
+  acorn-import-attributes@1.9.5:
+    resolution: {integrity: sha512-n02Vykv5uA3eHGM/Z2dQrcD56kL8TyDb2p1+0P83PClMnC/nc+anbQRhIOWnSq4Ke/KvDPrY3C9hDtC/A3eHnQ==}
+    peerDependencies:
+      acorn: ^8
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -4383,6 +4468,10 @@ packages:
   bare-url@2.7.0:
     resolution: {integrity: sha512-48b3W9LRAceBrmsMr5IbSyC1MedLDfhOUOmpnBhCBNCPskfFf+2Ruo0uGn17BxfLTjBavg4bfAOZKRXWRAF1gg==}
 
+  base64-arraybuffer@1.0.2:
+    resolution: {integrity: sha512-I3yl4r9QB5ZRY3XuJVEPfc2XhZO6YweFPI+UovAzn+8/hb3oJ6lnysaFcjVpkCPfVWFUDvoZ8kmVDP7WyRtYtQ==}
+    engines: {node: '>= 0.6.0'}
+
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
 
@@ -4611,6 +4700,9 @@ packages:
   ci-info@4.5.0:
     resolution: {integrity: sha512-d1uM8k5UZEyPza1n/MG3ko8nKupKN0KJpFsipgPcgaCCvV+IqIfJ+NzTjetlLM+UcXZx3+cLrNr76+eAO7G1Mw==}
     engines: {node: '>=8'}
+
+  cjs-module-lexer@1.4.3:
+    resolution: {integrity: sha512-9z8TZaGM1pfswYeXrUpzPrkx8UnWYdhJclsiYMm6x/w5+nN+8Tf/LnAgfLGQCm59qAOxU8WwHEq2vNwF6i4j+Q==}
 
   class-variance-authority@0.7.1:
     resolution: {integrity: sha512-Ka+9Trutv7G8M6WT6SeiRWz792K5qEqIGEGzXKhAE6xOWAY6pPH8U+9IY3oCMv6kqTmLsv7Xh/2w2RigkePMsg==}
@@ -4971,6 +5063,10 @@ packages:
 
   dayjs@1.11.23:
     resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
+
+  dc-polyfill@0.1.11:
+    resolution: {integrity: sha512-TyyeGcjx0YeThAI9fTFtgsvj5qd4R+aGfVmXiUhevbgzWFDr7IK4tv4YjE6jaGzLHQTchk4h7DHdr5q4WGgaZw==}
+    engines: {node: '>=12.17'}
 
   debounce-fn@4.0.0:
     resolution: {integrity: sha512-8pYCQiL9Xdcg0UPSD3d+0KMlOjp+KGU5EPwYddgzQ7DATsg4fuUDjQtsYLmWjnk2obnNHgV3vE2Y4jejSOJVBQ==}
@@ -5947,6 +6043,9 @@ packages:
     resolution: {integrity: sha512-TR3KfrTZTYLPB6jUjfx6MF9WcWrHL9su5TObK4ZkYgBdWKPOFoSoQIdEuTuR82pmtxH2spWG9h6etwfr1pLBqQ==}
     engines: {node: '>=6'}
 
+  import-in-the-middle@1.15.0:
+    resolution: {integrity: sha512-bpQy+CrsRmYmoPMAE/0G33iwRqwW4ouqdRg8jgbH3aKuCtOc8lxgmYXg2dMM92CRiGP660EtBcymH/eVUpCSaA==}
+
   import-meta-resolve@4.2.0:
     resolution: {integrity: sha512-Iqv2fzaTQN28s/FwZAoFq0ZSs/7hMAHJVX+w8PZl3cY19Pxk6jFFalxQoIfW2826i/fDLXv8IiEZRIT0lDuWcg==}
 
@@ -6245,6 +6344,9 @@ packages:
 
   js-base64@3.9.11:
     resolution: {integrity: sha512-5reCJYPiIOJl+K3uUO/++s/Rylw+aoMSHur11GZ2vN85gJ0/gYyNxUU6Zi6oKABmrmvJTwpme3Z8pCGLcOVu9A==}
+
+  js-tiktoken@1.0.21:
+    resolution: {integrity: sha512-biOj/6M5qdgx5TKjDnFT1ymSpM5tbd3ylwDtrQvFQSu0Z7bBYko2dF+W/aUkXUPuk6IVpRxk/3Q2sHOzGlS36g==}
 
   js-tokens@10.0.2:
     resolution: {integrity: sha512-DXL98F5NsFBwDz7kcb4UUlrg9ePDgBCPjK4inUYi5gahxsTrKNW8Oh6F3WAuh7hntbP41EL/DkUYccRsDfLQLQ==}
@@ -6894,12 +6996,18 @@ packages:
     resolution: {integrity: sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==}
     engines: {node: '>= 18'}
 
+  mitt@3.0.1:
+    resolution: {integrity: sha512-vKivATfr97l2/QBCYAkXYDbrIWPM2IIKEl7YPhjCvKlG3kE2gm+uBo6nEXK3M5/Ffh/FLpKExzOQ3JJoJGFKBw==}
+
   mkdirp@0.5.6:
     resolution: {integrity: sha512-FP+p8RB8OWpF3YZBCrP5gtADmtXApB5AMLn+vdyA+PyxCjrCs00mjyUozssO33cwDeT3wNGdLxJ5M//YqtHAJw==}
     hasBin: true
 
   mlly@1.8.2:
     resolution: {integrity: sha512-d+ObxMQFmbt10sretNDytwt85VrbkhhUA/JBGm1MPaWJ65Cl4wOgLaB1NYvJSZ0Ef03MMEU/0xpPMXUIQ29UfA==}
+
+  module-details-from-path@1.0.4:
+    resolution: {integrity: sha512-EGWKgxALGMgzvxYF1UyGTy0HXX/2vHLkw6+NvDKW2jypWbHpjQuj4UMcqQWXHERJhVGKikolT06G3bcKe4fi7w==}
 
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
@@ -7706,6 +7814,10 @@ packages:
     resolution: {integrity: sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==}
     engines: {node: '>=0.10.0'}
 
+  require-in-the-middle@8.0.1:
+    resolution: {integrity: sha512-QT7FVMXfWOYFbeRBF6nu+I6tr2Tf3u0q8RIEjNob/heKY/nh7drD/k7eeMFmSQgnTtCzLDcCu/XEnpW2wk4xCQ==}
+    engines: {node: '>=9.3.0 || >=8.10.0 <9.0.0'}
+
   resedit@1.7.2:
     resolution: {integrity: sha512-vHjcY2MlAITJhC0eRD/Vv8Vlgmu9Sd3LX9zZvtGzU5ZImdTN3+d6e/4mnTyV8vEbyf1sgNIrWxhWlrys52OkEA==}
     engines: {node: '>=12', npm: '>=6'}
@@ -7792,6 +7904,15 @@ packages:
 
   roughjs@4.6.6:
     resolution: {integrity: sha512-ZUz/69+SYpFN/g/lUlo2FXcIjRkSu3nDarreVdGGndHEBJ6cXPdKguS8JGxwj5HA5xIbVKSmLgr5b3AWxtRfvQ==}
+
+  rrdom@2.4.1:
+    resolution: {integrity: sha512-rnxrJgWrwvNrjihCveYzTY91UC/Lphu8ybo80Zx315BJpngZCytjELfxSvwVE+jpzOZiegTorXk0hu89ckW6XA==}
+
+  rrweb-snapshot@2.4.1:
+    resolution: {integrity: sha512-n52nosGIFg/MTlo/6OddXG0roHoy+Hly4xPN90nG+I4RnMT3Um673YmuKyOru/RokZuNYGO/URz5SSKCetEqbA==}
+
+  rrweb@2.4.1:
+    resolution: {integrity: sha512-Ih8DJpziH44mJ+BmVa9WWq3xeHcoxb228WZTYA7tDLMZcsswJCY1fbDx44mgVarDLJermdZZhOCU3UQVRloN2Q==}
 
   run-applescript@7.1.0:
     resolution: {integrity: sha512-DPe5pVFaAsinSaV6QjQ6gdiedWDcRCbUuiQfQa2wmWV7+xC9bGulGI8+TdRmoFkAPaBXk8CrAbnlY2ISniJ47Q==}
@@ -9014,15 +9135,30 @@ snapshots:
       package-manager-detector: 1.10.0
       tinyexec: 1.5.1
 
-  '@assistant-ui/ai-sdk@0.0.20(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react@19.3.1)(zod@4.6.7)':
+  '@arms/rum-browser@0.1.21(@babel/runtime@7.29.17)':
+    dependencies:
+      '@arms/rum-core': 0.1.14
+      '@babel/runtime': 7.29.17
+      '@rrweb/record': 2.0.1
+
+  '@arms/rum-core@0.1.11': {}
+
+  '@arms/rum-core@0.1.14': {}
+
+  '@arms/rum-electron@0.0.10-beta.2(electron@45.7.0(supports-color@11.0.0))':
+    dependencies:
+      '@arms/rum-core': 0.1.11
+      electron: 45.7.0(supports-color@11.0.0)
+
+  '@assistant-ui/ai-sdk@0.0.20(@opentelemetry/api@1.9.0)(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react@19.3.1)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/mcp': 2.0.110(zod@4.6.7)
       '@ai-sdk/react': 4.0.196(react@19.3.1)(zod@4.6.7)
-      '@assistant-ui/core': 0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react@19.3.1)
+      '@assistant-ui/core': 0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@opentelemetry/api@1.9.0)(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react@19.3.1)
       '@assistant-ui/store': 0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
       '@assistant-ui/tap': 0.9.27(@types/react@19.3.3)(react@19.3.1)
       ai: 7.1.1(zod@4.6.7)
-      assistant-cloud: 0.2.13(ai@7.1.1(zod@4.6.7))
+      assistant-cloud: 0.2.13(@opentelemetry/api@1.9.0)(ai@7.1.1(zod@4.6.7))
       assistant-stream: 0.3.59(ai@7.1.1(zod@4.6.7))
     optionalDependencies:
       '@types/react': 19.3.3
@@ -9035,11 +9171,11 @@ snapshots:
       - redis
       - zod
 
-  '@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react@19.3.1)':
+  '@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@opentelemetry/api@1.9.0)(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react@19.3.1)':
     dependencies:
       '@assistant-ui/store': 0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
       '@assistant-ui/tap': 0.9.27(@types/react@19.3.3)(react@19.3.1)
-      assistant-cloud: 0.2.13(ai@7.1.1(zod@4.6.7))
+      assistant-cloud: 0.2.13(@opentelemetry/api@1.9.0)(ai@7.1.1(zod@4.6.7))
       assistant-stream: 0.3.59(ai@7.1.1(zod@4.6.7))
       nanoid: 6.0.2
     optionalDependencies:
@@ -9053,9 +9189,9 @@ snapshots:
       - ioredis
       - redis
 
-  '@assistant-ui/react-markdown@0.14.26(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@11.0.0)':
+  '@assistant-ui/react-markdown@0.14.26(@assistant-ui/react@0.15.38(@opentelemetry/api@1.9.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@11.0.0)':
     dependencies:
-      '@assistant-ui/react': 0.15.38(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@assistant-ui/react': 0.15.38(@opentelemetry/api@1.9.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@radix-ui/react-primitive': 2.2.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/hast': 3.0.5
       classnames: 2.5.1
@@ -9069,10 +9205,10 @@ snapshots:
       - react-dom
       - supports-color
 
-  '@assistant-ui/react-streamdown@0.3.23(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@streamdown/cjk@1.0.5(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@11.0.0))(react@19.3.1)(supports-color@11.0.0)(unified@11.0.5))(@streamdown/code@2.0.1(react@19.3.1))(@streamdown/math@1.0.4(react@19.3.1)(supports-color@11.0.0))(@streamdown/mermaid@1.0.4(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@11.0.0)':
+  '@assistant-ui/react-streamdown@0.3.23(@assistant-ui/react@0.15.38(@opentelemetry/api@1.9.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@streamdown/cjk@1.0.5(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@11.0.0))(react@19.3.1)(supports-color@11.0.0)(unified@11.0.5))(@streamdown/code@2.0.1(react@19.3.1))(@streamdown/math@1.0.4(react@19.3.1)(supports-color@11.0.0))(@streamdown/mermaid@1.0.4(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@11.0.0)':
     dependencies:
-      '@assistant-ui/react': 0.15.38(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@assistant-ui/react-markdown': 0.14.26(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@11.0.0)
+      '@assistant-ui/react': 0.15.38(@opentelemetry/api@1.9.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@assistant-ui/react-markdown': 0.14.26(@assistant-ui/react@0.15.38(@opentelemetry/api@1.9.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@11.0.0)
       '@types/hast': 3.0.5
       micromark-util-html-tag-name: 2.0.1
       react: 19.3.1
@@ -9093,12 +9229,12 @@ snapshots:
       - react-dom
       - supports-color
 
-  '@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@assistant-ui/react@0.15.38(@opentelemetry/api@1.9.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
-      '@assistant-ui/core': 0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react@19.3.1)
+      '@assistant-ui/core': 0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@opentelemetry/api@1.9.0)(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react@19.3.1)
       '@assistant-ui/store': 0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
       '@assistant-ui/tap': 0.9.27(@types/react@19.3.3)(react@19.3.1)
-      assistant-cloud: 0.2.13(ai@7.1.1(zod@4.6.7))
+      assistant-cloud: 0.2.13(@opentelemetry/api@1.9.0)(ai@7.1.1(zod@4.6.7))
       assistant-stream: 0.3.59(ai@7.1.1(zod@4.6.7))
       radix-ui: 1.8.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
@@ -9512,7 +9648,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)':
+  '@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)':
     dependencies:
       '@better-auth/utils': 0.5.2
       '@better-fetch/fetch': 1.3.3
@@ -9522,39 +9658,41 @@ snapshots:
       kysely: 0.29.9
       nanostores: 1.5.5
       zod: 4.6.7
+    optionalDependencies:
+      '@opentelemetry/api': 1.9.0
 
-  '@better-auth/drizzle-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))':
+  '@better-auth/drizzle-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))':
     dependencies:
-      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
+      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.2
     optionalDependencies:
-      drizzle-orm: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      drizzle-orm: 0.45.4(@opentelemetry/api@1.9.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
 
-  '@better-auth/kysely-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(kysely@0.29.9)':
+  '@better-auth/kysely-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(kysely@0.29.9)':
     dependencies:
-      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
+      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.2
     optionalDependencies:
       kysely: 0.29.9
 
-  '@better-auth/memory-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)':
+  '@better-auth/memory-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)':
     dependencies:
-      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
+      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.2
 
-  '@better-auth/mongo-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)':
+  '@better-auth/mongo-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)':
     dependencies:
-      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
+      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.2
 
-  '@better-auth/prisma-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)':
+  '@better-auth/prisma-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)':
     dependencies:
-      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
+      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.2
 
-  '@better-auth/telemetry@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)':
+  '@better-auth/telemetry@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)':
     dependencies:
-      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
+      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.2
       '@better-fetch/fetch': 1.3.3
 
@@ -10510,6 +10648,80 @@ snapshots:
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.13
 
+  '@loongsuite/cms_context@1.0.13(supports-color@11.0.0)':
+    dependencies:
+      '@loongsuite/cms_core': 1.0.13(supports-color@11.0.0)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@loongsuite/cms_core@1.0.13(supports-color@11.0.0)':
+    dependencies:
+      import-in-the-middle: 1.15.0
+      require-in-the-middle: 8.0.1(supports-color@11.0.0)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@loongsuite/cms_exporters@1.0.13(supports-color@11.0.0)':
+    dependencies:
+      '@loongsuite/cms_core': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_logs': 1.0.13(supports-color@11.0.0)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@loongsuite/cms_instrumentations@1.0.13(supports-color@11.0.0)':
+    dependencies:
+      '@loongsuite/cms_core': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_logs': 1.0.13(supports-color@11.0.0)
+      '@opentelemetry/api': 1.9.0
+      dc-polyfill: 0.1.11
+      js-tiktoken: 1.0.21
+      json5: 2.2.3
+      require-in-the-middle: 8.0.1(supports-color@11.0.0)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@loongsuite/cms_logs@1.0.13(supports-color@11.0.0)':
+    dependencies:
+      '@loongsuite/cms_core': 1.0.13(supports-color@11.0.0)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@loongsuite/cms_metrics@1.0.13(supports-color@11.0.0)':
+    dependencies:
+      '@loongsuite/cms_core': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_logs': 1.0.13(supports-color@11.0.0)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@loongsuite/cms_node_sdk@1.0.13(supports-color@11.0.0)':
+    dependencies:
+      '@loongsuite/cms_context': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_core': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_exporters': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_instrumentations': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_logs': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_metrics': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_propagators': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_trace': 1.0.13(supports-color@11.0.0)
+      '@opentelemetry/api': 1.9.0
+      import-in-the-middle: 1.15.0
+    transitivePeerDependencies:
+      - supports-color
+
+  '@loongsuite/cms_propagators@1.0.13(supports-color@11.0.0)':
+    dependencies:
+      '@loongsuite/cms_core': 1.0.13(supports-color@11.0.0)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@loongsuite/cms_trace@1.0.13(supports-color@11.0.0)':
+    dependencies:
+      '@loongsuite/cms_context': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_core': 1.0.13(supports-color@11.0.0)
+      '@loongsuite/cms_logs': 1.0.13(supports-color@11.0.0)
+    transitivePeerDependencies:
+      - supports-color
+
   '@lukeed/csprng@1.1.0': {}
 
   '@lukeed/uuid@2.0.1':
@@ -10531,12 +10743,12 @@ snapshots:
 
   '@marijn/find-cluster-break@1.0.4': {}
 
-  '@mastra/ai-sdk@1.12.2(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/ai-sdk@1.12.2(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
       zod: 4.6.7
 
-  '@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)':
+  '@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)':
     dependencies:
       '@a2a-js/sdk-v0_3': '@a2a-js/sdk@0.3.14'
       '@a2a-js/sdk-v1': '@a2a-js/sdk@1.0.1'
@@ -10563,7 +10775,7 @@ snapshots:
       p-map: 7.1.2
       p-retry: 7.1.1
       picomatch: 4.0.7
-      posthog-node: 5.74.0(rxjs@7.8.2)
+      posthog-node: 5.74.0(@opentelemetry/api@1.9.0)(rxjs@7.8.2)
       re2js: 2.10.0
       ws: 8.23.1
       xxhash-wasm: 1.1.0
@@ -10590,14 +10802,14 @@ snapshots:
       - zod-openapi
       - zod-to-json-schema
 
-  '@mastra/deployer@1.87.0(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
+  '@mastra/deployer@1.87.0(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
       '@babel/core': 8.1.5
       '@babel/preset-typescript': 8.1.5(@babel/core@8.1.5)
       '@babel/traverse': 8.1.5
       '@hono/node-ws': 1.3.2(@hono/node-server@2.1.12(hono@4.13.24))(hono@4.13.24)
-      '@mastra/core': 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
-      '@mastra/server': 1.87.0(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@mastra/server': 1.87.0(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)
       '@optimize-lodash/rollup-plugin': 6.0.0(rollup@4.70.0)
       '@pnpm/config.parse-overrides': 1100.1.9
       '@rollup/plugin-alias': 6.0.0(rollup@4.70.0)
@@ -10631,11 +10843,11 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@mastra/hono@1.7.31(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(hono@4.13.24)(zod@4.6.7)':
+  '@mastra/hono@1.7.31(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(hono@4.13.24)(zod@4.6.7)':
     dependencies:
       '@hono/node-ws': 1.3.2(@hono/node-server@2.1.12(hono@4.13.24))(hono@4.13.24)
-      '@mastra/core': 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
-      '@mastra/server': 1.89.0(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@mastra/server': 1.89.0(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)
       fetch-to-node: 2.1.0
       hono: 4.13.24
       ws: 8.23.1
@@ -10647,15 +10859,15 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@mastra/loggers@1.3.12(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))':
+  '@mastra/loggers@1.3.12(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))':
     dependencies:
-      '@mastra/core': 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
       pino: 10.4.0
       pino-pretty: 13.2.0
 
-  '@mastra/memory@1.42.0(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(supports-color@7.2.0)':
+  '@mastra/memory@1.42.0(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(supports-color@7.2.0)':
     dependencies:
-      '@mastra/core': 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
       '@mastra/schema-compat': 1.4.2(zod@4.6.7)
       async-mutex: 0.5.0
       diff: 9.0.0
@@ -10667,14 +10879,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@mastra/observability@1.25.1(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/observability@1.25.1(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
       zod: 4.6.7
 
-  '@mastra/pg@1.40.1(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))':
+  '@mastra/pg@1.40.1(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))':
     dependencies:
-      '@mastra/core': 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
       async-mutex: 0.5.0
       pg: 8.23.1
       pg-connection-string: 2.14.1
@@ -10694,15 +10906,15 @@ snapshots:
       zod: 4.6.7
       zod-from-json-schema: 0.5.2
 
-  '@mastra/server@1.87.0(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/server@1.87.0(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
       hono: 4.13.24
       zod: 4.6.7
 
-  '@mastra/server@1.89.0(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/server@1.89.0(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
       '@mastra/schema-compat': 1.4.3(zod@4.6.7)
       hono: 4.13.24
       zod: 4.6.7
@@ -11043,6 +11255,8 @@ snapshots:
       fastq: 1.20.3
 
   '@ocavue/utils@1.13.0': {}
+
+  '@opentelemetry/api@1.9.0': {}
 
   '@optimize-lodash/rollup-plugin@6.0.0(rollup@4.70.0)':
     dependencies:
@@ -12043,6 +12257,16 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.70.0':
     optional: true
 
+  '@rrweb/record@2.0.1':
+    dependencies:
+      '@rrweb/types': 2.4.1
+      '@rrweb/utils': 2.4.1
+      rrweb: 2.4.1
+
+  '@rrweb/types@2.4.1': {}
+
+  '@rrweb/utils@2.4.1': {}
+
   '@scalar/agent-chat@0.12.69(supports-color@11.0.0)(tailwindcss@4.3.3)(typescript@7.0.2)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/vue': 4.0.195(vue@3.5.47(typescript@7.0.2))(zod@4.6.7)
@@ -12776,7 +13000,7 @@ snapshots:
       picocolors: 1.1.1
       pretty-format: 27.5.1
 
-  '@testing-library/jest-dom@8.0.0(@testing-library/dom@10.4.2)(vitest@5.1.2(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))':
+  '@testing-library/jest-dom@8.0.0(@testing-library/dom@10.4.2)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))':
     dependencies:
       '@adobe/css-tools': 4.5.0
       '@testing-library/dom': 10.4.2
@@ -12786,7 +13010,7 @@ snapshots:
       picocolors: 1.1.1
       redent: 3.0.0
     optionalDependencies:
-      vitest: 5.1.2(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   '@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -12823,6 +13047,8 @@ snapshots:
       assertion-error: 2.0.1
 
   '@types/convert-source-map@2.0.3': {}
+
+  '@types/css-font-loading-module@0.0.7': {}
 
   '@types/d3-array@3.2.2': {}
 
@@ -13367,11 +13593,17 @@ snapshots:
 
   '@xmldom/xmldom@0.8.15': {}
 
+  '@xstate/fsm@1.6.5': {}
+
   abbrev@4.0.0: {}
 
   abort-controller@3.0.0:
     dependencies:
       event-target-shim: 5.0.1
+
+  acorn-import-attributes@1.9.5(acorn@8.19.0):
+    dependencies:
+      acorn: 8.19.0
 
   acorn-jsx@5.3.2(acorn@8.19.0):
     dependencies:
@@ -13588,10 +13820,11 @@ snapshots:
 
   assertion-error@2.0.1: {}
 
-  assistant-cloud@0.2.13(ai@7.1.1(zod@4.6.7)):
+  assistant-cloud@0.2.13(@opentelemetry/api@1.9.0)(ai@7.1.1(zod@4.6.7)):
     dependencies:
       assistant-stream: 0.3.59(ai@7.1.1(zod@4.6.7))
     optionalDependencies:
+      '@opentelemetry/api': 1.9.0
       ai: 7.1.1(zod@4.6.7)
     transitivePeerDependencies:
       - ioredis
@@ -13694,6 +13927,8 @@ snapshots:
       bare-buffer: 3.7.4
       bare-path: 3.1.3
 
+  base64-arraybuffer@1.0.2: {}
+
   base64-js@1.5.1: {}
 
   baseline-browser-mapping@2.11.43: {}
@@ -13706,15 +13941,15 @@ snapshots:
       is-alphanumerical: 2.0.1
       is-decimal: 2.0.1
 
-  better-auth@1.7.30(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vue@3.5.47(typescript@7.0.2)):
+  better-auth@1.7.30(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vue@3.5.47(typescript@7.0.2)):
     dependencies:
-      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
-      '@better-auth/drizzle-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))
-      '@better-auth/kysely-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(kysely@0.29.9)
-      '@better-auth/memory-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)
-      '@better-auth/mongo-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)
-      '@better-auth/prisma-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)
-      '@better-auth/telemetry': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)
+      '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
+      '@better-auth/drizzle-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))
+      '@better-auth/kysely-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(kysely@0.29.9)
+      '@better-auth/memory-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)
+      '@better-auth/mongo-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)
+      '@better-auth/prisma-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)
+      '@better-auth/telemetry': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)
       '@better-auth/utils': 0.5.2
       '@better-fetch/fetch': 1.3.3
       '@noble/ciphers': 2.5.0
@@ -13727,11 +13962,11 @@ snapshots:
       zod: 4.6.7
     optionalDependencies:
       drizzle-kit: 0.31.11
-      drizzle-orm: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      drizzle-orm: 0.45.4(@opentelemetry/api@1.9.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
       pg: 8.23.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      vitest: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       vue: 3.5.47(typescript@7.0.2)
     transitivePeerDependencies:
       - '@opentelemetry/api'
@@ -13899,6 +14134,8 @@ snapshots:
   ci-info@4.3.1: {}
 
   ci-info@4.5.0: {}
+
+  cjs-module-lexer@1.4.3: {}
 
   class-variance-authority@0.7.1:
     dependencies:
@@ -14282,6 +14519,8 @@ snapshots:
 
   dayjs@1.11.23: {}
 
+  dc-polyfill@0.1.11: {}
+
   debounce-fn@4.0.0:
     dependencies:
       mimic-fn: 3.1.0
@@ -14427,8 +14666,9 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.15
 
-  drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1):
+  drizzle-orm@0.45.4(@opentelemetry/api@1.9.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1):
     optionalDependencies:
+      '@opentelemetry/api': 1.9.0
       '@types/pg': 8.23.1
       kysely: 0.29.9
       pg: 8.23.1
@@ -15505,6 +15745,13 @@ snapshots:
       parent-module: 1.0.1
       resolve-from: 4.0.0
 
+  import-in-the-middle@1.15.0:
+    dependencies:
+      acorn: 8.19.0
+      acorn-import-attributes: 1.9.5(acorn@8.19.0)
+      cjs-module-lexer: 1.4.3
+      module-details-from-path: 1.0.4
+
   import-meta-resolve@4.2.0: {}
 
   imurmurhash@0.1.4: {}
@@ -15759,6 +16006,10 @@ snapshots:
   jpeg-js@0.4.4: {}
 
   js-base64@3.9.11: {}
+
+  js-tiktoken@1.0.21:
+    dependencies:
+      base64-js: 1.5.1
 
   js-tokens@10.0.2: {}
 
@@ -16056,15 +16307,15 @@ snapshots:
 
   marked@18.4.1: {}
 
-  mastra@1.41.0(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(bare-buffer@3.7.4)(rxjs@7.8.2)(supports-color@7.2.0)(zod@4.6.7):
+  mastra@1.41.0(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(@opentelemetry/api@1.9.0)(bare-buffer@3.7.4)(rxjs@7.8.2)(supports-color@7.2.0)(zod@4.6.7):
     dependencies:
       '@babel/parser': 8.1.5
       '@babel/types': 8.1.5
       '@clack/prompts': 1.9.0
       '@expo/devcert': 1.2.2(supports-color@7.2.0)
-      '@mastra/core': 1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
-      '@mastra/deployer': 1.87.0(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/loggers': 1.3.12(@mastra/core@1.87.0(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))
+      '@mastra/core': 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
+      '@mastra/deployer': 1.87.0(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/loggers': 1.3.12(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))
       archiver: 8.0.0(bare-buffer@3.7.4)
       commander: 14.0.3
       dotenv: 17.4.2
@@ -16075,7 +16326,7 @@ snapshots:
       local-pkg: 1.2.1
       openapi-fetch: 0.17.0
       picocolors: 1.1.1
-      posthog-node: 5.74.0(rxjs@7.8.2)
+      posthog-node: 5.74.0(@opentelemetry/api@1.9.0)(rxjs@7.8.2)
       semver: 7.8.6
       serve-handler: 6.1.8
       strip-json-comments: 5.1.0
@@ -16633,6 +16884,8 @@ snapshots:
     dependencies:
       minipass: 7.1.3
 
+  mitt@3.0.1: {}
+
   mkdirp@0.5.6:
     dependencies:
       minimist: 1.2.8
@@ -16643,6 +16896,8 @@ snapshots:
       pathe: 2.0.3
       pkg-types: 1.3.1
       ufo: 1.6.4
+
+  module-details-from-path@1.0.4: {}
 
   ms@2.1.3: {}
 
@@ -17068,10 +17323,11 @@ snapshots:
     dependencies:
       xtend: 4.0.2
 
-  posthog-node@5.74.0(rxjs@7.8.2):
+  posthog-node@5.74.0(@opentelemetry/api@1.9.0)(rxjs@7.8.2):
     dependencies:
       '@posthog/core': 1.71.5
     optionalDependencies:
+      '@opentelemetry/api': 1.9.0
       rxjs: 7.8.2
 
   postject@1.0.0-alpha.6:
@@ -17633,6 +17889,13 @@ snapshots:
 
   require-from-string@2.0.2: {}
 
+  require-in-the-middle@8.0.1(supports-color@11.0.0):
+    dependencies:
+      debug: 4.4.3(supports-color@11.0.0)
+      module-details-from-path: 1.0.4
+    transitivePeerDependencies:
+      - supports-color
+
   resedit@1.7.2:
     dependencies:
       pe-library: 0.4.1
@@ -17769,6 +18032,25 @@ snapshots:
       path-data-parser: 0.1.0
       points-on-curve: 0.2.0
       points-on-path: 0.2.1
+
+  rrdom@2.4.1:
+    dependencies:
+      rrweb-snapshot: 2.4.1
+
+  rrweb-snapshot@2.4.1:
+    dependencies:
+      postcss: 8.5.34
+
+  rrweb@2.4.1:
+    dependencies:
+      '@rrweb/types': 2.4.1
+      '@rrweb/utils': 2.4.1
+      '@types/css-font-loading-module': 0.0.7
+      '@xstate/fsm': 1.6.5
+      base64-arraybuffer: 1.0.2
+      mitt: 3.0.1
+      rrdom: 2.4.1
+      rrweb-snapshot: 2.4.1
 
   run-applescript@7.1.0: {}
 
@@ -18673,7 +18955,7 @@ snapshots:
       tsx: 4.23.15
       yaml: 2.9.1
 
-  vitest@5.1.2(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -18690,12 +18972,13 @@ snapshots:
       vite: 8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
+      '@opentelemetry/api': 1.9.0
       '@types/node': 24.19.4
       jsdom: 31.0.1(@noble/hashes@2.5.0)
     transitivePeerDependencies:
       - msw
 
-  vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -18712,6 +18995,7 @@ snapshots:
       vite: 8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
+      '@opentelemetry/api': 1.9.0
       '@types/node': 26.6.11
       jsdom: 31.0.1(@noble/hashes@2.5.0)
     transitivePeerDependencies:

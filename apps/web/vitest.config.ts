@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vitest/config'
@@ -10,6 +11,11 @@ export default defineConfig({
   envDir: false,
   resolve: {
     alias: {
+      'virtual:rum-renderer': createRequire(
+        new URL('../desktop/package.json', import.meta.url),
+      )
+        .resolve('@arms/rum-electron/browser')
+        .replace(/\.js$/, '.mjs'),
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },

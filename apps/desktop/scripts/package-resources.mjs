@@ -20,6 +20,9 @@ execFileSync('pnpm', ['--filter', 'web', 'build:desktop'], {
   cwd: repoRoot,
   stdio: 'inherit',
 })
-cpSync(webOut, join(resourcesDir, 'web'), { recursive: true })
+cpSync(webOut, join(resourcesDir, 'web'), {
+  recursive: true,
+  filter: path => !path.endsWith('.map'),
+})
 
 console.log('[package] resources ready')

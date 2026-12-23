@@ -1,3 +1,6 @@
+import { createDocumentObserver } from '../observability/document-operation'
+import { httpTelemetry } from './http-telemetry'
+import { noopTelemetry } from '../observability/telemetry'
 import { guestRoutes } from './routes/guest.routes'
 import { readPublicServices } from '../config/public-services'
 import { guestStorage } from '../mastra/storage/guest-cleanup'
@@ -33,6 +36,7 @@ import type { ModelTestInput } from '../services/settings/model-connection-teste
 import type { ModelTestResult } from '../schemas/settings'
 
 export type BackendOptions = Omit<AuthOptions, 'db'> & {
+  telemetry?: import('../observability/telemetry').Telemetry
   mountApiDocs?: (app: OpenAPIHono<{}>, baseURL: string) => void
   observabilityEnabled?: boolean
   listen?: { host: '127.0.0.1' | '0.0.0.0'; port: number }
@@ -55,12 +59,23 @@ export function createBackendApp(options: BackendOptions) {
     in: 'cookie',
     name: sessionCookieName(auth),
   })
-  app.use('*', cors({ origin: options.origins, credentials: true }))
+  app.use(
+    '*',
+    cors({
+      origin: options.origins,
+      credentials: true,
+      ...(options.telemetry &&
+        options.telemetry !== noopTelemetry && {
+          exposeHeaders: ['X-Request-Id'],
+        }),
+    }),
+  )
   app.use('*', async (c, next) => {
     const origin = c.req.header('origin')
     if (origin && !options.origins.includes(origin)) return c.body(null, 403)
     return next()
   })
+  app.use('*', httpTelemetry(options.telemetry ?? noopTelemetry))
   if (options.mountApiDocs) {
     const base = new URL(options.baseURL)
     if (
@@ -94,6 +109,7 @@ export function createBackendApp(options: BackendOptions) {
   app.route(
     '/',
     guestRoutes({
+      telemetry: options.telemetry ?? noopTelemetry,
       db: options.pools.db,
       auth,
       origins: options.origins,
@@ -123,8 +139,13 @@ export function createBackendApp(options: BackendOptions) {
 
 export async function startBackend(options: BackendOptions) {
   const { app, apiRoutes, requireOwner } = createBackendApp(options)
+  const documents =
+    options.telemetry && options.telemetry !== noopTelemetry
+      ? createDocumentObserver(options.telemetry)
+      : undefined
   const backend = await createBackendStorage(options.pools, apiRoutes, {
     publicServices: options.publicServices,
+    documents,
     publicFetchImpl: options.publicFetchImpl,
     observabilityEnabled: options.observabilityEnabled ?? true,
     credentials: createCredentials(options.encryptionKey),
@@ -137,6 +158,7 @@ export async function startBackend(options: BackendOptions) {
     options.pools.db,
     backend.runtime.resolveDefaultGeneration,
     createWriteProgress(options.pools.db, backend.memoryStore),
+    options.telemetry,
   )
   mountConversations(app, requireOwner, {
     db: options.pools.db,
@@ -145,6 +167,7 @@ export async function startBackend(options: BackendOptions) {
     runtime: backend.runtime,
   })
   mountChat(app, requireOwner, {
+    telemetry: options.telemetry ?? noopTelemetry,
     db: options.pools.db,
     mastra: backend.mastra,
     memory: backend.memory,
@@ -154,6 +177,7 @@ export async function startBackend(options: BackendOptions) {
   if (!backend.workflow)
     throw new Error('Knowledge workflow runtime is not configured')
   const workflowDeps = {
+    documents,
     db: options.pools.db,
     memory: backend.memory,
     execution: backend.execution,
@@ -228,6 +252,8 @@ export async function startBackend(options: BackendOptions) {
     reconciliationTimer.unref()
   }
   const streams = mountRetellingStream(app, {
+    ...(options.telemetry &&
+      options.telemetry !== noopTelemetry && { telemetry: options.telemetry }),
     usage: backend.runtime.usage,
     db: options.pools.db,
     requireOwner,
@@ -252,6 +278,7 @@ export async function startBackend(options: BackendOptions) {
     options.pools.db,
     guestStorage,
     backend.runtime.usage,
+    options.telemetry,
   )
   const timer = setInterval(
     () =>

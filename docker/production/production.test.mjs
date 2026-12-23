@@ -51,6 +51,8 @@ test('生产配置强制使用独立凭据，仅 Web 发布端口，HTTPS 与后
   for (const secure of [false, true]) {
     const { services } = render(secure, {
       DATABASE_URL: 'dev',
+      ARMS_LICENSE_KEY: 'test-key',
+      RUM_WEB_ENDPOINT: 'fixture-web',
       BACKEND_PUBLIC_MODEL_API_KEY: 'synthetic-only',
       BACKEND_PUBLIC_MODEL_WORKSPACE_ID: 'demo-workspace',
       BACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS: '0',
@@ -88,6 +90,12 @@ test('生产配置强制使用独立凭据，仅 Web 发布端口，HTTPS 与后
       'false',
     )
     assert.equal(agent.environment.BACKEND_OBSERVABILITY_ENABLED, 'false')
+    assert.equal(agent.environment.DEPLOYMENT_MODE, 'cloud')
+    assert.equal(web.environment.DEPLOYMENT_MODE, 'cloud')
+    assert.equal(agent.environment.ARMS_LICENSE_KEY, 'test-key')
+    assert.equal(web.environment.RUM_WEB_ENDPOINT, 'fixture-web')
+    assert.ok(!JSON.stringify([web, migrate]).includes('test-key'))
+    assert.ok(!JSON.stringify([agent, migrate]).includes('fixture-web'))
     assert.deepEqual(migrate.environment, { DATABASE_URL: config.RDS_APP_URL })
     assert.equal(agent.ports, undefined)
     assert.equal(migrate.ports, undefined)

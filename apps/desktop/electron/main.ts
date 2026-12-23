@@ -1,3 +1,6 @@
+import { startDesktopTelemetry, trusted, type DesktopConfig } from './telemetry'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { app, BrowserWindow, dialog, Menu, WebContentsView } from 'electron'
 import type { MenuItemConstructorOptions, Session } from 'electron'
 import { existsSync } from 'node:fs'
@@ -7,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { APP_ENTRY_URL, APP_ORIGIN, registerAppScheme } from './app-protocol'
 import { installMicrophonePermissions } from './microphone'
 import { installNavigationGuards } from './navigation'
-import { createAppSession, resolveBackendOrigin } from './service'
+import { partitionFor, createAppSession, resolveBackendOrigin } from './service'
 
 const DEV_RENDERER_URL = process.env.DESKTOP_RENDERER_URL
 const BACKEND_ORIGIN = resolveBackendOrigin(process.env.VITE_BACKEND_BASE_URL)
@@ -15,6 +18,65 @@ const isDev = DEV_RENDERER_URL !== undefined && DEV_RENDERER_URL !== ''
 
 let mainWindow: BrowserWindow | null = null
 
+declare const __DIAGNOSTICS__: DesktopConfig
+const diagnostics = __DIAGNOSTICS__
+let consent = false
+let controller: ReturnType<typeof startDesktopTelemetry> | undefined
+function preferenceFile() {
+  return join(
+    app.getPath('userData'),
+    'diagnostics-' +
+      (diagnostics.enabled ? diagnostics.deploymentMode : 'off') +
+      '-' +
+      partitionFor(BACKEND_ORIGIN).slice(8) +
+      '.txt',
+  )
+}
+function valid(event: IpcMainInvokeEvent | IpcMainEvent) {
+  try {
+    return (
+      !!mainWindow &&
+      !mainWindow.isDestroyed() &&
+      event.sender === mainWindow.webContents &&
+      !!event.senderFrame &&
+      event.senderFrame === event.sender.mainFrame &&
+      trusted(event.senderFrame.url, isDev && !app.isPackaged)
+    )
+  } catch {
+    return false
+  }
+}
+function configure() {
+  ipcMain.handle('diagnostics:read', event =>
+    controller && valid(event) ? controller.read() : { enabled: false },
+  )
+  if (
+    !diagnostics.enabled ||
+    diagnostics.origin !== BACKEND_ORIGIN ||
+    (diagnostics.deploymentMode === 'dev') !== isDev
+  )
+    return
+  try {
+    consent = readFileSync(preferenceFile(), 'utf8') === 'yes'
+  } catch {
+    consent = false
+  }
+  controller = startDesktopTelemetry({
+    config: diagnostics,
+    origin: BACKEND_ORIGIN,
+    allowed: consent,
+    partition: partitionFor(BACKEND_ORIGIN),
+    load: () => require('@arms/rum-electron').default,
+    ipc: ipcMain,
+    valid,
+    notify: () => {
+      if (mainWindow && !mainWindow.isDestroyed())
+        mainWindow.webContents.send('diagnostics:disabled')
+    },
+  })
+
+  app.once('before-quit', () => controller?.dispose())
+}
 function resolveWebRoot(): string {
   const base = app.isPackaged
     ? process.resourcesPath
@@ -31,6 +93,46 @@ function buildMenu(): void {
       submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }],
     },
   ]
+  if (controller)
+    template.push({
+      label: '诊断',
+      submenu: [
+        {
+          label: '发送诊断数据',
+          type: 'checkbox',
+          checked: consent,
+          click(item) {
+            if (
+              item.checked &&
+              dialog.showMessageBoxSync({
+                type: 'question',
+                buttons: ['取消', '允许'],
+                defaultId: 0,
+                cancelId: 0,
+                message:
+                  '允许阿里云接收错误、性能、IP 和设备信息以排查异常？下次启动生效，可在此关闭后续发送。',
+              }) !== 1
+            ) {
+              item.checked = false
+              return
+            }
+            if (!item.checked) controller?.disable()
+            try {
+              writeFileSync(preferenceFile(), item.checked ? 'yes' : 'no', {
+                mode: 0o600,
+              })
+            } catch {
+              controller?.disable()
+              item.checked = false
+              dialog.showErrorBox(
+                '无法保存选择',
+                '本次启动已停用诊断，请检查本机存储后重新设置。',
+              )
+            }
+          },
+        },
+      ],
+    })
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
@@ -48,6 +150,7 @@ function createWindow(allowedOrigins: string[], session: Session): void {
       preload: join(__dirname, 'preload.cjs'),
       session,
       contextIsolation: true,
+      sandbox: true,
       nodeIntegration: false,
     },
   })
@@ -98,6 +201,12 @@ async function loadReactDevTools(
 
 async function start(): Promise<void> {
   await registerAppScheme()
+  try {
+    configure()
+  } catch {
+    controller?.disable()
+    console.warn('诊断采集不可用')
+  }
   await app.whenReady()
 
   const appSession = createAppSession(BACKEND_ORIGIN, resolveWebRoot())

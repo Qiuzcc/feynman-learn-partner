@@ -167,3 +167,36 @@ describe('Assistant', () => {
     expect(props.components?.composerExtra).toBeDefined()
   })
 })
+it('copies only the diagnostic summary on an explicit click', async () => {
+  const id = '2c37c25c-4909-4f76-b19b-410e1f814ddb'
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  })
+  try {
+    render(
+      <Assistant
+        scope={testScope}
+        threadId="PRIVATE_TEST_SENTINEL"
+        contextUsageLimit={1000}
+        modelConfig={null}
+        onModelConfigChange={vi.fn()}
+        modelOptions={{ models: [], status: 'ready' }}
+        initialPage={{ hasMore: false, nextCursor: null }}
+        diagnostic={{ time: 0, requestId: id }}
+      />,
+    )
+    render(<>{mocks.thread.mock.calls.at(-1)?.[0].components.composerNotice}</>)
+    expect(writeText).not.toHaveBeenCalled()
+    screen.getByRole('button', { name: '复制排障信息' }).click()
+    await screen.findByText('已复制')
+    expect(writeText).toHaveBeenCalledWith(
+      '1970-01-01T00:00:00.000Z unknown ' + id,
+    )
+  } finally {
+    if (previous) Object.defineProperty(navigator, 'clipboard', previous)
+    else Reflect.deleteProperty(navigator, 'clipboard')
+  }
+})

@@ -47,6 +47,55 @@ test('同源页面、API 和可取消事件流', t =>
     const base = 'http://' + compose('port', 'web', '8080')
     const get = (path, options = {}) =>
       fetch(base + path, { signal: AbortSignal.timeout(5000), ...options })
+    const cfg = await get('/rum-config.json')
+    assert.equal(cfg.headers.get('cache-control'), 'no-store')
+    assert.deepEqual(await cfg.json(), { enabled: false })
+    for (const [mode, active, percent] of [
+      ['cloud', true, '0'],
+      ['selfhost', false, '10'],
+      ['selfhost', true, '10'],
+      ['cloud', true, '-1'],
+      ['cloud', true, '1"\n'],
+    ]) {
+      const endpoint =
+        'https://' +
+        mode +
+        '.log.aliyuncs.com/rum/web/v2?workspace=w&service_id=x@y'
+      const config = JSON.parse(
+        compose(
+          'exec',
+          '-T',
+          '-e',
+          'DEPLOYMENT_MODE=' + mode,
+          '-e',
+          'DECLARED_DEPLOYMENT_MODE=' + mode,
+          '-e',
+          'TELEMETRY_ENABLED=' + active,
+          '-e',
+          'RUM_WEB_ENABLED=true',
+          '-e',
+          'RUM_WEB_ENDPOINT=' + endpoint,
+          '-e',
+          'RUM_TRACE_PERCENT=' + percent,
+          'web',
+          'sh',
+          '-c',
+          `caddy(){ cat "$RUM_CONFIG_DIR/rum-config.json"; }; eval "$(sed 's/^exec caddy/caddy/' /start-web.sh)"`,
+        ),
+      )
+      if (!active || !['10', '0'].includes(percent))
+        assert.deepEqual(config, { enabled: false })
+      else
+        assert.deepEqual(config, {
+          enabled: true,
+          deploymentMode: mode,
+          release: compose('exec', '-T', 'web', 'cat', '/web-release'),
+          endpoint,
+          sessionPercent: 100,
+          tracePercent: Number(percent),
+        })
+    }
+    assert.equal((await get('/assets/app.js.map')).status, 404)
     const index = await get('/index.html')
     assert.equal(index.headers.get('cache-control'), 'no-cache')
     const page = await index.text()

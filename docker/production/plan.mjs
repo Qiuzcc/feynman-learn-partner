@@ -22,6 +22,7 @@ const groups = {
   ],
   contracts: ['packages/contracts/package.json', 'packages/contracts/src'],
   agent: [
+    'scripts/private-maps.mjs',
     'apps/agent/src',
     'apps/agent/tsconfig.json',
     'apps/agent/scripts/build-backend.mjs',
@@ -33,6 +34,7 @@ const groups = {
     'apps/agent/src/db/migration-url.ts',
   ],
   web: [
+    'scripts/private-maps.mjs',
     'apps/web/package.json',
     'apps/web/src',
     'apps/web/public',

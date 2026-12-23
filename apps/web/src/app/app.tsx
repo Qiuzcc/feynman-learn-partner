@@ -2,10 +2,14 @@ import { RouterProvider } from '@tanstack/react-router'
 import { AppProviders } from './providers/app-providers'
 import { router } from './router'
 
-export function App() {
+import { TelemetryProvider } from './telemetry/provider'
+import type { ClientRuntime } from './telemetry/runtime'
+export function App({ runtime }: { runtime?: ClientRuntime }) {
   return (
-    <AppProviders>
-      <RouterProvider router={router} />
-    </AppProviders>
+    <TelemetryProvider runtime={runtime}>
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>
+    </TelemetryProvider>
   )
 }

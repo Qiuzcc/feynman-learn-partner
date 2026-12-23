@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { createTelemetry } from '../../../src/observability/telemetry'
+import type { Signal } from '../../../src/observability/operation'
 import test from 'node:test'
 import { randomUUID } from 'node:crypto'
 import { seedGuest } from '../../helpers/guest'
@@ -36,13 +38,27 @@ test('多实例只回收过期游客的应用记录和 Mastra 数据', async t =
     "update app.guest_workspaces set last_active_at=now()-interval '8 days' where user_id=$1",
     [a.userId],
   )
+  const signals: Signal[] = []
   const create = () =>
     createGuestCleanup(
       db,
       guestStorage,
       createUsage(db, readPublicServices({})),
+      createTelemetry(s => signals.push(s)),
     )
-  const runs = await Promise.all([create().runOnce(), create().runOnce()])
+  const one = create()
+  const runs = await Promise.all([
+    one.runOnce(),
+    create().runOnce(),
+    one.runOnce(),
+  ])
+  assert.equal(signals.length, 2)
+  assert.ok(
+    signals.every(
+      s => s.operation === 'guest.cleanup' && s.deletedCount !== undefined,
+    ),
+  )
+  assert.ok(!JSON.stringify(signals).includes(a.userId))
   assert.ok(runs[0] + runs[1] >= 1)
   const rows = await appPool.query(
     'select id from auth."user" where id in ($1,$2)',

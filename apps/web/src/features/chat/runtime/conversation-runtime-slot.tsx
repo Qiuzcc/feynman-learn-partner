@@ -1,3 +1,4 @@
+import { useClientTelemetry, type Diagnostic } from '@/lib/telemetry'
 import { ConversationApiError } from '@/lib/http/request'
 import {
   PublicServiceIssueSchema,
@@ -82,6 +83,58 @@ export function ConversationRuntimeSlot({
   } = useConversations()
   const scope = useWorkspaceScope()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
+  const client = useClientTelemetry()
+  const [diagnostic, setDiagnostic] = useState<Diagnostic>()
+  const attempt = useRef<{
+    key: string
+    scope: AbortSignal
+    signal?: AbortSignal | null
+    id?: string
+    status?: number
+  } | null>(null)
+  const beginAttempt = useCallback(
+    (signal?: AbortSignal | null) => {
+      const current: NonNullable<typeof attempt.current> = {
+        key: runtimeKey,
+        scope: scope.signal,
+        signal,
+      }
+      attempt.current = current
+      setDiagnostic(undefined)
+      return (id: string | undefined, status: number) => {
+        if (
+          attempt.current !== current ||
+          signal?.aborted ||
+          scope.signal.aborted
+        )
+          return
+        current.id = id
+        current.status = status
+      }
+    },
+    [runtimeKey, scope.signal],
+  )
+  function reportFailure(error?: unknown) {
+    const current = attempt.current
+    if (
+      !current ||
+      current.key !== runtimeKey ||
+      current.scope !== scope.signal ||
+      current.scope.aborted ||
+      current.signal?.aborted ||
+      current.status === 409 ||
+      (error instanceof Error && error.name === 'AbortError')
+    )
+      return
+    attempt.current = null
+    const requestId = current.id
+    setDiagnostic({ time: Date.now(), requestId })
+    client.reportError({
+      code: current.status === 200 ? 'stream_error' : 'transport_error',
+      stage: 'chat',
+      requestId,
+    })
+  }
   const [issue, setIssue] = useState<PublicServiceIssue>()
   const offline = useRef(false)
   const chatRef = useRef<ChatHelpers>(undefined)
@@ -276,6 +329,7 @@ export function ConversationRuntimeSlot({
       createChatTransport({
         scope,
         threadId,
+        beginAttempt,
         beforeSend,
         takeDisableSearch: () => {
           const value = offline.current
@@ -292,7 +346,7 @@ export function ConversationRuntimeSlot({
           pendingMutationRef.current = true
         },
       }),
-    [beforeSend, handleUserMessage, scope, threadId],
+    [beforeSend, beginAttempt, handleUserMessage, scope, threadId],
   )
   const messages = useMemo(
     () => renderableMessages(initialMessages),
@@ -323,6 +377,12 @@ export function ConversationRuntimeSlot({
     },
     onFinish: ({ isError, isAbort, finishReason }) => {
       if (scope.signal.aborted) return
+      if (
+        !isAbort &&
+        (isError || finishReason === 'interrupted' || finishReason === 'error')
+      )
+        reportFailure()
+      attempt.current = null
       releaseRun(runtimeKey)
       if (scope.kind === 'anonymous' && isError) return
       if (
@@ -338,6 +398,7 @@ export function ConversationRuntimeSlot({
     },
     onError: error => {
       if (scope.signal.aborted) return
+      reportFailure(error)
       if (error instanceof ConversationApiError && error.issue)
         setIssue(error.issue)
       releaseRun(runtimeKey)
@@ -439,6 +500,7 @@ export function ConversationRuntimeSlot({
         ? createPortal(
             <Assistant
               issue={issue}
+              diagnostic={diagnostic}
               onRetryOffline={retryOffline}
               actions={chatActions}
               scope={scope}

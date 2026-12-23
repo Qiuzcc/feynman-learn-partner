@@ -11,6 +11,11 @@
 	}
 	@api path /auth/* /identity /guest-sessions /public-services/status /retellings /retellings/* /settings /settings/* /knowledge-docs /knowledge-docs/* /conversations /conversations/* /chat/* /context/* /suggestions/*
 	route {
+		handle /rum-config.json {
+			root * {$RUM_CONFIG_DIR:/nonexistent}
+			header Cache-Control "no-store"
+			file_server
+		}
 		handle @page {
 			rewrite * /index.html
 			header Cache-Control "no-cache"

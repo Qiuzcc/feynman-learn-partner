@@ -4,6 +4,7 @@ directories:
   output: release
 files:
   - dist/**
+  - '!**/*.map'
   - package.json
 extraResources:
   - from: resources/web
