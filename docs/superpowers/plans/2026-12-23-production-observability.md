@@ -127,24 +127,24 @@
 - 前置　Task 2。使用 readApmConfig(env)、createTelemetry(sink)、noopTelemetry。
 - 产出　`createArmsTelemetry(config: ApmConfig): Promise<Telemetry>` 实现 Task 2 接口。`createSignalSink(sdk: NodeSDK): SignalSink`。新增 `Telemetry.http: HttpObserver`，方法 `run<T>(input: SafeHttp, next: () => Promise<T>): Promise<T>` 与 `complete(status: number, code?: FailureCode): void`，空实现直接调用 next。`SafeHttp` 仅含方法、模板、请求号和校验过的父上下文。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `forbiddenData → expect(exported).not.toContain('PRIVATE_TEST_SENTINEL')`
   - `unsampled → expect(meter.count('flp.operation.total')).toBe(1)`
   - `zeroRoot → expect(rootSampled).toBe(false)`
   - `sinkFailure → expect(next).toHaveBeenCalledTimes(1)`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter agent exec vitest run src/observability/arms.test.ts src/observability/signals.test.ts`，预期无 SDK 装配且安全指标映射缺失。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter agent exec vitest run src/observability/arms.test.ts src/observability/signals.test.ts`，预期无 SDK 装配且安全指标映射缺失。
 
-- [ ] **步骤 3　限制自动插桩**　在 agent 固定安装 Node SDK。按锁定版类型适配，不访问私有字段。`remoteConfig.mode=local`，GenAI 正文关闭，显式禁用 AI、SQL、第三方出站、业务日志和未批准插件。缺乏安全过滤的自动 HTTP 插桩统一关停，由 Task 5 的 Hono 边界通过 SDK 创建 SERVER Span。只保留一条路径。若直接使用 OpenTelemetry API，应在 agent 显式声明与锁定 SDK 兼容的 `@opentelemetry/api`，禁止依赖隐式传递安装。
+- [x] **步骤 3　限制自动插桩**　在 agent 固定安装 Node SDK。按锁定版类型适配，不访问私有字段。`remoteConfig.mode=local`，GenAI 正文关闭，显式禁用 AI、SQL、第三方出站、业务日志和未批准插件。缺乏安全过滤的自动 HTTP 插桩统一关停，由 Task 5 的 Hono 边界通过 SDK 创建 SERVER Span。只保留一条路径。若直接使用 OpenTelemetry API，应在 agent 显式声明与锁定 SDK 兼容的 `@opentelemetry/api`，禁止依赖隐式传递安装。
 
-- [ ] **步骤 4　映射六类指标**　按规格 5.3 将 `flp.operation.total`、`flp.operation.duration`、`flp.chat.first_text`、`flp.failure.total`、`flp.public.issue`、`flp.telemetry.dropped` 映射到 Meter。请求号只放 Span，禁止指标标签带 ID。父决定优先，根按百分比，设置本地有界队列及过载丢弃。已结束 Span 不追加事件，另起受控业务 Span。
+- [x] **步骤 4　映射六类指标**　按规格 5.3 将 `flp.operation.total`、`flp.operation.duration`、`flp.chat.first_text`、`flp.failure.total`、`flp.public.issue`、`flp.telemetry.dropped` 映射到 Meter。请求号只放 Span，禁止指标标签带 ID。父决定优先，根按百分比，设置本地有界队列及过载丢弃。已结束 Span 不追加事件，另起受控业务 Span。
 
-- [ ] **步骤 5　核验最终出站字段**　用假导出器检查序列化后的所有通道，包含 SDK 自身诊断、异常和元数据。只记录固定码重建的异常，测试堆栈含绝对路径、查询串和嵌套 cause 的输入。不能隔离的信号关闭并记缺口。
+- [x] **步骤 5　核验最终出站字段**　用假导出器检查序列化后的所有通道，包含 SDK 自身诊断、异常和元数据。只记录固定码重建的异常，测试堆栈含绝对路径、查询串和嵌套 cause 的输入。不能隔离的信号关闭并记缺口。
 
-- [ ] **步骤 6　验证通过**　重跑 `pnpm --filter agent exec vitest run src/observability/arms.test.ts src/observability/signals.test.ts`。六类信号映射正确，关闭详细追踪时操作计数仍准确。不发真实网络请求，无重复 SERVER Span。
+- [x] **步骤 6　验证通过**　重跑 `pnpm --filter agent exec vitest run src/observability/arms.test.ts src/observability/signals.test.ts`。六类信号映射正确，关闭详细追踪时操作计数仍准确。不发真实网络请求，无重复 SERVER Span。
 
-- [ ] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 接入受限的阿里云探针与业务指标"`。
+- [x] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 接入受限的阿里云探针与业务指标"`。
 
 ### Task 4：Agent 启动、退出及构建产物
 
