@@ -223,11 +223,13 @@ expect(result.current.runningCount).toBe(0)
 
 **接口**　`useContextUsage(running?: boolean, loadEstimate?: (signal: AbortSignal) => Promise<number>): Reading`。保留消息 ID 和加载函数身份双重判断，维持 Assistant UI 的依赖限制。
 
-- [ ] **写测试**　新增 `keeps only the current estimate while pending`，捕获每个 signal，并在 Promise 未结算时断言 `expect(signals.filter(s => !s.aborted)).toHaveLength(1)`。换到同消息 ID 的另一会话，前一组 signal 全部已取消，第二组返回 33 后旧值不能覆盖。
-- [ ] **确认红灯**　`webStrict use-context-usage.test`，核对 57–62 中按调用总数失败的情形。
-- [ ] **调整断言**　先验证旧请求失效，再返回结果。保留无需求时零调用、估算失败为 null、官方数值 80 覆盖迟到估算 500、卸载后无有效请求。注意请求完成后的 cleanup 可能取消全部 signal，活动数必须在请求进行中测量。若旧值仍能回写，在同 Hook 内修正有效性判断。
-- [ ] **验证**　`webBoth use-context-usage.test src/features/chat/components/context-usage.test`，含草稿、流式生成和无元数据路径。
-- [ ] **提交**　`test(chat): 验证上下文估算取消及跨会话隔离`，如含生产修复用 `fix(chat)`。
+- [x] **写测试**　新增 `keeps only the current estimate while pending`，捕获每个 signal，并在 Promise 未结算时断言 `expect(signals.filter(s => !s.aborted)).toHaveLength(1)`。换到同消息 ID 的另一会话，前一组 signal 全部已取消，第二组返回 33 后旧值不能覆盖。
+- [x] **确认红灯**　`webStrict use-context-usage.test`，核对 57–62 中按调用总数失败的情形。
+- [x] **调整断言**　先验证旧请求失效，再返回结果。保留无需求时零调用、估算失败为 null、官方数值 80 覆盖迟到估算 500、卸载后无有效请求。注意请求完成后的 cleanup 可能取消全部 signal，活动数必须在请求进行中测量。若旧值仍能回写，在同 Hook 内修正有效性判断。
+- [x] **验证**　`webBoth use-context-usage.test src/features/chat/components/context-usage.test`，含草稿、流式生成和无元数据路径。
+- [x] **提交**　`test(chat): 验证上下文估算取消及跨会话隔离`，如含生产修复用 `fix(chat)`。
+
+**执行记录**　6 项严格失败均为总调用数假设。待决中恰有一个有效 signal，跨会话、卸载、新消息均取消旧请求，迟到 500 不覆盖 33 或 80。双组各 22 项通过。
 
 ### Task 11：覆盖桌面断线和复述恢复
 

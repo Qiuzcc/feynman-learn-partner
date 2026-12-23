@@ -62,12 +62,12 @@
 | 54 | 9 | 失败 | `features/settings/versioned-settings.test.tsx` | reloads only on explicit conflict recovery, without replaying the edit | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
 | 55 | 9 | 失败 | `features/settings/versioned-settings.test.tsx` | routes identity changes to session verification, not settings reload | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
 | 56 | 9 | 失败 | `features/settings/web-search-settings.test.tsx` | 搜索单选只预览，取消不请求，切换失败保留原供应商 | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
-| 57 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage ignores a late estimate after a newer reply arrives | |
-| 58 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for missing metadata | |
-| 59 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for missing steps | |
-| 60 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for invalid usage | |
-| 61 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for negative usage | |
-| 62 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for custom context usage | |
+| 57 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage ignores a late estimate after a newer reply arrives | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
+| 58 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for missing metadata | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
+| 59 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for missing steps | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
+| 60 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for invalid usage | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
+| 61 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for negative usage | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
+| 62 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for custom context usage | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
 | 63 | 11 | 失败 | `app/desktop-offline.test.tsx` | keeps the desktop workspace blocked through retries until the session resolves | |
 | 64 | 11 | 失败 | `features/retelling/overview-page.test.tsx` | 加载失败后可重试读取当前工作区 | |
 
