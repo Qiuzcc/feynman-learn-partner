@@ -10,5 +10,3 @@ export interface ClientTelemetry {
   reportError(summary: ErrorSummary): void
 }
 export const noopClient: ClientTelemetry = { reportError() {} }
-export const clientRelease: string =
-  import.meta.env.VITE_CLIENT_RELEASE ?? 'unknown'

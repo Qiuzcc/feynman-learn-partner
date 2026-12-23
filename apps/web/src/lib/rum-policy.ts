@@ -24,7 +24,7 @@ export function allowRequest(url: string, origin: string) {
   }
 }
 export function routeTemplate(hash: string) {
-  const path = hash.replace(/^#/, '').split('?')[0].replace(/\/$/, '') || '/'
+  const path = hash.replace(/^#/, '').split('?')[0]!.replace(/\/$/, '') || '/'
   if (['/', '/knowledge', '/retellings'].includes(path)) return path
   if (/^\/settings(?:\/[^/]+)?$/.test(path)) return '/settings'
   const match = path.match(/^\/(knowledge|retellings|chat)\/[^/]+$/)
@@ -96,7 +96,7 @@ export function projectEvent(raw: unknown, origin = '', view = 'unknown') {
   if (
     r.event_type === 'exception' &&
     typeof r.message === 'string' &&
-    /^(react|router|script|resource|chat|promise)\.(client_error|resource_error|transport_error|stream_error)$/.test(
+    /^(main|react|router|script|resource|chat|promise)\.(client_error|resource_error|transport_error|stream_error)$/.test(
       r.message,
     )
   ) {
@@ -117,6 +117,8 @@ export function projectEvent(raw: unknown, origin = '', view = 'unknown') {
       properties: { request_id: requestId(record(r.properties).request_id) },
     }
   }
+  if (r.event_type === 'application' && r.type === 'launch')
+    return { ...base, event_type: 'application', type: 'launch' }
   if (
     r.event_type === 'view' &&
     (r.type === 'pv' || r.type === 'perf' || r.type === 'webvitals')
@@ -175,7 +177,9 @@ export function projector(
     try {
       const list = record(raw).events
       if (!Array.isArray(list)) return null
-      const name = routeTemplate(location.hash)
+      const name = routeTemplate(
+        typeof location === 'undefined' ? '' : location.hash,
+      )
       if (view.name !== name) view = { name, id: crypto.randomUUID() }
       const events = list
         .map(e => projectEvent(e, origin, name))
@@ -195,7 +199,18 @@ export function projector(
         view,
         net: {},
         properties: { deployment_mode: config.deploymentMode },
-        events,
+        events: events.map(event => ({
+          ...event,
+          source:
+            platform === 'browser'
+              ? 'browser'
+              : event?.event_type === 'application' ||
+                  ('message' in (event ?? {}) &&
+                    (event as { message?: string }).message ===
+                      'main.client_error')
+                ? 'main'
+                : 'renderer',
+        })),
       }
     } catch {
       return null

@@ -9,3 +9,5 @@ export const MASTRA_URL = resolveServiceOrigin(
   window.location.origin,
 )
 export const CHAT_ENDPOINT = `${MASTRA_URL}/chat/personalAssistant`
+export const clientRelease: string =
+  import.meta.env.VITE_CLIENT_RELEASE ?? 'unknown'

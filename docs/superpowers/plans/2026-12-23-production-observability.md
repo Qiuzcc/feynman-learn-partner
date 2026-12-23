@@ -466,7 +466,7 @@
 - 前置　Task 1、11、13。使用 partitionFor(origin)、resolvePackageOrigin、Task 11 的配置校验规则与 Task 13 的白名单测试向量。
 - 产出　`readDesktopConfig(env, origin, release)` 返回关闭或绑定 origin 的桌面公开配置。`startDesktopTelemetry(deps: DesktopDeps): DesktopController` 提供 `disable(): void` 与 `dispose(): void`。preload 仅暴露 `window.diagnostics.read(): Promise<DesktopPublicConfig>` 和 `onDisabled(cb: () => void): () => void`。关闭只返回 `{enabled:false}`。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `beforeReady → expect(order).toEqual(["lock","init","ready"])`
   - `mismatch → expect(requireSdk).not.toHaveBeenCalled()`
@@ -474,19 +474,19 @@
   - `revoked → expect(forwardedAfterDisable).toBe(0)`
   - `partition → expect(sdkPartition).toBe(partitionFor(origin))`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter desktop exec vitest run electron/telemetry.test.ts electron/service.test.ts scripts/rum-config.test.mjs`，预期缺少按发布目标校验的启动策略和安全桥。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter desktop exec vitest run electron/telemetry.test.ts electron/service.test.ts scripts/rum-config.test.mjs`，预期缺少按发布目标校验的启动策略和安全桥。
 
-- [ ] **步骤 3　固定依赖和打包目标**　在 desktop 的 dependencies 固定 Electron SDK。开发入口绑定 dev，打包显式指定模式和后端，按 `package-origin.mjs` 规范化。打包时将本次公开配置和版本与实际后端绑定，运行时重新比对。默认关闭，禁用时产物不留地址。esbuild CJS external 保留 SDK 包，builder 收入相对 preload 资源，剔除多余 map。
+- [x] **步骤 3　固定依赖和打包目标**　在 desktop 的 dependencies 固定 Electron SDK。开发入口绑定 dev，打包显式指定模式和后端，按 `package-origin.mjs` 规范化。打包时将本次公开配置和版本与实际后端绑定，运行时重新比对。默认关闭，禁用时产物不留地址。esbuild CJS external 保留 SDK 包，builder 收入相对 preload 资源，剔除多余 map。
 
-- [ ] **步骤 4　读取本机授权**　建议由 `buildMenu` 提供“发送诊断数据”和说明，主进程在 userData 按部署与后端隔离保存选择，写入失败提示并保持关闭。单实例锁后同步读，首次同意下次启动生效。允许时才在 ready 前加载 SDK，`autoInject:false`，窗口和探针复用同一 partition。初始化失败或超时不耽误开窗。
+- [x] **步骤 4　读取本机授权**　建议由 `buildMenu` 提供“发送诊断数据”和说明，主进程在 userData 按部署与后端隔离保存选择，写入失败提示并保持关闭。单实例锁后同步读，首次同意下次启动生效。允许时才在 ready 前加载 SDK，`autoInject:false`，窗口和探针复用同一 partition。初始化失败或超时不耽误开窗。
 
-- [ ] **步骤 5　校验窗口与来源**　只给登记窗口的当前主框架返回就绪配置，精确比较 app 协议、mastra-shell 主机和入口文件，开发仅额外允许指定回环来源。拒绝扩展、iframe、导航后的旧 frame、弹窗。保留 sandbox 和 contextIsolation。测试 SDK 自有 IPC 的来源和禁发边界，不能保证则禁用该通道。
+- [x] **步骤 5　校验窗口与来源**　只给登记窗口的当前主框架返回就绪配置，精确比较 app 协议、mastra-shell 主机和入口文件，开发仅额外允许指定回环来源。拒绝扩展、iframe、导航后的旧 frame、弹窗。保留 sandbox 和 contextIsolation。测试 SDK 自有 IPC 的来源和禁发边界，不能保证则禁用该通道。
 
-- [ ] **步骤 6　停止发送并释放**　先在主进程截断发送，再通知全部窗口释放。主进程仅启动、受控请求和安全异常，标明 main、renderer 或 unknown。禁 crash、离线、RPC、profiling、console 和未经清洗的自动事件。主进程独立实现出站投影，覆盖队列、SDK 故障、退出和窗口恢复。
+- [x] **步骤 6　停止发送并释放**　先在主进程截断发送，再通知全部窗口释放。主进程仅启动、受控请求和安全异常，标明 main、renderer 或 unknown。禁 crash、离线、RPC、profiling、console 和未经清洗的自动事件。主进程独立实现出站投影，覆盖队列、SDK 故障、退出和窗口恢复。
 
-- [ ] **步骤 7　验证通过**　重跑 `pnpm --filter desktop exec vitest run electron/telemetry.test.ts electron/service.test.ts scripts/rum-config.test.mjs`。另跑 `VITE_BACKEND_BASE_URL=http://127.0.0.1:4111 pnpm --filter desktop build:main` 通过。未授权无加载，包内无 LicenseKey，主进程正常开关窗与退出。
+- [x] **步骤 7　验证通过**　重跑 `pnpm --filter desktop exec vitest run electron/telemetry.test.ts electron/service.test.ts scripts/rum-config.test.mjs`。另跑 `VITE_BACKEND_BASE_URL=http://127.0.0.1:4111 pnpm --filter desktop build:main` 通过。未授权无加载，包内无 LicenseKey，主进程正常开关窗与退出。
 
-- [ ] **步骤 8　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(desktop): 约束桌面探针启动与本地授权"`。
+- [x] **步骤 8　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(desktop): 约束桌面探针启动与本地授权"`。
 
 ### Task 15：桌面渲染端与 Web 构建互斥
 

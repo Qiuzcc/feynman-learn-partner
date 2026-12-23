@@ -125,6 +125,10 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/desktop:
+    dependencies:
+      '@arms/rum-electron':
+        specifier: 0.0.10-beta.2
+        version: 0.0.10-beta.2(electron@45.7.0(supports-color@11.0.0))
     devDependencies:
       '@types/node':
         specifier: ^24.19.4
@@ -452,8 +456,21 @@ packages:
     peerDependencies:
       '@babel/runtime': ^7.24.5
 
+  '@arms/rum-core@0.1.11':
+    resolution: {integrity: sha512-+2jSiao098xiKDYcRcMPDieZx3F4QEyhrU53/CWz9JJxabPQ9Jto9nOeJ5i/gzXNC0aBuWujqPAJtZI40rEpmw==}
+
   '@arms/rum-core@0.1.14':
     resolution: {integrity: sha512-MESVsOZrM5ofsvLtvbarXc2Fo3dcoaK/wWsfptsB7x9vzWuA++o3dBVMzvknm7O0Yttpwlkru6l1qUd4FVfung==}
+
+  '@arms/rum-electron@0.0.10-beta.2':
+    resolution: {integrity: sha512-yoxfTaZiAiJjsOhBJpGN3Xcn63Ewim7FG3e6pxujagmjyeMh40jFjXb0jEnnsW4qesuoOtvrEn0eEbOKss2JVg==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      '@trpc/server': '*'
+      electron: '>=28.0.0'
+    peerDependenciesMeta:
+      '@trpc/server':
+        optional: true
 
   '@assistant-ui/ai-sdk@0.0.20':
     resolution: {integrity: sha512-W9U6+9s9y9OMKi8dRgmU114rR5FJjobAMXjoLb7PPXIOSAXMpMeXDNFu+gkBjl2zEO/nWesNh/Eg+NzKvRIIFg==}
@@ -9124,7 +9141,14 @@ snapshots:
       '@babel/runtime': 7.29.17
       '@rrweb/record': 2.0.1
 
+  '@arms/rum-core@0.1.11': {}
+
   '@arms/rum-core@0.1.14': {}
+
+  '@arms/rum-electron@0.0.10-beta.2(electron@45.7.0(supports-color@11.0.0))':
+    dependencies:
+      '@arms/rum-core': 0.1.11
+      electron: 45.7.0(supports-color@11.0.0)
 
   '@assistant-ui/ai-sdk@0.0.20(@opentelemetry/api@1.9.0)(@types/react@19.3.3)(ai@7.1.1(zod@4.6.7))(react@19.3.1)(zod@4.6.7)':
     dependencies:
