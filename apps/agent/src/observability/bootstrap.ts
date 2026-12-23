@@ -1,11 +1,8 @@
-import { register } from 'node:module'
 import { readApmConfig, type ApmConfig } from '../config/apm'
 import { noopTelemetry, type Telemetry } from './telemetry'
 import { logApm, watchApmUploads, type ApmDebug } from './debug'
 
 async function initialize(config: ApmConfig, debug?: ApmDebug) {
-  const hooks = import.meta.resolve('@loongsuite/cms_node_sdk/import-hooks')
-  register(hooks, import.meta.url)
   const { createArmsTelemetry } = await import('./arms')
   return createArmsTelemetry(config, debug)
 }

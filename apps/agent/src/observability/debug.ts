@@ -1,4 +1,4 @@
-import { uploadKind } from './http-policy'
+import { uploadKind } from './upload-kind'
 import { channel } from 'node:diagnostics_channel'
 import type { ClientRequest } from 'node:http'
 

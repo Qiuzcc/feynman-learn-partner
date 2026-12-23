@@ -107,7 +107,74 @@ async function inbound() {
     }
   }
 }
-const scenarios = { runtime, inbound }
+async function outbound() {
+  const { withUpstream } = await import('./apm-upstream.mjs')
+  let baseline
+  for (const [enabled, source] of [
+    [false, false],
+    [true, false],
+    [true, true],
+  ])
+    await withUpstream(async (upstream, attempts) => {
+      const result = await withApmFixture(
+        { upstream, enabled, source },
+        async ({ origin }) => {
+          const r = await fetch(origin + '/outbound', {
+            headers: { baggage: 'secret=PRIVATE_TEST_SENTINEL' },
+          })
+          assert.equal(await r.text(), 'ok')
+        },
+      )
+      assert.equal(
+        attempts.filter(a => a.path === '/retry').length,
+        2,
+        result.logs,
+      )
+      assert.ok(
+        attempts.some(a => a.path === '/abort'),
+        result.logs,
+      )
+      assert.ok(attempts.every(a => a.authMatched && !a.baggage))
+      const paths = attempts.map(a => a.path)
+      if (!enabled) {
+        baseline = paths
+        assert.ok(attempts.every(a => !a.traceparent))
+        return
+      }
+      assert.deepEqual(paths, baseline)
+      const clients = result.spans.filter(s => s.kind === 2)
+      assert.equal(clients.length, attempts.length)
+      verifyClean(result)
+      const server = result.spans.find(s => s.kind === 1)
+      assert.ok(
+        clients.every(
+          s => s.traceId === server.traceId && s.parent === server.spanId,
+        ),
+      )
+      for (const code of [401, 500])
+        assert.ok(
+          clients.some(s => s.attributes['http.response.status_code'] === code),
+        )
+      assert.deepEqual(
+        attempts.map(a => a.traceparent).sort(),
+        clients
+          .map(s => '00-' + server.traceId + '-' + s.spanId + '-01')
+          .sort(),
+      )
+      for (const s of clients) {
+        assert.ok(s.duration.some(v => v > 0))
+        assert.ok(
+          s.attributes['server.address'] || s.attributes['net.peer.name'],
+        )
+      }
+      assert.equal(result.spans.filter(s => s.name === 'chat.stream').length, 1)
+      const metrics = Buffer.concat(result.metrics)
+      assert.ok(metrics.includes('http_client'))
+      assert.ok(metrics.includes('arms_rpc_requests_error_count'))
+      assert.ok(metrics.includes('network'))
+    })
+}
+const scenarios = { runtime, inbound, outbound }
 const scenario = process.argv[2]
 assert.ok(scenario === 'all' || Object.hasOwn(scenarios, scenario))
 for (const [name, test] of Object.entries(scenarios)) {

@@ -1,7 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { fork } from 'node:child_process'
 import { once } from 'node:events'
-import { register } from 'node:module'
 import { gunzipSync, inflateSync } from 'node:zlib'
 import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
@@ -25,15 +24,10 @@ function unpack(body) {
 }
 // Only this process loads the SDK. Do not load HTTP, Hono or providers first.
 async function worker() {
-  const { collectorEndpoint, rootPercent, enabled, source } = JSON.parse(
-    process.argv[2],
-  )
+  const { collectorEndpoint, rootPercent, enabled, source, upstream } =
+    JSON.parse(process.argv[2])
   let telemetry
   if (enabled) {
-    register(
-      import.meta.resolve('@loongsuite/cms_node_sdk/import-hooks'),
-      import.meta.url,
-    )
     const { createArmsTelemetry } = source
       ? await import('../../src/observability/arms.ts')
       : await import('../../dist/apm.mjs')
@@ -57,6 +51,7 @@ async function worker() {
             onEnd(span) {
               process.send({
                 kind: span.kind,
+                duration: span.duration,
                 name: span.name,
                 attributes: span.attributes,
                 ...span.spanContext(),
@@ -78,6 +73,15 @@ async function worker() {
   )
   const app = new Hono()
   if (telemetry) app.use('*', httpTelemetry(telemetry))
+  if (upstream) {
+    const { exerciseClients } = await import('./apm-upstream.mjs')
+    app.get('/outbound', async c => {
+      const op = telemetry?.beginOperation('chat.stream', {})
+      await exerciseClients(upstream)
+      op?.finish({ outcome: 'succeeded' })
+      return c.text('ok')
+    })
+  }
   app.get('/', c => {
     global.gc()
     return c.text('ok')
@@ -112,7 +116,7 @@ if (process.send && process.argv[1] === fileURLToPath(import.meta.url))
   await worker()
 
 export async function withApmFixture(
-  { rootPercent = 100, enabled = true, source = false } = {},
+  { rootPercent = 100, enabled = true, source = false, upstream } = {},
   exercise,
 ) {
   const http = await import('node:http')
@@ -132,7 +136,15 @@ export async function withApmFixture(
   const collectorEndpoint = await listen(collector)
   const child = fork(
     new URL(import.meta.url),
-    [JSON.stringify({ collectorEndpoint, rootPercent, enabled, source })],
+    [
+      JSON.stringify({
+        collectorEndpoint,
+        rootPercent,
+        enabled,
+        source,
+        upstream,
+      }),
+    ],
     {
       env: {},
       execArgv: ['--expose-gc', ...(source ? ['--import', 'tsx'] : [])],

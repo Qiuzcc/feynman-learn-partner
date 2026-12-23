@@ -10,7 +10,9 @@ test('local policy disables content plugins and preserves zero sampling', () => 
     networkStrategy: 'auto',
     rootPercent: 0,
   })
-  for (const k of ['mastra', 'openai', 'pg', 'console', 'undici'])
+  for (const k of ['http', 'undici', 'runtime'])
+    expect(options.instrumentations?.[k].enabled).toBe(true)
+  for (const k of ['mastra', 'openai', 'pg', 'console'])
     expect(options.instrumentations?.[k].enabled).toBe(false)
   expect(options.samplingStrategy).toMatchObject({
     root: { strategy: 'always-off' },

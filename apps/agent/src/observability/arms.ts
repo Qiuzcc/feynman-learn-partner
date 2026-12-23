@@ -1,5 +1,10 @@
+import { createRequire, syncBuiltinESMExports } from 'node:module'
 import { NodeSDK, type NodeSDKConfiguration } from '@loongsuite/cms_node_sdk'
-import { networkPolicy } from './http-policy'
+import {
+  networkPolicy,
+  networkErrors,
+  protectNetworkMetrics,
+} from './http-policy'
 import { readFileSync } from 'node:fs'
 import type { ApmDebug } from './debug'
 import type { ApmConfig } from '../config/apm'
@@ -21,11 +26,14 @@ function release() {
   } catch {}
   return 'local'
 }
-export function armsOptions(c: ApmConfig): NodeSDKConfiguration {
+export function armsOptions(
+  c: ApmConfig & Pick<NodeSDKConfiguration, 'spanProcessors'>,
+): NodeSDKConfiguration {
   const { mode, rootPercent, ...connection } = c
   const policy = networkPolicy()
   return {
     ...connection,
+    spanProcessors: [networkErrors, ...(c.spanProcessors ?? [])],
     ...policy,
     remoteConfig: { mode: 'local' },
     content: { genai: { enabled: false } },
@@ -42,10 +50,7 @@ export function armsOptions(c: ApmConfig): NodeSDKConfiguration {
     },
     instrumentations: {
       ...Object.fromEntries(plugins.map(k => [k, { enabled: false }])),
-      http: {
-        ...policy.instrumentations?.http,
-        disableOutgoingRequestInstrumentation: true,
-      },
+      ...policy.instrumentations,
       runtime: {
         enabled: true,
         collectV8HeapMetrics: true,
@@ -75,7 +80,14 @@ export async function createArmsTelemetry(
 ): Promise<Telemetry> {
   const sdk = new NodeSDK(armsOptions(config))
   try {
+    protectNetworkMetrics(sdk)
     sdk.start()
+    // The SDK wraps the default HTTP(S) exports. Refresh named ESM bindings
+    // before the application imports them.
+    const load = createRequire(import.meta.url)
+    load('http')
+    load('https')
+    syncBuiltinESMExports()
     const dropped = sdk.getMeter('flp').createCounter('flp.telemetry.dropped')
     const sink = createSignalSink(sdk, debug)
     const telemetry = createTelemetry(s => {
@@ -105,10 +117,14 @@ export async function createArmsTelemetry(
           ? cm.with(pm.deleteBaggage(current), next)
           : next()
       },
-      shutdown: () => (closing ??= sdk.shutdown()),
+      shutdown: () =>
+        (closing ??= sdk.shutdown().finally(syncBuiltinESMExports)),
     }
   } catch {
-    void sdk.shutdown().catch(() => {})
+    void sdk
+      .shutdown()
+      .finally(syncBuiltinESMExports)
+      .catch(() => {})
     throw Error('APM_INIT')
   }
 }

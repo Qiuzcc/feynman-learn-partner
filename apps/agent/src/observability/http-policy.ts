@@ -1,5 +1,6 @@
-import type { NodeSDKConfiguration } from '@loongsuite/cms_node_sdk'
-import type { Span } from '@opentelemetry/api'
+import { uploadKind } from './upload-kind'
+import type { NodeSDK, NodeSDKConfiguration } from '@loongsuite/cms_node_sdk'
+import { SpanKind, type Span } from '@opentelemetry/api'
 
 type RequestInfo = {
   path?: string
@@ -120,13 +121,53 @@ export function networkPolicy(): Pick<
     },
   }
 }
-export function uploadKind(path: string) {
-  if (path.startsWith('/apm/trace/api/v1/arms/otel/')) return 'traces'
-  if (
-    path.startsWith('/apm/metric/collector/arms/ot/') ||
-    path.startsWith('/apm/metric/arms/v1/metric_log/')
-  )
-    return 'metrics'
-  if (path.startsWith('/apm/meta/api/v2/arms/metadata/')) return 'metadata'
-  if (path.startsWith('/apm/meta/arms/v1/logs/')) return 'logs'
+// In 1.0.13 a socket error skips response hooks. The SDK calls configured
+// processors synchronously before its batch exporter with the same attributes.
+// Never forward the original exception message, stack or HTTP reason phrase.
+export const networkErrors: NonNullable<
+  NodeSDKConfiguration['spanProcessors']
+>[number] = {
+  setContextManager() {},
+  onStart() {},
+  async shutdown() {},
+  async forceFlush() {},
+  onEnd(span) {
+    if (span.kind !== SpanKind.SERVER && span.kind !== SpanKind.CLIENT) return
+    delete span.status.message
+    for (const key of [
+      'http.status_text',
+      'error.type',
+      'excep.message',
+      'excep.stack',
+      'excep.name',
+    ])
+      delete span.attributes[key]
+    for (const event of span.events) {
+      if (event.name === 'exception' && event.attributes) {
+        for (const key of Object.keys(event.attributes))
+          delete event.attributes[key]
+        event.attributes['exception.type'] = 'network'
+      }
+    }
+  },
+}
+
+// CMS 1.0.13 sets error.type to the full Undici abort reason, independently
+// of span hooks. Decorate only these SDK-owned meters, before ARMS encodes
+// the labels. Preserve collection window callbacks and histogram compaction.
+export function protectNetworkMetrics(sdk: NodeSDK) {
+  for (const scope of ['http', 'undici']) {
+    const meter = sdk.getMeter(scope)
+    const collect = meter.collectAndReset.bind(meter)
+    meter.collectAndReset = async (...args) => {
+      const records = await collect(...args)
+      for (const { attributes } of records) {
+        if (!attributes) continue
+        if ('error.type' in attributes) attributes['error.type'] = 'network'
+        if ('excepName' in attributes) attributes.excepName = 'NetworkError'
+        delete attributes.excepInfo
+      }
+      return records
+    }
+  }
 }

@@ -93,7 +93,7 @@ assert.ok(metrics.includes('arms_rpc_requests_seconds'))
 
 **接口** 使用 `networkPolicy()` 的客户端配置和 `withApmFixture`，不新增业务客户端包装器。
 
-- [ ] 写 `outbound` 场景，模拟 Node HTTP/HTTPS、模型 SSE 和搜索 Fetch，覆盖重试、重定向、401、500、超时、取消、断流。HTTPS 使用隔离测试证书，禁止全局关闭证书校验。运行 `pnpm --filter agent build && node apps/agent/tests/smoke/apm-native.mjs outbound`，预期缺客户端数据。按单次尝试断言，禁止把 SDK 的上传请求混入供应商统计。
+- [x] 写 `outbound` 场景，模拟 Node HTTP/HTTPS、模型 SSE 和搜索 Fetch，覆盖重试、重定向、401、500、超时、取消、断流。HTTPS 使用隔离测试证书，禁止全局关闭证书校验。运行 `pnpm --filter agent build && node apps/agent/tests/smoke/apm-native.mjs outbound`，预期缺客户端数据。按单次尝试断言，禁止把 SDK 的上传请求混入供应商统计。
 
 ```js
 assert.equal(clientSpans.length, upstreamAttempts.length)
@@ -102,10 +102,10 @@ assert.equal(decodedPayloads.some(body => body.includes(secretSentinel)), false)
 assert.equal(debugOutput.includes(secretSentinel), false)
 ```
 
-- [ ] 开启 HTTP 出站和 `undici`，应用各自的过滤与脱敏 Hook，保留 Runtime 和入站配置。验证真实供应商客户端走到相应插件。检查客户端 Span 的目标、父链路、状态与耗时，禁止第二次手工注入追踪头。签名、鉴权、流读取与取消行为需和关闭 APM 时一致。
-- [ ] 复跑 `outbound`。每个受监控的网络尝试只有一个 Client Span，重试不重复结算聊天操作。确认指标有客户端维度，接收端流量不自追踪。检查上游实际收到所需的虚拟鉴权值，但上报载荷和日志无这些值。主动构造异常消息携带测试密钥，覆盖跳过结束 Hook 的分支；无法安全覆盖时按规格处理并记录缺口。
-- [ ] 运行 `pnpm --filter agent test src/observability src/api/http-telemetry.test.ts` 及 `pnpm --filter agent typecheck`，确认其他插件和正文采集仍关闭。
-- [ ] 提交 `feat(agent): 自动观测出站 HTTP 与模型和搜索请求`。
+- [x] 开启 HTTP 出站和 `undici`，应用各自的过滤与脱敏 Hook，保留 Runtime 和入站配置。验证真实供应商客户端走到相应插件。检查客户端 Span 的目标、父链路、状态与耗时，禁止第二次手工注入追踪头。签名、鉴权、流读取与取消行为需和关闭 APM 时一致。
+- [x] 复跑 `outbound`。每个受监控的网络尝试只有一个 Client Span，重试不重复结算聊天操作。确认指标有客户端维度，接收端流量不自追踪。检查上游实际收到所需的虚拟鉴权值，但上报载荷和日志无这些值。主动构造异常消息携带测试密钥，覆盖跳过结束 Hook 的分支；无法安全覆盖时按规格处理并记录缺口。
+- [x] 运行 `pnpm --filter agent test src/observability src/api/http-telemetry.test.ts` 及 `pnpm --filter agent typecheck`，确认其他插件和正文采集仍关闭。
+- [x] 提交 `feat(agent): 自动观测出站 HTTP 与模型和搜索请求`。
 
 ### Task 5：补充 WebSocket 语音供应商观测
 
