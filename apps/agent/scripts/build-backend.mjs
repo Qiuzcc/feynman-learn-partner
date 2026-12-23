@@ -10,12 +10,19 @@ await build({
   entryPoints: {
     'verify-restore': 'src/cli/verify-restore.ts',
     bootstrap: 'src/bootstrap.ts',
+    apm: 'src/observability/arms.ts',
     backend: 'src/main.ts',
   },
   plugins: [
     {
       name: 'isolated-backend',
       setup(builder) {
+        // Keep optional SDK imports inside bootService's try/catch, even in the bundled CLI.
+        builder.onResolve({ filter: /^\.\/arms$/ }, args =>
+          args.importer.endsWith('/src/observability/bootstrap.ts')
+            ? { path: './apm.mjs', external: true }
+            : undefined,
+        )
         builder.onResolve({ filter: /^\.\/main$/ }, args =>
           args.importer.endsWith('/src/bootstrap.ts')
             ? { path: './backend.mjs', external: true }
@@ -40,6 +47,7 @@ await build({
 const hash = createHash('sha256')
 for (const file of [
   'dist/bootstrap.mjs',
+  'dist/apm.mjs',
   'dist/backend.mjs',
   '../../pnpm-lock.yaml',
   ...globSync('drizzle/**/*.sql').sort(),
