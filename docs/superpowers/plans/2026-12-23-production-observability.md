@@ -98,22 +98,22 @@
 - 前置　Task 1。使用 Task 1 选择的 Agent 环境，既有 Mastra 观测配置独立保留。
 - 产出　`readApmConfig(env: NodeJS.ProcessEnv): ApmConfig | null`。`Telemetry.beginOperation(operation: Operation, context: OperationContext): OperationHandle`。`mark(stage: Stage): void`、`finish(result: Result): void`、`Telemetry.shutdown(): Promise<void>`。`createTelemetry(sink: SignalSink): Telemetry` 与 `noopTelemetry: Telemetry`，Sink 仅接收投影后的计数、耗时和终态。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `offWithoutKeys → expect(readApmConfig({})).toBeNull()`
   - `invalidPercent → expect([NaN,-1,101].map(parsePercent)).toEqual([null,null,null])`
   - `settleTwice → expect(sink.completed).toHaveLength(1)`
   - `throwingSink → expect(() => handle.finish(failure)).not.toThrow()`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter agent exec vitest run src/config/apm.test.ts src/observability/operation.test.ts`，预期缺少配置和无副作用记录器。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter agent exec vitest run src/config/apm.test.ts src/observability/operation.test.ts`，预期缺少配置和无副作用记录器。
 
-- [ ] **步骤 3　校验服务端开关**　先判模式及开关，再校验四项 ARMS 必填值、网络方式及根采样。缺省 5%，显式 0 保留。禁止警告回显值。表测总关子开、有键无开关、非法布尔、云生产无配置以及 Mastra 开关的独立组合。
+- [x] **步骤 3　校验服务端开关**　先判模式及开关，再校验四项 ARMS 必填值、网络方式及根采样。缺省 5%，显式 0 保留。禁止警告回显值。表测总关子开、有键无开关、非法布尔、云生产无配置以及 Mastra 开关的独立组合。
 
-- [ ] **步骤 4　定义幂等操作句柄**　定义操作枚举 `guest.status|guest.create|guest.cleanup|chat.stream|document.generate|retelling.stream|retelling.assess`。上下文仅有身份种类、可选请求号、操作号及恢复标志。阶段限定接入、生成、首文本、保存、封存、评估和清理。结果仅有规格 5.1 五种终态和受控原因。用单调时钟，经一次性结算器发出，空实现不计时、不分配 ID。
+- [x] **步骤 4　定义幂等操作句柄**　定义操作枚举 `guest.status|guest.create|guest.cleanup|chat.stream|document.generate|retelling.stream|retelling.assess`。上下文仅有身份种类、可选请求号、操作号及恢复标志。阶段限定接入、生成、首文本、保存、封存、评估和清理。结果仅有规格 5.1 五种终态和受控原因。用单调时钟，经一次性结算器发出，空实现不计时、不分配 ID。
 
-- [ ] **步骤 5　验证通过**　重跑 `pnpm --filter agent exec vitest run src/config/apm.test.ts src/observability/operation.test.ts`。并发句柄互相独立，重复终态和异常 Sink 不影响调用者。没有任何云端 SDK 导入。
+- [x] **步骤 5　验证通过**　重跑 `pnpm --filter agent exec vitest run src/config/apm.test.ts src/observability/operation.test.ts`。并发句柄互相独立，重复终态和异常 Sink 不影响调用者。没有任何云端 SDK 导入。
 
-- [ ] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 定义可关闭的操作观测接口"`。
+- [x] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 定义可关闭的操作观测接口"`。
 
 ### Task 3：Node 原生探针和安全指标映射
 
