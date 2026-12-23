@@ -1,12 +1,14 @@
 import type { PublicIssue } from './public-issue'
-export type Operation =
-  | 'guest.status'
-  | 'guest.create'
-  | 'guest.cleanup'
-  | 'chat.stream'
-  | 'document.generate'
-  | 'retelling.stream'
-  | 'retelling.assess'
+export const operations = [
+  'guest.status',
+  'guest.create',
+  'guest.cleanup',
+  'chat.stream',
+  'document.generate',
+  'retelling.stream',
+  'retelling.assess',
+] as const
+export type Operation = (typeof operations)[number]
 export type Stage =
   | 'accepted'
   | 'generation'
@@ -30,9 +32,16 @@ export type FailureCode =
   | 'shutdown'
   | 'connection'
   | 'validation'
+export const outcomes = [
+  'succeeded',
+  'failed',
+  'cancelled',
+  'rejected',
+  'interrupted',
+] as const
 export type Result = {
   deletedCount?: number
-  outcome: 'succeeded' | 'failed' | 'cancelled' | 'rejected' | 'interrupted'
+  outcome: (typeof outcomes)[number]
   code?: FailureCode
 }
 export type OperationContext = {

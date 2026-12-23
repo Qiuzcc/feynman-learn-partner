@@ -1,3 +1,4 @@
+import { logRum } from './telemetry-debug'
 import { startDesktopTelemetry, trusted, type DesktopConfig } from './telemetry'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
@@ -47,6 +48,11 @@ function valid(event: IpcMainInvokeEvent | IpcMainEvent) {
   }
 }
 function configure() {
+  const debug =
+    isDev &&
+    !app.isPackaged &&
+    process.env.DEPLOYMENT_MODE === 'dev' &&
+    process.env.TELEMETRY_DEBUG === 'true'
   ipcMain.handle('diagnostics:read', event =>
     controller && valid(event) ? controller.read() : { enabled: false },
   )
@@ -54,8 +60,10 @@ function configure() {
     !diagnostics.enabled ||
     diagnostics.origin !== BACKEND_ORIGIN ||
     (diagnostics.deploymentMode === 'dev') !== isDev
-  )
+  ) {
+    if (debug) logRum('disabled or invalid configuration')
     return
+  }
   try {
     consent = readFileSync(preferenceFile(), 'utf8') === 'yes'
   } catch {
@@ -65,6 +73,7 @@ function configure() {
     config: diagnostics,
     origin: BACKEND_ORIGIN,
     allowed: consent,
+    debug,
     partition: partitionFor(BACKEND_ORIGIN),
     load: () => require('@arms/rum-electron').default,
     ipc: ipcMain,

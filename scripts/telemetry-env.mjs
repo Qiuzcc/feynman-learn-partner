@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 /** @param {'agent'|'web'|'desktop'|'maintenance'} role @param {NodeJS.ProcessEnv} env */
 export function selectDevEnv(role, env) {
   const result = { ...env }
+  if (role !== 'desktop' && role !== 'agent') delete result.TELEMETRY_DEBUG
   const client = role === 'web' || role === 'desktop'
   for (const key of Object.keys(result)) {
     if (/^(ARMS_|APM_|BACKEND_APM_)/.test(key) && role !== 'agent')

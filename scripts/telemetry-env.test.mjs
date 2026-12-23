@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 const env = {
   TELEMETRY_ENABLED: 'true',
+  TELEMETRY_DEBUG: 'true',
   RUM_WEB_ENDPOINT: 'web',
   RUM_ELECTRON_ENDPOINT: 'desktop',
   ARMS_LICENSE_KEY: 'fixture',
@@ -28,6 +29,10 @@ for (const role of ['agent', 'web', 'desktop', 'maintenance'])
     assert.equal(
       result.ARMS_LICENSE_KEY,
       role === 'agent' ? 'fixture' : undefined,
+    )
+    assert.equal(
+      result.TELEMETRY_DEBUG,
+      ['desktop', 'agent'].includes(role) ? 'true' : undefined,
     )
     assert.equal(result.RUM_WEB_ENDPOINT, role === 'web' ? 'web' : undefined)
     assert.equal(

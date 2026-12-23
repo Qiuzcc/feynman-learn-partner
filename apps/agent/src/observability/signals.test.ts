@@ -7,12 +7,16 @@ test('unsampled signal exports metrics without raw fields or ids', () => {
     const write = (...args: unknown[]) => data.push([name, ...args])
     return { add: write, record: write }
   }
-  const sink = createSignalSink({
-    getMeter: () => ({
-      createHistogram: instrument,
-      createCounter: instrument,
-    }),
-  } as unknown as NodeSDK)
+  const logs: string[] = []
+  const sink = createSignalSink(
+    {
+      getMeter: () => ({
+        createHistogram: instrument,
+        createCounter: instrument,
+      }),
+    } as unknown as NodeSDK,
+    message => logs.push(message),
+  )
   const extra = {
     message: 'PRIVATE_TEST_SENTINEL',
     requestId: crypto.randomUUID(),
@@ -25,7 +29,18 @@ test('unsampled signal exports metrics without raw fields or ids', () => {
     durationMs: 2,
     firstTextMs: 1,
   })
+  expect(logs.join(' ')).toContain('chat.stream')
+  expect(logs.join(' ')).toContain('flp.chat.first_text')
+  expect(logs.join(' ')).not.toContain(extra.message)
+  expect(logs.join(' ')).not.toContain(extra.requestId)
   expect(data).toHaveLength(4)
+  sink({
+    operation: 'SECRET' as never,
+    outcome: 'SECRET' as never,
+    stage: 'generation',
+    durationMs: 1,
+  })
+  expect(logs.join(' ')).not.toContain('SECRET')
   expect(JSON.stringify(data)).toContain('flp.operation.total')
   expect(JSON.stringify(data)).not.toContain(extra.message)
   expect(JSON.stringify(data)).not.toContain(extra.requestId)

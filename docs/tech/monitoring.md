@@ -218,6 +218,36 @@ pnpm studio:obs
 
 如果对话正常但看不到新链路，先核对 Studio 和后端的观测库地址，再查看后端是否输出 `Studio 观测状态 down` 或 `recovered`。健康检查 `/readyz` 只探测业务库，不能据此判断观测库是否可用。
 
+### 在开发终端验证桌面对话
+
+在根目录 `.env` 设置 `TELEMETRY_DEBUG=true`，分别重启 `pnpm dev:backend` 和 `pnpm dev:desktop`。调试默认关闭，仅用于源码开发的后端 APM 和 Electron RUM。它不会打开监控、改变采样率或代替用户授权。Web 浏览器和 Mastra 观测不受影响。
+
+在桌面端发起一次对话，等待回复结束。下面是两端终端可能出现的日志，状态码和顺序取决于接收端和 SDK 批处理时机。
+
+```text
+[RUM] SDK initialized session_sample=100% trace_sample=100%
+[RUM] collected resource fetch chat.stream
+[RUM] upload sending
+[RUM] upload HTTP 204
+```
+
+```text
+[APM] SDK initialized root_sample=100%
+[APM] HTTP span chat.stream recording=true parent=true
+[APM] metrics recorded chat.stream succeeded flp.operation.total flp.operation.duration flp.chat.first_text
+[APM] span chat.stream recording=true
+[APM] export traces sending
+[APM] export traces HTTP 200
+[APM] export metrics HTTP 200
+```
+
+- 看到 `consent required` 时，在桌面菜单「诊断 → 发送诊断数据」允许后完全退出并重启。未授权时仍可单独检查后端。
+- `parent=true` 表示请求带有效的上游追踪信息。`recording=false` 表示当前 Span 未记录，可检查采样率。业务指标独立记录。
+- `collected` 和 `metrics recorded` 表示本地事件通过过滤或指标写入调用完成。`sending` 表示观察到上报请求。链路、指标、元数据分别发送，可能先后到达。仅看到 `metadata` 不能确认链路或指标已发送。
+- `HTTP 2xx` 表示收到成功响应头，无法据此确认单条事件已入库或控制台可见。`HTTP 4xx/5xx` 表示接收端返回错误，`network_error` 表示没有收到响应头。SDK 可能合批或重试，日志相邻的采集和发送记录不一定一一对应。
+
+日志不输出完整 URL、请求编号、密钥、对话正文或原始错误。排查后设回 `TELEMETRY_DEBUG=false` 并重启两个进程。
+
 ### 检查云监控
 
 按已启用的端选择检查项。建议使用真实的对话请求验证，健康检查 `/readyz` 不在追踪范围内。

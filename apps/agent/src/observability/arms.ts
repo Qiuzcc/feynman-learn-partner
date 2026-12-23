@@ -2,6 +2,7 @@ import { NodeSDK, type NodeSDKConfiguration } from '@loongsuite/cms_node_sdk'
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api'
 import { readFileSync } from 'node:fs'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import type { ApmDebug } from './debug'
 import type { ApmConfig } from '../config/apm'
 import { createTelemetry, type HttpObserver, type Telemetry } from './telemetry'
 import { createSignalSink, customCounter } from './signals'
@@ -57,7 +58,7 @@ export function armsOptions(c: ApmConfig): NodeSDKConfiguration {
     metricEnableRuntimeStats: false,
   }
 }
-export function httpObserver(sdk: NodeSDK): HttpObserver {
+export function httpObserver(sdk: NodeSDK, debug?: ApmDebug): HttpObserver {
   const local = new AsyncLocalStorage<HttpObserver['complete']>()
   return {
     async run(input, next) {
@@ -84,6 +85,9 @@ export function httpObserver(sdk: NodeSDK): HttpObserver {
           },
           parent,
         )
+        debug?.(
+          `HTTP span${input.route === '/chat/personalAssistant' ? ' chat.stream' : ''} recording=${span.isRecording()} parent=${!!input.traceparent}`,
+        )
         const ctx = tm.setSpan(parent, span)
         let complete = false
         const close: HttpObserver['complete'] = (status, code) => {
@@ -107,7 +111,7 @@ export function httpObserver(sdk: NodeSDK): HttpObserver {
         finish = () => close(500)
         execute = () => local.run(close, () => cm.with(ctx, next))
       } catch {
-        /* Tracer unavailable. */
+        debug?.('HTTP span unavailable')
       }
       try {
         return await execute()
@@ -120,23 +124,25 @@ export function httpObserver(sdk: NodeSDK): HttpObserver {
 }
 export async function createArmsTelemetry(
   config: ApmConfig,
+  debug?: ApmDebug,
 ): Promise<Telemetry> {
   const sdk = new NodeSDK(armsOptions(config))
   try {
     sdk.start()
     const dropped = sdk.getMeter('flp').createCounter('flp.telemetry.dropped')
-    const sink = createSignalSink(sdk)
+    const sink = createSignalSink(sdk, debug)
     const telemetry = createTelemetry(s => {
       try {
         sink(s)
       } catch {
+        debug?.('metrics write_failed')
         dropped.add(1, { ...customCounter, reason: 'sink' })
       }
     })
     let closing: Promise<void> | undefined
     return {
       ...telemetry,
-      http: httpObserver(sdk),
+      http: httpObserver(sdk, debug),
       shutdown: () => (closing ??= sdk.shutdown()),
     }
   } catch {

@@ -1,3 +1,5 @@
+import { EventEmitter } from 'node:events'
+import { channel } from 'node:diagnostics_channel'
 import { it, expect, vi } from 'vitest'
 import { bootService } from './bootstrap'
 import { noopTelemetry } from './telemetry'
@@ -49,4 +51,51 @@ it('starts before backend and bounds shutdown even when backend fails', async ()
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('observes only dev APM uploads through shutdown without exposing credentials', async () => {
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {})
+  const env = { ...on, TELEMETRY_DEBUG: 'true' }
+  const upload = (
+    status?: number,
+    host = 'test.cn-hangzhou.log.aliyuncs.com',
+  ) => {
+    const request = Object.assign(new EventEmitter(), {
+      method: 'POST',
+      host,
+      path: '/apm/trace/api/v1/arms/otel/SECRET/id',
+    })
+    channel('http.client.request.start').publish({ request })
+    if (status) request.emit('response', { statusCode: status })
+    request.emit('close')
+  }
+  const init = async () => ({
+    ...noopTelemetry,
+    async shutdown() {
+      upload(429)
+    },
+  })
+  for (const settings of [
+    on,
+    { ...env, DEPLOYMENT_MODE: 'cloud' },
+    { ...env, DEPLOYMENT_MODE: 'selfhost' },
+  ])
+    await bootService(settings, async () => {}, init)
+  expect(log).not.toHaveBeenCalled()
+  await bootService(
+    env,
+    async () => {
+      upload(418, 'unrelated.invalid')
+      upload(204)
+      upload()
+    },
+    init,
+  )
+  upload(418)
+  const output = JSON.stringify(log.mock.calls)
+  expect(output).toContain('[APM]')
+  expect(output).toContain('204')
+  expect(output).toContain('429')
+  expect(output).toContain('network_error')
+  expect(output).not.toMatch(/SECRET|418|aliyuncs/)
 })
