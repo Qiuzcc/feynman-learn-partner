@@ -153,12 +153,14 @@ expect(result.current.runningCount).toBe(0)
 
 **接口**　保留 `knowledgeApi(scope).visitKnowledgeDocument(id: string, f?: typeof fetch)` 和 `preloadMarkdownEditor(): Promise<void>`。访问 POST 更新最近访问时间，模块预加载仅获取代码。
 
-- [ ] **写测试**　新增 `keeps the latest A after A B A visits`。每次真实导航先等该次请求开始，最后才返回第一次 A。断言 `expect(visit.mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'a'])`，最后一次 A 的已编辑正文不变。覆盖同 ID 换户、过期 404 不跳转、导出不重访。
-- [ ] **确认红灯**　`webStrict document-page.test` 和 `webStrict app-shell.test workspace-run.test -t 'direct knowledge document url|inaccessible deep link'`，核对 20–24。
-- [ ] **实现**　每次 Effect 独立局部 active 标志和 controller，派发前在微任务内检查 active、当前 requestKey 和 Scope。使用合并信号的局部 Scope 调用现有 API，清理取消。成功、失败、finally 都校验本次有效性，防止同 key 旧响应回写。保持编辑、放弃、导出、显式重入语义。
-- [ ] **区分两类断言**　AppShell 验证详情直达触发预加载且可编辑、visit 仅一次。保留真实 `createAsyncView` 的底层 `expect(load).toHaveBeenCalledTimes(1)` 断言，必要时在 `W/components/ui/async-view.test.tsx` 增加连续两次 preload 共享同一 Promise 的断言。避免把预加载函数调用数当作网络下载次数。
-- [ ] **验证**　用 `webBoth` 重跑上述两组过滤器及 `webBoth async-view.test`，全部通过。AppShell 面板与 workspace-run 另一项在 Task 8。
-- [ ] **提交**　`fix(web): 防止重复记录文档访问和迟到响应覆盖草稿`
+- [x] **写测试**　新增 `keeps the latest A after A B A visits`。每次真实导航先等该次请求开始，最后才返回第一次 A。断言 `expect(visit.mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'a'])`，最后一次 A 的已编辑正文不变。覆盖同 ID 换户、过期 404 不跳转、导出不重访。
+- [x] **确认红灯**　`webStrict document-page.test` 和 `webStrict app-shell.test workspace-run.test -t 'direct knowledge document url|inaccessible deep link'`，核对 20–24。
+- [x] **实现**　每次 Effect 独立局部 active 标志和 controller，派发前在微任务内检查 active、当前 requestKey 和 Scope。使用合并信号的局部 Scope 调用现有 API，清理取消。成功、失败、finally 都校验本次有效性，防止同 key 旧响应回写。保持编辑、放弃、导出、显式重入语义。
+- [x] **区分两类断言**　AppShell 验证详情直达触发预加载且可编辑、visit 仅一次。保留真实 `createAsyncView` 的底层 `expect(load).toHaveBeenCalledTimes(1)` 断言，必要时在 `W/components/ui/async-view.test.tsx` 增加连续两次 preload 共享同一 Promise 的断言。避免把预加载函数调用数当作网络下载次数。
+- [x] **验证**　用 `webBoth` 重跑上述两组过滤器及 `webBoth async-view.test`，全部通过。AppShell 面板与 workspace-run 另一项在 Task 8。
+- [x] **提交**　`fix(web): 防止重复记录文档访问和迟到响应覆盖草稿`
+
+**执行记录**　双组各 32 项文档与模块、2 项路由测试通过，A/B/A 各访问一次，旧响应未覆盖编辑。
 
 ### Task 6：稳定知识库列表的取消和乱序恢复
 

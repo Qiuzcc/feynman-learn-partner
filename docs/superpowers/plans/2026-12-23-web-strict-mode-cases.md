@@ -25,11 +25,11 @@
 | 17 | 3 | 失败 | `components/markdown/markdown-editor.test.tsx` | MarkdownEditor syncs read-only changes without rebuilding Crepe | 行为缺陷，独立宿主与延后创建，双组通过 |
 | 18 | 4 | 失败 | `features/chat/conversations/conversations-provider.test.tsx` | ConversationsProvider loads welcome suggestions once when the app starts | 行为缺陷，派发前检查取消，双组通过 |
 | 19 | 4 | 失败 | `features/chat/conversations/conversations-provider.test.tsx` | ConversationsProvider reuses startup suggestions when drafts are recreated | 行为缺陷，派发前检查取消，双组通过 |
-| 20 | 5 | 失败 | `app/app-shell.test.tsx` | AppShell routing renders the document editor at a direct knowledge document url | |
-| 21 | 5 | 失败 | `features/knowledge-base/document-page.test.tsx` | KnowledgeDocumentRoute exports only the saved version without revisiting the document | |
-| 22 | 5 | 失败 | `features/knowledge-base/document-page.test.tsx` | KnowledgeDocumentRoute keeps the new document open when the unmounted page receives a late save 404 | |
-| 23 | 5 | 失败 | `features/knowledge-base/document-page.test.tsx` | KnowledgeDocumentRoute ignores a late visit response after the route id changes | |
-| 24 | 5 | 失败 | `features/knowledge-doc/workspace-run.test.tsx` | replaces an inaccessible deep link without revealing the previously visited document | |
+| 20 | 5 | 失败 | `app/app-shell.test.tsx` | AppShell routing renders the document editor at a direct knowledge document url | 兼有，校验实际 visit 次数与加载 Promise 复用，双组通过 |
+| 21 | 5 | 失败 | `features/knowledge-base/document-page.test.tsx` | KnowledgeDocumentRoute exports only the saved version without revisiting the document | 行为缺陷，取消旧访问并隔离结果，双组通过 |
+| 22 | 5 | 失败 | `features/knowledge-base/document-page.test.tsx` | KnowledgeDocumentRoute keeps the new document open when the unmounted page receives a late save 404 | 行为缺陷，取消旧访问并隔离结果，双组通过 |
+| 23 | 5 | 失败 | `features/knowledge-base/document-page.test.tsx` | KnowledgeDocumentRoute ignores a late visit response after the route id changes | 行为缺陷，取消旧访问并隔离结果，双组通过 |
+| 24 | 5 | 失败 | `features/knowledge-doc/workspace-run.test.tsx` | replaces an inaccessible deep link without revealing the previously visited document | 行为缺陷，取消旧访问并隔离结果，双组通过 |
 | 25 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 提交失败保留列表并允许重试 | |
 | 26 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 首次加载期间不猜测总数，空库返回后显示零 | |
 | 27 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 切到空收藏仍显示全库篇数且不补发请求 | |

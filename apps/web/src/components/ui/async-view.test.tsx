@@ -8,6 +8,7 @@ it('shares the module but never holds on to stale caller props', async () => {
   const load = vi.fn(() => pending.promise)
   const { View, preload } = createAsyncView(load, 'test')
   const request = preload()
+  expect(preload()).toBe(request)
   const first = render(<View name="old" />)
   first.unmount()
   pending.resolve({ default: Loaded })

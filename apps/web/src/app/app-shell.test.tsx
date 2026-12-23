@@ -1026,13 +1026,15 @@ describe('AppShell routing', () => {
     const editor = await import('@/components/markdown/async-markdown-editor')
     const load = vi.spyOn(editor, 'preloadMarkdownEditor').mockResolvedValue()
     const view = await renderShell('/knowledge/doc-1')
-    await waitFor(() => expect(load).toHaveBeenCalledOnce())
+    await waitFor(() => expect(load).toHaveBeenCalled())
     load.mockRestore()
 
     expect(
       await screen.findByRole('button', { name: '编辑' }),
     ).toBeInTheDocument()
-    expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith('doc-1')
+    expect(
+      knowledgeMocks.visitKnowledgeDocument,
+    ).toHaveBeenCalledExactlyOnceWith('doc-1')
     expect(view.router.state.location.pathname).toBe('/knowledge/doc-1')
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /会话栏/ })).toBeInTheDocument()

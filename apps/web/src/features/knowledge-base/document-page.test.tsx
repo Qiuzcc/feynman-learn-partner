@@ -643,3 +643,30 @@ it('blocks button and shortcut writes while editor is still initializing', async
   fireEvent.click(screen.getByRole('button', { name: '返回' }))
   expect(screen.getByRole('button', { name: '保存并返回' })).toBeDisabled()
 })
+
+it('keeps the latest A after A B A visits', async () => {
+  const user = userEvent.setup()
+  const old = Promise.withResolvers<KnowledgeDocumentDetail>()
+  const visit = apiMocks.visitKnowledgeDocument
+  visit
+    .mockReturnValueOnce(old.promise)
+    .mockResolvedValueOnce({ ...document, id: 'doc-2', content: 'B' })
+    .mockResolvedValue({ ...document, content: 'current A' })
+  await renderRoute()
+  await waitFor(() => expect(visit).toHaveBeenCalled())
+  await user.click(screen.getByRole('button', { name: '打开新文档' }))
+  expect(await screen.findByRole('textbox')).toHaveValue('B')
+  await user.click(screen.getByRole('button', { name: '浏览器后退' }))
+  await waitFor(() =>
+    expect(screen.getByRole('textbox')).toHaveValue('current A'),
+  )
+  await user.click(screen.getByRole('button', { name: '编辑' }))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'edited' } })
+  await act(async () => old.resolve(document))
+  expect(screen.getByRole('textbox')).toHaveValue('edited')
+  expect(visit.mock.calls.map(([id]) => id)).toEqual([
+    'doc-1',
+    'doc-2',
+    'doc-1',
+  ])
+})
