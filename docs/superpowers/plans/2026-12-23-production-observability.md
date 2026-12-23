@@ -189,22 +189,22 @@
 - 前置　Task 4。使用 BackendOptions.telemetry、Telemetry.http.run(input, next)、complete(status, code?)。
 - 产出　`httpTelemetry(telemetry: Telemetry): MiddlewareHandler`，`safeRoute(method: string, pathname: string): string | null`，`requestContext(request: Request): OperationContext`。按原始 Request 的 WeakMap 或等价请求作用域保存安全关联，流创建时显式捕获。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `parent → assert.equal(serverSpan.traceId, suppliedTraceId)`
   - `spoofedId → assert.notEqual(responseId, suppliedId)`
   - `preflight → assert.equal(spans.length, 0)`
   - `stream → assert.equal(await response.text(), expectedFrames)`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/http-telemetry.integration.ts`，预期缺少安全关联头与受控服务端 Span。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/http-telemetry.integration.ts`，预期缺少安全关联头与受控服务端 Span。
 
-- [ ] **步骤 3　校验传播上下文**　在既有 CORS 和来源检查边界接入 Task 3 的唯一 HTTP 记录路径，保留凭据与 Origin 限制。对允许来源暴露 `X-Request-Id`，验证 `traceparent` 与身份头同用。解析标准 W3C 父上下文，拒绝全零、重复、非法、超长值，拒绝时开本地根。
+- [x] **步骤 3　校验传播上下文**　在既有 CORS 和来源检查边界接入 Task 3 的唯一 HTTP 记录路径，保留凭据与 Origin 限制。对允许来源暴露 `X-Request-Id`，验证 `traceparent` 与身份头同用。解析标准 W3C 父上下文，拒绝全零、重复、非法、超长值，拒绝时开本地根。
 
-- [ ] **步骤 4　生成请求号并记录状态**　启用后每个业务尝试生成 UUID，忽略外部同名值。仅记录模板和状态，健康、认证、敏感设置、OPTIONS 排除明细。路由返回的 500 和抛错都只结算一次，避免重复 next、读流或修改主体。关闭时响应不新增排障头。 认证和密钥设置仅保留无标识的结果计数，预期 401 与参数拒绝独立于 5xx。
+- [x] **步骤 4　生成请求号并记录状态**　启用后每个业务尝试生成 UUID，忽略外部同名值。仅记录模板和状态，健康、认证、敏感设置、OPTIONS 排除明细。路由返回的 500 和抛错都只结算一次，避免重复 next、读流或修改主体。关闭时响应不新增排障头。 认证和密钥设置仅保留无标识的结果计数，预期 401 与参数拒绝独立于 5xx。
 
-- [ ] **步骤 5　验证通过**　重跑 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/http-telemetry.integration.ts`。另跑 `pnpm --filter agent exec vitest run src/api/http-telemetry.test.ts` 通过。覆盖桌面、浏览器、恶意来源、并发、无效父头和旧客户端，预检不会生成应用 Span。
+- [x] **步骤 5　验证通过**　重跑 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/http-telemetry.integration.ts`。另跑 `pnpm --filter agent exec vitest run src/api/http-telemetry.test.ts` 通过。覆盖桌面、浏览器、恶意来源、并发、无效父头和旧客户端，预检不会生成应用 Span。
 
-- [ ] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(api): 关联可信业务请求与服务端链路"`。
+- [x] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(api): 关联可信业务请求与服务端链路"`。
 
 ### Task 6：游客能力、额度和清理批次
 

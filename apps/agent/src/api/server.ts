@@ -1,3 +1,5 @@
+import { httpTelemetry } from './http-telemetry'
+import { noopTelemetry } from '../observability/telemetry'
 import { guestRoutes } from './routes/guest.routes'
 import { readPublicServices } from '../config/public-services'
 import { guestStorage } from '../mastra/storage/guest-cleanup'
@@ -56,12 +58,23 @@ export function createBackendApp(options: BackendOptions) {
     in: 'cookie',
     name: sessionCookieName(auth),
   })
-  app.use('*', cors({ origin: options.origins, credentials: true }))
+  app.use(
+    '*',
+    cors({
+      origin: options.origins,
+      credentials: true,
+      ...(options.telemetry &&
+        options.telemetry !== noopTelemetry && {
+          exposeHeaders: ['X-Request-Id'],
+        }),
+    }),
+  )
   app.use('*', async (c, next) => {
     const origin = c.req.header('origin')
     if (origin && !options.origins.includes(origin)) return c.body(null, 403)
     return next()
   })
+  app.use('*', httpTelemetry(options.telemetry ?? noopTelemetry))
   if (options.mountApiDocs) {
     const base = new URL(options.baseURL)
     if (
