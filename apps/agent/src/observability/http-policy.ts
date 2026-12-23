@@ -61,15 +61,20 @@ function nameSpan(span: Pick<Span, 'updateName'>, req: RequestInfo) {
 
 const routes = [
   '/conversations/{id}/messages',
-  '/conversations/{id}/favorite',
+  '/conversations/{id}/forks',
+  '/conversations/{id}/model-config',
   '/conversations/{id}',
   '/knowledge-docs/runs/{id}/cancel',
   '/knowledge-docs/runs/{id}/resume',
+  '/knowledge-docs/runs/{id}/draft',
   '/knowledge-docs/runs/{id}',
   '/knowledge-docs/{id}/visit',
+  '/knowledge-docs/{id}/favorite',
   '/knowledge-docs/{id}',
   '/retellings/{id}/reports',
+  '/retellings/{id}/finish',
   '/retellings/{id}',
+  '/settings/models/{id}',
   '/openai/deployments/{id}/chat/completions',
   '/v1/models/{id}',
 ]

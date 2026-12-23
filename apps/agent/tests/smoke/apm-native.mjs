@@ -50,6 +50,14 @@ async function inbound() {
   const parent = 'b'.repeat(16)
   const traceId = 'a'.repeat(32)
   const ids = new Map()
+  const dynamicRoutes = [
+    '/knowledge-docs/:id/favorite',
+    '/knowledge-docs/runs/:id/draft',
+    '/retellings/:id/finish',
+    '/settings/models/:id',
+    '/conversations/:id/forks',
+    '/conversations/:id/model-config',
+  ]
   const result = await withApmFixture({}, async ({ origin }) => {
     const res = await fetch(
       origin + '/chat/personalAssistant?token=PRIVATE_TEST_SENTINEL',
@@ -73,6 +81,8 @@ async function inbound() {
         await r.text()
       }),
     )
+    for (const path of dynamicRoutes)
+      await (await fetch(origin + path.replace(':id', 'dynamicC'))).text()
     await (await fetch(origin + '/readyz')).text()
     await (
       await fetch(origin + '/chat/personalAssistant', { method: 'OPTIONS' })
@@ -91,9 +101,12 @@ async function inbound() {
       'missing HTTP ' + suffix,
     )
   assert.ok(metrics.includes('/conversations/:id/messages'))
-  assert.ok(!metrics.includes('dynamicA'))
+  for (const path of dynamicRoutes)
+    assert.ok(metrics.includes(path), 'unmapped ' + path)
+  for (const value of ['dynamicA', 'dynamicB', 'dynamicC'])
+    assert.ok(!metrics.includes(value))
   const servers = result.spans.filter(s => s.kind === 1)
-  assert.equal(servers.length, 6)
+  assert.equal(servers.length, 6 + dynamicRoutes.length)
   assert.ok(servers.some(s => s.name === 'GET /new-route'))
   assert.equal(new Set(ids.values()).size, 3)
   for (const [name, id] of ids) {

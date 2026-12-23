@@ -134,8 +134,14 @@ expect(sink).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
 
 **接口** `node apps/agent/tests/smoke/apm-native.mjs all` 串行运行前三个场景，每场独立进程，任何检查失败返回非零。全量冒烟在 agent 构建后调用该入口。
 
-- [ ] 在未接入前验证全量脚本遗漏新场景。接入后在临时测试夹具中使一个场景返回非零，核实总入口随之失败，再恢复正常夹具。保留原有 Web/Electron 关联、禁用与撤销测试。
-- [ ] 运行 `pnpm --filter agent typecheck`、`pnpm --filter agent test`、`node --test scripts/telemetry-env.test.mjs`、`node scripts/telemetry-smoke.mjs`。全量脚本会重建产物，需可启动浏览器及 Electron。确认未加载 SDK 时可用，启用时无重复 Span、无递归、无凭据，停机不挂起。
-- [ ] 更新手册的采集范围、时序图、流式耗时、默认阈值、语音口径、调试示例及回退章节，移除旧的手动 HTTP 生命周期描述。运行 `pnpm exec prettier --check docs/tech/monitoring.md`。
-- [ ] 独立记录云端验收。使用已授权的测试应用和合成输入，完成聊天、搜索、复述和一个受控失败。记录版本、时间窗、采样率及实例，按规格对照六个视图，核对同等负载下 CPU、内存、指标系列量和上报量。若无授权或看不到控制台，只记录已取得的本地证据和待验证项。
-- [ ] 提交 `test(agent): 纳入原生插桩回归并更新监控验收手册`。
+- [x] 在未接入前验证全量脚本遗漏新场景。接入后在临时测试夹具中使一个场景返回非零，核实总入口随之失败，再恢复正常夹具。保留原有 Web/Electron 关联、禁用与撤销测试。
+- [x] 运行 `pnpm --filter agent typecheck`、`pnpm --filter agent test`、`node --test scripts/telemetry-env.test.mjs`、`node scripts/telemetry-smoke.mjs`。全量脚本会重建产物，需可启动浏览器及 Electron。确认未加载 SDK 时可用，启用时无重复 Span、无递归、无凭据，停机不挂起。
+- [x] 更新手册的采集范围、时序图、流式耗时、默认阈值、语音口径、调试示例及回退章节，移除旧的手动 HTTP 生命周期描述。运行 `pnpm exec prettier --check docs/tech/monitoring.md`。
+- [x] 独立记录云端验收。使用已授权的测试应用和合成输入，完成聊天、搜索、复述和一个受控失败。记录版本、时间窗、采样率及实例，按规格对照六个视图，核对同等负载下 CPU、内存、指标系列量和上报量。若无授权或看不到控制台，只记录已取得的本地证据和待验证项。
+- [x] 提交 `test(agent): 纳入原生插桩回归并更新监控验收手册`。
+
+## 执行与验收记录
+
+- **本地验证** 在 Node 24.16.0 和 26.8.1 使用 SDK 1.0.13、隔离接收端和模拟服务，验收运行时指标、入站、出站、取消、错误标签和动态路径。完整回归还覆盖 Web 和 Electron 的链路关联及撤销授权。语音验证使用独立测试库和两个模拟上游。
+- **实施调整** 语音任务独立于出站插件，在排查 Undici 错误标签期间先完成。实测 ESM 导入钩子会遗漏 Node 内置模块的出站调用，改为 SDK 启动后同步内置模块导出。错误标签和 Span 异常分别脱敏，未新增依赖。复述和识别分别结算，复述本地空闲超时只中断未完成的识别。
+- **云端待验** 尚未取得本次变更的阿里云控制台证据。原截图只反映旧版手动链路。上线前按[监控手册](../../tech/monitoring.md#调用链有数据实体详情仍为零)记录版本、时间窗、实例和采样率，核对六个视图，并对比同等负载下的资源占用、指标系列数和上报量。

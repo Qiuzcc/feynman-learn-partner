@@ -49,20 +49,47 @@ Web 和 Electron 共用 React 界面与[事件过滤规则](../../apps/web/src/l
 
 ### 后端如何关联请求与业务结果
 
-[后端启动入口](../../apps/agent/src/observability/bootstrap.ts)校验 APM 配置，按需初始化 [Node.js SDK 适配器](../../apps/agent/src/observability/arms.ts)。适配器关闭自动 HTTP、数据库、AI 等插桩和生成式 AI 正文采集，由应用显式选择要记录的请求和操作。初始化失败时，后端记录警告并使用空实现。
+[后端启动入口](../../apps/agent/src/observability/bootstrap.ts)校验 APM 配置，按需初始化 [Node.js SDK 适配器](../../apps/agent/src/observability/arms.ts)。后端 APM 由服务端配置控制。即使桌面端没有诊断授权，后端仍能独立采集。配置无效或初始化失败时，后端记录警告并使用空实现。
+
+| 负责方       | 采集范围                             | 统计口径                                               |
+| ------------ | ------------------------------------ | ------------------------------------------------------ |
+| HTTP 插桩    | Node HTTP/HTTPS 入站和出站           | 请求量、耗时、状态、慢调用、错误和采样链路             |
+| Undici 插桩  | Fetch 发起的大模型和搜索等调用       | 每次实际网络请求单独统计，包括重试和重定向             |
+| Runtime 插桩 | Node.js 进程                         | CPU、内存、V8 堆、GC、事件循环延迟和利用率             |
+| 业务代码     | 聊天、文档、复述、语音识别、游客服务 | 按操作统计结果、阶段和耗时，一次聊天可对应多次网络请求 |
+
+SDK 1.0.13 保留默认慢调用阈值 **500 ms**，正常的长流式回复也可能计入慢调用。按接口查看分布，避免流式接口影响其他接口的判断。HTTP 状态码默认按服务端 ≥ 500、客户端 ≥ 400 计错。连接错误还可能没有状态码。
+
+[网络采集策略](../../apps/agent/src/observability/http-policy.ts)跳过健康检查、预检、协议升级、自身上报和已知凭据路径。常用动态路径在指标中归并，例如 `/conversations/:id/messages`。Trace 可保留普通业务 ID 和主机信息。应用去除 URL 查询值，清理网络异常文本，不额外捕获鉴权头、正文、音频或转写。新增含签名或令牌的路径须同步检查过滤规则。数据库、AI、日志自动插桩保持关闭。
 
 #### 一次聊天请求的生命周期
 
-1. **关联客户端请求。** 用户发送消息时，已授权的客户端 SDK 可以为命中追踪规则的请求附加 W3C `traceparent`。[Hono 中间件](../../apps/agent/src/api/http-telemetry.ts)从允许的请求中提取有效的父链路信息，创建服务端 Span，并生成独立的请求编号。
-2. **开始业务计时。** [聊天路由](../../apps/agent/src/api/routes/chat.ts)创建 `chat.stream` 操作，记录当前身份类型和请求编号。首次收到非空的 `text-delta` 时，记录从业务操作开始到首段文本出现的毫秒数。这个时间不包含浏览器收到并渲染文本的过程。
-3. **分别记录 HTTP 和业务结果。** 路由返回流式响应时，中间件记录 HTTP 状态码并设置 `X-Request-Id`。此时回复可能仍在生成。聊天服务在流结束、取消或出错后结算业务结果，记忆写入失败也会反映在结果中。
-4. **关联排障信息。** 已采样请求可通过 Trace ID 关联前后端链路。后端将请求编号写入 Span 属性 `flp.request_id`，[聊天客户端](../../apps/web/src/features/chat/runtime/chat-transport.ts)从响应头读取同一编号。即使存在请求编号，也可能因采样策略而没有完整链路。
+```mermaid
+sequenceDiagram
+    participant C as 客户端
+    participant H as 后端 HTTP 插桩
+    participant A as 聊天服务
+    participant M as 模型或搜索
+    C->>H: POST，可带 traceparent
+    H->>A: 在服务端 Span 上下文中处理请求
+    A->>M: 发起 Fetch，自动创建客户端 Span
+    M-->>A: 流式返回
+    A-->>C: 发送响应头和文本流
+    Note over A: 首段非空文本与最终业务结果分别记录
+    Note over H: 响应结束或连接关闭时结算 HTTP 耗时
+```
+
+1. SDK 提取有效的 W3C 父链路，缺失或无效时按根采样率决定是否记录。下游追踪头由 SDK 注入。[Hono 中间件](../../apps/agent/src/api/http-telemetry.ts)清除入站 baggage，避免转发给外部供应商。
+2. 对原有请求编号范围内的接口，中间件生成独立的 `X-Request-Id`，关联服务端与业务 Span 的 `flp.request_id`。[聊天客户端](../../apps/web/src/features/chat/runtime/chat-transport.ts)读取响应头。未采样时仍有请求编号和统计指标。其他普通 HTTP 接口也可被自动采集。
+3. [聊天路由](../../apps/agent/src/api/routes/chat.ts)记录 `chat.stream`。首段耗时截至首次非空 `text-delta`，不包含浏览器渲染。流结束、取消或出错后结算业务结果。
 
 例如，用户收到一半回复后界面提示失败，HTTP 状态码可能仍是 `200`。此时应检查 `chat.stream` 的结果和失败阶段，区分流传输异常、记忆写入失败和用户主动停止。
 
 #### 业务操作与指标
 
 [操作记录器](../../apps/agent/src/observability/operation.ts)通过 `beginOperation` 开始计时，`mark` 标记阶段，`finish` 只结算一次。操作可以跨越单次 HTTP 请求。例如，[文档生成](../../apps/agent/src/observability/document-operation.ts)按任务 ID 和执行代次跟踪生成与保存，复述则分别记录音频流 `retelling.stream` 和报告评估 `retelling.assess`。
+
+实时识别通过 WebSocket 传输。每次实际调用语音供应商时额外记录一次 `speech.recognize`，通过 `flp.operation_id` 与复述关联。仅识别操作带有 `provider` 指标标签和 `flp.provider` 属性，取值为 `bailian` 或 `volcengine`。从打开连接前计时到供应商返回 `done` 或错误，包含录音时间。停机和身份变化计取消，意外断开计中断。识别成功后保存失败只影响复述结果。统计复述次数时只选 `retelling.stream`，避免重复计数。
 
 操作结果分为成功（`succeeded`）、失败（`failed`）、取消（`cancelled`）、中断（`interrupted`）和拒绝（`rejected`）。[指标适配器](../../apps/agent/src/observability/signals.ts)分别记录计数、耗时和业务 Span。详细链路的采样率不决定业务计数。
 
@@ -204,7 +231,20 @@ bash "releases/$version/release.sh" apply
 
 将对应端的 `RUM_WEB_ENABLED`、`RUM_ELECTRON_ENABLED` 或 `BACKEND_APM_ENABLED` 设为 `false`，或用 `TELEMETRY_ENABLED=false` 关闭该环境的全部云监控。要停止 Mastra 观测库写入，单独设置 `BACKEND_OBSERVABILITY_ENABLED=false`。然后按[应用配置](#应用配置)重新加载设置，Web 用户需刷新已打开的页面。
 
+如果自动插桩出现凭据泄露、重复记录、业务异常或明显资源回归，先关闭 `BACKEND_APM_ENABLED` 并重启后端。需要恢复旧的手动 HTTP 追踪时，回退到改动前版本再启用 APM。RUM 与 Mastra 的开关无需调整。
+
 ## 验证与排查
+
+### 离线验证后端上报
+
+在仓库根目录运行以下命令。测试使用虚拟凭据、本机回环接收端和模拟上游，需要支持 `req -addext` 的 OpenSSL 生成临时测试证书。
+
+```bash
+pnpm --filter agent build
+node apps/agent/tests/smoke/apm-native.mjs all
+```
+
+依次看到 `runtime OK`、`inbound OK` 和 `outbound OK` 表明本地运行时、入站和出站检查通过。可把 `all` 替换为其中一个场景单独运行。测试检查解压后的上报内容，覆盖标准指标、链路关联、模拟密钥和取消异常。升级 SDK 时需复验网络 Span 处理顺序以及两个网络 Meter 的 `collectAndReset` 脱敏。完整回归 `node scripts/telemetry-smoke.mjs` 还会重建产物并启动浏览器和 Electron。
 
 ### 检查 Mastra 观测库
 
@@ -233,7 +273,7 @@ pnpm studio:obs
 
 ```text
 [APM] SDK initialized root_sample=100%
-[APM] HTTP span chat.stream recording=true parent=true
+[APM] HTTP span recording=true
 [APM] metrics recorded chat.stream succeeded flp.operation.total flp.operation.duration flp.chat.first_text
 [APM] span chat.stream recording=true
 [APM] export traces sending
@@ -242,7 +282,7 @@ pnpm studio:obs
 ```
 
 - 看到 `consent required` 时，在桌面菜单「诊断 → 发送诊断数据」允许后完全退出并重启。未授权时仍可单独检查后端。
-- `parent=true` 表示请求带有效的上游追踪信息。`recording=false` 表示当前 Span 未记录，可检查采样率。业务指标独立记录。
+- `HTTP span recording=true` 表示绑定请求编号时有正在记录的服务端 Span。`recording=false` 时检查父级和根采样率。父子关系在调用链详情或离线测试中核验。
 - `collected` 和 `metrics recorded` 表示本地事件通过过滤或指标写入调用完成。`sending` 表示观察到上报请求。链路、指标、元数据分别发送，可能先后到达。仅看到 `metadata` 不能确认链路或指标已发送。
 - `HTTP 2xx` 表示收到成功响应头，无法据此确认单条事件已入库或控制台可见。`HTTP 4xx/5xx` 表示接收端返回错误，`network_error` 表示没有收到响应头。SDK 可能合批或重试，日志相邻的采集和发送记录不一定一一对应。
 
@@ -259,6 +299,21 @@ pnpm studio:obs
 | 已配置 RUM 但没有事件       | 确认用户已授权。桌面端还需完全退出并重启。切换页面、发起对话，再到对应的 Web 或 Electron RUM 应用查看会话和请求。                                                                                 |
 | 聊天响应缺少 `X-Request-Id` | 查看 `/chat/personalAssistant` 的响应头和后端启动日志。`APM_CONFIG_INVALID` 表示参数无效，`APM_INIT_FAILED` 表示 SDK 初始化失败。                                                                 |
 | 有请求编号但查不到链路      | 核对环境、应用、时间范围和采样率。可在测试环境临时将相关采样率调至 `100`，重试后恢复原值。                                                                                                        |
+
+#### 调用链有数据，实体详情仍为零
+
+调用链可以展示手动创建的 Span。实体详情还需核对标准请求指标。先确认后端版本，旧版只有手动 HTTP Span 和自定义业务指标。使用授权测试应用，记录版本、地域、工作空间、应用名、实例、采样率和时间窗。用合成数据完成聊天、搜索、复述和一次受控失败，逐一核对下表。
+
+| 视图       | 核对内容                                                                                                              |
+| ---------- | --------------------------------------------------------------------------------------------------------------------- |
+| 实体详情   | 请求、耗时和错误曲线是否随测试流量变化                                                                                |
+| 提供服务   | 聊天等入站接口和动态路径的归并情况                                                                                    |
+| 依赖服务   | 模型与搜索的下游目标、请求次数和耗时                                                                                  |
+| 调用链分析 | 一条入站 Server Span 和相应的出站 Client Span，业务操作的结果和阶段                                                   |
+| 指标探索   | 检索本地导出的 `arms_rpc_requests_count`、`arms_rpc_requests_seconds`、`flp.*` 及平台映射名称，核对服务端和客户端维度 |
+| 实例监控   | 同一实例的 CPU、内存、堆、GC 和事件循环样本                                                                           |
+
+若标准指标可查而图表仍空，核对图表查询的应用、实例标签与时间范围。若标准指标也查不到，分别核对指标发送状态和云端接收、映射情况。上线前用同等负载比较 CPU、内存、指标系列数和上报字节量。
 
 ### 如何排查首段回复延迟
 

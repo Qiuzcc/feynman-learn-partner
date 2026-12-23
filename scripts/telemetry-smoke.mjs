@@ -83,6 +83,14 @@ async function smoke() {
     })
   }
   build('agent', 'build')
+  execFileSync(
+    process.execPath,
+    ['apps/agent/tests/smoke/apm-native.mjs', 'all'],
+    {
+      stdio: 'inherit',
+      timeout: 120000,
+    },
+  )
   const { checkBootstrap, checkSampling } =
     await import('../apps/agent/tests/smoke/telemetry.smoke.mjs')
   await checkBootstrap()
