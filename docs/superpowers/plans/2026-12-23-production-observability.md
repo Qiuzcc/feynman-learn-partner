@@ -500,7 +500,7 @@
 - 前置　Task 11–14。使用 createRuntime(deps)、ClientAdapter、window.diagnostics.read()、onDisabled(cb)。
 - 产出　`loadElectron(config: Extract<DesktopPublicConfig, {enabled: true}>, signal: AbortSignal): Promise<ClientAdapter>` 与 `readDesktop(): Promise<DesktopPublicConfig>` 对接 Task 14 的只读桥。在 `createRuntime` 装配本目标读取器与加载器，复用 `allowRequest`、`projectEvent`。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `bridgeMissing → expect([webFetch,webImport]).toEqual([0,0])`
   - `sample → expect(options.sessionConfig.sampleRate).toBe(1)`
@@ -510,17 +510,17 @@
   - `replayOneWindow → expect([bridgeReads, activeDisableListeners, sdkInits]).toEqual([1, 1, 1])`
   - `disabledBeforeReadResolves → expect(rendererPosts).toHaveLength(0)`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter web exec vitest run src/app/telemetry/electron.test.ts src/app/telemetry/runtime.test.ts`，预期尚无渲染端授权读取和独立 SDK 加载分支。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter web exec vitest run src/app/telemetry/electron.test.ts src/app/telemetry/runtime.test.ts`，预期尚无渲染端授权读取和独立 SDK 加载分支。
 
-- [ ] **步骤 3　隔离目标依赖**　以 `IS_DESKTOP` 静态裁剪动态 import。Vite 仅桌面目标从 desktop 的依赖解析 `@arms/rum-electron/browser` 公开子路径，使用目标专用虚拟模块与最小类型声明。浏览器构建不访问 desktop 目录，不复制 Electron 主包。测试开发与生产构建的模块图。
+- [x] **步骤 3　隔离目标依赖**　以 `IS_DESKTOP` 静态裁剪动态 import。Vite 仅桌面目标从 desktop 的依赖解析 `@arms/rum-electron/browser` 公开子路径，使用目标专用虚拟模块与最小类型声明。浏览器构建不访问 desktop 目录，不复制 Electron 主包。测试开发与生产构建的模块图。
 
-- [ ] **步骤 4　手动初始化渲染端**　每个窗口由入口 runtime 先订阅禁用再读取授权，校验后端、模式、窗口和代次。订阅独立于 React 重放，桥接响应晚于禁用时直接丢弃，真实释放后监听归零。手动初始化 hash 模式，明确 endpoint、受控错误、API、追踪白名单，100% 会话换算 1，追踪仍为 10。经 SDK IPC 发往主进程。零采样、拒绝、桥失败无浏览器回退。
+- [x] **步骤 4　手动初始化渲染端**　每个窗口由入口 runtime 先订阅禁用再读取授权，校验后端、模式、窗口和代次。订阅独立于 React 重放，桥接响应晚于禁用时直接丢弃，真实释放后监听归零。手动初始化 hash 模式，明确 endpoint、受控错误、API、追踪白名单，100% 会话换算 1，追踪仍为 10。经 SDK IPC 发往主进程。零采样、拒绝、桥失败无浏览器回退。
 
-- [ ] **步骤 5　验证失效路径**　验证导航、多个窗口、撤销发生在加载中、Scope 失效和热更新。重复事件只发一次，统一清理监听和引用。不放开 preload 权限，不新增任意消息通道。
+- [x] **步骤 5　验证失效路径**　验证导航、多个窗口、撤销发生在加载中、Scope 失效和热更新。重复事件只发一次，统一清理监听和引用。不放开 preload 权限，不新增任意消息通道。
 
-- [ ] **步骤 6　验证通过**　重跑 `pnpm --filter web exec vitest run src/app/telemetry/electron.test.ts src/app/telemetry/runtime.test.ts`。测试全部通过。依次执行 `pnpm --filter web build` 和 `VITE_BACKEND_BASE_URL=http://127.0.0.1:4111 pnpm --filter web build:desktop`，每次先保存模块清单再运行下一次。两个目标只含各自 SDK。
+- [x] **步骤 6　验证通过**　重跑 `pnpm --filter web exec vitest run src/app/telemetry/electron.test.ts src/app/telemetry/runtime.test.ts`。测试全部通过。依次执行 `pnpm --filter web build` 和 `VITE_BACKEND_BASE_URL=http://127.0.0.1:4111 pnpm --filter web build:desktop`，每次先保存模块清单再运行下一次。两个目标只含各自 SDK。
 
-- [ ] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(desktop): 按构建目标接入独立的渲染端 RUM"`。
+- [x] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(desktop): 按构建目标接入独立的渲染端 RUM"`。
 
 ### Task 16：失败提示与单次请求排障编号
 

@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { readFileSync, globSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -36,6 +37,21 @@ export default defineConfig({
   envDir: false,
   envPrefix: [],
   plugins: [
+    {
+      name: 'rum-renderer',
+      resolveId(id) {
+        if (id !== 'virtual:rum-renderer') return
+        if (!desktop) return '\0' + id
+        return createRequire(
+          new URL('../desktop/package.json', import.meta.url),
+        )
+          .resolve('@arms/rum-electron/browser')
+          .replace(/\.js$/, '.mjs')
+      },
+      load(id) {
+        if (id === '\0virtual:rum-renderer') return 'export class ArmsRum {}'
+      },
+    },
     !desktop && {
       name: 'dev-rum-config',
       apply: 'serve',

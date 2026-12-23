@@ -1,0 +1,126 @@
+import { clientRelease, MASTRA_URL } from '@/lib/config'
+import {
+  projector,
+  allowRequest,
+  routeTemplate,
+  exception,
+} from '@/lib/rum-policy'
+import { parseConfig, type PublicConfig } from './config'
+import type { ClientAdapter } from './runtime'
+import { guardFetch } from './fetch-guard'
+const off = { enabled: false } as const
+export async function readDesktop(
+  signal: AbortSignal,
+  disable: () => void,
+  bridge = window.diagnostics,
+) {
+  if (signal.aborted || !bridge) return off
+  const unsubscribe = bridge.onDisabled(disable)
+  signal.addEventListener('abort', () => unsubscribe(), { once: true })
+  const config = await bridge.read()
+  if (
+    signal.aborted ||
+    !config ||
+    typeof config !== 'object' ||
+    !('origin' in config) ||
+    config.origin !== MASTRA_URL
+  )
+    return off
+  const parsed = parseConfig(config)
+  return parsed?.release.startsWith('desktop-') ? parsed : off
+}
+export function electronOptions(config: PublicConfig, signal: AbortSignal) {
+  const match = (url: string) =>
+    !signal.aborted && allowRequest(url, MASTRA_URL)
+  return {
+    endpoint: config.endpoint,
+    env: config.deploymentMode === 'dev' ? 'local' : 'prod',
+    version: clientRelease,
+    spaMode: 'hash',
+    trackViewsManually: true,
+    parseViewName: () => routeTemplate(location.hash),
+    remoteConfig: false,
+    selfMonitor: false,
+    replay: false,
+    offlineQueue: { enable: false },
+    sessionConfig: { sampleRate: config.sessionPercent / 100 },
+    tracing: config.tracePercent
+      ? {
+          enable: true,
+          sample: config.tracePercent,
+          allowedUrls: [match],
+          tracestate: false,
+          baggage: false,
+          propagatorTypes: ['tracecontext'],
+        }
+      : false,
+    collectors: {
+      api: {
+        enable: true,
+        xhr: false,
+        fetch: true,
+        filters: [(url: string) => !match(url)],
+      },
+      perf: true,
+      webVitals: true,
+      jsError: false,
+      consoleError: false,
+      crash: false,
+      click: false,
+      staticResource: false,
+      memory: false,
+      rpc: false,
+      profiling: false,
+      longTask: false,
+    },
+    beforeReport: projector(config, MASTRA_URL, signal, 'electron'),
+  }
+}
+export async function loadElectron(
+  config: PublicConfig,
+  signal: AbortSignal,
+): Promise<ClientAdapter> {
+  signal.throwIfAborted()
+  if (!window.ArmsEventBridge?.send) throw Error('Missing native bridge')
+  const { ArmsRum } = await import('virtual:rum-renderer')
+  signal.throwIfAborted()
+  const sdk = new ArmsRum(),
+    local = new AbortController()
+  const original = window.fetch
+  let restore = () => {}
+  function stop() {
+    if (local.signal.aborted) return
+    local.abort()
+    signal.removeEventListener('abort', stop)
+    restore()
+    try {
+      for (const c of sdk.getCollectors()) c.destroy?.()
+    } finally {
+      sdk.destroy()
+    }
+  }
+  signal.addEventListener('abort', stop, { once: true })
+  try {
+    sdk.init(electronOptions(config, local.signal))
+    const wrapped = window.fetch
+    if (original !== wrapped) {
+      const gated = guardFetch(original, wrapped, local.signal, MASTRA_URL)
+      window.fetch = gated
+      restore = () => {
+        if (window.fetch === gated) window.fetch = wrapped
+      }
+    }
+    const view = () => sdk.startView(routeTemplate(location.hash))
+    view()
+    window.addEventListener('hashchange', view, { signal: local.signal })
+    return {
+      stop,
+      reportError(summary) {
+        if (!local.signal.aborted) sdk.sendException(exception(summary))
+      },
+    }
+  } catch (e) {
+    stop()
+    throw e
+  }
+}

@@ -7,16 +7,29 @@ import { App } from './app/app'
 
 import { createRuntime } from './app/telemetry/runtime'
 import { IS_DESKTOP } from './lib/config'
-import { noopClient } from './lib/telemetry'
 import { createCapture, listen } from './app/telemetry/errors'
+function disable() {
+  runtime.dispose()
+}
 const runtime = createRuntime({
+  readDesktop:
+    import.meta.env.VITE_DESKTOP_BUILD === '1'
+      ? async signal =>
+          (await import('./app/telemetry/electron')).readDesktop(
+            signal,
+            disable,
+          )
+      : undefined,
   desktop: IS_DESKTOP,
   load: async (config, signal) => {
-    const adapter = IS_DESKTOP
-      ? { ...noopClient, stop() {} }
-      : await (
-          await import('./app/telemetry/browser')
-        ).loadBrowser(config, signal)
+    const adapter =
+      import.meta.env.VITE_DESKTOP_BUILD === '1'
+        ? await (
+            await import('./app/telemetry/electron')
+          ).loadElectron(config, signal)
+        : await (
+            await import('./app/telemetry/browser')
+          ).loadBrowser(config, signal)
     if (!signal.aborted) listen(capture, signal)
     return adapter
   },
