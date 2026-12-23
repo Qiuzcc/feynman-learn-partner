@@ -188,7 +188,7 @@ function login(){
  if(compact.matches&&s.side){s.side=false;render()}
  if(s.record){s.record=false;render()}
  if(!s.active)return auth(false)
- dialog('warning','切换账号前，请保存学习成果',`<p>登录或注册后，所有标签页都将退出本次游客体验。<b>游客记录不会转入账号</b>，也无法再次访问。未保存的编辑将会丢失。</p>
+ dialog('warning','导出提示',`<p><b>游客记录不会转入账号</b>，也无法再次访问。未保存的编辑将会丢失。</p>
  <div class="tip stack"><div class="row">${i('MessageCircleQuestion')}聊天回复<span>更多 → 导出为 Markdown</span></div><div class="row">${i('BookOpen')}知识文档<span>文档详情 → 导出</span></div><div class="row">${i('Mic')}复述报告<span>评估报告 → 导出</span></div></div>
  ${end(btn('close','返回导出','outline')+btn('auth','继续登录','primary'))}`)
 }

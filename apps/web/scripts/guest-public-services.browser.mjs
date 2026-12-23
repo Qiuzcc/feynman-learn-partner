@@ -160,7 +160,7 @@ async function exercise(page, home, { email, password, control }) {
     await download(button('导出为 Markdown'), 'workflow:')
     step = '06 登录提醒可取消'
     await menu('登录')
-    await visible('切换账号前，请保存学习成果')
+    await page.getByRole('dialog', { name: '导出提示' }).waitFor()
     await button('返回导出').click()
     await button('导出为 Markdown').waitFor()
     step = '14 全站额度耗尽'
