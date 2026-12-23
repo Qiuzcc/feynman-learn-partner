@@ -41,6 +41,7 @@ export function ConfirmDialog({
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const cancelRef = useRef<HTMLButtonElement | null>(null)
   const onCancelRef = useRef(onCancel)
+  const restore = useRef<{ trigger: HTMLElement | null } | null>(null)
   const disabledRef = useRef(disabled)
 
   useEffect(() => {
@@ -50,11 +51,17 @@ export function ConfirmDialog({
 
   useEffect(() => {
     if (!open) return
-    const trigger =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null
     const container = containerRef.current
+    const focused = document.activeElement
+    // 重挂载时焦点可能还在弹窗内部，或刚随旧弹窗移回 body。
+    const trigger =
+      focused instanceof HTMLElement &&
+      focused !== document.body &&
+      !container?.contains(focused)
+        ? focused
+        : (restore.current?.trigger ?? null)
+    const opening = { trigger }
+    restore.current = opening
     const siblings = Array.from(document.body.children).filter(
       element => element !== container,
     ) as HTMLElement[]
@@ -100,7 +107,16 @@ export function ConfirmDialog({
         if (previousInert[index]) element.setAttribute('inert', '')
         else element.removeAttribute('inert')
       })
-      if (trigger?.isConnected) queueMicrotask(() => trigger.focus())
+      queueMicrotask(() => {
+        if (restore.current !== opening) return
+        restore.current = null
+        if (
+          document.activeElement === document.body &&
+          trigger?.isConnected &&
+          !trigger.closest('[inert]')
+        )
+          trigger.focus()
+      })
     }
   }, [open])
 

@@ -122,3 +122,29 @@ describe('ConfirmDialog', () => {
     expect(props.onConfirm).not.toHaveBeenCalled()
   })
 })
+
+it('keeps focus inside a reopened dialog', async () => {
+  const trigger = document.createElement('button')
+  const background = document.createElement('div')
+  background.setAttribute('inert', '')
+  document.body.append(trigger, background)
+  try {
+    trigger.focus()
+    const dialog = renderDialog()
+    dialog.rerender(false)
+    dialog.rerender(true)
+    await Promise.resolve()
+    expect(screen.getByRole('button', { name: '取消' })).toHaveFocus()
+    dialog.rerender(false)
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(background).toHaveAttribute('inert')
+    dialog.rerender(true)
+    trigger.remove()
+    dialog.rerender(false)
+    await Promise.resolve()
+    expect(document.activeElement).toBe(document.body)
+  } finally {
+    trigger.remove()
+    background.remove()
+  }
+})

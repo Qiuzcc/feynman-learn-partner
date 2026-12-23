@@ -180,11 +180,13 @@ expect(result.current.runningCount).toBe(0)
 
 **文件**　修改 `K/confirm-dialog.tsx`、`K/confirm-dialog.test.tsx`。保持 `ConfirmDialog(props: ConfirmDialogProps)` 的受控打开和关闭接口。
 
-- [ ] **写测试**　新增 `keeps focus inside a reopened dialog`。触发按钮聚焦后打开、关掉并立即重开，冲刷微任务，断言 `expect(cancel).toHaveFocus()`。真正关闭后 `expect(trigger).toHaveFocus()`，覆盖已删除触发器与原本 inert 的背景。
-- [ ] **确认红灯**　`webStrict confirm-dialog.test`，复现 39 中焦点回到 body。
-- [ ] **实现**　用 ref 保存本轮外部触发器及打开代次，不把对话框内取消按钮当成原触发器。清理同步解绑键盘监听并恢复各兄弟节点原 inert 值。仅代次仍匹配、无新弹窗接管、触发器仍连接且可聚焦时才执行延后恢复。
-- [ ] **验证**　`webBoth confirm-dialog.test document-page.test knowledge-page.test`。复核 Esc、Shift+Tab、忙碌状态、取消和确认各一次。
-- [ ] **提交**　`fix(web): 保留确认框重挂载前的焦点和背景状态`
+- [x] **写测试**　新增 `keeps focus inside a reopened dialog`。触发按钮聚焦后打开、关掉并立即重开，冲刷微任务，断言 `expect(cancel).toHaveFocus()`。真正关闭后 `expect(trigger).toHaveFocus()`，覆盖已删除触发器与原本 inert 的背景。
+- [x] **确认红灯**　`webStrict confirm-dialog.test`，复现 39 中焦点回到 body。
+- [x] **实现**　用 ref 保存本轮外部触发器及打开代次，不把对话框内取消按钮当成原触发器。清理同步解绑键盘监听并恢复各兄弟节点原 inert 值。仅代次仍匹配、无新弹窗接管、触发器仍连接且可聚焦时才执行延后恢复。
+- [x] **验证**　`webBoth confirm-dialog.test document-page.test knowledge-page.test`。复核 Esc、Shift+Tab、忙碌状态、取消和确认各一次。
+- [x] **提交**　`fix(web): 保留确认框重挂载前的焦点和背景状态`
+
+**执行记录**　两组各 60 项通过，包括立即重开、触发器移除与原 inert 恢复。
 
 ### Task 8：校验知识文档恢复、轮询和面板
 
