@@ -57,11 +57,11 @@
 
 **接口** `networkPolicy(): Pick<NodeSDKConfiguration, 'metrics' | 'requests' | 'instrumentations'>` 仅提供网络插件配置和规则。调用方逐插件合并。复用上报目标判定，不让调试模块反向控制采集。
 
-- [ ] 建立输入矩阵。覆盖普通业务、未列入旧白名单的业务、OPTIONS、健康检查、SDK 自身、会话与文档 ID、模型与搜索、URL 用户信息、大小写混合及编码的凭据参数、签名路径、无法解析的地址。断言处理前后业务 URL、请求头和正文完全一致。
-- [ ] 运行 `pnpm --filter agent test src/observability/http-policy.test.ts`，确认未实现时不能拦截凭据。实现方向独立的 `ignoreIncomingRequestHook`、`ignoreOutgoingRequestHook` 和 Undici `ignoreRequestHook`。排除自身流量时匹配接收端和用途，不能屏蔽所有阿里云业务域名。常规请求默认纳入。
-- [ ] 使用 `metrics.interface.pathNormalizationRules` 描述动态段，按具体到一般排序。Trace 另用 HTTP 的初始属性及请求、响应结束 Hook，Undici 的 `startSpanHook`、`requestHook` 和响应 Hook。对 URL、target、path、query、route、名称等逐一验证，不依赖 `redactedQueryParams` 单独处理入站。禁止额外捕获鉴权头。不能安全表示的凭据路径在创建前排除。
-- [ ] 复跑策略测试和 `pnpm --filter agent typecheck`。确认普通依赖保留目标服务，测试值不会从名称和属性暴露。异常路径的最终载荷由任务 3、4 验证，不能以 Hook 单测代替。
-- [ ] 提交 `feat(agent): 定义网络自动插桩的采集与凭据保护策略`。
+- [x] 建立输入矩阵。覆盖普通业务、未列入旧白名单的业务、OPTIONS、健康检查、SDK 自身、会话与文档 ID、模型与搜索、URL 用户信息、大小写混合及编码的凭据参数、签名路径、无法解析的地址。断言处理前后业务 URL、请求头和正文完全一致。
+- [x] 运行 `pnpm --filter agent test src/observability/http-policy.test.ts`，确认未实现时不能拦截凭据。实现方向独立的 `ignoreIncomingRequestHook`、`ignoreOutgoingRequestHook` 和 Undici `ignoreRequestHook`。排除自身流量时匹配接收端和用途，不能屏蔽所有阿里云业务域名。常规请求默认纳入。
+- [x] 使用 `metrics.interface.pathNormalizationRules` 描述动态段，按具体到一般排序。Trace 另用 HTTP 的初始属性及请求、响应结束 Hook，Undici 的 `startSpanHook`、`requestHook` 和响应 Hook。对 URL、target、path、query、route、名称等逐一验证，不依赖 `redactedQueryParams` 单独处理入站。禁止额外捕获鉴权头。不能安全表示的凭据路径在创建前排除。
+- [x] 复跑策略测试和 `pnpm --filter agent typecheck`。确认普通依赖保留目标服务，测试值不会从名称和属性暴露。异常路径的最终载荷由任务 3、4 验证，不能以 Hook 单测代替。
+- [x] 提交 `feat(agent): 定义网络自动插桩的采集与凭据保护策略`。
 
 ### Task 3：用原生入站插桩替代手动 Server Span
 
