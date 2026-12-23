@@ -1,0 +1,134 @@
+# 云端部署
+
+以下以阿里云 ECS 和 RDS PostgreSQL 为例。本机负责构建镜像并通过 SSH 上传，ECS 运行 Web 和后端，RDS 保存数据。首次发布后先通过 SSH 隧道验收，再启用公网 HTTPS。
+
+## 1. 准备部署环境
+
+| 位置 | 准备工作                                                                                                                                                                                                |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 本机 | 安装 Git、Node.js 24、pnpm 11.28.5、Python 3.6+、Bash、SSH 和 SCP。启动 Docker，确认 Buildx 能构建 `linux/amd64` 镜像。                                                                                 |
+| ECS  | 准备 x86_64 Linux 服务器，安装 Docker、支持 `!override` 的 Docker Compose、Bash、Python 3.6+、`flock` 和 PostgreSQL 客户端 `psql`。部署账号需要能直接执行 Docker 命令，服务器需要能访问所用的 AI 服务。 |
+| RDS  | 创建 PostgreSQL 实例，允许 ECS 通过内网连接。准备好内网地址、端口和下表中的两个账号密码。                                                                                                               |
+| 域名 | 准备应用域名，例如 `learn.example.com`。初始化时需要填写域名，公网解析可在验收后启用。                                                                                                                  |
+
+在 RDS 中创建两个数据库，分别创建同名普通账号，并授予各自数据库的连接、创建 Schema 和建表权限。即使暂时关闭观测，也需要准备观测库。
+
+| 数据库与账号名          | 用途                         |
+| ----------------------- | ---------------------------- |
+| `feynman_app`           | 用户、对话、知识库等业务数据 |
+| `feynman_observability` | 链路、指标和日志             |
+
+## 2. 克隆项目并配置 SSH
+
+在本机执行。已有源码和依赖时，直接进入项目根目录。
+
+```bash
+git clone https://github.com/Qiuzcc/feynman-learn-partner.git
+cd feynman-learn-partner
+pnpm install
+```
+
+发布脚本默认连接 SSH 别名 `aliyun`。在本机 `~/.ssh/config` 中添加以下配置，将地址、用户名和私钥路径替换为实际值。
+
+```sshconfig
+Host aliyun
+  HostName 123.0.888.10
+  User deploy
+  IdentityFile ~/.ssh/id_ed25519
+```
+
+在本机执行 `ssh aliyun` 登录 ECS。如果已有其他 SSH 别名，可以在本机终端执行 `export DEPLOY_HOST=你的别名`，并将所有手动执行的 `ssh` 命令中的 `aliyun` 换成该别名。
+
+首次部署时，在 **ECS** 上检查工具并为当前部署账号创建目录。最后一行会退出 SSH，回到本机终端。
+
+```bash
+docker info
+docker compose version
+python3 --version
+psql --version
+flock --version
+sudo install -d -m 700 -o "$(id -un)" -g "$(id -gn)" /opt/feynman
+exit
+```
+
+## 3. 初始化生产配置
+
+在**本机项目根目录**的交互式终端执行。
+
+```bash
+pnpm production:init
+```
+
+依次输入应用域名（不含协议和路径）、RDS 内网地址、端口（默认 `5432`），以及 `feynman_app` 和 `feynman_observability` 的原始密码。密码输入时不会回显，无需手动转义。
+
+脚本在 ECS 上验证两个账号的连接和建 Schema 权限，生成认证与加密密钥，写入 `/opt/feynman/.env.production`。此时尚未执行数据库迁移或启动应用。
+
+**请将生产配置加密备份到服务器之外。** 文件权限应保持为 `0600`。已有配置时脚本会停止，迁移已有数据库时请恢复配套的原配置，否则可能无法解密已保存的 API Key。
+
+## 4. 首次全量发布
+
+发布会使用本机当前工作区里的源码，包含尚未提交的改动。先用 `git status --short` 核对发布内容。如果 RDS 已有数据，请先确认有可用的恢复点。
+
+在本机项目根目录执行以下命令。请保留 `run`，避免调用 pnpm 自带的 `deploy` 命令。
+
+```bash
+pnpm run deploy all
+```
+
+脚本在本机构建 Web、后端和数据库迁移镜像，归档到 `artifacts/releases/<版本号>/`，再上传至 ECS，执行迁移并启动服务。看到「当前应用版本」后记下版本号。如果只想在本机验证镜像构建，可用 `pnpm build:docker`，该命令不会连接 ECS。
+
+## 5. 通过 SSH 隧道验收
+
+默认配置只监听 ECS 的 `127.0.0.1:8080`。如果本机正在运行方式一的服务，请先执行 `pnpm selfhost:down` 释放 `8080` 端口。后端会校验浏览器来源，请保留下面的地址和端口。
+
+在本机新开一个终端，执行以下命令并保持连接。
+
+```bash
+ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8080:127.0.0.1:8080 aliyun
+```
+
+在本机打开 [http://127.0.0.1:8080](http://127.0.0.1:8080)，注册并登录，在「设置 → AI 服务」中配置模型，再回到对话页发送一条消息，确认能收到回复。
+
+## 6. 启用公网 HTTPS
+
+将域名解析到 ECS 公网地址，确保安全组和服务器防火墙允许 TCP `80`、`443` 入站，且这两个端口未被其他服务占用。无需对公网开放 `8080`、后端或数据库端口。
+
+在本机执行 `ssh aliyun`，然后在 **ECS** 上用 `vi /opt/feynman/.env.production` 修改以下配置，将示例域名换成自己的域名。
+
+```dotenv
+SELFHOST_DOMAIN=learn.example.com
+PRODUCTION_HTTPS=true
+```
+
+默认允许注册。如果只供自己使用，可在完成第 5 步的注册后同时设置 `BACKEND_REGISTRATION_OPEN=false`。
+
+保存后，在 **ECS** 上执行以下命令，让当前版本加载新配置。后续只修改生产环境变量时，也可以用这组命令，无需重新构建或迁移。
+
+```bash
+cd /opt/feynman
+version=$(cat .current-release)
+bash "releases/$version/release.sh" apply
+```
+
+Caddy 会自动申请证书。用实际的 HTTPS 域名打开应用，重新登录并确认对话正常。验证完成后，可在隧道终端按 `Ctrl+C` 断开连接。
+
+## 7. 后续更新与回退
+
+在**本机项目根目录**执行 `pnpm run deploy`，脚本会根据上次成功发布的版本自动选择更新范围。增量发布也可能执行数据库迁移。若脚本提示缺少基准归档或需要全量发布，请先核对变更和数据库备份，再运行 `pnpm run deploy all`。
+
+发布失败时，先检查本机发布输出和迁移错误，再登录 **ECS** 查看容器状态和日志。
+
+```bash
+docker ps -a --filter label=com.docker.compose.project=feynman-production
+docker logs --tail 100 容器ID
+ls -1 /opt/feynman/releases
+```
+
+如果存在 `/opt/feynman/.pending-release`，说明版本切换尚未完成。先确认发布进程已经结束并排查失败原因，保留该标记。需要回退时，在本机按以下情况选择命令，将 `版本号` 替换为目标版本。
+
+| 情况                               | 本机命令                                                                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| ECS 仍保留目标版本的发布目录和镜像 | `pnpm run deploy rollback 版本号`，跳过上传和迁移                                                           |
+| 仅有本地归档                       | 先执行 `pnpm run deploy verify 版本号`，校验通过后执行 `pnpm run deploy restore 版本号`，重新上传并执行迁移 |
+
+**应用回退不会回滚数据库。** 回退前请确认旧版本兼容当前表结构。发布脚本会清理较早的版本，请另存重要归档，并单独备份生产配置和 RDS 数据。
