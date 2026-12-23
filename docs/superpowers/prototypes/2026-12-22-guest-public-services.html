@@ -63,7 +63,7 @@ const modes=['完全脱稿','大纲提示','自由查阅']
 const scenes=[
  ['游客首页','Sparkles'],['对话与历史记录','MessageCircleQuestion'],['公共模型菜单','SlidersHorizontal'],['生成知识文档','FileText'],['知识库与导出','BookOpen'],['登录表单提醒','LogIn'],
  ['准备复述','Mic'],['模拟录音','AudioLines'],['评估报告与导出','FileDown'],
- ['模型额度耗尽','TriangleAlert'],['搜索额度耗尽','Globe'],['录音中途到限','Pause'],['公共服务未配置','Info'],['平台当日额度耗尽','TriangleAlert'],['评估额度耗尽','FileText']]
+ ['模型额度耗尽','TriangleAlert'],['搜索额度耗尽','Globe'],['录音中途到限','Pause'],['公共服务未配置','Info'],['全站模型额度耗尽','TriangleAlert'],['评估额度耗尽','FileText'],['仅配置模型','FileText'],['仅配置语音','Mic']]
 let s,idx=0,tick,toastTime,anchor,originFocus,modal='',pop='',compact=matchMedia('(max-width:800px)')
 const current=()=>data[s.topic], sample=()=>examples[s.topic]
 function fresh(){return {page:'home',active:false,member:false,side:!compact.matches,topic:1,draft:'',threads:[],chat:-1,docs:[],panel:false,notice:'',mode:0,record:false,seconds:0,words:'',report:false,limit:'',blocked:false}}
@@ -102,7 +102,10 @@ function jump(j){
  clearTimeout(toastTime);$('toast').textContent=''
  idx=(j+scenes.length)%scenes.length;s=fresh()
  const n=idx
- if(n===12){s.draft=prompts[1];s.limit='off';s.notice='off'}
+ if(n===12)s.limit='off'
+ else if(n===15||n===16){
+  s.limit=n===15?'modelOnly':'speechOnly';s.active=true;s.page='overview';s.docs=[1]
+ }
  else if(n){
   s.active=true;seed(1);seed(0);seed(2);s.chat=0;s.page='chat';s.docs=[1]
   if(n===3)s.panel=true
@@ -136,11 +139,14 @@ function header(){
 }
 const warnings={
  model:['今日免费模型额度已用完','已保留你的输入。登录后可使用自己配置的模型。'],
- global:['今日公共服务额度已用完','仍可查看和导出已有内容，或登录使用自己的服务。'],
+ global:['今日公共模型额度已用完','仍可查看和导出已有内容，或登录使用自己的服务。'],
  search:['今日免费搜索额度已用完','你可以继续普通对话，或登录后配置自己的搜索服务。'],
  speech:['今日免费录音时长已用完','录音已停止，已确认的转写已保存。你仍可提交本次评估。'],
  prepare:['今日免费录音时长已用完','你仍可查看和导出已有报告。'],
  assess:['今日免费模型额度已用完','暂时无法提交评估。已保留本次转写，可稍后重试。'],
+ modelOff:['当前暂未提供免费评估','开始复述需要评估模型和语音识别服务。'],
+ speechOff:['当前暂未提供免费录音','开始复述需要评估模型和语音识别服务。'],
+ searchOff:['当前暂未提供免费搜索','可以改用普通对话。'],
  off:['当前暂未提供此项免费体验','登录后可使用自己配置的服务。'],
  capacity:['游客知识库已满','请先删除不需要的文档，或登录后使用个人知识库。'],
  personal:['尚未配置默认模型','请先在设置中添加模型并设置默认模型。']
@@ -148,12 +154,12 @@ const warnings={
 function notice(k=s.notice){
  if(!k)return ''
  const [t,d]=warnings[k]
- return `<div class="notice" role="alert">${i('Info')}<div><b>${t}</b><p>${d}</p>${k==='search'?btn('ordinary','改用普通对话','text'):''}</div>${btn(s.member?'settings':'login',s.member?'设置':'登录 / 注册','text')}</div>`
+ return `<div class="notice" role="alert">${i('Info')}<div><b>${t}</b><p>${d}</p>${['search','searchOff'].includes(k)?btn('ordinary','改用普通对话','text'):''}</div>${btn(s.member?'settings':'login',s.member?'设置':'登录 / 注册','text')}</div>`
 }
 function compose(){
  return `<div id="feedback">${notice()}</div><div class="composer">
  <textarea id="draft" rows="1" aria-label="消息输入框" placeholder="问点什么…">${esc(s.draft)}</textarea>
- <div class="row actions">${icon('plus','Plus','添加材料')}${btn('model',(s.member?'选择模型':s.limit==='off'?'公共模型':'Qwen3.8-Flash')+' '+i('ChevronDown','tiny'))}<div class="gap"></div>${btn('send','','send','ArrowUp','aria-label="发送消息" title="发送消息"'+(s.draft.trim()?'':' disabled'))}</div></div>`
+ <div class="row actions">${icon('plus','Plus','添加材料')}${btn('model',(s.member?'选择模型':noModel()?'公共模型':'Qwen3.8-Flash')+' '+i('ChevronDown','tiny'))}<div class="gap"></div>${btn('send','','send','ArrowUp','aria-label="发送消息" title="发送消息"'+(s.draft.trim()?'':' disabled'))}</div></div>`
 }
 function home(){
  return `<div class="scroll"><div class="center"><div class="welcome">
@@ -180,9 +186,10 @@ function chat(){
  ${s.panel?`<section class="panel"><div class="row panelhead"><b>知识文档</b><div class="gap"></div>${btn('docExport','导出','','Download')}${icon('panelClose','X','收起面板')}</div><div class="scroll">${article()}</div>
  <div class="row bottom"><div class="gap"></div>${btn('save','保存到知识库','primary','BookOpen')}</div></section>`:''}</div>`
 }
+function noModel(){return ['off','speechOnly'].includes(s.limit)}
 function modelMenu(el){
  if(s.member)return action('settings',el)
- popup('model',el,`<div class="cap">公共模型</div><div class="item row"><b>${s.limit==='off'?'暂不可用':'Qwen3.8-Flash'}</b><div class="gap"></div>${i(s.limit==='off'?'Info':'Check','blue')}</div><div class="small item">由平台提供，登录后可配置自己的模型。</div>`)
+ popup('model',el,`<div class="cap">公共模型</div><div class="item row"><b>${noModel()?'公共模型':'Qwen3.8-Flash'}</b><div class="gap"></div>${i(noModel()?'Info':'Check','blue')}</div><div class="small item">由平台提供，登录后可配置自己的模型。</div>`)
 }
 function login(){
  if(compact.matches&&s.side){s.side=false;render()}
@@ -206,13 +213,12 @@ function library(retell){
 function detail(){
  return `<div class="scroll"><div class="page" style="max-width:760px"><div class="row wrap" style="margin-bottom:26px">${btn('library','知识库','','ArrowLeft')}<div class="gap"></div>${btn('docExport','导出','outline','Download')}${btn('prepare','开始复述','primary','Mic')}</div>${article()}</div></div>`
 }
-function prepare(){
+function prepare(issue=''){
  if(s.member)return dialog('settings','准备复述','<p>请先在个人设置中配置默认模型和语音识别服务。</p>'+end(btn('close','返回','outline')))
- const issue=s.limit==='speech'?'prepare':s.limit==='off'?'off':['global','model'].includes(s.limit)?s.limit:''
  dialog('prepare','准备复述',`<div class="stack"><div><h3>${current()[0]}</h3><p class="muted">倾听者会安静听你讲，在提交评估后给出反馈和追问。</p></div><b>查阅方式</b>
  ${modes.map((m,j)=>btn('mode:'+j,`<div class="gap"><b>${m}</b><small>${['隐藏原文，尝试凭记忆讲解','只显示章节标题，帮助梳理思路','边讲边看原文，随时滚动查阅'][j]}</small></div>${j===s.mode?i('CircleCheck'):''}`,'mode '+(j===s.mode?'selected':''),['ScanLine','List','BookOpen'][j])).join('')}
  <small>录音中可以切换查阅方式，评估标准相同。</small>
- ${issue?notice(issue):'<small>语音识别 · 阿里云百炼</small>'}</div>${end(issue?btn('close','返回','outline'):btn('room','开始复述','primary','Mic'))}`)
+ ${notice(issue)}</div>${end(btn('room','开始复述','primary','Mic'))}`)
 }
 function elapsed(){return [Math.floor(s.seconds/60),s.seconds%60].map(n=>String(n).padStart(2,'0')).join(':')}
 function room(){
@@ -255,6 +261,7 @@ function resizeDraft(){
  const suggestions=document.querySelector('.suggestions');if(suggestions)suggestions.style.visibility=s.draft.trim()?'hidden':'visible'
 }
 function navigate(page){
+ clearTimeout(toastTime);$('toast').textContent=''
  s.page=page;s.panel=false;s.notice='';s.record=false
  if(compact.matches)s.side=false
  render()
@@ -262,8 +269,8 @@ function navigate(page){
 function send(ordinary=false){
  let q=s.draft.trim()
  if(!q)return
- if(s.member||['off','model','global'].includes(s.limit)||(!ordinary&&s.limit==='search'&&/联网|搜索/.test(q))){
-  s.notice=s.member?'personal':s.limit;$('feedback').innerHTML=notice();return
+ if(s.member||noModel()||['model','global'].includes(s.limit)||(!ordinary&&['modelOnly','search'].includes(s.limit)&&/联网|搜索/.test(q))){
+  s.notice=s.member?'personal':noModel()?'off':s.limit==='modelOnly'?'searchOff':s.limit;$('feedback').innerHTML=notice();return
  }
  if(q.startsWith('/生成知识文档')&&s.page==='chat'){s.draft='';return action('generate')}
  let topic=/天空|蓝|太阳/.test(q)?0:/递归/.test(q)?2:s.page==='chat'?s.topic:1
@@ -327,16 +334,15 @@ function action(key,el){
   if(!s.docs.includes(s.topic))s.docs.unshift(s.topic)
   navigate('document');return toast('已保存到游客知识库')
  case 'library':case 'overview':
-  if(!s.active&&!s.member&&s.limit==='off')return dialog('unavailable','暂时无法体验',notice('off')+end(btn('close','返回','outline')))
   if(!s.member)s.active=true
   return navigate(a)
  case 'import':
-  if(s.limit==='off')return dialog('unavailable','暂时无法体验',notice('off')+end(btn('close','返回','outline')))
   return dialog('import','导入示例文档','<p class="muted">原型使用示例 Markdown，选择一篇加入知识库。</p><div class="stack" style="margin-top:15px">'+data.map((d,j)=>btn('add:'+j,d[0]+'.md','mode','FileText')).join('')+'</div>')
  case 'add':
+  const fromOverview=s.page==='overview'
   if(!s.member)s.active=true
   if(!s.docs.includes(j))s.docs.unshift(j)
-  s.topic=j;navigate('library');return toast('已加入知识库')
+  s.topic=j;navigate(fromOverview?'overview':'library');return toast('已加入知识库')
  case 'doc':s.topic=j;return navigate('document')
  case 'download':return exportDoc(j)
  case 'docExport':return exportDoc(s.topic)
@@ -345,8 +351,10 @@ function action(key,el){
   if(t===s.voiceTopic&&s.words){s.topic=t;navigate('room');if(s.limit==='speech'){s.notice='speech';render()}return}
   s.topic=t;return prepare()}
  case 'mode':s.mode=j;return modal==='prepare'?prepare():render()
- case 'room':
-  s.voiceTopic=s.topic;s.words='';s.report=false;s.seconds=0;return navigate('room')
+ case 'room':{
+  const issue={off:'off',modelOnly:'speechOff',speechOnly:'modelOff',model:'model',global:'global',speech:'prepare'}[s.limit]
+  if(issue)return prepare(issue)
+  s.voiceTopic=s.topic;s.words='';s.report=false;s.seconds=0;return navigate('room')}
  case 'record':s.record=!s.record
   if(s.record&&!s.words){s.words=sample()[0].slice(0,12);s.seconds=1}
   if(!s.record){s.words=sample()[0];s.seconds=Math.max(12,s.seconds)}
@@ -385,7 +393,9 @@ document.addEventListener('keydown',e=>{
 })
 compact.addEventListener('change',()=>{s.side=!compact.matches;if(!modal)render()})
 window.addEventListener('resize',clearPop)
-demo();jump(0)
+function openScene(){const n=Number(location.hash.slice(1));jump(Number.isInteger(n)&&n>=1&&n<=scenes.length?n-1:0)}
+window.addEventListener('hashchange',openScene)
+demo();openScene()
 </script>
 </body>
 </html>

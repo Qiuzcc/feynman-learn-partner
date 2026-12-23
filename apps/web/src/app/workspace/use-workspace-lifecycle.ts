@@ -58,11 +58,12 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
     try {
       await withIdentityChange(async () => {
         signal.throwIfAborted()
-        if (!(await readPublicStatus(signal))) {
+        if (
+          action.type === 'send' &&
+          !(await readPublicStatus(signal, undefined, { intent: 'chat' }))
+        ) {
           setPending(null)
-          return openAuth(
-            action.type === 'send' ? 'draft' : { path: '/' + action.type },
-          )
+          return openAuth('draft')
         }
         if (await readSession(signal)) {
           await verify()
@@ -74,6 +75,12 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
           signal,
         )
         signal.throwIfAborted()
+        if (id === null) {
+          setPending(null)
+          return openAuth(
+            action.type === 'send' ? 'draft' : { path: '/' + action.type },
+          )
+        }
         setPending({ id, intent: action })
         await verify()
       })

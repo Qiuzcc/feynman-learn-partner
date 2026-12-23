@@ -46,6 +46,20 @@ async function checkBlockedQuestion(page, question, message) {
   assert.equal(await input.inputValue(), question)
 }
 
+async function enterGuestPage(page, name, control) {
+  const button = name => page.getByRole('button', { name, exact: true })
+  if (await button('展开会话栏').isVisible()) await button('展开会话栏').click()
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/guest-sessions')),
+    button(name).click(),
+  ])
+  assert.equal(response.status(), 201, `新游客进入${name}应能创建工作区`)
+  await control('remember', (await response.json()).userId)
+  await button('导入示例文档').waitFor()
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  assert.equal(await page.getByRole('alert').count(), 0)
+}
+
 async function exercise(page, home, { email, password, control }) {
   const button = (name, root = page) =>
     root.getByRole('button', { name, exact: true })
@@ -62,9 +76,9 @@ async function exercise(page, home, { email, password, control }) {
     await input.fill(text)
     await input.press('Enter')
   }
-  const download = async (target, text) => {
+  const download = async (target, text, source = page) => {
     const [file] = await Promise.all([
-      page.waitForEvent('download'),
+      source.waitForEvent('download'),
       target.click(),
     ])
     assert.match(file.suggestedFilename(), /\.md$/)
@@ -192,13 +206,7 @@ async function exercise(page, home, { email, password, control }) {
     await blocked.goto(home)
     await button('DeepSeek Flash', blocked).waitFor()
     await checkBlockedQuestion(blocked, '全站受限', '今日免费体验额度已用完')
-    await button('知识库', blocked).click()
-    const blockedDialog = blocked.getByRole('dialog', {
-      name: '暂时无法进入知识库',
-    })
-    await blockedDialog.waitFor()
-    await blocked.keyboard.press('Escape')
-    await blockedDialog.waitFor({ state: 'hidden' })
+    await enterGuestPage(blocked, '知识库', control)
     await blocked.close()
     await control('reset')
     step = '13 移除配置并重启后历史仍可读'
@@ -208,6 +216,53 @@ async function exercise(page, home, { email, password, control }) {
     const storageState = await ctx.storageState()
     await ctx.close()
     await control('restart')
+    const noServices = await control('count')
+    for (const name of ['知识库', '费曼复述']) {
+      step = `13 无公共服务，新游客首次进入${name}`
+      const visitor = await browser.newPage({
+        viewport: { width: name === '知识库' ? 1350 : 390, height: 852 },
+      })
+      visitor.setDefaultTimeout(10000)
+      await visitor.goto(home)
+      await button('公共模型', visitor).waitFor()
+      await enterGuestPage(visitor, name, control)
+      const modal = visitor.getByRole('dialog')
+      await button('导入示例文档', visitor).click()
+      await button('为什么天空是蓝色的', modal).click()
+      await modal.waitFor({ state: 'hidden' })
+      if (name === '知识库') {
+        await visitor
+          .getByText(/为什么天空是蓝色的/)
+          .first()
+          .click()
+        await button('导出为 Markdown', visitor).waitFor()
+        await visitor.reload()
+        await download(
+          button('导出为 Markdown', visitor),
+          '为什么天空是蓝色的',
+          visitor,
+        )
+      } else {
+        await button('开始复述', visitor).first().click()
+        await button('开始复述', modal).waitFor()
+        assert.equal(await modal.getByRole('alert').count(), 0)
+        const [result] = await Promise.all([
+          visitor.waitForResponse(
+            r =>
+              r.url().endsWith('/retellings') &&
+              r.request().method() === 'POST',
+          ),
+          button('开始复述', modal).click(),
+        ])
+        assert.equal(result.status(), 403)
+        await modal.getByRole('alert').waitFor()
+        await visitor.keyboard.press('Escape')
+        await button('开始复述', visitor).first().waitFor()
+      }
+      await visitor.close()
+    }
+    assert.equal((await control('count')).calls, noServices.calls)
+    step = '13 移除配置并重启后历史仍可读'
     page = await (
       await browser.newContext({
         storageState,

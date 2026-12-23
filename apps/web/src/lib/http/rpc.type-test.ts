@@ -64,5 +64,8 @@ if (ai.status === 200 || ai.status === 422) {
   void result.settings.reusableConnections[0]?.apiKey
 }
 void client['guest-sessions'].$post({ json: { intent: 'chat' } })
-// @ts-expect-error 不向浏览器提供公共密钥
-void (await (await client['public-services'].status.$get()).json()).apiKey
+const publicStatus = await client['public-services'].status.$get({ query: {} })
+if (publicStatus.status === 200) {
+  // @ts-expect-error 不向浏览器提供公共密钥
+  void (await publicStatus.json()).apiKey
+}

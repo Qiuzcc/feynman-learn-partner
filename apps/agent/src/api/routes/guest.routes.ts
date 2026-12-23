@@ -14,7 +14,6 @@ import { activateGuest, type Db } from '../../services/guest/workspaces'
 import { checkRate, limits } from '../../services/guest/limits'
 import { PublicServiceError } from '../../services/guest/errors'
 import { createUsage } from '../../services/guest/usage'
-import { ensurePublicBinding } from '../../services/settings/public-services'
 import { SPEECH_PROVIDER_PRESETS } from '../../services/settings/speech-provider-presets'
 import { commonResponses, json, body } from '../openapi'
 const identity = z.strictObject({
@@ -40,6 +39,7 @@ const read = createRoute({
   path: '/public-services/status',
   operationId: 'readPublicServiceStatus',
   summary: '查询公共体验能力',
+  request: { query: z.object({ intent: z.literal('chat').optional() }) },
   tags,
   responses: {
     ...commonResponses,
@@ -104,6 +104,33 @@ export function guestRoutes({ auth, db, config, origins }: GuestRouteDeps) {
       const expected = c.req.header('X-Expected-User-Id')
       if (owner?.kind === 'member' || expected !== owner?.userId)
         return c.json({ error: 'identity_changed' }, 409)
+      // 只有首页点击发送时才预检模型。普通展示和工作区创建不依赖模型或额度。
+      if (!owner && c.req.valid('query').intent === 'chat') {
+        if (!config.model) throw new PublicServiceError('model')
+        const [global] = await db
+          .select()
+          .from(publicUsageDaily)
+          .where(
+            and(
+              eq(publicUsageDaily.service, 'model'),
+              eq(publicUsageDaily.scope, 'global'),
+              eq(publicUsageDaily.subject, '*'),
+              eq(
+                publicUsageDaily.day,
+                sql`(now() at time zone 'Asia/Shanghai')::date`,
+              ),
+            ),
+          )
+        if (
+          (global ? global.used + global.reserved : 0) >=
+          config.limits.model.global
+        )
+          throw new PublicServiceError(
+            'model',
+            'public_quota_exhausted',
+            'global',
+          )
+      }
       const { model, search, speech } = config
       const available = async (service: 'model' | 'search' | 'speech') =>
         !!config[service] && (!owner || (await usage.available(owner, service)))
@@ -165,27 +192,6 @@ export function guestRoutes({ auth, db, config, origins }: GuestRouteDeps) {
         : undefined
       const ip = forwarded && isIP(forwarded) ? forwarded : remote
       checkRate('create:' + (ip ?? 'local'), limits.creation, 60000)
-      if (!config.model) throw new PublicServiceError('model')
-      const [global] = await db
-        .select()
-        .from(publicUsageDaily)
-        .where(
-          and(
-            eq(publicUsageDaily.service, 'model'),
-            eq(publicUsageDaily.scope, 'global'),
-            eq(publicUsageDaily.subject, '*'),
-            eq(
-              publicUsageDaily.day,
-              sql`(now() at time zone 'Asia/Shanghai')::date`,
-            ),
-          ),
-        )
-      if (global && global.used + global.reserved >= config.limits.model.global)
-        throw new PublicServiceError(
-          'model',
-          'public_quota_exhausted',
-          'global',
-        )
       const result = await auth.api.signInAnonymous({
         asResponse: true,
         headers: new Headers({ origin: c.req.header('origin')! }),
@@ -197,10 +203,7 @@ export function guestRoutes({ auth, db, config, origins }: GuestRouteDeps) {
         .object({ user: z.object({ id: z.string() }) })
         .parse(await result.json())
       try {
-        await db.transaction(async tx => {
-          await activateGuest(tx, id)
-          await ensurePublicBinding(tx, id, config)
-        })
+        await db.transaction(tx => activateGuest(tx, id))
       } catch (error) {
         await db
           .delete(user)

@@ -17,11 +17,11 @@
 | 搜索 | bailian、volcengine、deepseek | SEARCH_USER_DAILY_CALLS 5     | SEARCH_GLOBAL_DAILY_CALLS 200     |
 | 语音 | bailian、volcengine           | SPEECH_USER_DAILY_SECONDS 600 | SPEECH_GLOBAL_DAILY_SECONDS 18000 |
 
-空限额使用默认值，显式 0 或非法值停用对应能力。未配置、缺字段、未知预设只在尝试使用时提示。没有公共模型时新访客走登录，已建号游客仍可查看和导出历史。只配置模型即可对话，文档生成和评估还依赖模型的结构化输出能力。更换模型后已有会话按需重新绑定，旧工作流需核对原模型。轮换密钥或撤掉某项服务后更新所有 Agent 实例。
+空限额使用默认值，显式 0 或非法值停用对应能力。未配置、缺字段、未知预设只在尝试使用时提示。即使所有公共服务均未配置，新游客也能进入知识库、导入和导出文档、进入费曼复述概览并选材。只配置模型即可对话，文档生成和评估还依赖模型的结构化输出能力。新建复述草稿仍要求评估模型和语音识别均可用且均有额度。更换模型后已有会话按需重新绑定，旧工作流需核对原模型。轮换密钥或撤掉某项服务后更新所有 Agent 实例。
 
 ## 代理与检查
 
-- Caddy 透传 `GET /public-services/status` 和 `POST /guest-sessions`。前者只返回能力和展示信息，匿名用户附带 `X-Expected-User-Id` 时可读取本人的绑定。后者要求可信 Origin 和 JSON 请求体，intent 取 chat、knowledge 或 retellings。检查 `GET /identity` 的 kind 为 anonymous 或 member。正常页面不展示余额。
+- Caddy 透传 `GET /public-services/status` 和 `POST /guest-sessions`。前者只返回能力和展示信息，匿名用户附带 `X-Expected-User-Id` 时可读取本人的绑定。首页首次发送通过 `GET /public-services/status?intent=chat` 预检公共模型配置和全站额度。后者要求可信 Origin 和 JSON 请求体，intent 取 chat、knowledge 或 retellings。检查 `GET /identity` 的 kind 为 anonymous 或 member。正常页面不展示余额。
 - Compose 只发布 Web 端口。Agent 的 `BACKEND_TRUSTED_PROXY=caddy` 仅限不可被客户端直连的隔离网络，Caddy 以连接对端覆盖 X-Guest-Client-IP。独立服务默认读取 socket 地址。前置负载均衡时应在可信入口限流，检查共享出口是否触发合并限频，不要直接采信客户端的转发头。
 - 建号按 IP 每分钟 10 次。进程内限流与并发约束不能替代网关防护。清除 Cookie 会产生新身份，全站限额由 PostgreSQL 统一约束。每个游客最多 5 篇文档，每篇最多 2 万个 Unicode 码点。达到篇数仍能修改、删除和导出。
 - 以 Asia/Shanghai 零点为日界。模型与搜索按出站请求预占、结算，工具、多步生成和重试可能消耗多次。语音在上游就绪后开始计时，最多按 15 秒分段续约，按实际时长向上取整。握手失败释放预占。续额时最多暂存两秒音频，授权后按序转发，超出缓冲上限时中断并提示超时。未发出请求释放预占，已发出且结果不明时按保守规则结算。供应商的 token、时长、重试计费可能不同，另设厂商端预算提醒。
@@ -52,7 +52,7 @@ SELECT count(*) FROM app.model_connections WHERE credential_source='public';
 
 ## 隔离验收
 
-先运行 `pnpm db:test:up`。下列测试与其他数据库集成测试串行执行，复用测试项目守卫和本地模拟服务。退出时回收本次创建的游客及正式账号。浏览器测试在 390×844 和 1350×852 下检查空库和有文档的选材位置，验证聊天、文档、报告下载及无配置重启。模拟设备提供音频，语音转写和模型响应均来自夹具。
+先运行 `pnpm db:test:up`。下列测试与其他数据库集成测试串行执行，复用测试项目守卫和本地模拟服务。退出时回收本次创建的游客及正式账号。浏览器测试在 390×844 和 1350×852 下检查空库和有文档的选材位置，验证聊天、文档、报告下载及无配置重启。重启后用独立的新浏览器会话分别进入知识库和费曼复述，检验示例导入、文档刷新与导出、创建新复述草稿时的拦截。模拟设备提供音频，语音转写和模型响应均来自夹具。
 
 ```sh
 pnpm --filter web exec node --test --test-concurrency=1 scripts/guest-public-services.browser.mjs scripts/retelling.browser.mjs

@@ -572,17 +572,24 @@ function blockGuestEntry(
     | 'public_service_busy' = 'public_service_unavailable',
 ) {
   const original = fetch
+  const create = vi.fn()
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    const path = new URL(url, location.origin).pathname
-    if (path === '/public-services/status')
+    const { pathname: path, searchParams } = new URL(url, location.origin)
+    if (path === '/public-services/status' && !searchParams.has('intent'))
       return Response.json({ model: { available: false, displayName: null } })
-    if (path === '/guest-sessions')
+    if (path === '/guest-sessions') create()
+    if (
+      path === '/guest-sessions' ||
+      (path === '/public-services/status' &&
+        searchParams.get('intent') === 'chat')
+    )
       return Response.json(
         { error: code, code, service: 'model' },
         { status: code === 'public_quota_exhausted' ? 429 : 503 },
       )
     return original(url, init)
   })
+  return create
 }
 
 it.each([
@@ -592,7 +599,7 @@ it.each([
 ] as const)(
   '欢迎页首发受阻 %s 时就地保留草稿，可关闭后继续编辑',
   async code => {
-    blockGuestEntry(code)
+    const create = blockGuestEntry(code)
     const user = userEvent.setup()
     await renderWithRouter({ liveSession: true })
     const input = screen.getByRole('textbox')
@@ -602,6 +609,7 @@ it.each([
     expect(screen.queryByRole('alert')).toBeNull()
     await user.keyboard('{Enter}')
     const notice = await within(screen.getByRole('main')).findByRole('alert')
+    expect(create).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(input).toHaveValue('保留草稿')
     expect(screen.queryByRole('group', { name: '推荐问题' })).toBeNull()
@@ -644,7 +652,32 @@ it('关闭注册时提示仅可登录，取消登录后回到输入框，清空�
 })
 
 it.each(['知识库', '费曼复述'])(
-  '从%s进入受阻时显示独立弹窗，取消不丢失首页草稿',
+  '进入%s不等待公共能力查询，旧版建号接口缺失时仍可登录',
+  async name => {
+    const original = fetch
+    const create = vi.fn()
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const path = new URL(url, location.origin).pathname
+      if (path === '/public-services/status')
+        return new Response(null, { status: 503 })
+      if (path === '/guest-sessions') {
+        create()
+        return new Response(null, { status: 404 })
+      }
+      return original(url, init)
+    })
+    const user = userEvent.setup()
+    await renderWithRouter({ liveSession: true })
+    await user.click(screen.getByRole('button', { name }))
+    await screen.findByRole('dialog')
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText('邮箱')).toBeVisible()
+    expect(send).not.toHaveBeenCalled()
+  },
+)
+
+it.each(['知识库', '费曼复述'])(
+  '旧版后端拒绝从%s建号时可取消或登录，不丢失首页草稿',
   async name => {
     blockGuestEntry()
     const user = userEvent.setup()
