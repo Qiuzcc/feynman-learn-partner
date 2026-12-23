@@ -1,3 +1,7 @@
+import { randomUUID } from 'node:crypto'
+import { classifyPublicIssue } from '../../observability/public-issue'
+import type { Telemetry } from '../../observability/telemetry'
+import type { OperationHandle, Result } from '../../observability/operation'
 import { upgradeWebSocket, type WebSocketServerLike } from '@hono/node-server'
 import { Hono } from 'hono'
 import type { WSContext, WSMessageReceive } from 'hono/ws'
@@ -22,6 +26,7 @@ import type { Usage } from '../../services/guest/usage'
 import { publicError } from '../../services/guest/errors'
 import { limits, acquireSlot } from '../../services/guest/limits'
 type Dependencies = {
+  telemetry?: Telemetry
   usage: Usage
   db: BackendPools['db']
   requireOwner: (headers: Headers) => Promise<Owner>
@@ -51,6 +56,18 @@ function connect(
   deps: Dependencies,
   release: () => void,
 ) {
+  let op: OperationHandle | undefined
+  let cause: Result | undefined
+  function recordIssue(code: string, scope?: 'global' | 'user') {
+    const issue = classifyPublicIssue({
+      service: 'speech',
+      error: code,
+      code,
+      scope,
+    })
+    if (issue) op?.issue(issue)
+    return issue
+  }
   const sessions = sessionsFor(owner, deps.db)
   const controller = new AbortController()
   const keys = new Set<string>()
@@ -134,6 +151,18 @@ function connect(
   function fail(code: Code, scope?: 'global' | 'user') {
     if (phase === 'closed') return
     phase = 'closed'
+    const issue = recordIssue(code, scope)
+    cause ??=
+      issue ??
+      (code === 'timeout'
+        ? { outcome: 'failed', code: 'SPEECH_TIMEOUT' }
+        : code === 'identity_changed' || code === 'authentication_required'
+          ? { outcome: 'cancelled', code: 'identity_changed' }
+          : ['conflict', 'protocol', 'not_found', 'not_configured'].includes(
+                code,
+              )
+            ? { outcome: 'rejected', code: 'validation' }
+            : { outcome: 'failed', code: 'provider' })
     clearTimeout(timer)
     controller.abort()
     pending = pending
@@ -141,15 +170,18 @@ function connect(
       .then(() => meter?.close())
       .catch(() => {})
       .finally(() => {
+        op?.finish(cause ?? { outcome: 'interrupted' })
         send({ type: 'error', code, ...(scope && { scope }) })
         close()
       })
   }
 
   function enqueue(operation: () => Promise<void>) {
-    pending = pending
-      .then(operation)
-      .catch(error => fail(errorCode(error), publicError(error)?.scope))
+    pending = pending.then(operation).catch(error => {
+      const issue = publicError(error)
+      if (issue) cause ??= recordIssue(issue.code, issue.scope) ?? undefined
+      fail(errorCode(error), issue?.scope)
+    })
   }
 
   async function verify() {
@@ -238,8 +270,12 @@ function connect(
           if (controller.signal.aborted) return
           await verify()
           if (controller.signal.aborted) return
+          op?.mark('seal')
           const session = await sessions.seal(id, epoch!, reason)
           await meter?.close()
+          if (exhausted)
+            recordIssue('public_quota_exhausted', meter?.exhaustedScope())
+          if (!controller.signal.aborted) op?.finish({ outcome: 'succeeded' })
           if (!controller.signal.aborted)
             send({
               type: 'stopped',
@@ -263,6 +299,11 @@ function connect(
         if (input.expectedUserId !== owner.userId)
           return fail('identity_changed')
         phase = 'starting'
+        if (deps.telemetry)
+          op = deps.telemetry.beginOperation('retelling.stream', {
+            actor: owner.kind,
+            operationId: randomUUID(),
+          })
         clearTimeout(timer)
         enqueue(async () => {
           await verify()
@@ -320,7 +361,10 @@ function connect(
   }
   return {
     message,
-    interrupt() {
+    interrupt(shutdown = false) {
+      cause ??= shutdown
+        ? { outcome: 'cancelled', code: 'shutdown' }
+        : { outcome: 'interrupted', code: 'connection' }
       fail('network')
       return pending
     },
@@ -364,7 +408,7 @@ export function mountRetellingStream(app: Hono, deps: Dependencies) {
     server: server as WebSocketServerLike,
     async close() {
       closing = true
-      const drained = [...active].map(stream => stream.interrupt())
+      const drained = [...active].map(stream => stream.interrupt(true))
       for (const ws of server.clients) ws.terminate()
       await Promise.all(drained)
     },

@@ -1,3 +1,5 @@
+import { createTelemetry } from '../../../src/observability/telemetry'
+import type { Signal } from '../../../src/observability/operation'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -76,6 +78,7 @@ const provider = createServer(async (req, res) => {
   )
 })
 
+const signals: Signal[] = []
 before(async () => {
   pools = await prepareBackendDatabase()
   provider.listen(0, '127.0.0.1')
@@ -83,6 +86,7 @@ before(async () => {
   for (const baseURL of [url, otherUrl])
     servers.push(
       await startBackend({
+        telemetry: createTelemetry(s => signals.push(s)),
         pools,
         baseURL,
         origins: [baseURL],
@@ -94,6 +98,7 @@ before(async () => {
 })
 beforeEach(() => {
   ids = firstIds
+  signals.length = 0
   inputs.length = 0
   during = undefined
   hookResult = undefined
@@ -223,6 +228,10 @@ test('切模式复用结果，二次纠错按最新转写评估，保留原报�
   })
   assert.deepEqual(await read(await submit(changed)), first)
   assert.equal(inputs.length, 1)
+  assert.deepEqual(
+    signals.filter(s => s.operation === 'retelling.assess').map(s => s.outcome),
+    ['succeeded'],
+  )
   const fixed = await edit(
     store,
     await edit(store, changed, '纠错一'),

@@ -1,3 +1,5 @@
+import { createTelemetry } from '../../observability/telemetry'
+import type { Signal } from '../../observability/operation'
 import { Hono } from 'hono'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mountRetellingStream } from './retelling-stream'
@@ -35,7 +37,9 @@ async function setup(exhausted = false) {
   }
   const settle = vi.fn(async () => true)
   let count = 0
+  const signals: Signal[] = []
   const server = mountRetellingStream(new Hono(), {
+    telemetry: createTelemetry(s => signals.push(s)),
     db: {} as never,
     requireOwner: async () => owner,
     resolveSpeech: async () => ({}) as never,
@@ -89,7 +93,7 @@ async function setup(exhausted = false) {
   expect(events).toContain('ready')
   const frame = (value: number) =>
     stream.onMessage({ data: new Uint8Array([value, 0]).buffer })
-  return { server, frame, events, received, settle, stream }
+  return { signals, server, frame, events, received, settle, stream }
 }
 it.each([false, true])(
   '续额时按顺序保留帧，只有授权后才转发，耗尽=%s',
@@ -145,3 +149,29 @@ it('续额期间断开时不再转发缓存，也不重复封存计量', async (
   expect(received).toEqual([1])
   expect(settle).toHaveBeenCalledTimes(2)
 })
+
+it.each(['pause', 'disconnect', 'timeout', 'shutdown'])(
+  'reports %s once',
+  async action => {
+    const { signals, stream, server } = await setup()
+    if (action === 'pause')
+      stream.onMessage({
+        data: JSON.stringify({ type: 'stop', reason: 'pause' }),
+      })
+    if (action === 'disconnect') stream.onClose()
+    await vi.advanceTimersByTimeAsync(action === 'timeout' ? 46000 : 10)
+    await server.close()
+    expect(signals).toHaveLength(1)
+    expect(signals[0]?.outcome).toBe(
+      (
+        {
+          pause: 'succeeded',
+          disconnect: 'interrupted',
+          timeout: 'failed',
+          shutdown: 'cancelled',
+        } as Record<string, string>
+      )[action],
+    )
+    if (action === 'timeout') expect(signals[0]?.code).toBe('SPEECH_TIMEOUT')
+  },
+)

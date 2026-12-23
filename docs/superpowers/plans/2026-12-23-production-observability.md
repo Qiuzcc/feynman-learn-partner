@@ -307,22 +307,22 @@
 - 前置　Task 5、6。使用 Telemetry.beginOperation(operation, context)、classifyPublicIssue(input)。
 - 产出　`mountRetellingStream` 的 Dependencies 增加 `telemetry?: Telemetry`。`createSaveReport` 新增第三个可选参数 `telemetry?: Telemetry`，由 `mountRetellingReports` 传递。分别调用 `beginOperation("retelling.stream", context)` 与 `beginOperation("retelling.assess", context)`。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `earlyClose → expect(outcomes).toEqual(["interrupted"])`
   - `sealThenClose → expect(outcomes).toEqual(["succeeded"])`
   - `cachedReport → assert.equal(assessStarts,0)`
   - `timeout → assert.equal(code,"SPEECH_TIMEOUT")`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter agent exec vitest run src/api/routes/retelling-stream.test.ts`，预期现有流测试无法观察录音与封存终态。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter agent exec vitest run src/api/routes/retelling-stream.test.ts`，预期现有流测试无法观察录音与封存终态。
 
-- [ ] **步骤 3　记录录音到封存**　每次有效 start 创建独立操作号，封存成功才计完成。覆盖启动拒绝、超时、供应商不可用、异常断连、主动停止、身份变化、服务关闭和重复 close。复用公共问题分类，不改变帧、连接查询串或鉴权。
+- [x] **步骤 3　记录录音到封存**　每次有效 start 创建独立操作号，封存成功才计完成。覆盖启动拒绝、超时、供应商不可用、异常断连、主动停止、身份变化、服务关闭和重复 close。复用公共问题分类，不改变帧、连接查询串或鉴权。
 
-- [ ] **步骤 4　独立结算实际评估**　评估拿到实际工作租约后开始计量，依照评估与保存结果收尾。已有报告、抢租失败不算重复评估。使用音频、转写、分数、会话号哨兵检查出站。
+- [x] **步骤 4　独立结算实际评估**　评估拿到实际工作租约后开始计量，依照评估与保存结果收尾。已有报告、抢租失败不算重复评估。使用音频、转写、分数、会话号哨兵检查出站。
 
-- [ ] **步骤 5　验证通过**　重跑 `pnpm --filter agent exec vitest run src/api/routes/retelling-stream.test.ts`。再执行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/retelling-stream.integration.ts tests/integration/api/retelling-reports.integration.ts tests/integration/api/guest-speech.integration.ts`。封存成功与后续评估失败分开统计，消息与配额行为不变。
+- [x] **步骤 5　验证通过**　重跑 `pnpm --filter agent exec vitest run src/api/routes/retelling-stream.test.ts`。再执行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/retelling-stream.integration.ts tests/integration/api/retelling-reports.integration.ts tests/integration/api/guest-speech.integration.ts`。封存成功与后续评估失败分开统计，消息与配额行为不变。
 
-- [ ] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 分离复述流与评估阶段指标"`。
+- [x] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 分离复述流与评估阶段指标"`。
 
 ### Task 10：同一镜像交付各部署的公开配置
 

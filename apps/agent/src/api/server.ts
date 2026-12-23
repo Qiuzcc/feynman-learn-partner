@@ -158,6 +158,7 @@ export async function startBackend(options: BackendOptions) {
     options.pools.db,
     backend.runtime.resolveDefaultGeneration,
     createWriteProgress(options.pools.db, backend.memoryStore),
+    options.telemetry,
   )
   mountConversations(app, requireOwner, {
     db: options.pools.db,
@@ -251,6 +252,8 @@ export async function startBackend(options: BackendOptions) {
     reconciliationTimer.unref()
   }
   const streams = mountRetellingStream(app, {
+    ...(options.telemetry &&
+      options.telemetry !== noopTelemetry && { telemetry: options.telemetry }),
     usage: backend.runtime.usage,
     db: options.pools.db,
     requireOwner,

@@ -1,3 +1,6 @@
+import type { Telemetry } from '../../observability/telemetry'
+import type { OperationContext } from '../../observability/operation'
+import { classifyPublicIssue } from '../../observability/public-issue'
 import { publicError } from '../guest/errors'
 import { activeGuest } from '../guest/workspaces'
 import { guestWorkspaces } from '../../db/schema'
@@ -44,11 +47,13 @@ const released = { assessmentToken: null, assessmentExpiresAt: null }
 export function createSaveReport(
   db: Db,
   resolveModel: BackendRuntime['resolveDefaultGeneration'],
+  telemetry?: Telemetry,
 ) {
   return async function saveReport(
     owner: Owner,
     sessionId: string,
     transcriptVersion: number,
+    context: OperationContext = {},
   ): Promise<Report> {
     const { userId } = owner
     const owned = and(eq(sessions.id, sessionId), eq(sessions.userId, userId))
@@ -120,6 +125,11 @@ export function createSaveReport(
     })
     if (claim.existing) return claim.existing
 
+    const op = telemetry?.beginOperation('retelling.assess', {
+      ...context,
+      actor: owner.kind,
+    })
+    op?.mark('assessment')
     const { session, transcript, previous, checklist } = claim
     const { documentId, contentVersion, markdown } = session
     try {
@@ -154,7 +164,8 @@ export function createSaveReport(
         model,
       )
 
-      return await db.transaction(async tx => {
+      op?.mark('save')
+      const report = await db.transaction(async tx => {
         if (owner.kind === 'anonymous') {
           const [active] = await tx
             .select()
@@ -207,7 +218,17 @@ export function createSaveReport(
           .where(owned)
         return reportView(saved!)
       })
+      op?.finish({ outcome: 'succeeded' })
+      return report
     } catch (error) {
+      const issue = classifyPublicIssue(publicError(error)?.payload())
+      if (issue) op?.issue(issue)
+      op?.finish(
+        issue ??
+          (error instanceof RetellingError && error.status === 409
+            ? { outcome: 'rejected' }
+            : { outcome: 'failed', code: 'unknown' }),
+      )
       // 仅释放自己的认领，纠错后的新请求可能已经开始。
       const [cleared] = await db
         .update(sessions)
