@@ -38,11 +38,19 @@ it.each(['版本冲突', '提交后断网'])(
     expect(result.current.draft.apiKey).toBe('')
     act(() => result.current.select('bailian'))
     expect(result.current.draft.apiKey).toBe('secret')
+    const before = transport.mock.calls.length
     await act(async () => {
       await result.current.submit()
     })
     expect(result.current.settings?.version).toBe(2)
-    expect(transport).toHaveBeenCalledTimes(3)
+    expect(
+      transport.mock.calls
+        .slice(before)
+        .map(([url, init]) => [url, init?.method]),
+    ).toEqual([
+      [location.origin + '/settings/ai-services', 'POST'],
+      [location.origin + '/settings', 'GET'],
+    ])
     expect(result.current.draft.apiKey).toBe('')
     expect(result.current.error).toContain(
       reason === '版本冲突' ? '已在其他位置更改' : '无法确认保存结果',

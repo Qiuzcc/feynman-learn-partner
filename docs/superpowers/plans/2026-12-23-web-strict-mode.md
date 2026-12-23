@@ -208,12 +208,14 @@ expect(result.current.runningCount).toBe(0)
 
 **接口**　保留 `useSettingsForm(initial?: SettingsView, open?: boolean)`、`useAiServices(scope: Scope)`、`invalidateModelOptions(scope: Scope): void`。测试在各自文件内以请求路径和方法筛选，按用户动作推进响应阶段，每次返回全新的 Response。
 
-- [ ] **写测试**　新增 `keeps an open draft when an earlier load finishes late`。延迟旧 GET，打开新编辑器后补回旧响应，已输入名称和凭据不被替换。断言 `expect(writes).toHaveLength(1)`、`expect(new Headers(writes[0]![1]?.headers).get('If-Match')).toBe('"0"')`。模拟换户后旧版本不能写入新 Scope。
-- [ ] **确认红灯**　`webStrict src/features/settings/`，核对 44–56。区分首个 GET 消耗一次性响应、取错请求体、真实的重复写入。
-- [ ] **调整夹具**　取消对 transport 固定索引的依赖。初始化阶段持续返回同一版本或同一错误，点击重试前切换响应。明确区分模型选项失效、表单重新加载、冲突和身份改变。请求前后比较新增写入和重读，不放松取消时零写入、重试不重放编辑及未改密钥不传的要求。
-- [ ] **核对生产保护**　确认 `useAiServices` 的组合取消、表单 active、模型选项 generation 与版本判断。若有效请求仍遭旧成功或失败覆盖，在所属 Hook 加当前 Scope 与本次代次检查，保留选项共享和表单草稿隔离。
-- [ ] **验证**　`webBoth src/features/settings/ guest-flow.test`。版本冲突和断线后重读成功，身份 409 仅触发身份复核，已配置密钥不回填。只在模拟数据中检查字段，不输出凭据。
-- [ ] **提交**　`test(web): 按业务动作验证设置加载和提交`，如含生产修复用 `fix(web)`。
+- [x] **写测试**　新增 `keeps an open draft when an earlier load finishes late`。延迟旧 GET，打开新编辑器后补回旧响应，已输入名称和凭据不被替换。断言 `expect(writes).toHaveLength(1)`、`expect(new Headers(writes[0]![1]?.headers).get('If-Match')).toBe('"0"')`。模拟换户后旧版本不能写入新 Scope。
+- [x] **确认红灯**　`webStrict src/features/settings/`，核对 44–56。区分首个 GET 消耗一次性响应、取错请求体、真实的重复写入。
+- [x] **调整夹具**　取消对 transport 固定索引的依赖。初始化阶段持续返回同一版本或同一错误，点击重试前切换响应。明确区分模型选项失效、表单重新加载、冲突和身份改变。请求前后比较新增写入和重读，不放松取消时零写入、重试不重放编辑及未改密钥不传的要求。
+- [x] **核对生产保护**　确认 `useAiServices` 的组合取消、表单 active、模型选项 generation 与版本判断。若有效请求仍遭旧成功或失败覆盖，在所属 Hook 加当前 Scope 与本次代次检查，保留选项共享和表单草稿隔离。
+- [x] **验证**　`webBoth src/features/settings/ guest-flow.test`。版本冲突和断线后重读成功，身份 409 仅触发身份复核，已配置密钥不回填。只在模拟数据中检查字段，不输出凭据。
+- [x] **提交**　`test(web): 按业务动作验证设置加载和提交`，如含生产修复用 `fix(web)`。
+
+**执行记录**　13 项严格失败均为夹具或取样问题。已核对 active、Scope、generation、版本及组合取消。新增旧读取晚到后草稿和提交身份测试，设置与游客组普通、严格各 150 项通过。
 
 ### Task 10：验证上下文估算的取消及消息隔离
 

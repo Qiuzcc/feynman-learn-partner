@@ -49,19 +49,19 @@
 | 41 | 8 | 失败 | `features/knowledge-doc/knowledge-doc-context.test.tsx` | rechecks the review stage when another window saved a draft before our first poll | 测试假设，按业务阶段分配读取响应并核对实际写入，双组通过 |
 | 42 | 8 | 失败 | `features/knowledge-doc/use-knowledge-doc-run.test.ts` | useKnowledgeDocRun exposes all runs newest first and reloads the list | 测试假设，显式重读增量为一，双组通过 |
 | 43 | 8 | 失败 | `features/knowledge-doc/workspace-run.test.tsx` | ignores a late empty refresh after exit instead of starting or opening a run | 测试假设，按业务阶段分配读取响应并核对实际写入，双组通过 |
-| 44 | 9 | 失败 | `features/settings/models/add-model-dialog.test.tsx` | AddModelDialog retries loading provider presets after a failure | |
-| 45 | 9 | 失败 | `features/settings/models/model-settings.test.tsx` | ModelSettings shows a retryable error when loading fails | |
-| 46 | 9 | 失败 | `features/settings/models/model-settings.test.tsx` | ModelSettings closes the add dialog and refreshes the list after saving | |
-| 47 | 9 | 失败 | `features/settings/models/model-settings.test.tsx` | ModelSettings keeps the dialog and entered key visible when saving fails | |
-| 48 | 9 | 失败 | `features/settings/speech-settings.test.tsx` | 只有已接入的服务可选，追加语音只发送该服务密钥 | |
-| 49 | 9 | 失败 | `features/settings/speech-settings.test.tsx` | 换密钥时不回填，阻止套餐，取消会丢弃输入 | |
-| 50 | 9 | 失败 | `features/settings/speech-settings.test.tsx` | 重新测试不发送凭据 | |
-| 51 | 9 | 失败 | `features/settings/use-ai-services.test.tsx` | 草稿隔离，版本冲突 后重读，退出清除输入 | |
-| 52 | 9 | 失败 | `features/settings/use-ai-services.test.tsx` | 草稿隔离，提交后断网 后重读，退出清除输入 | |
-| 53 | 9 | 失败 | `features/settings/versioned-settings.test.tsx` | sends the source version even at zero and omits an unchanged connection key | |
-| 54 | 9 | 失败 | `features/settings/versioned-settings.test.tsx` | reloads only on explicit conflict recovery, without replaying the edit | |
-| 55 | 9 | 失败 | `features/settings/versioned-settings.test.tsx` | routes identity changes to session verification, not settings reload | |
-| 56 | 9 | 失败 | `features/settings/web-search-settings.test.tsx` | 搜索单选只预览，取消不请求，切换失败保留原供应商 | |
+| 44 | 9 | 失败 | `features/settings/models/add-model-dialog.test.tsx` | AddModelDialog retries loading provider presets after a failure | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 45 | 9 | 失败 | `features/settings/models/model-settings.test.tsx` | ModelSettings shows a retryable error when loading fails | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 46 | 9 | 失败 | `features/settings/models/model-settings.test.tsx` | ModelSettings closes the add dialog and refreshes the list after saving | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 47 | 9 | 失败 | `features/settings/models/model-settings.test.tsx` | ModelSettings keeps the dialog and entered key visible when saving fails | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 48 | 9 | 失败 | `features/settings/speech-settings.test.tsx` | 只有已接入的服务可选，追加语音只发送该服务密钥 | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 49 | 9 | 失败 | `features/settings/speech-settings.test.tsx` | 换密钥时不回填，阻止套餐，取消会丢弃输入 | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 50 | 9 | 失败 | `features/settings/speech-settings.test.tsx` | 重新测试不发送凭据 | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 51 | 9 | 失败 | `features/settings/use-ai-services.test.tsx` | 草稿隔离，版本冲突 后重读，退出清除输入 | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 52 | 9 | 失败 | `features/settings/use-ai-services.test.tsx` | 草稿隔离，提交后断网 后重读，退出清除输入 | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 53 | 9 | 失败 | `features/settings/versioned-settings.test.tsx` | sends the source version even at zero and omits an unchanged connection key | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 54 | 9 | 失败 | `features/settings/versioned-settings.test.tsx` | reloads only on explicit conflict recovery, without replaying the edit | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 55 | 9 | 失败 | `features/settings/versioned-settings.test.tsx` | routes identity changes to session verification, not settings reload | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
+| 56 | 9 | 失败 | `features/settings/web-search-settings.test.tsx` | 搜索单选只预览，取消不请求，切换失败保留原供应商 | 测试假设，按用户动作分离初始 GET、重试及单次写入，双组 150 项通过 |
 | 57 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage ignores a late estimate after a newer reply arrives | |
 | 58 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for missing metadata | |
 | 59 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for missing steps | |

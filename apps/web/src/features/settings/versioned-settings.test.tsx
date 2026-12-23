@@ -69,6 +69,26 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const writes = () =>
+  transport.mock.calls.filter(([, init]) => init?.method !== 'GET')
+const reads = () =>
+  transport.mock.calls.filter(
+    ([url, init]) =>
+      url === location.origin + '/settings' && init?.method === 'GET',
+  )
+function serveEdit(reply: () => Response, get = () => snapshot) {
+  transport.mockImplementation(async (url, init) => {
+    if (init?.method === 'GET' && url === location.origin + '/settings')
+      return Response.json(get())
+    if (
+      init?.method === 'PUT' &&
+      url === location.origin + '/settings/models/m'
+    )
+      return reply()
+    throw Error('unexpected settings request')
+  })
+}
+
 async function edit() {
   render(<ModelSettings />, { wrapper: withWorkspaceScope(() => scope) })
   fireEvent.click(await screen.findByRole('button', { name: /编辑 first/ }))
@@ -76,15 +96,13 @@ async function edit() {
     target: { value: 'changed' },
   })
   fireEvent.click(screen.getByRole('button', { name: '保存' }))
-  await waitFor(() => expect(transport).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(writes()).toHaveLength(1))
 }
 
 it('sends the source version even at zero and omits an unchanged connection key', async () => {
-  transport
-    .mockResolvedValueOnce(Response.json(snapshot))
-    .mockResolvedValueOnce(Response.json({ ...snapshot, version: 1 }))
+  serveEdit(() => Response.json({ ...snapshot, version: 1 }))
   await edit()
-  const init = transport.mock.calls[1]![1]!
+  const init = writes()[0]![1]!
   const headers = new Headers(init.headers)
   expect(headers.get('If-Match')).toBe('"0"')
   const update = JSON.parse(String(init.body))
@@ -92,10 +110,8 @@ it('sends the source version even at zero and omits an unchanged connection key'
   expect(update.displayName).toBe('changed')
   fireEvent.click(await screen.findByRole('button', { name: /编辑 first/ }))
   fireEvent.click(screen.getByRole('button', { name: '保存' }))
-  await waitFor(() => expect(transport).toHaveBeenCalledTimes(3))
-  expect(
-    new Headers(transport.mock.calls[2]![1]?.headers).get('If-Match'),
-  ).toBe('"1"')
+  await waitFor(() => expect(writes()).toHaveLength(2))
+  expect(new Headers(writes()[1]![1]?.headers).get('If-Match')).toBe('"1"')
 })
 
 it('binds all settings writes to the workspace and supplied version', async () => {
@@ -130,17 +146,12 @@ it('binds all settings writes to the workspace and supplied version', async () =
 })
 
 it('reloads only on explicit conflict recovery, without replaying the edit', async () => {
-  transport
-    .mockResolvedValueOnce(Response.json(snapshot))
-    .mockResolvedValueOnce(
-      Response.json({ ...snapshot, version: 3, models: [] }),
-    )
-    .mockResolvedValueOnce(
+  let current = snapshot
+  serveEdit(
+    () =>
       Response.json({ error: 'Settings version conflict' }, { status: 409 }),
-    )
-    .mockResolvedValueOnce(
-      Response.json({ ...snapshot, version: 3, models: [] }),
-    )
+    () => current,
+  )
   render(<ModelSettings />, { wrapper: withWorkspaceScope(() => scope) })
   fireEvent.click(await screen.findByRole('button', { name: /编辑 first/ }))
   fireEvent.change(screen.getByLabelText(/模型名称/), {
@@ -149,29 +160,24 @@ it('reloads only on explicit conflict recovery, without replaying the edit', asy
   const options = renderHook(() => useModelOptions(), {
     wrapper: withWorkspaceScope(() => scope),
   })
+  current = { ...snapshot, version: 3, models: [] }
   invalidateModelOptions(scope)
   await waitFor(() => expect(options.result.current.models).toEqual([]))
+  const before = reads().length
   fireEvent.click(screen.getByRole('button', { name: '保存' }))
   const reload = await screen.findByRole('button', { name: /重新加载/ })
-  expect(
-    new Headers(transport.mock.calls[2]![1]?.headers).get('If-Match'),
-  ).toBe('"0"')
+  expect(new Headers(writes()[0]![1]?.headers).get('If-Match')).toBe('"0"')
   expect(scope.onInvalid).not.toHaveBeenCalled()
+  expect(reads()).toHaveLength(before)
   fireEvent.click(reload)
-  await waitFor(() => expect(transport).toHaveBeenCalledTimes(4))
-  const writes = transport.mock.calls.filter(
-    ([, init]) => init?.method !== 'GET',
-  )
-  expect(writes).toHaveLength(1)
+  await screen.findByText('还没有添加模型')
+  expect(reads()).toHaveLength(before + 1)
+  expect(writes()).toHaveLength(1)
   expect(screen.queryByRole('button', { name: /编辑 first/ })).toBeNull()
 })
 
 it('routes identity changes to session verification, not settings reload', async () => {
-  transport
-    .mockResolvedValueOnce(Response.json(snapshot))
-    .mockResolvedValueOnce(
-      Response.json({ error: 'identity_changed' }, { status: 409 }),
-    )
+  serveEdit(() => Response.json({ error: 'identity_changed' }, { status: 409 }))
   await edit()
   await waitFor(() => expect(scope.onInvalid).toHaveBeenCalledTimes(1))
   expect(screen.queryByRole('button', { name: /重新加载/ })).toBeNull()
@@ -200,4 +206,40 @@ it('does not share a pending model request with another scope', async () => {
   await waitFor(() => expect(view.result.current.status).toBe('ready'))
   await act(async () => release(Response.json(snapshot)))
   expect(view.result.current.models).toEqual([])
+})
+
+it('keeps an open draft when an earlier load finishes late', async () => {
+  const late: Array<(value: Response) => void> = []
+  transport.mockImplementation((_, init) =>
+    new Headers(init?.headers).get('X-Expected-User-Id') === 'a'
+      ? new Promise<Response>(resolve => late.push(resolve))
+      : Promise.resolve(Response.json({ ...snapshot, version: 7 })),
+  )
+  const view = render(<ModelSettings />, {
+    wrapper: withWorkspaceScope(() => scope),
+  })
+  expect(late.length).toBeGreaterThan(0)
+  scope = {
+    ...scope,
+    userId: 'b',
+    epoch: 2,
+    signal: new AbortController().signal,
+  }
+  view.rerender(<ModelSettings />)
+  fireEvent.click(await screen.findByRole('button', { name: /编辑 first/ }))
+  const name = screen.getByLabelText(/模型名称/),
+    key = screen.getByLabelText('API Key')
+  fireEvent.change(name, { target: { value: 'new draft' } })
+  fireEvent.change(key, { target: { value: 'new-key' } })
+  await act(async () => {
+    for (const resolve of late) resolve(Response.json(snapshot))
+  })
+  expect(name).toHaveValue('new draft')
+  expect(key).toHaveValue('new-key')
+  fireEvent.change(key, { target: { value: '' } })
+  fireEvent.click(screen.getByRole('button', { name: '保存' }))
+  await waitFor(() => expect(writes()).toHaveLength(1))
+  const headers = new Headers(writes()[0]![1]?.headers)
+  expect(headers.get('If-Match')).toBe('"7"')
+  expect(headers.get('X-Expected-User-Id')).toBe('b')
 })
