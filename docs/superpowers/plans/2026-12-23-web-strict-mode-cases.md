@@ -68,8 +68,8 @@
 | 60 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for invalid usage | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
 | 61 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for negative usage | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
 | 62 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for custom context usage | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
-| 63 | 11 | 失败 | `app/desktop-offline.test.tsx` | keeps the desktop workspace blocked through retries until the session resolves | 一次性错误被清理请求消耗，阶段化断线与旧复核隔离，双组通过 |
-| 64 | 11 | 失败 | `features/retelling/overview-page.test.tsx` | 加载失败后可重试读取当前工作区 | 一次性 503 及事后信号取样，改测取消事件、显式重试增量，双组通过 |
+| 63 | 11 | 失败 | `app/desktop-offline.test.tsx` | keeps the desktop workspace blocked through retries until the session resolves | 测试假设，一次性错误被清理请求消耗，阶段化断线与旧复核隔离，双组通过 |
+| 64 | 11 | 失败 | `features/retelling/overview-page.test.tsx` | 加载失败后可重试读取当前工作区 | 测试假设，一次性 503 及事后信号取样，改测取消事件、显式重试增量，双组通过 |
 
 ## 执行时新增的基线差异
 
@@ -77,3 +77,7 @@
 - Task 11 · 普通组在第 64 项出现间歇性失败，首次全量 1048/1049。单文件两次运行结果不同。
 
 - Task 12 · 欢迎请求延后后，普通组的 workspace-recovery 首个请求变为列表。改为仅挂起建议路径，两组各 12 项通过。全量对照均通过 1068 项，原 1049 项无缺失。
+
+## 默认开启后复测
+
+公共配置下执行 `pnpm --filter web test`，133 个文件、1068 项全部通过。原有 1049 项完整保留，新增 19 项。基线 64 项中 23 项归为行为缺陷，25 项归为测试假设，16 项两者兼有。两处既有局部 StrictMode 包裹已删除，由公共配置覆盖。

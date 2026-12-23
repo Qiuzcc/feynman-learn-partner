@@ -1,4 +1,4 @@
-import { StrictMode, useContext, useEffect } from 'react'
+import { useContext, useEffect } from 'react'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { it, vi, expect, afterEach } from 'vitest'
 import { testScope } from '@/test/scope'
@@ -29,11 +29,9 @@ it('accepts only the current route and session, pausing without remounting child
     return <input defaultValue="draft" />
   }
   const ui = (masked = false, scope = testScope) => (
-    <StrictMode>
-      <WorkspacePreload scope={scope} masked={masked}>
-        <Probe />
-      </WorkspacePreload>
-    </StrictMode>
+    <WorkspacePreload scope={scope} masked={masked}>
+      <Probe />
+    </WorkspacePreload>
   )
   const view = await renderWithProbeRouter(ui(true))
   const input = screen.getByRole('textbox')

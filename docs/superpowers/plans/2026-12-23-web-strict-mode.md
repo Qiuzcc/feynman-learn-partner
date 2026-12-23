@@ -8,7 +8,7 @@
 
 **技术栈**　仓库锁定的 React / React DOM 19.3.1、TypeScript、Vite、TanStack Router、Assistant UI、Milkdown Crepe、Vitest、jsdom、React Testing Library、Playwright、Electron。
 
-**规格**　阅读[已确认的治理方案](../specs/2026-12-23-web-strict-mode-design.md)及[64 项回归清单](./2026-12-23-web-strict-mode-cases.md)。清单按上次严格组报告生成，当前尚未实施。
+**规格**　阅读[已确认的治理方案](../specs/2026-12-23-web-strict-mode-design.md)及[64 项回归清单](./2026-12-23-web-strict-mode-cases.md)。清单保留迁移前基线。13 项任务已执行，结果见下方各任务记录及验收表。
 
 ## 全局约束
 
@@ -273,8 +273,8 @@ GUEST_DESKTOP=1 pnpm --filter web exec node --test scripts/guest-public-services
 
 **接口**　保持 `createRoot(container).render(...)` 和 `pnpm --filter web test`。Web 和桌面共用同一个 React 根，测试只配置 Testing Library 的根。
 
-- [ ] **切换前确认**　Task 12 的两组报告和旅程通过。用临时组件在真实入口及默认 RTL render 根分别记录无依赖变更的 Effect 建立与清理。在首次挂载稳定、卸载前检查 `expect(events).toEqual(['setup', 'cleanup', 'setup'])`，原普通根应只记录一次 setup。
-- [ ] **切换**　在 `main.tsx` 导入 `StrictMode`，移除旧决定及债务注释，保留字体、CSS、容器检查与 App。公共 setup 从 `@testing-library/react` 引入 configure，保留原 cleanup、ResizeObserver 等。同步架构说明中运行记录、实例解绑、Scope 退出、编辑器释放及默认严格测试的约定。
+- [x] **切换前确认**　Task 12 的两组报告和旅程通过。用临时组件在真实入口及默认 RTL render 根分别记录无依赖变更的 Effect 建立与清理。在首次挂载稳定、卸载前检查 `expect(events).toEqual(['setup', 'cleanup', 'setup'])`，原普通根应只记录一次 setup。
+- [x] **切换**　在 `main.tsx` 导入 `StrictMode`，移除旧决定及债务注释，保留字体、CSS、容器检查与 App。公共 setup 从 `@testing-library/react` 引入 configure，保留原 cleanup、ResizeObserver 等。同步架构说明中运行记录、实例解绑、Scope 退出、编辑器释放及默认严格测试的约定。
 
 ```tsx
 createRoot(container).render(
@@ -288,7 +288,7 @@ createRoot(container).render(
 configure({ reactStrictMode: true })
 ```
 
-- [ ] **确认生效**　默认 RTL、Vite Web 和桌面开发渲染器均观察到预期序列。移除临时探针与所有迁移配置，不再使用 webStrict。确认没有 `reactStrictMode: false`、局部豁免或多余测试根。使用原命令执行下列检查，预期均退出 0，重跑 Task 12 的三条旅程命令。
+- [x] **确认生效**　默认 RTL、Vite Web 和桌面开发渲染器均观察到预期序列。移除临时探针与所有迁移配置，不再使用 webStrict。确认没有 `reactStrictMode: false`、局部豁免或多余测试根。使用原命令执行下列检查，预期均退出 0，重跑 Task 12 的三条旅程命令。
 
 ```bash
 pnpm --filter web check:deps
@@ -298,10 +298,12 @@ pnpm --filter web test
 pnpm --filter desktop test
 ```
 
-- [ ] **Web 生产验收**　按 Task 12 的 fork 方式启动隔离夹具并保持 IPC 存活，将服务回环地址记为 `TEST_ORIGIN`，home 传 `http://127.0.0.1:3000`。在临时测试配置中把桌面来源 `app://mastra-shell` 加到该夹具的 origins，保留原有回环 URL 检查，不改正式服务。运行 `VITE_BACKEND_BASE_URL="$TEST_ORIGIN" pnpm --filter web build`，再运行 `pnpm --filter web start`。用临时账号验证启动、历史聊天、文档读写。记录后停止本次预览，方可覆盖 `apps/web/out`。
-- [ ] **桌面生产验收**　确认 `TEST_ORIGIN` 非空且指向隔离服务。执行 `VITE_BACKEND_BASE_URL="$TEST_ORIGIN" pnpm --filter web build:desktop`、`VITE_BACKEND_BASE_URL="$TEST_ORIGIN" pnpm --filter desktop build:main`，主进程也会在构建时写入后端地址。在独立临时应用目录放置桌面 package.json、dist 和本次 out 的副本 `resources/web`，使用项目 Electron、临时用户目录启动，不设置 `DESKTOP_RENDERER_URL`。确认从 `app://mastra-shell/index.html` 启动，历史、文档、重启和唤醒正常。退出后断开夹具 IPC，确认服务正常退出。禁止覆盖已有桌面资源或连接开发者默认服务。
-- [ ] **核对与回退**　对照验收表逐项填入命令、结果和未覆盖原因，缺失环境不得标记完成。若仅开发入口阻断，单独撤回入口包裹并保留严格测试与复现。若生产行为退化，按任务回退对应生命周期变更并保留回归测试。重新执行受影响双端验证。
-- [ ] **提交**　核对 `git status --short` 和暂存差异，确保无临时文件、第三方资产或探针。验收通过后提交 `feat(web): 默认启用应用和测试的 React StrictMode`。
+- [x] **Web 生产验收**　按 Task 12 的 fork 方式启动隔离夹具并保持 IPC 存活，将服务回环地址记为 `TEST_ORIGIN`，home 传 `http://127.0.0.1:3000`。在临时测试配置中把桌面来源 `app://mastra-shell` 加到该夹具的 origins，保留原有回环 URL 检查，不改正式服务。运行 `VITE_BACKEND_BASE_URL="$TEST_ORIGIN" pnpm --filter web build`，再运行 `pnpm --filter web start`。用临时账号验证启动、历史聊天、文档读写。记录后停止本次预览，方可覆盖 `apps/web/out`。
+- [x] **桌面生产验收**　确认 `TEST_ORIGIN` 非空且指向隔离服务。执行 `VITE_BACKEND_BASE_URL="$TEST_ORIGIN" pnpm --filter web build:desktop`、`VITE_BACKEND_BASE_URL="$TEST_ORIGIN" pnpm --filter desktop build:main`，主进程也会在构建时写入后端地址。在独立临时应用目录放置桌面 package.json、dist 和本次 out 的副本 `resources/web`，使用项目 Electron、临时用户目录启动，不设置 `DESKTOP_RENDERER_URL`。确认从 `app://mastra-shell/index.html` 启动，历史、文档、重启和唤醒正常。退出后断开夹具 IPC，确认服务正常退出。禁止覆盖已有桌面资源或连接开发者默认服务。
+- [x] **核对与回退**　对照验收表逐项填入命令、结果和未覆盖原因，缺失环境不得标记完成。若仅开发入口阻断，单独撤回入口包裹并保留严格测试与复现。若生产行为退化，按任务回退对应生命周期变更并保留回归测试。重新执行受影响双端验证。
+- [x] **提交**　核对 `git status --short` 和暂存差异，确保无临时文件、第三方资产或探针。验收通过后提交 `feat(web): 默认启用应用和测试的 React StrictMode`。
+
+**执行记录**　默认 RTL 的临时断言从仅 setup 的失败转为 setup、cleanup、setup 通过，与开发双端一致。移除探针及两处局部 StrictMode，保留统一根，无局部豁免。按上列原命令依赖 25 项、类型、lint、Web 1068 项、桌面 32 项通过。最终入口重跑 Task 12 的两条 Chromium 及一条 Electron 旅程全部通过。隔离夹具下 Web build、start 与桌面 build:desktop、build:main 均成功。两端历史重载、导入编辑及保存回读通过。独立 Electron 从 app://mastra-shell/index.html 启动，重启后历史与模拟离开 61 分钟后的身份复核通过。测试后端正常退出，已还原原 Web 输出并用本地开发配置重建桌面主进程。Vite 仍提示配置加载兼容性及部分产物大于 500 kB。无须触发回退。
 
 ## 实施验收记录
 
@@ -312,5 +314,5 @@ pnpm --filter desktop test
 | 编辑器 | 3、12 | 退出 0，原 8 项及 A/B 保存回读通过 | 已通过 |
 | 请求与交互 | 4–11 | 清单 18–64 均有归因及模块结果 | 已通过 |
 | 全量及真实旅程 | 12 | 两组 1068 项，三条旅程各跑两种入口，见 Task 12 | 已通过 |
-| 默认测试与静态检查 | 13 | 临时探针序列、默认全量、类型、依赖、lint | 未执行 |
-| 最终双端 | 13 | Chromium、Electron、两份生产产物与回退检查 | 未执行 |
+| 默认测试与静态检查 | 13 | 三处探针序列符合预期，1068 + 32 项及静态检查通过 | 已通过 |
+| 最终双端 | 13 | 三个开发旅程、两份生产构建、历史回读与桌面恢复 | 已通过 |
