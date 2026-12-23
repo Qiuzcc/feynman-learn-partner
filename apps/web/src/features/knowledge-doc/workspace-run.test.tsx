@@ -100,16 +100,16 @@ it('ignores a late empty refresh after exit instead of starting or opening a run
   const pending = new Promise<Response>(resolve => {
     finish = resolve
   })
-  vi.stubGlobal(
-    'fetch',
-    vi
-      .fn()
-      .mockResolvedValueOnce(Response.json({ runs: [run] }))
-      .mockReturnValueOnce(pending)
-      .mockImplementation(createRun),
-  )
+  const refresh = vi.fn(() => pending)
+  let refreshing = false
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+    if (init.method === 'POST') createRun()
+    return refreshing ? refresh() : Response.json({ runs: [run] })
+  })
   const { result } = mount(open)
   await advance()
+  expect(result.current.run?.runId).toBe('r')
+  refreshing = true
   await act(async () => {
     const action = result.current.startOrOpen()
     controller.abort()
@@ -117,6 +117,7 @@ it('ignores a late empty refresh after exit instead of starting or opening a run
     await action
   })
   expect(createRun).not.toHaveBeenCalled()
+  expect(refresh).toHaveBeenCalledOnce()
   expect(open).not.toHaveBeenCalled()
 })
 
@@ -167,3 +168,34 @@ it('replaces an inaccessible deep link without revealing the previously visited 
 })
 
 const TestWorkspace = withWorkspaceScope(() => scope)
+
+it.each([
+  ['running', 1500],
+  ['suspended', 5000],
+] as const)(
+  'keeps one poll for %s and stops on exit',
+  async (status, interval) => {
+    const pending = Promise.withResolvers<Response>()
+    const poll = vi.fn(() => pending.promise)
+    const write = vi.fn()
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (init.method !== 'GET') write()
+      return url.includes('/runs/r')
+        ? poll()
+        : Response.json({ runs: [{ ...run, status }] })
+    })
+    mount()
+    await advance()
+    await advance(interval - 1)
+    expect(poll).not.toHaveBeenCalled()
+    await advance(1)
+    expect(poll).toHaveBeenCalledOnce()
+    await advance(interval * 2)
+    expect(poll).toHaveBeenCalledOnce()
+    controller.abort()
+    pending.resolve(Response.json({ run }))
+    await advance(interval * 2)
+    expect(poll).toHaveBeenCalledOnce()
+    expect(write).not.toHaveBeenCalled()
+  },
+)

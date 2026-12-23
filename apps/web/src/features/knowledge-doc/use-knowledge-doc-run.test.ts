@@ -139,8 +139,9 @@ describe('useKnowledgeDocRun', () => {
     ])
     expect(result.current.run?.runId).toBe('run-2')
 
+    const before = apiMocks.listKnowledgeDocRuns.mock.calls.length
     await act(() => result.current.reload())
-    expect(apiMocks.listKnowledgeDocRuns).toHaveBeenCalledTimes(2)
+    expect(apiMocks.listKnowledgeDocRuns).toHaveBeenCalledTimes(before + 1)
   })
 
   it('loads a legacy run without anchor or message count', async () => {

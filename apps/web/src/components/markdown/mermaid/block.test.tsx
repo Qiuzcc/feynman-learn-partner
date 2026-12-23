@@ -1,4 +1,3 @@
-import { StrictMode } from 'react'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { it, expect, vi } from 'vitest'
 import { MermaidProvider } from './provider'
@@ -18,11 +17,9 @@ it('reuses memory on remount and only generates the requested theme', async () =
     epoch: 1,
   }
   const view = (show = true) => (
-    <StrictMode>
-      <MermaidProvider scope={scope}>
-        {show && <MermaidBlock source="graph TD;A-->B" complete />}
-      </MermaidProvider>
-    </StrictMode>
+    <MermaidProvider scope={scope}>
+      {show && <MermaidBlock source="graph TD;A-->B" complete />}
+    </MermaidProvider>
   )
   const { rerender } = render(view())
   await screen.findByRole('img')

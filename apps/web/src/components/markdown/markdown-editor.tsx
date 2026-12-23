@@ -104,53 +104,60 @@ function EditorInstance({
 
     let disposed = false
     let copyTimer: number | undefined
-    const crepe = new Crepe({
-      root,
-      defaultValue: initialValueRef.current,
-      features: initialFeaturesRef.current,
-      featureConfigs: {
-        [Crepe.Feature.CodeMirror]: createCodeConfig(() => {
-          if (disposed) return
-          setCopied(true)
-          window.clearTimeout(copyTimer)
-          copyTimer = window.setTimeout(() => setCopied(false), 1500)
-        }),
-      },
-    })
-    const stopObserving = observeMermaidHosts(root, setHosts)
-    readyRef.current = false
-    crepeRef.current = crepe
+    const host = document.createElement('div')
     const focusEvents = new AbortController()
-    crepe.on(listener => {
-      flushRef.current = () => listener.flush()
-      listener.markdownUpdated((_ctx, markdown) => {
-        if (!disposed) onChangeRef.current(markdown)
-      })
-      // 失焦后的操作可能立即读取草稿，不能等编辑器的防抖回调。
-      if (initialFlushOnBlurRef.current) {
-        listener.blur(() => listener.flush())
-        // CodeMirror 的焦点不经过 ProseMirror 的 blur 插件。
-        root.addEventListener(
-          'blur',
-          event => {
-            if (
-              event.target instanceof Element &&
-              event.target.closest('.cm-editor, .cm-content')
-            )
-              listener.flush()
+    let editor: Crepe | undefined
+    let stopObserving: (() => void) | undefined
+    readyRef.current = false
+
+    // 重挂载时跳过已清理的工作。创建开始后只操作本次独占的宿主。
+    const creation = Promise.resolve()
+      .then(async () => {
+        if (disposed) return
+        root.append(host)
+        const crepe = new Crepe({
+          root: host,
+          defaultValue: initialValueRef.current,
+          features: initialFeaturesRef.current,
+          featureConfigs: {
+            [Crepe.Feature.CodeMirror]: createCodeConfig(() => {
+              if (disposed) return
+              setCopied(true)
+              window.clearTimeout(copyTimer)
+              copyTimer = window.setTimeout(() => setCopied(false), 1500)
+            }),
           },
-          { capture: true, signal: focusEvents.signal },
-        )
-      }
-    })
-    void crepe
-      .create()
-      .then(() => {
+        })
+        editor = crepe
+        stopObserving = observeMermaidHosts(root, setHosts)
+        crepeRef.current = crepe
+        crepe.on(listener => {
+          if (disposed) return
+          flushRef.current = () => listener.flush()
+          listener.markdownUpdated((_ctx, markdown) => {
+            if (!disposed) onChangeRef.current(markdown)
+          })
+          // 失焦后的操作可能立即读取草稿，不能等编辑器的防抖回调。
+          if (initialFlushOnBlurRef.current) {
+            listener.blur(() => listener.flush())
+            // CodeMirror 的焦点不经过 ProseMirror 的 blur 插件。
+            root.addEventListener(
+              'blur',
+              event => {
+                if (
+                  event.target instanceof Element &&
+                  event.target.closest('.cm-editor, .cm-content')
+                )
+                  listener.flush()
+              },
+              { capture: true, signal: focusEvents.signal },
+            )
+          }
+        })
+        await crepe.create()
         if (disposed) return
         readyRef.current = true
-        return setEditorReadOnly(crepe, syncedReadOnlyRef.current)
-      })
-      .then(() => {
+        await setEditorReadOnly(crepe, syncedReadOnlyRef.current)
         if (!disposed) notifyReady(true)
       })
       .catch(() => {
@@ -162,10 +169,12 @@ function EditorInstance({
       notifyReady(false)
       flushRef.current = null
       focusEvents.abort()
-      stopObserving()
+      stopObserving?.()
+      host.remove()
       window.clearTimeout(copyTimer)
-      void crepe.destroy().catch(() => {})
-      crepeRef.current = null
+      if (crepeRef.current === editor) crepeRef.current = null
+      // Crepe 创建不可取消，等待其结算再销毁，避免并发修改同一编辑器。
+      void creation.then(() => editor?.destroy()).catch(() => {})
     }
   }, [])
 

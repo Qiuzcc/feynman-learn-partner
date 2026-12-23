@@ -34,7 +34,8 @@ vi.mock('@/features/chat/components/assistant', () => ({
 }))
 
 vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
-  const { useEffect } = await import('react')
+  const React = await import('react')
+  const { useEffect } = React
   const { createPortal } = await import('react-dom')
   const { useWorkspaceScope } =
     await import('@/components/workspace/workspace-scope')
@@ -42,48 +43,68 @@ vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
     await import('@/features/chat/runtime/chat-runtime-view-context')
   const { useConversations: useConversationsContext } =
     await import('@/features/chat/conversations/conversations-context')
+  function Binding({
+    runtimeKey,
+    threadId,
+  }: {
+    runtimeKey: string
+    threadId: string
+  }) {
+    const { attachRuntime, updateRuntimeRunning, markThreadDirty } =
+      useConversationsContext()
+    const [runtime] = React.useState(() => runtimeFor(threadId))
+    useEffect(() => {
+      const release = attachRuntime(runtimeKey, runtime)
+      return release
+    }, [attachRuntime, runtimeKey, runtime])
+    useEffect(
+      () =>
+        runtime.thread.subscribe(() => {
+          const { isRunning } = runtime.thread.getState()
+          updateRuntimeRunning(runtimeKey, isRunning)
+          if (isRunning) markThreadDirty(threadId)
+        }),
+      [runtime, threadId, runtimeKey, markThreadDirty, updateRuntimeRunning],
+    )
+    return null
+  }
   return {
     ChatRuntimeHost: () => {
       const scope = useWorkspaceScope()
-      const {
-        records,
-        activeRuntimeKey,
-        canStartRun,
-        attachRuntime,
-        updateRuntimeRunning,
-        markThreadDirty,
-      } = useConversationsContext()
+      const { records, activeRuntimeKey, canStartRun } =
+        useConversationsContext()
       const { target } = useChatRuntimeViewTarget()
       const active = records.find(
         record => record.runtimeKey === activeRuntimeKey,
       )
-      useEffect(() => {
-        for (const record of records) {
-          if (record.runtime) continue
-          const runtime = runtimeFor(record.threadId)
-          attachRuntime(record.runtimeKey, runtime)
-          runtime.thread.subscribe(() => {
-            const state = runtime.thread.getState()
-            updateRuntimeRunning(record.runtimeKey, state.isRunning)
-            if (state.isRunning) markThreadDirty(record.threadId)
-          })
-        }
-      }, [attachRuntime, markThreadDirty, records, updateRuntimeRunning])
-      return target && active?.runtime
-        ? createPortal(
-            <FakeAssistant
-              scope={scope}
-              threadId={active.threadId}
-              contextUsageLimit={128_000}
-              modelConfig={null}
-              onModelConfigChange={vi.fn()}
-              modelOptions={{ models: [], status: 'ready' }}
-              initialPage={active.initialPage}
-              sendDisabledReason={canStartRun ? undefined : RUN_LIMIT_MESSAGE}
-            />,
-            target.element,
-          )
-        : null
+      return (
+        <>
+          {records.map(record => (
+            <Binding
+              key={record.runtimeKey}
+              runtimeKey={record.runtimeKey}
+              threadId={record.threadId}
+            />
+          ))}
+          {target && active?.runtime
+            ? createPortal(
+                <FakeAssistant
+                  scope={scope}
+                  threadId={active.threadId}
+                  contextUsageLimit={128_000}
+                  modelConfig={null}
+                  onModelConfigChange={vi.fn()}
+                  modelOptions={{ models: [], status: 'ready' }}
+                  initialPage={active.initialPage}
+                  sendDisabledReason={
+                    canStartRun ? undefined : RUN_LIMIT_MESSAGE
+                  }
+                />,
+                target.element,
+              )
+            : null}
+        </>
+      )
     },
   }
 })
@@ -127,6 +148,9 @@ vi.mock('@/features/knowledge-doc/knowledge-doc-panel', async () => {
       const { threadId } = useKnowledgeDocContext()
       useEffect(() => {
         panelMounts.count += 1
+        return () => {
+          panelMounts.count -= 1
+        }
       }, [])
       return <div data-testid="knowledge-doc-panel" data-thread={threadId} />
     },
@@ -180,9 +204,10 @@ function createRuntime(label: string): AssistantRuntime {
         return () => listeners.delete(listener)
       },
       cancelRun: () => {
-        runtimeOrder.push(`cancel:${label}`)
+        const order = runtimeOrder
+        order.push(`cancel:${label}`)
         setTimeout(() => {
-          runtimeOrder.push(`settled:${label}`)
+          order.push(`settled:${label}`)
           running = false
           notify()
         }, 0)
@@ -853,6 +878,7 @@ describe('AppShell knowledge doc panel', () => {
 
     await waitForThread('thread-b')
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
+    expect(panelMounts.count).toBe(0)
   })
 
   it('keeps the panel open and follows the selected conversation', async () => {
@@ -1004,13 +1030,15 @@ describe('AppShell routing', () => {
     const editor = await import('@/components/markdown/async-markdown-editor')
     const load = vi.spyOn(editor, 'preloadMarkdownEditor').mockResolvedValue()
     const view = await renderShell('/knowledge/doc-1')
-    await waitFor(() => expect(load).toHaveBeenCalledOnce())
+    await waitFor(() => expect(load).toHaveBeenCalled())
     load.mockRestore()
 
     expect(
       await screen.findByRole('button', { name: '编辑' }),
     ).toBeInTheDocument()
-    expect(knowledgeMocks.visitKnowledgeDocument).toHaveBeenCalledWith('doc-1')
+    expect(
+      knowledgeMocks.visitKnowledgeDocument,
+    ).toHaveBeenCalledExactlyOnceWith('doc-1')
     expect(view.router.state.location.pathname).toBe('/knowledge/doc-1')
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /会话栏/ })).toBeInTheDocument()

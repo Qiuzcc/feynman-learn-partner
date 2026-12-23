@@ -50,7 +50,13 @@ it('只有已接入的服务可选，追加语音只发送该服务密钥', asyn
   await user.type(screen.getByLabelText('API Key'), 'demo')
   await user.click(screen.getByText('测试并接入'))
   await waitFor(() => expect(screen.queryByLabelText('API Key')).toBeNull())
-  expect(JSON.parse(String(transport.mock.calls[1]?.[1]?.body))).toEqual({
+  const writes = transport.mock.calls.filter(
+    ([, init]) => init?.method !== 'GET',
+  )
+  expect(writes).toHaveLength(1)
+  expect(writes[0]?.[0]).toBe(location.origin + '/settings/ai-services')
+  expect(writes[0]?.[1]?.method).toBe('PUT')
+  expect(JSON.parse(String(writes[0]?.[1]?.body))).toEqual({
     action: 'add',
     service: 'speech',
     provider: 'volcengine',
@@ -61,18 +67,29 @@ it('只有已接入的服务可选，追加语音只发送该服务密钥', asyn
 it('换密钥时不回填，阻止套餐，取消会丢弃输入', async () => {
   const user = userEvent.setup(),
     transport = show()
-  await user.click(await screen.findByText('更换密钥'))
+  const changeKey = await screen.findByText('更换密钥')
+  const before = transport.mock.calls.length
+  await user.click(changeKey)
   await user.type(screen.getByLabelText('API Key'), 'sk-sp-fake')
   expect(screen.getByText('测试并更换')).toBeDisabled()
   await user.click(screen.getByText('取消'))
   await user.click(screen.getByText('更换密钥'))
+  expect(transport).toHaveBeenCalledTimes(before)
   expect(screen.getByLabelText('API Key')).toHaveValue('')
-  expect(transport).toHaveBeenCalledTimes(1)
+  expect(
+    transport.mock.calls.filter(([, init]) => init?.method !== 'GET'),
+  ).toHaveLength(0)
 })
 it('重新测试不发送凭据', async () => {
   const transport = show()
   await userEvent.click(await screen.findByText('重新测试'))
-  expect(JSON.parse(String(transport.mock.calls[1]?.[1]?.body))).toEqual({
+  const writes = transport.mock.calls.filter(
+    ([, init]) => init?.method !== 'GET',
+  )
+  expect(writes).toHaveLength(1)
+  expect(writes[0]?.[0]).toBe(location.origin + '/settings/ai-services')
+  expect(writes[0]?.[1]?.method).toBe('PUT')
+  expect(JSON.parse(String(writes[0]?.[1]?.body))).toEqual({
     action: 'retest',
     provider: 'bailian',
     service: 'speech',

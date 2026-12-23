@@ -36,7 +36,7 @@ const key = JSON.stringify([origin, 'alice', 'thread'])
 let controller: AbortController
 let failList = false
 let deniedHistory: number | undefined
-const network = vi.fn<typeof fetch>(async input => {
+const respond: typeof fetch = async input => {
   const path = new URL(String(input)).pathname
   if (path === '/suggestions/welcome') return Response.json({ suggestions: [] })
   if (path === '/conversations')
@@ -51,7 +51,8 @@ const network = vi.fn<typeof fetch>(async input => {
     hasMore: false,
     nextCursor: null,
   })
-})
+}
+const network = vi.fn(respond)
 function Probe() {
   const { loadedThreadId, page, welcomeSuggestions, loading, error } =
     useConversations()
@@ -88,7 +89,7 @@ beforeEach(() => {
   controller = new AbortController()
   failList = false
   deniedHistory = undefined
-  network.mockClear()
+  network.mockClear().mockImplementation(respond)
   vi.stubGlobal('fetch', network)
 })
 afterEach(() => {
@@ -171,18 +172,22 @@ it('keeps the selected thread in memory if storage throws', async () => {
   await screen.findByText('b:history-b')
 })
 it('ignores suggestions delivered after invalidation', async () => {
-  let resolve!: (response: Response) => void
-  network.mockImplementationOnce(
-    () =>
-      new Promise(done => {
-        resolve = done
-      }),
+  const pending = Promise.withResolvers<Response>()
+  network.mockImplementation((input, init) =>
+    new URL(String(input)).pathname === '/suggestions/welcome'
+      ? pending.promise
+      : respond(input, init),
   )
   await start('/chat/new')
   await screen.findByText('new:')
   await act(async () => {
+    expect(
+      network.mock.calls.filter(
+        ([url]) => new URL(String(url)).pathname === '/suggestions/welcome',
+      ),
+    ).toHaveLength(1)
     controller.abort()
-    resolve(Response.json({ suggestions: ['late'] }))
+    pending.resolve(Response.json({ suggestions: ['late'] }))
   })
   expect(screen.getByTestId('state').textContent).toBe('new:')
 })

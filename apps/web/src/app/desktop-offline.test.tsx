@@ -2,6 +2,7 @@ import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 
+import { Session } from '@/features/auth/session'
 import * as auth from '@/features/auth/api'
 import { renderWithRouter } from '@/test/router'
 
@@ -12,29 +13,29 @@ vi.mock('@/lib/config', async importOriginal => ({
 
 it('keeps the desktop workspace blocked through retries until the session resolves', async () => {
   const user = userEvent.setup()
-  let finish!: (account: null) => void
-  vi.spyOn(auth, 'readAccount')
-    .mockRejectedValueOnce(new Error('offline'))
-    .mockRejectedValueOnce(new Error('still offline'))
-    .mockImplementationOnce(
-      () =>
-        new Promise(resolve => {
-          finish = resolve
-        }),
-    )
-
+  const checking = Promise.withResolvers<null>()
+  let phase: 'offline' | 'still offline' | 'checking' = 'offline'
+  const read = vi.spyOn(auth, 'readAccount').mockImplementation(async () => {
+    if (phase === 'checking') return checking.promise
+    throw new Error(phase)
+  })
   await renderWithRouter({ liveSession: true })
   const main = await screen.findByRole('main')
   await within(main).findByRole('alert')
   expect(screen.queryByRole('textbox')).toBeNull()
   expect(screen.getByRole('button', { name: '游客' })).toBeDisabled()
   const retry = within(main).getByRole('button', { name: '重新连接' })
+  const before = read.mock.calls.length
+  phase = 'still offline'
   await user.click(retry)
+  expect(read).toHaveBeenCalledTimes(before + 1)
   expect(retry).toBeEnabled()
+  phase = 'checking'
   await user.click(retry)
+  expect(read).toHaveBeenCalledTimes(before + 2)
   expect(retry).toBeDisabled()
   expect(screen.queryByRole('textbox')).toBeNull()
-  await act(async () => finish(null))
+  await act(async () => checking.resolve(null))
   expect(await screen.findByRole('textbox')).toBeEnabled()
   expect(screen.queryByRole('alert')).toBeNull()
 })
@@ -62,6 +63,41 @@ it('blocks private content and retries verification when storage becomes availab
     expect(read).toHaveBeenCalled()
   } finally {
     storage.mockRestore()
+    read.mockRestore()
+  }
+})
+
+it('rejects a late verification from the previous workspace', async () => {
+  const previous = {
+    kind: 'member' as const,
+    id: 'a',
+    name: 'A',
+    email: 'a@example.org',
+  }
+  const current = { ...previous, id: 'b', name: 'B' }
+  const late = Promise.withResolvers<auth.Account>()
+  const read = vi.spyOn(auth, 'readAccount').mockResolvedValue(previous)
+  const session = new Session()
+  try {
+    await session.verify()
+    if (session.state.kind !== 'ready') throw Error('expected ready session')
+    const { scope } = session.state
+    read.mockReturnValue(late.promise)
+    const stale = session.verify()
+    const signal = read.mock.calls.at(-1)![0]
+    read.mockResolvedValue(current)
+    await session.verify()
+    expect(signal.aborted).toBe(true)
+    expect(scope.signal.aborted).toBe(true)
+    late.resolve(previous)
+    await stale
+    expect(session.state).toMatchObject({
+      kind: 'ready',
+      account: current,
+      scope: { userId: 'b' },
+    })
+  } finally {
+    session.dispose()
     read.mockRestore()
   }
 })

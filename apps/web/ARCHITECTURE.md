@@ -4,7 +4,7 @@ Web 在浏览器和桌面容器中共用 React 应用。桌面主进程在页面
 
 ## 入口与职责
 
-[main.tsx](src/main.tsx) 挂载 [App](src/app/app.tsx)。全局 Provider 提供主题、字号和会话，TanStack Router 使用 hash 历史。[根路由](src/routes/__root.tsx) 进入 [WorkspaceGate](src/app/workspace/workspace-gate.tsx)，根据身份、连接状态和导航意图决定显示游客外壳、离线页还是已登录工作区。
+[main.tsx](src/main.tsx) 在共用根的 React StrictMode 内挂载 [App](src/app/app.tsx)。Web 和桌面开发环境会额外检查渲染、Effect 和 ref 的清理，生产构建不执行开发重放。全局 Provider 提供主题、字号和会话，TanStack Router 使用 hash 历史。[根路由](src/routes/__root.tsx) 进入 [WorkspaceGate](src/app/workspace/workspace-gate.tsx)，根据身份、连接状态和导航意图决定显示游客外壳、离线页还是已登录工作区。
 
 | 位置                       | 负责的决策                                                          | 边界                                                                                                                                                         |
 | -------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -105,6 +105,7 @@ Web 在浏览器和桌面容器中共用 React 应用。桌面主进程在页面
 ## Markdown 阅读与编辑
 
 - 对话区用 Streamdown，知识文档生成面板和知识库用 `components/markdown/MarkdownEditor`。两者共享 `globals.css` 的主题变量，彼此不引用。知识库详情使用 `comfortable`，生成面板使用 `compact`。密度只控制编辑器内部的标题、行高和段距等排版，切换时保留同一实例。聊天消息的阅读列和排版独立。编辑器保留 Crepe 的编辑能力，`markdown-editor.css` 只适配编辑器内的 ProseMirror、CodeMirror 和公式等节点。入口决定边距和垂直滚动容器，宽表格、公式和代码在块内横向滚动。
+- 每次编辑器挂载独占一个 DOM 宿主。若初始化前已经清理，跳过创建。若创建尚未完成，先移除宿主和监听，等待创建结束再销毁该实例。旧回调不能更新当前文档的内容或就绪状态。
 - 文档身份、草稿、保存和失败恢复由功能入口管理。知识库详情依据编辑器提供的标题目标管理目录和进度，编辑器内部负责识别首标题和只读标记。快捷保存、取消和返回前通过编辑器句柄同步最新输入，显式放弃修改时重建干净的编辑会话。同一文档切换只读状态时保留编辑器实例，借助 CodeMirror 扩展同步已有代码块的只读状态。两个入口都用 `flushOnBlur`，在正文或嵌套代码编辑器失焦时同步尚未发布的输入。
 - 升级 Crepe 时运行 `pnpm --filter web test markdown-editor mermaid-host mermaid-preview`。验证 PreviewPanel 清洗后仍保留纯文本标记，重新写入预览时不覆盖相邻挂载点，原生预览按钮和源码显隐状态保持同步。另在浏览器检查窄屏、深浅主题、滚轮、全屏和编辑后立即保存。
 
@@ -138,9 +139,11 @@ Web 在浏览器和桌面容器中共用 React 应用。桌面主进程在页面
 
 [WorkspaceProviders](src/app/providers/workspace-providers.tsx) 在工作区内组合会话、知识文档和运行时视图。[ConversationsProvider](src/features/chat/conversations/conversations-provider.tsx) 协调会话列表、选中会话、历史页、切换与运行记录。
 
-[ChatRuntimeHost](src/features/chat/runtime/chat-runtime-host.tsx) 保持活动或正在生成的运行时挂载。页面通过 [useChatRuntimeViewRef](src/features/chat/runtime/chat-runtime-view-context.tsx) 注册视图目标。只有 `runtimeKey` 匹配的 Slot 才通过 Portal 渲染到该目标。因此切换页面不需要重建正在生成的运行时，也不会把另一个会话的内容投到当前页面。游客编辑提交前由 Slot 暂存消息，明确拒绝时恢复原回复及编辑内容。请求结果不明时按会话和消息 ID 读取历史，只允许当前 Scope 的最后一次请求更新视图。
+[ChatRuntimeHost](src/features/chat/runtime/chat-runtime-host.tsx) 保持活动、已预留或正在生成的运行时挂载。注册表持有运行记录，Slot 只负责绑定实例并在清理时释放该次绑定。释放在微任务内核对绑定身份，同轮重绑不会清除新实例。工作区取消时立即清空记录和预留并取消运行，Provider 真正卸载时执行兜底清理。页面通过 [useChatRuntimeViewRef](src/features/chat/runtime/chat-runtime-view-context.tsx) 注册视图目标。只有 `runtimeKey` 匹配的 Slot 才通过 Portal 渲染到该目标。因此切换页面不需要重建正在生成的运行时，也不会把另一个会话的内容投到当前页面。游客编辑提交前由 Slot 暂存消息，明确拒绝时恢复原回复及编辑内容。请求结果不明时按会话和消息 ID 读取历史，只允许当前 Scope 的最后一次请求更新视图。
 
 ## 检查范围与演进
+
+[测试公共配置](src/test/setup.ts) 默认对 Testing Library 的 render 和 renderHook 启用 StrictMode。测试应覆盖清理后重建和旧响应晚到。读取可以取消重启，写入和计费请求按用户意图核对实际发出次数。
 
 **已执行的约束。** [ESLint](eslint.config.mjs) 提示直接违规。[依赖图检查](scripts/architecture/dependency-graph.ts)解析生产源码中的静态可识别引用，包括类型、重导出和字符串字面量的动态导入，检查文件、功能模块及 chat 职责目录的循环，以及现行方向约束。模块内传递的业务策略仍需要审查接口和调用方。
 

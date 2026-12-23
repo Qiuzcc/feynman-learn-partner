@@ -84,40 +84,44 @@ export function DocumentPage({
 
   useEffect(() => {
     if (scope.signal.aborted || !documentId) return
-    let active = true
+    const controller = new AbortController()
+    const signal = AbortSignal.any([scope.signal, controller.signal])
+    const current = () =>
+      !signal.aborted && currentRequestKey.current === requestKey
 
-    void knowledgeApi(scope)
-      .visitKnowledgeDocument(documentId)
-      .then(loaded => {
-        if (!active || scope.signal.aborted) return
-        // A new document/resource always starts in the safe readonly state.
-        setIsEditing(false)
-        setSaving(false)
-        setFavoritePending(false)
-        setIntent(null)
-        setDocument(loaded)
-        setDraft(loaded.content)
-        setError(null)
-      })
-      .catch(cause => {
-        if (!active || scope.signal.aborted) return
-        setIsEditing(false)
-        setSaving(false)
-        setFavoritePending(false)
-        setIntent(null)
-        setDocument(null)
-        setDraft('')
-        if (unavailable(cause))
-          void navigate({ to: '/knowledge', replace: true })
-        else setError(errorMessage(cause))
-      })
-      .finally(() => {
-        if (active && !scope.signal.aborted) setLoadedKey(requestKey)
-      })
-
-    return () => {
-      active = false
-    }
+    // visit 会更新最近访问时间，派发前确认本次挂载仍然有效。
+    queueMicrotask(() => {
+      if (!current()) return
+      void knowledgeApi({ ...scope, signal })
+        .visitKnowledgeDocument(documentId)
+        .then(loaded => {
+          if (!current()) return
+          // A new document/resource always starts in the safe readonly state.
+          setIsEditing(false)
+          setSaving(false)
+          setFavoritePending(false)
+          setIntent(null)
+          setDocument(loaded)
+          setDraft(loaded.content)
+          setError(null)
+        })
+        .catch(cause => {
+          if (!current()) return
+          setIsEditing(false)
+          setSaving(false)
+          setFavoritePending(false)
+          setIntent(null)
+          setDocument(null)
+          setDraft('')
+          if (unavailable(cause))
+            void navigate({ to: '/knowledge', replace: true })
+          else setError(errorMessage(cause))
+        })
+        .finally(() => {
+          if (current()) setLoadedKey(requestKey)
+        })
+    })
+    return () => controller.abort()
   }, [documentId, requestKey, scope, navigate, setDraft])
 
   const isCurrent = () =>

@@ -103,12 +103,14 @@ describe('ModelSettings', () => {
 
   it('shows a retryable error when loading fails', async () => {
     const user = userEvent.setup()
-    apiMocks.getSettings.mockRejectedValueOnce(new Error('offline'))
+    apiMocks.getSettings.mockRejectedValue(new Error('offline'))
     render(<ModelSettings />, { wrapper: withWorkspaceScope() })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('offline')
-    apiMocks.getSettings.mockResolvedValueOnce(snapshot)
+    const before = apiMocks.getSettings.mock.calls.length
+    apiMocks.getSettings.mockResolvedValue(snapshot)
     await user.click(screen.getByRole('button', { name: '重试' }))
+    expect(apiMocks.getSettings).toHaveBeenCalledTimes(before + 1)
     expect(await screen.findByText('gpt-5')).toBeInTheDocument()
   })
 
@@ -116,7 +118,7 @@ describe('ModelSettings', () => {
     const user = userEvent.setup()
     render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
-
+    const before = apiMocks.getSettings.mock.calls.length
     await user.click(screen.getByRole('button', { name: '添加模型' }))
     expect(
       await screen.findByRole('dialog', { name: '添加模型' }),
@@ -143,7 +145,8 @@ describe('ModelSettings', () => {
         apiKey: 'new-key',
       }),
     )
-    expect(apiMocks.getSettings).toHaveBeenCalledTimes(1)
+    expect(apiMocks.createModels).toHaveBeenCalledTimes(1)
+    expect(apiMocks.getSettings).toHaveBeenCalledTimes(before)
   })
 
   it('keeps the dialog and entered key visible when saving fails', async () => {
@@ -151,7 +154,7 @@ describe('ModelSettings', () => {
     apiMocks.createModels.mockRejectedValueOnce(new Error('连接失败'))
     render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
-
+    const before = apiMocks.getSettings.mock.calls.length
     await user.click(screen.getByRole('button', { name: '添加模型' }))
     expect(
       await screen.findByRole('dialog', { name: '添加模型' }),
@@ -170,7 +173,8 @@ describe('ModelSettings', () => {
       '连接失败',
     )
     expect(within(dialog).getByLabelText('API Key')).toHaveValue('new-key')
-    expect(apiMocks.getSettings).toHaveBeenCalledTimes(1)
+    expect(apiMocks.createModels).toHaveBeenCalledTimes(1)
+    expect(apiMocks.getSettings).toHaveBeenCalledTimes(before)
   })
 
   it('re-tests a row through an idempotent update without creating a model', async () => {

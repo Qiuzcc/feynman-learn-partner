@@ -41,9 +41,13 @@ it('搜索单选只预览，取消不请求，切换失败保留原供应商', a
   vi.stubGlobal('fetch', transport)
   render(<WebSearchSettings />, { wrapper: withWorkspaceScope() })
   const ali = await screen.findByRole('radio', { name: /阿里云百炼/ })
+  const before = transport.mock.calls.length
   await user.click(ali)
   await user.click(screen.getByText('取消'))
-  expect(transport).toHaveBeenCalledTimes(1)
+  expect(transport).toHaveBeenCalledTimes(before)
+  expect(
+    transport.mock.calls.filter(([, init]) => init?.method !== 'GET'),
+  ).toHaveLength(0)
   expect(screen.getByRole('radio', { name: /DeepSeek/ })).toBeChecked()
   await user.click(ali)
   await user.click(screen.getByText('测试并切换'))
@@ -51,7 +55,13 @@ it('搜索单选只预览，取消不请求，切换失败保留原供应商', a
   expect(screen.getByText('当前使用').closest('label')).toHaveTextContent(
     'DeepSeek',
   )
-  expect(JSON.parse(String(transport.mock.calls[1]?.[1]?.body))).toEqual({
+  const writes = transport.mock.calls.filter(
+    ([, init]) => init?.method !== 'GET',
+  )
+  expect(writes).toHaveLength(1)
+  expect(writes[0]?.[0]).toBe(location.origin + '/settings/ai-services')
+  expect(writes[0]?.[1]?.method).toBe('PUT')
+  expect(JSON.parse(String(writes[0]?.[1]?.body))).toEqual({
     action: 'switch',
     service: 'webSearch',
     provider: 'bailian',

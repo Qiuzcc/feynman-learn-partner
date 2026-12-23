@@ -1,3 +1,4 @@
+import { useConversations } from '../conversations/conversations-context'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
 import { useState } from 'react'
@@ -69,9 +70,16 @@ const conversation = {
 }
 
 function Harness() {
+  const { activeRuntimeKey, records } = useConversations()
+  const active = records.find(r => r.runtimeKey === activeRuntimeKey)
   const [showChat, setShowChat] = useState(true)
   return (
     <>
+      <span
+        data-testid="binding"
+        data-key={active?.runtimeKey}
+        data-thread={active?.threadId}
+      />
       <button type="button" onClick={() => setShowChat(value => !value)}>
         Toggle chat
       </button>
@@ -291,6 +299,24 @@ describe('persistent runtime view integration', () => {
         { role: 'user', parts: [{ type: 'text', text: '帮我规划今天的任务' }] },
       ],
     })
+  })
+
+  it('keeps one live binding through draft promotion', async () => {
+    apiMocks.listConversations.mockResolvedValue([])
+    apiMocks.createConversation.mockResolvedValue(conversation)
+    const requests = captureChatRequests()
+    const user = userEvent.setup()
+    await renderChat('/chat/new')
+    const input = await screen.findByLabelText('消息输入框')
+    const binding = screen.getByTestId('binding')
+    const key = binding.dataset.key
+    expect(key).toBeTruthy()
+    await user.type(input, 'hello')
+    await user.click(screen.getByRole('button', { name: '发送消息' }))
+    await waitFor(() => expect(requests).toHaveLength(1))
+    expect(binding.dataset.thread).toBe(conversation.id)
+    expect(binding.dataset.key).toBe(key)
+    expect(apiMocks.createConversation).toHaveBeenCalledOnce()
   })
 
   it('keeps suggestions mounted but hidden while the composer has text', async () => {

@@ -407,14 +407,17 @@ it('waits for the in-flight draft save and prevents delayed writes after discard
 })
 
 it('rechecks the review stage when another window saved a draft before our first poll', async () => {
-  apiMocks.listKnowledgeDocRuns
-    .mockResolvedValueOnce([makeRun({ status: 'running', outline: null })])
-    .mockResolvedValue([makeRun({ draft: '来自另一窗口' })])
+  apiMocks.listKnowledgeDocRuns.mockResolvedValue([
+    makeRun({ status: 'running', outline: null }),
+  ])
   apiMocks.cancelKnowledgeDocRun.mockRejectedValueOnce(
     new ConversationApiError('draft', 409, null, 'DRAFT_CONFIRMATION_REQUIRED'),
   )
   const h = renderProvider()
   await flush()
+  apiMocks.listKnowledgeDocRuns.mockResolvedValue([
+    makeRun({ draft: '来自另一窗口' }),
+  ])
   act(() => h.value.requestCancel())
   await flush()
   expect(h.value.run?.draft).toBe('来自另一窗口')

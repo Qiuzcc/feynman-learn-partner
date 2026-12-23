@@ -254,15 +254,16 @@ describe('AddModelDialog', () => {
 
   it('retries loading provider presets after a failure', async () => {
     const user = userEvent.setup()
-    apiMocks.getSettings
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce(snapshot)
+    apiMocks.getSettings.mockRejectedValue(new Error('offline'))
     render(<AddModelDialog open onClose={vi.fn()} onSaved={vi.fn()} />, {
       wrapper: withWorkspaceScope(),
     })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('offline')
+    const before = apiMocks.getSettings.mock.calls.length
+    apiMocks.getSettings.mockResolvedValue(snapshot)
     await user.click(screen.getByRole('button', { name: '重试' }))
+    expect(apiMocks.getSettings).toHaveBeenCalledTimes(before + 1)
     await user.selectOptions(
       await screen.findByRole('combobox', { name: '供应商' }),
       'deepseek',

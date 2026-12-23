@@ -165,32 +165,35 @@ export function KnowledgePage({
 
   useEffect(() => {
     if (scope.signal.aborted) return
-    let active = true
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, scope.signal])
     const isCurrent = () =>
-      active && !scope.signal.aborted && reloadVersion === latestVersion.current
+      !signal.aborted &&
+      requestKey === currentRequestKey.current &&
+      reloadVersion === latestVersion.current
 
-    void knowledgeApi(scope)
-      .listKnowledgeDocuments({
-        tab,
-        query: debouncedQuery,
-        sort,
-      })
-      .then(result => {
-        if (!isCurrent()) return
-        if (tab === 'recent' && !debouncedQuery.trim())
-          setTotal({ scope, count: result.length })
-        setDocuments(result)
-        setCompleted({ key: loadKey, error: null })
-      })
-      .catch(cause => {
-        if (!isCurrent()) return
-        setCompleted({ key: loadKey, error: errorMessage(cause) })
-      })
-
-    return () => {
-      active = false
-    }
-  }, [debouncedQuery, loadKey, reloadVersion, scope, sort, tab])
+    queueMicrotask(() => {
+      if (!isCurrent()) return
+      void knowledgeApi({ ...scope, signal })
+        .listKnowledgeDocuments({
+          tab,
+          query: debouncedQuery,
+          sort,
+        })
+        .then(result => {
+          if (!isCurrent()) return
+          if (tab === 'recent' && !debouncedQuery.trim())
+            setTotal({ scope, count: result.length })
+          setDocuments(result)
+          setCompleted({ key: loadKey, error: null })
+        })
+        .catch(cause => {
+          if (!isCurrent()) return
+          setCompleted({ key: loadKey, error: errorMessage(cause) })
+        })
+    })
+    return () => controller.abort()
+  }, [debouncedQuery, loadKey, requestKey, reloadVersion, scope, sort, tab])
 
   const beginMutation = useCallback((id: string) => {
     if (pendingRef.current.has(id)) return false

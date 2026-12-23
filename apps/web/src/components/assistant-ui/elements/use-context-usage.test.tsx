@@ -18,6 +18,19 @@ function setMessages(messages: unknown[]) {
   )
 }
 
+function pendingEstimate() {
+  const pending = Promise.withResolvers<number>()
+  const signals: AbortSignal[] = []
+  return {
+    resolve: pending.resolve,
+    load: (signal: AbortSignal) => {
+      signals.push(signal)
+      return pending.promise
+    },
+    active: () => signals.filter(signal => !signal.aborted),
+  }
+}
+
 beforeEach(() => {
   mocks.useAuiState.mockReset()
 })
@@ -114,6 +127,29 @@ describe('useContextUsage', () => {
     await waitFor(() => expect(result.current.used).toBe(33))
   })
 
+  it('keeps only the current estimate while pending', async () => {
+    setMessages([{ id: 'shared-id', role: 'assistant' }])
+    const a = pendingEstimate(),
+      b = pendingEstimate(),
+      c = pendingEstimate()
+    const { result, rerender, unmount } = renderHook(
+      load => useContextUsage(false, load),
+      { initialProps: a.load },
+    )
+    expect(a.active()).toHaveLength(1)
+    rerender(b.load)
+    expect(a.active()).toHaveLength(0)
+    expect(b.active()).toHaveLength(1)
+    await act(async () => b.resolve(33))
+    expect(result.current.used).toBe(33)
+    await act(async () => a.resolve(500))
+    expect(result.current.used).toBe(33)
+    rerender(c.load)
+    expect(c.active()).toHaveLength(1)
+    unmount()
+    expect(c.active()).toHaveLength(0)
+  })
+
   it('does not request an estimate for a draft', () => {
     setMessages([])
     const load = vi.fn()
@@ -123,11 +159,11 @@ describe('useContextUsage', () => {
   })
 
   it('ignores a late estimate after a newer reply arrives', async () => {
-    const pending = Promise.withResolvers<number>()
-    const load = vi.fn(() => pending.promise)
+    const pending = pendingEstimate()
+    const { load } = pending
     setMessages([{ id: 'a', role: 'assistant' }])
     const { result, rerender } = renderHook(() => useContextUsage(false, load))
-    expect(load).toHaveBeenCalledOnce()
+    expect(pending.active()).toHaveLength(1)
     setMessages([
       {
         id: 'b',
@@ -136,6 +172,7 @@ describe('useContextUsage', () => {
       },
     ])
     rerender()
+    expect(pending.active()).toHaveLength(0)
     await act(async () => pending.resolve(500))
     expect(result.current).toMatchObject({ used: 80, messageId: 'b' })
   })
@@ -188,8 +225,10 @@ describe('useContextUsage', () => {
   ])('estimates usage for %s', async (_label, message) => {
     setMessages([message])
 
-    const load = vi.fn().mockResolvedValue(500)
-    const { result } = renderHook(() => useContextUsage(false, load))
+    const pending = pendingEstimate()
+    const { result } = renderHook(() => useContextUsage(false, pending.load))
+    expect(pending.active()).toHaveLength(1)
+    await act(async () => pending.resolve(500))
     await waitFor(() =>
       expect(result.current).toMatchObject({
         used: 500,
@@ -197,6 +236,6 @@ describe('useContextUsage', () => {
         estimated: true,
       }),
     )
-    expect(load).toHaveBeenCalledOnce()
+    expect(pending.active()).toHaveLength(0)
   })
 })

@@ -201,7 +201,6 @@ function createValue(
     canStartRun: true,
     attachRuntime: vi.fn(),
     updateRuntimeRunning: vi.fn(),
-    detachRuntime: vi.fn(),
     tryReserveRun: vi.fn(() => true),
     releaseRun: vi.fn(),
     previewTitle: vi.fn(),
@@ -512,12 +511,14 @@ describe('ChatRoute', () => {
   })
 
   it('does not detach the persistent runtime on unmount', async () => {
-    const detachRuntime = vi.fn()
-    const { unmount } = await renderRoute(createValue({ detachRuntime }))
+    const release = vi.fn()
+    const attachRuntime = vi.fn(() => release)
+    const { unmount } = await renderRoute(createValue({ attachRuntime }))
 
     expect(screen.getByTestId('assistant')).toBeInTheDocument()
     unmount()
-    expect(detachRuntime).not.toHaveBeenCalled()
+    expect(attachRuntime).not.toHaveBeenCalled()
+    expect(release).not.toHaveBeenCalled()
   })
 
   it('hides the page header in draft and keeps the sidebar toggle working', async () => {
