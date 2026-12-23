@@ -2,7 +2,7 @@ import type { Scope } from '../workspace'
 
 export function workspaceFetch(
   { origin, userId, signal, onInvalid }: Scope,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl?: typeof fetch,
 ): typeof fetch {
   return async (input, init) => {
     const request = input instanceof Request ? input : undefined
@@ -15,7 +15,9 @@ export function workspaceFetch(
     const caller = init?.signal ?? request?.signal
     const combined = caller ? AbortSignal.any([signal, caller]) : signal
     combined.throwIfAborted()
-    const response = await fetchImpl(request ?? url.href, {
+    // Long-lived transports must respect later changes to browser consent.
+    const send = fetchImpl ?? fetch
+    const response = await send(request ?? url.href, {
       ...init,
       headers,
       credentials: 'include',

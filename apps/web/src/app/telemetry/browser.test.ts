@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { browserOptions, guardFetch } from './browser'
 import { vi } from 'vitest'
+import { workspaceFetch } from '@/lib/http/workspace-fetch'
+import { testScope } from '@/test/scope'
 const config = {
   enabled: true,
   endpoint:
@@ -55,17 +57,18 @@ it('runs pinned SDK with a fake network and restores fetch on revocation', async
   vi.stubGlobal('fetch', original)
   const controller = new AbortController()
   try {
+    // The chat transport may be created before the user opts in.
+    const send = workspaceFetch({ ...testScope, origin: location.origin })
     const { loadBrowser } = await import('./browser')
     const adapter = await loadBrowser(
       { ...config, tracePercent: 100 },
       controller.signal,
     )
     await window.fetch(location.origin + '/api/auth', { redirect: 'error' })
-    await window.fetch(location.origin + '/chat/personalAssistant', {
-      redirect: 'error',
-    })
+    await send('/chat/personalAssistant', { method: 'POST' })
     expect(new Headers(calls[0].headers).has('traceparent')).toBe(false)
     const headers = new Headers(calls[1].headers)
+    expect(headers.get('X-Expected-User-Id')).toBe(testScope.userId)
     expect(headers.has('baggage')).toBe(false)
     expect(headers.has('tracestate')).toBe(false)
     expect(headers.get('traceparent')).toMatch(/^00-/)
@@ -79,6 +82,9 @@ it('runs pinned SDK with a fake network and restores fetch on revocation', async
     )
     controller.abort()
     expect(window.fetch).toBe(original)
+    const before = calls.length
+    await send('/chat/personalAssistant', { method: 'POST' })
+    expect(new Headers(calls[before].headers).has('traceparent')).toBe(false)
   } finally {
     controller.abort()
     vi.unstubAllGlobals()
