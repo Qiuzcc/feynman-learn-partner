@@ -4,6 +4,8 @@
 
 开发前端或后端，请从[本地开发](#本地开发)开始。想用 Docker 运行整套服务，请直接看 [Docker 自托管](#docker-自托管)。云服务器使用独立 PostgreSQL 时请看 [ECS 与 RDS 部署](#ecs-与-rds-部署)。
 
+线上异常排查请参阅[可选云遥测与值班手册](docs/operations/production-observability.md)。Web、桌面和 Agent 分端启用，默认关闭，独立于 Mastra 观测库。
+
 云端可提供[游客公共服务](docs/operations/guest-public-services.md)。首次发问或进入知识库、复述页时按需建立游客工作区。游客可导出成果，登录或注册后仅使用个人配置，游客记录不会转入账号。部署默认未配置公共凭据。
 
 使用个人服务首次复述时，先在知识库导入 Markdown，再配置默认模型和语音识别。旧版用户升级前请先阅读[费曼复述使用与部署](docs/operations/retelling.md)，了解工作记忆切换、清理和回退边界。
