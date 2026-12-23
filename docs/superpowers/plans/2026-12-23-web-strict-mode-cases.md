@@ -75,3 +75,5 @@
 
 - Task 3 · 严格组额外出现 `markdown-editor.integration.test.tsx` 的 `closes fullscreen on masking and keeps wheel scrolling outside the diagram zoom handler` 失败。
 - Task 11 · 普通组在第 64 项出现间歇性失败，首次全量 1048/1049。单文件两次运行结果不同。
+
+- Task 12 · 欢迎请求延后后，普通组的 workspace-recovery 首个请求变为列表。改为仅挂起建议路径，两组各 12 项通过。全量对照均通过 1068 项，原 1049 项无缺失。

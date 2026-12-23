@@ -1,3 +1,4 @@
+import { observeRequests } from './observe-requests.mjs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -60,6 +61,16 @@ async function enterGuestPage(page, name, control) {
   assert.equal(await page.getByRole('alert').count(), 0)
 }
 
+function verifyFirstTurn(requests) {
+  for (const path of [
+    '/guest-sessions',
+    '/conversations',
+    '/chat/personalAssistant',
+  ])
+    requests.verify('POST', path, 1)
+  requests.verify('POST', '/suggestions/welcome', 0)
+}
+
 async function exercise(page, home, { email, password, control }) {
   const button = (name, root = page) =>
     root.getByRole('button', { name, exact: true })
@@ -106,6 +117,7 @@ async function exercise(page, home, { email, password, control }) {
     )
       sends++
   }
+  const requests = observeRequests(page)
   page.on('response', remember)
   let step = '01 游客首页'
   try {
@@ -123,11 +135,36 @@ async function exercise(page, home, { email, password, control }) {
     )
     await page.keyboard.press('Escape')
     step = '02 首问与历史'
-    await send('解释散射')
+    const held = Promise.withResolvers()
+    await page.route(
+      '**/chat/personalAssistant',
+      async route => {
+        await held.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    try {
+      await Promise.all([
+        page.waitForRequest('**/chat/personalAssistant'),
+        send('解释散射'),
+      ])
+      await menu('知识库')
+      await button('导入 Markdown').waitFor()
+    } finally {
+      held.resolve()
+    }
+    await page
+      .getByRole('navigation', { name: '会话列表' })
+      .getByRole('button', { name: /^打开 / })
+      .first()
+      .click()
     const answer = 'reply:deepseek-flash'
     await visible(answer)
     assert.equal(creates, 1)
     assert.equal(sends, 1)
+    verifyFirstTurn(requests)
+    assert.ok(await input.isEnabled())
     await page.reload()
     await visible(answer)
     const thread = page.url()
@@ -333,6 +370,8 @@ async function exercise(page, home, { email, password, control }) {
     await fresh.close()
   } catch (e) {
     throw Error(step, { cause: e })
+  } finally {
+    requests.dispose()
   }
 }
 
@@ -484,6 +523,7 @@ async function desktopCheck(base, home, fixture, control) {
     const win = await windowReady()
     win.setDefaultTimeout(12000)
     await win.getByRole('button', { name: 'DeepSeek Flash' }).waitFor()
+    const requests = observeRequests(win)
     const input = win.getByLabel('消息输入框')
     const created = win.waitForResponse(
       r => r.url().endsWith('/guest-sessions') && r.status() === 201,
@@ -493,6 +533,8 @@ async function desktopCheck(base, home, fixture, control) {
     await control('remember', (await (await created).json()).userId)
     const reply = win.getByText('reply:deepseek-flash', { exact: true })
     await reply.waitFor()
+    verifyFirstTurn(requests)
+    requests.dispose()
     await win.clock.setFixedTime(new Date())
     await win.evaluate(() => window.dispatchEvent(new Event('blur')))
     await win.clock.setFixedTime(new Date(Date.now() + 3700000))
@@ -527,6 +569,16 @@ async function desktopCheck(base, home, fixture, control) {
     ])
     assert.equal(result, 'completed')
     assert.match(await readFile(path, 'utf8'), /reply:deepseek-flash/)
+    await win.route('**/auth/get-session', route =>
+      route.abort('internetdisconnected'),
+    )
+    await win.reload()
+    const retry = win.getByRole('button', { name: '重新连接' })
+    await retry.waitFor()
+    assert.equal(await input.count(), 0)
+    await win.unroute('**/auth/get-session')
+    await retry.click()
+    await reply.waitFor()
     await checkDesktopLayout(app, win)
     await win.getByRole('button', { name: '游客', exact: true }).click()
     await win.getByRole('dialog').getByRole('note').waitFor()

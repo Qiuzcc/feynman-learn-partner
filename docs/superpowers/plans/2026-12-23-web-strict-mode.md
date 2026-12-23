@@ -251,11 +251,11 @@ expect(result.current.runningCount).toBe(0)
 
 **接口**　保持 `runJourney()`、`GUEST_DESKTOP=1` 和原来的测试入口。只在测试脚本内新增 `observeRequests(page)`，返回 `{ count(method, pathname), dispose() }`，count 返回数字，dispose 解绑监听。客户端按 request 计数，另按 response 记录收到服务端响应的次数和状态。若发生取消，使用夹具端的临时请求日志核对是否到达。已有 `control('count')` 只记录模拟厂商总调用增量，不代替某个路由的次数。
 
-- [ ] **写验收断言**　游客首发在首条回答可见时核对 `assert.equal(count('POST', '/guest-sessions'), 1)`、`assert.equal(count('POST', '/conversations'), 1)`、`assert.equal(count('POST', '/chat/personalAssistant'), 1)`。匿名欢迎建议为零。正式账号配置模拟服务后刷新进入允许建议的工作区，断言 `assert.equal(count('POST', '/suggestions/welcome') - before, 1)`，再开草稿增量为零。一次进入文档只产生一个对应 visit POST，保存仅一次 PATCH。
-- [ ] **验证断言能发现回退**　用隔离的计数器夹具连续传入两次同路径 POST，确认单次断言失败。移除故意重复输入后执行真实旅程。保留原脚本所有断言，记录失败动作和脱敏计数，不记录正文、Cookie 或密钥。
-- [ ] **补足真实交互**　用已有游客会话切换知识库再返回，验证历史和输入。以可控的模拟流验证生成中切页不取消。临时测试文档 A 含导入标记和代码块，B 含普通正文。快速切换 A/B，验证唯一的当前编辑器、目录与只读权限，编辑保存后重新进入，确认无旧内容覆盖。覆盖确认框重开焦点、换户、桌面离线恢复和模拟录音释放。用单独数据避免改变原复述旅程的 1 份文档、1 次完成、2 轮报告断言。
-- [ ] **验证全量**　`pnpm --filter web test`，再以相同 worker 数运行 `pnpm --filter web exec vitest run --maxWorkers=5 --reporter=json --outputFile="$STRICT_DIR/normal-final.json"` 和 `webStrict --reporter=json --outputFile="$STRICT_DIR/strict-final.json"`。按基线文件、全名和重复次数比对两组，原 1049 项及新增用例均通过，64 行有证据，未挂起或跳过。检查渲染、初始化、ref、监听清理、控制台及第三方警告，区分已有 jsdom 环境提示。新增生命周期问题回到所属任务修复。
-- [ ] **运行双端旅程**　在隔离测试 PostgreSQL、Chromium、Electron 可用的环境按下列顺序执行。先验证现有普通入口。对照严格入口时仅在本次本地测试中暂用 Task 13 的根包裹，完成后只撤回本次临时入口差异。不要把普通入口跑通计作严格入口验收。运行夹具时使用独立端口、临时用户目录、模拟音频和模型，退出后关闭本次进程。
+- [x] **写验收断言**　游客首发在首条回答可见时核对 `assert.equal(count('POST', '/guest-sessions'), 1)`、`assert.equal(count('POST', '/conversations'), 1)`、`assert.equal(count('POST', '/chat/personalAssistant'), 1)`。匿名欢迎建议为零。正式账号配置模拟服务后刷新进入允许建议的工作区，断言 `assert.equal(count('POST', '/suggestions/welcome') - before, 1)`，再开草稿增量为零。一次进入文档只产生一个对应 visit POST，保存仅一次 PATCH。
+- [x] **验证断言能发现回退**　用隔离的计数器夹具连续传入两次同路径 POST，确认单次断言失败。移除故意重复输入后执行真实旅程。保留原脚本所有断言，记录失败动作和脱敏计数，不记录正文、Cookie 或密钥。
+- [x] **补足真实交互**　用已有游客会话切换知识库再返回，验证历史和输入。以可控的模拟流验证生成中切页不取消。临时测试文档 A 含导入标记和代码块，B 含普通正文。快速切换 A/B，验证唯一的当前编辑器、目录与只读权限，编辑保存后重新进入，确认无旧内容覆盖。覆盖确认框重开焦点、换户、桌面离线恢复和模拟录音释放。用单独数据避免改变原复述旅程的 1 份文档、1 次完成、2 轮报告断言。
+- [x] **验证全量**　`pnpm --filter web test`，再以相同 worker 数运行 `pnpm --filter web exec vitest run --maxWorkers=5 --reporter=json --outputFile="$STRICT_DIR/normal-final.json"` 和 `webStrict --reporter=json --outputFile="$STRICT_DIR/strict-final.json"`。按基线文件、全名和重复次数比对两组，原 1049 项及新增用例均通过，64 行有证据，未挂起或跳过。检查渲染、初始化、ref、监听清理、控制台及第三方警告，区分已有 jsdom 环境提示。新增生命周期问题回到所属任务修复。
+- [x] **运行双端旅程**　在隔离测试 PostgreSQL、Chromium、Electron 可用的环境按下列顺序执行。先验证现有普通入口。对照严格入口时仅在本次本地测试中暂用 Task 13 的根包裹，完成后只撤回本次临时入口差异。不要把普通入口跑通计作严格入口验收。运行夹具时使用独立端口、临时用户目录、模拟音频和模型，退出后关闭本次进程。
 
 ```bash
 pnpm db:test:up
@@ -263,7 +263,9 @@ pnpm --filter web exec node --test --test-concurrency=1 scripts/guest-public-ser
 GUEST_DESKTOP=1 pnpm --filter web exec node --test scripts/guest-public-services.browser.mjs
 ```
 
-- [ ] **提交**　`test(web): 验证双端重挂载下的请求次数和交互`。若有重复写入、计费、跨账号更新、生成无法取消、阻塞或丢失内容，不进入默认切换。
+- [x] **提交**　`test(web): 验证双端重挂载下的请求次数和交互`。若有重复写入、计费、跨账号更新、生成无法取消、阻塞或丢失内容，不进入默认切换。
+
+**执行记录**　隔离计数器正确拒绝双 POST。默认命令及两组 5 worker 报告均为 133 文件、1068/1068，按文件和全名含重复次数核对原 1049 项无缺失，新增 19 项。另补修工作区退出后的迟到激活和预留，修正欢迎建议等待夹具。测试 PostgreSQL 健康，普通和临时严格入口的 Chromium 两条、Electron 一条旅程分别通过。根探针分别只建立一次和建立、清理、再建立。游客首问三个 POST 各 1、建议 0，会员刷新建议 1、再开草稿增量 0，文档每次进入 visit 1、保存 PATCH 1。生成中切页、编辑回读、确认焦点、录音释放、换户和桌面重连均通过。普通与严格均有 jsdom scrollTo、脚本标签与 Vue 构建标志提示。
 
 ### Task 13：统一开启 StrictMode 并验收生产构建
 
@@ -307,8 +309,8 @@ pnpm --filter desktop test
 | --- | --- | --- | --- |
 | 迁移基线 | 1 | 提交、版本、双组结果、单例超时 | 已记录于 Task 1 |
 | 聊天、草稿、并发和清理 | 1–2 | 取消次数、首发次数、真实 Host 结果 | 已通过，见 Task 2 |
-| 编辑器 | 3、12 | 停滞用例退出码、8 项原集成及切换结果 | 未执行 |
-| 请求与交互 | 4–11 | 清单 18–64 归因和双组复测 | 未执行 |
-| 全量及真实旅程 | 12 | 用例差集、请求计数、两个开发入口对照 | 未执行 |
+| 编辑器 | 3、12 | 退出 0，原 8 项及 A/B 保存回读通过 | 已通过 |
+| 请求与交互 | 4–11 | 清单 18–64 均有归因及模块结果 | 已通过 |
+| 全量及真实旅程 | 12 | 两组 1068 项，三条旅程各跑两种入口，见 Task 12 | 已通过 |
 | 默认测试与静态检查 | 13 | 临时探针序列、默认全量、类型、依赖、lint | 未执行 |
 | 最终双端 | 13 | Chromium、Electron、两份生产产物与回退检查 | 未执行 |
