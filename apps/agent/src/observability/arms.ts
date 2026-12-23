@@ -39,9 +39,15 @@ export function armsOptions(c: ApmConfig): NodeSDKConfiguration {
       'deployment.environment': mode === 'dev' ? 'local' : 'prod',
       'service.version': release(),
     },
-    instrumentations: Object.fromEntries(
-      plugins.map(k => [k, { enabled: false }]),
-    ),
+    instrumentations: {
+      ...Object.fromEntries(plugins.map(k => [k, { enabled: false }])),
+      runtime: {
+        enabled: true,
+        collectV8HeapMetrics: true,
+        collectGCMetrics: true,
+        collectProcessMetrics: true,
+      },
+    },
     samplingStrategy: {
       strategy: 'parent-based',
       root:
