@@ -18,8 +18,22 @@ const apiMocks = vi.hoisted(() => ({
 
 const conversationState = { scope: testScope }
 
+const calls = vi.hoisted(() => ({
+  readAborted: vi.fn(),
+  writes: [] as AbortSignal[],
+}))
 vi.mock('@/features/knowledge-base/api', () => ({
-  knowledgeApi: () => apiMocks,
+  knowledgeApi: ({ signal }: { signal: AbortSignal }) => ({
+    ...apiMocks,
+    listKnowledgeDocuments(...args: unknown[]) {
+      signal.addEventListener('abort', calls.readAborted, { once: true })
+      return apiMocks.listKnowledgeDocuments(...args)
+    },
+    setKnowledgeDocumentFavorite(...args: unknown[]) {
+      calls.writes.push(signal)
+      return apiMocks.setKnowledgeDocumentFavorite(...args)
+    },
+  }),
 }))
 
 function deferred<T>() {
@@ -61,6 +75,8 @@ async function renderRoute(
 
 beforeEach(() => {
   vi.useRealTimers()
+  calls.readAborted.mockClear()
+  calls.writes.length = 0
   conversationState.scope = testScope
   for (const mock of Object.values(apiMocks)) mock.mockReset()
   apiMocks.listKnowledgeDocuments.mockResolvedValue([document])
@@ -551,6 +567,8 @@ describe('KnowledgeRoute', () => {
 
     await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
     await user.click(screen.getByRole('tab', { name: '收藏' }))
+    expect(calls.readAborted).toHaveBeenCalledOnce()
+    expect(calls.writes[0]?.aborted).toBe(false)
     await act(async () => {
       favorite.resolve({ ...document, favorite: true })
     })

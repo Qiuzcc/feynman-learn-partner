@@ -30,20 +30,20 @@
 | 22 | 5 | 失败 | `features/knowledge-base/document-page.test.tsx` | KnowledgeDocumentRoute keeps the new document open when the unmounted page receives a late save 404 | 行为缺陷，取消旧访问并隔离结果，双组通过 |
 | 23 | 5 | 失败 | `features/knowledge-base/document-page.test.tsx` | KnowledgeDocumentRoute ignores a late visit response after the route id changes | 行为缺陷，取消旧访问并隔离结果，双组通过 |
 | 24 | 5 | 失败 | `features/knowledge-doc/workspace-run.test.tsx` | replaces an inaccessible deep link without revealing the previously visited document | 行为缺陷，取消旧访问并隔离结果，双组通过 |
-| 25 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 提交失败保留列表并允许重试 | |
-| 26 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 首次加载期间不猜测总数，空库返回后显示零 | |
-| 27 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 切到空收藏仍显示全库篇数且不补发请求 | |
-| 28 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 收藏中导入后等待全库请求恢复总数 | |
-| 29 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 收藏中删除后等待全库请求恢复总数 | |
-| 30 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 切换身份后直到新请求成功都不显示旧篇数 | |
-| 31 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 列表失败时不显示空态，切换分类后清除过期错误 | |
-| 32 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute reloads after favoriting so an older in-flight list cannot restore stale data | |
-| 33 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute reloads after deleting so an older in-flight list cannot restore the deleted row | |
-| 34 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 删除与旧列表同批完成，后续刷新失败时也不恢复已删除行或过期篇数 | |
-| 35 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute disables same-row actions until a delayed favorite response completes | |
-| 36 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute disables same-row actions until a delayed delete response completes | |
-| 37 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute ignores a favorite result after switching tabs | |
-| 38 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute ignores a late response for an older search | |
+| 25 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 提交失败保留列表并允许重试 | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 26 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 首次加载期间不猜测总数，空库返回后显示零 | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 27 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 切到空收藏仍显示全库篇数且不补发请求 | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 28 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 收藏中导入后等待全库请求恢复总数 | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 29 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 收藏中删除后等待全库请求恢复总数 | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 30 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 切换身份后直到新请求成功都不显示旧篇数 | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 31 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 列表失败时不显示空态，切换分类后清除过期错误 | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 32 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute reloads after favoriting so an older in-flight list cannot restore stale data | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 33 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute reloads after deleting so an older in-flight list cannot restore the deleted row | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 34 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute 删除与旧列表同批完成，后续刷新失败时也不恢复已删除行或过期篇数 | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 35 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute disables same-row actions until a delayed favorite response completes | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 36 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute disables same-row actions until a delayed delete response completes | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 37 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute ignores a favorite result after switching tabs | 兼有，派发前核验版本并取消旧读取，双组通过 |
+| 38 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute ignores a late response for an older search | 兼有，派发前核验版本并取消旧读取，双组通过 |
 | 39 | 7 | 失败 | `features/knowledge-base/confirm-dialog.test.tsx` | ConfirmDialog makes background inert and restores focus to the trigger on close | |
 | 40 | 8 | 失败 | `app/app-shell.test.tsx` | AppShell knowledge doc panel mounts the panel when the command opens it | |
 | 41 | 8 | 失败 | `features/knowledge-doc/knowledge-doc-context.test.tsx` | rechecks the review stage when another window saved a draft before our first poll | |

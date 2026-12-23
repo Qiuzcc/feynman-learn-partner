@@ -168,11 +168,13 @@ expect(result.current.runningCount).toBe(0)
 
 **接口**　`knowledgeApi(scope).listKnowledgeDocuments({ tab, query, sort }, f?: typeof fetch)`。保留 requestKey、reloadVersion 和 250 ms 搜索防抖，写操作继续使用工作区 Scope。
 
-- [ ] **写测试**　新增 `aborts the superseded list without cancelling a row write`，让 API 替身记录每次传入 Scope 的 signal。断言 `expect(previous.signal.aborted).toBe(true)`、`expect(write.signal.aborted).toBe(false)`，旧列表在删除后晚到也不能恢复该行或篇数。
-- [ ] **确认红灯**　`webStrict knowledge-page.test`，按 25–38 核对额外读取、空态、旧搜索、导入/收藏/删除、身份切换。
-- [ ] **实现**　列表 Effect 独占 controller，结合 Scope 信号，仅用于读取。派发前按当前 loadKey 与活动标记跳过已清理的任务。响应仍核对版本与有效性，保留写操作开始后的同批次保护。旧请求即使忽略取消也不得回写。
-- [ ] **更新夹具并验证**　按 tab、query、sort、用户与显式刷新阶段返回受控 Promise，保留无多余全库补查、同一行禁止并发、写入一次的约束。运行 `webBoth knowledge-page.test`，验证 26 个原用例及新增测试、空列表和错误重试均通过。
-- [ ] **提交**　`fix(web): 隔离知识库列表读取与行操作的生命周期`
+- [x] **写测试**　新增 `aborts the superseded list without cancelling a row write`，让 API 替身记录每次传入 Scope 的 signal。断言 `expect(previous.signal.aborted).toBe(true)`、`expect(write.signal.aborted).toBe(false)`，旧列表在删除后晚到也不能恢复该行或篇数。
+- [x] **确认红灯**　`webStrict knowledge-page.test`，按 25–38 核对额外读取、空态、旧搜索、导入/收藏/删除、身份切换。
+- [x] **实现**　列表 Effect 独占 controller，结合 Scope 信号，仅用于读取。派发前按当前 loadKey 与活动标记跳过已清理的任务。响应仍核对版本与有效性，保留写操作开始后的同批次保护。旧请求即使忽略取消也不得回写。
+- [x] **更新夹具并验证**　按 tab、query、sort、用户与显式刷新阶段返回受控 Promise，保留无多余全库补查、同一行禁止并发、写入一次的约束。运行 `webBoth knowledge-page.test`，验证 26 个原用例及新增测试、空列表和错误重试均通过。
+- [x] **提交**　`fix(web): 隔离知识库列表读取与行操作的生命周期`
+
+**执行记录**　原 14 例与补充取消断言先失败。双组 26 项通过，额外严格组重跑通过。用 abort 事件验证切页取消读取，写入保留。
 
 ### Task 7：保证确认框重开后的焦点和背景状态
 
