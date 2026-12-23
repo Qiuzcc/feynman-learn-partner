@@ -218,3 +218,25 @@ exit 0
     )
   }
 })
+
+test('清除宿主机监控参数', t => {
+  const { run, configure, env } = fixture(t)
+  configure({ SELFHOST_MODE: 1 })
+  for (const key of [
+    'TELEMETRY_ENABLED',
+    'RUM_WEB_ENDPOINT',
+    'ARMS_LICENSE_KEY',
+    'APM_ROOT_TRACE_PERCENT',
+    'DEPLOYMENT_MODE',
+  ])
+    env[key] = 'fixture'
+  const result = run(
+    'sh',
+    '-c',
+    '. docker/selfhost/environment.sh; prepare_selfhost_env .env.selfhost; env',
+  )
+  assert.doesNotMatch(
+    result,
+    /^(TELEMETRY_ENABLED|RUM_WEB_ENDPOINT|ARMS_LICENSE_KEY|APM_ROOT_TRACE_PERCENT|DEPLOYMENT_MODE)=/m,
+  )
+})
