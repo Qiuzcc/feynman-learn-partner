@@ -124,12 +124,14 @@ expect(result.current.runningCount).toBe(0)
 
 **接口**　保持 `MarkdownEditor(props: MarkdownEditorProps)`、`MarkdownEditorHandle.flush(): void`。每次创建独占 DOM 宿主、Crepe、监听器、创建 Promise 和清理闭包，全部局限在 `EditorInstance`。
 
-- [ ] **写测试**　扩展现有 `createGate`，新增 `drops a disposed create before it starts` 与 `ignores late create success and failure after switching documents`。在渲染前为下一次有效创建配置可控 Promise。覆盖 A 未完成切 B、A 拒绝、销毁拒绝、当前失败后重试。
-- [ ] **确认红灯**　`webStrict markdown-editor.test.tsx` 检查 17，`webEditorProbe` 检查 16。先处理单例停滞，避免阻塞后续全量。
-- [ ] **实现**　在微任务开始前检查 disposed，延后构造与 create，首轮失效不构造。为有效创建挂载独立子宿主，保留 React 外层 ref 和样式。清理立即标记失效、撤销监听及定时器、移除自己的宿主，按引用清空 flush 和实例。已开始创建的实例在创建结算后调用一次 destroy 并处理拒绝，避免销毁与创建重叠。旧通知、复制回调、只读切换及 Portal 更新均检查归属。
-- [ ] **修正时序断言**　使用 `await waitFor(() => expect(latest().created).toBe(1))` 等待本次实例，逐例清空实例记录，禁止命中上一例。改造同步读取 latest 的用例。读写切换后断言 `expect(latest()).toBe(instance)`，卸载结算后 `expect(instance.destroyed).toBe(1)`。验证未就绪时 flush 安全，失焦保留最后输入。
-- [ ] **验证**　先 `webEditorProbe` 返回 0，再 `webBoth markdown-editor markdown-reading markdown-outline mermaid-host mermaid-preview`，8 项原集成全部通过。真实编辑器验证导入标记、代码块、图表、快速 A/B 切换、只读权限、保存和无残留，浏览器夹具按 Task 12 复用。跑 `pnpm --filter web test`。此后严格全量保留全部用例。
-- [ ] **提交**　`fix(web): 隔离 Markdown 编辑器的异步创建和销毁`
+- [x] **写测试**　扩展现有 `createGate`，新增 `drops a disposed create before it starts` 与 `ignores late create success and failure after switching documents`。在渲染前为下一次有效创建配置可控 Promise。覆盖 A 未完成切 B、A 拒绝、销毁拒绝、当前失败后重试。
+- [x] **确认红灯**　`webStrict markdown-editor.test.tsx` 检查 17，`webEditorProbe` 检查 16。先处理单例停滞，避免阻塞后续全量。
+- [x] **实现**　在微任务开始前检查 disposed，延后构造与 create，首轮失效不构造。为有效创建挂载独立子宿主，保留 React 外层 ref 和样式。清理立即标记失效、撤销监听及定时器、移除自己的宿主，按引用清空 flush 和实例。已开始创建的实例在创建结算后调用一次 destroy 并处理拒绝，避免销毁与创建重叠。旧通知、复制回调、只读切换及 Portal 更新均检查归属。
+- [x] **修正时序断言**　使用 `await waitFor(() => expect(latest().created).toBe(1))` 等待本次实例，逐例清空实例记录，禁止命中上一例。改造同步读取 latest 的用例。读写切换后断言 `expect(latest()).toBe(instance)`，卸载结算后 `expect(instance.destroyed).toBe(1)`。验证未就绪时 flush 安全，失焦保留最后输入。
+- [x] **验证**　先 `webEditorProbe` 返回 0，再 `webBoth markdown-editor markdown-reading markdown-outline mermaid-host mermaid-preview`，8 项原集成全部通过。真实编辑器验证导入标记、代码块、图表、快速 A/B 切换、只读权限、保存和无残留，浏览器夹具按 Task 12 复用。跑 `pnpm --filter web test`。此后严格全量保留全部用例。
+- [x] **提交**　`fix(web): 隔离 Markdown 编辑器的异步创建和销毁`
+
+**执行记录**　停滞用例返回 0，编辑器双组各 36 项通过（含原 8 项集成和额外全屏失败项）。普通全量 1058 项、类型检查通过。临时 Chromium 严格根验证 A/B、编辑、卸载，完整保存流程留待 Task 12。
 
 ### Task 4：限制欢迎建议的一次有效派发
 

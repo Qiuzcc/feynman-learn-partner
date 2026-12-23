@@ -21,8 +21,8 @@
 | 13 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | 游客编辑遇到 duplicate 时保留原回复或读取已接受的消息 | 行为缺陷，解绑不再删除记录，双组通过 |
 | 14 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | 游客编辑遇到 disconnect 时保留原回复或读取已接受的消息 | 行为缺陷，解绑不再删除记录，双组通过 |
 | 15 | 2 | 失败 | `features/chat/runtime/conversation-runtime-slot.test.tsx` | ConversationRuntimeSlot unsubscribes and detaches on unmount | 兼有，按绑定验证订阅与释放，双组通过 |
-| 16 | 3 | 停滞 | `components/markdown/markdown-editor.integration.test.tsx` | projects imported markup only while reading without changing the original Crepe document | |
-| 17 | 3 | 失败 | `components/markdown/markdown-editor.test.tsx` | MarkdownEditor syncs read-only changes without rebuilding Crepe | |
+| 16 | 3 | 停滞 | `components/markdown/markdown-editor.integration.test.tsx` | projects imported markup only while reading without changing the original Crepe document | 行为缺陷，独立宿主与延后创建，双组通过 |
+| 17 | 3 | 失败 | `components/markdown/markdown-editor.test.tsx` | MarkdownEditor syncs read-only changes without rebuilding Crepe | 行为缺陷，独立宿主与延后创建，双组通过 |
 | 18 | 4 | 失败 | `features/chat/conversations/conversations-provider.test.tsx` | ConversationsProvider loads welcome suggestions once when the app starts | |
 | 19 | 4 | 失败 | `features/chat/conversations/conversations-provider.test.tsx` | ConversationsProvider reuses startup suggestions when drafts are recreated | |
 | 20 | 5 | 失败 | `app/app-shell.test.tsx` | AppShell routing renders the document editor at a direct knowledge document url | |
