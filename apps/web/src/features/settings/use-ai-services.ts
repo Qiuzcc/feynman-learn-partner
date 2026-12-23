@@ -251,6 +251,13 @@ export function useAiServices(scope: Scope) {
     } catch (e) {
       if (signal.aborted) return
       setDrafts(fresh())
+      // workspaceFetch 已触发身份复核，不能再用旧工作区重读设置。
+      if (
+        e instanceof ConversationApiError &&
+        e.status === 409 &&
+        e.code === 'identity_changed'
+      )
+        return
       try {
         const next = await api.getSettings()
         if (signal.aborted) return

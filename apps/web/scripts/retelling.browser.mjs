@@ -288,9 +288,17 @@ async function exercise(page, home, { base, accounts }) {
       await page.getByText(title, { exact: true }).first().waitFor()
       return '/knowledge-docs/' + data.document.id
     }
+    const ocr = '<!-- 这是一张图片，ocr 内容为：握手示意图 -->'
+    const font = '<font style="color:red;">'
     const a = await upload(
       '示例甲',
-      '## 甲目录\n\n导入甲\n\n```js\nconst a = 1\n```',
+      [
+        '## 甲目录',
+        '导入甲',
+        ocr,
+        '前面 ' + font + '重点</font> 后面',
+        '```js\nconst a = 1\n```',
+      ].join('\n\n'),
     )
     const b = await upload('示例乙', '## 乙目录\n\n正文乙')
     const open = async path => {
@@ -318,20 +326,58 @@ async function exercise(page, home, { base, accounts }) {
     await page.keyboard.press('End')
     await page.keyboard.insertText('保存标记')
     const cancel = button('取消')
-    for (let i = 0; i < 2; i++) {
+    for (const verifySession of [false, true]) {
       await cancel.click()
       const keep = button('继续编辑')
       await keep.waitFor()
+      if (verifySession) {
+        step = '身份复核暂时遮罩确认框，恢复后关闭仍聚焦原按钮'
+        const resume = Promise.withResolvers()
+        await page.route(
+          '**/auth/get-session',
+          async route => {
+            await resume.promise
+            await route.continue()
+          },
+          { times: 1 },
+        )
+        try {
+          await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
+          await keep.waitFor({ state: 'hidden' })
+        } finally {
+          resume.resolve()
+        }
+        await keep.waitFor()
+      }
       assert.ok(await keep.evaluate(node => document.activeElement === node))
       await page.keyboard.press('Escape')
       await keep.waitFor({ state: 'hidden' })
       assert.ok(await cancel.evaluate(node => document.activeElement === node))
     }
+    step = '保存后返回只读模式'
     await Promise.all([response(b, 'PATCH'), button('保存').click()])
     await button('编辑').waitFor()
     await open(a)
     await editor.getByText('导入甲').waitFor()
     await editor.locator('.cm-editor').waitFor()
+    step = '只读展示导入标记，编辑模式保留原始内容'
+    const note = editor.getByRole('button', { name: /图片识别文字/ })
+    await note.waitFor()
+    assert.equal(await note.getAttribute('aria-expanded'), 'false')
+    await note.click()
+    assert.equal(await note.getAttribute('aria-expanded'), 'true')
+    assert.match(await note.getAttribute('aria-label'), /握手示意图/)
+    const fontTag = editor.getByText(font, { exact: true })
+    await fontTag.waitFor({ state: 'attached' })
+    assert.equal(await fontTag.isVisible(), false)
+    await button('编辑').click()
+    await editor.getByText(ocr, { exact: true }).waitFor()
+    await fontTag.waitFor()
+    assert.equal(await note.count(), 0)
+    await button('取消').click()
+    await note.waitFor()
+    requests.verify('PATCH', a, 0)
+    step = '切回文档确认保存内容'
     await open(b)
     await editor.getByText(/保存标记/).waitFor()
     assert.equal(await editor.count(), 1)

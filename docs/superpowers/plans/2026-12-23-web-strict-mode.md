@@ -97,7 +97,7 @@ expect(result.current.runningCount).toBe(0)
 ```
 
 - [x] **确认红灯**　`webStrict chat-runtime-registry.test chat-runtime-host.test`，当前注册不返回解绑函数。核对已有并发上限为 3。
-- [x] **实现**　每次注册创建独立令牌，按 key 关联本次绑定。解绑只清除匹配的实例，保留记录、分页、消息标记和预留。缺失或已失效记录返回空清理。运行中的实例保留可取消引用直到同一实例重绑、生成结束或工作区释放。如果同一个 key 换成不同实例，先确认旧生成已结束或取消，避免遗留后台流。移除和淘汰时同步清理令牌。
+- [x] **实现**　每次注册创建独立令牌，按 key 关联本次绑定。解绑只清除匹配的实例，保留记录、分页、消息标记和预留。缺失或已失效记录返回空清理。运行中 Slot 解绑后保留可取消引用至本轮微任务。同一实例及时重绑会使旧清理失效。若未重绑，解绑会取消仍在生成的实例。正常切页由 Host 保持运行中 Slot 挂载。如果同一个 key 换成不同实例，先确认旧生成已结束或取消，避免遗留后台流。移除和淘汰时同步清理令牌。
 - [x] **处理退出**　Scope abort 同步使绑定失效，先取出需取消实例并去重，清空引用与预留后再取消，防止订阅重入。Provider 监听解绑与最终销毁分开，按本次挂载令牌延至微任务确认真实卸载，同步重绑可撤销该销毁，不能延迟 Scope abort。覆盖预留释放后非活动且停止的记录被回收。
 - [x] **验证**　`webBoth chat-runtime-registry.test chat-runtime-host.test`、`pnpm --filter web typecheck`。两组通过，无重复取消，第四路仅在有名额后允许。此时 Slot 尚未使用新返回值。
 - [x] **提交**　`fix(chat): 分离运行记录与实例绑定的释放时机`
@@ -212,7 +212,7 @@ expect(result.current.runningCount).toBe(0)
 - [x] **确认红灯**　`webStrict src/features/settings/`，核对 44–56。区分首个 GET 消耗一次性响应、取错请求体、真实的重复写入。
 - [x] **调整夹具**　取消对 transport 固定索引的依赖。初始化阶段持续返回同一版本或同一错误，点击重试前切换响应。明确区分模型选项失效、表单重新加载、冲突和身份改变。请求前后比较新增写入和重读，不放松取消时零写入、重试不重放编辑及未改密钥不传的要求。
 - [x] **核对生产保护**　确认 `useAiServices` 的组合取消、表单 active、模型选项 generation 与版本判断。若有效请求仍遭旧成功或失败覆盖，在所属 Hook 加当前 Scope 与本次代次检查，保留选项共享和表单草稿隔离。
-- [x] **验证**　`webBoth src/features/settings/ guest-flow.test`。版本冲突和断线后重读成功，身份 409 仅触发身份复核，已配置密钥不回填。只在模拟数据中检查字段，不输出凭据。
+- [x] **验证**　`webBoth src/features/settings/ guest-flow.test`。AI 服务提交遇到普通版本冲突或断线后重读，模型表单遇到版本冲突时等待用户主动重载。身份 409 的原始证据覆盖模型表单，AI 服务提交路径见下方独立审查复测。已配置密钥不回填。只在模拟数据中检查字段，不输出凭据。
 - [x] **提交**　`test(web): 按业务动作验证设置加载和提交`，如含生产修复用 `fix(web)`。
 
 **执行记录**　13 项严格失败均为夹具或取样问题。已核对 active、Scope、generation、版本及组合取消。新增旧读取晚到后草稿和提交身份测试，设置与游客组普通、严格各 150 项通过。
@@ -253,7 +253,7 @@ expect(result.current.runningCount).toBe(0)
 
 - [x] **写验收断言**　游客首发在首条回答可见时核对 `assert.equal(count('POST', '/guest-sessions'), 1)`、`assert.equal(count('POST', '/conversations'), 1)`、`assert.equal(count('POST', '/chat/personalAssistant'), 1)`。匿名欢迎建议为零。正式账号配置模拟服务后刷新进入允许建议的工作区，断言 `assert.equal(count('POST', '/suggestions/welcome') - before, 1)`，再开草稿增量为零。一次进入文档只产生一个对应 visit POST，保存仅一次 PATCH。
 - [x] **验证断言能发现回退**　用隔离的计数器夹具连续传入两次同路径 POST，确认单次断言失败。移除故意重复输入后执行真实旅程。保留原脚本所有断言，记录失败动作和脱敏计数，不记录正文、Cookie 或密钥。
-- [x] **补足真实交互**　用已有游客会话切换知识库再返回，验证历史和输入。以可控的模拟流验证生成中切页不取消。临时测试文档 A 含导入标记和代码块，B 含普通正文。快速切换 A/B，验证唯一的当前编辑器、目录与只读权限，编辑保存后重新进入，确认无旧内容覆盖。覆盖确认框重开焦点、换户、桌面离线恢复和模拟录音释放。用单独数据避免改变原复述旅程的 1 份文档、1 次完成、2 轮报告断言。
+- [x] **补足真实交互**　用已有游客会话切换知识库再返回，验证历史和输入。以可控的模拟流验证生成中切页不取消。临时测试文档 A 含代码块，独立审查后补入 OCR 注释和配对的 `<font>` 标记，B 含普通正文。快速切换 A/B，验证唯一的当前编辑器、目录与只读权限，编辑保存后重新进入，确认无旧内容覆盖。覆盖确认框重开焦点、换户、桌面离线恢复和模拟录音释放。用单独数据避免改变原复述旅程的 1 份文档、1 次完成、2 轮报告断言。
 - [x] **验证全量**　`pnpm --filter web test`，再以相同 worker 数运行 `pnpm --filter web exec vitest run --maxWorkers=5 --reporter=json --outputFile="$STRICT_DIR/normal-final.json"` 和 `webStrict --reporter=json --outputFile="$STRICT_DIR/strict-final.json"`。按基线文件、全名和重复次数比对两组，原 1049 项及新增用例均通过，64 行有证据，未挂起或跳过。检查渲染、初始化、ref、监听清理、控制台及第三方警告，区分已有 jsdom 环境提示。新增生命周期问题回到所属任务修复。
 - [x] **运行双端旅程**　在隔离测试 PostgreSQL、Chromium、Electron 可用的环境按下列顺序执行。先验证现有普通入口。对照严格入口时仅在本次本地测试中暂用 Task 13 的根包裹，完成后只撤回本次临时入口差异。不要把普通入口跑通计作严格入口验收。运行夹具时使用独立端口、临时用户目录、模拟音频和模型，退出后关闭本次进程。
 
@@ -298,7 +298,7 @@ pnpm --filter web test
 pnpm --filter desktop test
 ```
 
-- [x] **Web 生产验收**　按 Task 12 的 fork 方式启动隔离夹具并保持 IPC 存活，将服务回环地址记为 `TEST_ORIGIN`，home 传 `http://127.0.0.1:3000`。在临时测试配置中把桌面来源 `app://mastra-shell` 加到该夹具的 origins，保留原有回环 URL 检查，不改正式服务。运行 `VITE_BACKEND_BASE_URL="$TEST_ORIGIN" pnpm --filter web build`，再运行 `pnpm --filter web start`。用临时账号验证启动、历史聊天、文档读写。记录后停止本次预览，方可覆盖 `apps/web/out`。
+- [x] **Web 生产验收**　按 Task 12 的 fork 方式启动隔离夹具并保持 IPC 存活，将服务回环地址记为 `TEST_ORIGIN`，home 传本次预览进程的回环地址。默认端口 3000 已占用时使用独立空闲端口，等待新进程报告监听地址并验证模拟后端来源后再交互。在临时测试配置中把桌面来源 `app://mastra-shell` 加到该夹具的 origins，保留原有回环 URL 检查，不改正式服务。运行 `VITE_BACKEND_BASE_URL="$TEST_ORIGIN" pnpm --filter web build`，再运行 `pnpm --filter web start`。用临时账号验证启动、历史聊天、文档读写。记录后停止本次预览，方可覆盖 `apps/web/out`。
 - [x] **桌面生产验收**　确认 `TEST_ORIGIN` 非空且指向隔离服务。执行 `VITE_BACKEND_BASE_URL="$TEST_ORIGIN" pnpm --filter web build:desktop`、`VITE_BACKEND_BASE_URL="$TEST_ORIGIN" pnpm --filter desktop build:main`，主进程也会在构建时写入后端地址。在独立临时应用目录放置桌面 package.json、dist 和本次 out 的副本 `resources/web`，使用项目 Electron、临时用户目录启动，不设置 `DESKTOP_RENDERER_URL`。确认从 `app://mastra-shell/index.html` 启动，历史、文档、重启和唤醒正常。退出后断开夹具 IPC，确认服务正常退出。禁止覆盖已有桌面资源或连接开发者默认服务。
 - [x] **核对与回退**　对照验收表逐项填入命令、结果和未覆盖原因，缺失环境不得标记完成。若仅开发入口阻断，单独撤回入口包裹并保留严格测试与复现。若生产行为退化，按任务回退对应生命周期变更并保留回归测试。重新执行受影响双端验证。
 - [x] **提交**　核对 `git status --short` 和暂存差异，确保无临时文件、第三方资产或探针。验收通过后提交 `feat(web): 默认启用应用和测试的 React StrictMode`。
@@ -316,3 +316,19 @@ pnpm --filter desktop test
 | 全量及真实旅程 | 12 | 两组 1068 项，三条旅程各跑两种入口，见 Task 12 | 已通过 |
 | 默认测试与静态检查 | 13 | 三处探针序列符合预期，1068 + 32 项及静态检查通过 | 已通过 |
 | 最终双端 | 13 | 三个开发旅程、两份生产构建、历史回读与桌面恢复 | 已通过 |
+
+## 独立审查后的修复与复测
+
+审查范围为 `fe21e0d..22a8d16`。上表保留首次迁移的结果。本轮在默认严格模式下新增 4 个用例，并加强原有设置与浏览器测试。
+
+| 场景 | 修复与验证证据 |
+| --- | --- |
+| 确认框在身份复核期间暂时隐藏 | Chromium 中基线和原分支都能复现 Esc 后焦点落在 body。触发器跟随业务打开状态，焦点限制与背景 inert 跟随实际可见状态。普通和严格模式下，遮罩解除后先聚焦取消按钮，按 Esc 回到原按钮。 |
+| 换户后打开同 ID 文档 | 旧访问成功或返回 404 时，新账号的路径、可保存草稿和各一次访问保持不变。临时移除响应有效性判断，两个测试分别捕获草稿被覆盖和跳回列表。 |
+| AI 服务提交 | 原实现遇到 `409 identity_changed` 后额外读取设置。修复后由 `workspaceFetch` 触发一次身份复核，清空凭据，不重读旧设置或重放提交。普通冲突及断网仍各新增一次 GET。 |
+| 搜索与语音设置 | 首次加载完成后记录请求总数。预览、取消及重开后无新增请求，保留零写入断言。临时注入一次额外 GET 时两项测试均失败。 |
+| 导入标记 | Chromium 旅程使用包含 OCR 注释、成对字体标签和代码块的文档。只读时能展开识别内容并隐藏标签，编辑时原文可见，取消不产生 PATCH。 |
+
+- `pnpm --filter web test` 通过 133 个文件、1072 项。临时普通模式对照覆盖 6 个相关文件、51 项。桌面 32 项、依赖 25 项、Web 类型检查和 lint 通过。
+- Task 12 的 Chromium 两条旅程和 Electron 一条旅程通过。身份复核用真实会话请求和受控返回时序验证。
+- 首次生产复测遇到 3000 端口占用，该次结果作废。改用独立回环端口，确认预览进程和后端来源后，Web 与 Electron 生产构建的 OCR、遮罩焦点、聊天历史、保存回读均通过，桌面重启与唤醒复核通过。已恢复本地构建产物。

@@ -67,11 +67,14 @@ it('只有已接入的服务可选，追加语音只发送该服务密钥', asyn
 it('换密钥时不回填，阻止套餐，取消会丢弃输入', async () => {
   const user = userEvent.setup(),
     transport = show()
-  await user.click(await screen.findByText('更换密钥'))
+  const changeKey = await screen.findByText('更换密钥')
+  const before = transport.mock.calls.length
+  await user.click(changeKey)
   await user.type(screen.getByLabelText('API Key'), 'sk-sp-fake')
   expect(screen.getByText('测试并更换')).toBeDisabled()
   await user.click(screen.getByText('取消'))
   await user.click(screen.getByText('更换密钥'))
+  expect(transport).toHaveBeenCalledTimes(before)
   expect(screen.getByLabelText('API Key')).toHaveValue('')
   expect(
     transport.mock.calls.filter(([, init]) => init?.method !== 'GET'),

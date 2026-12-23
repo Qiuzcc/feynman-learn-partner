@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { WorkspaceMask } from '@/components/workspace/workspace-mask'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -147,4 +149,39 @@ it('keeps focus inside a reopened dialog', async () => {
     trigger.remove()
     background.remove()
   }
+})
+
+it('restores the original trigger after verification temporarily masks the dialog', async () => {
+  function Workspace({ masked }: { masked: boolean }) {
+    const [open, setOpen] = useState(false)
+    return (
+      <div inert={masked}>
+        <WorkspaceMask.Provider value={masked}>
+          <button onClick={() => setOpen(true)}>打开</button>
+          <ConfirmDialog
+            open={open}
+            title="删除文档？"
+            description="无法撤销"
+            confirmLabel="删除"
+            onConfirm={vi.fn()}
+            onCancel={() => setOpen(false)}
+          />
+        </WorkspaceMask.Provider>
+      </div>
+    )
+  }
+
+  const user = userEvent.setup()
+  const view = render(<Workspace masked={false} />)
+  const trigger = screen.getByRole('button', { name: '打开' })
+  await user.click(trigger)
+  expect(screen.getByRole('button', { name: '取消' })).toHaveFocus()
+  view.rerender(<Workspace masked />)
+  await Promise.resolve()
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(trigger).not.toHaveFocus()
+  view.rerender(<Workspace masked={false} />)
+  expect(screen.getByRole('button', { name: '取消' })).toHaveFocus()
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(trigger).toHaveFocus())
 })

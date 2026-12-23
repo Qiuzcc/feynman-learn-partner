@@ -164,6 +164,7 @@ async function renderRoute(
   })
   return {
     ...result,
+    router,
     refreshScope: () => result.rerender(<RouterProvider router={router} />),
   }
 }
@@ -670,3 +671,38 @@ it('keeps the latest A after A B A visits', async () => {
     'doc-1',
   ])
 })
+
+it.each(['success', '404'])(
+  'ignores a late visit %s for the same document ID after switching accounts',
+  async outcome => {
+    const first = Promise.withResolvers<KnowledgeDocumentDetail>()
+    const visit = apiMocks.visitKnowledgeDocument
+    visit
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue({ ...document, content: '新账号正文' })
+    const view = await renderRoute()
+    await waitFor(() => expect(visit).toHaveBeenCalledTimes(1))
+
+    conversationState.scope = {
+      ...testScope,
+      userId: 'other',
+      epoch: 2,
+      signal: new AbortController().signal,
+    }
+    view.refreshScope()
+    await screen.findByDisplayValue('新账号正文')
+    await userEvent.click(screen.getByRole('button', { name: '编辑' }))
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '新账号草稿' },
+    })
+    await act(async () => {
+      if (outcome === '404')
+        first.reject(new ConversationApiError('Document not found', 404))
+      else first.resolve({ ...document, content: '旧账号正文' })
+    })
+    expect(view.router.state.location.pathname).toBe('/knowledge/doc-1')
+    expect(screen.getByRole('textbox')).toHaveValue('新账号草稿')
+    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled()
+    expect(visit.mock.calls.map(([id]) => id)).toEqual(['doc-1', 'doc-1'])
+  },
+)

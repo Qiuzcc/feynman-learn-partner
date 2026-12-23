@@ -49,8 +49,9 @@ export function ConfirmDialog({
     disabledRef.current = disabled
   })
 
+  // 身份复核只暂时隐藏弹窗。触发器应保留到调用方真正关闭它时。
   useEffect(() => {
-    if (!open) return
+    if (!requested) return
     const container = containerRef.current
     const focused = document.activeElement
     // 重挂载时焦点可能还在弹窗内部，或刚随旧弹窗移回 body。
@@ -62,6 +63,23 @@ export function ConfirmDialog({
         : (restore.current?.trigger ?? null)
     const opening = { trigger }
     restore.current = opening
+    return () => {
+      queueMicrotask(() => {
+        if (restore.current !== opening) return
+        restore.current = null
+        if (
+          document.activeElement === document.body &&
+          trigger?.isConnected &&
+          !trigger.closest('[inert]')
+        )
+          trigger.focus()
+      })
+    }
+  }, [requested])
+
+  useEffect(() => {
+    if (!open) return
+    const container = containerRef.current
     const siblings = Array.from(document.body.children).filter(
       element => element !== container,
     ) as HTMLElement[]
@@ -106,16 +124,6 @@ export function ConfirmDialog({
       siblings.forEach((element, index) => {
         if (previousInert[index]) element.setAttribute('inert', '')
         else element.removeAttribute('inert')
-      })
-      queueMicrotask(() => {
-        if (restore.current !== opening) return
-        restore.current = null
-        if (
-          document.activeElement === document.body &&
-          trigger?.isConnected &&
-          !trigger.closest('[inert]')
-        )
-          trigger.focus()
       })
     }
   }, [open])
