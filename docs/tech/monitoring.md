@@ -1,0 +1,237 @@
+# 监控系统的实现与配置
+
+[监控范围](#监控范围) · [实现原理](#实现原理) · [配置与启停](#配置与启停) · [验证与排查](#验证与排查)
+
+## 监控范围
+
+如果只想在本地查看一次对话或工作流的执行过程，可以直接使用 [Mastra 观测库](#使用-mastra-观测库)。如果要排查线上页面异常、请求延迟或业务失败，可以按需接入阿里云监控。两者独立开关，也可以同时使用。
+
+| 想了解的问题                               | 使用的能力              | 数据去向                 |
+| ------------------------------------------ | ----------------------- | ------------------------ |
+| 页面加载慢、前端报错，哪些请求受影响？     | Web 真实用户监控（RUM） | 阿里云 Web RUM 应用      |
+| 桌面端异常发生在主进程还是渲染进程？       | Electron RUM            | 阿里云 Electron RUM 应用 |
+| 对话、文档生成或复述在哪个环节变慢或失败？ | 后端应用性能监控（APM） | 阿里云 Node.js 应用      |
+| Agent 和工作流在一次调用中执行了哪些步骤？ | Mastra 观测             | PostgreSQL 观测库        |
+
+## 实现原理
+
+### 数据流与模块边界
+
+以一次 AI 对话为例，客户端向 Node.js 后端发送业务请求，同时向各自的 RUM 应用上报诊断事件。后端向 APM 上报请求链路和业务指标，Mastra 通过独立的导出器将运行记录写入观测库。下图展示各项监控均已启用时的数据流，实线表示业务调用，虚线表示监控数据流。
+
+```mermaid
+flowchart TB
+    Web["浏览器"] -->|HTTP| API["Hono API 与业务服务"]
+    Desktop["Electron 渲染进程"] -->|HTTP| API
+    API --> Runtime["Mastra 智能体与工作流"]
+    Web -.-> WebRUM["Web RUM"]
+    Desktop -.->|IPC| Main["Electron 主进程"]
+    Main -.-> DesktopRUM["Electron RUM"]
+    API -.-> APM["后端 APM"]
+    Runtime -.-> DB[("PostgreSQL 观测库")]
+```
+
+可选监控通过接口和适配器接入。前端组件调用 [ClientTelemetry](../../apps/web/src/lib/telemetry.ts) 报告错误，后端业务代码通过 [Telemetry](../../apps/agent/src/observability/telemetry.ts) 记录操作。启动入口决定是否加载 SDK。未启用时，空实现会跳过记录并继续处理业务请求。Mastra 观测由独立的存储配置控制。
+
+[开发启动脚本](../../scripts/telemetry-env.mjs)按进程筛选环境变量。Web 和桌面端各自只接收对应的 RUM 地址，APM 凭据只传给后端。Docker 部署通过 [Compose](../../compose.yaml) 把 Web 和后端配置分配给不同容器。
+
+### 客户端如何采集和过滤事件
+
+Web 和 Electron 共用 React 界面与[事件过滤规则](../../apps/web/src/lib/rum-policy.ts)，分别管理配置来源和授权。用户未授权时，客户端不会启动对应的 RUM 采集。
+
+| 环节     | Web                                                                                                                                                                            | Electron                                                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 读取配置 | 开发时由 [Vite](../../apps/web/vite.config.ts) 提供 `/rum-config.json`，容器启动时由[启动脚本](../../docker/selfhost/start-web.sh)生成。客户端核对上报地址、采样率和构建版本。 | [构建脚本](../../apps/desktop/scripts/build-main.mjs)把配置写入主进程产物。启动时检查部署模式和后端地址，渲染进程通过预加载桥接读取配置。                                         |
+| 用户授权 | [Web 运行时](../../apps/web/src/app/telemetry/runtime.ts)读取站点授权状态，授权后加载浏览器 SDK，撤销时停止采集。                                                              | [主进程](../../apps/desktop/electron/main.ts)按部署模式和后端地址保存授权。允许后下次启动生效，撤销时停止后续发送。                                                               |
+| 发送事件 | [浏览器适配器](../../apps/web/src/app/telemetry/browser.ts)采集页面性能、允许的 API 请求和应用主动报告的错误。                                                                 | [渲染进程](../../apps/web/src/app/telemetry/electron.ts)通过 IPC 传递事件。[主进程适配器](../../apps/desktop/electron/telemetry.ts)校验来源和事件内容，再通过 Electron SDK 上报。 |
+
+上报前，客户端只保留允许的事件类型和字段。例如，聊天页地址归一为 `/chat/:id`，请求采集只匹配指定后端和允许的路径。[异常采集](../../apps/web/src/app/telemetry/errors.ts)使用阶段、固定错误码和最多五个符合规则的资源栈帧，避免发送原始异常文本。客户端不启用会话回放。
+
+### 后端如何关联请求与业务结果
+
+[后端启动入口](../../apps/agent/src/observability/bootstrap.ts)校验 APM 配置，按需初始化 [Node.js SDK 适配器](../../apps/agent/src/observability/arms.ts)。适配器关闭自动 HTTP、数据库、AI 等插桩和生成式 AI 正文采集，由应用显式选择要记录的请求和操作。初始化失败时，后端记录警告并使用空实现。
+
+#### 一次聊天请求的生命周期
+
+1. **关联客户端请求。** 用户发送消息时，已授权的客户端 SDK 可以为命中追踪规则的请求附加 W3C `traceparent`。[Hono 中间件](../../apps/agent/src/api/http-telemetry.ts)从允许的请求中提取有效的父链路信息，创建服务端 Span，并生成独立的请求编号。
+2. **开始业务计时。** [聊天路由](../../apps/agent/src/api/routes/chat.ts)创建 `chat.stream` 操作，记录当前身份类型和请求编号。首次收到非空的 `text-delta` 时，记录从业务操作开始到首段文本出现的毫秒数。这个时间不包含浏览器收到并渲染文本的过程。
+3. **分别记录 HTTP 和业务结果。** 路由返回流式响应时，中间件记录 HTTP 状态码并设置 `X-Request-Id`。此时回复可能仍在生成。聊天服务在流结束、取消或出错后结算业务结果，记忆写入失败也会反映在结果中。
+4. **关联排障信息。** 已采样请求可通过 Trace ID 关联前后端链路。后端将请求编号写入 Span 属性 `flp.request_id`，[聊天客户端](../../apps/web/src/features/chat/runtime/chat-transport.ts)从响应头读取同一编号。即使存在请求编号，也可能因采样策略而没有完整链路。
+
+例如，用户收到一半回复后界面提示失败，HTTP 状态码可能仍是 `200`。此时应检查 `chat.stream` 的结果和失败阶段，区分流传输异常、记忆写入失败和用户主动停止。
+
+#### 业务操作与指标
+
+[操作记录器](../../apps/agent/src/observability/operation.ts)通过 `beginOperation` 开始计时，`mark` 标记阶段，`finish` 只结算一次。操作可以跨越单次 HTTP 请求。例如，[文档生成](../../apps/agent/src/observability/document-operation.ts)按任务 ID 和执行代次跟踪生成与保存，复述则分别记录音频流 `retelling.stream` 和报告评估 `retelling.assess`。
+
+操作结果分为成功（`succeeded`）、失败（`failed`）、取消（`cancelled`）、中断（`interrupted`）和拒绝（`rejected`）。[指标适配器](../../apps/agent/src/observability/signals.ts)分别记录计数、耗时和业务 Span。详细链路的采样率不决定业务计数。
+
+| 指标                     | 含义                               | 排查时关注                                     |
+| ------------------------ | ---------------------------------- | ---------------------------------------------- |
+| `flp.operation.total`    | 已结算的操作次数                   | 按操作、结果和身份类型区分失败、取消与拒绝     |
+| `flp.operation.duration` | 业务操作耗时，单位为毫秒           | 同类操作在不同结果下的耗时分布                 |
+| `flp.chat.first_text`    | 首段非空回复耗时，单位为毫秒       | 只统计产生首段文本的操作，结合失败次数判断     |
+| `flp.failure.total`      | 结果为 `failed` 的操作次数         | 按操作、阶段和错误码定位故障                   |
+| `flp.public.issue`       | 游客使用公共服务时遇到的问题       | 按服务、错误码和额度范围排查                   |
+| `flp.telemetry.dropped`  | 业务指标写入适配器时捕获的异常次数 | 排查采集组件自身异常，不能据此推算全部丢失事件 |
+
+### Mastra 如何保存运行记录
+
+[Mastra 初始化模块](../../apps/agent/src/runtime/mastra.ts)通过两个独立的 PostgreSQL 连接池访问业务库和观测库。启用观测时，先初始化业务存储，再单独初始化观测存储。[导出器](../../apps/agent/src/observability/exporter.ts)在写入链路、指标和日志前过滤密钥、工作记忆、转写等敏感字段。观测记录仍可能包含业务内容，应限制访问范围。
+
+- **故障隔离。** [观测库生命周期管理](../../apps/agent/src/observability/lifecycle.ts)默认给首次初始化预留 2 秒。若超时或写入失败，后端跳过未就绪期间的观测写入，后台按退避策略重试连接。恢复后继续采集新事件，期间跳过的事件不会补写。
+- **容量控制。** [清理任务](../../apps/agent/src/observability/capacity.ts)默认每 5 分钟检查一次观测分区大小。超过 10 GiB 时，优先删除已关闭且未受保护的旧分区，目标为 8 GiB。如果没有可安全清理的分区，任务停止并告警，因此阈值不是磁盘占用的硬上限。
+
+## 配置与启停
+
+### 选择配置文件
+
+在对应文件中修改已有配置项。不同部署方式的模板和默认值如下。
+
+| 运行方式         | 实际配置文件                            | 配置模板                                         | 云监控 | Mastra 观测 |
+| ---------------- | --------------------------------------- | ------------------------------------------------ | ------ | ----------- |
+| 本地运行源码     | 项目根目录 `.env`                       | [开发模板](../../.env.example)                   | 关闭   | 开启        |
+| 本地 Docker 部署 | 项目根目录 `.env.selfhost`              | [自托管模板](../../docker/selfhost/.env.example) | 关闭   | 关闭        |
+| 云端部署         | ECS 上的 `/opt/feynman/.env.production` | [生产模板](../../docker/production/.env.example) | 关闭   | 关闭        |
+
+源码启动和 Docker 部署脚本会自动指定运行环境，无需在上述文件中填写 `DEPLOYMENT_MODE`。桌面端安装包单独配置，见[桌面端打包](#桌面端打包)。
+
+### 使用 Mastra 观测库
+
+在选定的环境文件中设置以下开关，然后[应用配置](#应用配置)。仅使用 Mastra 时可以保持 `TELEMETRY_ENABLED=false`。
+
+```dotenv
+BACKEND_OBSERVABILITY_ENABLED=true
+```
+
+即使关闭采集，后端仍需要观测库连接。源码环境使用 `OBSERVABILITY_DATABASE_URL`，Docker 自托管由 Compose 生成连接地址，云端使用 `RDS_OBS_URL`。
+
+源码运行时，可在 `.env` 中调整观测库的容量检查策略。下面是默认值，分别表示容量阈值（GiB）、清理目标占阈值的比例和检查间隔（毫秒）。现有 Compose 文件没有向后端传递这三项，容器使用默认值。
+
+```dotenv
+OBSERVABILITY_MAX_SIZE_GB=10
+OBSERVABILITY_CLEANUP_TARGET_RATIO=0.8
+OBSERVABILITY_CLEANUP_INTERVAL_MS=300000
+```
+
+### 接入阿里云监控
+
+只为需要监控的端准备接入信息。Web 和 Electron 各使用自己的 RUM 上报地址，后端使用 Node.js APM 接入参数。需要关联前后端链路时，建议使用同一地域、同一工作空间下的不同应用。
+
+在对应环境文件中将总开关设为 `true`，然后按下文启用所需的端。**仅开启总开关不会启动任何一端的云监控。** 例如，只排查后端问题时，填写后端 APM 配置即可，两个 RUM 开关保持关闭。
+
+```dotenv
+TELEMETRY_ENABLED=true
+```
+
+#### Web 和桌面端 RUM
+
+以下示例中的地址是格式占位符。请替换为各自应用的完整 HTTPS 上报地址，保留 `workspace` 和 `service_id` 两个查询参数及其顺序。客户端可以读取这些地址，请勿在其中放入后端密钥。
+
+```dotenv
+# Web
+RUM_WEB_ENABLED=true
+RUM_WEB_ENDPOINT=https://<接入点>.log.aliyuncs.com/rum/web/v2?workspace=<工作空间>&service_id=<Web应用ID>
+
+# Electron 开发版，仅在本机 .env 中配置
+RUM_ELECTRON_ENABLED=true
+RUM_ELECTRON_ENDPOINT=https://<接入点>.log.aliyuncs.com/rum/web/v2?workspace=<工作空间>&service_id=<桌面应用ID>
+
+# 客户端采样率，填百分数，不带百分号
+RUM_SESSION_PERCENT=100
+RUM_TRACE_PERCENT=10
+```
+
+`RUM_SESSION_PERCENT` 决定采集多少会话，取值大于 0 且不超过 100，设为 0 时客户端监控不启动。`RUM_TRACE_PERCENT` 决定对允许追踪的请求进行链路采样的比例，取值为 0 到 100，设为 0 可关闭客户端链路追踪。
+
+**客户端还需要用户授权。** 启用后，阿里云可能接收错误、性能、IP 和设备信息。Web 和桌面端分别保存用户选择。
+
+- **Web** 用户在侧栏勾选「发送诊断数据」。选择对当前浏览器中同一站点的所有账号生效。
+- **桌面端** 用户在应用菜单选择「诊断 → 发送诊断数据」，确认允许后完全退出并重新启动应用。
+
+用户可随时取消勾选，停止后续发送。客户端的选择不控制后端 APM 或 Mastra 观测。
+
+#### 后端 APM
+
+在后端所在环境中填写以下配置。将示例应用名、地域和占位值换成实际接入参数。`ARMS_LICENSE_KEY` 仅供后端使用，请勿提交到 Git 或写入客户端配置。
+
+```dotenv
+BACKEND_APM_ENABLED=true
+ARMS_APP_NAME=feynman-node
+ARMS_REGION_ID=cn-hangzhou
+ARMS_WORKSPACE=<工作空间>
+ARMS_LICENSE_KEY=<后端接入密钥>
+ARMS_NETWORK_STRATEGY=auto
+APM_ROOT_TRACE_PERCENT=5
+```
+
+`ARMS_NETWORK_STRATEGY` 支持 `auto` 和 `public`。后端收到有效的上游追踪信息时沿用父链路的采样决定。独立发起的链路按 `APM_ROOT_TRACE_PERCENT` 采样，范围为 0 到 100，默认 5。将其设为 0 仍会记录业务指标。
+
+#### 桌面端打包
+
+已安装的桌面端不会读取服务器的环境文件。打包时需要显式传入后端地址、部署模式和桌面端 RUM 配置。以下示例适用于在 macOS 上打包连接云端的桌面应用，请替换后端地址和整个 RUM 上报地址。
+
+```bash
+DEPLOYMENT_MODE=cloud \
+VITE_BACKEND_BASE_URL=https://learn.example.com \
+TELEMETRY_ENABLED=true \
+RUM_ELECTRON_ENABLED=true \
+RUM_ELECTRON_ENDPOINT='https://<接入点>.log.aliyuncs.com/rum/web/v2?workspace=<工作空间>&service_id=<桌面应用ID>' \
+RUM_SESSION_PERCENT=100 \
+RUM_TRACE_PERCENT=10 \
+pnpm package:desktop
+```
+
+连接自托管服务时使用 `DEPLOYMENT_MODE=selfhost`，并将 `VITE_BACKEND_BASE_URL` 改为实际服务地址。只提供 `SELFHOST_DOMAIN` 作为打包默认值时，桌面端监控不会启用。
+
+### 应用配置
+
+| 运行方式         | 修改后的操作                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- |
+| 本地运行源码     | 停止并重新运行 `pnpm dev`。开发桌面端时，分别重启 `pnpm dev:backend` 和 `pnpm dev:desktop`。                   |
+| 本地 Docker 部署 | 在项目根目录运行 `pnpm selfhost:up` 或 `sh docker/selfhost/compose.sh up -d --wait`，让 Compose 重新读取配置。 |
+| 云端部署         | 在 ECS 上执行下方命令，使用当前版本应用配置，详见[云端部署指南](cloud-deployment.md)。                         |
+| 桌面端安装包     | 重新打包并安装新版本。修改服务器的开关不会更新已分发的安装包。                                                 |
+
+```bash
+# 在 ECS 上执行
+cd /opt/feynman
+version=$(cat .current-release)
+bash "releases/$version/release.sh" apply
+```
+
+### 关闭监控
+
+将对应端的 `RUM_WEB_ENABLED`、`RUM_ELECTRON_ENABLED` 或 `BACKEND_APM_ENABLED` 设为 `false`，或用 `TELEMETRY_ENABLED=false` 关闭该环境的全部云监控。要停止 Mastra 观测库写入，单独设置 `BACKEND_OBSERVABILITY_ENABLED=false`。然后按[应用配置](#应用配置)重新加载设置，Web 用户需刷新已打开的页面。
+
+## 验证与排查
+
+### 检查 Mastra 观测库
+
+本地运行源码时，先启动数据库和后端，完成一次对话，再在项目根目录另开终端启动只读的观测 Studio。
+
+```bash
+pnpm studio:obs
+```
+
+打开 [Traces](http://127.0.0.1:4198/traces) 查看执行步骤，也可以查看 [Metrics](http://127.0.0.1:4198/metrics) 和 [Logs](http://127.0.0.1:4198/logs)。该命令默认读取本机 `.env`，不会自动连接自托管容器或云端数据库。
+
+如果对话正常但看不到新链路，先核对 Studio 和后端的观测库地址，再查看后端是否输出 `Studio 观测状态 down` 或 `recovered`。健康检查 `/readyz` 只探测业务库，不能据此判断观测库是否可用。
+
+### 检查云监控
+
+按已启用的端选择检查项。建议使用真实的对话请求验证，健康检查 `/readyz` 不在追踪范围内。
+
+| 现象                        | 检查方法                                                                                                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web 侧栏没有授权选项        | 访问站点的 `/rum-config.json`，例如[本地 Docker 配置](http://127.0.0.1:8080/rum-config.json)。若 `enabled` 为 `false`，核对总开关、Web 开关、地址和采样率。为 `true` 时，刷新页面并核对构建版本。 |
+| 桌面端没有「诊断」菜单      | 核对打包时显式传入的后端地址、部署模式、桌面端开关和上报地址。确认已安装新版本。                                                                                                                  |
+| 已配置 RUM 但没有事件       | 确认用户已授权。桌面端还需完全退出并重启。切换页面、发起对话，再到对应的 Web 或 Electron RUM 应用查看会话和请求。                                                                                 |
+| 聊天响应缺少 `X-Request-Id` | 查看 `/chat/personalAssistant` 的响应头和后端启动日志。`APM_CONFIG_INVALID` 表示参数无效，`APM_INIT_FAILED` 表示 SDK 初始化失败。                                                                 |
+| 有请求编号但查不到链路      | 核对环境、应用、时间范围和采样率。可在测试环境临时将相关采样率调至 `100`，重试后恢复原值。                                                                                                        |
+
+### 如何排查首段回复延迟
+
+先在 RUM 中找到用户反馈时段内的聊天请求，核对客户端版本和页面性能。再看相同时段后端的 `flp.chat.first_text` 和按 `operation=chat.stream` 筛选的 `flp.operation.duration`。如果首段耗时升高，优先检查上下文处理和模型响应。如果只有总耗时升高，继续检查后续生成与保存阶段。若两项耗时都正常，结合客户端网络和渲染情况进一步排查。
+
+这些指标反映一组请求的分布。定位单次异常时，优先使用对应的 Trace ID 或请求编号核对记录，避免把不同请求的耗时直接相减。
