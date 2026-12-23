@@ -76,7 +76,6 @@ export function ConversationRuntimeSlot({
     attachRuntime,
     updateRuntimeRunning,
     updateRuntimeHasMessages,
-    detachRuntime,
     tryReserveRun,
     releaseRun,
     fork,
@@ -349,12 +348,12 @@ export function ConversationRuntimeSlot({
 
   useEffect(() => {
     runtimeRef.current = runtime
-    attachRuntime(runtimeKey, runtime)
+    const release = attachRuntime(runtimeKey, runtime)
     return () => {
       runtimeRef.current = null
-      detachRuntime(runtimeKey)
+      release()
     }
-  }, [attachRuntime, detachRuntime, runtime, runtimeKey])
+  }, [attachRuntime, runtime, runtimeKey])
 
   useEffect(() => {
     const initialCount = runtime.thread.getState().messages?.length ?? 0

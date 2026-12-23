@@ -21,7 +21,6 @@ export type ConversationsContextValue = Pick<
   | 'attachRuntime'
   | 'updateRuntimeRunning'
   | 'updateRuntimeHasMessages'
-  | 'detachRuntime'
   | 'tryReserveRun'
   | 'releaseRun'
 > & {

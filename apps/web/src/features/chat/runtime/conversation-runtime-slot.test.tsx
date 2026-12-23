@@ -91,7 +91,6 @@ type TransportOptions = {
 let state = { isRunning: false, messages: [] as UIMessage[] }
 let listeners: Set<() => void>
 let runtime: AssistantRuntime
-let unsubscribe: ReturnType<typeof vi.fn>
 
 function contextValue(
   overrides: Partial<ConversationsContextValue> = {},
@@ -119,9 +118,8 @@ function contextValue(
     runningRuntimeKeys: [],
     runningThreadIds: [],
     canStartRun: true,
-    attachRuntime: vi.fn(),
+    attachRuntime: vi.fn(() => vi.fn()),
     updateRuntimeRunning: vi.fn(),
-    detachRuntime: vi.fn(),
     tryReserveRun: vi.fn(() => true),
     releaseRun: vi.fn(),
     previewTitle: vi.fn(),
@@ -153,13 +151,12 @@ function renderSlot(
 beforeEach(() => {
   state = { isRunning: false, messages: [] }
   listeners = new Set()
-  unsubscribe = vi.fn(() => listeners.clear())
   runtime = {
     thread: {
       getState: () => state,
       subscribe: (listener: () => void) => {
         listeners.add(listener)
-        return unsubscribe
+        return () => listeners.delete(listener)
       },
     },
   } as unknown as AssistantRuntime
@@ -555,12 +552,16 @@ describe('ConversationRuntimeSlot', () => {
   })
 
   it('unsubscribes and detaches on unmount', () => {
-    const value = contextValue()
-    const view = renderSlot(value)
+    const attachRuntime = vi.fn(() => vi.fn())
+    const view = renderSlot(contextValue({ attachRuntime }))
+    const releases = attachRuntime.mock.results.map(result => result.value)
+    expect(listeners.size).toBe(1)
+    expect(releases.filter(release => !release.mock.calls.length)).toHaveLength(
+      1,
+    )
     view.unmount()
-
-    expect(unsubscribe).toHaveBeenCalledTimes(1)
-    expect(value.detachRuntime).toHaveBeenCalledWith('draft:1')
+    expect(listeners.size).toBe(0)
+    for (const release of releases) expect(release).toHaveBeenCalledOnce()
   })
 
   it('passes user messages to the title preview callback', async () => {

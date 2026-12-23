@@ -6,21 +6,21 @@
 
 | 编号 | Task | 基线 | 文件 | 用例全名 | 归因与复测 |
 | --- | ---: | --- | --- | --- | --- |
-| 01 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration does not queue a chat draft and only sends once after cancellation | |
-| 02 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration uses the latest user message as the replacement only for an edit (enter) | |
-| 03 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration uses the latest user message as the replacement only for an edit (button) | |
-| 04 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration uses the latest user message as the replacement only for an edit (cancel) | |
-| 05 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration renders a new user message creation time in the hover action bar | |
-| 06 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration sends a welcome suggestion directly in a signed-in conversation | |
-| 07 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration keeps suggestions mounted but hidden while the composer has text | |
-| 08 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration hides suggestions until the last attachment is removed from a blank draft | |
-| 09 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration waits for committed input before hiding welcome suggestions | |
-| 10 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration keeps rendered messages when the real chat view unmounts and remounts | |
-| 11 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | 游客编辑遇到 quota 时保留原回复或读取已接受的消息 | |
-| 12 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | 游客编辑遇到 search 时保留原回复或读取已接受的消息 | |
-| 13 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | 游客编辑遇到 duplicate 时保留原回复或读取已接受的消息 | |
-| 14 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | 游客编辑遇到 disconnect 时保留原回复或读取已接受的消息 | |
-| 15 | 2 | 失败 | `features/chat/runtime/conversation-runtime-slot.test.tsx` | ConversationRuntimeSlot unsubscribes and detaches on unmount | |
+| 01 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration does not queue a chat draft and only sends once after cancellation | 行为缺陷，解绑不再删除记录，双组通过 |
+| 02 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration uses the latest user message as the replacement only for an edit (enter) | 行为缺陷，解绑不再删除记录，双组通过 |
+| 03 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration uses the latest user message as the replacement only for an edit (button) | 行为缺陷，解绑不再删除记录，双组通过 |
+| 04 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration uses the latest user message as the replacement only for an edit (cancel) | 行为缺陷，解绑不再删除记录，双组通过 |
+| 05 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration renders a new user message creation time in the hover action bar | 行为缺陷，解绑不再删除记录，双组通过 |
+| 06 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration sends a welcome suggestion directly in a signed-in conversation | 行为缺陷，解绑不再删除记录，双组通过 |
+| 07 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration keeps suggestions mounted but hidden while the composer has text | 行为缺陷，解绑不再删除记录，双组通过 |
+| 08 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration hides suggestions until the last attachment is removed from a blank draft | 行为缺陷，解绑不再删除记录，双组通过 |
+| 09 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration waits for committed input before hiding welcome suggestions | 行为缺陷，解绑不再删除记录，双组通过 |
+| 10 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | persistent runtime view integration keeps rendered messages when the real chat view unmounts and remounts | 行为缺陷，解绑不再删除记录，双组通过 |
+| 11 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | 游客编辑遇到 quota 时保留原回复或读取已接受的消息 | 行为缺陷，解绑不再删除记录，双组通过 |
+| 12 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | 游客编辑遇到 search 时保留原回复或读取已接受的消息 | 行为缺陷，解绑不再删除记录，双组通过 |
+| 13 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | 游客编辑遇到 duplicate 时保留原回复或读取已接受的消息 | 行为缺陷，解绑不再删除记录，双组通过 |
+| 14 | 2 | 失败 | `features/chat/runtime/chat-runtime-integration.test.tsx` | 游客编辑遇到 disconnect 时保留原回复或读取已接受的消息 | 行为缺陷，解绑不再删除记录，双组通过 |
+| 15 | 2 | 失败 | `features/chat/runtime/conversation-runtime-slot.test.tsx` | ConversationRuntimeSlot unsubscribes and detaches on unmount | 兼有，按绑定验证订阅与释放，双组通过 |
 | 16 | 3 | 停滞 | `components/markdown/markdown-editor.integration.test.tsx` | projects imported markup only while reading without changing the original Crepe document | |
 | 17 | 3 | 失败 | `components/markdown/markdown-editor.test.tsx` | MarkdownEditor syncs read-only changes without rebuilding Crepe | |
 | 18 | 4 | 失败 | `features/chat/conversations/conversations-provider.test.tsx` | ConversationsProvider loads welcome suggestions once when the app starts | |

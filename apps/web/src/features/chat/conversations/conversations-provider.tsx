@@ -162,7 +162,6 @@ export function ConversationsProvider({
       attachRuntime: registry.attachRuntime,
       updateRuntimeRunning: registry.updateRuntimeRunning,
       updateRuntimeHasMessages: registry.updateRuntimeHasMessages,
-      detachRuntime: registry.detachRuntime,
       tryReserveRun: registry.tryReserveRun,
       releaseRun: registry.releaseRun,
       conversations,

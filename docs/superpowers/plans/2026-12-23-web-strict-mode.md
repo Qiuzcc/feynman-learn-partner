@@ -110,11 +110,13 @@ expect(result.current.runningCount).toBe(0)
 
 **接口**　消费 Task 1 的 `attachRuntime(key, runtime): () => void`。从展示层 Context 的 Pick 和 Provider value 移除 `detachRuntime`，删除动作继续直接使用注册表。保持 `ensureDraftThread(runtimeKey: string): Promise<string>` 及草稿读取接口。
 
-- [ ] **写测试**　保留真实 Host、Provider 和 Slot 路径，新增 `keeps one live binding through draft promotion`。记录初始 key，发送后断言 `expect(promoted.runtimeKey).toBe(initialKey)`、`expect(requests).toHaveLength(1)`。对每次注册分别记录释放和退订，挂载后各剩一份，卸载后为零。
-- [ ] **确认红灯**　`webStrict chat-runtime-integration.test conversation-runtime-slot.test`。复现清单 01–15，新草稿和历史页均停在加载态。
-- [ ] **实现**　Slot 的 Effect 捕获本次 release，清理时释放本次绑定并清空对应 ref。独立线程订阅仍返回 unsubscribe。移除旧测试中对展示层删除接口的假设。用每次注册独立的释放 spy。模拟 Host 按 key 稳定挂载，避免每次 records 更新都重建订阅。草稿仅在有效运行时就绪后消费一次，不在渲染期消费。
-- [ ] **验证**　`webBoth chat-runtime-integration.test conversation-runtime-slot.test chat-runtime-host.test chat-page.test guest-flow.test workspace-recovery.test`。另跑 `webBoth app-shell.test conversations-provider.test -t 'delet|cancel|promot|running|settle'`，核对删除超时不丢会话，切页不取消后台生成，首发成功仅一次、登录仅回填、结果不明不补发。其余面板和建议失败留在 Task 4、5、8。跑 `pnpm --filter web typecheck`、`pnpm --filter web test`。
-- [ ] **提交**　`fix(chat): 让会话重挂载保留运行时和首发草稿`
+- [x] **写测试**　保留真实 Host、Provider 和 Slot 路径，新增 `keeps one live binding through draft promotion`。记录初始 key，发送后断言 `expect(promoted.runtimeKey).toBe(initialKey)`、`expect(requests).toHaveLength(1)`。对每次注册分别记录释放和退订，挂载后各剩一份，卸载后为零。
+- [x] **确认红灯**　`webStrict chat-runtime-integration.test conversation-runtime-slot.test`。复现清单 01–15，新草稿和历史页均停在加载态。
+- [x] **实现**　Slot 的 Effect 捕获本次 release，清理时释放本次绑定并清空对应 ref。独立线程订阅仍返回 unsubscribe。移除旧测试中对展示层删除接口的假设。用每次注册独立的释放 spy。模拟 Host 按 key 稳定挂载，避免每次 records 更新都重建订阅。草稿仅在有效运行时就绪后消费一次，不在渲染期消费。
+- [x] **验证**　`webBoth chat-runtime-integration.test conversation-runtime-slot.test chat-runtime-host.test chat-page.test guest-flow.test workspace-recovery.test`。另跑 `webBoth app-shell.test conversations-provider.test -t 'delet|cancel|promot|running|settle'`，核对删除超时不丢会话，切页不取消后台生成，首发成功仅一次、登录仅回填、结果不明不补发。其余面板和建议失败留在 Task 4、5、8。跑 `pnpm --filter web typecheck`、`pnpm --filter web test`。
+- [x] **提交**　`fix(chat): 让会话重挂载保留运行时和首发草稿`
+
+**执行记录**　双组各 107 项聊天与草稿、21 项取消及删除测试通过。修正模拟 Host 订阅与迟到计时器跨用例污染。类型检查和普通全量 1055 项通过。
 
 ### Task 3：隔离 Crepe 的创建、销毁和迟到回调
 
@@ -286,7 +288,7 @@ pnpm --filter desktop test
 | 检查 | 对应任务 | 实施时填写的证据 | 当前状态 |
 | --- | --- | --- | --- |
 | 迁移基线 | 1 | 提交、版本、双组结果、单例超时 | 已记录于 Task 1 |
-| 聊天、草稿、并发和清理 | 1–2 | 取消次数、首发次数、真实 Host 结果 | 未执行 |
+| 聊天、草稿、并发和清理 | 1–2 | 取消次数、首发次数、真实 Host 结果 | 已通过，见 Task 2 |
 | 编辑器 | 3、12 | 停滞用例退出码、8 项原集成及切换结果 | 未执行 |
 | 请求与交互 | 4–11 | 清单 18–64 归因和双组复测 | 未执行 |
 | 全量及真实旅程 | 12 | 用例差集、请求计数、两个开发入口对照 | 未执行 |
