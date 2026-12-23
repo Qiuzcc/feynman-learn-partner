@@ -47,6 +47,9 @@ test('同源页面、API 和可取消事件流', t =>
     const base = 'http://' + compose('port', 'web', '8080')
     const get = (path, options = {}) =>
       fetch(base + path, { signal: AbortSignal.timeout(5000), ...options })
+    const cfg = await get('/rum-config.json')
+    assert.equal(cfg.headers.get('cache-control'), 'no-store')
+    assert.deepEqual(await cfg.json(), { enabled: false })
     const index = await get('/index.html')
     assert.equal(index.headers.get('cache-control'), 'no-cache')
     const page = await index.text()

@@ -335,24 +335,24 @@
 - 前置　Task 1、4。使用 selectDevEnv(role, env) 的分端名单、Agent 启动命令和现有 Web 镜像。
 - 产出　`GET /rum-config.json` 返回 `{enabled:false}` 或 `{enabled:true,deploymentMode,endpoint,release,sessionPercent,tracePercent}`。仅 Web 进程接收浏览器字段，Agent 接收 APM 字段。沿用现有发布计划的输入清单。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `sameImage → assert.deepEqual(selfhostJSON,{enabled:false})`
   - `staleFile → assert.equal(afterFailure.includes(oldEndpoint),false)`
   - `cache → assert.match(cacheControl,/no-store/)`
   - `secret → assert.deepEqual(containersWithLicense,["agent"])`
 
-- [ ] **步骤 2　确认失败**　运行 `node --test docker/selfhost/tests/compose.test.mjs docker/selfhost/tests/proxy.test.mjs docker/production/plan.test.mjs docker/production/production.test.mjs`，预期容器没有独立配置或 Caddy 返回 SPA 页面。
+- [x] **步骤 2　确认失败**　运行 `node --test docker/selfhost/tests/compose.test.mjs docker/selfhost/tests/proxy.test.mjs docker/production/plan.test.mjs docker/production/production.test.mjs`，预期容器没有独立配置或 Caddy 返回 SPA 页面。
 
-- [ ] **步骤 3　隔离 Compose 参数**　两个 Compose 按角色列举环境键，固定 selfhost 或 cloud，冲突关闭。校验 `docker/production/release.sh` 的受限环境，更新发布输入分类和快照。加仅改配置、仅改服务、仅改 Web 脚本的回归。检查迁移及构建无授权。
+- [x] **步骤 3　隔离 Compose 参数**　两个 Compose 按角色列举环境键，固定 selfhost 或 cloud，冲突关闭。校验 `docker/production/release.sh` 的受限环境，更新发布输入分类和快照。加仅改配置、仅改服务、仅改 Web 脚本的回归。检查迁移及构建无授权。
 
-- [ ] **步骤 4　原子发布配置**　Web 构建以当前 Web 源码、构建目标和依赖锁摘要生成 release，同时注入产物和公开配置。Alpine 安装 jq，入口保留 SITE_ADDRESS 校验，清除旧文件，用 `jq -n` 安全编码，在独立运行目录同卷原子替换。总关、非法值、编码失败只返回关闭或 404。若无法清旧文件，确保 Caddy 不再指向旧目录。不能让可选配置的失败触发 `set -e` 结束业务。
+- [x] **步骤 4　原子发布配置**　Web 构建以当前 Web 源码、构建目标和依赖锁摘要生成 release，同时注入产物和公开配置。Alpine 安装 jq，入口保留 SITE_ADDRESS 校验，清除旧文件，用 `jq -n` 安全编码，在独立运行目录同卷原子替换。总关、非法值、编码失败只返回关闭或 404。若无法清旧文件，确保 Caddy 不再指向旧目录。不能让可选配置的失败触发 `set -e` 结束业务。
 
-- [ ] **步骤 5　验证精确匹配及缓存**　Caddy 配置精确 GET 路径和 no-store，优先于 SPA fallback，保留流转发、追踪头和请求号。用同一镜像连续模拟云端开启、自托管关闭、自托管自有端点，覆盖引号、换行、0 和非法百分比。
+- [x] **步骤 5　验证精确匹配及缓存**　Caddy 配置精确 GET 路径和 no-store，优先于 SPA fallback，保留流转发、追踪头和请求号。用同一镜像连续模拟云端开启、自托管关闭、自托管自有端点，覆盖引号、换行、0 和非法百分比。
 
-- [ ] **步骤 6　验证通过**　重跑 `node --test docker/selfhost/tests/compose.test.mjs docker/selfhost/tests/proxy.test.mjs docker/production/plan.test.mjs docker/production/production.test.mjs`。另跑 `node --test docker/selfhost/tests/entrypoint.test.mjs docker/selfhost/tests/images.test.mjs`，隔离 Docker 测试项目全过，配置无其他端字段，发布判断仍能独立更新。
+- [x] **步骤 6　验证通过**　重跑 `node --test docker/selfhost/tests/compose.test.mjs docker/selfhost/tests/proxy.test.mjs docker/production/plan.test.mjs docker/production/production.test.mjs`。另跑 `node --test docker/selfhost/tests/entrypoint.test.mjs docker/selfhost/tests/images.test.mjs`，隔离 Docker 测试项目全过，配置无其他端字段，发布判断仍能独立更新。
 
-- [ ] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(deploy): 隔离各端遥测配置和发布输入"`。
+- [x] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(deploy): 隔离各端遥测配置和发布输入"`。
 
 ### Task 11：客户端契约、配置验证与平台选择
 

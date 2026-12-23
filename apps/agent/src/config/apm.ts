@@ -9,6 +9,8 @@ export function readApmConfig(env: NodeJS.ProcessEnv) {
     APM_ROOT_TRACE_PERCENT: percent = '5',
   } = env
   if (
+    (env.DECLARED_DEPLOYMENT_MODE !== undefined &&
+      env.DECLARED_DEPLOYMENT_MODE !== mode) ||
     env.TELEMETRY_ENABLED !== 'true' ||
     env.BACKEND_APM_ENABLED !== 'true' ||
     (mode !== 'dev' && mode !== 'selfhost' && mode !== 'cloud')

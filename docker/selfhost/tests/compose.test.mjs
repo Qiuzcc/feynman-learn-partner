@@ -28,6 +28,8 @@ function config(env, files = ['compose.yaml'], name) {
 test('仅发布 web、隔离配置和卷', () => {
   const values = settings({
     DATABASE_URL: 'dev',
+    ARMS_LICENSE_KEY: 'test-key',
+    RUM_WEB_ENDPOINT: 'fixture-web',
     BACKEND_PUBLIC_MODEL_API_KEY: 'synthetic-only',
     BACKEND_PUBLIC_MODEL_WORKSPACE_ID: 'demo-workspace',
     BACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS: '0',
@@ -80,6 +82,12 @@ test('仅发布 web、隔离配置和卷', () => {
     )
     assert.equal(agent.environment.BACKEND_REGISTRATION_OPEN, 'true')
     assert.equal(agent.environment.BACKEND_OBSERVABILITY_ENABLED, 'false')
+    assert.equal(agent.environment.DEPLOYMENT_MODE, 'selfhost')
+    assert.equal(web.environment.DEPLOYMENT_MODE, 'selfhost')
+    assert.equal(agent.environment.ARMS_LICENSE_KEY, 'test-key')
+    assert.equal(web.environment.RUM_WEB_ENDPOINT, 'fixture-web')
+    assert.ok(!JSON.stringify([web, migrate]).includes('test-key'))
+    assert.ok(!JSON.stringify([agent, migrate]).includes('fixture-web'))
     assert.equal(migrate.build.target, 'migrate')
     assert.equal(agent.build.target, 'runtime')
     assert.equal(
@@ -88,7 +96,16 @@ test('仅发布 web、隔离配置和卷', () => {
     )
     assert.equal(web.depends_on.agent.condition, 'service_healthy')
     assert.deepEqual(Object.keys(migrate.environment), ['DATABASE_URL'])
-    assert.deepEqual(Object.keys(web.environment), ['SITE_ADDRESS'])
+    assert.deepEqual(Object.keys(web.environment).sort(), [
+      'DECLARED_DEPLOYMENT_MODE',
+      'DEPLOYMENT_MODE',
+      'RUM_SESSION_PERCENT',
+      'RUM_TRACE_PERCENT',
+      'RUM_WEB_ENABLED',
+      'RUM_WEB_ENDPOINT',
+      'SITE_ADDRESS',
+      'TELEMETRY_ENABLED',
+    ])
     assert.ok(!JSON.stringify(agent).includes(values.POSTGRES_PASSWORD))
     assert.ok(!Object.keys(web.networks).some(n => n in postgres.networks))
     for (const [name, port] of [

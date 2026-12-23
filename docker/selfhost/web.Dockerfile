@@ -10,6 +10,8 @@ COPY apps/web apps/web
 RUN pnpm --filter web build
 
 FROM caddy:2-alpine
+RUN apk add --no-cache jq
+COPY --from=deps /repo/apps/web/out/build-id /web-release
 COPY --from=deps /repo/apps/web/out /srv
 COPY docker/selfhost/Caddyfile /etc/caddy/Caddyfile
 COPY docker/selfhost/start-web.sh /start-web.sh
