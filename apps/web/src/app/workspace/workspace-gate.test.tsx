@@ -19,7 +19,7 @@ vi.mock('@/features/auth/session-provider', () => ({
   useSession: () => ({ state: session }),
 }))
 vi.mock('@tanstack/react-router', () => ({
-  useLocation: () => ({ pathname: '/' }),
+  useMatches: () => '/',
   useNavigate: () => vi.fn(),
 }))
 vi.mock('@/features/auth/auth-dialog', () => ({ AuthDialog: () => null }))
@@ -38,7 +38,12 @@ function ready(scope: Scope): SessionState {
   return {
     kind: 'ready',
     scope,
-    account: { id: scope.userId, name: 'Test', email: 'test@example.org' },
+    account: {
+      kind: scope.kind,
+      id: scope.userId,
+      name: 'Test',
+      email: 'test@example.org',
+    },
   }
 }
 

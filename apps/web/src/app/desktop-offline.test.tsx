@@ -27,7 +27,7 @@ it('keeps the desktop workspace blocked through retries until the session resolv
   const main = await screen.findByRole('main')
   await within(main).findByRole('alert')
   expect(screen.queryByRole('textbox')).toBeNull()
-  expect(screen.getByRole('button', { name: '登录' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '游客' })).toBeDisabled()
   const retry = within(main).getByRole('button', { name: '重新连接' })
   await user.click(retry)
   expect(retry).toBeEnabled()

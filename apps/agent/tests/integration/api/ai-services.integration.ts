@@ -185,7 +185,7 @@ test('新用户百炼共享密钥可直接搜索、使用模型工具和语音�
     userId = randomUUID(),
     db = pools.db
   const credentials = createCredentials(randomBytes(32).toString('base64'))
-  const owner = { userId, resourceId: userId }
+  const owner = { kind: 'member' as const, userId, resourceId: userId }
   const store = new SettingsStore(owner, {
     db,
     credentials,

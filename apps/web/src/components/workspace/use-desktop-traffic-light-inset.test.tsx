@@ -14,104 +14,60 @@ vi.mock('@/lib/config', () => ({
   },
 }))
 
-const originalInnerWidth = window.innerWidth
-const originalScreenWidth = window.screen.width
-
-function setViewport(innerWidth: number, screenWidth: number) {
-  Object.defineProperty(window, 'innerWidth', {
-    configurable: true,
-    value: innerWidth,
-  })
-  Object.defineProperty(window.screen, 'width', {
-    configurable: true,
-    value: screenWidth,
-  })
-}
-
 beforeEach(() => {
   config.IS_DESKTOP = true
-  setViewport(600, 1200)
 })
 
 afterEach(() => {
-  setViewport(originalInnerWidth, originalScreenWidth)
+  vi.unstubAllGlobals()
+  document.documentElement.removeAttribute('data-desktop-fullscreen')
 })
 
 describe('useDesktopWindowed', () => {
-  it('returns false outside desktop builds', () => {
+  it('does not reserve window controls in a browser', () => {
     config.IS_DESKTOP = false
-
     const { result } = renderHook(() => useDesktopWindowed())
-
     expect(result.current).toBe(false)
   })
 
-  it('returns true in a half-screen desktop window', () => {
+  it.each([960, 1728, 1920])(
+    'reserves the controls at window width %i even when matching or exceeding screen width',
+    width => {
+      vi.stubGlobal('screen', { width: 1728 })
+      vi.stubGlobal('innerWidth', width)
+      const { result } = renderHook(() => useDesktopWindowed())
+      expect(result.current).toBe(true)
+    },
+  )
+
+  it('uses the initial native fullscreen state on reload', () => {
+    document.documentElement.setAttribute('data-desktop-fullscreen', '')
     const { result } = renderHook(() => useDesktopWindowed())
-
-    expect(result.current).toBe(true)
-  })
-
-  it('returns false in fullscreen and updates after resize', () => {
-    const { result } = renderHook(() => useDesktopWindowed())
-    expect(result.current).toBe(true)
-
-    act(() => {
-      setViewport(1200, 1200)
-      window.dispatchEvent(new Event('resize'))
-    })
     expect(result.current).toBe(false)
-
-    act(() => {
-      setViewport(600, 1200)
-      window.dispatchEvent(new Event('resize'))
-    })
-    expect(result.current).toBe(true)
   })
 })
 
 describe('useDesktopTrafficLightInset', () => {
-  it('returns false outside desktop builds', () => {
+  it('keeps a collapsed browser sidebar free of desktop insets', () => {
     config.IS_DESKTOP = false
-
     const { result } = renderHook(() => useDesktopTrafficLightInset(true))
-
     expect(result.current).toBe(false)
   })
 
-  it('returns false in fullscreen', () => {
-    setViewport(1200, 1200)
-
-    const { result } = renderHook(() => useDesktopTrafficLightInset(true))
-
+  it('tracks native fullscreen transitions without requiring a width change', async () => {
+    const { result, rerender } = renderHook(
+      collapsed => useDesktopTrafficLightInset(collapsed),
+      { initialProps: false },
+    )
     expect(result.current).toBe(false)
-  })
-
-  it('returns false when the sidebar is expanded', () => {
-    const { result } = renderHook(() => useDesktopTrafficLightInset(false))
-
-    expect(result.current).toBe(false)
-  })
-
-  it('returns true in a half-screen desktop window with the sidebar collapsed', () => {
-    const { result } = renderHook(() => useDesktopTrafficLightInset(true))
-
+    rerender(true)
     expect(result.current).toBe(true)
-  })
-
-  it('updates when the window crosses the fullscreen boundary', () => {
-    const { result } = renderHook(() => useDesktopTrafficLightInset(true))
-    expect(result.current).toBe(true)
-
-    act(() => {
-      setViewport(1200, 1200)
-      window.dispatchEvent(new Event('resize'))
+    await act(async () => {
+      document.documentElement.setAttribute('data-desktop-fullscreen', '')
     })
     expect(result.current).toBe(false)
-
-    act(() => {
-      setViewport(600, 1200)
-      window.dispatchEvent(new Event('resize'))
+    await act(async () => {
+      document.documentElement.removeAttribute('data-desktop-fullscreen')
     })
     expect(result.current).toBe(true)
   })

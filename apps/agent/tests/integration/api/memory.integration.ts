@@ -76,10 +76,12 @@ test('跨线程工作记忆合并但观察记忆独立', async () => {
       .from(user)
       .where(inArray(user.email, [clientA.email, clientB.email]))
     const ownerA = {
+      kind: 'member' as const,
       userId: users.find(row => row.email === clientA.email)!.id,
       resourceId: users.find(row => row.email === clientA.email)!.id,
     }
     const ownerB = {
+      kind: 'member' as const,
       userId: users.find(row => row.email === clientB.email)!.id,
       resourceId: users.find(row => row.email === clientB.email)!.id,
     }

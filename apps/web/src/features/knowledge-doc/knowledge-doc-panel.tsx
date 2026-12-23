@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import { useOptionalWorkspaceScope } from '@/components/workspace/workspace-scope'
+import { downloadMarkdown } from '@/lib/download-markdown'
+import { ServiceFeedback } from '@/features/auth/service-feedback'
 import { ArrowUpRight, CircleCheck, FileText, X } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 
@@ -32,6 +36,7 @@ export function KnowledgeDocPanel({ onClose }: { onClose?: () => void }) {
   const {
     run,
     loading,
+    issue,
     error,
     stale,
     editorDraft,
@@ -40,6 +45,8 @@ export function KnowledgeDocPanel({ onClose }: { onClose?: () => void }) {
     reload,
   } = useKnowledgeDocContext()
 
+  const scope = useOptionalWorkspaceScope()
+  const [downloadError, setDownloadError] = useState<string>()
   const status = run?.status
   const stage = run?.stage
   const key = stageKey(run)
@@ -79,6 +86,33 @@ export function KnowledgeDocPanel({ onClose }: { onClose?: () => void }) {
             <span className="truncate">{badgeLabel(run)}</span>
           </span>
         )}
+        {scope?.kind === 'anonymous' &&
+          run?.document &&
+          (stage === 'document' || status === 'success') && (
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label="导出 Markdown"
+              onClick={() => {
+                if (scope.signal.aborted || !run.document) return
+                if (status !== 'success' && initialContent !== run.document) {
+                  setDownloadError('编辑内容尚未保存，请先保存或复制。')
+                  return
+                }
+                try {
+                  downloadMarkdown({
+                    title: run.document.match(/^# +(.+)/m)?.[1] ?? '知识文档',
+                    content: run.document,
+                  })
+                  setDownloadError(undefined)
+                } catch {
+                  setDownloadError('导出失败，请重试')
+                }
+              }}
+            >
+              导出
+            </Button>
+          )}
         {onClose && (
           <button
             type="button"
@@ -92,6 +126,8 @@ export function KnowledgeDocPanel({ onClose }: { onClose?: () => void }) {
         )}
       </header>
 
+      {downloadError && <p role="alert">{downloadError}</p>}
+      {issue && <ServiceFeedback issue={issue} />}
       {error ? (
         <div
           role="alert"

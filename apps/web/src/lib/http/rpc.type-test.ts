@@ -4,6 +4,8 @@ const res = await client.identity.$get()
 if (res.status === 200) {
   const body = await res.json()
   const id: string = body.userId
+  const kind: 'anonymous' | 'member' = body.kind
+  void kind
   void id
   // @ts-expect-error 身份响应不包含凭据
   void body.apiKey
@@ -60,4 +62,10 @@ if (ai.status === 200 || ai.status === 422) {
   void result.settings.searchSettings.active
   // @ts-expect-error 服务摘要不包含密钥
   void result.settings.reusableConnections[0]?.apiKey
+}
+void client['guest-sessions'].$post({ json: { intent: 'chat' } })
+const publicStatus = await client['public-services'].status.$get({ query: {} })
+if (publicStatus.status === 200) {
+  // @ts-expect-error 不向浏览器提供公共密钥
+  void (await publicStatus.json()).apiKey
 }

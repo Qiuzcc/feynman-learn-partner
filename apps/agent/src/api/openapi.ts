@@ -1,3 +1,4 @@
+import { PublicServiceIssueSchema } from '@feynman-learn-partner/contracts'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { createMiddleware } from 'hono/factory'
 import { z } from '@hono/zod-openapi'
@@ -73,7 +74,8 @@ export const conflict = json(
 export const commonResponses = {
   400: invalidRequest,
   401: unauthenticated,
-  403: forbidden,
+  403: json(PublicServiceIssueSchema, '来源或服务不可用，来源校验可能为空响应'),
+  429: json(PublicServiceIssueSchema, '请求受限'),
   409: conflict,
   500: failure,
   503: unavailable,

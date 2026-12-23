@@ -17,6 +17,10 @@ const template = readFileSync(
   'utf8',
 )
 const defaults = parseEnv(template)
+for (const [key, value] of Object.entries(defaults)) {
+  if (/^BACKEND_PUBLIC_.*_API_KEY$/.test(key) && value)
+    throw new Error('请保持模板中的公共服务密钥为空')
+}
 const target = selfhost ? '.env.selfhost' : '.env'
 const file = lstatSync(target, { throwIfNoEntry: false })
 if (file && !file.isFile())
@@ -71,8 +75,9 @@ if (!selfhost) {
     if (updated !== url || !env[key]?.trim()) fill(key, updated)
   }
 }
-for (const [key, value] of Object.entries(defaults)) {
-  if (!(key in env)) fill(key, value)
+// parseEnv 的键遍历顺序不保证与模板一致。按原文顺序补充缺失项。
+for (const [, key] of template.matchAll(/^(\w+)=/gm)) {
+  if (!(key in env)) fill(key, defaults[key])
 }
 
 // 只修改需要补值的赋值行，保留引号、行尾注释和原换行符。
@@ -97,7 +102,69 @@ let output = source.replace(
 )
 const newline = source.includes('\r\n') ? '\r\n' : '\n'
 if (pending.size && output && !output.endsWith('\n')) output += newline
-for (const [key, value] of pending) output += key + '=' + value + newline
+for (const [key, value] of pending) {
+  // 文件末尾可能有其他配置的注释，避免将它们归到新增的公共变量。
+  if (
+    key.startsWith('BACKEND_PUBLIC_') &&
+    /(?:^|\n)[ \t]*#[^\n]*\n$/.test(output)
+  )
+    output += newline
+  output += key + '=' + value + newline
+}
+
+// 将注释和赋值行作为一个整体。只整理连续的公共服务配置，不跨越其他变量。
+function syncPublicServices(text) {
+  // 注释掉的其他配置（如 # BACKEND_LISTEN_PORT=...）也划分区块。
+  const fields =
+    /^((?:[ \t]*#(?![ \t]*\w+[ \t]*=)[^\r\n]*\r?\n)*)([ \t]*(?:export[ \t]+)?(BACKEND_PUBLIC_\w+)[ \t]*=[^\r\n]*)/gm
+  const schema = new Map()
+  for (const match of template.matchAll(fields)) {
+    const [, notes, , key] = match
+    schema.set(key, {
+      comments: notes.trimEnd().split(/\r?\n/).filter(Boolean),
+      startsGroup: /\n\r?\n$/.test(template.slice(0, match.index)),
+    })
+  }
+
+  const entries = [...text.matchAll(fields)].filter(m => schema.has(m[3]))
+  // 重复定义和跨行值不适合按行移动，保持原有解析语义。
+  const seen = new Set()
+  for (const [, , line, key] of entries) {
+    if (seen.has(key) || parseEnv(line)[key] !== env[key]) return text
+    seen.add(key)
+  }
+
+  let result = ''
+  let cursor = 0
+  const block = new Map()
+  for (const [i, match] of entries.entries()) {
+    const [raw, notes, line, key] = match
+    if (!block.size) result += text.slice(cursor, match.index)
+    block.set(key, { notes, line })
+    cursor = match.index + raw.length
+    const next = entries[i + 1]
+    if (next && !text.slice(cursor, next.index).trim()) continue
+
+    for (const [name, { comments, startsGroup }] of schema) {
+      const field = block.get(name)
+      if (!field) continue
+      const existing = new Set(field.notes.split(/\r?\n/).map(s => s.trim()))
+      const missing = comments.filter(note => !existing.has(note))
+      if (result && !result.endsWith('\n')) result += newline
+      if (startsGroup && result && !result.endsWith(newline + newline))
+        result += newline
+      result += field.notes
+      if (missing.length) result += missing.join(newline) + newline
+      result += field.line
+    }
+    block.clear()
+  }
+  return result + text.slice(cursor)
+}
+
+const ordered = syncPublicServices(output)
+const updatedPublic = ordered !== output
+output = ordered
 
 if (output !== original) {
   const parsed = parseEnv(output)
@@ -112,7 +179,9 @@ if (output !== original) {
   } finally {
     rmSync(temp, { force: true })
   }
-  console.log(target + ' 已初始化，已补齐 ' + changes.size + ' 项配置。')
+  if (changes.size)
+    console.log(target + ' 已初始化，已补齐 ' + changes.size + ' 项配置。')
+  if (updatedPublic) console.log(target + ' 已按模板整理公共服务配置及注释。')
 } else {
   console.log(target + ' 无需更新。')
 }

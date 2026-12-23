@@ -117,6 +117,7 @@ test('追加、切换、重测和模型轮换隔离', async () => {
     assert.equal(
       (
         await createSpeechResolver({ db, credentials })({
+          kind: 'member' as const,
           userId,
           resourceId: userId,
         })

@@ -73,10 +73,10 @@ async function identity(page, base) {
 
 async function login(page, base, email, password) {
   await waitFor(
-    () => page.getByRole('button', { name: '登录', exact: true }).isVisible(),
+    () => page.getByRole('button', { name: '游客', exact: true }).isVisible(),
     '登录入口',
   )
-  await page.getByRole('button', { name: '登录', exact: true }).click()
+  await page.getByRole('button', { name: '游客', exact: true }).click()
   await page.getByLabel('邮箱').fill(email)
   await page.getByLabel('密码', { exact: true }).fill(password)
   await page
@@ -100,7 +100,7 @@ async function register(
     name: '费曼学习搭档双端验收长昵称用于检查侧栏截断效果',
   }
 
-  await page.getByRole('button', { name: '登录', exact: true }).click()
+  await page.getByRole('button', { name: '游客', exact: true }).click()
   await page.getByRole('button', { name: '立即注册' }).click()
   await page.getByLabel('昵称', { exact: true }).fill(account.name)
   await page.getByLabel('邮箱').fill(email)
@@ -242,7 +242,7 @@ async function signOut(page, base, pageBase = base) {
     async () => (await identity(page, base)) === null,
     '退出服务端会话',
   )
-  await page.getByRole('button', { name: '登录', exact: true }).waitFor()
+  await page.getByRole('button', { name: '游客', exact: true }).waitFor()
 }
 
 export {

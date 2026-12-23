@@ -1,3 +1,8 @@
+import { useOptionalWorkspaceScope } from '@/components/workspace/workspace-scope'
+import { downloadMarkdown } from '@/lib/download-markdown'
+import { reportMarkdown } from './report-markdown'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import type { KnowledgePoint, Report } from '@feynman-learn-partner/contracts'
 import type { SessionSummary } from '@/lib/http/rpc-types'
 
@@ -46,18 +51,40 @@ function countStatuses(points: KnowledgePoint[]) {
 }
 
 export function ReportView({
+  title,
   report,
   previous,
 }: {
+  title: string
   report: Report & { transcript?: string[] }
   previous?: Report
 }) {
+  const scope = useOptionalWorkspaceScope()
+  const [failed, setFailed] = useState(false)
   return (
     <div className="grid min-w-0 gap-6 wrap-anywhere sm:grid-cols-2">
       <section className="space-y-4">
         <h2 className="text-title font-bold">
           已掌握 {report.mastered} / {report.total} 项
         </h2>
+        <Button
+          variant="outline"
+          onClick={() => {
+            if (scope?.signal.aborted) return
+            try {
+              downloadMarkdown({
+                title: title + '-第' + report.round + '轮复述报告',
+                content: reportMarkdown(title, report),
+              })
+              setFailed(false)
+            } catch {
+              setFailed(true)
+            }
+          }}
+        >
+          导出 Markdown
+        </Button>
+        {failed && <p role="alert">导出失败，请重试</p>}
         <StatusBar counts={countStatuses(report.knowledgePoints)} />
         <div className="space-y-1 rounded-xl bg-teal-500/10 p-4 leading-relaxed">
           <h3 className="font-semibold">讲解反馈</h3>

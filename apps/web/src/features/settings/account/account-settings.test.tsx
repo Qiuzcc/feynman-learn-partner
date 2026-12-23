@@ -33,7 +33,7 @@ async function setup(status = 200) {
       return Response.json(signOut.mock.calls.length ? null : { user })
     if (path === '/identity') {
       identity()
-      return Response.json({ userId: user.id })
+      return Response.json({ kind: 'member', userId: user.id })
     }
     if (path === '/auth/sign-out') signOut()
     if (path === '/auth/update-user' && status === 200)

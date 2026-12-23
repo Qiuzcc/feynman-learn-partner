@@ -1,5 +1,3 @@
-import type { KnowledgeDocumentDetail } from '@/lib/http/rpc-types'
-
 function markdownFileName(title: string) {
   const name = title
     .trim()
@@ -15,7 +13,10 @@ function markdownFileName(title: string) {
 export function downloadMarkdown({
   title,
   content,
-}: Pick<KnowledgeDocumentDetail, 'title' | 'content'>) {
+}: {
+  title: string
+  content: string
+}) {
   const link = document.createElement('a')
   link.download = markdownFileName(title)
   const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' })

@@ -315,3 +315,40 @@ describe('chat transport', () => {
     expect(request).not.toContain('openai-secret')
   })
 })
+
+it('只在用户指定的重试中禁用搜索，保留问题 ID 并解析受限响应', async () => {
+  const issue = {
+    code: 'public_quota_exhausted',
+    service: 'search',
+    scope: 'user',
+    error: '限额',
+  }
+  const fetchImpl = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(emptyStreamResponse())
+    .mockResolvedValueOnce(Response.json(issue, { status: 429 }))
+  const transport = createChatTransport({
+    scope: { ...testScope, kind: 'anonymous' },
+    threadId: 't',
+    fetchImpl,
+    takeDisableSearch: vi.fn().mockReturnValueOnce(true),
+  })
+  const sendAgain = () =>
+    transport.sendMessages({
+      chatId: 't',
+      messages,
+      messageId: undefined,
+      trigger: 'submit-message',
+      abortSignal: undefined,
+    })
+  await sendAgain()
+  expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body))).toMatchObject({
+    disableSearch: true,
+    regenerate: true,
+    messages: [{ id: 'new-message' }],
+  })
+  await expect(sendAgain()).rejects.toMatchObject({ issue })
+  expect(
+    JSON.parse(String(fetchImpl.mock.calls[1]![1]?.body)),
+  ).not.toHaveProperty('disableSearch')
+})

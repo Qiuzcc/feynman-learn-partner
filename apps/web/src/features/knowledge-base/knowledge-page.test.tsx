@@ -632,3 +632,16 @@ describe('KnowledgeRoute', () => {
 })
 
 const TestWorkspace = withWorkspaceScope(() => conversationState.scope)
+
+it('游客空库主动选择示例，重复点击只写一次', async () => {
+  conversationState.scope = { ...testScope, kind: 'anonymous' }
+  apiMocks.listKnowledgeDocuments.mockResolvedValue([])
+  await renderRoute()
+  fireEvent.click(await screen.findByRole('button', { name: '导入示例文档' }))
+  const sky = await screen.findByRole('button', { name: /为什么天空是蓝色的/ })
+  expect(apiMocks.importMarkdown).not.toHaveBeenCalled()
+  fireEvent.click(sky)
+  fireEvent.click(sky)
+  await waitFor(() => expect(apiMocks.importMarkdown).toHaveBeenCalledOnce())
+  expect(apiMocks.importMarkdown.mock.calls[0]![0].content).toContain('散射')
+})

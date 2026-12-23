@@ -27,7 +27,8 @@ export function useConversationList(scope: Scope, skipSuggestions: boolean) {
   >([])
   const titleRevisionRef = useRef(new Map<string, number>())
   useEffect(() => {
-    if (scope.signal.aborted || skipSuggestions) return
+    if (scope.kind === 'anonymous' || scope.signal.aborted || skipSuggestions)
+      return
     const controller = new AbortController()
     void getWelcomeSuggestions(scope, { signal: controller.signal })
       .then(result => {

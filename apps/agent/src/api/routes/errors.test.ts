@@ -8,7 +8,11 @@ import { ExecutionError } from '../../services/execution/execution'
 import { workflowRoutes } from './workflows'
 import { getRetelling } from './retellings.routes'
 import { markdown, filters } from '../../schemas/documents'
-const owner = async () => ({ resourceId: 'one', userId: 'one' })
+const owner = async () => ({
+  kind: 'member' as const,
+  resourceId: 'one',
+  userId: 'one',
+})
 afterEach(() => vi.restoreAllMocks())
 it('注册状态输出异常也返回脱敏 JSON 500', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})

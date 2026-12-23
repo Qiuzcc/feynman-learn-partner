@@ -82,9 +82,9 @@ function Harness() {
   )
 }
 
-function renderChat(path: string) {
+function renderChat(path: string, scope = testScope) {
   return renderWithProbeRouter(
-    <WorkspaceScopeProvider scope={testScope}>
+    <WorkspaceScopeProvider scope={scope}>
       <ConversationsProvider>
         <KnowledgeDocBridge>
           <ChatRuntimeViewProvider>
@@ -374,3 +374,95 @@ describe('persistent runtime view integration', () => {
     expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(1)
   })
 })
+
+it.each(['quota', 'search', 'duplicate', 'disconnect'])(
+  '游客编辑遇到 %s 时保留原回复或读取已接受的消息',
+  async mode => {
+    showMessageActions()
+    const user = userEvent.setup()
+    const old = [
+      {
+        id: 'question',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Original' }],
+      },
+      {
+        id: 'reply',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'OriginalAnswer' }],
+      },
+    ]
+    apiMocks.getConversationMessages.mockResolvedValue({
+      messages: old,
+      hasMore: false,
+      nextCursor: null,
+    })
+    const send = vi.fn(async (init: RequestInit) => {
+      const { messages } = JSON.parse(String(init.body))
+      if (mode === 'quota' || mode === 'search')
+        return Response.json(
+          {
+            code: 'public_quota_exhausted',
+            error: 'public_quota_exhausted',
+            scope: 'user',
+            service: mode === 'search' ? 'search' : 'model',
+          },
+          { status: 429 },
+        )
+      apiMocks.getConversationMessages.mockResolvedValue({
+        messages: [
+          ...messages,
+          {
+            id: 'saved',
+            role: 'assistant',
+            parts: [{ type: 'text', text: 'ServerAnswer' }],
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      })
+      if (mode === 'disconnect') throw new TypeError('disconnected')
+      return Response.json(
+        { code: 'message_already_accepted', error: 'message_already_accepted' },
+        { status: 409 },
+      )
+    })
+    vi.stubGlobal(
+      'fetch',
+      async (input: RequestInfo | URL, init: RequestInit) =>
+        String(input).includes('/chat/')
+          ? send(init)
+          : new Response(null, { status: 500 }),
+    )
+    await renderChat('/chat/thread-a', { ...testScope, kind: 'anonymous' })
+    await screen.findByText('OriginalAnswer')
+    await user.click(screen.getByRole('button', { name: '编辑' }))
+    await user.type(screen.getByDisplayValue('Original'), ' revised{Enter}')
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+    if (mode === 'search') {
+      await user.click(
+        await screen.findByRole('button', { name: '改用普通对话' }),
+      )
+      await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+      const retried = JSON.parse(String(send.mock.calls[1]![0].body))
+      expect(retried.replaceFromMessageId).toBe('question')
+      expect(retried.disableSearch).toBe(true)
+      expect(retried.messages[0].parts[0].text).toBe('Original revised')
+      expect(retried.messages[0].id).not.toBe('question')
+      return
+    }
+    if (mode === 'quota') {
+      await screen.findByText('OriginalAnswer')
+      await waitFor(() =>
+        expect(screen.getByLabelText('消息输入框')).toHaveValue(
+          'Original revised',
+        ),
+      )
+      expect(screen.getByText('Original')).toBeVisible()
+    } else {
+      await screen.findByText('ServerAnswer')
+      expect(screen.queryByText('OriginalAnswer')).toBeNull()
+    }
+    expect(send).toHaveBeenCalledTimes(1)
+  },
+)

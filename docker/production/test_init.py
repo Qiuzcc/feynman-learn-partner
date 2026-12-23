@@ -45,6 +45,9 @@ class InitTest(unittest.TestCase):
         self.assertEqual(len(bytes.fromhex(values['BACKEND_SECRET'])), 32)
         self.assertEqual(len(base64.b64decode(values['BACKEND_ENCRYPTION_KEY'], validate=True)), 32)
         self.assertEqual(values['BACKEND_REGISTRATION_OPEN'], 'true')
+        self.assertEqual(values['BACKEND_PUBLIC_MODEL_API_KEY'], '')
+        self.assertEqual(values['BACKEND_PUBLIC_SEARCH_API_KEY'], '')
+        self.assertEqual(values['BACKEND_PUBLIC_SPEECH_API_KEY'], '')
         self.assertEqual(values['PRODUCTION_HTTPS'], 'false')
         self.assertEqual(values['SELFHOST_DOMAIN'], 'learn.example.org')
 

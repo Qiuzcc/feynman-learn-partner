@@ -9,18 +9,22 @@ import { useDesktopWindowed } from '@/components/workspace/use-desktop-traffic-l
 import { cn } from '@/lib/utils'
 
 type AppSidebarProps = {
+  onNavigate?: () => void
   primaryAction: ReactNode
   children: ReactNode
   guest?: boolean
+  anonymous?: boolean
   offline?: boolean
   name?: string
   openAuth?: (intent: AuthIntent) => void
 }
 
 export function AppSidebar({
+  onNavigate,
   primaryAction,
   children,
   guest,
+  anonymous,
   offline,
   name,
   openAuth,
@@ -35,9 +39,8 @@ export function AppSidebar({
       <div data-testid="sidebar-top" className="flex-none border-b">
         <div
           className={cn(
-            'flex items-center [-webkit-app-region:drag]',
-            // 桌面窗口化时红绿灯悬在左上角，需要额外垂直和水平留白。
-            isDesktopWindowed ? 'h-14 pl-4' : 'h-5',
+            '[-webkit-app-region:drag]',
+            isDesktopWindowed ? 'h-14' : 'h-5',
           )}
         />
         <div className="flex items-center gap-2.5 px-4 pb-3">
@@ -68,9 +71,11 @@ export function AppSidebar({
                   'disabled:pointer-events-none disabled:opacity-50 hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-body text-foreground hover:text-foreground',
                   active && 'bg-primary-soft font-medium text-primary',
                 )}
-                onClick={() =>
-                  guest ? openAuth?.({ path }) : navigate({ to: path })
-                }
+                onClick={() => {
+                  onNavigate?.()
+                  if (guest && !anonymous) openAuth?.({ path })
+                  else void navigate({ to: path })
+                }}
               >
                 <Icon
                   aria-hidden="true"
@@ -94,33 +99,46 @@ export function AppSidebar({
         {children}
       </div>
 
-      {/* 下区：主题切换 + 设置入口 */}
+      {/* 下区：账号、主题切换和设置入口 */}
       <div
         data-testid="sidebar-bottom"
         className="flex flex-none items-center justify-between border-t p-2"
       >
-        <Button
-          type="button"
-          variant="ghost"
-          className="mr-auto min-w-0 shrink disabled:opacity-50"
-          disabled={offline}
-          aria-label={guest ? '登录' : name || '账户设置'}
-          onClick={() =>
-            guest ? openAuth?.('login') : navigate({ to: '/settings/account' })
-          }
-        >
-          {guest ? (
-            <UserRound />
-          ) : (
+        {guest ? (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            disabled={offline}
+            className="mr-auto inline-flex items-center gap-1 rounded-md p-1.5 text-body hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+            onClick={() => {
+              onNavigate?.()
+              openAuth?.('login')
+            }}
+          >
+            <UserRound aria-hidden className="size-4" />
+            游客
+          </button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            className="mr-auto min-w-0 shrink disabled:opacity-50"
+            disabled={offline}
+            aria-label={name || '账户设置'}
+            onClick={() => {
+              onNavigate?.()
+              void navigate({ to: '/settings/account' })
+            }}
+          >
             <span
               aria-hidden
               className="grid size-6 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"
             >
               {Array.from(name || '?')[0]?.toUpperCase()}
             </span>
-          )}
-          <span className="truncate">{guest ? '登录' : name}</span>
-        </Button>
+            <span className="truncate">{name}</span>
+          </Button>
+        )}
         <ThemeSwitch />
         <Button
           type="button"
@@ -131,9 +149,10 @@ export function AppSidebar({
           aria-label="设置"
           title="设置"
           aria-current={pathname === '/settings' ? 'page' : undefined}
-          onClick={() =>
-            navigate({ to: guest ? '/settings/appearance' : '/settings' })
-          }
+          onClick={() => {
+            onNavigate?.()
+            void navigate({ to: guest ? '/settings/appearance' : '/settings' })
+          }}
         >
           <Settings aria-hidden="true" />
         </Button>

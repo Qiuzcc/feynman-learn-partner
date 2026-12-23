@@ -9,7 +9,7 @@
 		header Accept *text/html*
 		path_regexp ^/((settings(/(account|appearance|conversation|models|web-search|speech))?|chat/[^/]+|knowledge(/[^/]+)?|retellings(/[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12})?)/?)?$
 	}
-	@api path /auth/* /identity /retellings /retellings/* /settings /settings/* /knowledge-docs /knowledge-docs/* /conversations /conversations/* /chat/* /context/* /suggestions/*
+	@api path /auth/* /identity /guest-sessions /public-services/status /retellings /retellings/* /settings /settings/* /knowledge-docs /knowledge-docs/* /conversations /conversations/* /chat/* /context/* /suggestions/*
 	route {
 		handle @page {
 			rewrite * /index.html
@@ -18,7 +18,9 @@
 			file_server
 		}
 		handle @api {
-			reverse_proxy agent:4111
+			reverse_proxy agent:4111 {
+				header_up X-Guest-Client-IP {remote_host}
+			}
 		}
 		handle {
 			@hashed path_regexp ^/assets/[^/]+-[A-Za-z0-9_-]{8}\.[a-zA-Z0-9]+$

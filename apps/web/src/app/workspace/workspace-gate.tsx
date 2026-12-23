@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { GuestEntryFeedback } from '@/features/auth/service-feedback'
+import { useEffect, useRef, useState } from 'react'
 import { chatPage } from '../page-loaders'
-import { Navigate, useLocation } from '@tanstack/react-router'
+import { Navigate, useMatches } from '@tanstack/react-router'
 import { IS_DESKTOP } from '@/lib/config'
 import { Button } from '@/components/ui/button'
 import { AuthContext } from '@/features/auth/auth-context'
@@ -20,7 +21,10 @@ const { View: WorkspaceProviders } = createAsyncView(
 
 export function WorkspaceGate() {
   const { state, verify, signOut } = useSession()
-  const { pathname } = useLocation()
+  // 导航开始时 location 已切换，Outlet 可能仍对应上一个账号。等路由实际匹配再挂载。
+  const pathname = useMatches({
+    select: matches => matches.at(-1)?.pathname.replace(/\/$/, '') || '/',
+  })
   const { auth, mounted, masked, redirectTo, showAuth, deepLink, cancel } =
     useWorkspaceLifecycle(state, pathname)
   useEffect(() => {
@@ -31,6 +35,35 @@ export function WorkspaceGate() {
     )
       void chatPage.preload().catch(() => {})
   }, [mounted, pathname])
+  const [loginEpoch, setLoginEpoch] = useState<number | null>(null)
+  const trigger = useRef<HTMLElement | null>(null)
+  const drain = useRef<(() => Promise<void>) | null>(null)
+  const anonymous = mounted?.scope.kind === 'anonymous' ? mounted.scope : null
+  function returnToWork() {
+    setLoginEpoch(null)
+    window.setTimeout(() => trigger.current?.focus(), 0)
+  }
+  const context = {
+    ...auth,
+    registerDrain: (fn: () => Promise<void>) => {
+      drain.current = fn
+      return () => {
+        if (drain.current === fn) drain.current = null
+      }
+    },
+    openAuth: (next: Parameters<typeof auth.openAuth>[0]) => {
+      if (!anonymous) return auth.openAuth(next)
+      trigger.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null
+      void (drain.current?.() ?? Promise.resolve())
+        .then(() => {
+          if (!anonymous.signal.aborted) setLoginEpoch(anonymous.epoch)
+        })
+        .catch(() => {})
+    },
+  }
   const ready = state.kind === 'ready'
   const storageBlocked = 'reason' in state && state.reason === 'storage'
   const offline =
@@ -44,7 +77,8 @@ export function WorkspaceGate() {
     (state.kind === 'guest' || state.kind === 'checking') &&
     showAuth
   return (
-    <AuthContext.Provider value={auth}>
+    <AuthContext.Provider value={context}>
+      {anonymous?.epoch === loginEpoch && <AuthDialog cancel={returnToWork} />}
       {mounted !== null && (
         <WorkspaceProviders
           key={mounted.scope.epoch}
@@ -82,6 +116,14 @@ export function WorkspaceGate() {
           <AppShell guest protectedPath={deepLink} offline={offline} />
         </div>
       )}
+      {auth.guestProblem &&
+        auth.guestProblem.source !== 'send' &&
+        !showDialog && (
+          <GuestEntryFeedback
+            problem={auth.guestProblem}
+            onDismiss={auth.guestProblem.dismiss}
+          />
+        )}
       {redirectTo && <Navigate to={redirectTo} replace />}
       {!redirectTo && showDialog && <AuthDialog cancel={cancel} />}
     </AuthContext.Provider>

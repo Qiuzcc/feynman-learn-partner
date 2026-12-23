@@ -135,7 +135,10 @@ export async function historyMessages(
   })
 }
 
+import { publicError } from '../../services/guest/errors'
 function errorResponse(c: Context, error: unknown): Response {
+  const issue = publicError(error)
+  if (issue) return Response.json(issue.payload(), { status: issue.status })
   if (error instanceof ObservationalMemoryRebuildError)
     return businessError(c, spec, 500, {
       error: error.message,
@@ -212,6 +215,8 @@ export function conversationRoutes(
       const owner = c.get('owner')
       const body = c.req.valid('json')
       const id = randomUUID()
+      if (owner.kind === 'anonymous')
+        await deps.runtime.usage.check(owner, 'model')
       const input = body.modelConfig
         ? {
             modelEntryId: body.modelConfig.modelEntryId,

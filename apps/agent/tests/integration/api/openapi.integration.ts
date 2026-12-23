@@ -188,7 +188,13 @@ test('开发后端从完整注册表提供 OpenAPI，非回环监听不注册文
 })
 type Route = { method: string; path: string }
 const expected = [
-  ['GET /readyz', 'GET /auth/registration-status', 'GET /identity'],
+  [
+    'GET /readyz',
+    'GET /auth/registration-status',
+    'GET /identity',
+    'GET /public-services/status',
+    'POST /guest-sessions',
+  ],
   [
     'GET /settings',
     'POST /settings/ai-services',
@@ -307,7 +313,7 @@ function verifyDocument(
     }
   }
   verifyRoutes(routes, operations)
-  assert.deepEqual([ids.size, expectedUser, ifMatch], [44, 41, 9])
+  assert.deepEqual([ids.size, expectedUser, ifMatch], [46, 41, 9])
 }
 test('清单能定位遗漏操作、未登记路径和混入文档的聊天或升级接口', () => {
   const operations = expected.flat()

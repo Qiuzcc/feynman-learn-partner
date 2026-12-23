@@ -6,7 +6,7 @@ import {
 } from '@/features/chat/conversations/conversations-context'
 
 export function DraftTransfer() {
-  const { takeGuestDraft } = useAuth()
+  const { takeGuestDraft, autoSend } = useAuth()
   const { records, activeRuntimeKey } = useConversations()
   const runtime = records.find(
     r => r.runtimeKey === activeRuntimeKey && r.threadId === DRAFT_THREAD_ID,
@@ -14,7 +14,10 @@ export function DraftTransfer() {
   useLayoutEffect(() => {
     if (!runtime) return
     const text = takeGuestDraft()
-    if (text) runtime.thread.composer.setText(text)
-  }, [runtime, takeGuestDraft])
+    if (text) {
+      runtime.thread.composer.setText(text)
+      if (autoSend) runtime.thread.composer.send()
+    }
+  }, [runtime, takeGuestDraft, autoSend])
   return null
 }

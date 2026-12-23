@@ -81,7 +81,8 @@ export function SettingsTabs({ advanced = false }: { advanced?: boolean }) {
               tabIndex={active ? 0 : -1}
               onClick={event => {
                 if (
-                  state.kind !== 'ready' &&
+                  (state.kind !== 'ready' ||
+                    state.scope?.kind === 'anonymous') &&
                   tab.to !== '/settings/appearance'
                 ) {
                   event.preventDefault()

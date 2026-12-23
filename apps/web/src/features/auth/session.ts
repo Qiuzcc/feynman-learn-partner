@@ -1,3 +1,4 @@
+import { clearPositions } from '@/lib/storage/workspace-storage'
 import { IS_DESKTOP, MASTRA_URL } from '@/lib/config'
 import { ConversationApiError } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'
@@ -96,6 +97,8 @@ export class Session {
   }
 
   private release() {
+    if (this.workspace?.scope.kind === 'anonymous')
+      clearPositions(this.workspace.scope)
     this.workspace?.controller.abort()
     this.workspace = undefined
   }
@@ -159,12 +162,17 @@ export class Session {
       this.release()
       return this.publish({ kind: 'guest', expired })
     }
-    if (this.workspace?.scope.userId !== account.id) this.release()
+    if (
+      this.workspace?.scope.userId !== account.id ||
+      this.workspace.scope.kind !== account.kind
+    )
+      this.release()
     if (!this.workspace) {
       const controller = new AbortController()
       const scope: Scope = {
         origin: MASTRA_URL,
         userId: account.id,
+        kind: account.kind,
         epoch: ++this.epoch,
         signal: controller.signal,
         onInvalid: () => {
@@ -183,10 +191,16 @@ export class Session {
     else if (this.state.kind === 'unavailable') void this.verify()
   }
 
+  withIdentityChange = async <T>(action: () => Promise<T>): Promise<T> => {
+    if (!navigator.locks) return action()
+    return navigator.locks.request('identity:' + MASTRA_URL, action)
+  }
   signOut = () => {
     const target =
       this.state.kind === 'ready' ? this.state.account.id : this.pending
-    return target ? this.run(target) : Promise.resolve()
+    return target
+      ? this.withIdentityChange(() => this.run(target))
+      : Promise.resolve()
   }
 
   private async run(target: string | null, silent = false): Promise<void> {
@@ -260,6 +274,7 @@ export class Session {
       if (
         this.state.kind === 'ready' &&
         account?.id === this.state.account.id &&
+        account.kind === this.state.account.kind &&
         account.name === this.state.account.name &&
         account.email === this.state.account.email
       )

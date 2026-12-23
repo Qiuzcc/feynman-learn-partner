@@ -195,14 +195,17 @@ test('双用户并行解析各自模型及搜索', async t => {
       .where(inArray(user.email, [clientA.email, clientB.email, clientC.email]))
     const ownerA = {
       userId: users.find(row => row.email === clientA.email)!.id,
+      kind: 'member' as const,
       resourceId: users.find(row => row.email === clientA.email)!.id,
     }
     const ownerB = {
       userId: users.find(row => row.email === clientB.email)!.id,
+      kind: 'member' as const,
       resourceId: users.find(row => row.email === clientB.email)!.id,
     }
     const ownerC = {
       userId: users.find(row => row.email === clientC.email)!.id,
+      kind: 'member' as const,
       resourceId: users.find(row => row.email === clientC.email)!.id,
     }
     assert.ok(server.runtime)

@@ -26,15 +26,30 @@ import type { BackendPools } from '../db/pools'
 import type { Owner } from '../auth/identity'
 
 export const BACKEND_RUNTIME_CONTEXT_KEY = 'backend-runtime-context'
-export type Binding = Ref & {
-  reasoningLevel?: ReasoningLevel
-  contextUsageLimit: number | null
-}
+import type { Binding } from '../services/settings/settings-types'
+export type { Binding }
+import { publicFetch } from '../services/guest/metered-fetch'
+import { createUsage } from '../services/guest/usage'
+import { PublicServiceError } from '../services/guest/errors'
+import { readPublicServices } from '../config/public-services'
+import {
+  ensurePublicBinding,
+  publicModel,
+  publicSearch,
+} from '../services/settings/public-services'
 export type BindingInput = {
   reasoningLevel?: ReasoningLevel
   contextUsageLimit?: number | null
 }
+import type { Reservation } from '../services/guest/usage'
+import { publicError } from '../services/guest/errors'
+export type GuestOperation = {
+  first: Reservation[]
+  blocked?: PublicServiceError
+  disableSearch?: boolean
+}
 export type RuntimeRequest = {
+  guest?: GuestOperation | undefined
   owner: Owner
   binding: Binding
   threadId: string
@@ -44,6 +59,9 @@ export type RuntimeDeps = {
   db: BackendPools['db']
   credentials: ReturnType<typeof createCredentials>
   memory: Memory
+  publicServices?:
+    import('../config/public-services').PublicServices | undefined
+  publicFetchImpl?: typeof fetch | undefined
   fetchImpl?: typeof fetch
 }
 
@@ -72,6 +90,46 @@ export function requireModelCapability(
     )
 }
 export function runtimeFor(deps: RuntimeDeps) {
+  const services = deps.publicServices ?? readPublicServices({})
+  const usage = createUsage(deps.db, services)
+  const transport = deps.publicFetchImpl ?? fetch
+  function resolveConfig(owner: Owner, ref: Ref, level?: ReasoningLevel) {
+    return owner.kind === 'anonymous'
+      ? publicModel(deps.db, owner, ref, services)
+      : settingsFor(owner, deps).runtimeModel(ref, level)
+  }
+  function modelFetch(
+    owner: Owner,
+    guest?: GuestOperation,
+  ): typeof fetch | undefined {
+    if (owner.kind !== 'anonymous') return deps.fetchImpl
+    const send = publicFetch(owner, 'model', usage, transport, guest?.first)
+    return async (input, init) => {
+      if (guest?.blocked) throw guest.blocked
+      try {
+        if (typeof init?.body === 'string') {
+          const body = JSON.parse(init.body)
+          const remaining =
+            Math.min(services.model?.contextWindow ?? 0, 200000) -
+            Buffer.byteLength(init.body)
+          if (remaining <= 0) throw new RuntimeError(400, 'Context too large')
+          const limit = Math.min(remaining, 8192)
+          if ('max_completion_tokens' in body)
+            body.max_completion_tokens = Math.min(
+              body.max_completion_tokens,
+              limit,
+            )
+          else body.max_tokens = Math.min(body.max_tokens ?? limit, limit)
+          init = { ...init, body: JSON.stringify(body) }
+        }
+        return await send(input, init)
+      } catch (error) {
+        const issue = publicError(error)
+        if (guest && issue) guest.blocked = issue
+        throw error
+      }
+    }
+  }
   function bindingFromEntry(
     row: typeof modelEntries.$inferSelect,
     input: BindingInput = {},
@@ -109,6 +167,18 @@ export function runtimeFor(deps: RuntimeDeps) {
     modelEntryId?: string,
     input: BindingInput = {},
   ): Promise<Binding> {
+    if (owner.kind === 'anonymous') {
+      const { binding } = await bindDefaultModel(owner)
+      if (
+        (modelEntryId && modelEntryId !== binding.modelEntryId) ||
+        (input.contextUsageLimit != null &&
+          input.contextUsageLimit !== binding.contextUsageLimit) ||
+        (input.reasoningLevel &&
+          input.reasoningLevel !== binding.reasoningLevel)
+      )
+        throw new RuntimeError(403, 'Read-only public model')
+      return binding
+    }
     if (modelEntryId) {
       const rows = await deps.db
         .select()
@@ -134,6 +204,12 @@ export function runtimeFor(deps: RuntimeDeps) {
   }
 
   async function bindDefaultModel(owner: Owner) {
+    if (owner.kind === 'anonymous') {
+      const binding = await deps.db.transaction(tx =>
+        ensurePublicBinding(tx, owner.userId, services),
+      )
+      return { binding, contextLimit: binding.contextUsageLimit }
+    }
     const [saved] = await deps.db
       .select({
         modelEntryId: userSettings.defaultModelEntryId,
@@ -173,6 +249,10 @@ export function runtimeFor(deps: RuntimeDeps) {
   }
 
   async function bindWorkflowModels(owner: Owner, threadId: string) {
+    if (owner.kind === 'anonymous') {
+      const { binding } = await bindDefaultModel(owner)
+      return { outline: binding, document: binding }
+    }
     const [settings] = await deps.db
       .select({ models: userSettings.workflowModels })
       .from(userSettings)
@@ -236,17 +316,21 @@ export function runtimeFor(deps: RuntimeDeps) {
     ref: Ref,
     capability?: 'tools',
   ): Promise<LanguageModel> {
-    const { config, apiKey } = await settingsFor(owner, {
-      db: deps.db,
-      credentials: deps.credentials,
-    }).runtimeModel(ref)
+    const { config, apiKey } = await resolveConfig(owner, ref)
     if (capability) requireModelCapability(config, capability)
-    return createRuntimeModel(config, apiKey, deps.fetchImpl) as LanguageModel
+    return createRuntimeModel(
+      config,
+      apiKey,
+      modelFetch(owner),
+    ) as LanguageModel
   }
 
-  async function resolveGeneration(requestContext: RequestContext) {
-    const { owner, binding } = await assertRequest(requestContext)
-    return generationFor(owner, binding)
+  async function resolveGeneration(
+    requestContext: RequestContext,
+    background = false,
+  ) {
+    const { owner, binding, guest } = await assertRequest(requestContext)
+    return generationFor(owner, binding, false, background ? undefined : guest)
   }
 
   async function resolveDefaultGeneration(owner: Owner) {
@@ -259,15 +343,17 @@ export function runtimeFor(deps: RuntimeDeps) {
     owner: Owner,
     binding: Binding,
     assessment = false,
+    guest?: GuestOperation,
   ) {
-    const { config, apiKey } = await settingsFor(owner, deps).runtimeModel(
+    const { config, apiKey } = await resolveConfig(
+      owner,
       binding,
       binding.reasoningLevel,
     )
     if (assessment) requireModelCapability(config, 'structuredOutput')
     const { reasoningLevel } = binding
     return {
-      model: createRuntimeModel(config, apiKey, deps.fetchImpl),
+      model: createRuntimeModel(config, apiKey, modelFetch(owner, guest)),
       providerOptions: toReasoningProviderOptions({
         providerId: config.providerId,
         modelId: config.modelId,
@@ -279,10 +365,12 @@ export function runtimeFor(deps: RuntimeDeps) {
   async function resolveRequestModel(
     requestContext: RequestContext,
   ): Promise<MastraModelConfig> {
-    return (await resolveGeneration(requestContext)).model
+    return (await resolveGeneration(requestContext, true)).model
   }
 
   function searchClient(owner: Owner) {
+    if (owner.kind === 'anonymous')
+      return publicSearch(owner, services, usage, transport)
     return settingsFor(owner, {
       db: deps.db,
       credentials: deps.credentials,
@@ -298,7 +386,24 @@ export function runtimeFor(deps: RuntimeDeps) {
   ): Promise<SearchClient | null> {
     if (!requestContext)
       throw new RuntimeError(409, 'Request runtime is missing')
-    return searchClient((await assertRequest(requestContext)).owner)
+    const { owner, guest } = await assertRequest(requestContext)
+    const client = await searchClient(owner)
+    if (!guest) return client
+    async function run<T>(work: (c: SearchClient) => Promise<T>) {
+      try {
+        if (guest?.disableSearch || !client)
+          throw new PublicServiceError('search')
+        return await work(client)
+      } catch (error) {
+        const issue = publicError(error)
+        if (guest && issue) guest.blocked = issue
+        throw error
+      }
+    }
+    return {
+      search: (input, signal) => run(c => c.search(input, signal)),
+      fetchPage: (input, signal) => run(c => c.fetchPage(input, signal)),
+    }
   }
 
   async function reasoningProviderOptions(
@@ -334,6 +439,8 @@ export function runtimeFor(deps: RuntimeDeps) {
     signal?: AbortSignal,
   ): Promise<string[]> {
     const request = await assertRequest(requestContext)
+    if (request.owner.kind === 'anonymous')
+      throw new PublicServiceError('model')
     const { config, apiKey } = await settingsFor(request.owner, {
       db: deps.db,
       credentials: deps.credentials,
@@ -361,6 +468,8 @@ export function runtimeFor(deps: RuntimeDeps) {
   }
 
   return {
+    usage,
+    searchUnits: services.search?.provider === 'bailian' ? 2 : 1,
     bindModel,
     bindWorkflowModels,
     resolveModel,

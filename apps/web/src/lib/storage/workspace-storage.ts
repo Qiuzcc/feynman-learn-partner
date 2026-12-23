@@ -41,3 +41,15 @@ export function selectThread(
   if (target !== null) return ids.includes(target) ? target : null
   return last !== null && ids.includes(last) ? last : (ids[0] ?? null)
 }
+
+export function clearPositions(scope: Scope) {
+  for (const kind of ['thread', 'settings'] as const) {
+    const key = scopeKey(scope, kind)
+    fallback.delete(key)
+    try {
+      storage(kind).removeItem(key)
+    } catch {
+      /* 身份已隔离，存储可能被禁用 */
+    }
+  }
+}

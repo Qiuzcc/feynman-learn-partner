@@ -89,3 +89,7 @@ export type ContextCompactResult = Result<
   Client['context']['compact']['$post'],
   200
 >
+export type PublicStatus = Result<
+  Client['public-services']['status']['$get'],
+  200
+>

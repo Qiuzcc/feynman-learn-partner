@@ -1,3 +1,6 @@
+import { guestWorkspaces } from '../../db/schema'
+import { limits } from '../guest/limits'
+import { activeGuest } from '../guest/workspaces'
 import { createHash, randomUUID } from 'node:crypto'
 import { and, desc, eq, ilike, inArray, or } from 'drizzle-orm'
 import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
@@ -104,9 +107,35 @@ function importedTitle(content: string): string | undefined {
   }
 }
 
+type DocumentOwner = { userId: string; kind?: 'anonymous' | 'member' }
+export async function assertGuestDocumentWrite(
+  tx: Tx,
+  owner: DocumentOwner,
+  content: string,
+  creating: boolean,
+) {
+  if (owner.kind !== 'anonymous') return
+  if (Array.from(content).length > limits.characters)
+    throw new DocumentError(400, 'guest_document_too_long')
+  const [row] = await tx
+    .select()
+    .from(guestWorkspaces)
+    .where(and(eq(guestWorkspaces.userId, owner.userId), activeGuest))
+    .for('update')
+  if (!row) throw new DocumentError(409, 'identity_changed')
+  if (creating) {
+    const docs = await tx
+      .select({ id: knowledgeDocuments.id })
+      .from(knowledgeDocuments)
+      .where(eq(knowledgeDocuments.userId, owner.userId))
+      .limit(limits.documents)
+    if (docs.length >= limits.documents)
+      throw new DocumentError(409, 'guest_library_full')
+  }
+}
 export class DocumentStore {
   constructor(
-    readonly owner: { userId: string },
+    readonly owner: DocumentOwner,
     private readonly db: BackendPools['db'],
   ) {}
   private async assertGeneration(tx: Tx, threadId: string, generation: number) {
@@ -229,7 +258,17 @@ export class DocumentStore {
   async updateRun(
     runId: string,
     values: Partial<
-      Pick<RunRecord, 'status' | 'suspendedStep' | 'savedAt' | 'updatedAt'>
+      Pick<
+        RunRecord,
+        | 'status'
+        | 'suspendedStep'
+        | 'blockedCode'
+        | 'blockedScope'
+        | 'blockedService'
+        | 'blockedStage'
+        | 'savedAt'
+        | 'updatedAt'
+      >
     >,
     generation: number,
   ): Promise<void> {
@@ -294,17 +333,20 @@ export class DocumentStore {
     validateContentLength(content)
     if (!content.trim() || /(?![\t\r\n])[\p{Cc}\p{Cs}]/u.test(content))
       throw new DocumentError(400, 'Invalid Markdown text')
-    const [row] = await this.db
-      .insert(knowledgeDocuments)
-      .values({
-        id: randomUUID(),
-        userId: this.owner.userId,
-        sourceType: 'imported',
-        title: importedTitle(content) ?? stem,
-        content,
-      })
-      .returning()
-    return detail(row!)
+    return this.db.transaction(async tx => {
+      await assertGuestDocumentWrite(tx, this.owner, content, true)
+      const [row] = await tx
+        .insert(knowledgeDocuments)
+        .values({
+          id: randomUUID(),
+          userId: this.owner.userId,
+          sourceType: 'imported',
+          title: importedTitle(content) ?? stem,
+          content,
+        })
+        .returning()
+      return detail(row!)
+    })
   }
   async save(
     runId: string,
@@ -358,6 +400,7 @@ export class DocumentStore {
       if (run.savedAt) throw new DocumentError(409, 'Run already saved')
       const id = randomUUID()
       const now = new Date()
+      await assertGuestDocumentWrite(tx, this.owner, content, true)
       await tx.insert(knowledgeDocuments).values({
         id,
         userId: this.owner.userId,
@@ -458,24 +501,27 @@ export class DocumentStore {
   async update(id: string, content: string) {
     validateContentLength(content)
     const old = await this.get(id)
-    const rows = await this.db
-      .update(knowledgeDocuments)
-      .set({
-        content,
-        title:
-          (old.sourceType === 'imported'
-            ? importedTitle(content)
-            : firstHeadingTitle(content)) ?? old.title,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(knowledgeDocuments.id, id),
-          eq(knowledgeDocuments.userId, this.owner.userId),
-        ),
-      )
-      .returning()
-    return detail(rows[0]!)
+    return this.db.transaction(async tx => {
+      await assertGuestDocumentWrite(tx, this.owner, content, false)
+      const rows = await tx
+        .update(knowledgeDocuments)
+        .set({
+          content,
+          title:
+            (old.sourceType === 'imported'
+              ? importedTitle(content)
+              : firstHeadingTitle(content)) ?? old.title,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(knowledgeDocuments.id, id),
+            eq(knowledgeDocuments.userId, this.owner.userId),
+          ),
+        )
+        .returning()
+      return detail(rows[0]!)
+    })
   }
   async setFavorite(id: string, favorite: boolean) {
     await this.get(id)
@@ -503,9 +549,6 @@ export class DocumentStore {
       )
   }
 }
-export function documentsFor(
-  owner: { userId: string },
-  db: BackendPools['db'],
-) {
+export function documentsFor(owner: DocumentOwner, db: BackendPools['db']) {
   return new DocumentStore(owner, db)
 }

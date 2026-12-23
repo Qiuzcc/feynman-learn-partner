@@ -1,3 +1,5 @@
+import { documentLimitMessage } from '@/lib/document-error'
+import type { PublicServiceIssue } from '@feynman-learn-partner/contracts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type {
@@ -22,6 +24,7 @@ export type UseKnowledgeDocRunResult = {
   run: KnowledgeDocRun | null
   runs: KnowledgeDocRun[]
   loading: boolean
+  issue?: PublicServiceIssue
   error: string | null
   stale: boolean
   starting: boolean
@@ -49,6 +52,7 @@ type RunState = {
   key: string
   runs: KnowledgeDocRun[]
   loading: boolean
+  issue?: PublicServiceIssue
   error: string | null
   stale: boolean
 }
@@ -97,8 +101,17 @@ export function useKnowledgeDocRun({
   )
   const fail = useCallback(
     (cause: unknown) => {
-      const error = cause instanceof Error ? cause.message : String(cause)
-      apply(old => ({ ...old, error, loading: false }))
+      const error =
+        documentLimitMessage(cause) ??
+        (cause instanceof Error ? cause.message : String(cause))
+      const issue =
+        cause instanceof ConversationApiError ? cause.issue : undefined
+      apply(old => ({
+        ...old,
+        issue,
+        error: issue ? null : error,
+        loading: false,
+      }))
     },
     [apply],
   )
@@ -121,7 +134,9 @@ export function useKnowledgeDocRun({
           item =>
             item.runId === resumed.runId &&
             item.status === 'suspended' &&
-            item.stage === resumed.stage,
+            item.stage === resumed.stage &&
+            !item.blocked &&
+            !item.error,
         )
       )
         return null
@@ -196,7 +211,9 @@ export function useKnowledgeDocRun({
           if (
             resumed?.runId === runId &&
             next.status === 'suspended' &&
-            resumed.stage === next.stage
+            resumed.stage === next.stage &&
+            !next.blocked &&
+            !next.error
           )
             return
           updateRun(
@@ -248,7 +265,7 @@ export function useKnowledgeDocRun({
       if (!isCurrent() || session.current.busy) return false
       session.current.busy = true
       session.current.version++
-      apply(old => ({ ...old, action, error: null }))
+      apply(old => ({ ...old, action, issue: undefined, error: null }))
       return true
     },
     [apply, isCurrent],
@@ -297,6 +314,7 @@ export function useKnowledgeDocRun({
               ? {
                   ...item,
                   status: 'running',
+                  blocked: undefined,
                   draft: null,
                   steps: stepsAfterConfirmation(item),
                 }
@@ -388,7 +406,8 @@ export function useKnowledgeDocRun({
     run,
     runs: state.runs,
     loading: state.loading,
-    error: state.error,
+    issue: state.issue ?? run?.blocked?.issue,
+    error: state.error ?? (run?.status === 'suspended' ? run.error : null),
     stale: state.stale && status === 'running',
     starting: state.action === 'start',
     cancelling: state.action === 'cancel' || status === 'cancelling',

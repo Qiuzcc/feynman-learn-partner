@@ -28,6 +28,9 @@ function config(env, files = ['compose.yaml'], name) {
 test('仅发布 web、隔离配置和卷', () => {
   const values = settings({
     DATABASE_URL: 'dev',
+    BACKEND_PUBLIC_MODEL_API_KEY: 'synthetic-only',
+    BACKEND_PUBLIC_MODEL_WORKSPACE_ID: 'demo-workspace',
+    BACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS: '0',
     VITE_BACKEND_BASE_URL: 'dev',
     BACKEND_BASE_URL: 'dev',
   })
@@ -55,6 +58,25 @@ test('仅发布 web、隔离配置和卷', () => {
     assert.equal(
       agent.environment.BACKEND_ORIGINS,
       origin + ',app://mastra-shell',
+    )
+    assert.equal(
+      agent.environment.BACKEND_PUBLIC_MODEL_WORKSPACE_ID,
+      'demo-workspace',
+    )
+    assert.equal(agent.environment.BACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS, '0')
+    assert.equal(
+      agent.environment.BACKEND_PUBLIC_MODEL_API_KEY,
+      'synthetic-only',
+    )
+    assert.equal(agent.environment.BACKEND_PUBLIC_SPEECH_API_KEY, '')
+    assert.equal(
+      Object.keys(agent.environment).filter(k =>
+        k.startsWith('BACKEND_PUBLIC_'),
+      ).length,
+      16,
+    )
+    assert.ok(
+      !JSON.stringify([web, migrate, agent.build]).includes('synthetic-only'),
     )
     assert.equal(agent.environment.BACKEND_REGISTRATION_OPEN, 'true')
     assert.equal(agent.environment.BACKEND_OBSERVABILITY_ENABLED, 'false')

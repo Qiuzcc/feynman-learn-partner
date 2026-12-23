@@ -1,3 +1,4 @@
+import { publicError } from '../guest/errors'
 import {
   APICallError,
   generateText,
@@ -84,6 +85,7 @@ export async function assess(
     maxRetries: 0,
     abortSignal: AbortSignal.timeout(120_000),
   }).catch((error: unknown) => {
+    if (publicError(error)) throw publicError(error)
     if (NoObjectGeneratedError.isInstance(error)) throw invalid()
     if (
       APICallError.isInstance(error) &&

@@ -99,7 +99,11 @@ async function client() {
         db: pools.db,
         credentials: createCredentials(encryptionKey),
       })
-      return resolveSpeech({ userId, resourceId: userId })
+      return resolveSpeech({
+        kind: 'member' as const,
+        userId,
+        resourceId: userId,
+      })
     },
   }
 }

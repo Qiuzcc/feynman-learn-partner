@@ -35,7 +35,7 @@ function buildMenu(): void {
 }
 
 function createWindow(allowedOrigins: string[], session: Session): void {
-  mainWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     width: 1200,
     height: 800,
     minWidth: 960,
@@ -52,9 +52,18 @@ function createWindow(allowedOrigins: string[], session: Session): void {
     },
   })
 
-  installNavigationGuards(mainWindow, allowedOrigins)
-  void mainWindow.loadURL(isDev ? DEV_RENDERER_URL : APP_ENTRY_URL)
-  mainWindow.on('closed', () => {
+  mainWindow = win
+  // 最大化和全屏可能拥有相同的宽度。导航或刷新后也需同步原生状态。
+  const syncFullScreen = () => {
+    win.webContents.send('window-fullscreen', win.isFullScreen())
+  }
+  win.webContents.on('dom-ready', syncFullScreen)
+  win.on('enter-full-screen', syncFullScreen)
+  win.on('leave-full-screen', syncFullScreen)
+
+  installNavigationGuards(win, allowedOrigins)
+  void win.loadURL(isDev ? DEV_RENDERER_URL : APP_ENTRY_URL)
+  win.on('closed', () => {
     mainWindow = null
   })
 }

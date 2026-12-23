@@ -49,13 +49,37 @@ test('生产配置强制使用独立凭据，仅 Web 发布端口，HTTPS 与后
       ),
     )
   for (const secure of [false, true]) {
-    const { services } = render(secure, { DATABASE_URL: 'dev' })
+    const { services } = render(secure, {
+      DATABASE_URL: 'dev',
+      BACKEND_PUBLIC_MODEL_API_KEY: 'synthetic-only',
+      BACKEND_PUBLIC_MODEL_WORKSPACE_ID: 'demo-workspace',
+      BACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS: '0',
+    })
     const { agent, web, migrate } = services
     assert.deepEqual(Object.keys(services).sort(), ['agent', 'migrate', 'web'])
     assert.equal(agent.environment.DATABASE_URL, config.RDS_APP_URL)
     assert.equal(
       agent.environment.OBSERVABILITY_DATABASE_URL,
       config.RDS_OBS_URL,
+    )
+    assert.equal(
+      agent.environment.BACKEND_PUBLIC_MODEL_WORKSPACE_ID,
+      'demo-workspace',
+    )
+    assert.equal(agent.environment.BACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS, '0')
+    assert.equal(
+      agent.environment.BACKEND_PUBLIC_MODEL_API_KEY,
+      'synthetic-only',
+    )
+    assert.equal(agent.environment.BACKEND_PUBLIC_SPEECH_API_KEY, '')
+    assert.equal(
+      Object.keys(agent.environment).filter(k =>
+        k.startsWith('BACKEND_PUBLIC_'),
+      ).length,
+      16,
+    )
+    assert.ok(
+      !JSON.stringify([web, migrate, agent.build]).includes('synthetic-only'),
     )
     assert.equal(agent.environment.BACKEND_REGISTRATION_OPEN, 'true')
     const paused = render(secure, { BACKEND_REGISTRATION_OPEN: 'false' })

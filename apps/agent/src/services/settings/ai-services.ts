@@ -69,11 +69,16 @@ export function providerSearch(
   apiKey: string,
   workspaceId?: string,
   fetchImpl: typeof fetch = fetch,
+  maxRetries?: number,
 ): SearchClient {
   if (provider === 'volcengine')
     return createVolcengineSearchClient({ apiKey, fetchImpl })
   if (provider === 'deepseek')
-    return createDeepSeekClient({ apiKey, fetchImpl })
+    return createDeepSeekClient({
+      apiKey,
+      fetchImpl,
+      ...(maxRetries !== undefined && { maxRetries }),
+    })
   if (provider === 'bailian' && workspaceId)
     return createBailianSearchClient({ apiKey, workspaceId, fetchImpl })
   throw new SettingsError(400, 'Unsupported search provider')

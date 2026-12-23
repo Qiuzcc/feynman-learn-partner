@@ -1,3 +1,8 @@
+import { ConversationApiError } from '@/lib/http/request'
+import {
+  PublicServiceIssueSchema,
+  type PublicServiceIssue,
+} from '@feynman-learn-partner/contracts'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import {
   AssistantRuntimeProvider,
@@ -18,6 +23,7 @@ import { Assistant } from '../components/assistant'
 import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 
 import { createChatTransport } from './chat-transport'
+import { getConversationMessages } from '../conversations/api'
 import { collapseVisibleThreadPath } from '../messages/linear-thread'
 import {
   DRAFT_THREAD_ID,
@@ -77,6 +83,8 @@ export function ConversationRuntimeSlot({
   } = useConversations()
   const scope = useWorkspaceScope()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
+  const [issue, setIssue] = useState<PublicServiceIssue>()
+  const offline = useRef(false)
   const chatRef = useRef<ChatHelpers>(undefined)
   const isDraft = threadId === DRAFT_THREAD_ID
   const modelOptions = useModelOptions()
@@ -110,7 +118,7 @@ export function ConversationRuntimeSlot({
         modelOptions.defaults?.contextUsageLimit)
       : conversation?.contextUsageLimit) ?? DEFAULT_CONTEXT_USAGE_LIMIT
   const modelBlockReason =
-    isDraft && modelOptions.status === 'ready'
+    scope.kind === 'member' && isDraft && modelOptions.status === 'ready'
       ? modelOptions.models.length === 0
         ? { placeholder: '请先配置模型，即可开始对话', disableTools: true }
         : !draftModelConfig && !modelOptions.defaults?.modelEntryId
@@ -132,6 +140,17 @@ export function ConversationRuntimeSlot({
   const [hasMessages, setHasMessages] = useState(initialMessages.length > 0)
   const replaceFromMessageIdRef = useRef<string | null>(null)
   const pendingMutationRef = useRef(false)
+  const editSnapshot = useRef<{ messages: UIMessage[]; id: string } | null>(
+    null,
+  )
+  const retryEdit = useRef<{
+    message: UIMessage
+    id: string
+    text: string
+  } | null>(null)
+  const latestRequest = useRef<{ threadId: string; message: UIMessage } | null>(
+    null,
+  )
   const runtimeRef = useRef<AssistantRuntime | null>(null)
   const suggestions = useMemo(
     () => welcomeSuggestions.map(prompt => ({ prompt })),
@@ -141,6 +160,9 @@ export function ConversationRuntimeSlot({
   const viewTarget = target?.runtimeKey === runtimeKey ? target.element : null
 
   const beforeSend = useCallback(async () => {
+    latestRequest.current = null
+    retryEdit.current = null
+    setIssue(undefined)
     if (!tryReserveRun(runtimeKey, threadId)) {
       throw new Error(RUN_LIMIT_MESSAGE)
     }
@@ -168,6 +190,7 @@ export function ConversationRuntimeSlot({
   }, [])
   const handleUserMessage = useCallback(
     (activeThreadId: string, message: UIMessage) => {
+      latestRequest.current = { threadId: activeThreadId, message }
       previewTitle(activeThreadId, message)
       const chat = chatRef.current
       if (!chat) return
@@ -187,6 +210,66 @@ export function ConversationRuntimeSlot({
     if (runtimeRef.current) collapseVisibleThreadPath(runtimeRef.current)
   }, [])
 
+  // SDK 会在编辑请求发出前截断历史。明确拒绝时恢复原路径，结果不明时只读对账。
+  function recoverGuestRequest(error: unknown) {
+    const request = latestRequest.current
+    const previous = editSnapshot.current
+    editSnapshot.current = null
+    pendingMutationRef.current = false
+    if (!request) return
+    const { message, threadId: id } = request
+    const chat = chatRef.current
+    if (!chat) return
+    const rejected =
+      error instanceof ConversationApiError &&
+      error.code !== 'message_already_accepted' &&
+      (error.status < 500 || error.issue)
+    function restoreEdit() {
+      if (
+        !previous ||
+        !chat ||
+        !runtimeRef.current ||
+        scope.signal.aborted ||
+        latestRequest.current !== request
+      )
+        return
+      chat.setMessages(previous.messages)
+      const text = message.parts
+        .filter(p => p.type === 'text')
+        .map(p => p.text)
+        .join('')
+      if (
+        error instanceof ConversationApiError &&
+        error.issue?.service === 'search'
+      )
+        retryEdit.current = { message, id: previous.id, text }
+      const composer = runtimeRef.current.thread.composer
+      if (!composer.getState().text) composer.setText(text)
+    }
+    if (rejected) {
+      restoreEdit()
+      return
+    }
+    void getConversationMessages(scope, id)
+      .then(page => {
+        if (
+          scope.signal.aborted ||
+          !runtimeRef.current ||
+          latestRequest.current !== request
+        )
+          return
+        if (!page.messages.some(m => m.id === message.id)) return restoreEdit()
+        const saved = renderableMessages(page.messages)
+        chat.setMessages(current => {
+          const index = current.findIndex(m => m.id === saved[0]?.id)
+          return index > 0 && page.hasMore
+            ? [...current.slice(0, index), ...saved]
+            : saved
+        })
+      })
+      .catch(restoreEdit)
+  }
+
   const transport = useMemo(
     () =>
       // The transport only reads the chat ref inside its send callback, never during render.
@@ -195,6 +278,11 @@ export function ConversationRuntimeSlot({
         scope,
         threadId,
         beforeSend,
+        takeDisableSearch: () => {
+          const value = offline.current
+          offline.current = false
+          return value
+        },
         onUserMessage: handleUserMessage,
         getReplaceFromMessageId: () => {
           const messageId = replaceFromMessageIdRef.current
@@ -218,6 +306,10 @@ export function ConversationRuntimeSlot({
     transport,
     suggestions: hasMessages ? [] : suggestions,
     onData: part => {
+      if (!scope.signal.aborted && part.type === 'data-public-service') {
+        setIssue(PublicServiceIssueSchema.safeParse(part.data).data)
+        return
+      }
       if (scope.signal.aborted || part.type !== 'data-thread-title') return
       const data = part.data
       if (!data || typeof data !== 'object') return
@@ -230,15 +322,28 @@ export function ConversationRuntimeSlot({
         applyGeneratedTitle(threadId, title)
       }
     },
-    onFinish: () => {
+    onFinish: ({ isError, isAbort, finishReason }) => {
       if (scope.signal.aborted) return
       releaseRun(runtimeKey)
+      if (scope.kind === 'anonymous' && isError) return
+      if (
+        scope.kind === 'anonymous' &&
+        !isAbort &&
+        finishReason === 'interrupted'
+      ) {
+        recoverGuestRequest(undefined)
+        return
+      }
+      editSnapshot.current = null
       finishEditMutation()
     },
-    onError: () => {
+    onError: error => {
       if (scope.signal.aborted) return
+      if (error instanceof ConversationApiError && error.issue)
+        setIssue(error.issue)
       releaseRun(runtimeKey)
-      finishEditMutation()
+      if (scope.kind === 'anonymous') recoverGuestRequest(error)
+      else finishEditMutation()
     },
   })
 
@@ -284,9 +389,40 @@ export function ConversationRuntimeSlot({
     updateRuntimeRunning,
   ])
 
+  const retryOffline = useCallback(() => {
+    const chat = chatRef.current
+    if (
+      !chat ||
+      scope.signal.aborted ||
+      chat.status === 'streaming' ||
+      chat.status === 'submitted'
+    )
+      return
+    const edit = retryEdit.current
+    const index = edit ? chat.messages.findIndex(m => m.id === edit.id) : -1
+    if (edit && index < 0) return
+    offline.current = true
+    if (edit) {
+      retryEdit.current = null
+      editSnapshot.current = { messages: chat.messages, id: edit.id }
+      replaceFromMessageIdRef.current = edit.id
+      const composer = runtimeRef.current?.thread.composer
+      if (composer?.getState().text === edit.text) composer.setText('')
+      chat.setMessages(chat.messages.slice(0, index))
+    }
+    const retry = edit ? chat.sendMessage(edit.message) : chat.regenerate()
+    void retry.finally(() => {
+      offline.current = false
+    })
+  }, [scope])
   const chatActions = useMemo(
     () => ({
       onEditSubmit: (messageId: string) => {
+        if (scope.kind === 'anonymous' && chatRef.current)
+          editSnapshot.current = {
+            messages: chatRef.current.messages,
+            id: messageId,
+          }
         replaceFromMessageIdRef.current = messageId
       },
       onEditCancel: () => {
@@ -294,7 +430,7 @@ export function ConversationRuntimeSlot({
       },
       onFork: (messageId: string) => fork(resolvedThreadId, messageId),
     }),
-    [fork, resolvedThreadId],
+    [fork, resolvedThreadId, scope.kind],
   )
 
   return (
@@ -303,6 +439,8 @@ export function ConversationRuntimeSlot({
       {viewTarget
         ? createPortal(
             <Assistant
+              issue={issue}
+              onRetryOffline={retryOffline}
               actions={chatActions}
               scope={scope}
               threadId={resolvedThreadId}

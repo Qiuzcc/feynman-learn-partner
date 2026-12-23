@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { downloadMarkdown } from './export-markdown'
+import { downloadMarkdown } from './download-markdown'
 
 afterEach(() => {
   vi.useRealTimers()

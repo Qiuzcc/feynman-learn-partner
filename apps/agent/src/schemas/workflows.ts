@@ -27,7 +27,14 @@ const step = z.strictObject({
   status: z.enum(['pending', 'running', 'waiting_user', 'done', 'failed']),
 })
 const nullableText = z.string().nullable()
+import { PublicServiceIssueSchema } from '@feynman-learn-partner/contracts'
 export const run = z.strictObject({
+  blocked: z
+    .strictObject({
+      stage: z.enum(['outline', 'document']),
+      issue: PublicServiceIssueSchema,
+    })
+    .optional(),
   runId: z.string(),
   threadId: z.string(),
   status: z.enum([

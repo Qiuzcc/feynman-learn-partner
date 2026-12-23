@@ -26,3 +26,9 @@ export async function readMarkdown(file: File): Promise<ImportMarkdownInput> {
     throw new MarkdownFileError(tooLong)
   return { fileName: file.name, content }
 }
+
+export async function loadSamples(): Promise<
+  readonly { fileName: string; content: string }[]
+> {
+  return (await import('./sample-documents')).samples
+}

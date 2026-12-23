@@ -35,7 +35,10 @@ export function documentRoutes(
     if (error instanceof HTTPException && [400, 415].includes(error.status))
       return c.json({ error: 'Invalid request' }, 400)
     if (error instanceof DocumentError)
-      return businessError(c, spec, error.status, { error: error.message })
+      return businessError(c, spec, error.status, {
+        error: error.message,
+        ...(error.message.startsWith('guest_') && { code: error.message }),
+      })
     return internalError(c)
   })
   return routes

@@ -41,6 +41,7 @@ async function flushRouter(router: { load: () => Promise<unknown> }) {
 export async function renderWithRouter(options: RouterOptions = {}) {
   if (!options.liveSession) {
     vi.spyOn(auth, 'readAccount').mockResolvedValue({
+      kind: 'member',
       id: 'test',
       email: 'test@example.org',
       name: 'Test',

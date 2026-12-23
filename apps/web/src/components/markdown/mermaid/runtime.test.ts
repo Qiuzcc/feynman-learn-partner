@@ -26,6 +26,7 @@ const create = (
   createDiagramRuntime({
     origin: service,
     userId,
+    kind: 'member' as const,
     epoch: 1,
     signal: controller.signal,
   })

@@ -213,3 +213,175 @@ test(
     assert.equal(read(), 'BACKEND_SECRET=keep')
   },
 )
+
+test('旧配置保留公共服务凭据和显式零值，补齐其余字段', t => {
+  const { run, read } = fixture(
+    t,
+    'BACKEND_PUBLIC_MODEL_API_KEY=synthetic-only\nBACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS=0\n',
+  )
+  assert.doesNotMatch(run(), /synthetic-only/)
+  const env = parseEnv(read())
+  assert.equal(env.BACKEND_PUBLIC_MODEL_API_KEY, 'synthetic-only')
+  assert.equal(env.BACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS, '0')
+  assert.equal(env.BACKEND_PUBLIC_SPEECH_API_KEY, '')
+  assert.equal(
+    Object.keys(env).filter(k => k.startsWith('BACKEND_PUBLIC_')).length,
+    16,
+  )
+  const saved = read()
+  run()
+  assert.equal(read(), saved)
+})
+
+for (const selfhost of [false, true]) {
+  test(
+    (selfhost ? '自托管' : '开发') +
+      '升级旧配置与首次初始化的公共服务分组、顺序一致',
+    t => {
+      const { run, path, selfhostPath } = fixture(t)
+      const target = selfhost ? selfhostPath : path
+      const args = selfhost ? ['--selfhost'] : []
+      run(...args)
+      const original = readFileSync(target, 'utf8')
+      const lines = original.trimEnd().split(/\r?\n/)
+      let start = lines.findIndex(line => line.startsWith('BACKEND_PUBLIC_'))
+      while (lines[start - 1]?.startsWith('#')) start--
+      writeFileSync(target, lines.slice(0, start - 1).join('\n') + '\n')
+      run(...args)
+      assert.equal(readFileSync(target, 'utf8'), original)
+    },
+  )
+}
+
+test('修复按字母排序的公共服务块，赋值和备注随变量移动，块外内容保持原样', t => {
+  const { run, path, read } = fixture(t)
+  run()
+  const assignment =
+    'export BACKEND_PUBLIC_SPEECH_API_KEY = "key#local" # inline'
+  const expected =
+    read()
+      .replace('BACKEND_PUBLIC_SPEECH_API_KEY=', '# local note\n' + assignment)
+      .replace(
+        'BACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS=5',
+        'BACKEND_PUBLIC_SEARCH_USER_DAILY_CALLS=0',
+      ) + '\n# keep\nEXTRA=keep\n'
+  const blocks = [
+    ...expected.matchAll(
+      /^((?:#.*\n)+)(?:export )?(BACKEND_PUBLIC_\w+) *=[^\n]*/gm,
+    ),
+  ]
+  assert.equal(blocks.length, 16)
+  const shuffled = blocks.slice().sort((a, b) => a[2].localeCompare(b[2]))
+  const legacy =
+    expected.slice(0, blocks[0].index) +
+    '# optional\n# EXTRA_PORT=4000\n' +
+    shuffled.map(b => b[0]).join('\n') +
+    expected.slice(blocks.at(-1).index + blocks.at(-1)[0].length)
+  writeFileSync(path, legacy.replaceAll('\n', '\r\n'))
+  run()
+  const fixed =
+    expected.slice(0, blocks[0].index) +
+    '# optional\n# EXTRA_PORT=4000\n\n' +
+    expected.slice(blocks[0].index)
+  assert.equal(read(), fixed.replaceAll('\n', '\r\n'))
+  const before = statSync(path)
+  run()
+  assert.equal(statSync(path).ino, before.ino)
+})
+
+test('保留分散配置之间的其他变量，重复定义或跨行值不自动重排', t => {
+  const { run, path, read } = fixture(t)
+  run()
+  const original = read()
+  const credential = 'BACKEND_PUBLIC_MODEL_API_KEY='
+  for (const value of [
+    credential + 'first\n' + credential + 'last',
+    credential + '"line1\nline2"',
+  ]) {
+    const edited = original.replace(credential, value)
+    writeFileSync(path, edited)
+    run()
+    assert.equal(read(), edited)
+  }
+
+  const left = 'BACKEND_PUBLIC_SPEECH_PROVIDER=volcengine'
+  const right = 'BACKEND_PUBLIC_MODEL_PROVIDER=deepseek'
+  writeFileSync(path, [left, 'EXTRA=keep', right].join('\n'))
+  run()
+  const output = read()
+  assert.ok(output.includes(left + '\nEXTRA=keep\n'))
+  assert.ok(output.indexOf(right) > output.indexOf('EXTRA=keep'))
+})
+
+test('配置已齐全时仅恢复公共服务注释，保留其余自定义配置', t => {
+  const { run, path, read } = fixture(t)
+  run()
+  const original = read()
+  const lines = original.split(/\r?\n/)
+  const first = lines.findIndex(line => line.startsWith('BACKEND_PUBLIC_'))
+  let start = first
+  while (lines[start - 1]?.startsWith('#')) start--
+  const publicLines = lines
+    .slice(start)
+    .filter(line => line.startsWith('BACKEND_PUBLIC_'))
+  const custom = '# local\nEXTRA=keep\n'
+  writeFileSync(
+    path,
+    custom + [...lines.slice(0, start), ...publicLines, ''].join('\n'),
+  )
+  run()
+  assert.equal(read(), custom + original)
+})
+
+for (const selfhost of [false, true]) {
+  test(
+    (selfhost ? '自托管' : '开发') +
+      '按模板补齐已有和新增公共变量的注释，重复运行不改写',
+    t => {
+      const { run, path, selfhostPath } = fixture(t)
+      const target = selfhost ? selfhostPath : path
+      const args = selfhost ? ['--selfhost'] : []
+      run(...args)
+      const generated = readFileSync(target, 'utf8').split(/\r?\n/)
+      const provider = generated.indexOf('BACKEND_PUBLIC_MODEL_PROVIDER=')
+      const credential = generated.indexOf('BACKEND_PUBLIC_MODEL_API_KEY=')
+      const limit = generated.indexOf(
+        'BACKEND_PUBLIC_MODEL_USER_DAILY_CALLS=30',
+      )
+      const assignment =
+        'export BACKEND_PUBLIC_MODEL_API_KEY = "test#value" # inline'
+      writeFileSync(
+        target,
+        [
+          ...(selfhost ? ['SELFHOST_MODE=1'] : []),
+          '# local note',
+          assignment,
+          generated[limit - 1],
+          'BACKEND_PUBLIC_MODEL_USER_DAILY_CALLS=0',
+        ].join('\r\n'),
+      )
+      run(...args)
+      const output = readFileSync(target, 'utf8')
+      const lines = output.split('\r\n')
+      assert.ok(
+        output.includes(
+          generated.slice(provider - 2, provider + 1).join('\r\n'),
+        ),
+      )
+      assert.ok(lines.includes(assignment))
+      assert.ok(lines.includes('# local note'))
+      const note = lines.indexOf(generated[credential - 1])
+      assert.ok(note >= 0 && note < lines.indexOf(assignment))
+      assert.equal(
+        lines.filter(line => line === generated[limit - 1]).length,
+        1,
+      )
+      assert.equal(parseEnv(output).BACKEND_PUBLIC_MODEL_USER_DAILY_CALLS, '0')
+      assert.doesNotMatch(output, /(?<!\r)\n/)
+      const before = statSync(target)
+      run(...args)
+      assert.equal(readFileSync(target, 'utf8'), output)
+      assert.equal(statSync(target).ino, before.ino)
+    },
+  )
+}

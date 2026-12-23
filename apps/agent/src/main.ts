@@ -41,6 +41,7 @@ export async function main(
   options: StartupOptions = {},
 ): Promise<void> {
   const config = readBackendConfig(env)
+  for (const message of config.publicServices.diagnostics) console.warn(message)
   const pools = createDatabasePools(env)
   pools.appPool.on('error', () =>
     console.error('Business database connection lost'),

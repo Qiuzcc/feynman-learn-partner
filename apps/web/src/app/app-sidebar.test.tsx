@@ -95,6 +95,22 @@ describe('AppSidebar', () => {
     expect(router.state.location.pathname).toBe('/')
   })
 
+  it('opens login directly when the guest button is clicked', async () => {
+    const openAuth = vi.fn()
+    const user = userEvent.setup()
+    await renderWithProbeRouter(
+      <AppSidebar guest primaryAction={null} openAuth={openAuth}>
+        {null}
+      </AppSidebar>,
+    )
+    expect(screen.queryByRole('button', { name: '登录' })).toBeNull()
+    const guest = screen.getByRole('button', { name: '游客' })
+    await user.click(guest)
+    expect(openAuth).toHaveBeenCalledExactlyOnceWith('login')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(guest).toHaveFocus()
+  })
+
   it('marks settings active on its direct route', async () => {
     await renderSidebar('/settings')
     expect(screen.getByRole('button', { name: '设置' })).toHaveAttribute(

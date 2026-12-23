@@ -1,3 +1,5 @@
+import { useEffect, useContext } from 'react'
+import { AuthContext } from '@/features/auth/auth-context'
 import { usePageReady } from '@/components/workspace/page-ready'
 import { useBlocker } from '@tanstack/react-router'
 import { RoomPage } from '@/features/retelling/room-page'
@@ -17,6 +19,13 @@ export function RetellingSessionRoute({
     room.phase === 'connecting' ||
     room.phase === 'draining' ||
     room.saving
+  const registerDrain = useContext(AuthContext)?.registerDrain
+  useEffect(() => {
+    if (!registerDrain || !busy) return
+    return registerDrain(async () => {
+      await room.drain()
+    })
+  }, [busy, registerDrain, room])
   useBlocker({
     disabled: !busy || !room.session,
     shouldBlockFn: async () => {

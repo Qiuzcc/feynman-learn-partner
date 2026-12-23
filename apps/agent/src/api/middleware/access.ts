@@ -1,3 +1,6 @@
+import { retireGuest, touchGuest } from '../../services/guest/workspaces'
+import { limits, checkRate } from '../../services/guest/limits'
+import { PublicServiceError } from '../../services/guest/errors'
 import type { Hono, Context } from 'hono'
 import type { Auth } from '../../auth/auth'
 import { resolveIdentity, type Owner } from '../../auth/identity'
@@ -98,16 +101,62 @@ export function mountAccessControl(app: Hono, auth: Auth) {
     if (
       method === 'OPTIONS' ||
       path === '/identity' ||
-      (path.startsWith('/auth/') && !accountWrites.has(path))
+      path === '/auth/get-session'
     )
       return next()
+    if (path.startsWith('/auth/') && !accountWrites.has(path)) {
+      const login =
+        path === '/auth/sign-in/email' || path === '/auth/sign-up/email'
+      let current
+      try {
+        current = await auth.api.getSession({ headers: raw.headers })
+      } catch {
+        return c.body(null, 503)
+      }
+      if (
+        login &&
+        (current?.user.isAnonymous || raw.headers.has('X-Expected-User-Id'))
+      ) {
+        if (
+          !current?.user.isAnonymous ||
+          raw.headers.get('X-Expected-User-Id') !== current.user.id
+        )
+          return c.json({ error: 'identity_changed' }, 409)
+        try {
+          await requireOwner(raw.headers)
+        } catch {
+          return c.body(null, 401)
+        }
+      } else if (current?.user.isAnonymous) return c.body(null, 403)
+      await next()
+      if (login && current?.user.isAnonymous && !c.res.ok)
+        c.res.headers.delete('set-cookie')
+      return
+    }
+    let anonymous: string | undefined
     try {
       const owner = await requireOwner(raw.headers)
+      if (owner.kind === 'anonymous') {
+        anonymous = owner.userId
+        if (
+          path !== '/auth/sign-out' &&
+          !/^\/(conversations|chat|context|knowledge-workflow|knowledge-docs|retellings)(\/|$)/.test(
+            path,
+          )
+        )
+          return c.body(null, 403)
+        if (method !== 'GET')
+          checkRate('write:' + anonymous, limits.writes, 60000)
+      }
       // 浏览器 WebSocket 无法设置业务请求头，仅此升级路径在首帧校验账户。
       if (!streamUpgrade(c)) checkExpectedUser(raw.headers, owner.userId)
+      if (anonymous && method !== 'GET' && path !== '/auth/sign-out')
+        await touchGuest(auth.ownerDb, anonymous)
       // 路由沿用本次校验的主体，不再次解析会话。
       checkedOwners.set(raw.headers, owner)
     } catch (error) {
+      if (error instanceof PublicServiceError)
+        return c.json(error.payload(), 429)
       if (error instanceof HttpError && error.status === 409)
         return c.json({ error: error.code }, 409)
       return c.body(
@@ -117,6 +166,10 @@ export function mountAccessControl(app: Hono, auth: Auth) {
     }
     try {
       await next()
+      if (anonymous && path === '/auth/sign-out' && c.res.ok)
+        await auth.ownerDb.transaction(tx => retireGuest(tx, anonymous!))
+      if (anonymous && !c.res.ok && path.startsWith('/auth/'))
+        c.res.headers.delete('set-cookie')
     } finally {
       checkedOwners.delete(raw.headers)
     }

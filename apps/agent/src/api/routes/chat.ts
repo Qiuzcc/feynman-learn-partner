@@ -1,3 +1,8 @@
+import { sql } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
+import { publicError } from '../../services/guest/errors'
+import { acquireSlot, limits } from '../../services/guest/limits'
+import type { GuestOperation } from '../../runtime/runtime'
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { HTTPException } from 'hono/http-exception'
 import { createMiddleware } from 'hono/factory'
@@ -59,6 +64,8 @@ const requestSchema = z
         options: z.record(z.string(), z.unknown()).optional(),
       })
       .strict(),
+    disableSearch: z.literal(true).optional(),
+    regenerate: z.literal(true).optional(),
     replaceFromMessageId: z.string().min(1).optional(),
   })
   .strict()
@@ -246,6 +253,16 @@ export function withAwaitedProactiveCompaction(
 }
 
 function errorResponse(error: unknown): Response {
+  const issue = publicError(error)
+  if (issue) return Response.json(issue.payload(), { status: issue.status })
+  if (
+    error instanceof ChatError &&
+    error.message === 'message_already_accepted'
+  )
+    return Response.json(
+      { error: error.message, code: error.message },
+      { status: 409 },
+    )
   if (
     error &&
     typeof error === 'object' &&
@@ -281,6 +298,18 @@ export function chatFor(deps: ChatDeps) {
   async function streamChat(owner: Owner, request: Request): Promise<Response> {
     rejectClientIdentity(request)
     const body = parseWith(requestSchema, await parseJson(request))
+    const anonymous = owner.kind === 'anonymous'
+    if (
+      anonymous &&
+      (body.memory.options ||
+        body.messages.length !== 1 ||
+        body.messages[0]?.role !== 'user' ||
+        !body.messages[0].id ||
+        body.messages[0].parts.some(
+          p => p.type !== 'text' || typeof p.text !== 'string',
+        ))
+    )
+      throw new ChatError(400, 'Invalid guest message')
     const thread = await scoped.ownedThread(owner, body.memory.thread)
     const binding = await deps.runtime.bindModel(owner, thread.id)
     await deps.runtime.resolveModel(owner, binding, 'tools')
@@ -292,9 +321,48 @@ export function chatFor(deps: ChatDeps) {
       thread.id,
       async execution => {
         let lifecycleError: unknown
+        let release: (() => void) | undefined
+        let firstId: string | undefined
+        const guest: GuestOperation | undefined = anonymous
+          ? { first: [], disableSearch: !!body.disableSearch }
+          : undefined
         try {
           await scoped.assertNoActiveKnowledgeRun(owner, thread.id)
+          if (guest) {
+            const last = body.messages.at(-1)!
+            if (!body.replaceFromMessageId && !body.regenerate) {
+              const existing = await deps.db.execute(
+                sql`select 1 from mastra.mastra_messages where thread_id=${thread.id} and "resourceId"=${owner.resourceId} and id=${last.id} limit 1`,
+              )
+              if (existing.rowCount)
+                throw new ChatError(409, 'message_already_accepted')
+            }
+            if (
+              !guest.disableSearch &&
+              /^\s*(?:(?:请|麻烦)(?:你)?\s*)?(?:(?:帮我|帮忙)\s*)?(?:联网(?:查询|搜索|检索|查|搜|了解|找)|网上搜|搜索一下|web search\b)/i.test(
+                firstUserText(body.messages) ?? '',
+              )
+            )
+              await deps.runtime.usage.check(
+                owner,
+                'search',
+                deps.runtime.searchUnits,
+              )
+            release = acquireSlot(
+              'generation:' + owner.userId,
+              limits.generation,
+            )
+            const initial = await deps.runtime.usage.reserve(
+              owner,
+              'model',
+              1,
+              randomUUID(),
+            )
+            firstId = initial.callId
+            guest.first.push(initial)
+          }
           const requestContext = deps.runtime.requestContext({
+            guest,
             owner,
             binding,
             threadId: thread.id,
@@ -351,6 +419,11 @@ export function chatFor(deps: ChatDeps) {
             version: 'v7',
             sendReasoning: true,
             params: {
+              ...(guest && {
+                maxSteps: 6,
+                maxRetries: 1,
+                ...(guest.disableSearch && { activeTools: [] }),
+              }),
               messages:
                 body.messages as unknown as ChatStreamHandlerParams['messages'],
               requestContext,
@@ -389,7 +462,34 @@ export function chatFor(deps: ChatDeps) {
             },
             onError: () => 'Chat generation failed',
           })
-          const visibleStream = filterWorkingMemoryToolEvents(stream)
+          let sentIssue = false
+          const visibleStream = filterWorkingMemoryToolEvents(
+            stream,
+          ).pipeThrough(
+            new TransformStream<UIMessageChunk, UIMessageChunk>({
+              transform(chunk, controller) {
+                if (guest?.blocked) {
+                  if (!sentIssue)
+                    controller.enqueue({
+                      type: 'data-public-service',
+                      data: guest.blocked.payload(),
+                      transient: true,
+                    })
+                  sentIssue = true
+                  if (chunk.type !== 'finish') return
+                }
+                controller.enqueue(chunk)
+              },
+              flush(controller) {
+                if (!sentIssue && guest?.blocked)
+                  controller.enqueue({
+                    type: 'data-public-service',
+                    data: guest.blocked.payload(),
+                    transient: true,
+                  })
+              },
+            }),
+          )
           const compacted = withAwaitedProactiveCompaction(visibleStream, {
             threshold: binding.contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT,
             shouldCompact: async () => {
@@ -432,6 +532,10 @@ export function chatFor(deps: ChatDeps) {
           ready.reject(error)
           completion.resolve()
           throw error
+        } finally {
+          release?.()
+          if (firstId && guest?.first.length)
+            await deps.runtime.usage.settle(firstId, 0)
         }
       },
     )
@@ -556,6 +660,7 @@ export function contextRoutes(
   routes.use('/context/*', identify)
   routes.use('/suggestions/*', identify)
   routes.onError((error, c) => {
+    if (publicError(error)) return errorResponse(error)
     if (error instanceof HTTPException && error.status === 400)
       return c.json({ error: 'Invalid JSON body' }, 400)
     if (

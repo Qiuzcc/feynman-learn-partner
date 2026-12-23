@@ -1,3 +1,6 @@
+import { publicError } from '../guest/errors'
+import { activeGuest } from '../guest/workspaces'
+import { guestWorkspaces } from '../../db/schema'
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import type { Report } from '@feynman-learn-partner/contracts'
@@ -122,7 +125,8 @@ export function createSaveReport(
     try {
       const { model, providerOptions, contextLimit } = await resolveModel(
         owner,
-      ).catch(() => {
+      ).catch(error => {
+        if (publicError(error)) throw publicError(error)
         throw new RetellingError(
           409,
           '请在设置中配置可用的默认模型后再评估',
@@ -151,6 +155,14 @@ export function createSaveReport(
       )
 
       return await db.transaction(async tx => {
+        if (owner.kind === 'anonymous') {
+          const [active] = await tx
+            .select()
+            .from(guestWorkspaces)
+            .where(and(activeGuest, eq(guestWorkspaces.userId, userId)))
+            .for('share')
+          if (!active) throw new RetellingError(409, 'identity_changed')
+        }
         const key = JSON.stringify([userId, documentId, contentVersion])
         await tx.execute(
           sql`select pg_advisory_xact_lock(hashtextextended(${key},0))`,

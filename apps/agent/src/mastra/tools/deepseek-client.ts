@@ -47,6 +47,7 @@ export type DeepSeekClientOptions = {
   /** Server-only key. Runtime configuration must come from the settings store. */
   apiKey: string
   fetchImpl?: typeof fetch
+  maxRetries?: number
   retryDelayMs?: number
   timeoutMs?: number
 }
@@ -66,6 +67,7 @@ function delay(milliseconds: number): Promise<void> {
 }
 
 export function createDeepSeekClient(options: DeepSeekClientOptions) {
+  const maxRetries = options.maxRetries ?? DEEPSEEK_MAX_RETRIES
   const apiKey = options.apiKey
   const fetchImpl = options.fetchImpl ?? fetch
   const retryDelayMs = options.retryDelayMs ?? 250
@@ -81,7 +83,7 @@ export function createDeepSeekClient(options: DeepSeekClientOptions) {
       throw new Error('Web search API key is not configured')
     }
 
-    for (let attempt = 0; attempt <= DEEPSEEK_MAX_RETRIES; attempt += 1) {
+    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
       signal?.throwIfAborted()
       let response: Response
       try {
@@ -132,10 +134,7 @@ export function createDeepSeekClient(options: DeepSeekClientOptions) {
         ? parsedError.data.error.message
         : response.statusText || 'unknown error'
 
-      if (
-        RETRYABLE_STATUSES.has(response.status) &&
-        attempt < DEEPSEEK_MAX_RETRIES
-      ) {
+      if (RETRYABLE_STATUSES.has(response.status) && attempt < maxRetries) {
         await delay(retryDelayMs)
         continue
       }

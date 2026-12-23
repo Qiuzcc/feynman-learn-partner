@@ -20,7 +20,7 @@ async function exercise(page, home, { base, accounts }) {
   const dialog = page.getByRole('dialog')
   const go = path => page.goto(home + '/#/' + path)
   const login = async account => {
-    await button('登录').click()
+    await button('游客').click()
     await page.getByLabel('邮箱').fill(account.email)
     await page.getByLabel('密码', { exact: true }).fill(account.password)
     await button('登录', dialog).click()

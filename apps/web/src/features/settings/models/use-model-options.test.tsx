@@ -61,6 +61,7 @@ beforeEach(() => {
   scope = {
     origin: location.origin,
     userId: 'a',
+    kind: 'member' as const,
     epoch: 1,
     signal: new AbortController().signal,
   }

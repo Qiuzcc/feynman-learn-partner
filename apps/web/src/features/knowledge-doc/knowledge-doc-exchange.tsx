@@ -1,3 +1,4 @@
+import { ServiceFeedback } from '@/features/auth/service-feedback'
 import {
   BoxIcon,
   CheckIcon,
@@ -388,6 +389,9 @@ export function KnowledgeDocExchangeSlot({
         return (
           <div key={run.runId} className="flex flex-col gap-2">
             <KnowledgeDocCommandBubble />
+            {latest && knowledgeDoc.issue && (
+              <ServiceFeedback issue={knowledgeDoc.issue} />
+            )}
             {latest && knowledgeDoc.error ? (
               <p role="alert" className="text-destructive text-meta">
                 {knowledgeDoc.error}

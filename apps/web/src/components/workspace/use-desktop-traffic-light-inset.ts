@@ -3,12 +3,16 @@ import { useSyncExternalStore } from 'react'
 import { IS_DESKTOP } from '@/lib/config'
 
 function subscribe(onStoreChange: () => void) {
-  window.addEventListener('resize', onStoreChange)
-  return () => window.removeEventListener('resize', onStoreChange)
+  if (!IS_DESKTOP) return () => {}
+  const observer = new MutationObserver(onStoreChange)
+  observer.observe(document.documentElement, {
+    attributeFilter: ['data-desktop-fullscreen'],
+  })
+  return () => observer.disconnect()
 }
 
 function getSnapshot() {
-  return window.innerWidth < window.screen.width
+  return !document.documentElement.hasAttribute('data-desktop-fullscreen')
 }
 
 function getServerSnapshot() {

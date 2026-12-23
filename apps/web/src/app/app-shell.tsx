@@ -1,4 +1,5 @@
-import { useCallback, useContext, useRef, useState } from 'react'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { useEffect, useCallback, useContext, useRef, useState } from 'react'
 import {
   Group,
   Panel,
@@ -38,7 +39,7 @@ export function AppShell({
   protectedPath?: boolean
 }) {
   const chat = useContext(ConversationsContext)
-  const { openAuth, setDraft } = useAuth()
+  const { openAuth, setDraft, beginGuest } = useAuth()
   const { state } = useSession()
   const navigate = useNavigate()
   const route = useMatches({ select: matches => matches.at(-1)?.routeId })
@@ -47,6 +48,20 @@ export function AppShell({
     void navigate({ to: '/' })
   }
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  // 两栏至少需要 200 + 360 像素，窄屏改用抽屉以保留全部导航入口。
+  const [narrow, setNarrow] = useState(
+    () => window.matchMedia('(max-width: 560px)').matches,
+  )
+  const [drawer, setDrawer] = useState(false)
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 560px)')
+    function resize() {
+      setNarrow(query.matches)
+      setDrawer(false)
+    }
+    query.addEventListener('change', resize)
+    return () => query.removeEventListener('change', resize)
+  }, [])
   const sidebarPanelRef = usePanelRef()
   const toggleIntentRef = useRef(false)
 
@@ -86,14 +101,32 @@ export function AppShell({
 
   const sidebar = (
     <AppSidebar
-      guest={guest}
+      guest={
+        guest || (state.kind === 'ready' && state.scope.kind === 'anonymous')
+      }
+      onNavigate={() => setDrawer(false)}
+      anonymous={state.kind === 'ready' && state.scope.kind === 'anonymous'}
       offline={offline}
       name={state.kind === 'ready' ? state.account.name : ''}
-      openAuth={openAuth}
+      openAuth={next => {
+        setDrawer(false)
+        if (
+          guest &&
+          typeof next === 'object' &&
+          (next.path === '/knowledge' || next.path === '/retellings')
+        )
+          beginGuest?.({
+            type: next.path === '/knowledge' ? 'knowledge' : 'retellings',
+          })
+        else openAuth(next)
+      }}
       primaryAction={
         <NewConversationButton
           pending={offline || !!chat?.pending}
-          onNew={chat?.create ?? newDraft}
+          onNew={() => {
+            setDrawer(false)
+            return (chat?.create ?? newDraft)()
+          }}
         />
       }
     >
@@ -103,7 +136,10 @@ export function AppShell({
           selectedId={route === '/chat/$threadId' ? chat.loadedThreadId : null}
           pending={chat.pending}
           runningThreadIds={chat.runningThreadIds}
-          onSelect={chat.select}
+          onSelect={id => {
+            setDrawer(false)
+            return chat.select(id)
+          }}
           onRename={chat.rename}
           onDelete={chat.remove}
         />
@@ -113,6 +149,14 @@ export function AppShell({
 
   return (
     <div className="relative flex h-dvh min-h-0 min-w-0">
+      {narrow && (
+        <Dialog open={drawer} onOpenChange={setDrawer}>
+          <DialogContent className="left-0 h-dvh w-[288px] translate-x-0 rounded-none p-0 block">
+            <DialogTitle className="sr-only">会话栏</DialogTitle>
+            {sidebar}
+          </DialogContent>
+        </Dialog>
+      )}
       <Group
         orientation="horizontal"
         defaultLayout={defaultLayout}
@@ -122,8 +166,8 @@ export function AppShell({
         <Panel
           id={SIDEBAR_PANEL_ID}
           defaultSize={272}
-          minSize={200}
-          maxSize={480}
+          minSize={narrow ? 0 : 200}
+          maxSize={narrow ? 0 : 480}
           collapsible
           collapsedSize={0}
           groupResizeBehavior="preserve-pixel-size"
@@ -131,17 +175,23 @@ export function AppShell({
           onResize={handleSidebarResize}
           className="h-full"
         >
-          {!sidebarCollapsed && sidebar}
+          {!narrow && !sidebarCollapsed && sidebar}
         </Panel>
 
         <WorkspaceSeparator
-          className={sidebarCollapsed ? 'hidden' : 'bg-sidebar'}
+          className={narrow || sidebarCollapsed ? 'hidden' : 'bg-sidebar'}
         />
 
-        <Panel id={CONTENT_PANEL_ID} minSize={360} className="h-full">
+        <Panel
+          id={CONTENT_PANEL_ID}
+          minSize={narrow ? 0 : 360}
+          className="h-full"
+        >
           <WorkspaceLayoutProvider
-            sidebarCollapsed={sidebarCollapsed}
-            onToggleSidebar={handleToggleSidebar}
+            sidebarCollapsed={narrow || sidebarCollapsed}
+            onToggleSidebar={
+              narrow ? () => setDrawer(true) : handleToggleSidebar
+            }
           >
             {offline ? (
               <OfflinePage />

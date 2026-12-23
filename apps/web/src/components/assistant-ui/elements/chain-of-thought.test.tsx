@@ -86,7 +86,7 @@ it('separates groups only at prose and exposes direct tool children by keyboard'
   await user.keyboard('{Enter}')
   expect(await screen.findByText('second')).toBeVisible()
   expect(groups[1]).toHaveAttribute('aria-expanded', 'false')
-  expect(screen.getByText('body')).toBeVisible()
+  expect(await screen.findByText('body')).toBeVisible()
 })
 it('keeps a pending group open until prose arrives', async () => {
   const view = (parts: ThreadAssistantMessagePart[]) => (

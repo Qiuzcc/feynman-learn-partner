@@ -1,6 +1,6 @@
 # Web 架构
 
-Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对于 `apps/web/src/`。先看要改变的行为由谁决定，再沿实际调用路径查找入口。[开发约定](AGENTS.md)列出验证命令。
+Web 在浏览器和桌面容器中共用 React 应用。桌面主进程在页面就绪和原生全屏切换时通知 preload 更新根元素的 `data-desktop-fullscreen` 属性。[窗口留白 Hook](src/components/workspace/use-desktop-traffic-light-inset.ts) 据此为非全屏窗口的系统按钮留位，包括最大化窗口。下文源码路径相对于 `apps/web/src/`。先看要改变的行为由谁决定，再沿实际调用路径查找入口。[开发约定](AGENTS.md)列出验证命令。
 
 ## 入口与职责
 
@@ -28,7 +28,7 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 - [异步视图](src/components/ui/async-view.tsx) 按模块共享加载请求及结果。调用方负责 props、身份校验和状态。后台失败只释放在途请求，用户首次访问重新尝试。前台导入失败可局部重试，旧资源失效时提示用户保留输入后手动刷新。页面渲染异常由原有错误边界处理。
 - [消息渲染器](src/components/assistant-ui/elements/async-markdown-text.tsx) 在出现正文或推理时立即加载，也可由空闲队列提前准备，保留 Mermaid 原有的延迟计算。[编辑器](src/components/markdown/async-markdown-editor.tsx) 和专属样式由知识库详情与知识文档面板共用。详情页脚本与编辑器并行下载。生成面板仅在进入编辑分支时使用编辑器。知识库等待创建和初始只读状态同步完成才允许提交。
 
-[工作区预加载](src/app/workspace/workspace-preload.tsx) 仅在已登录工作区内运行。页面通过 [PageReadyContext](src/components/workspace/page-ready.ts) 报告当前目标就绪。聊天等待输入框可用，恢复历史还需末条消息进入视口且内容模块已加载。知识库、复述和设置使用页面现有的数据及编辑器状态。遮罩、重定向与已离开的页面不能启动队列。首次就绪后不再跟随导航重建队列。
+[工作区预加载](src/app/workspace/workspace-preload.tsx) 仅在已验证的匿名或正式工作区内运行。页面通过 [PageReadyContext](src/components/workspace/page-ready.ts) 报告当前目标就绪。聊天等待输入框可用，恢复历史还需末条消息进入视口且内容模块已加载。知识库、复述和设置使用页面现有的数据及编辑器状态。遮罩、重定向与已离开的页面不能启动队列。首次就绪后不再跟随导航重建队列。
 
 [空闲队列](src/app/workspace/idle-preload.ts) 每次空闲最多调度两个应用加载器，整批结束后再申请空闲，缺少空闲 API 时延迟 200 ms。页面隐藏、身份复核、离线或节省流量时暂停。Scope 释放时清理回调和监听器，已发起的导入允许完成。性能标记 `web-idle-start` 与 `web-idle-end` 记录首次派发和全部结算，结束标记不保证每项都成功。
 
@@ -120,9 +120,9 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 
 ### 身份与工作区
 
-[Session](src/features/auth/session.ts) 管理身份验证和工作区的 [Scope](src/lib/workspace.ts)。Scope 包含服务来源、用户、工作区代次和取消信号。释放工作区会中止旧信号，新工作区按 `epoch` 重新挂载，避免跨用户复用会话和交互状态。Mermaid 的已完成图表按上节规则共享。
+[Session](src/features/auth/session.ts) 管理身份验证和工作区的 [Scope](src/lib/workspace.ts)。Scope 包含服务来源、用户、身份类型、工作区代次和取消信号。无会话首页使用 guest，匿名与正式工作区均使用 ready。两次身份查询必须一致。游客工作区失效时清理本地位置。公共服务查询由 lib/http/public-services 发起，匿名请求使用当前 Scope，403 和 429 不触发换户。释放工作区会中止旧信号，新工作区按 `epoch` 重新挂载，避免跨用户复用会话和交互状态。Mermaid 的已完成图表按上节规则共享。
 
-[工作区生命周期](src/app/workspace/use-workspace-lifecycle.ts) 协调登录意图、游客草稿、重定向和挂载。阻塞式身份复核期间遮蔽已验证的工作区并禁用交互，保留布局尺寸以免虚拟列表卸载消息。退出或身份变化时释放旧工作区，异步请求仍需遵守取消信号。
+[工作区生命周期](src/app/workspace/use-workspace-lifecycle.ts) 协调登录意图、游客草稿、重定向和挂载。新游客进入知识库或费曼复述直接申请匿名工作区，不依赖公共模型、绑定或额度。首页首次发送才查询带 `intent=chat` 的公共状态。创建复述草稿仍由后端检查模型和语音两项能力。阻塞式身份复核期间遮蔽已验证的工作区并禁用交互，保留布局尺寸以免虚拟列表卸载消息。退出或身份变化时释放旧工作区，异步请求仍需遵守取消信号。
 
 - Web 页面重新可见时立即遮罩复核。桌面端从窗口失焦或页面隐藏开始计时，连续离开满 60 分钟后，在窗口可见且获得焦点时静默复核。核验期间允许继续查看和操作已有工作区，网络暂时异常时每分钟重试，确认过期或换户后释放旧作用域。
 - 启动、页面恢复（`pageshow`）、跨窗口身份通知、受保护请求返回 401 或 `409 identity_changed` 时仍执行阻塞式核验，优先于静默复核。
@@ -131,13 +131,14 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 - `pnpm typecheck:web` 先生成 `apps/agent/.rpc`。`pnpm dev` 会监听声明变化。Vite 构建会擦除类型导入，Web 自托管镜像无需后端源码。运行时由服务端校验普通 JSON，复述 WebSocket 由接收方按共享 Zod 协议校验。聊天流沿用 `AssistantChatTransport`，Better Auth 托管操作沿用原生请求。
 - 受身份约束的请求使用 [workspaceFetch](src/lib/http/workspace-fetch.ts) 等工作区感知的请求路径，保留来源校验、用户标识及调用方取消信号。异步结果写回前确认所属工作区仍有效。
 - [位置存储](src/lib/storage/workspace-storage.ts) 按来源、用户和用途隔离会话与设置位置。会话位置使用 localStorage，设置位置使用 sessionStorage，失效的 Scope 不再写入。
+- 首页首次主动发送或访问知识库与复述概览时，应用层通过浏览器锁串行创建匿名工作区。一次性操作仅绑定于服务端确认的同一匿名用户和当前工作区代次。草稿运行时就绪后再发送。建号响应中断或另一页已建号时只恢复未发送的输入。仅本页主动登录可将首页草稿填入正式账号。
 - 登录后进入新对话时，[DraftTransfer](src/app/workspace/draft-transfer.tsx) 等待活动草稿运行时就绪，再取走本次登录携带的文本并填入输入框。草稿最多读取一次，避免重复覆盖用户输入。
 
 ### 聊天运行时与路由
 
 [WorkspaceProviders](src/app/providers/workspace-providers.tsx) 在工作区内组合会话、知识文档和运行时视图。[ConversationsProvider](src/features/chat/conversations/conversations-provider.tsx) 协调会话列表、选中会话、历史页、切换与运行记录。
 
-[ChatRuntimeHost](src/features/chat/runtime/chat-runtime-host.tsx) 保持活动或正在生成的运行时挂载。页面通过 [useChatRuntimeViewRef](src/features/chat/runtime/chat-runtime-view-context.tsx) 注册视图目标。只有 `runtimeKey` 匹配的 Slot 才通过 Portal 渲染到该目标。因此切换页面不需要重建正在生成的运行时，也不会把另一个会话的内容投到当前页面。
+[ChatRuntimeHost](src/features/chat/runtime/chat-runtime-host.tsx) 保持活动或正在生成的运行时挂载。页面通过 [useChatRuntimeViewRef](src/features/chat/runtime/chat-runtime-view-context.tsx) 注册视图目标。只有 `runtimeKey` 匹配的 Slot 才通过 Portal 渲染到该目标。因此切换页面不需要重建正在生成的运行时，也不会把另一个会话的内容投到当前页面。游客编辑提交前由 Slot 暂存消息，明确拒绝时恢复原回复及编辑内容。请求结果不明时按会话和消息 ID 读取历史，只允许当前 Scope 的最后一次请求更新视图。
 
 ## 检查范围与演进
 
@@ -148,3 +149,11 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 **演进目标。** 业务模块间采用受控单向依赖，按白名单和明确的公开入口协作。目前仍存在直接引用功能内部文件的情况，尚未全面实施跨功能白名单、公开入口限制或共享组件分层检查。不得将已有深层路径当作新增依赖的许可。
 
 新增业务模块、调整职责或改变依赖方向前，先核对所有者、既有调用方、反向路径和迁移影响。明确获准的协作范围，再同步更新本文与受影响的项目约定。改变自动检查需单独确认。
+
+### 游客资料与导出
+
+复述路由把选材请求交给知识库路由。知识库按需加载示例，用户选定后走原有 Markdown 校验和导入请求。复述模块无需依赖知识库模块。下载统一使用 `src/lib/download-markdown.ts`，各页面在下载前检查当前工作区和文档版本。公共服务提示由业务层传入，通用展示组件不查询账号与配额。
+
+### 窄屏与账号切换
+
+当可用宽度不足以并排显示 200 像素的会话栏和 360 像素的正文时，AppShell 将同一会话栏放入对话框。会话栏切换不重新挂载正文。WorkspaceGate 用已经匹配的路由判断是否可以挂载下一工作区，并统一处理索引路由末尾的斜线。仅观察 location 会在旧 Outlet 仍可见时提前发出文档访问请求。

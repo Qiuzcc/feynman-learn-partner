@@ -1,3 +1,8 @@
+import { guestRoutes } from './routes/guest.routes'
+import { readPublicServices } from '../config/public-services'
+import { guestStorage } from '../mastra/storage/guest-cleanup'
+import { createGuestCleanup } from '../services/guest/cleanup'
+import { ownerById } from '../auth/identity'
 import { serve } from '@hono/node-server'
 import { once } from 'node:events'
 import { Hono } from 'hono'
@@ -36,6 +41,8 @@ export type BackendOptions = Omit<AuthOptions, 'db'> & {
   modelTester?: (input: ModelTestInput) => Promise<ModelTestResult[]>
   webSearchTester?: (key: string) => Promise<void>
   openSpeech?: typeof openSpeech
+  publicServices?: import('../config/public-services').PublicServices
+  publicFetchImpl?: typeof fetch
   runtimeFetch?: typeof fetch
 }
 
@@ -84,6 +91,15 @@ export function createBackendApp(options: BackendOptions) {
       }
     }, options.registrationOpen !== false),
   )
+  app.route(
+    '/',
+    guestRoutes({
+      db: options.pools.db,
+      auth,
+      origins: options.origins,
+      config: options.publicServices ?? readPublicServices({}),
+    }),
+  )
   const requireOwner = mountAccessControl(app, auth)
   mountSettings(app, requireOwner, {
     db: options.pools.db,
@@ -94,7 +110,7 @@ export function createBackendApp(options: BackendOptions) {
     openSpeech: options.openSpeech,
   })
   mountDocuments(app, requireOwner, options.pools.db)
-  mountRetellings(app, requireOwner, options.pools.db)
+  mountRetellings(app, requireOwner, options.pools.db, options.publicServices)
   const apiRoutes = (['GET', 'POST'] as const).map(method =>
     registerApiRoute('/auth/*', {
       method,
@@ -108,6 +124,8 @@ export function createBackendApp(options: BackendOptions) {
 export async function startBackend(options: BackendOptions) {
   const { app, apiRoutes, requireOwner } = createBackendApp(options)
   const backend = await createBackendStorage(options.pools, apiRoutes, {
+    publicServices: options.publicServices,
+    publicFetchImpl: options.publicFetchImpl,
     observabilityEnabled: options.observabilityEnabled ?? true,
     credentials: createCredentials(options.encryptionKey),
     ...(options.runtimeFetch ? { fetchImpl: options.runtimeFetch } : {}),
@@ -153,10 +171,9 @@ export async function startBackend(options: BackendOptions) {
   const reconciliationRetries = new Map<string, string>()
   for (const run of pendingRuns) {
     try {
-      await workflowFor(
-        { userId: run.userId, resourceId: run.userId },
-        workflowDeps,
-      ).reconcile(run.id)
+      const owner = await ownerById(options.pools.db, run.userId)
+      if (!owner) continue
+      await workflowFor(owner, workflowDeps).reconcile(run.id)
     } catch (error) {
       if (!(
         error instanceof Error &&
@@ -176,10 +193,12 @@ export async function startBackend(options: BackendOptions) {
       for (const [runId, userId] of reconciliationRetries) {
         if (closing) return
         try {
-          await workflowFor(
-            { userId, resourceId: userId },
-            workflowDeps,
-          ).reconcile(runId)
+          const owner = await ownerById(options.pools.db, userId)
+          if (!owner) {
+            reconciliationRetries.delete(runId)
+            continue
+          }
+          await workflowFor(owner, workflowDeps).reconcile(runId)
           reconciliationRetries.delete(runId)
         } catch (error) {
           if (!(
@@ -209,9 +228,11 @@ export async function startBackend(options: BackendOptions) {
     reconciliationTimer.unref()
   }
   const streams = mountRetellingStream(app, {
+    usage: backend.runtime.usage,
     db: options.pools.db,
     requireOwner,
     resolveSpeech: createSpeechResolver({
+      publicServices: options.publicServices,
       db: options.pools.db,
       credentials: createCredentials(options.encryptionKey),
     }),
@@ -227,6 +248,19 @@ export async function startBackend(options: BackendOptions) {
     port: options.listen?.port ?? Number(new URL(options.baseURL).port),
   })
   await once(server, 'listening')
+  const cleanup = createGuestCleanup(
+    options.pools.db,
+    guestStorage,
+    backend.runtime.usage,
+  )
+  const timer = setInterval(
+    () =>
+      void cleanup
+        .runOnce()
+        .catch(() => console.error('Guest maintenance unavailable')),
+    60000,
+  )
+  timer.unref()
   return {
     url: options.baseURL,
     mastra: backend.mastra,
@@ -238,6 +272,8 @@ export async function startBackend(options: BackendOptions) {
     runtime: backend.runtime,
     close: async () => {
       closing = true
+      clearInterval(timer)
+      await cleanup.stop()
       if (reconciliationTimer) clearInterval(reconciliationTimer)
       try {
         await streams.close()

@@ -1,4 +1,6 @@
-import { useRef } from 'react'
+import { readPublicStatus } from '@/lib/http/public-services'
+import { PublicModelMenu } from '@/components/workspace/public-model-menu'
+import { useRef, useEffect, useState } from 'react'
 import { ContextUsageTrigger } from '@/components/assistant-ui/elements/context-usage-trigger'
 import {
   AttachmentButton,
@@ -22,6 +24,7 @@ import { DraftToolbar } from '@/components/workspace/draft-toolbar'
 import { WelcomeHero } from '@/components/welcome-hero'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import { useWorkspaceLayout } from '@/components/workspace/workspace-context'
+import { GuestEntryFeedback } from './service-feedback'
 import { useAuth } from './auth-context'
 import { useSession } from './session-provider'
 
@@ -62,17 +65,33 @@ export function GuestHome() {
 }
 
 function GuestComposer() {
-  const { draft, setDraft, openAuth } = useAuth()
+  const { draft, setDraft, openAuth, beginGuest, starting, guestProblem } =
+    useAuth()
+  const { state } = useSession()
+  const [model, setModel] = useState<string | null>(null)
+  useEffect(() => {
+    if (state.kind !== 'guest') return
+    const controller = new AbortController()
+    void readPublicStatus(controller.signal)
+      .then(s => {
+        if (!controller.signal.aborted && s)
+          setModel(s.model.displayName ?? '公共模型')
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [state.kind])
   const input = useRef<HTMLTextAreaElement>(null)
   const login = () => openAuth('login')
   const isEmpty = !draft.trim()
+  const notice =
+    !isEmpty && guestProblem?.source === 'send' ? guestProblem : null
 
   return (
     <>
       <ComposerForm
         onSubmit={event => {
           event.preventDefault()
-          if (!isEmpty) openAuth('draft')
+          if (!isEmpty && !starting) beginGuest?.({ type: 'send', text: draft })
         }}
       >
         <PureComposer
@@ -96,31 +115,51 @@ function GuestComposer() {
           startActions={
             <>
               <AttachmentButton onClick={login} />
-              <ModelTrigger onClick={login} />
+              {model ? (
+                <PublicModelMenu displayName={model} />
+              ) : (
+                <ModelTrigger onClick={login} />
+              )}
             </>
           }
           endActions={
             <>
               <ContextUsageTrigger percent={0} onClick={login} />
-              <SendButton type="submit" disabled={isEmpty} />
+              <SendButton type="submit" disabled={isEmpty || starting} />
             </>
           }
         />
       </ComposerForm>
-      <WelcomeSuggestions hasText={!isEmpty}>
-        {guestSuggestions.map(prompt => (
-          <SuggestionButton
-            key={prompt}
-            value={prompt}
-            onClick={() => {
-              setDraft(prompt)
-              input.current?.focus()
-            }}
-          >
-            {prompt}
-          </SuggestionButton>
-        ))}
-      </WelcomeSuggestions>
+      {/* 提示与推荐问题占用同一行，隐藏推荐时仍保留高度。 */}
+      <div className="grid min-w-0">
+        <div className="col-start-1 row-start-1 min-w-0">
+          <WelcomeSuggestions hasText={!isEmpty}>
+            {guestSuggestions.map(prompt => (
+              <SuggestionButton
+                key={prompt}
+                value={prompt}
+                onClick={() => {
+                  setDraft(prompt)
+                  input.current?.focus()
+                }}
+              >
+                {prompt}
+              </SuggestionButton>
+            ))}
+          </WelcomeSuggestions>
+        </div>
+        {notice && (
+          <div className="col-start-1 row-start-1 -mt-1 self-start min-w-0">
+            <GuestEntryFeedback
+              problem={notice}
+              onDismiss={() => {
+                notice.dismiss()
+                input.current?.focus()
+              }}
+            />
+          </div>
+        )}
+      </div>
     </>
   )
 }

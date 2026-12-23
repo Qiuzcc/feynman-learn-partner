@@ -166,3 +166,15 @@ it('重复停止共用等待结果，错误会话的终帧关闭连接', async (
   await expect(stopped).rejects.toThrow('protocol')
   expect(socket.close).toHaveBeenCalledOnce()
 })
+
+it('服务端到限可主动封存，迟到帧不会重启发送', async () => {
+  const { ready, socket, onEvent } = setup()
+  socket.event({ type: 'ready', epoch: 2 })
+  const stream = await ready
+  const stopped = { type: 'stopped', reason: 'public_quota_exhausted', session }
+  socket.event(stopped)
+  expect(onEvent).toHaveBeenLastCalledWith(stopped)
+  stream.send(new ArrayBuffer(2))
+  expect(socket.send).toHaveBeenCalledTimes(1)
+  expect(socket.close).toHaveBeenCalledOnce()
+})

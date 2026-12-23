@@ -1,3 +1,5 @@
+import type { PublicServiceIssue } from '@feynman-learn-partner/contracts'
+import { ServiceFeedback } from '@/features/auth/service-feedback'
 import { ChatTool } from './chat-tool'
 import { ChatProcessGroup, ChatReplyIndicator } from './chat-process'
 import { MermaidBlock } from '@/components/markdown/mermaid/block'
@@ -30,9 +32,12 @@ import { compactThreadContext } from '../conversations/compact-thread-context'
 import { getContextUsage } from '../conversations/api'
 import type { HistoryPage } from '../messages/history-page'
 import { useHistoryPaging } from './history-paging'
+import { PublicModelMenu } from '@/components/workspace/public-model-menu'
 import { ModelSelector } from './model-selector'
 
 export type AssistantProps = {
+  issue?: PublicServiceIssue
+  onRetryOffline?: () => void
   actions?: Omit<ThreadActions, 'editableMessageId' | 'slashCommand'>
   scope: Scope
   threadId: string
@@ -42,6 +47,7 @@ export type AssistantProps = {
     input: ConversationModelConfigInput,
   ) => Promise<{ ok: true } | { ok: false; message: string }>
   modelOptions: {
+    publicName?: string
     models: Parameters<typeof ModelSelector>[0]['models']
     status: Parameters<typeof ModelSelector>[0]['status']
   }
@@ -89,6 +95,8 @@ const ContextUsageSlot: FC<{
 }
 
 export const Assistant = ({
+  issue,
+  onRetryOffline,
   actions,
   scope,
   threadId,
@@ -148,24 +156,11 @@ export const Assistant = ({
     ],
   )
 
-  const components = useMemo<ThreadComponents>(
-    () => ({
-      Welcome: WelcomeHero,
-      Indicator: ChatReplyIndicator,
-      ProcessGroup: ChatProcessGroup,
-      ToolFallback: ChatTool,
-      Mermaid: MermaidBlock,
-      composerExtra: (
-        <ModelSelector
-          key={threadId}
-          onRetry={() => invalidateModelOptions(scope)}
-          modelConfig={modelConfig}
-          models={modelOptions.models}
-          status={modelOptions.status}
-          onChange={onModelConfigChange}
-        />
-      ),
-      ComposerContextUsage: ({ disabled }) => (
+  const ComposerContextUsage = useMemo<
+    ThreadComponents['ComposerContextUsage']
+  >(
+    () =>
+      ({ disabled }) => (
         <ContextUsageSlot
           disabled={disabled}
           scope={scope}
@@ -173,15 +168,48 @@ export const Assistant = ({
           contextUsageLimit={contextUsageLimit}
         />
       ),
+    [scope, threadId, contextUsageLimit],
+  )
+  const components = useMemo<ThreadComponents>(
+    () => ({
+      Welcome: WelcomeHero,
+      Indicator: ChatReplyIndicator,
+      ProcessGroup: ChatProcessGroup,
+      ToolFallback: ChatTool,
+      Mermaid: MermaidBlock,
+      composerNotice: issue ? (
+        <ServiceFeedback issue={issue} onRetryOffline={onRetryOffline} />
+      ) : knowledgeDoc?.issue && !knowledgeDoc.run ? (
+        <ServiceFeedback issue={knowledgeDoc.issue} />
+      ) : null,
+      composerExtra:
+        scope.kind === 'anonymous' ? (
+          <PublicModelMenu
+            displayName={modelOptions.publicName ?? '公共模型'}
+          />
+        ) : (
+          <ModelSelector
+            key={threadId}
+            onRetry={() => invalidateModelOptions(scope)}
+            modelConfig={modelConfig}
+            models={modelOptions.models}
+            status={modelOptions.status}
+            onChange={onModelConfigChange}
+          />
+        ),
+      ComposerContextUsage,
       ...(hasKnowledgeDoc ? { ExchangeTail: KnowledgeDocTail } : {}),
     }),
     [
       scope,
       threadId,
-      contextUsageLimit,
+      ComposerContextUsage,
       modelConfig,
       onModelConfigChange,
       modelOptions,
+      issue,
+      onRetryOffline,
+      knowledgeDoc,
       hasKnowledgeDoc,
     ],
   )

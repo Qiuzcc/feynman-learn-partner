@@ -17,7 +17,12 @@ import type { SpeechEvent, SpeechStream } from '../../services/speech/types'
 import { HttpError } from '../middleware/access'
 
 type Code = Extract<StreamEvent, { type: 'error' }>['code']
+import { createSpeechUsage } from '../../services/guest/speech-usage'
+import type { Usage } from '../../services/guest/usage'
+import { publicError } from '../../services/guest/errors'
+import { limits, acquireSlot } from '../../services/guest/limits'
 type Dependencies = {
+  usage: Usage
   db: BackendPools['db']
   requireOwner: (headers: Headers) => Promise<Owner>
   resolveSpeech: ReturnType<typeof createSpeechResolver>
@@ -25,6 +30,9 @@ type Dependencies = {
 }
 
 function errorCode(error: unknown): Code {
+  const issue = publicError(error)
+  if (issue)
+    return issue.code === 'public_service_busy' ? 'unavailable' : issue.code
   if (error instanceof SettingsError) return 'not_configured'
   if (error instanceof HttpError && error.status === 401)
     return 'authentication_required'
@@ -51,7 +59,45 @@ function connect(
   let epoch: number | undefined
   let speech: SpeechStream | undefined
   let done = false
-  let bytes = 0
+  let bytes = 0,
+    started = 0,
+    lastFrame = 0
+  let releaseSlot: (() => void) | undefined
+  let renewal: ReturnType<typeof setTimeout> | undefined
+  const meter =
+    owner.kind === 'anonymous'
+      ? createSpeechUsage(owner, deps.usage, Date.now)
+      : undefined
+  // 续额与 WS 收帧并发，最多暂存两秒 PCM，未获授权的音频不能送往上游。
+  const buffered: Uint8Array[] = []
+  let bufferedBytes = 0
+  let pendingStop: 'pause' | 'segment' | undefined
+  function forward(frame: Uint8Array) {
+    bytes += frame.byteLength
+    speech!.send(frame)
+  }
+  function scheduleRenewal() {
+    if (!meter) return
+    renewal = setTimeout(() => {
+      enqueue(async () => {
+        if (phase !== 'ready') return
+        if (Date.now() - lastFrame > 30000) return fail('timeout')
+        await verify()
+        if (controller.signal.aborted || phase !== 'ready') return
+        if (!(await meter!.renew())) return stop('pause', true)
+        if (controller.signal.aborted || phase !== 'ready') return
+        if (meter!.remaining()) {
+          for (const frame of buffered) {
+            if (controller.signal.aborted) return
+            forward(frame)
+          }
+          buffered.length = bufferedBytes = 0
+          if (pendingStop) return stop(pendingStop)
+        }
+        scheduleRenewal()
+      })
+    }, meter.remaining())
+  }
   let pending = Promise.resolve()
   let timer = setTimeout(() => fail('timeout'), 5000)
 
@@ -62,6 +108,8 @@ function connect(
     clearTimeout(timer)
     phase = 'closed'
     controller.abort()
+    clearTimeout(renewal)
+    releaseSlot?.()
     ws.close()
     release()
   }
@@ -83,19 +131,25 @@ function connect(
   }
 
   // 中断可与 begin 或 append 并发。等已接收的确认句处理完，且仅封存本代。
-  function fail(code: Code) {
+  function fail(code: Code, scope?: 'global' | 'user') {
     if (phase === 'closed') return
     phase = 'closed'
     clearTimeout(timer)
     controller.abort()
-    pending = pending.then(sealInterrupted).finally(() => {
-      send({ type: 'error', code })
-      close()
-    })
+    pending = pending
+      .then(sealInterrupted)
+      .then(() => meter?.close())
+      .catch(() => {})
+      .finally(() => {
+        send({ type: 'error', code, ...(scope && { scope }) })
+        close()
+      })
   }
 
   function enqueue(operation: () => Promise<void>) {
-    pending = pending.then(operation).catch(error => fail(errorCode(error)))
+    pending = pending
+      .then(operation)
+      .catch(error => fail(errorCode(error), publicError(error)?.scope))
   }
 
   async function verify() {
@@ -117,15 +171,30 @@ function connect(
     switch (event.type) {
       case 'ready':
         if (phase !== 'starting') return fail('protocol')
-        phase = 'ready'
-        return send({ type: 'ready', epoch: epoch! })
+        if (!meter) {
+          phase = 'ready'
+          return send({ type: 'ready', epoch: epoch! })
+        }
+        return enqueue(async () => {
+          if (phase !== 'starting') return
+          await meter.markSent()
+          if (controller.signal.aborted) return
+          started = lastFrame = Date.now()
+          phase = 'ready'
+          scheduleRenewal()
+          send({ type: 'ready', epoch: epoch! })
+        })
       case 'partial':
         // 同帧可能先确认上一句再给出下一句字幕，不能越过待落库的确认事件。
         return enqueue(async () => {
           if (phase !== 'closed') send(event)
         })
       case 'error':
-        return fail(event.code)
+        return fail(
+          meter && event.code === 'auth'
+            ? 'public_service_unavailable'
+            : event.code,
+        )
       case 'done':
         done = true
         return
@@ -155,6 +224,36 @@ function connect(
     }
   }
 
+  function stop(reason: 'pause' | 'segment', exhausted = false) {
+    if (phase !== 'ready' || !speech) return
+    clearTimeout(renewal)
+    phase = 'stopping'
+    // finish 等待厂商终态，尾句可能在等待中到达。仅 done 后才把封存排在所有写入之后。
+    void speech!
+      .finish()
+      .then(() => {
+        if (phase !== 'stopping') return
+        if (!done) return fail('network')
+        enqueue(async () => {
+          if (controller.signal.aborted) return
+          await verify()
+          if (controller.signal.aborted) return
+          const session = await sessions.seal(id, epoch!, reason)
+          await meter?.close()
+          if (!controller.signal.aborted)
+            send({
+              type: 'stopped',
+              session,
+              ...(exhausted && {
+                reason: 'public_quota_exhausted' as const,
+                scope: meter?.exhaustedScope(),
+              }),
+            })
+          close()
+        })
+      })
+      .catch(() => fail('network'))
+  }
   function message(data: WSMessageReceive) {
     if (phase === 'closed') return
     try {
@@ -169,6 +268,17 @@ function connect(
           await verify()
           const config = await deps.resolveSpeech(owner)
           if (controller.signal.aborted) return
+          if (meter) {
+            const current = await sessions.get(id)
+            if (
+              current.revision !== input.revision ||
+              current.status !== 'draft'
+            )
+              return fail('conflict')
+            releaseSlot = acquireSlot('speech:' + owner.userId, limits.speech)
+            await meter.start()
+            if (controller.signal.aborted) return
+          }
           epoch = (await sessions.begin(id, input.revision, input.action)).epoch
           if (controller.signal.aborted) return
           scheduleCheck()
@@ -176,34 +286,34 @@ function connect(
         })
         return
       }
+      if (phase === 'stopping' || pendingStop) return
       if (phase !== 'ready' || !speech) return fail('protocol')
       if (data instanceof ArrayBuffer) {
         if (!data.byteLength || data.byteLength % 2) return fail('protocol')
-        bytes += data.byteLength
-        speech.send(new Uint8Array(data))
+        const frame = new Uint8Array(data)
+        if (meter) {
+          lastFrame = Date.now()
+          if (
+            bytes + bufferedBytes + data.byteLength >
+            32000 + (lastFrame - started) * 32
+          )
+            return fail('protocol')
+          if (buffered.length || !meter.remaining()) {
+            bufferedBytes += frame.byteLength
+            if (bufferedBytes > 64000) return fail('timeout')
+            buffered.push(frame)
+            return
+          }
+        }
+        forward(frame)
         return
       }
       if (typeof data !== 'string') return fail('protocol')
       const input = StreamClientMessageSchema.parse(JSON.parse(data))
       if (input.type !== 'stop') return fail('protocol')
       const { reason } = input
-      phase = 'stopping'
-      // finish 等待厂商终态，尾句可能在等待中到达。仅 done 后才把封存排在所有写入之后。
-      void speech
-        .finish()
-        .then(() => {
-          if (phase !== 'stopping') return
-          if (!done) return fail('network')
-          enqueue(async () => {
-            if (controller.signal.aborted) return
-            await verify()
-            if (controller.signal.aborted) return
-            const session = await sessions.seal(id, epoch!, reason)
-            if (!controller.signal.aborted) send({ type: 'stopped', session })
-            close()
-          })
-        })
-        .catch(() => fail('network'))
+      if (buffered.length) pendingStop = reason
+      else stop(reason)
     } catch {
       fail('protocol')
     }

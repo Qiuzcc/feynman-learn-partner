@@ -1,3 +1,7 @@
+import {
+  PublicServiceIssueSchema,
+  type PublicServiceIssue,
+} from '@feynman-learn-partner/contracts'
 import { MASTRA_URL } from '@/lib/config'
 
 export class ConversationApiError extends Error {
@@ -6,6 +10,7 @@ export class ConversationApiError extends Error {
     readonly status: number,
     readonly results?: unknown,
     readonly code?: string,
+    readonly issue?: PublicServiceIssue,
   ) {
     super(message)
     this.name = 'ConversationApiError'
@@ -50,6 +55,7 @@ export async function throwApiError(
 ): Promise<never> {
   signal?.throwIfAborted()
   let message = `Mastra request failed (${response.status})`
+  let issue: PublicServiceIssue | undefined
   let results: unknown
   let code: string | undefined
   try {
@@ -59,10 +65,11 @@ export async function throwApiError(
       code = message
     }
     if (typeof payload?.code === 'string') code = payload.code
+    issue = PublicServiceIssueSchema.safeParse(payload).data
     results = payload?.results
   } catch {
     // Keep the status-based message when the error body is not JSON.
   }
   signal?.throwIfAborted()
-  throw new ConversationApiError(message, response.status, results, code)
+  throw new ConversationApiError(message, response.status, results, code, issue)
 }

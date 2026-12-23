@@ -43,3 +43,7 @@ export type SpeechConfig = {
   | { provider: 'bailian'; auth: 'Bearer'; workspaceId: string }
   | { provider: 'volcengine'; auth: 'X-Api-Key'; resourceId: string }
 )
+export type Binding = Pick<
+  ConversationRuntimeConfig,
+  'modelEntryId' | 'connectionId' | 'reasoningLevel' | 'contextUsageLimit'
+>

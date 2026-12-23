@@ -367,6 +367,7 @@ export class SettingsStore {
       .where(
         and(
           eq(modelConnections.id, id),
+          eq(modelConnections.credentialSource, 'personal'),
           eq(modelConnections.userId, this.owner.userId),
         ),
       )
