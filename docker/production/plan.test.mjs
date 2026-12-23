@@ -80,3 +80,11 @@ test('共享契约、部署配置和强制发布', () => {
   assert.deepEqual(plan('agent', base, base).build, ['agent'])
   assert.throws(() => plan('bad', base, base))
 })
+test('private map script changes rebuild both applications', t => {
+  const root = mkdtempSync(join(tmpdir(), 'flp-maps-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const base = snapshot(root)
+  mkdirSync(join(root, 'scripts'))
+  writeFileSync(join(root, 'scripts/private-maps.mjs'), '// test')
+  assert.deepEqual(plan('auto', snapshot(root), base).build, ['agent', 'web'])
+})

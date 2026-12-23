@@ -151,6 +151,17 @@ export function projectEvent(raw: unknown, origin = '', view = 'unknown') {
     }
   return null
 }
+export function ipcProperties(raw: unknown) {
+  const { epoch, release, route } = record(record(raw).properties)
+  return {
+    epoch: requestId(epoch),
+    release:
+      typeof release === 'string' && /^renderer-[a-f0-9]{16}$/.test(release)
+        ? release
+        : undefined,
+    route: typeof route === 'string' ? routeTemplate(route) : 'unknown',
+  }
+}
 export function projector(
   config: {
     endpoint: string
@@ -164,18 +175,26 @@ export function projector(
   const params = new URL(config.endpoint).searchParams
   const service_id = params.get('service_id'),
     workspace = params.get('workspace')
-  const session = { id: crypto.randomUUID() }
+  let session = { id: crypto.randomUUID() }
+  let currentEpoch: string | undefined
   let view = { id: crypto.randomUUID(), name: 'unknown' }
   return (raw: unknown) => {
     if (signal.aborted) return null
     try {
       const list = record(raw).events
       if (!Array.isArray(list)) return null
-      const name = routeTemplate(
-        typeof location === 'undefined' ? '' : location.hash,
-      )
+      const ipc = platform === 'electron' ? ipcProperties(list[0]) : undefined
+      if (ipc?.epoch !== currentEpoch) {
+        currentEpoch = ipc?.epoch
+        session = { id: crypto.randomUUID() }
+        view = { name: 'unknown', id: crypto.randomUUID() }
+      }
+      const name =
+        ipc?.route ??
+        routeTemplate(typeof location === 'undefined' ? '' : location.hash)
       if (view.name !== name) view = { name, id: crypto.randomUUID() }
       const events = list
+        .filter(e => !ipc || ipcProperties(e).epoch === currentEpoch)
         .map(e => projectEvent(e, origin, name))
         .filter(Boolean)
       if (!events.length) return null
@@ -185,7 +204,7 @@ export function projector(
         app: {
           id: service_id,
           type: platform,
-          version: config.release,
+          version: ipc?.release ?? config.release,
           env: config.deploymentMode === 'dev' ? 'local' : 'prod',
         },
         session,

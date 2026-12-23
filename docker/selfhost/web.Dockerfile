@@ -7,7 +7,11 @@ COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,id=feynman-pnpm,target=/store pnpm --filter web... install --store-dir /store --frozen-lockfile
 COPY packages/contracts packages/contracts
 COPY apps/web apps/web
+COPY scripts/private-maps.mjs scripts/
 RUN pnpm --filter web build
+
+FROM scratch AS private-maps
+COPY --from=deps /repo/.private-maps /
 
 FROM caddy:2-alpine
 RUN apk add --no-cache jq

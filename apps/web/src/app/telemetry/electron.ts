@@ -30,6 +30,8 @@ export async function readDesktop(
   return parsed?.release.startsWith('desktop-') ? parsed : off
 }
 export function electronOptions(config: PublicConfig, signal: AbortSignal) {
+  const project = projector(config, MASTRA_URL, signal, 'renderer')
+  const epoch = crypto.randomUUID()
   const match = (url: string) =>
     !signal.aborted && allowRequest(url, MASTRA_URL)
   return {
@@ -73,7 +75,22 @@ export function electronOptions(config: PublicConfig, signal: AbortSignal) {
       profiling: false,
       longTask: false,
     },
-    beforeReport: projector(config, MASTRA_URL, signal, 'electron'),
+    beforeReport(raw: unknown) {
+      const clean = project(raw)
+      if (!clean) return null
+      return {
+        ...clean,
+        events: clean.events.map(e => ({
+          ...e,
+          properties: {
+            ...(e && 'properties' in e ? e.properties : {}),
+            epoch,
+            release: clientRelease,
+            route: clean.view.name,
+          },
+        })),
+      }
+    },
   }
 }
 export async function loadElectron(

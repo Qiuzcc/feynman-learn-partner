@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, globSync } from 'node:fs'
 import { readDesktopConfig } from './rum-config.mjs'
+import { collect } from '../../../scripts/private-maps.mjs'
+import { writeFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { fileURLToPath } from 'node:url'
 
@@ -50,3 +52,5 @@ await build({
   entryPoints: [`${root}electron/preload.ts`],
   outfile: `${root}dist/preload.cjs`,
 })
+writeFileSync(root + 'dist/build-id', release)
+await collect('desktop', release, root + 'dist')

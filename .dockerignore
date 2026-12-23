@@ -25,3 +25,4 @@
 **/*.pem
 **/*.dump
 !docker/selfhost/start-web.sh
+!scripts/private-maps.mjs

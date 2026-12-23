@@ -1,5 +1,9 @@
 import { APP_ENTRY_URL } from './app-protocol'
-import { projector, projectEvent } from '../../web/src/lib/rum-policy'
+import {
+  ipcProperties,
+  projector,
+  projectEvent,
+} from '../../web/src/lib/rum-policy'
 import type { PublicConfig } from '../../web/src/app/telemetry/config'
 import type { IpcMain, IpcMainEvent } from 'electron'
 export type DesktopConfig =
@@ -59,7 +63,18 @@ export function fence(
       const batch: unknown = JSON.parse(payload)
       if (!Array.isArray(batch) || batch.length > 64) return
       const clean = batch
-        .map(item => projectEvent(item, origin))
+        .map(item => {
+          const safe = projectEvent(item, origin)
+          return safe
+            ? {
+                ...safe,
+                properties: {
+                  ...('properties' in safe ? safe.properties : {}),
+                  ...ipcProperties(item),
+                },
+              }
+            : null
+        })
         .filter(
           item =>
             item &&

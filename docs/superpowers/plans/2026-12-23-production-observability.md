@@ -568,7 +568,7 @@
 - 前置　Task 1–16。使用 Task 1–16 的实际入口、内存替身和构建命令，不改变产品开关。
 - 产出　`runScenario(target, switches): Promise<Evidence>` 只返回模块名、出口计数、脱敏 Span 与结果。`archiveMaps(target, release, files): Promise<Manifest>` 将应用、实际版本、产物摘要关联到私有目录。`node scripts/telemetry-smoke.mjs` 统一执行，失败返回非零。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `disabled → assert.deepEqual([sdkLoads,posts,traceHeaders],[0,0,0])`
   - `strictDev → assert.deepEqual([webConfigReads, desktopBridgeReads, desktopWebConfigReads],[1,1,0])`
@@ -578,19 +578,19 @@
   - `sentinel → assert.equal(leaks.length,0)`
   - `privateMaps → assert.deepEqual(distributedMaps,[])`
 
-- [ ] **步骤 2　确认失败**　运行 `node --test scripts/telemetry-smoke.test.mjs`，预期当前缺少跨端证据，桌面 dist 的 map 会被通配复制。
+- [x] **步骤 2　确认失败**　运行 `node --test scripts/telemetry-smoke.test.mjs`，预期当前缺少跨端证据，桌面 dist 的 map 会被通配复制。
 
-- [ ] **步骤 3　建立隔离验收器**　先写有意混入错误 SDK、敏感哨兵、失配父子 Span 和公开 map 的负例，验证验收器能报错。用现有 Playwright、临时 Electron 用户目录、测试库与本地 Hono，测试传输替身拦截 SDK 最终序列化内容，网络默认拒绝外网。替换整个 SDK 的用例只证明装配逻辑，单列结果。 复用现有本地依赖，离线测试前具备 Docker、可用图形会话、Playwright 浏览器和 Electron 运行时。
+- [x] **步骤 3　建立隔离验收器**　先写有意混入错误 SDK、敏感哨兵、失配父子 Span 和公开 map 的负例，验证验收器能报错。用现有 Playwright、临时 Electron 用户目录、测试库与本地 Hono，测试传输替身拦截 SDK 最终序列化内容，网络默认拒绝外网。替换整个 SDK 的用例只证明装配逻辑，单列结果。 复用现有本地依赖，离线测试前具备 Docker、可用图形会话、Playwright 浏览器和 Electron 运行时。
 
-- [ ] **步骤 4　核对各目标和父子链路**　先在 Chromium 和 Electron 开发入口执行 StrictMode 重放场景，检查一次授权、一次失败、显式重试、撤销与真实关闭。复用 `apps/web/scripts/observe-requests.mjs` 的 count 比较每次动作前后的请求增量，verify 仅用于预期 2xx 的路径，失败和中止另验状态，结束调用 dispose。检查聊天、文档访问和评估无额外写入，遥测按事件计数，批量传输请求数单独记录。再串行构建并分别保存浏览器、桌面渲染、主进程和 Agent 产物，验证实际入口及打包目录中的 SDK preload。覆盖 dev、selfhost、cloud，规格 7.2 五种组合，关闭后零出站，迟到授权、恶意 frame、扩展、跨身份和所有端初始化失败。仅在隔离目标固定追踪 100% 验证父子关系、重试新 Span、响应编号与 HTTP 200 后的失败。
+- [x] **步骤 4　核对各目标和父子链路**　先在 Chromium 和 Electron 开发入口执行 StrictMode 重放场景，检查一次授权、一次失败、显式重试、撤销与真实关闭。复用 `apps/web/scripts/observe-requests.mjs` 的 count 比较每次动作前后的请求增量，verify 仅用于预期 2xx 的路径，失败和中止另验状态，结束调用 dispose。检查聊天、文档访问和评估无额外写入，遥测按事件计数，批量传输请求数单独记录。再串行构建并分别保存浏览器、桌面渲染、主进程和 Agent 产物，验证实际入口及打包目录中的 SDK preload。覆盖 dev、selfhost、cloud，规格 7.2 五种组合，关闭后零出站，迟到授权、恶意 frame、扩展、跨身份和所有端初始化失败。仅在隔离目标固定追踪 100% 验证父子关系、重试新 Span、响应编号与 HTTP 200 后的失败。
 
-- [ ] **步骤 5　注入故障**　对比空实现、内存替身与原生适配器。注入 404、429、超时、断网和排队上限，比较就绪、鉴权、额度、聊天字节流、退出时间，确认无递归和落盘。记录采样丢失、平台不可验证和不支持的采集器，不将跳过项计为通过。
+- [x] **步骤 5　注入故障**　对比空实现、内存替身与原生适配器。注入 404、429、超时、断网和排队上限，比较就绪、鉴权、额度、聊天字节流、退出时间，确认无递归和落盘。记录采样丢失、平台不可验证和不支持的采集器，不将跳过项计为通过。
 
-- [ ] **步骤 6　隔离私有映射**　构建阶段生成隐藏或 external map，复制前移出 out、dist 和 resources。各 Dockerfile 显式 COPY 私有映射脚本并用独立私有导出阶段，运行镜像不包含应用 map。私有索引不入库，按应用、版本与摘要离线匹配一条已知帧，错版只给固定原因。测试 Caddy 不返回源码，安装目录与客户端包不含私有文件或授权。将脚本纳入 Web 和 Agent 受影响构建输入，补计划回归。
+- [x] **步骤 6　隔离私有映射**　构建阶段生成隐藏或 external map，复制前移出 out、dist 和 resources。各 Dockerfile 显式 COPY 私有映射脚本并用独立私有导出阶段，运行镜像不包含应用 map。私有索引不入库，按应用、版本与摘要离线匹配一条已知帧，错版只给固定原因。测试 Caddy 不返回源码，安装目录与客户端包不含私有文件或授权。将脚本纳入 Web 和 Agent 受影响构建输入，补计划回归。
 
-- [ ] **步骤 7　验证通过**　重跑 `node --test scripts/telemetry-smoke.test.mjs`。再运行 `node --test docker/production/plan.test.mjs` 和 `node scripts/telemetry-smoke.mjs`。记录逐场景结果、关闭证据、唯一上报链路、打包资源与映射检查。无图形环境或无法隔离的项目列为未验收，阻止对应目标默认开启。
+- [x] **步骤 7　验证通过**　重跑 `node --test scripts/telemetry-smoke.test.mjs`。再运行 `node --test docker/production/plan.test.mjs` 和 `node scripts/telemetry-smoke.mjs`。记录逐场景结果、关闭证据、唯一上报链路、打包资源与映射检查。无图形环境或无法隔离的项目列为未验收，阻止对应目标默认开启。
 
-- [ ] **步骤 8　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "test(telemetry): 验证跨端隔离和私有构建产物"`。
+- [x] **步骤 8　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "test(telemetry): 验证跨端隔离和私有构建产物"`。
 
 ### Task 18：上线门槛、告警样例与独立回退
 

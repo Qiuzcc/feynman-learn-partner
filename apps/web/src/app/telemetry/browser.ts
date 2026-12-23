@@ -92,7 +92,17 @@ export async function loadBrowser(
     }
     return {
       reportError(summary) {
-        if (!local.signal.aborted) sdk.sendException(exception(summary))
+        // Default aggregation merges failures by stack and loses the second request ID.
+        if (!local.signal.aborted)
+          sdk.sendEvent(
+            {
+              ...exception(summary),
+              event_type: 'exception',
+              times: 1,
+              source: 'custom',
+            } as Parameters<typeof sdk.sendEvent>[0],
+            { single: true },
+          )
       },
       stop,
     }

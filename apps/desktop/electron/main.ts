@@ -47,6 +47,9 @@ function valid(event: IpcMainInvokeEvent | IpcMainEvent) {
   }
 }
 function configure() {
+  ipcMain.handle('diagnostics:read', event =>
+    controller && valid(event) ? controller.read() : { enabled: false },
+  )
   if (
     !diagnostics.enabled ||
     diagnostics.origin !== BACKEND_ORIGIN ||
@@ -71,9 +74,7 @@ function configure() {
         mainWindow.webContents.send('diagnostics:disabled')
     },
   })
-  ipcMain.handle('diagnostics:read', event =>
-    valid(event) ? controller?.read() : { enabled: false },
-  )
+
   app.once('before-quit', () => controller?.dispose())
 }
 function resolveWebRoot(): string {

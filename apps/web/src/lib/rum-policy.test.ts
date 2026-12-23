@@ -27,3 +27,34 @@ it('rebuilds event and drops unknown types', () => {
   expect(e).toMatchObject({ message: 'react.client_error' })
   expect(JSON.stringify(e)).not.toContain(secret)
 })
+import { projector } from './rum-policy'
+it('rotates desktop wire identity when the renderer workspace changes', () => {
+  const cfg = {
+    deploymentMode: 'dev',
+    endpoint:
+      'https://fixture.log.aliyuncs.com/rum/web/v2?workspace=w&service_id=x@y',
+    release: 'desktop-1234567890abcdef',
+  } as const
+  const project = projector(
+    cfg,
+    location.origin,
+    new AbortController().signal,
+    'electron',
+  )
+  const send = (epoch: string) =>
+    project({
+      events: [
+        {
+          event_type: 'exception',
+          message: 'react.client_error',
+          properties: { epoch, release: 'renderer-1234567890abcdef' },
+        },
+      ],
+    })
+  const first = crypto.randomUUID()
+  const a = send(first)
+  expect(a?.session.id).toBe(send(first)?.session.id)
+  expect(a?.session.id).not.toBe(send(crypto.randomUUID())?.session.id)
+  expect(a?.app.version).toBe('renderer-1234567890abcdef')
+  expect(JSON.stringify(a)).not.toContain(first)
+})

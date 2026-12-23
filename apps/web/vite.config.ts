@@ -8,6 +8,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+import { collect } from '../../scripts/private-maps.mjs'
 import { devConfig } from './src/app/telemetry/config'
 import { resolveServiceOrigin } from './src/lib/workspace'
 
@@ -68,6 +69,9 @@ export default defineConfig({
     {
       name: 'release',
       apply: 'build',
+      async closeBundle() {
+        await collect(desktop ? 'renderer' : 'web', release, 'out')
+      },
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: 'build-id', source: release })
       },
@@ -87,6 +91,7 @@ export default defineConfig({
   preview: { host: '127.0.0.1', port: 3000, strictPort: true },
   build: {
     // desktop/scripts/package-resources.mjs 只读 apps/web/out。
+    sourcemap: 'hidden',
     outDir: 'out',
     emptyOutDir: true,
   },

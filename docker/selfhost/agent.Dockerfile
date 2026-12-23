@@ -9,7 +9,11 @@ FROM deps AS build
 RUN --mount=type=cache,id=feynman-pnpm,target=/store pnpm --filter agent... install --store-dir /store --frozen-lockfile
 COPY packages/contracts packages/contracts
 COPY apps/agent apps/agent
-RUN pnpm --filter agent build && (sha256sum apps/agent/dist/bootstrap.mjs apps/agent/dist/backend.mjs pnpm-lock.yaml && find apps/agent/drizzle -type f -print0 | sort -z | xargs -0 sha256sum) | sha256sum | cut -d' ' -f1 > apps/agent/dist/build-id
+COPY scripts/private-maps.mjs scripts/
+RUN pnpm --filter agent build
+
+FROM scratch AS private-maps
+COPY --from=build /repo/.private-maps /
 
 FROM build AS migrate
 CMD ["pnpm","--filter","agent","db:migrate"]
