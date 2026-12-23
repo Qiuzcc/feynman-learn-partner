@@ -33,6 +33,7 @@ import type { ModelTestInput } from '../services/settings/model-connection-teste
 import type { ModelTestResult } from '../schemas/settings'
 
 export type BackendOptions = Omit<AuthOptions, 'db'> & {
+  telemetry?: import('../observability/telemetry').Telemetry
   mountApiDocs?: (app: OpenAPIHono<{}>, baseURL: string) => void
   observabilityEnabled?: boolean
   listen?: { host: '127.0.0.1' | '0.0.0.0'; port: number }

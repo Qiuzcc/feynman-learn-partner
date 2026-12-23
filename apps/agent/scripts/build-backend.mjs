@@ -5,8 +5,21 @@ await build({
   absWorkingDir: fileURLToPath(new URL('..', import.meta.url)),
   entryPoints: {
     'verify-restore': 'src/cli/verify-restore.ts',
+    bootstrap: 'src/bootstrap.ts',
     backend: 'src/main.ts',
   },
+  plugins: [
+    {
+      name: 'isolated-backend',
+      setup(builder) {
+        builder.onResolve({ filter: /^\.\/main$/ }, args =>
+          args.importer.endsWith('/src/bootstrap.ts')
+            ? { path: './backend.mjs', external: true }
+            : undefined,
+        )
+      },
+    },
+  ],
   platform: 'node',
   target: 'node22',
   format: 'esm',

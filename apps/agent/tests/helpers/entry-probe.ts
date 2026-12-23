@@ -9,7 +9,7 @@ import { user } from '../../src/db/schema'
 import { databaseEnv } from './postgres'
 import { prepareBackendDatabase, registerClient } from './backend'
 
-export async function probeEntry(mode: 'source' | 'built') {
+export async function probeEntry(mode: 'source' | 'built' | 'bootstrap') {
   const listener = createServer().listen(0, '127.0.0.1')
   await once(listener, 'listening')
   const address = listener.address()
@@ -17,7 +17,11 @@ export async function probeEntry(mode: 'source' | 'built') {
   const url = 'http://127.0.0.1:' + address.port
   await new Promise<void>(resolve => listener.close(() => resolve()))
   const args =
-    mode === 'built' ? ['dist/backend.mjs'] : ['--import', 'tsx', 'src/main.ts']
+    mode === 'bootstrap'
+      ? ['dist/bootstrap.mjs']
+      : mode === 'built'
+        ? ['dist/backend.mjs']
+        : ['--import', 'tsx', 'src/main.ts']
   const env = {
     ...databaseEnv,
     BACKEND_BASE_URL: url,

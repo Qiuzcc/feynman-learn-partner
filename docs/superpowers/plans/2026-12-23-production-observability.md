@@ -158,24 +158,24 @@
 - 前置　Task 3。使用 readApmConfig(env)、createArmsTelemetry(config)、noopTelemetry。
 - 产出　`bootService(env: NodeJS.ProcessEnv, load: (telemetry: Telemetry) => Promise<void>): Promise<void>`。`BackendOptions.telemetry?: Telemetry`，传入 `main` 和 `runBackendCli` 的启动选项。将 `runBackendCli(options?: StartupOptions): Promise<void>` 改为返回原有启动 Promise，沿用错误转换，确保启动器能等待服务退出再释放探针。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `closed → expect(importedProbeModules).toEqual([])`
   - `enabled → expect(order).toEqual(['loader','sdk','backend'])`
   - `loaderFailure → expect(load).toHaveBeenCalledTimes(1)`
   - `slowShutdown → expect(elapsedMs).toBeLessThanOrEqual(2000)`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter agent exec vitest run src/observability/bootstrap.test.ts`，预期当前 ESM 入口先静态导入业务模块，无法实现预加载和空实现分流。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter agent exec vitest run src/observability/bootstrap.test.ts`，预期当前 ESM 入口先静态导入业务模块，无法实现预加载和空实现分流。
 
-- [ ] **步骤 3　隔离 ESM 入口**　构建时将 bootstrap 设为独立入口，保持 backend 为外部动态引用，避免被 esbuild 合并。生成 `dist/bootstrap.mjs`，在任何后端导入前判断总开关与必要参数。启用才注册 `@loongsuite/cms_node_sdk/import-hooks` 的 ESM 钩子并程序化初始化，禁止叠加 register。先预检入口能解析，若钩子不能安全注册，在加载业务前走未插桩路径。捕获范围限初始化，业务失败不得重跑。
+- [x] **步骤 3　隔离 ESM 入口**　构建时将 bootstrap 设为独立入口，保持 backend 为外部动态引用，避免被 esbuild 合并。生成 `dist/bootstrap.mjs`，在任何后端导入前判断总开关与必要参数。启用才注册 `@loongsuite/cms_node_sdk/import-hooks` 的 ESM 钩子并程序化初始化，禁止叠加 register。先预检入口能解析，若钩子不能安全注册，在加载业务前走未插桩路径。捕获范围限初始化，业务失败不得重跑。
 
-- [ ] **步骤 4　接入生命周期**　动态导入 `backend.mjs` 后显式调用原 CLI，注意原有 `import.meta.url` 入口判断。开发路径保留 API 文档和 cookiePrefix。容器入口用只检查开关的启动分支，禁用直接 exec 原后端命令，迁移与恢复入口不改。SIGINT、SIGTERM、启动失败各释放一次，业务资源先关，探针排空最多 2 秒后允许退出。
+- [x] **步骤 4　接入生命周期**　动态导入 `backend.mjs` 后显式调用原 CLI，注意原有 `import.meta.url` 入口判断。开发路径保留 API 文档和 cookiePrefix。容器入口用只检查开关的启动分支，禁用直接 exec 原后端命令，迁移与恢复入口不改。SIGINT、SIGTERM、启动失败各释放一次，业务资源先关，探针排空最多 2 秒后允许退出。
 
-- [ ] **步骤 5　更新构建与启动检查**　更新启动命令和产物 build-id 输入，覆盖 bootstrap、backend、依赖锁与既有迁移输入。构建测试使用隔离数据库，补原命令和新入口的启动退出探针。SDK 初始化只允许一次固定码警告，不等待上报网络可达。
+- [x] **步骤 5　更新构建与启动检查**　更新启动命令和产物 build-id 输入，覆盖 bootstrap、backend、依赖锁与既有迁移输入。构建测试使用隔离数据库，补原命令和新入口的启动退出探针。SDK 初始化只允许一次固定码警告，不等待上报网络可达。
 
-- [ ] **步骤 6　验证通过**　重跑 `pnpm --filter agent exec vitest run src/observability/bootstrap.test.ts`。测试通过，另跑 `pnpm --filter agent smoke:built`，看到 Built backend passed。检查进程确实退出，关闭分支没有 loader、后台心跳或 SDK 文件加载。
+- [x] **步骤 6　验证通过**　重跑 `pnpm --filter agent exec vitest run src/observability/bootstrap.test.ts`。测试通过，另跑 `pnpm --filter agent smoke:built`，看到 Built backend passed。检查进程确实退出，关闭分支没有 loader、后台心跳或 SDK 文件加载。
 
-- [ ] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 隔离遥测预加载与服务生命周期"`。
+- [x] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 隔离遥测预加载与服务生命周期"`。
 
 ### Task 5：HTTP 请求关联、来源与响应编号
 
