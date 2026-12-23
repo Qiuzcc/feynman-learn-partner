@@ -61,7 +61,7 @@ const examples=[
 ]
 const modes=['完全脱稿','大纲提示','自由查阅']
 const scenes=[
- ['游客首页','Sparkles'],['对话与历史记录','MessageCircleQuestion'],['公共模型菜单','SlidersHorizontal'],['生成知识文档','FileText'],['知识库与导出','BookOpen'],['登录前提醒','LogIn'],
+ ['游客首页','Sparkles'],['对话与历史记录','MessageCircleQuestion'],['公共模型菜单','SlidersHorizontal'],['生成知识文档','FileText'],['知识库与导出','BookOpen'],['登录表单提醒','LogIn'],
  ['准备复述','Mic'],['模拟录音','AudioLines'],['评估报告与导出','FileDown'],
  ['模型额度耗尽','TriangleAlert'],['搜索额度耗尽','Globe'],['录音中途到限','Pause'],['公共服务未配置','Info'],['平台当日额度耗尽','TriangleAlert'],['评估额度耗尽','FileText']]
 let s,idx=0,tick,toastTime,anchor,originFocus,modal='',pop='',compact=matchMedia('(max-width:800px)')
@@ -128,7 +128,7 @@ function sidebar(){
  return `<aside><div class="logo row"><span class="brand">${i('Sparkles')}</span><b>费曼学习搭档</b><div class="gap"></div>${compact.matches?icon('toggle','X','收起侧栏'):''}</div>
  <nav>${btn('home','新建对话','','SquarePen')}${btn('library','知识库',s.page==='library'||s.page==='document'?'selected':'','BookOpen')}${btn('overview','费曼复述',s.page==='overview'?'selected':'','Mic')}</nav>
  <div class="history">${s.threads.length?'<small>今天</small>'+s.threads.map((h,j)=>btn('thread:'+j,'<span class="clip">'+esc(h.title)+'</span>',s.page==='chat'&&s.chat===j?'selected':'')).join(''):''}</div>
- <div class="foot row">${btn('profile',s.member?'林晓':'游客','account','UserRound')}${s.member?'':btn('login','登录','text')}<div class="gap"></div>${icon('theme',document.body.classList.contains('dark')?'Sun':'Moon','切换主题')}${icon('settings','Settings','设置')}</div></aside>`
+ <div class="foot row">${btn('profile',s.member?'林晓':'游客','account','UserRound')}<div class="gap"></div>${icon('theme',document.body.classList.contains('dark')?'Sun':'Moon','切换主题')}${icon('settings','Settings','设置')}</div></aside>`
 }
 function header(){
  const title=s.page==='chat'?s.threads[s.chat].title:''
@@ -187,14 +187,11 @@ function modelMenu(el){
 function login(){
  if(compact.matches&&s.side){s.side=false;render()}
  if(s.record){s.record=false;render()}
- if(!s.active)return auth(false)
- dialog('warning','导出提示',`<p><b>游客记录不会转入账号</b>，也无法再次访问。未保存的编辑将会丢失。</p>
- <div class="tip stack"><div class="row">${i('MessageCircleQuestion')}聊天回复<span>更多 → 导出为 Markdown</span></div><div class="row">${i('BookOpen')}知识文档<span>文档详情 → 导出</span></div><div class="row">${i('Mic')}复述报告<span>评估报告 → 导出</span></div></div>
- ${end(btn('close','返回导出','outline')+btn('auth','继续登录','primary'))}`)
+ return auth(false)
 }
 function auth(register){
  const label=register?'注册':'登录'
- dialog('auth',label,`<div class="stack loginform">${register?'<label>昵称<input readonly value="林晓"></label>':''}<label>邮箱<input readonly value="demo@example.com"></label><label>密码<input readonly type="password" value="demopass"></label>${btn('success',label,'primary')}
+ dialog('auth',label,`<div class="stack loginform">${register?'<label>昵称<input readonly value="林晓"></label>':''}<label>邮箱<input readonly value="demo@example.com"></label><label>密码<input readonly type="password" value="demopass"></label>${s.active?'<small role="note" style="text-align:center">登录后，游客记录将无法再次访问</small>':''}${btn('success',label,'primary')}
  <div class="row"><small>演示账号，无需输入真实信息</small><div class="gap"></div>${btn(register?'auth':'register',register?'立即登录':'立即注册','text')}</div></div>`)
 }
 function library(retell){
@@ -307,7 +304,8 @@ function action(key,el){
  case 'success':{const draft=s.active?'':s.draft;s=fresh();s.member=true;s.draft=draft;render();return toast('已进入个人工作区')}
  case 'close':return closeDialog()
  case 'profile':
-  return popup('profile',el,s.member?'<div class="item">林晓 · 个人工作区</div>'+opt('reset','LogIn','退出登录'):'<div class="item"><b>游客 · 临时工作区</b></div><div class="item small">连续 7 天未使用后将清理记录。切换账号前请先导出需要保留的内容。</div><div class="sep"></div>'+opt('login','LogIn','登录 / 注册'))
+  if(!s.member)return login()
+  return popup('profile',el,'<div class="item">林晓 · 个人工作区</div>'+opt('reset','LogIn','退出登录'))
  case 'settings':
   if(s.member)return dialog('settings','设置','<p>个人工作区沿用现有设置流程。此原型仅演示游客交互。</p>'+end(btn('reset','退出登录','outline')))
   return popup('settings',el,opt('theme','Sun','切换外观')+opt('login','LockKeyhole','AI 服务')+opt('login','UserRound','账户设置'))

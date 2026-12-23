@@ -1,6 +1,11 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { ConversationApiError } from '@/lib/http/request'
 import { registrationOpen, signIn, signUp } from './api'
 import { useSession } from './session-provider'
@@ -160,6 +165,11 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
                 <p role="alert" className="text-destructive">
                   {error}
                 </p>
+              )}
+              {scope && (
+                <DialogDescription role="note" className="text-center">
+                  登录后，游客记录将无法再次访问
+                </DialogDescription>
               )}
               <Button type="submit">{title}</Button>
               <div className="text-center text-muted-foreground">

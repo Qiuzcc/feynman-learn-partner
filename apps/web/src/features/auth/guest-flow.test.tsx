@@ -229,7 +229,7 @@ it('暂停注册时不收集凭据，仍能返回登录已有账号', async () =
   registrationOpen = false
   const user = userEvent.setup()
   await renderWithRouter({ liveSession: true })
-  await user.click(screen.getByRole('button', { name: '登录' }))
+  await user.click(screen.getByRole('button', { name: '游客' }))
   const dialog = within(await screen.findByRole('dialog'))
   await user.click(dialog.getByRole('button', { name: /注册/ }))
   await dialog.findByRole('status')
@@ -244,10 +244,12 @@ it('暂停注册时不收集凭据，仍能返回登录已有账号', async () =
 it('填写表单期间后端暂停注册，提交后返回暂停状态', async () => {
   const user = userEvent.setup()
   await renderWithRouter({ liveSession: true })
-  await user.click(screen.getByRole('button', { name: '登录' }))
+  await user.click(screen.getByRole('button', { name: '游客' }))
   const dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.queryByRole('note')).toBeNull()
   await user.click(dialog.getByRole('button', { name: /注册/ }))
   await user.type(await dialog.findByLabelText('昵称'), 'Alice')
+  expect(dialog.queryByRole('note')).toBeNull()
   await user.type(dialog.getByLabelText('邮箱'), 'a@example.org')
   await user.type(dialog.getByLabelText('密码'), 'password1')
   registrationOpen = false
@@ -260,7 +262,7 @@ it('填写表单期间后端暂停注册，提交后返回暂停状态', async (
 it('checks confirmation and returns to login with email only when signup creates no session', async () => {
   const user = userEvent.setup()
   await renderWithRouter({ liveSession: true })
-  await user.click(screen.getByRole('button', { name: '登录' }))
+  await user.click(screen.getByRole('button', { name: '游客' }))
   const dialog = within(await screen.findByRole('dialog'))
   await user.click(dialog.getByRole('button', { name: /注册/ }))
   await user.type(await dialog.findByLabelText('昵称'), 'Alice')
@@ -313,7 +315,7 @@ it.each(['/settings/account', '/chat/missing'])(
 it('keeps one sign-in in flight across Escape and only allows closing after failure', async () => {
   const user = userEvent.setup()
   await renderWithRouter({ liveSession: true })
-  await user.click(screen.getByRole('button', { name: '登录' }))
+  await user.click(screen.getByRole('button', { name: '游客' }))
   const dialog = await screen.findByRole('dialog')
   const reply = Promise.withResolvers<Response>()
   const original = fetch
@@ -341,12 +343,12 @@ it('prompts once to sign in again when a verified workspace loses its session', 
   act(() => {
     window.dispatchEvent(new Event('pageshow'))
   })
-  await screen.findByRole('button', { name: '登录' })
+  await screen.findByRole('button', { name: '游客' })
   expect(screen.queryByText(/登录已失效，请重新登录/)).toBeVisible()
   act(() => {
     window.dispatchEvent(new Event('pageshow'))
   })
-  await screen.findByRole('button', { name: '登录' })
+  await screen.findByRole('button', { name: '游客' })
   expect(screen.queryByText(/登录已失效，请重新登录/)).toBeNull()
 })
 
@@ -402,6 +404,54 @@ it('prompts for login before adding a guest attachment', async () => {
   expect(await screen.findByRole('dialog')).toBeInTheDocument()
   expect(privateRequests).toHaveLength(0)
 })
+
+function renderGuestSettings(path: string) {
+  const original = fetch
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const path = new URL(url, location.origin).pathname
+    if (path === '/auth/get-session')
+      return Response.json({
+        user: { id: 'guest', name: '', email: '', isAnonymous: true },
+      })
+    if (path === '/identity')
+      return Response.json({ userId: 'guest', kind: 'anonymous' })
+    return original(url, init)
+  })
+  return renderWithRouter({ liveSession: true, initialEntries: [path] })
+}
+
+it('游客从外观设置新建会话时直接离开设置页', async () => {
+  const user = userEvent.setup()
+  const { router } = await renderGuestSettings('/settings/appearance')
+  await user.click(await screen.findByRole('button', { name: '新建会话' }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/chat/new'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('tablist')).toBeNull()
+})
+
+it('游客直接访问账户设置时要求登录并回到外观页', async () => {
+  const { router } = await renderGuestSettings('/settings/account')
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.getByLabelText('邮箱')).toBeVisible()
+  expect(router.state.location.pathname).toBe('/settings/appearance')
+})
+
+it('游客点击受限设置直接进入登录表单，切换注册仍保留提醒，取消后停留在外观页', async () => {
+  const user = userEvent.setup()
+  const { router } = await renderGuestSettings('/settings/appearance')
+  await user.click(await screen.findByRole('tab', { name: /AI 服务/ }))
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.getByLabelText('邮箱')).toBeVisible()
+  expect(dialog.getByRole('note')).toBeVisible()
+  await user.click(dialog.getByRole('button', { name: /注册/ }))
+  expect(await dialog.findByLabelText('昵称')).toBeVisible()
+  expect(dialog.getByRole('note')).toBeVisible()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(router.state.location.pathname).toBe('/settings/appearance')
+  expect(posts).toEqual([])
+})
+
 it('有公共模型时双击首发只建号并发送一次', async () => {
   const original = fetch
   let created = false,
@@ -445,12 +495,13 @@ it('有公共模型时双击首发只建号并发送一次', async () => {
   expect(setText).toHaveBeenCalledWith('学习')
   expect(count).toBe(1)
   expect(screen.queryByRole('dialog')).toBeNull()
-  await user.click(screen.getByRole('button', { name: '登录' }))
-  const warning = await screen.findByRole('dialog', { name: '导出提示' })
-  await user.click(within(warning).getByRole('button', { name: '返回导出' }))
+  await user.click(screen.getByRole('button', { name: '游客' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.getByLabelText('邮箱')).toBeVisible()
+  expect(dialog.getByRole('note')).toBeVisible()
+  await user.keyboard('{Escape}')
   expect(screen.queryByRole('dialog')).toBeNull()
-  await user.click(screen.getByRole('button', { name: '登录' }))
-  await user.click(await screen.findByRole('button', { name: '继续登录' }))
+  await user.click(screen.getByRole('button', { name: '游客' }))
   expect(await screen.findByLabelText('邮箱')).toBeVisible()
 })
 

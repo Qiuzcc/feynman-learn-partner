@@ -59,6 +59,6 @@ pnpm --filter web exec node --test --test-concurrency=1 scripts/guest-public-ser
 GUEST_DESKTOP=1 pnpm --filter web exec node --test scripts/guest-public-services.browser.mjs
 ```
 
-第二条命令只用于本机桌面验收。它使用 Playwright 启动与桌面开发命令相同的 Electron 主进程，使用独立临时用户目录、localhost:3000 测试渲染器和动态回环后端。若端口忙则直接退出。检查首问、模拟离开一小时再聚焦触发身份核验、原生 Markdown 下载及登录切换。未覆盖真实系统休眠、物理麦克风、生产供应商或签名安装包。
+第二条命令只用于本机桌面验收。它使用 Playwright 启动与桌面开发命令相同的 Electron 主进程，使用独立临时用户目录，测试渲染器和后端均使用动态分配的本地端口。检查首问、模拟离开一小时再聚焦触发身份核验、原生 Markdown 下载及点击侧栏「游客」直接登录。导入 Mermaid 文档后，测试窗口会最大化、进入和退出全屏，检查标题留白、关闭按钮与拖拽区的重叠情况以及关闭操作。未覆盖真实系统休眠、物理麦克风、生产供应商或签名安装包。
 
 本次验收通过了两种视口下的游客流程、正式账号复述回归和 Electron 隔离验证。撤除公共配置后，原有成果仍可下载。另已在隔离环境验证反向代理和数据库备份恢复。

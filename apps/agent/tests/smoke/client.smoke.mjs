@@ -354,7 +354,7 @@ async function position(page, base, userId) {
 }
 
 async function assertGuest(page, base) {
-  await page.getByRole('button', { name: '登录', exact: true }).waitFor()
+  await page.getByRole('button', { name: '游客', exact: true }).waitFor()
   await page.waitForLoadState('networkidle')
   assert.equal(await identity(page, base), null)
   assert.equal(await page.getByRole('dialog').count(), 0)
@@ -513,7 +513,7 @@ async function verifyRevocation(client, account) {
   assert.equal(await identity(page, base), null, '改密撤销另一端')
   await page.goto(client.home + '/')
   await page.reload()
-  await page.getByRole('button', { name: '登录', exact: true }).click()
+  await page.getByRole('button', { name: '游客', exact: true }).click()
   await page.getByLabel('邮箱').fill(account.email)
   await page.getByLabel('密码', { exact: true }).fill('wrong-password')
   await page
@@ -970,7 +970,7 @@ async function pendingLogout(client, account, b) {
     await peer.close()
     await signOut(client.page, base, home)
   }
-  await client.page.getByRole('button', { name: '登录', exact: true }).waitFor()
+  await client.page.getByRole('button', { name: '游客', exact: true }).waitFor()
   await waitFor(
     async () => (await identity(client.page, base)) === null,
     '退出重试后服务端会话失效',

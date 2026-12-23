@@ -1,6 +1,6 @@
 # Web 架构
 
-Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对于 `apps/web/src/`。先看要改变的行为由谁决定，再沿实际调用路径查找入口。[开发约定](AGENTS.md)列出验证命令。
+Web 在浏览器和桌面容器中共用 React 应用。桌面主进程在页面就绪和原生全屏切换时通知 preload 更新根元素的 `data-desktop-fullscreen` 属性。[窗口留白 Hook](src/components/workspace/use-desktop-traffic-light-inset.ts) 据此为非全屏窗口的系统按钮留位，包括最大化窗口。下文源码路径相对于 `apps/web/src/`。先看要改变的行为由谁决定，再沿实际调用路径查找入口。[开发约定](AGENTS.md)列出验证命令。
 
 ## 入口与职责
 

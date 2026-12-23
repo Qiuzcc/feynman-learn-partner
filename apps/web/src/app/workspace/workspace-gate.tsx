@@ -1,5 +1,4 @@
 import { GuestEntryFeedback } from '@/features/auth/service-feedback'
-import { GuestSwitchDialog } from '@/features/auth/guest-switch-dialog'
 import { useEffect, useRef, useState } from 'react'
 import { chatPage } from '../page-loaders'
 import { Navigate, useMatches } from '@tanstack/react-router'
@@ -36,17 +35,12 @@ export function WorkspaceGate() {
     )
       void chatPage.preload().catch(() => {})
   }, [mounted, pathname])
-  const [switching, setSwitching] = useState<{
-    epoch: number
-    confirmed: boolean
-  } | null>(null)
+  const [loginEpoch, setLoginEpoch] = useState<number | null>(null)
   const trigger = useRef<HTMLElement | null>(null)
   const drain = useRef<(() => Promise<void>) | null>(null)
   const anonymous = mounted?.scope.kind === 'anonymous' ? mounted.scope : null
-  const switchActive =
-    switching && anonymous && switching.epoch === anonymous.epoch
   function returnToWork() {
-    setSwitching(null)
+    setLoginEpoch(null)
     window.setTimeout(() => trigger.current?.focus(), 0)
   }
   const context = {
@@ -65,8 +59,7 @@ export function WorkspaceGate() {
           : null
       void (drain.current?.() ?? Promise.resolve())
         .then(() => {
-          if (!anonymous.signal.aborted)
-            setSwitching({ epoch: anonymous.epoch, confirmed: false })
+          if (!anonymous.signal.aborted) setLoginEpoch(anonymous.epoch)
         })
         .catch(() => {})
     },
@@ -85,15 +78,7 @@ export function WorkspaceGate() {
     showAuth
   return (
     <AuthContext.Provider value={context}>
-      {switchActive &&
-        (switching.confirmed ? (
-          <AuthDialog cancel={returnToWork} />
-        ) : (
-          <GuestSwitchDialog
-            onReturn={returnToWork}
-            onContinue={() => setSwitching({ ...switching, confirmed: true })}
-          />
-        ))}
+      {anonymous?.epoch === loginEpoch && <AuthDialog cancel={returnToWork} />}
       {mounted !== null && (
         <WorkspaceProviders
           key={mounted.scope.epoch}

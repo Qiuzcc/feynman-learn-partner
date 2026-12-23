@@ -117,6 +117,28 @@ async function exercise(page, home, { email, password, control }) {
     await page.reload()
     await visible(answer)
     const thread = page.url()
+    const history = page
+      .getByRole('navigation', { name: '会话列表' })
+      .getByRole('button', { name: /^打开 / })
+    for (const [entry, target, ready, hash] of [
+      ['新建会话', button('新建会话'), input, '#/chat/new'],
+      ['知识库', button('知识库'), button('导入 Markdown'), '#/knowledge'],
+      ['费曼复述', button('费曼复述'), button('导入示例文档'), '#/retellings'],
+      [
+        '历史会话',
+        history,
+        page.getByText(answer, { exact: true }),
+        new URL(thread).hash,
+      ],
+    ]) {
+      step = `游客从外观设置进入${entry}`
+      await menu('设置')
+      await page.getByRole('tab', { name: '外观', selected: true }).waitFor()
+      await target.click()
+      await ready.or(dialog).first().waitFor()
+      assert.equal(await dialog.count(), 0, `${step}不应弹出登录框`)
+      assert.equal(new URL(page.url()).hash, hash)
+    }
     await page.getByText(answer, { exact: true }).hover()
     await button('更多').first().click()
     await download(page.getByText('导出为 Markdown', { exact: true }), answer)
@@ -159,9 +181,10 @@ async function exercise(page, home, { email, password, control }) {
       .click()
     await download(button('导出为 Markdown'), 'workflow:')
     step = '06 登录提醒可取消'
-    await menu('登录')
-    await page.getByRole('dialog', { name: '导出提示' }).waitFor()
-    await button('返回导出').click()
+    await menu('游客')
+    await dialog.getByLabel('邮箱').waitFor()
+    await dialog.getByRole('note').waitFor()
+    await page.keyboard.press('Escape')
     await button('导出为 Markdown').waitFor()
     step = '14 全站额度耗尽'
     await control('global')
@@ -201,8 +224,7 @@ async function exercise(page, home, { email, password, control }) {
     await other.getByText(answer, { exact: true }).first().waitFor()
     step = '06 双标签身份切换'
     await page.bringToFront()
-    await menu('登录')
-    await button('继续登录').click()
+    await menu('游客')
     await page.getByLabel('邮箱').fill(email)
     const pass = page.getByLabel('密码', { exact: true })
     await pass.fill('incorrect')
@@ -233,10 +255,16 @@ async function exercise(page, home, { email, password, control }) {
     await other.getByPlaceholder(/请先配置模型/).waitFor()
     assert.equal(staleRequests, 0, '切换后不应请求旧账号内容')
     await other.close()
-    step = '13 新用户无配置保留输入'
     const fresh = await page.context().browser().newPage()
     await fresh.setViewportSize({ width: 390, height: 844 })
     await fresh.goto(home)
+    step = '窄屏游客从侧栏直接登录，取消后回到首页'
+    await button('展开会话栏', fresh).click()
+    await button('游客', fresh).click()
+    await fresh.getByRole('dialog').getByLabel('邮箱').waitFor()
+    await fresh.keyboard.press('Escape')
+    await fresh.getByRole('dialog').waitFor({ state: 'hidden' })
+    step = '13 新用户无配置保留输入'
     await checkBlockedQuestion(fresh, '没有公共模型', '暂未提供免费体验')
     await fresh.getByLabel('消息输入框').press('Enter')
     await fresh.getByRole('alert').getByRole('button', { name: /登录/ }).click()
@@ -307,6 +335,71 @@ async function retell(page, home, control) {
   await page.close()
 }
 
+async function checkDesktopLayout(app, win) {
+  const native = await app.browserWindow(win)
+  const button = name => win.getByRole('button', { name, exact: true })
+  await button('知识库').click()
+  await win.getByLabel('选择 Markdown 文件').setInputFiles({
+    name: '图表检查.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('# 图表检查\n\n```mermaid\nflowchart LR\nA --> B\n```'),
+  })
+  await win.getByText('图表检查', { exact: true }).first().click()
+  const expand = button('放大查看')
+  await expand.waitFor()
+  async function closeDiagram() {
+    await expand.click()
+    const dialog = win.getByRole('dialog', { name: 'Mermaid 图表' })
+    const close = dialog.getByRole('button', { name: 'Close' })
+    await close.hover()
+    // Playwright 的合成点击会绕过原生窗口拖拽命中测试，同时检查关闭按钮是否落入拖拽区。
+    const blocked = await close.evaluate(el => {
+      const r = el.getBoundingClientRect()
+      const x = r.left + r.width / 2,
+        y = r.top + r.height / 2
+      let drag = false
+      for (const node of document.querySelectorAll('*')) {
+        const region =
+          getComputedStyle(node).getPropertyValue('-webkit-app-region')
+        if (region !== 'drag' && region !== 'no-drag') continue
+        const b = node.getBoundingClientRect()
+        if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)
+          drag = region === 'drag'
+      }
+      return drag
+    })
+    assert.equal(blocked, false, '关闭按钮被原生标题栏拖拽区覆盖')
+    await close.click()
+    await dialog.waitFor({ state: 'hidden' })
+  }
+  await native.evaluate(w => w.setSize(960, 640))
+  await closeDiagram()
+  const title = win.getByText('费曼学习搭档', { exact: true })
+  const inset = (await title.boundingBox()).y
+  await native.evaluate(w => w.maximize())
+  await win.waitForFunction(() => innerWidth === screen.width)
+  assert.equal((await title.boundingBox()).y, inset, '最大化时仍应为红绿灯留位')
+  for (const full of [true, false]) {
+    await native.evaluate((w, value) => w.setFullScreen(value), full)
+    await win.waitForFunction(
+      value =>
+        document.documentElement.hasAttribute('data-desktop-fullscreen') ===
+        value,
+      full,
+    )
+    await win.waitForFunction(
+      ({ full, inset }) => {
+        const top = document
+          .querySelector('[data-testid="sidebar-top"] span')
+          .getBoundingClientRect().top
+        return full ? top < inset - 10 : top >= inset - 2
+      },
+      { full, inset },
+    )
+    await closeDiagram()
+  }
+}
+
 async function desktopCheck(base, home, fixture, control) {
   const root = fileURLToPath(new URL('../../desktop/', import.meta.url))
   const profile = await mkdtemp(join(tmpdir(), 'guest-desktop-'))
@@ -359,11 +452,11 @@ async function desktopCheck(base, home, fixture, control) {
     const path = join(profile, 'reply.md')
     const [result] = await Promise.all([
       app.evaluate(
-        ({ BrowserWindow }, target) =>
+        ({ BrowserWindow }, { target, home }) =>
           new Promise(resolve => {
             const timer = setTimeout(() => resolve('timeout'), 12000)
             const window = BrowserWindow.getAllWindows().find(w =>
-              w.webContents.getURL().startsWith('http://localhost:3000'),
+              w.webContents.getURL().startsWith(home),
             )
             window.webContents.session.once('will-download', (_, item) => {
               item.setSavePath(target)
@@ -373,14 +466,15 @@ async function desktopCheck(base, home, fixture, control) {
               })
             })
           }),
-        path,
+        { target: path, home },
       ),
       win.getByText('导出为 Markdown', { exact: true }).click(),
     ])
     assert.equal(result, 'completed')
     assert.match(await readFile(path, 'utf8'), /reply:deepseek-flash/)
-    await win.getByRole('button', { name: '登录', exact: true }).click()
-    await win.getByRole('button', { name: '继续登录' }).click()
+    await checkDesktopLayout(app, win)
+    await win.getByRole('button', { name: '游客', exact: true }).click()
+    await win.getByRole('dialog').getByRole('note').waitFor()
     await win.getByLabel('邮箱').fill(fixture.email)
     await win.getByLabel('密码', { exact: true }).fill(fixture.password)
     await win
@@ -407,7 +501,7 @@ async function runJourney() {
   const server = await createServer({
     server: {
       host: desktop ? 'localhost' : '127.0.0.1',
-      port: desktop ? 3000 : await localPort(),
+      port: await localPort(),
       strictPort: true,
     },
   })

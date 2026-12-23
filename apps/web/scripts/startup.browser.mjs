@@ -77,13 +77,13 @@ async function measure(name, path) {
           .and(page.locator(':enabled'))
         if (guest)
           await page
-            .getByRole('button', { name: '登录', exact: true })
+            .getByRole('button', { name: '游客', exact: true })
             .first()
             .waitFor()
         else {
           await page.waitForURL(home + (name === 'new' ? path : thread))
           await page
-            .getByRole('button', { name: '登录', exact: true })
+            .getByRole('button', { name: '游客', exact: true })
             .waitFor({ state: 'hidden' })
         }
         if (name === 'restore' || name === 'direct') {

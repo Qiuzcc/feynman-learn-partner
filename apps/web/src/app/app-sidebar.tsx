@@ -1,4 +1,3 @@
-import { Popover } from '@base-ui/react/popover'
 import type { ReactNode } from 'react'
 import type { AuthIntent } from '@/features/auth/auth-context'
 import { BookOpen, Mic, Settings, Sparkles, UserRound } from 'lucide-react'
@@ -40,9 +39,8 @@ export function AppSidebar({
       <div data-testid="sidebar-top" className="flex-none border-b">
         <div
           className={cn(
-            'flex items-center [-webkit-app-region:drag]',
-            // 桌面窗口化时红绿灯悬在左上角，需要额外垂直和水平留白。
-            isDesktopWindowed ? 'h-14 pl-4' : 'h-5',
+            '[-webkit-app-region:drag]',
+            isDesktopWindowed ? 'h-14' : 'h-5',
           )}
         />
         <div className="flex items-center gap-2.5 px-4 pb-3">
@@ -101,49 +99,46 @@ export function AppSidebar({
         {children}
       </div>
 
-      {/* 下区：主题切换 + 设置入口 */}
+      {/* 下区：账号、主题切换和设置入口 */}
       <div
         data-testid="sidebar-bottom"
         className="flex flex-none items-center justify-between border-t p-2"
       >
-        {guest && (
-          <Popover.Root>
-            <Popover.Trigger className="inline-flex items-center gap-1 rounded-md p-1.5 text-body hover:bg-accent">
-              <UserRound className="size-4" />
-              游客
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Positioner side="top" sideOffset={8} className="z-50">
-                <Popover.Popup className="max-w-64 rounded-xl border bg-popover p-4 shadow-md text-meta">
-                  游客记录临时保存，连续 7
-                  天未使用将清理。清除浏览器数据、会话失效或切换账号后可能提前失去访问权限。
-                </Popover.Popup>
-              </Popover.Positioner>
-            </Popover.Portal>
-          </Popover.Root>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          className="mr-auto min-w-0 shrink disabled:opacity-50"
-          disabled={offline}
-          aria-label={guest ? '登录' : name || '账户设置'}
-          onClick={() => {
-            onNavigate?.()
-            if (guest) openAuth?.('login')
-            else void navigate({ to: '/settings/account' })
-          }}
-        >
-          {!guest && (
+        {guest ? (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            disabled={offline}
+            className="mr-auto inline-flex items-center gap-1 rounded-md p-1.5 text-body hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+            onClick={() => {
+              onNavigate?.()
+              openAuth?.('login')
+            }}
+          >
+            <UserRound aria-hidden className="size-4" />
+            游客
+          </button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            className="mr-auto min-w-0 shrink disabled:opacity-50"
+            disabled={offline}
+            aria-label={name || '账户设置'}
+            onClick={() => {
+              onNavigate?.()
+              void navigate({ to: '/settings/account' })
+            }}
+          >
             <span
               aria-hidden
               className="grid size-6 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"
             >
               {Array.from(name || '?')[0]?.toUpperCase()}
             </span>
-          )}
-          <span className="truncate">{guest ? '登录' : name}</span>
-        </Button>
+            <span className="truncate">{name}</span>
+          </Button>
+        )}
         <ThemeSwitch />
         <Button
           type="button"
