@@ -96,6 +96,7 @@ export async function checkDesktop(enabled = false) {
         timeout: 4000,
       })
       await window.evaluate(() => {
+        location.hash = '#/knowledge/PRIVATE_TEST_SENTINEL'
         setTimeout(() => {
           throw new Error('PRIVATE_TEST_SENTINEL')
         })
@@ -103,6 +104,14 @@ export async function checkDesktop(enabled = false) {
       await window.waitForTimeout(1800)
       const reports = await app.evaluate(() => globalThis.wire)
       assert.ok(!JSON.stringify(reports).includes('PRIVATE_TEST_SENTINEL'))
+      const views = reports.flatMap(r =>
+        r.events.filter(e => e.type === 'pv').map(e => e.view ?? r.view),
+      )
+      assert.deepEqual(
+        views.map(view => view.name),
+        ['/', '/knowledge/:id'],
+      )
+      assert.notEqual(views[0].id, views[1].id)
       assert.ok(
         reports.some(r => r.app.version.startsWith('renderer-')),
         'renderer release was lost',

@@ -152,9 +152,10 @@ export function projectEvent(raw: unknown, origin = '', view = 'unknown') {
   return null
 }
 export function ipcProperties(raw: unknown) {
-  const { epoch, release, route } = record(record(raw).properties)
+  const { epoch, release, route, viewId } = record(record(raw).properties)
   return {
     epoch: requestId(epoch),
+    viewId: requestId(viewId),
     release:
       typeof release === 'string' && /^renderer-[a-f0-9]{16}$/.test(release)
         ? release
@@ -162,6 +163,9 @@ export function ipcProperties(raw: unknown) {
     route: typeof route === 'string' ? routeTemplate(route) : 'unknown',
   }
 }
+type RumView = { id: string; name: string }
+export type ViewVisit = { view: RumView; startedAt: number }
+
 export function projector(
   config: {
     endpoint: string
@@ -171,13 +175,14 @@ export function projector(
   origin: string,
   signal: AbortSignal,
   platform = 'browser',
+  visits: readonly ViewVisit[] = [],
 ) {
   const params = new URL(config.endpoint).searchParams
   const service_id = params.get('service_id'),
     workspace = params.get('workspace')
   let session = { id: crypto.randomUUID() }
   let currentEpoch: string | undefined
-  let view = { id: crypto.randomUUID(), name: 'unknown' }
+  let unknownView: RumView = { id: crypto.randomUUID(), name: 'unknown' }
   return (raw: unknown) => {
     if (signal.aborted) return null
     try {
@@ -187,17 +192,38 @@ export function projector(
       if (ipc?.epoch !== currentEpoch) {
         currentEpoch = ipc?.epoch
         session = { id: crypto.randomUUID() }
-        view = { name: 'unknown', id: crypto.randomUUID() }
+        unknownView = { name: 'unknown', id: crypto.randomUUID() }
       }
-      const name =
-        ipc?.route ??
-        routeTemplate(typeof location === 'undefined' ? '' : location.hash)
-      if (view.name !== name) view = { name, id: crypto.randomUUID() }
-      const events = list
-        .filter(e => !ipc || ipcProperties(e).epoch === currentEpoch)
-        .map(e => projectEvent(e, origin, name))
-        .filter(Boolean)
+      const batchKey = record(record(raw).view).name
+      function capturedView(event: Record<string, unknown>): RumView {
+        if (ipc) {
+          const { viewId, route } = ipcProperties(event)
+          return viewId ? { id: viewId, name: route } : unknownView
+        }
+        // Browser batches omit event.view when it matches the batch view.
+        const key = record(event.view).name
+        const time = event.timestamp
+        if (
+          platform === 'renderer' &&
+          !key &&
+          event.event_type === 'resource' &&
+          typeof time === 'number'
+        ) {
+          // Electron fetch captures the request start time but no view.
+          return visits.find(v => v.startedAt <= time)?.view ?? unknownView
+        }
+        return (
+          visits.find(v => v.view.id === (key ?? batchKey))?.view ?? unknownView
+        )
+      }
+      const events = list.flatMap(item => {
+        if (ipc && ipcProperties(item).epoch !== currentEpoch) return []
+        const view = capturedView(record(item))
+        const event = projectEvent(item, origin, view.name)
+        return event ? [{ event, view }] : []
+      })
       if (!events.length) return null
+      const view = events[0]!.view
       return {
         service_id,
         workspace,
@@ -212,15 +238,14 @@ export function projector(
         view,
         net: {},
         properties: { deployment_mode: config.deploymentMode },
-        events: events.map(event => ({
+        events: events.map(({ event, view: captured }) => ({
           ...event,
+          ...(captured.id !== view.id && { view: captured }),
           source:
             platform === 'browser'
               ? 'browser'
-              : event?.event_type === 'application' ||
-                  ('message' in (event ?? {}) &&
-                    (event as { message?: string }).message ===
-                      'main.client_error')
+              : event.event_type === 'application' ||
+                  ('message' in event && event.message === 'main.client_error')
                 ? 'main'
                 : 'renderer',
         })),

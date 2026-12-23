@@ -144,6 +144,8 @@ export function startDesktopTelemetry(deps: DesktopDeps) {
       tracing: false,
       reportConfig: { maxRetryCount: 0, maxEventCount: 1 },
       collectors: {
+        // Renderer owns initial and SPA views. The main SDK also emits a delayed initial PV by default.
+        pv: false,
         application: false,
         crash: false,
         api: false,

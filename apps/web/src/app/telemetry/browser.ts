@@ -4,12 +4,17 @@ import {
   allowRequest,
   exception,
   projector,
-  routeTemplate,
+  type ViewVisit,
 } from '@/lib/rum-policy'
 import { MASTRA_URL } from '@/lib/config'
 import type { PublicConfig } from './config'
+import { trackViews, type ViewSource } from './views'
 import type { ClientAdapter } from './runtime'
-export function browserOptions(config: PublicConfig, signal: AbortSignal) {
+export function browserOptions(
+  config: PublicConfig,
+  signal: AbortSignal,
+  visits: ViewVisit[] = [],
+) {
   const match = (url: string) =>
     !signal.aborted && allowRequest(url, MASTRA_URL)
   return {
@@ -47,18 +52,19 @@ export function browserOptions(config: PublicConfig, signal: AbortSignal) {
           baggage: false,
         }
       : (false as const),
-    beforeReport: projector(config, MASTRA_URL, signal),
+    beforeReport: projector(config, MASTRA_URL, signal, 'browser', visits),
   }
 }
 export async function loadBrowser(
   config: PublicConfig,
   signal: AbortSignal,
+  source: ViewSource,
 ): Promise<ClientAdapter> {
   const { ArmsRum, createCollectors } = await import('@arms/rum-browser')
   signal.throwIfAborted()
   const sdk = new ArmsRum()
   const local = new AbortController()
-  const view = () => sdk.startView(routeTemplate(location.hash))
+  const visits: ViewVisit[] = []
   let restore = () => {}
   function stop() {
     if (local.signal.aborted) return
@@ -70,10 +76,9 @@ export async function loadBrowser(
   }
   signal.addEventListener('abort', stop, { once: true })
   try {
-    await sdk.init(browserOptions(config, local.signal))
+    await sdk.init(browserOptions(config, local.signal, visits))
     signal.throwIfAborted()
-    view()
-    window.addEventListener('hashchange', view, { signal: local.signal })
+    trackViews(source, sdk, visits, local.signal)
     const original = window.fetch
     sdk.useCollectors(
       ...createCollectors().filter(c =>

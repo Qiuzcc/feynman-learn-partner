@@ -45,6 +45,7 @@ it('checks origin and consent before loading and stops on revoke', async () => {
   expect(init).toHaveBeenCalledWith(
     expect.objectContaining({
       autoInject: false,
+      collectors: expect.objectContaining({ pv: false }),
       partition: 'persist:test',
       sessionConfig: { sampleRate: 1 },
     }),

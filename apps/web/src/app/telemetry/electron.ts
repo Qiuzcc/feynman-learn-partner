@@ -2,10 +2,11 @@ import { clientRelease, MASTRA_URL } from '@/lib/config'
 import {
   projector,
   allowRequest,
-  routeTemplate,
+  type ViewVisit,
   exception,
 } from '@/lib/rum-policy'
 import { parseConfig, type PublicConfig } from './config'
+import { trackViews, type ViewSource } from './views'
 import type { ClientAdapter } from './runtime'
 import { guardFetch } from './fetch-guard'
 const off = { enabled: false } as const
@@ -29,8 +30,12 @@ export async function readDesktop(
   const parsed = parseConfig(config)
   return parsed?.release.startsWith('desktop-') ? parsed : off
 }
-export function electronOptions(config: PublicConfig, signal: AbortSignal) {
-  const project = projector(config, MASTRA_URL, signal, 'renderer')
+export function electronOptions(
+  config: PublicConfig,
+  signal: AbortSignal,
+  visits: ViewVisit[] = [],
+) {
+  const project = projector(config, MASTRA_URL, signal, 'renderer', visits)
   const epoch = crypto.randomUUID()
   const match = (url: string) =>
     !signal.aborted && allowRequest(url, MASTRA_URL)
@@ -40,7 +45,6 @@ export function electronOptions(config: PublicConfig, signal: AbortSignal) {
     version: clientRelease,
     spaMode: 'hash',
     trackViewsManually: true,
-    parseViewName: () => routeTemplate(location.hash),
     remoteConfig: false,
     selfMonitor: false,
     replay: false,
@@ -86,7 +90,8 @@ export function electronOptions(config: PublicConfig, signal: AbortSignal) {
             ...(e && 'properties' in e ? e.properties : {}),
             epoch,
             release: clientRelease,
-            route: clean.view.name,
+            route: (e.view ?? clean.view).name,
+            viewId: (e.view ?? clean.view).id,
           },
         })),
       }
@@ -96,6 +101,7 @@ export function electronOptions(config: PublicConfig, signal: AbortSignal) {
 export async function loadElectron(
   config: PublicConfig,
   signal: AbortSignal,
+  source: ViewSource,
 ): Promise<ClientAdapter> {
   signal.throwIfAborted()
   if (!window.ArmsEventBridge?.send) throw Error('Missing native bridge')
@@ -104,6 +110,7 @@ export async function loadElectron(
   const sdk = new ArmsRum(),
     local = new AbortController()
   const original = window.fetch
+  const visits: ViewVisit[] = []
   let restore = () => {}
   function stop() {
     if (local.signal.aborted) return
@@ -118,7 +125,7 @@ export async function loadElectron(
   }
   signal.addEventListener('abort', stop, { once: true })
   try {
-    sdk.init(electronOptions(config, local.signal))
+    sdk.init(electronOptions(config, local.signal, visits))
     const wrapped = window.fetch
     if (original !== wrapped) {
       const gated = guardFetch(original, wrapped, local.signal, MASTRA_URL)
@@ -127,9 +134,7 @@ export async function loadElectron(
         if (window.fetch === gated) window.fetch = wrapped
       }
     }
-    const view = () => sdk.startView(routeTemplate(location.hash))
-    view()
-    window.addEventListener('hashchange', view, { signal: local.signal })
+    trackViews(source, sdk, visits, local.signal)
     return {
       stop,
       reportError(summary) {

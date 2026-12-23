@@ -87,9 +87,34 @@ try {
         dispatchEvent(new ErrorEvent('error', { error: e }))
     })
   await fail()
+  await page.evaluate(async () => {
+    const { router } = await import('/src/app/router.tsx')
+    const navigate = async options => {
+      const resolved = new Promise((resolve, reject) => {
+        const off = router.subscribe('onResolved', () => {
+          clearTimeout(timeout)
+          off()
+          resolve()
+        })
+        const timeout = setTimeout(() => {
+          off()
+          reject(Error('router did not resolve'))
+        }, 5000)
+      })
+      await router.navigate(options)
+      await resolved
+    }
+    await navigate({ to: '/knowledge' })
+    await navigate({ to: '/knowledge', search: { fromRetelling: true } })
+    await navigate({ to: '/retellings', replace: true })
+  })
   await fail()
   await page.waitForTimeout(1500)
   const events = desktop ? await page.evaluate(() => window.ipc) : wire
+  assert.deepEqual(
+    events.filter(e => e.type === 'pv').map(e => e.url),
+    ['/', '/knowledge', '/retellings'],
+  )
   assert.equal(
     events.filter(e => e.message === 'script.client_error').length,
     2,
@@ -98,7 +123,7 @@ try {
   console.log(
     'StrictMode ' +
       (desktop ? 'renderer' : 'web') +
-      ' one read, dedup and retry OK',
+      ' one read, route PV, dedup and retry OK',
   )
 } finally {
   requests?.dispose()

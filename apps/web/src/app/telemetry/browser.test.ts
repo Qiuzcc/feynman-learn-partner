@@ -60,9 +60,16 @@ it('runs pinned SDK with a fake network and restores fetch on revocation', async
     // The chat transport may be created before the user opts in.
     const send = workspaceFetch({ ...testScope, origin: location.origin })
     const { loadBrowser } = await import('./browser')
+    let navigate!: (pathname: string) => void
+    const unsubscribe = vi.fn()
     const adapter = await loadBrowser(
       { ...config, tracePercent: 100 },
       controller.signal,
+      visit => {
+        navigate = visit
+        visit('/')
+        return unsubscribe
+      },
     )
     await window.fetch(location.origin + '/api/auth', { redirect: 'error' })
     await send('/chat/personalAssistant', { method: 'POST' })
@@ -72,6 +79,10 @@ it('runs pinned SDK with a fake network and restores fetch on revocation', async
     expect(headers.has('baggage')).toBe(false)
     expect(headers.has('tracestate')).toBe(false)
     expect(headers.get('traceparent')).toMatch(/^00-/)
+    navigate('/chat/PRIVATE_TEST_SENTINEL')
+    navigate('/chat/PRIVATE_TEST_SENTINEL')
+    navigate('/chat/second')
+    navigate('/knowledge')
     adapter.reportError({ stage: 'react', code: 'client_error' })
     await vi.waitFor(
       () =>
@@ -80,7 +91,30 @@ it('runs pinned SDK with a fake network and restores fetch on revocation', async
         ).toBe(true),
       { timeout: 2200 },
     )
+    const views = () =>
+      calls.flatMap(({ body }) => {
+        if (!String(body).includes('"events"')) return []
+        expect(String(body)).not.toContain('PRIVATE_TEST_SENTINEL')
+        const bundle = JSON.parse(String(body))
+        return bundle.events.map((e: { type: string; view?: object }) => ({
+          type: e.type,
+          view: e.view ?? bundle.view,
+        }))
+      })
+    await vi.waitFor(
+      () =>
+        expect(
+          views()
+            .filter(e => e.type === 'pv')
+            .map(e => e.view.name),
+        ).toEqual(['/', '/chat/:id', '/chat/:id', '/knowledge']),
+      { timeout: 2200 },
+    )
+    const pages = views().filter(e => e.type === 'pv')
+    expect(new Set(pages.map(e => e.view.id)).size).toBe(4)
+    expect(views().find(e => e.type === 'fetch')?.view).toEqual(pages[0].view)
     controller.abort()
+    expect(unsubscribe).toHaveBeenCalledOnce()
     expect(window.fetch).toBe(original)
     const before = calls.length
     await send('/chat/personalAssistant', { method: 'POST' })
