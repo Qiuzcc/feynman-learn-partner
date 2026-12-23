@@ -454,3 +454,168 @@ it('有公共模型时双击首发只建号并发送一次', async () => {
   await user.click(await screen.findByRole('button', { name: '继续登录' }))
   expect(await screen.findByLabelText('邮箱')).toBeVisible()
 })
+
+it.each(['响应中断', '另一页先建号', '身份冲突', '另一页登录'])(
+  '游客首发遇到%s时不重放或跨账号填入',
+  async mode => {
+    const original = fetch
+    let guest = false
+    let submitting = false
+    const create = vi.fn()
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const path = new URL(url, location.origin).pathname
+      if (path === '/public-services/status') {
+        if (
+          submitting &&
+          mode === '身份冲突' &&
+          !new Headers(init.headers).has('X-Expected-User-Id')
+        ) {
+          guest = true
+          return Response.json({ error: 'identity_changed' }, { status: 409 })
+        }
+        return Response.json({
+          model: {
+            available: true,
+            displayName: 'Public',
+            modelEntryId: 'model',
+          },
+        })
+      }
+      if (path === '/guest-sessions') {
+        create()
+        guest = true
+        return new Response('{', { status: 201 })
+      }
+      if (guest && path === '/auth/get-session')
+        return Response.json({
+          user: { id: 'guest', name: '', email: '', isAnonymous: true },
+        })
+      if (guest && path === '/identity')
+        return Response.json({ userId: 'guest', kind: 'anonymous' })
+      return original(url, init)
+    })
+    await renderWithRouter({ liveSession: true })
+    const user = userEvent.setup()
+    await screen.findByRole('button', { name: 'Public' })
+    const input = screen.getByRole('textbox')
+    input.focus()
+    await user.keyboard('首问草稿')
+    expect(input).toHaveValue('首问草稿')
+    submitting = true
+    guest = mode === '另一页先建号'
+    signedIn = mode === '另一页登录'
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(privateRequests).toContain('list'))
+    if (signedIn) {
+      await screen.findByRole('button', { name: /Alice/ })
+      expect(setText).not.toHaveBeenCalled()
+    } else await waitFor(() => expect(setText).toHaveBeenCalledWith('首问草稿'))
+    expect(send).not.toHaveBeenCalled()
+    expect(create).toHaveBeenCalledTimes(mode === '响应中断' ? 1 : 0)
+  },
+)
+
+function blockGuestEntry(
+  code:
+    | 'public_service_unavailable'
+    | 'public_quota_exhausted'
+    | 'public_service_busy' = 'public_service_unavailable',
+) {
+  const original = fetch
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const path = new URL(url, location.origin).pathname
+    if (path === '/public-services/status')
+      return Response.json({ model: { available: false, displayName: null } })
+    if (path === '/guest-sessions')
+      return Response.json(
+        { error: code, code, service: 'model' },
+        { status: code === 'public_quota_exhausted' ? 429 : 503 },
+      )
+    return original(url, init)
+  })
+}
+
+it.each([
+  'public_service_unavailable',
+  'public_quota_exhausted',
+  'public_service_busy',
+] as const)(
+  '欢迎页首发受阻 %s 时就地保留草稿，可关闭后继续编辑',
+  async code => {
+    blockGuestEntry(code)
+    const user = userEvent.setup()
+    await renderWithRouter({ liveSession: true })
+    const input = screen.getByRole('textbox')
+    input.focus()
+    await user.keyboard('保留草稿')
+    expect(input).toHaveValue('保留草稿')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.keyboard('{Enter}')
+    const notice = await within(screen.getByRole('main')).findByRole('alert')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(input).toHaveValue('保留草稿')
+    expect(screen.queryByRole('group', { name: '推荐问题' })).toBeNull()
+    if (code === 'public_service_busy')
+      expect(within(notice).queryByRole('button', { name: /登录/ })).toBeNull()
+    else
+      expect(
+        await within(notice).findByRole('button', { name: '登录 / 注册' }),
+      ).toBeVisible()
+    await user.click(within(notice).getByRole('button', { name: '关闭提示' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(input).toHaveFocus()
+    await user.keyboard('继续')
+    expect(input).toHaveValue('保留草稿继续')
+    await user.clear(input)
+    expect(screen.getByRole('group', { name: '推荐问题' })).toBeVisible()
+    expect(send).not.toHaveBeenCalled()
+  },
+)
+
+it('关闭注册时提示仅可登录，取消登录后回到输入框，清空草稿恢复推荐', async () => {
+  registrationOpen = false
+  blockGuestEntry()
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  const input = screen.getByRole('textbox')
+  input.focus()
+  await user.keyboard('提问{Enter}')
+  const notice = await screen.findByRole('alert')
+  await user.click(within(notice).getByRole('button', { name: '登录' }))
+  await screen.findByLabelText('邮箱')
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(input).toHaveFocus())
+  expect(input).toHaveValue('提问')
+  await user.keyboard('{Enter}')
+  await screen.findByRole('alert')
+  await user.clear(input)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('group', { name: '推荐问题' })).toBeVisible()
+})
+
+it.each(['知识库', '费曼复述'])(
+  '从%s进入受阻时显示独立弹窗，取消不丢失首页草稿',
+  async name => {
+    blockGuestEntry()
+    const user = userEvent.setup()
+    await renderWithRouter({ liveSession: true })
+    const input = screen.getByRole('textbox')
+    input.focus()
+    await user.keyboard('问题')
+    expect(input).toHaveValue('问题')
+    const entry = screen.getByRole('button', { name })
+    await user.click(entry)
+    await screen.findByRole('dialog')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(input).toHaveValue('问题')
+    await user.click(entry)
+    const dialog = await screen.findByRole('dialog')
+    await user.click(
+      await within(dialog).findByRole('button', { name: /登录/ }),
+    )
+    expect(await screen.findByLabelText('邮箱')).toBeVisible()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(send).not.toHaveBeenCalled()
+  },
+)

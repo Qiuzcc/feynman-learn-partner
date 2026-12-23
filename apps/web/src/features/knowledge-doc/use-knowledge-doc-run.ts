@@ -134,7 +134,9 @@ export function useKnowledgeDocRun({
           item =>
             item.runId === resumed.runId &&
             item.status === 'suspended' &&
-            item.stage === resumed.stage,
+            item.stage === resumed.stage &&
+            !item.blocked &&
+            !item.error,
         )
       )
         return null
@@ -209,7 +211,9 @@ export function useKnowledgeDocRun({
           if (
             resumed?.runId === runId &&
             next.status === 'suspended' &&
-            resumed.stage === next.stage
+            resumed.stage === next.stage &&
+            !next.blocked &&
+            !next.error
           )
             return
           updateRun(
@@ -403,7 +407,7 @@ export function useKnowledgeDocRun({
     runs: state.runs,
     loading: state.loading,
     issue: state.issue ?? run?.blocked?.issue,
-    error: state.error,
+    error: state.error ?? (run?.status === 'suspended' ? run.error : null),
     stale: state.stale && status === 'running',
     starting: state.action === 'start',
     cancelling: state.action === 'cancel' || status === 'cancelling',

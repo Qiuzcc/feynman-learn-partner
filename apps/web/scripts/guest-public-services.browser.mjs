@@ -19,6 +19,33 @@ async function localPort() {
   return port
 }
 
+async function checkBlockedQuestion(page, question, message) {
+  const input = page.getByLabel('消息输入框')
+  const shell = page.locator('[data-slot="aui_composer-shell"]')
+  const notice = page.getByRole('main').getByRole('alert')
+  await input.fill(question)
+  await page.evaluate(() => document.fonts.ready)
+  assert.equal(await notice.count(), 0)
+  const before = await shell.boundingBox()
+  await input.press('Enter')
+  await notice.getByText(message).waitFor()
+  const after = await shell.boundingBox()
+  const box = await notice.boundingBox()
+  assert.ok(Math.abs(before.y - after.y) < 1, '提示出现时输入框保持原位')
+  assert.ok(
+    Math.abs(box.x - after.x) < 1 && Math.abs(box.width - after.width) < 1,
+    '提示与输入框左右对齐',
+  )
+  assert.ok(
+    Math.abs(box.y - after.y - after.height - 12) < 1,
+    '提示距输入框 12px',
+  )
+  assert.equal(await input.inputValue(), question)
+  await notice.getByRole('button', { name: '关闭提示' }).click()
+  await notice.waitFor({ state: 'hidden' })
+  assert.equal(await input.inputValue(), question)
+}
+
 async function exercise(page, home, { email, password, control }) {
   const button = (name, root = page) =>
     root.getByRole('button', { name, exact: true })
@@ -141,10 +168,14 @@ async function exercise(page, home, { email, password, control }) {
     const blocked = await page.context().browser().newPage()
     await blocked.goto(home)
     await button('DeepSeek Flash', blocked).waitFor()
-    assert.equal(await blocked.getByText(/今日公共服务额度/).count(), 0)
-    await blocked.getByLabel('消息输入框').fill('全站受限')
-    await blocked.getByLabel('消息输入框').press('Enter')
-    await blocked.getByText('今日公共服务额度已用完').waitFor()
+    await checkBlockedQuestion(blocked, '全站受限', '今日免费体验额度已用完')
+    await button('知识库', blocked).click()
+    const blockedDialog = blocked.getByRole('dialog', {
+      name: '暂时无法进入知识库',
+    })
+    await blockedDialog.waitFor()
+    await blocked.keyboard.press('Escape')
+    await blockedDialog.waitFor({ state: 'hidden' })
     await blocked.close()
     await control('reset')
     step = '13 移除配置并重启后历史仍可读'
@@ -204,12 +235,18 @@ async function exercise(page, home, { email, password, control }) {
     await other.close()
     step = '13 新用户无配置保留输入'
     const fresh = await page.context().browser().newPage()
+    await fresh.setViewportSize({ width: 390, height: 844 })
     await fresh.goto(home)
-    const question = fresh.getByLabel('消息输入框')
-    await question.fill('没有公共模型')
-    await question.press('Enter')
-    await fresh.getByText('当前暂未提供此项免费体验').waitFor()
-    assert.equal(await question.inputValue(), '没有公共模型')
+    await checkBlockedQuestion(fresh, '没有公共模型', '暂未提供免费体验')
+    await fresh.getByLabel('消息输入框').press('Enter')
+    await fresh.getByRole('alert').getByRole('button', { name: /登录/ }).click()
+    await fresh.getByLabel('邮箱').waitFor()
+    await fresh.keyboard.press('Escape')
+    await fresh.locator('textarea[aria-label="消息输入框"]:focus').waitFor()
+    assert.equal(
+      await fresh.getByLabel('消息输入框').inputValue(),
+      '没有公共模型',
+    )
     await fresh.close()
   } catch (e) {
     throw Error(step, { cause: e })

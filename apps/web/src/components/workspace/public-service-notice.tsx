@@ -6,13 +6,11 @@ export function PublicServiceNotice({
   onLogin,
   onRetryOffline,
   registrationOpen,
-  onReturn,
 }: {
   issue: PublicServiceIssue
   onLogin: () => void
   registrationOpen: boolean
   onRetryOffline?: () => void
-  onReturn?: () => void
 }) {
   const busy =
     issue.code === 'rate_limited' || issue.code === 'public_service_busy'
@@ -39,11 +37,6 @@ export function PublicServiceNotice({
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        {onReturn && (
-          <Button size="sm" variant="ghost" onClick={onReturn}>
-            返回
-          </Button>
-        )}
         {issue.service === 'search' && onRetryOffline && (
           <Button size="sm" variant="outline" onClick={onRetryOffline}>
             改用普通对话

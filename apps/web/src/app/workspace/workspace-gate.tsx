@@ -1,5 +1,4 @@
-import { ConversationApiError } from '@/lib/http/request'
-import { ServiceFeedback } from '@/features/auth/service-feedback'
+import { GuestEntryFeedback } from '@/features/auth/service-feedback'
 import { GuestSwitchDialog } from '@/features/auth/guest-switch-dialog'
 import { useEffect, useRef, useState } from 'react'
 import { chatPage } from '../page-loaders'
@@ -27,17 +26,8 @@ export function WorkspaceGate() {
   const pathname = useMatches({
     select: matches => matches.at(-1)?.pathname.replace(/\/$/, '') || '/',
   })
-  const {
-    auth,
-    mounted,
-    masked,
-    redirectTo,
-    showAuth,
-    deepLink,
-    cancel,
-    problem,
-    dismiss,
-  } = useWorkspaceLifecycle(state, pathname)
+  const { auth, mounted, masked, redirectTo, showAuth, deepLink, cancel } =
+    useWorkspaceLifecycle(state, pathname)
   useEffect(() => {
     if (
       mounted &&
@@ -141,17 +131,14 @@ export function WorkspaceGate() {
           <AppShell guest protectedPath={deepLink} offline={offline} />
         </div>
       )}
-      {problem && state.kind === 'guest' && (
-        <div className="fixed z-50 bottom-6 left-1/2 -translate-x-1/2 w-96 max-w-[92vw]">
-          {problem instanceof ConversationApiError && problem.issue ? (
-            <ServiceFeedback issue={problem.issue} onReturn={dismiss} />
-          ) : (
-            <div role="alert" className="bg-popover p-4 border rounded-xl">
-              暂时无法使用，请稍后重试。<Button onClick={dismiss}>返回</Button>
-            </div>
-          )}
-        </div>
-      )}
+      {auth.guestProblem &&
+        auth.guestProblem.source !== 'send' &&
+        !showDialog && (
+          <GuestEntryFeedback
+            problem={auth.guestProblem}
+            onDismiss={auth.guestProblem.dismiss}
+          />
+        )}
       {redirectTo && <Navigate to={redirectTo} replace />}
       {!redirectTo && showDialog && <AuthDialog cancel={cancel} />}
     </AuthContext.Provider>

@@ -339,7 +339,7 @@ export function chatFor(deps: ChatDeps) {
             }
             if (
               !guest.disableSearch &&
-              /联网|网上搜|搜索一下|web search/i.test(
+              /^\s*(?:(?:请|麻烦)(?:你)?\s*)?(?:(?:帮我|帮忙)\s*)?(?:联网(?:查询|搜索|检索|查|搜|了解|找)|网上搜|搜索一下|web search\b)/i.test(
                 firstUserText(body.messages) ?? '',
               )
             )

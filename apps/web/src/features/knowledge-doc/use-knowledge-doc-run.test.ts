@@ -175,6 +175,46 @@ describe('useKnowledgeDocRun', () => {
     expect(result.current.error).toBe('网络错误')
   })
 
+  it('正文受限时重新展示同一步的审定稿，允许继续编辑', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+    apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+    const issue = {
+      code: 'public_service_unavailable',
+      error: 'public_service_unavailable',
+      service: 'model',
+    } as const
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(
+      makeRun({ draft: '# 审定稿', blocked: { stage: 'document', issue } }),
+    )
+    const { result } = renderUseRun()
+    await flush()
+    await act(() => result.current.resume({ outline: '# 审定稿' }))
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(result.current.run?.status).toBe('suspended')
+    expect(result.current.run?.draft).toBe('# 审定稿')
+    expect(result.current.issue).toEqual(issue)
+  })
+
+  it('保存与导入竞争失败时显示原稿和可重试错误', async () => {
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([
+      makeRun({ stage: 'document', document: 'draft' }),
+    ])
+    apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })
+    apiMocks.getKnowledgeDocRun.mockResolvedValue(
+      makeRun({
+        stage: 'document',
+        document: 'draft',
+        draft: 'edited',
+        error: 'save error',
+      }),
+    )
+    const { result } = renderUseRun()
+    await flush()
+    await act(() => result.current.resume({ document: 'edited' }))
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(result.current.error).toBe('save error')
+    expect(result.current.run?.draft).toBe('edited')
+  })
   it('resume keeps polling when the first read still returns the suspended snapshot', async () => {
     apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
     apiMocks.resumeKnowledgeDocRun.mockResolvedValue({ runId: 'run-1' })

@@ -9,7 +9,7 @@ import { readPublicServices } from '../../../src/config/public-services'
 import { startBackend } from '../../../src/api/server'
 import { sessionsFor } from '../../../src/services/retelling/sessions'
 import { documentsFor } from '../../../src/services/document/documents'
-test('语音余量耗尽只封存一次，保存上游终态前尾句', async t => {
+async function setup(t: test.TestContext, reject = false) {
   const pools = await prepareIdentityDatabase()
   const baseURL = 'http://127.0.0.1:4298'
   const options = {
@@ -30,7 +30,8 @@ test('语音余量耗尽只封存一次，保存上游终态前尾句', async t 
     ...options,
     publicServices,
     openSpeech(_, emit) {
-      queueMicrotask(() => emit({ type: 'ready' }))
+      if (reject) setTimeout(() => emit({ type: 'error', code: 'auth' }), 80)
+      else queueMicrotask(() => emit({ type: 'ready' }))
       return {
         send() {},
         abort() {},
@@ -81,11 +82,27 @@ test('语音余量耗尽只封存一次，保存上游终态前尾句', async t 
     assert.ok(!event.done)
     return JSON.parse(event.value[0].toString())
   }
+  return { ws, next, finished: () => finished, pools, id: g.id }
+}
+test('语音握手鉴权失败释放预占并返回公共服务错误', async t => {
+  const { next, pools, id } = await setup(t, true)
+  const event = await next()
+  const result = await pools.appPool.query(
+    "select used,reserved from app.public_usage_daily where subject=$1 and service='speech'",
+    [id],
+  )
+  assert.deepEqual(
+    { code: event.code, ...result.rows[0] },
+    { code: 'public_service_unavailable', used: 0, reserved: 0 },
+  )
+})
+test('语音余量耗尽只封存一次，保存上游终态前尾句', async t => {
+  const { next, ws, finished } = await setup(t)
   assert.equal((await next()).type, 'ready')
   ws.send(Buffer.alloc(3200))
   assert.equal((await next()).type, 'confirmed')
   const stopped = await next()
   assert.equal(stopped.reason, 'public_quota_exhausted')
   assert.equal(stopped.session.segments[0].text, '最后一句')
-  assert.equal(finished, 1)
+  assert.equal(finished(), 1)
 })

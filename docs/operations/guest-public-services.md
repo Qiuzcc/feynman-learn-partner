@@ -24,8 +24,9 @@
 - Caddy 透传 `GET /public-services/status` 和 `POST /guest-sessions`。前者只返回能力和展示信息，匿名用户附带 `X-Expected-User-Id` 时可读取本人的绑定。后者要求可信 Origin 和 JSON 请求体，intent 取 chat、knowledge 或 retellings。检查 `GET /identity` 的 kind 为 anonymous 或 member。正常页面不展示余额。
 - Compose 只发布 Web 端口。Agent 的 `BACKEND_TRUSTED_PROXY=caddy` 仅限不可被客户端直连的隔离网络，Caddy 以连接对端覆盖 X-Guest-Client-IP。独立服务默认读取 socket 地址。前置负载均衡时应在可信入口限流，检查共享出口是否触发合并限频，不要直接采信客户端的转发头。
 - 建号按 IP 每分钟 10 次。进程内限流与并发约束不能替代网关防护。清除 Cookie 会产生新身份，全站限额由 PostgreSQL 统一约束。每个游客最多 5 篇文档，每篇最多 2 万个 Unicode 码点。达到篇数仍能修改、删除和导出。
-- 以 Asia/Shanghai 零点为日界。模型与搜索按出站请求预占、结算，工具、多步生成和重试可能消耗多次。语音最多按 15 秒分段续约，按实际时长向上取整。未发出请求释放预占，已发出且结果不明时按保守规则结算。供应商的 token、时长、重试计费可能不同，另设厂商端预算提醒。
-- 仅观察聚合指标，避免记录请求正文、音频、转写、报告及凭据。检查 `app.public_usage_daily` 的 used 和 reserved，关注过期预占、持续拒绝和 `Guest maintenance unavailable`。Agent 每分钟扫描，按批次回收 7 天不活跃或已退役的游客。清理失败可重试，持续积压时检查数据库权限、锁和在途工作。
+- 以 Asia/Shanghai 零点为日界。模型与搜索按出站请求预占、结算，工具、多步生成和重试可能消耗多次。语音在上游就绪后开始计时，最多按 15 秒分段续约，按实际时长向上取整。握手失败释放预占。续额时最多暂存两秒音频，授权后按序转发，超出缓冲上限时中断并提示超时。未发出请求释放预占，已发出且结果不明时按保守规则结算。供应商的 token、时长、重试计费可能不同，另设厂商端预算提醒。
+- 开启观测后，跟踪记录可包含游客对话正文。回收游客工作区不会同步删除独立观测库中的记录，需单独管理访问权限和保留期限。生产与自托管 Compose 默认关闭观测，单独运行 Agent 时可用 `BACKEND_OBSERVABILITY_ENABLED=false` 关闭。禁止记录凭据、原始音频、转写及报告。
+- 检查 `app.public_usage_daily` 的 used 和 reserved，关注过期预占、持续拒绝和 `Guest maintenance unavailable`。Agent 每分钟扫描，按批次回收 7 天不活跃或已退役的游客。清理失败可重试，持续积压时检查数据库权限、锁和在途工作。
 
 ```sql
 SELECT status, count(*), min(last_active_at) FROM app.guest_workspaces GROUP BY status;

@@ -10,24 +10,40 @@ export function createSpeechUsage(
   let current: Reservation | undefined
   let exhaustedScope: 'global' | 'user' | undefined
   let since = 0
+  let until = 0
+  // 单位按整秒预占，实际转发窗口不能越过这笔预占所属的上海自然日。
+  const midnight = (day: string) =>
+    Date.parse(day + 'T00:00:00+08:00') + 86_400_000
   async function start() {
     current = await usage.reserveSpeech(owner, randomUUID())
   }
-  async function markSent() {
+  async function markSent(from = now()) {
     if (!current) throw Error('Missing reservation')
+    if (from >= midnight(current.day)) {
+      // 握手期间已经跨日，旧预占尚未使用。
+      await close()
+      await start()
+    }
     await usage.markSent(current.callId, 'speech')
-    since = now()
+    const end = midnight(current.day)
+    since = Math.max(from, end - 86_400_000)
+    until = Math.min(end, since + current.units * 1000)
   }
   async function close() {
     const call = current
     current = undefined
-    if (call) await usage.settle(call.callId, (now() - since) / 1000)
+    const seconds = until
+      ? Math.max(0, Math.min(now(), until) - since) / 1000
+      : 0
+    until = 0
+    if (call) await usage.settle(call.callId, seconds)
   }
   async function renew() {
+    const boundary = until
     await close()
     try {
       await start()
-      await markSent()
+      await markSent(boundary)
       return true
     } catch (error) {
       const issue = publicError(error)
@@ -44,7 +60,6 @@ export function createSpeechUsage(
     renew,
     close,
     exhaustedScope: () => exhaustedScope,
-    remaining: () =>
-      current ? Math.max(0, since + current.units * 1000 - now()) : 0,
+    remaining: () => Math.max(0, until - now()),
   }
 }

@@ -1,9 +1,11 @@
 import { createContext, useContext } from 'react'
+import type { GuestEntryProblem, GuestIntent } from './guest-intent'
 
 export type AuthIntent = 'account' | 'draft' | 'login' | { path: string }
 export const AuthContext = createContext<{
   openAuth: (intent: AuthIntent) => void
-  beginGuest?: (intent: import('./guest-intent').GuestIntent) => void
+  beginGuest?: (intent: GuestIntent) => void
+  guestProblem?: (GuestEntryProblem & { dismiss: () => void }) | null
   autoSend?: boolean
   starting?: boolean
   registerDrain?: (fn: () => Promise<void>) => () => void

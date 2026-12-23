@@ -68,20 +68,33 @@ function connect(
     owner.kind === 'anonymous'
       ? createSpeechUsage(owner, deps.usage, Date.now)
       : undefined
+  // 续额与 WS 收帧并发，最多暂存两秒 PCM，未获授权的音频不能送往上游。
+  const buffered: Uint8Array[] = []
+  let bufferedBytes = 0
+  let pendingStop: 'pause' | 'segment' | undefined
+  function forward(frame: Uint8Array) {
+    bytes += frame.byteLength
+    speech!.send(frame)
+  }
   function scheduleRenewal() {
     if (!meter) return
     renewal = setTimeout(() => {
       enqueue(async () => {
-        if (phase !== 'ready' && phase !== 'starting') return
+        if (phase !== 'ready') return
         if (Date.now() - lastFrame > 30000) return fail('timeout')
         await verify()
-        if (!(await meter!.renew())) {
-          if (phase === 'starting')
-            return fail('public_quota_exhausted', meter?.exhaustedScope())
-          stop('pause', true)
-          return
+        if (controller.signal.aborted || phase !== 'ready') return
+        if (!(await meter!.renew())) return stop('pause', true)
+        if (controller.signal.aborted || phase !== 'ready') return
+        if (meter!.remaining()) {
+          for (const frame of buffered) {
+            if (controller.signal.aborted) return
+            forward(frame)
+          }
+          buffered.length = bufferedBytes = 0
+          if (pendingStop) return stop(pendingStop)
         }
-        if (phase === 'ready' || phase === 'starting') scheduleRenewal()
+        scheduleRenewal()
       })
     }, meter.remaining())
   }
@@ -158,15 +171,30 @@ function connect(
     switch (event.type) {
       case 'ready':
         if (phase !== 'starting') return fail('protocol')
-        phase = 'ready'
-        return send({ type: 'ready', epoch: epoch! })
+        if (!meter) {
+          phase = 'ready'
+          return send({ type: 'ready', epoch: epoch! })
+        }
+        return enqueue(async () => {
+          if (phase !== 'starting') return
+          await meter.markSent()
+          if (controller.signal.aborted) return
+          started = lastFrame = Date.now()
+          phase = 'ready'
+          scheduleRenewal()
+          send({ type: 'ready', epoch: epoch! })
+        })
       case 'partial':
         // 同帧可能先确认上一句再给出下一句字幕，不能越过待落库的确认事件。
         return enqueue(async () => {
           if (phase !== 'closed') send(event)
         })
       case 'error':
-        return fail(event.code)
+        return fail(
+          meter && event.code === 'auth'
+            ? 'public_service_unavailable'
+            : event.code,
+        )
       case 'done':
         done = true
         return
@@ -254,33 +282,38 @@ function connect(
           epoch = (await sessions.begin(id, input.revision, input.action)).epoch
           if (controller.signal.aborted) return
           scheduleCheck()
-          await meter?.markSent()
-          if (controller.signal.aborted) return
-          started = lastFrame = Date.now()
-          scheduleRenewal()
           speech = deps.openSpeech(config, receive, controller.signal)
         })
         return
       }
-      if (phase === 'stopping') return
+      if (phase === 'stopping' || pendingStop) return
       if (phase !== 'ready' || !speech) return fail('protocol')
       if (data instanceof ArrayBuffer) {
         if (!data.byteLength || data.byteLength % 2) return fail('protocol')
+        const frame = new Uint8Array(data)
         if (meter) {
           lastFrame = Date.now()
-          if (!meter.remaining()) return
-          if (bytes + data.byteLength > 32000 + (lastFrame - started) * 32)
+          if (
+            bytes + bufferedBytes + data.byteLength >
+            32000 + (lastFrame - started) * 32
+          )
             return fail('protocol')
+          if (buffered.length || !meter.remaining()) {
+            bufferedBytes += frame.byteLength
+            if (bufferedBytes > 64000) return fail('timeout')
+            buffered.push(frame)
+            return
+          }
         }
-        bytes += data.byteLength
-        speech.send(new Uint8Array(data))
+        forward(frame)
         return
       }
       if (typeof data !== 'string') return fail('protocol')
       const input = StreamClientMessageSchema.parse(JSON.parse(data))
       if (input.type !== 'stop') return fail('protocol')
       const { reason } = input
-      stop(reason)
+      if (buffered.length) pendingStop = reason
+      else stop(reason)
     } catch {
       fail('protocol')
     }

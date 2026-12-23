@@ -131,14 +131,14 @@ Web 在浏览器和桌面容器中共用 React 应用。下文源码路径相对
 - `pnpm typecheck:web` 先生成 `apps/agent/.rpc`。`pnpm dev` 会监听声明变化。Vite 构建会擦除类型导入，Web 自托管镜像无需后端源码。运行时由服务端校验普通 JSON，复述 WebSocket 由接收方按共享 Zod 协议校验。聊天流沿用 `AssistantChatTransport`，Better Auth 托管操作沿用原生请求。
 - 受身份约束的请求使用 [workspaceFetch](src/lib/http/workspace-fetch.ts) 等工作区感知的请求路径，保留来源校验、用户标识及调用方取消信号。异步结果写回前确认所属工作区仍有效。
 - [位置存储](src/lib/storage/workspace-storage.ts) 按来源、用户和用途隔离会话与设置位置。会话位置使用 localStorage，设置位置使用 sessionStorage，失效的 Scope 不再写入。
-- 首页首次主动发送或访问知识库与复述概览时，应用层通过浏览器锁串行创建匿名工作区。一次性操作仅绑定于服务端确认的同一匿名用户和当前工作区代次。草稿运行时就绪后再发送，普通登录只填回输入。
+- 首页首次主动发送或访问知识库与复述概览时，应用层通过浏览器锁串行创建匿名工作区。一次性操作仅绑定于服务端确认的同一匿名用户和当前工作区代次。草稿运行时就绪后再发送。建号响应中断或另一页已建号时只恢复未发送的输入。仅本页主动登录可将首页草稿填入正式账号。
 - 登录后进入新对话时，[DraftTransfer](src/app/workspace/draft-transfer.tsx) 等待活动草稿运行时就绪，再取走本次登录携带的文本并填入输入框。草稿最多读取一次，避免重复覆盖用户输入。
 
 ### 聊天运行时与路由
 
 [WorkspaceProviders](src/app/providers/workspace-providers.tsx) 在工作区内组合会话、知识文档和运行时视图。[ConversationsProvider](src/features/chat/conversations/conversations-provider.tsx) 协调会话列表、选中会话、历史页、切换与运行记录。
 
-[ChatRuntimeHost](src/features/chat/runtime/chat-runtime-host.tsx) 保持活动或正在生成的运行时挂载。页面通过 [useChatRuntimeViewRef](src/features/chat/runtime/chat-runtime-view-context.tsx) 注册视图目标。只有 `runtimeKey` 匹配的 Slot 才通过 Portal 渲染到该目标。因此切换页面不需要重建正在生成的运行时，也不会把另一个会话的内容投到当前页面。
+[ChatRuntimeHost](src/features/chat/runtime/chat-runtime-host.tsx) 保持活动或正在生成的运行时挂载。页面通过 [useChatRuntimeViewRef](src/features/chat/runtime/chat-runtime-view-context.tsx) 注册视图目标。只有 `runtimeKey` 匹配的 Slot 才通过 Portal 渲染到该目标。因此切换页面不需要重建正在生成的运行时，也不会把另一个会话的内容投到当前页面。游客编辑提交前由 Slot 暂存消息，明确拒绝时恢复原回复及编辑内容。请求结果不明时按会话和消息 ID 读取历史，只允许当前 Scope 的最后一次请求更新视图。
 
 ## 检查范围与演进
 

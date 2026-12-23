@@ -1,6 +1,9 @@
 import { useSession } from '@/features/auth/session-provider'
 import { readSession } from '@/features/auth/api'
-import type { GuestIntent } from '@/features/auth/guest-intent'
+import type {
+  GuestEntryProblem,
+  GuestIntent,
+} from '@/features/auth/guest-intent'
 import { readPublicStatus, startGuest } from '@/lib/http/public-services'
 import { ConversationApiError } from '@/lib/http/request'
 import { useState, useRef, useEffect } from 'react'
@@ -34,10 +37,10 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
   )
   const { verify, withIdentityChange } = useSession()
   const [pending, setPending] = useState<{
-    id: string
+    id?: string
     intent: GuestIntent
   } | null>(null)
-  const [problem, setProblem] = useState<Error | null>(null)
+  const [problem, setProblem] = useState<GuestEntryProblem | null>(null)
   const [starting, setStarting] = useState(false)
   const operation = useRef<AbortController | null>(null)
   useEffect(() => () => operation.current?.abort(), [])
@@ -47,16 +50,20 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
     const token = new AbortController()
     operation.current = token
     const signal = AbortSignal.any([token.signal, AbortSignal.timeout(15000)])
+    // 在等待跨标签锁前即区分首发与主动登录，只有收到匹配的建号结果才自动执行。
+    setPending({ intent: action })
     setStarting(true)
     setProblem(null)
     let attempted = false
     try {
       await withIdentityChange(async () => {
         signal.throwIfAborted()
-        if (!(await readPublicStatus(signal)))
+        if (!(await readPublicStatus(signal))) {
+          setPending(null)
           return openAuth(
             action.type === 'send' ? 'draft' : { path: '/' + action.type },
           )
+        }
         if (await readSession(signal)) {
           await verify()
           return
@@ -72,13 +79,12 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
       })
     } catch (e) {
       if (!token.signal.aborted) {
-        setPending(null)
-        if (
-          attempted &&
-          (!(e instanceof ConversationApiError) || e.status === 409)
-        )
+        if (e instanceof ConversationApiError ? e.status === 409 : attempted)
           await verify()
-        setProblem(e instanceof Error ? e : Error('请稍后重试'))
+        setProblem({
+          source: action.type,
+          issue: e instanceof ConversationApiError ? e.issue : undefined,
+        })
       }
     } finally {
       operation.current = null
@@ -102,6 +108,10 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
     pending?.id === state.scope.userId
       ? pending.intent
       : null
+  const recoverDraft =
+    ready && state.scope.kind === 'anonymous'
+      ? !pending?.id || pending.id === state.scope.userId
+      : Boolean(intent)
   const target = reset
     ? '/'
     : action
@@ -112,7 +122,9 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
         ? '/settings/account'
         : typeof intent === 'object' && intent
           ? intent.path
-          : draft.trim() && (pathname === '/' || pathname === '/chat/new')
+          : recoverDraft &&
+              draft.trim() &&
+              (pathname === '/' || pathname === '/chat/new')
             ? '/chat/new'
             : pathname
   const redirect = (ready || reset) && target !== pathname
@@ -139,7 +151,7 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
           pathname === '/chat/new'
             ? action?.type === 'send'
               ? action.text
-              : !pending && state.scope.kind === 'member'
+              : recoverDraft
                 ? draft
                 : null
             : null,
@@ -155,15 +167,23 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
   }
 
   return {
-    problem,
-    dismiss: () => setProblem(null),
     auth: {
-      openAuth,
+      guestProblem:
+        state.kind === 'guest' && problem
+          ? { ...problem, dismiss: () => setProblem(null) }
+          : null,
+      openAuth: (next: Parameters<typeof openAuth>[0]) => {
+        setProblem(null)
+        openAuth(next)
+      },
       beginGuest,
       starting,
       autoSend: mounted?.autoSend ?? false,
       draft,
-      setDraft,
+      setDraft: (text: string) => {
+        if (!text.trim() && problem?.source === 'send') setProblem(null)
+        setDraft(text)
+      },
       takeGuestDraft: mounted?.takeGuestDraft ?? noDraft,
     },
     mounted: reset ? null : mounted,
