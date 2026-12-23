@@ -237,11 +237,13 @@ expect(result.current.runningCount).toBe(0)
 
 **接口**　保留 `Session.mount(): () => void`、`readAccount(signal: AbortSignal, onSessionUser?: (id: string) => void): Promise<Account | null>`、`useRetellingQuery<T>(load: (api: Api, key: string) => Promise<T>, key?: string)`。
 
-- [ ] **写测试**　新增 `rejects a late verification from the previous workspace`。使用可控阶段「离线 → 仍离线 → 连接中 → 成功」，每次点击前切换阶段。断言 `expect(retry).toBeDisabled()`、`expect(screen.queryByRole('textbox')).toBeNull()`，当前请求成功后输入可用，旧身份晚到不恢复旧工作区。
-- [ ] **确认红灯**　`webStrict desktop-offline.test overview-page.test`，核对 63–64 中一次性错误被已清理请求提前消费。
-- [ ] **修正夹具**　复述概览在用户点击前始终返回 503，点击后对当前日期与时区返回成功，显式重试多一次有效读取。检查所有旧 signal 已取消。确认同一 Scope 下静默复核与阻塞复核的原有优先级，保持 `/auth/get-session` 和 `/identity` 两次校验。仅在当前结果仍被覆盖时修所属模块的取消或写回。
-- [ ] **验证**　`webBoth desktop-offline.test src/features/auth/ src/features/retelling/ workspace-gate.test workspace-preload.test`。主页和恢复草稿均不申请录音，主动开始后只有一条有效连接，退出关闭连接和采集，重试不重复评估。按清单核对 01–64 均已有归因及模块结果。
-- [ ] **提交**　`test(web): 覆盖身份复核与复述重试的取消时序`，如含生产修复用 `fix(web)`。
+- [x] **写测试**　新增 `rejects a late verification from the previous workspace`。使用可控阶段「离线 → 仍离线 → 连接中 → 成功」，每次点击前切换阶段。断言 `expect(retry).toBeDisabled()`、`expect(screen.queryByRole('textbox')).toBeNull()`，当前请求成功后输入可用，旧身份晚到不恢复旧工作区。
+- [x] **确认红灯**　`webStrict desktop-offline.test overview-page.test`，核对 63–64 中一次性错误被已清理请求提前消费。
+- [x] **修正夹具**　复述概览在用户点击前始终返回 503，点击后对当前日期与时区返回成功，显式重试多一次有效读取。检查所有旧 signal 已取消。确认同一 Scope 下静默复核与阻塞复核的原有优先级，保持 `/auth/get-session` 和 `/identity` 两次校验。仅在当前结果仍被覆盖时修所属模块的取消或写回。
+- [x] **验证**　`webBoth desktop-offline.test src/features/auth/ src/features/retelling/ workspace-gate.test workspace-preload.test`。主页和恢复草稿均不申请录音，主动开始后只有一条有效连接，退出关闭连接和采集，重试不重复评估。按清单核对 01–64 均已有归因及模块结果。
+- [x] **提交**　`test(web): 覆盖身份复核与复述重试的取消时序`，如含生产修复用 `fix(web)`。
+
+**执行记录**　按离线、重连、成功推进模拟响应，旧复核无法恢复前一工作区。复述组监听每个旧请求的取消事件，重试只新增一次当天读取。双组各 124 项通过，64 行均已归因。
 
 ### Task 12：完成两组全量与真实页面验收准备
 

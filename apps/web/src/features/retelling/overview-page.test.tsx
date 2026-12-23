@@ -51,15 +51,20 @@ function setup(
   documents: Doc[],
   configured = true,
   scope = testScope,
-  failOnce = false,
+  offline = false,
 ) {
   const onOpen = vi.fn()
   const creates: unknown[] = []
   const sessions = documents.flatMap(d => (d.latest ? [d.latest] : []))
+  const cancelled: AbortSignal[] = []
   const fetcher = vi.fn(async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname
-    if (failOnce) {
-      failOnce = false
+    const signal = init.signal
+    if (signal)
+      signal.addEventListener('abort', () => cancelled.push(signal), {
+        once: true,
+      })
+    if (offline) {
       return new Response(null, { status: 503 })
     }
     if (path === '/retellings/overview')
@@ -121,7 +126,17 @@ function setup(
       wrapper: withWorkspaceScope(scope),
     },
   )
-  return { ready, onOpen, creates, user: userEvent.setup(), fetcher }
+  return {
+    ready,
+    onOpen,
+    creates,
+    user: userEvent.setup(),
+    fetcher,
+    cancelled,
+    reconnect: () => {
+      offline = false
+    },
+  }
 }
 
 it('同文档三轮只算一次完成', async () => {
@@ -238,11 +253,27 @@ it('工作区释放取消请求，忽略旧结果', async () => {
 })
 
 it('加载失败后可重试读取当前工作区', async () => {
-  const { user, fetcher } = setup([completed], true, testScope, true)
-  await user.click(await screen.findByRole('button', { name: '重试' }))
+  const { user, fetcher, cancelled, reconnect } = setup(
+    [completed],
+    true,
+    testScope,
+    true,
+  )
+  const retry = await screen.findByRole('button', { name: '重试' })
+  const old = fetcher.mock.calls.map(([, init]) => init.signal)
+  reconnect()
+  await user.click(retry)
   expect(await screen.findByText('为何等待？')).toBeVisible()
-  expect(fetcher).toHaveBeenCalledTimes(2)
-  expect(fetcher.mock.calls[0]![1].signal?.aborted).toBe(true)
+  expect(fetcher).toHaveBeenCalledTimes(old.length + 1)
+  for (const signal of old) expect(cancelled).toContain(signal)
+  const [url, init] = fetcher.mock.calls.at(-1)!
+  expect(init.method).toBe('GET')
+  expect(new URL(url).searchParams.get('timeZone')).toBe(
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  )
+  expect(new URL(url).searchParams.get('date')).toBe(
+    new Date().toLocaleDateString('sv-SE'),
+  )
 })
 
 it('有旧草稿时仍可按当前原文新建，已删除的文档只能恢复草稿', async () => {

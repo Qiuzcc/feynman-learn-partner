@@ -68,8 +68,8 @@
 | 60 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for invalid usage | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
 | 61 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for negative usage | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
 | 62 | 10 | 失败 | `components/assistant-ui/elements/use-context-usage.test.tsx` | useContextUsage estimates usage for custom context usage | 测试假设，改测待决活动数及旧值隔离，双组 22 项通过 |
-| 63 | 11 | 失败 | `app/desktop-offline.test.tsx` | keeps the desktop workspace blocked through retries until the session resolves | |
-| 64 | 11 | 失败 | `features/retelling/overview-page.test.tsx` | 加载失败后可重试读取当前工作区 | |
+| 63 | 11 | 失败 | `app/desktop-offline.test.tsx` | keeps the desktop workspace blocked through retries until the session resolves | 一次性错误被清理请求消耗，阶段化断线与旧复核隔离，双组通过 |
+| 64 | 11 | 失败 | `features/retelling/overview-page.test.tsx` | 加载失败后可重试读取当前工作区 | 一次性 503 及事后信号取样，改测取消事件、显式重试增量，双组通过 |
 
 ## 执行时新增的基线差异
 
