@@ -194,11 +194,13 @@ expect(result.current.runningCount).toBe(0)
 
 **接口**　沿用 `useKnowledgeDocRun(options: UseKnowledgeDocRunOptions): UseKnowledgeDocRunResult`、`reload(): Promise<KnowledgeDocRun[] | null>`、`startOrOpen(clientAnchorMessageId?: string): Promise<void>`。
 
-- [ ] **写测试**　新增 `keeps one poll and no post after exit`，用假时钟验证运行中 1500 ms 一次、暂停中 5000 ms 一次，未返回时不重叠。abort 后推进时钟不再轮询、启动任务或 PATCH 草稿。跨窗口草稿场景仍断言 `expect(apiMocks.cancelKnowledgeDocRun).toHaveBeenCalledTimes(1)`。
-- [ ] **确认红灯**　`webStrict knowledge-doc-context.test use-knowledge-doc-run.test workspace-run.test app-shell.test`，核对 40–43。观察实际 HTTP 方法，区分额外 GET 与创建任务。
-- [ ] **修正测试**　按 threadId、请求方法、主动 reload 和取消冲突发生前后配置响应。收到 `DRAFT_CONFIRMATION_REQUIRED` 后返回另一窗口的草稿并展示确认。AppShell 面板替身按 Effect 加减活动计数，打开仅一个，关闭后归零，验证真实 DOM 与 threadId。显式 reload 以调用前后增量计算。
-- [ ] **验证与必要修复**　`webBoth knowledge-doc-context.test use-knowledge-doc-run.test workspace-run.test app-shell.test`。若仍有重复轮询或旧任务写回，在现有 identity、version 和 cleanup 上修复，保留主动刷新、取消重试和恢复流程。重跑至通过。
-- [ ] **提交**　仅测试改动用 `test(web): 校验知识任务重挂载与面板生命周期`，若修复实际缺陷使用 `fix(web)`。
+- [x] **写测试**　新增 `keeps one poll and no post after exit`，用假时钟验证运行中 1500 ms 一次、暂停中 5000 ms 一次，未返回时不重叠。abort 后推进时钟不再轮询、启动任务或 PATCH 草稿。跨窗口草稿场景仍断言 `expect(apiMocks.cancelKnowledgeDocRun).toHaveBeenCalledTimes(1)`。
+- [x] **确认红灯**　`webStrict knowledge-doc-context.test use-knowledge-doc-run.test workspace-run.test app-shell.test`，核对 40–43。观察实际 HTTP 方法，区分额外 GET 与创建任务。
+- [x] **修正测试**　按 threadId、请求方法、主动 reload 和取消冲突发生前后配置响应。收到 `DRAFT_CONFIRMATION_REQUIRED` 后返回另一窗口的草稿并展示确认。AppShell 面板替身按 Effect 加减活动计数，打开仅一个，关闭后归零，验证真实 DOM 与 threadId。显式 reload 以调用前后增量计算。
+- [x] **验证与必要修复**　`webBoth knowledge-doc-context.test use-knowledge-doc-run.test workspace-run.test app-shell.test`。若仍有重复轮询或旧任务写回，在现有 identity、version 和 cleanup 上修复，保留主动刷新、取消重试和恢复流程。重跑至通过。
+- [x] **提交**　仅测试改动用 `test(web): 校验知识任务重挂载与面板生命周期`，若修复实际缺陷使用 `fix(web)`。
+
+**执行记录**　双组各 86 项通过。复核 GET 与写入分离，1500/5000 毫秒轮询不重叠，离开后无提交。
 
 ### Task 9：按设置请求的业务含义验证加载、保存和冲突
 

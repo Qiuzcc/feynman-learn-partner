@@ -45,10 +45,10 @@
 | 37 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute ignores a favorite result after switching tabs | 兼有，派发前核验版本并取消旧读取，双组通过 |
 | 38 | 6 | 失败 | `features/knowledge-base/knowledge-page.test.tsx` | KnowledgeRoute ignores a late response for an older search | 兼有，派发前核验版本并取消旧读取，双组通过 |
 | 39 | 7 | 失败 | `features/knowledge-base/confirm-dialog.test.tsx` | ConfirmDialog makes background inert and restores focus to the trigger on close | 行为缺陷，按本轮打开恢复触发器，双组通过 |
-| 40 | 8 | 失败 | `app/app-shell.test.tsx` | AppShell knowledge doc panel mounts the panel when the command opens it | |
-| 41 | 8 | 失败 | `features/knowledge-doc/knowledge-doc-context.test.tsx` | rechecks the review stage when another window saved a draft before our first poll | |
-| 42 | 8 | 失败 | `features/knowledge-doc/use-knowledge-doc-run.test.ts` | useKnowledgeDocRun exposes all runs newest first and reloads the list | |
-| 43 | 8 | 失败 | `features/knowledge-doc/workspace-run.test.tsx` | ignores a late empty refresh after exit instead of starting or opening a run | |
+| 40 | 8 | 失败 | `app/app-shell.test.tsx` | AppShell knowledge doc panel mounts the panel when the command opens it | 测试假设，计算存活面板，双组通过 |
+| 41 | 8 | 失败 | `features/knowledge-doc/knowledge-doc-context.test.tsx` | rechecks the review stage when another window saved a draft before our first poll | 测试假设，按业务阶段分配读取响应并核对实际写入，双组通过 |
+| 42 | 8 | 失败 | `features/knowledge-doc/use-knowledge-doc-run.test.ts` | useKnowledgeDocRun exposes all runs newest first and reloads the list | 测试假设，显式重读增量为一，双组通过 |
+| 43 | 8 | 失败 | `features/knowledge-doc/workspace-run.test.tsx` | ignores a late empty refresh after exit instead of starting or opening a run | 测试假设，按业务阶段分配读取响应并核对实际写入，双组通过 |
 | 44 | 9 | 失败 | `features/settings/models/add-model-dialog.test.tsx` | AddModelDialog retries loading provider presets after a failure | |
 | 45 | 9 | 失败 | `features/settings/models/model-settings.test.tsx` | ModelSettings shows a retryable error when loading fails | |
 | 46 | 9 | 失败 | `features/settings/models/model-settings.test.tsx` | ModelSettings closes the add dialog and refreshes the list after saving | |

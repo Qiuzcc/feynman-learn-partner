@@ -148,6 +148,9 @@ vi.mock('@/features/knowledge-doc/knowledge-doc-panel', async () => {
       const { threadId } = useKnowledgeDocContext()
       useEffect(() => {
         panelMounts.count += 1
+        return () => {
+          panelMounts.count -= 1
+        }
       }, [])
       return <div data-testid="knowledge-doc-panel" data-thread={threadId} />
     },
@@ -875,6 +878,7 @@ describe('AppShell knowledge doc panel', () => {
 
     await waitForThread('thread-b')
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
+    expect(panelMounts.count).toBe(0)
   })
 
   it('keeps the panel open and follows the selected conversation', async () => {
