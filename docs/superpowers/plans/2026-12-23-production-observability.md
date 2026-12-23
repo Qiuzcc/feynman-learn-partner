@@ -400,7 +400,7 @@
 - 前置　Task 11。使用 createRuntime(deps)、ClientRuntime.setAllowed(value)、bindScope(signal)、dispose()。
 - 产出　`TelemetryProvider({runtime, children}: Props)` 订阅入口持有的 runtime，`useConsent(): {available: boolean, allowed: boolean, setAllowed(value: boolean): void}`。通过 `runtime.bindScope(mounted.scope.signal)` 绑定工作区。给功能层传 `ClientTelemetry`，禁止功能反向依赖 app。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `unresolvedConsent → expect(sdkImports).toBe(0)`
   - `revokeDuringLoad → expect(sent).toHaveLength(0)`
@@ -411,15 +411,15 @@
   - `abortBeforeCleanup → expect(sentFromExpiredScope).toHaveLength(0)`
   - `rootDisposed → expect([activeListeners, activeAdapters]).toEqual([0, 0])`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter web exec vitest run src/app/telemetry/provider.test.tsx src/app/app-sidebar.test.tsx`，预期缺少可操作的授权入口和撤销保护。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter web exec vitest run src/app/telemetry/provider.test.tsx src/app/app-sidebar.test.tsx`，预期缺少可操作的授权入口和撤销保护。
 
-- [ ] **步骤 3　提供授权入口**　建议在浏览器侧栏为游客和成员提供默认关闭的“发送诊断数据”选项，简述用途、第三方接收、IP 与设备信息、撤销范围。仅在部署允许时展示，按当前站点保存明确选择，不绑定账号。拒绝、读取失败、跨标签关闭时禁止发送。桌面由原生菜单管理。在 main 的 React 树外创建 runtime，保持 `<StrictMode><App … /></StrictMode>`，通过 App 注入，render 后异步 start。首次使用关闭的加载器，Task 13、15 分别替换。Provider 每次 Effect 只释放本次订阅，真实入口卸载与 HMR 由入口 dispose。
+- [x] **步骤 3　提供授权入口**　建议在浏览器侧栏为游客和成员提供默认关闭的“发送诊断数据”选项，简述用途、第三方接收、IP 与设备信息、撤销范围。仅在部署允许时展示，按当前站点保存明确选择，不绑定账号。拒绝、读取失败、跨标签关闭时禁止发送。桌面由原生菜单管理。在 main 的 React 树外创建 runtime，保持 `<StrictMode><App … /></StrictMode>`，通过 App 注入，render 后异步 start。首次使用关闭的加载器，Task 13、15 分别替换。Provider 每次 Effect 只释放本次订阅，真实入口卸载与 HMR 由入口 dispose。
 
-- [ ] **步骤 4　同步撤销与释放**　给 bindScope 的每次绑定独立令牌，返回的清理只解除对应绑定。对同一 signal 重绑保留会话，覆盖身份复核遮罩恢复。旧回调发送前同步检查 signal.aborted、当前 Scope 和授权代次。撤销与 Scope 失效立即生效，不能等到下一轮 Effect。先阻断发送和异步结果，再清队列、监听、会话和旧编号，迟到的实例立即 stop。不能可靠轮换会话时禁止跨身份关联，无法安全隔离时保持关闭。覆盖登录、退出、访客转成员、取消后重新授权、旧回调晚到。
+- [x] **步骤 4　同步撤销与释放**　给 bindScope 的每次绑定独立令牌，返回的清理只解除对应绑定。对同一 signal 重绑保留会话，覆盖身份复核遮罩恢复。旧回调发送前同步检查 signal.aborted、当前 Scope 和授权代次。撤销与 Scope 失效立即生效，不能等到下一轮 Effect。先阻断发送和异步结果，再清队列、监听、会话和旧编号，迟到的实例立即 stop。不能可靠轮换会话时禁止跨身份关联，无法安全隔离时保持关闭。覆盖登录、退出、访客转成员、取消后重新授权、旧回调晚到。
 
-- [ ] **步骤 5　验证通过**　重跑 `pnpm --filter web exec vitest run src/app/telemetry/provider.test.tsx src/app/app-sidebar.test.tsx`。再执行 `pnpm --filter web exec vitest run src/app/telemetry/runtime.test.ts src/app/app-storage-failure.test.tsx src/app/workspace/workspace-preload.test.tsx src/features/settings/use-ai-services.test.tsx`，拒绝和失效上下文均无补发，业务继续可用。
+- [x] **步骤 5　验证通过**　重跑 `pnpm --filter web exec vitest run src/app/telemetry/provider.test.tsx src/app/app-sidebar.test.tsx`。再执行 `pnpm --filter web exec vitest run src/app/telemetry/runtime.test.ts src/app/app-storage-failure.test.tsx src/app/workspace/workspace-preload.test.tsx src/features/settings/use-ai-services.test.tsx`，拒绝和失效上下文均无补发，业务继续可用。
 
-- [ ] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(web): 用户控制诊断采集并隔离工作区"`。
+- [x] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(web): 用户控制诊断采集并隔离工作区"`。
 
 ### Task 13：浏览器原生 RUM、路由与 React 错误
 

@@ -52,3 +52,21 @@ it('stops late adapters', async () => {
   await starting
   expect(adapter.stop).toHaveBeenCalledOnce()
 })
+
+it('rebind retains session but abort invalidates it before effect cleanup', async () => {
+  const adapter = mock(),
+    load = vi.fn(async () => adapter)
+  const r = createRuntime({ desktop: false, load, readWeb: async () => cfg })
+  const scope = new AbortController()
+  const release = r.bindScope(scope.signal)
+  r.setAllowed(true)
+  await r.start()
+  r.bindScope(scope.signal)
+  release()
+  r.client.reportError(error)
+  scope.abort()
+  r.client.reportError(error)
+  expect(adapter.reportError).toHaveBeenCalledOnce()
+  expect(load).toHaveBeenCalledOnce()
+  expect(adapter.stop).toHaveBeenCalledOnce()
+})

@@ -1,3 +1,4 @@
+import { DiagnosticsChoice } from './telemetry/consent'
 import type { ReactNode } from 'react'
 import type { AuthIntent } from '@/features/auth/auth-context'
 import { BookOpen, Mic, Settings, Sparkles, UserRound } from 'lucide-react'
@@ -99,6 +100,7 @@ export function AppSidebar({
         {children}
       </div>
 
+      <DiagnosticsChoice />
       {/* 下区：账号、主题切换和设置入口 */}
       <div
         data-testid="sidebar-bottom"

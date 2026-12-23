@@ -1,5 +1,6 @@
 import { GuestEntryFeedback } from '@/features/auth/service-feedback'
-import { useEffect, useRef, useState } from 'react'
+import { RuntimeContext } from '../telemetry/context'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { chatPage } from '../page-loaders'
 import { Navigate, useMatches } from '@tanstack/react-router'
 import { IS_DESKTOP } from '@/lib/config'
@@ -27,6 +28,12 @@ export function WorkspaceGate() {
   })
   const { auth, mounted, masked, redirectTo, showAuth, deepLink, cancel } =
     useWorkspaceLifecycle(state, pathname)
+  const runtime = useContext(RuntimeContext)
+  const signal = mounted?.scope.signal
+  useEffect(
+    () => (signal ? runtime?.bindScope(signal) : undefined),
+    [runtime, signal],
+  )
   useEffect(() => {
     if (
       mounted &&
