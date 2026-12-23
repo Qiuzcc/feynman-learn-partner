@@ -6,9 +6,12 @@ export function createSignalSink(sdk: NodeSDK): SignalSink {
   const count = m.createCounter('flp.operation.total'),
     duration = m.createHistogram('flp.operation.duration', { unit: 'ms' }),
     first = m.createHistogram('flp.chat.first_text', { unit: 'ms' }),
-    failure = m.createCounter('flp.failure.total')
+    failure = m.createCounter('flp.failure.total'),
+    issue = m.createCounter('flp.public.issue')
   return s => {
     const { operation, outcome, stage, actor = 'unknown', code = 'unknown' } = s
+    for (const { service, code, scope } of s.issues ?? [])
+      issue.add(1, { service, code, scope: scope ?? 'other' })
     count.add(1, { operation, outcome, actor })
     duration.record(s.durationMs, { operation, outcome })
     if (s.firstTextMs !== undefined) first.record(s.firstTextMs, { actor })
@@ -20,6 +23,9 @@ export function createSignalSink(sdk: NodeSDK): SignalSink {
         .startSpan(operation, {
           attributes: {
             'flp.operation': operation,
+            ...(s.deletedCount !== undefined && {
+              'flp.deleted_count': s.deletedCount,
+            }),
             'flp.phase': stage,
             'flp.outcome': outcome,
             'flp.actor_kind': actor,

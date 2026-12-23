@@ -218,22 +218,22 @@
 - 前置　Task 2、5。使用 requestContext(request)、Telemetry.beginOperation(operation, context)。
 - 产出　`classifyPublicIssue(input: unknown): PublicIssue | null` 投影契约字段。为 `OperationHandle` 增加 `issue(value: PublicIssue): void`，清理结果可传非负整数 `deletedCount`，只作为数值。`createGuestCleanup` 末参数可选传入 `Telemetry`。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `preflightDenied → assert.deepEqual(operations,["guest.status"])`
   - `noSession → assert.equal(actor,"unknown")`
   - `quota → expect([user,global].map(issue => issue.outcome)).toEqual(["rejected","rejected"])`
   - `sharedSweep → assert.equal(batchSignals.length,1)`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-access.integration.ts tests/integration/api/guest-cleanup.integration.ts`，预期预检、建号与清理未产生可区分的信号。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-access.integration.ts tests/integration/api/guest-cleanup.integration.ts`，预期预检、建号与清理未产生可区分的信号。
 
-- [ ] **步骤 3　分类游客与公共服务原因**　通过 `GuestRouteDeps.telemetry?: Telemetry` 传入记录器。由认证结果映射 `anonymous|member|unknown`。在 `/public-services/status`、`/guest-sessions` 的结果转换前分别结算。表测 `model|search|speech`、`user|global`。403 不可用与 429 耗尽或限流记拒绝，503 繁忙记失败，409 身份变化单列，未知异常归安全码。
+- [x] **步骤 3　分类游客与公共服务原因**　通过 `GuestRouteDeps.telemetry?: Telemetry` 传入记录器。由认证结果映射 `anonymous|member|unknown`。在 `/public-services/status`、`/guest-sessions` 的结果转换前分别结算。表测 `model|search|speech`、`user|global`。403 不可用与 429 耗尽或限流记拒绝，503 繁忙记失败，409 身份变化单列，未知异常归安全码。
 
-- [ ] **步骤 4　按清理批次结算**　只在实际 sweep 内计批次，覆盖空批次、部分删除失败、停止和数据库失败，保留已有 pending 去重及重试。对同一操作同一问题去重。复用任务 2、3 的空实现、投影和 Meter，验证业务返回值与用量不变。
+- [x] **步骤 4　按清理批次结算**　只在实际 sweep 内计批次，覆盖空批次、部分删除失败、停止和数据库失败，保留已有 pending 去重及重试。对同一操作同一问题去重。复用任务 2、3 的空实现、投影和 Meter，验证业务返回值与用量不变。
 
-- [ ] **步骤 5　验证通过**　重跑 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-access.integration.ts tests/integration/api/guest-cleanup.integration.ts`。另跑 `pnpm --filter agent exec vitest run src/observability/public-issue.test.ts` 通过。批次无身份标识，预检和建号均不计入聊天。
+- [x] **步骤 5　验证通过**　重跑 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/guest-access.integration.ts tests/integration/api/guest-cleanup.integration.ts`。另跑 `pnpm --filter agent exec vitest run src/observability/public-issue.test.ts` 通过。批次无身份标识，预检和建号均不计入聊天。
 
-- [ ] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 区分游客预检与公共服务结果"`。
+- [x] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(agent): 区分游客预检与公共服务结果"`。
 
 ### Task 7：聊天流首文本与唯一终态
 

@@ -1,3 +1,6 @@
+import { noopTelemetry, type Telemetry } from '../../observability/telemetry'
+import { classifyPublicIssue } from '../../observability/public-issue'
+import { requestContext } from '../http-telemetry'
 import { isIP } from 'node:net'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { and, eq, sql } from 'drizzle-orm'
@@ -68,17 +71,55 @@ const create = createRoute({
   },
 })
 type GuestRouteDeps = {
+  telemetry?: Telemetry
   auth: Auth
   db: Db
   config: PublicServices
   origins: string[]
 }
-export function guestRoutes({ auth, db, config, origins }: GuestRouteDeps) {
+export function guestRoutes({
+  telemetry = noopTelemetry,
+  auth,
+  db,
+  config,
+  origins,
+}: GuestRouteDeps) {
   const usage = createUsage(db, config)
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
       if (!result.success) return c.json({ error: 'Invalid request' }, 400)
     },
+  })
+  const actors = new WeakMap<Headers, 'member' | 'anonymous'>()
+  app.use('*', async (c, next) => {
+    if (!(
+      (c.req.method === 'GET' && c.req.path === '/public-services/status') ||
+      (c.req.method === 'POST' && c.req.path === '/guest-sessions')
+    ))
+      return next()
+    const ctx = { ...requestContext(c.req.raw) }
+    const handle = telemetry.beginOperation(
+      c.req.method === 'POST' ? 'guest.create' : 'guest.status',
+      ctx,
+    )
+    await next()
+    const actor = actors.get(c.req.raw.headers)
+    if (actor) ctx.actor = actor
+    const issue =
+      c.error instanceof PublicServiceError
+        ? classifyPublicIssue(c.error.payload())
+        : null
+    if (issue) handle.issue(issue)
+    handle.finish(
+      issue ??
+        (c.res.status >= 500
+          ? { outcome: 'failed' }
+          : c.res.status === 409
+            ? { outcome: 'rejected', code: 'identity_changed' }
+            : c.res.status >= 400
+              ? { outcome: 'rejected' }
+              : { outcome: 'succeeded' }),
+    )
   })
   app.onError((e, c) => {
     if (e instanceof PublicServiceError)
@@ -87,7 +128,9 @@ export function guestRoutes({ auth, db, config, origins }: GuestRouteDeps) {
   })
   async function current(headers: Headers) {
     const session = await auth.api.getSession({ headers })
-    return session ? await ownerById(db, session.user.id) : null
+    const owner = session ? await ownerById(db, session.user.id) : null
+    if (owner) actors.set(headers, owner.kind)
+    return owner
   }
   app.post('/guest-sessions', async (c, next) => {
     if (c.req.method !== 'POST') return next()

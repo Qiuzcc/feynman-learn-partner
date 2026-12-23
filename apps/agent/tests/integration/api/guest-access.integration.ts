@@ -1,3 +1,5 @@
+import { createTelemetry } from '../../../src/observability/telemetry'
+import type { Signal } from '../../../src/observability/operation'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -13,7 +15,9 @@ test('公共状态只读，建号校验来源并复用旧身份，撤配置后�
     BACKEND_PUBLIC_MODEL_API_KEY: 'hidden-secret',
     BACKEND_PUBLIC_MODEL_ID: 'deepseek-flash',
   })
+  const signals: Signal[] = []
   const options = {
+    telemetry: createTelemetry(s => signals.push(s)),
     baseURL: origin,
     pools,
     origins: [origin],
@@ -25,6 +29,10 @@ test('公共状态只读，建号校验来源并复用旧身份，撤配置后�
   const { app } = createBackendApp(options)
   const status = await app.request('/public-services/status')
   assert.equal(status.status, 200)
+  assert.deepEqual(
+    signals.map(s => [s.operation, s.actor, s.outcome]),
+    [['guest.status', 'unknown', 'succeeded']],
+  )
   assert.equal(status.headers.get('cache-control'), 'no-store')
   assert.equal(status.headers.has('set-cookie'), false)
   assert.doesNotMatch(
@@ -40,6 +48,7 @@ test('公共状态只读，建号校验来源并复用旧身份，撤配置后�
   assert.equal((await post({})).status, 403)
   const created = await post({ origin })
   assert.equal(created.status, 201)
+  assert.equal(signals.at(-1)?.operation, 'guest.create')
   const { userId, kind, ...other } = await created.json()
   assert.equal(kind, 'anonymous')
   assert.deepEqual(other, {})

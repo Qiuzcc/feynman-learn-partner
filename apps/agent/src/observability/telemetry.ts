@@ -24,7 +24,7 @@ export interface Telemetry {
   ): OperationHandle
   shutdown(): Promise<void>
 }
-const idle: OperationHandle = { mark() {}, finish() {} }
+const idle: OperationHandle = { issue() {}, mark() {}, finish() {} }
 export const noopTelemetry: Telemetry = {
   beginOperation: () => idle,
   http: { run: (_, next) => next(), complete() {} },

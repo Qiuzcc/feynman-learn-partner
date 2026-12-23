@@ -108,6 +108,7 @@ export function createBackendApp(options: BackendOptions) {
   app.route(
     '/',
     guestRoutes({
+      telemetry: options.telemetry ?? noopTelemetry,
       db: options.pools.db,
       auth,
       origins: options.origins,
@@ -266,6 +267,7 @@ export async function startBackend(options: BackendOptions) {
     options.pools.db,
     guestStorage,
     backend.runtime.usage,
+    options.telemetry,
   )
   const timer = setInterval(
     () =>
