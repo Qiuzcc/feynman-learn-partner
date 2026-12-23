@@ -433,7 +433,7 @@
 - 前置　Task 11、12。使用 ClientRuntime、ClientAdapter、useConsent()、MASTRA_URL 和现有 hash 路由。
 - 产出　`loadBrowser(config: PublicConfig, signal: AbortSignal): Promise<ClientAdapter>`。纯函数 `allowRequest(url: string, origin: string): boolean`、`projectEvent(raw: unknown): SafeEvent | null`。应用边界 `capture(error: unknown, stage: ClientStage): void` 在本地清洗后调用 `reportError(summary)`。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `sameOriginAuth → expect(headers.has("traceparent")).toBe(false)`
   - `spoofHost → expect(allowRequest(evil,origin)).toBe(false)`
@@ -442,17 +442,17 @@
   - `nested → expect(JSON.stringify(wire)).not.toContain("PRIVATE_TEST_SENTINEL")`
   - `sample → expect(options.sessionConfig.sampling).toBe(100)`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter web exec vitest run src/lib/rum-policy.test.ts src/app/telemetry/browser.test.ts src/app/telemetry/errors.test.ts`，预期SDK 配置、事件投影和重复捕获还没有契约。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter web exec vitest run src/lib/rum-policy.test.ts src/app/telemetry/browser.test.ts src/app/telemetry/errors.test.ts`，预期SDK 配置、事件投影和重复捕获还没有契约。
 
-- [ ] **步骤 3　按需启动浏览器 SDK**　只在 Web 安装指定浏览器 SDK。沿用 Task 12 的唯一启动入口，保留根 StrictMode，桌面目标临时保持空实现。按 hash 路由取匹配模板，找不到记 unknown。保留经验证可清洗的页面性能、Web Vitals、允许 API、脚本异常和未处理拒绝，关闭全量点击、资源明细、console、远程放宽、离线重放和回放。
+- [x] **步骤 3　按需启动浏览器 SDK**　只在 Web 安装指定浏览器 SDK。沿用 Task 12 的唯一启动入口，保留根 StrictMode，桌面目标临时保持空实现。按 hash 路由取匹配模板，找不到记 unknown。保留经验证可清洗的页面性能、Web Vitals、允许 API、脚本异常和未处理拒绝，关闭全量点击、资源明细、console、远程放宽、离线重放和回放。
 
-- [ ] **步骤 4　限定追踪目标**　从实际业务路由列出正向清单，解析相对 URL 后比较协议、主机、端口和路径段，拒绝相似域名、编码绕过、认证、密钥、外部重定向及上报地址。独立限制 API 记录和 `tracing.allowedUrls`。SDK 独占 traceparent 注入，禁 baggage、tracestate。会话、追踪均用百分数，覆盖 0/10/100。
+- [x] **步骤 4　限定追踪目标**　从实际业务路由列出正向清单，解析相对 URL 后比较协议、主机、端口和路径段，拒绝相似域名、编码绕过、认证、密钥、外部重定向及上报地址。独立限制 API 记录和 `tracing.allowedUrls`。SDK 独占 traceparent 注入，禁 baggage、tracestate。会话、追踪均用百分数，覆盖 0/10/100。
 
-- [ ] **步骤 5　清洗与去重**　在采集入口和 beforeReport 重建事件及公共字段，验证丢弃返回值的真实行为。用假传输检查 referrer、hash、头、正文、路径、cause、DOM、资源、嵌套扩展。禁止在 render、ref 回调或展示错误的 Effect 中直接上报。对同一故障的 React 根、路由和全局回调按异常对象与本次操作去重，重放不重复计 PV，显式重试的同码新异常仍计入。保留原有错误 UI，不可恢复资源失败只报固定码。无法安全控制的采集器关闭。
+- [x] **步骤 5　清洗与去重**　在采集入口和 beforeReport 重建事件及公共字段，验证丢弃返回值的真实行为。用假传输检查 referrer、hash、头、正文、路径、cause、DOM、资源、嵌套扩展。禁止在 render、ref 回调或展示错误的 Effect 中直接上报。对同一故障的 React 根、路由和全局回调按异常对象与本次操作去重，重放不重复计 PV，显式重试的同码新异常仍计入。保留原有错误 UI，不可恢复资源失败只报固定码。无法安全控制的采集器关闭。
 
-- [ ] **步骤 6　验证通过**　重跑 `pnpm --filter web exec vitest run src/lib/rum-policy.test.ts src/app/telemetry/browser.test.ts src/app/telemetry/errors.test.ts`。另跑 `pnpm --filter web build` 通过，未同意不请求 SDK 代码块，单次异常只报一次，关闭跟踪保留安全症状。
+- [x] **步骤 6　验证通过**　重跑 `pnpm --filter web exec vitest run src/lib/rum-policy.test.ts src/app/telemetry/browser.test.ts src/app/telemetry/errors.test.ts`。另跑 `pnpm --filter web build` 通过，未同意不请求 SDK 代码块，单次异常只报一次，关闭跟踪保留安全症状。
 
-- [ ] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(web): 接入受控的浏览器 RUM 与错误边界"`。
+- [x] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(web): 接入受控的浏览器 RUM 与错误边界"`。
 
 ### Task 14：桌面打包配置、主进程授权和受限桥
 
