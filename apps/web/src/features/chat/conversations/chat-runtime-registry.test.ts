@@ -201,3 +201,67 @@ describe('useChatRuntimeRegistry', () => {
     expect(result.current.runningCount).toBe(0)
   })
 })
+
+it('ignores an old release for a rebound instance', async () => {
+  const { result } = renderHook(() => useChatRuntimeRegistry())
+  const live = runtime()
+  act(() => result.current.activateRuntime(record('a')))
+  let latest!: () => void
+  await act(async () => {
+    const old = result.current.attachRuntime('a', live)
+    latest = result.current.attachRuntime('a', live)
+    old()
+  })
+  expect(result.current.records[0]?.runtime).toBe(live)
+  await act(async () => {
+    latest()
+    latest()
+  })
+  expect(result.current.records[0]).toMatchObject({
+    runtime: null,
+    runtimeKey: 'a',
+  })
+  act(() => {
+    result.current.detachRuntime('a')
+    result.current.attachRuntime('a', live)()
+  })
+  expect(result.current.records).toEqual([])
+})
+
+it.each(['slot', 'scope', 'unmount'])(
+  'cancels once when %s leaves first',
+  async order => {
+    const controller = new AbortController()
+    const { result, unmount } = renderHook(() =>
+      useChatRuntimeRegistry(controller.signal),
+    )
+    const live = runtime(true)
+    let release!: () => void
+    act(() => {
+      result.current.activateRuntime(record('a'))
+      release = result.current.attachRuntime('a', live)
+    })
+    if (order === 'unmount') unmount()
+    else
+      act(() => {
+        if (order === 'slot') release()
+        controller.abort()
+        release()
+        expect(live.thread.cancelRun).toHaveBeenCalledOnce()
+      })
+    await act(async () => {})
+    expect(live.thread.cancelRun).toHaveBeenCalledOnce()
+    if (order !== 'unmount') expect(result.current.runningCount).toBe(0)
+  },
+)
+
+it('evicts an inactive draft when its last reservation expires', () => {
+  const { result } = renderHook(() => useChatRuntimeRegistry())
+  act(() => {
+    result.current.activateRuntime(record('a'))
+    result.current.tryReserveRun('a', 'a')
+    result.current.activateRuntime(record('b'))
+    result.current.releaseRun('a')
+  })
+  expect(result.current.getRuntimeForThread('a')).toBeNull()
+})

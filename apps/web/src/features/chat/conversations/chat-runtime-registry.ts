@@ -28,7 +28,7 @@ export type ChatRuntimeRegistry = {
   isRuntimeActive: (runtimeKey: string) => boolean
   activateRuntime: (record: ChatRuntimeRecord) => void
   setActiveRuntimeKey: (runtimeKey: string) => void
-  attachRuntime: (runtimeKey: string, runtime: AssistantRuntime) => void
+  attachRuntime: (runtimeKey: string, runtime: AssistantRuntime) => () => void
   updateRuntimeRunning: (runtimeKey: string, isRunning: boolean) => void
   updateRuntimeHasMessages?: (runtimeKey: string, hasMessages: boolean) => void
   updateRuntimeThread: (runtimeKey: string, threadId: string) => void
@@ -50,6 +50,9 @@ export function useChatRuntimeRegistry(
   const activeRuntimeKeyRef = useRef<string | null>(null)
   const reservationsRef = useRef(new Map<string, string>())
 
+  const bindings = useRef(new Map<string, { runtime: AssistantRuntime }>())
+  const lifetime = useRef<symbol | null>(null)
+
   const commit = useCallback(
     (nextRecords: ChatRuntimeRecord[], activeRuntimeKey: string | null) => {
       const retained = nextRecords.filter(
@@ -58,6 +61,10 @@ export function useChatRuntimeRegistry(
           record.isRunning ||
           reservationsRef.current.has(record.runtimeKey),
       )
+      for (const key of bindings.current.keys()) {
+        if (!retained.some(record => record.runtimeKey === key))
+          bindings.current.delete(key)
+      }
       recordsRef.current = retained
       activeRuntimeKeyRef.current = activeRuntimeKey
       setActiveRuntimeKeyState(activeRuntimeKey)
@@ -120,6 +127,15 @@ export function useChatRuntimeRegistry(
 
   const attachRuntime = useCallback(
     (runtimeKey: string, runtime: AssistantRuntime) => {
+      const current = recordsRef.current.find(
+        record => record.runtimeKey === runtimeKey,
+      )
+      if (!current || signal?.aborted) return () => {}
+      const previous = bindings.current.get(runtimeKey)
+      const binding = { runtime }
+      bindings.current.set(runtimeKey, binding)
+      if (current.isRunning && previous && previous.runtime !== runtime)
+        previous.runtime.thread.cancelRun()
       const state = runtime.thread.getState()
       const isRunning = state.isRunning
       const hasMessages = (state.messages?.length ?? 0) > 0
@@ -132,8 +148,27 @@ export function useChatRuntimeRegistry(
         ),
         activeRuntimeKeyRef.current,
       )
+      // 保留本轮重绑的机会，期间 Scope 仍能同步取消生成。
+      return () => {
+        queueMicrotask(() => {
+          if (bindings.current.get(runtimeKey) !== binding) return
+          bindings.current.delete(runtimeKey)
+          const running = recordsRef.current.some(
+            r => r.runtimeKey === runtimeKey && r.isRunning,
+          )
+          commit(
+            recordsRef.current.map(r =>
+              r.runtimeKey === runtimeKey
+                ? { ...r, runtime: null, isRunning: false }
+                : r,
+            ),
+            activeRuntimeKeyRef.current,
+          )
+          if (running) runtime.thread.cancelRun()
+        })
+      }
     },
-    [commit],
+    [commit, signal],
   )
 
   const updateRuntimeRunning = useCallback(
@@ -142,8 +177,7 @@ export function useChatRuntimeRegistry(
         record => record.runtimeKey === runtimeKey,
       )
       if (!current || current.isRunning === isRunning) return
-      if (isRunning) reservationsRef.current.delete(runtimeKey)
-      else reservationsRef.current.delete(runtimeKey)
+      reservationsRef.current.delete(runtimeKey)
       commit(
         recordsRef.current.map(record =>
           record.runtimeKey === runtimeKey ? { ...record, isRunning } : record,
@@ -199,23 +233,29 @@ export function useChatRuntimeRegistry(
   )
 
   const detachAll = useCallback(() => {
-    for (const record of recordsRef.current) {
-      if (record.isRunning) record.runtime?.thread.cancelRun()
-    }
+    const running = new Set(
+      recordsRef.current.filter(r => r.isRunning).map(r => r.runtime),
+    )
+    bindings.current.clear()
     reservationsRef.current.clear()
     recordsRef.current = []
     activeRuntimeKeyRef.current = null
     setActiveRuntimeKeyState(null)
     setReservations([])
     setRecords([])
+    for (const runtime of running) runtime?.thread.cancelRun()
   }, [])
 
   useEffect(() => {
-    if (!signal) return
-    signal.addEventListener('abort', detachAll, { once: true })
+    const token = Symbol()
+    lifetime.current = token
+    if (signal?.aborted) detachAll()
+    else signal?.addEventListener('abort', detachAll, { once: true })
     return () => {
-      signal.removeEventListener('abort', detachAll)
-      detachAll()
+      signal?.removeEventListener('abort', detachAll)
+      queueMicrotask(() => {
+        if (lifetime.current === token) detachAll()
+      })
     }
   }, [signal, detachAll])
 
@@ -238,11 +278,13 @@ export function useChatRuntimeRegistry(
     return true
   }, [])
 
-  const releaseRun = useCallback((runtimeKey: string) => {
-    if (!reservationsRef.current.delete(runtimeKey)) return
-    setReservations([...reservationsRef.current])
-    setRecords([...recordsRef.current])
-  }, [])
+  const releaseRun = useCallback(
+    (runtimeKey: string) => {
+      if (!reservationsRef.current.delete(runtimeKey)) return
+      commit(recordsRef.current, activeRuntimeKeyRef.current)
+    },
+    [commit],
+  )
 
   const runningRuntimeKeys = useMemo(() => {
     const keys = records

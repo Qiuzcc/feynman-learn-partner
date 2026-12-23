@@ -106,7 +106,7 @@ describe('ChatRuntimeHost', () => {
     act(() => {
       result.current.activateRuntime(record('a'))
       result.current.attachRuntime('a', {
-        thread: { getState: () => ({ isRunning: true }) },
+        thread: { getState: () => ({ isRunning: true }), cancelRun: vi.fn() },
       } as unknown as AssistantRuntime)
       result.current.activateRuntime(record('b'))
     })
