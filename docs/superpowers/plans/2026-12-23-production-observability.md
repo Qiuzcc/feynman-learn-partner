@@ -534,7 +534,7 @@
 - 前置　Task 5、7、12、13、15。使用服务端 X-Request-Id、workspaceFetch(scope, fetchImpl)、ClientTelemetry.reportError(summary)。
 - 产出　`readRequestId(response: Response): string | undefined`。`ConversationApiError` 末尾新增可选 `requestId?: string`。`ChatTransportOptions.beginAttempt?: () => (id: string | undefined) => void` 在实际发送前取得本次尝试专用的响应回调，令牌仅在本地使用。`useClientTelemetry(): ClientTelemetry` 只读取 lib 中以 noop 为默认值的上下文，app 提供实现。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `badHeader → expect(readRequestId(response)).toBeUndefined()`
   - `stream200 → expect(copied).toContain(startId)`
@@ -544,17 +544,17 @@
   - `scopeChange → expect(reports).toHaveLength(0)`
   - `noResponse → expect(copied).toEqual([utc,release])`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter web exec vitest run src/lib/http/request-diagnostics.test.ts src/features/chat/runtime/chat-transport.test.ts src/features/chat/runtime/conversation-runtime-slot.test.tsx src/features/chat/components/assistant.test.tsx`，预期错误对象和建流后的失败提示无法获取对应请求号。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter web exec vitest run src/lib/http/request-diagnostics.test.ts src/features/chat/runtime/chat-transport.test.ts src/features/chat/runtime/conversation-runtime-slot.test.tsx src/features/chat/components/assistant.test.tsx`，预期错误对象和建流后的失败提示无法获取对应请求号。
 
-- [ ] **步骤 3　绑定请求尝试**　普通请求与流在收到响应时读取校验过的 UUID。保持 workspaceFetch 的来源、取消和身份规则，禁止手拼 traceparent。在 transport 的 fetch 内建立尝试，按 Scope、runtimeKey 和尝试代次关联响应、错误与流结束。继续调用 `attachRuntime(runtimeKey, runtime)` 返回的 release，不改注册表。重绑、草稿转正式会话或切换视图不重置在途编号。显式重试先清空旧编号，拒绝旧代次写回。无法确定错误归属时省略编号。
+- [x] **步骤 3　绑定请求尝试**　普通请求与流在收到响应时读取校验过的 UUID。保持 workspaceFetch 的来源、取消和身份规则，禁止手拼 traceparent。在 transport 的 fetch 内建立尝试，按 Scope、runtimeKey 和尝试代次关联响应、错误与流结束。继续调用 `attachRuntime(runtimeKey, runtime)` 返回的 release，不改注册表。重绑、草稿转正式会话或切换视图不重置在途编号。显式重试先清空旧编号，拒绝旧代次写回。无法确定错误归属时省略编号。
 
-- [ ] **步骤 4　提供复制入口**　错误提示提供用户主动复制的白名单摘要，只有 UTC 时间、当前客户端构建号、有效排障号或可用事件号。无编号、剪贴板拒绝保留原提示。客户端版本来自本次构建，用户关闭 RUM 仍可查看服务器返回的编号。
+- [x] **步骤 4　提供复制入口**　错误提示提供用户主动复制的白名单摘要，只有 UTC 时间、当前客户端构建号、有效排障号或可用事件号。无编号、剪贴板拒绝保留原提示。客户端版本来自本次构建，用户关闭 RUM 仍可查看服务器返回的编号。
 
-- [ ] **步骤 5　报告安全症状**　在已捕获的聊天失败入口调用 `reportError(summary)`，200 后错误沿用建流编号。409、身份取消和主动停止不报异常，不在 HTTP 工具或共享 UI 导入 SDK。测试复制结果无提示原文、账号、正文、堆栈或 URL。
+- [x] **步骤 5　报告安全症状**　在已捕获的聊天失败入口调用 `reportError(summary)`，200 后错误沿用建流编号。409、身份取消和主动停止不报异常，不在 HTTP 工具或共享 UI 导入 SDK。测试复制结果无提示原文、账号、正文、堆栈或 URL。
 
-- [ ] **步骤 6　验证通过**　重跑 `pnpm --filter web exec vitest run src/lib/http/request-diagnostics.test.ts src/features/chat/runtime/chat-transport.test.ts src/features/chat/runtime/conversation-runtime-slot.test.tsx src/features/chat/components/assistant.test.tsx`。另跑 `pnpm --filter web exec vitest run src/lib/http/workspace-fetch.test.ts src/features/chat/conversations/chat-runtime-registry.test.ts src/features/chat/runtime/chat-runtime-integration.test.tsx`，全部通过。并发对话、重试、登出、无响应、旧服务和禁用 RUM 均能显示正确提示，失败只出现一条客户端症状。
+- [x] **步骤 6　验证通过**　重跑 `pnpm --filter web exec vitest run src/lib/http/request-diagnostics.test.ts src/features/chat/runtime/chat-transport.test.ts src/features/chat/runtime/conversation-runtime-slot.test.tsx src/features/chat/components/assistant.test.tsx`。另跑 `pnpm --filter web exec vitest run src/lib/http/workspace-fetch.test.ts src/features/chat/conversations/chat-runtime-registry.test.ts src/features/chat/runtime/chat-runtime-integration.test.tsx`，全部通过。并发对话、重试、登出、无响应、旧服务和禁用 RUM 均能显示正确提示，失败只出现一条客户端症状。
 
-- [ ] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(web): 为失败请求提供可复制的排障信息"`。
+- [x] **步骤 7　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(web): 为失败请求提供可复制的排障信息"`。
 
 ### Task 17：跨端离线验收与私有 Source Map
 

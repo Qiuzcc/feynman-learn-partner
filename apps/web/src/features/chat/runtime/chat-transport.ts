@@ -1,4 +1,4 @@
-import { throwApiError } from '@/lib/http/request'
+import { readRequestId, throwApiError } from '@/lib/http/request'
 import { AssistantChatTransport } from '@assistant-ui/ai-sdk'
 import type { UIMessage } from 'ai'
 
@@ -9,6 +9,9 @@ type ChatTransportOptions = {
   scope: Scope
   threadId: string
   fetchImpl?: typeof fetch
+  beginAttempt?: (
+    signal?: AbortSignal | null,
+  ) => (id: string | undefined, status: number) => void
   beforeSend?: () => Promise<string>
   onUserMessage?: (threadId: string, message: UIMessage) => void
   getReplaceFromMessageId?: () => string | null
@@ -20,6 +23,7 @@ export function createChatTransport({
   scope,
   threadId,
   fetchImpl,
+  beginAttempt,
   beforeSend,
   onUserMessage,
   getReplaceFromMessageId,
@@ -31,7 +35,9 @@ export function createChatTransport({
   return new AssistantChatTransport({
     api: `${scope.origin}/chat/personalAssistant`,
     fetch: async (input, init) => {
+      const record = beginAttempt?.(init?.signal)
       const response = await send(input, init)
+      record?.(readRequestId(response), response.status)
       if (scope.kind === 'anonymous' && !response.ok)
         return throwApiError(response, scope.signal)
       return response

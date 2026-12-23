@@ -1,3 +1,4 @@
+import { ClientContext, noopClient } from '@/lib/telemetry'
 import { useEffect, type ReactNode } from 'react'
 import { RuntimeContext, preference, useConsent } from './context'
 import type { ClientRuntime } from './runtime'
@@ -29,7 +30,9 @@ export function TelemetryProvider({
   return (
     <RuntimeContext.Provider value={runtime}>
       {runtime && <BrowserPreference runtime={runtime} />}
-      {children}
+      <ClientContext.Provider value={runtime?.client ?? noopClient}>
+        {children}
+      </ClientContext.Provider>
     </RuntimeContext.Provider>
   )
 }

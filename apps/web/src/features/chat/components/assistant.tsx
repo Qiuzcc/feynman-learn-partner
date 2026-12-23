@@ -5,7 +5,9 @@ import { ChatProcessGroup, ChatReplyIndicator } from './chat-process'
 import { MermaidBlock } from '@/components/markdown/mermaid/block'
 import type { Scope } from '@/lib/workspace'
 import { KNOWLEDGE_DOC_COMMAND } from '@/lib/slash-commands'
-import { useCallback, useMemo, type FC } from 'react'
+import { clientRelease } from '@/lib/config'
+import { diagnosticText, type Diagnostic } from '@/lib/telemetry'
+import { useCallback, useState, useMemo, type FC } from 'react'
 import { useAuiState } from '@assistant-ui/react'
 import { useAISDKChat } from '@assistant-ui/ai-sdk'
 import type { UIMessage } from 'ai'
@@ -36,6 +38,7 @@ import { PublicModelMenu } from '@/components/workspace/public-model-menu'
 import { ModelSelector } from './model-selector'
 
 export type AssistantProps = {
+  diagnostic?: Diagnostic
   issue?: PublicServiceIssue
   onRetryOffline?: () => void
   actions?: Omit<ThreadActions, 'editableMessageId' | 'slashCommand'>
@@ -94,7 +97,28 @@ const ContextUsageSlot: FC<{
   )
 }
 
+function DiagnosticCopy({ details }: { details: Diagnostic }) {
+  const [result, setResult] = useState('')
+  const text = diagnosticText(details, clientRelease)
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setResult('已复制')
+    } catch {
+      setResult(text)
+    }
+  }
+  return (
+    <div className="flex flex-wrap gap-2 text-meta">
+      <button type="button" className="underline" onClick={copy}>
+        复制排障信息
+      </button>
+      <span role="status">{result}</span>
+    </div>
+  )
+}
 export const Assistant = ({
+  diagnostic,
   issue,
   onRetryOffline,
   actions,
@@ -177,11 +201,19 @@ export const Assistant = ({
       ProcessGroup: ChatProcessGroup,
       ToolFallback: ChatTool,
       Mermaid: MermaidBlock,
-      composerNotice: issue ? (
-        <ServiceFeedback issue={issue} onRetryOffline={onRetryOffline} />
-      ) : knowledgeDoc?.issue && !knowledgeDoc.run ? (
-        <ServiceFeedback issue={knowledgeDoc.issue} />
-      ) : null,
+      composerNotice:
+        issue || diagnostic || (knowledgeDoc?.issue && !knowledgeDoc.run) ? (
+          <>
+            {issue ? (
+              <ServiceFeedback issue={issue} onRetryOffline={onRetryOffline} />
+            ) : knowledgeDoc?.issue && !knowledgeDoc.run ? (
+              <ServiceFeedback issue={knowledgeDoc.issue} />
+            ) : null}
+            {diagnostic && (
+              <DiagnosticCopy key={diagnostic.time} details={diagnostic} />
+            )}
+          </>
+        ) : null,
       composerExtra:
         scope.kind === 'anonymous' ? (
           <PublicModelMenu
@@ -208,6 +240,7 @@ export const Assistant = ({
       onModelConfigChange,
       modelOptions,
       issue,
+      diagnostic,
       onRetryOffline,
       knowledgeDoc,
       hasKnowledgeDoc,

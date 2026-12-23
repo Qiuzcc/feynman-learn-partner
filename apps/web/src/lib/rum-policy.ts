@@ -1,3 +1,4 @@
+import { requestId } from './request-id'
 import type { ErrorSummary } from './telemetry'
 const paths = new Set([
   '/chat/personalAssistant',
@@ -31,13 +32,6 @@ export function routeTemplate(hash: string) {
   return match ? '/' + match[1] + '/:id' : 'unknown'
 }
 const frame = /^assets\/[a-zA-Z0-9_-]{1,90}[-.][\w-]{6,20}\.js:\d{1,8}:\d{1,8}$/
-export const requestId = (v: unknown) =>
-  typeof v === 'string' &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    v,
-  )
-    ? v
-    : undefined
 export function exception(summary: ErrorSummary) {
   return {
     type: 'error' as const,

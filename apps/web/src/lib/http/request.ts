@@ -4,6 +4,10 @@ import {
 } from '@feynman-learn-partner/contracts'
 import { MASTRA_URL } from '@/lib/config'
 
+import { requestId } from '../request-id'
+export function readRequestId(response: Response) {
+  return requestId(response.headers.get('X-Request-Id'))
+}
 export class ConversationApiError extends Error {
   constructor(
     message: string,
@@ -11,6 +15,7 @@ export class ConversationApiError extends Error {
     readonly results?: unknown,
     readonly code?: string,
     readonly issue?: PublicServiceIssue,
+    readonly requestId?: string,
   ) {
     super(message)
     this.name = 'ConversationApiError'
@@ -71,5 +76,12 @@ export async function throwApiError(
     // Keep the status-based message when the error body is not JSON.
   }
   signal?.throwIfAborted()
-  throw new ConversationApiError(message, response.status, results, code, issue)
+  throw new ConversationApiError(
+    message,
+    response.status,
+    results,
+    code,
+    issue,
+    readRequestId(response),
+  )
 }

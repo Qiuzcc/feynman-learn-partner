@@ -675,3 +675,26 @@ describe('ConversationRuntimeSlot', () => {
     expect(value.ensureDraftThread).not.toHaveBeenCalled()
   })
 })
+it('keeps the retry request id on late callbacks, including failed streams', async () => {
+  const target = document.createElement('div')
+  target.id = 'chat-runtime-view'
+  document.body.append(target)
+  try {
+    renderSlot()
+    const transport = mocks.createChatTransport.mock.calls.at(-1)?.[0]
+    const options = mocks.useChatRuntime.mock.calls.at(
+      -1,
+    )?.[0] as RuntimeOptions
+    const id = '2c37c25c-4909-4f76-b19b-410e1f814ddb'
+    act(() => {
+      const old = transport.beginAttempt()
+      const retry = transport.beginAttempt()
+      retry(id, 200)
+      old('expired', 500)
+      options.onError()
+    })
+    expect(mocks.assistant.mock.calls.at(-1)?.[0].diagnostic.requestId).toBe(id)
+  } finally {
+    target.remove()
+  }
+})
