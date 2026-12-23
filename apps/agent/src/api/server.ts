@@ -160,6 +160,7 @@ export async function startBackend(options: BackendOptions) {
     runtime: backend.runtime,
   })
   mountChat(app, requireOwner, {
+    telemetry: options.telemetry ?? noopTelemetry,
     db: options.pools.db,
     mastra: backend.mastra,
     memory: backend.memory,

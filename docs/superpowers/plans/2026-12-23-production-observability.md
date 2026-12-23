@@ -247,7 +247,7 @@
 - 前置　Task 5、6。使用 requestContext(request)、classifyPublicIssue(input)、OperationHandle。
 - 产出　`observeChat(handle: OperationHandle): ChatObserver` 提供 `firstText(): void`、`note(reason: ChatReason): void`、`settle(): void`。通过 `mark('first_text')` 触发首文本耗时。仅传事件种类和固定原因。沿用 `OperationHandle.issue(value: PublicIssue): void`。
 
-- [ ] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
+- [x] **步骤 1　编写失败测试**　在本项列出的测试文件中加入以下用例和断言。
 
   - `stream200 → expect([status,outcomes]).toEqual([200,["failed"]])`
   - `quotaThenError → expect(outcomes).toEqual(["rejected"])`
@@ -255,15 +255,15 @@
   - `emptyStream → expect(firstTextMs).toEqual([])`
   - `searchFallback → expect([issues.length,outcome]).toEqual([1,"succeeded"])`
 
-- [ ] **步骤 2　确认失败**　运行 `pnpm --filter agent exec vitest run src/observability/chat-operation.test.ts`，预期缺少收敛多个异步结束路径的观察器。
+- [x] **步骤 2　确认失败**　运行 `pnpm --filter agent exec vitest run src/observability/chat-operation.test.ts`，预期缺少收敛多个异步结束路径的观察器。
 
-- [ ] **步骤 3　观察建流和文本阶段**　通过 `mountChat` 依赖传入 `telemetry?: Telemetry`。在实际调用入口建 `chat.stream`，捕获本次请求上下文。建流失败直接收尾。复用现有 `withLifecycle` 和错误转换点观察生成异常、错误帧、`data-public-service`、reader 失败。仅在首个可见文本块交付时 mark，忽略工具、推理、空白与后续文本。
+- [x] **步骤 3　观察建流和文本阶段**　通过 `mountChat` 依赖传入 `telemetry?: Telemetry`。在实际调用入口建 `chat.stream`，捕获本次请求上下文。建流失败直接收尾。复用现有 `withLifecycle` 和错误转换点观察生成异常、错误帧、`data-public-service`、reader 失败。仅在首个可见文本块交付时 mark，忽略工具、推理、空白与后续文本。
 
-- [ ] **步骤 4　合并结束路径**　保持背压、取消和 `memory.settled` 的等待顺序。收尾完成只调用一次 finish。优先保留已知原因，拒绝派生的通用错误不覆盖拒绝，先发生的业务失败不因随后取消而改变。主动停止记 cancelled，不明断开记 interrupted，收尾失败单测，搜索降级只记 issue。
+- [x] **步骤 4　合并结束路径**　保持背压、取消和 `memory.settled` 的等待顺序。收尾完成只调用一次 finish。优先保留已知原因，拒绝派生的通用错误不覆盖拒绝，先发生的业务失败不因随后取消而改变。主动停止记 cancelled，不明断开记 interrupted，收尾失败单测，搜索降级只记 issue。
 
-- [ ] **步骤 5　验证通过**　重跑 `pnpm --filter agent exec vitest run src/observability/chat-operation.test.ts`。再执行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/chat.integration.ts tests/integration/api/guest-chat.integration.ts`。逐帧对比原协议，首文本只记一次，断流不挂起，额度结算次数不变。
+- [x] **步骤 5　验证通过**　重跑 `pnpm --filter agent exec vitest run src/observability/chat-operation.test.ts`。再执行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/chat.integration.ts tests/integration/api/guest-chat.integration.ts`。逐帧对比原协议，首文本只记一次，断流不挂起，额度结算次数不变。
 
-- [ ] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(chat): 记录流式聊天阶段和业务终态"`。
+- [x] **步骤 6　检查并提交**　按全局约束核对本项差异后执行 `git commit -m "feat(chat): 记录流式聊天阶段和业务终态"`。
 
 ### Task 8：文档保存、工作流和重启恢复
 

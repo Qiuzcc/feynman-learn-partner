@@ -1,3 +1,5 @@
+import { createTelemetry } from '../../../src/observability/telemetry'
+import type { Signal } from '../../../src/observability/operation'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test from 'node:test'
@@ -56,7 +58,9 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
   const providers = await startProviders()
   const firstUrl = 'http://127.0.0.1:4201'
   const secondUrl = 'http://127.0.0.1:4202'
+  const signals: Signal[] = []
   const options = {
+    telemetry: createTelemetry(s => signals.push(s)),
     pools,
     secret: 'backend-test-secret-at-least-32-characters',
     encryptionKey,
@@ -426,6 +430,12 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
       true,
     )
 
+    const failedId = failedStream.headers.get('x-request-id')
+    assert.ok(failedId)
+    assert.deepEqual(
+      signals.filter(s => s.requestId === failedId).map(s => s.outcome),
+      ['failed'],
+    )
     const cancelGate = deferred()
     releaseGate = cancelGate.resolve
     providers.setChatGate(cancelGate.promise)

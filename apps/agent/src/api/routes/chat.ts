@@ -1,3 +1,6 @@
+import { requestContext as httpContext } from '../http-telemetry'
+import { noopTelemetry, type Telemetry } from '../../observability/telemetry'
+import { observeChat } from '../../observability/chat-operation'
 import { sql } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import { publicError } from '../../services/guest/errors'
@@ -71,6 +74,7 @@ const requestSchema = z
   .strict()
 type Env = { Variables: { owner: Owner } }
 export type ChatDeps = {
+  telemetry?: Telemetry
   mastra: Mastra
   memory: Memory
   execution: ReturnType<typeof executionFor>
@@ -136,6 +140,7 @@ function withLifecycle<T>(
   source: ReadableStream<T>,
   signal: AbortSignal,
   onFinally: () => Promise<void>,
+  observer: ReturnType<typeof observeChat>,
 ): ReadableStream<T> {
   const reader = source.getReader()
   let finalized = false
@@ -147,6 +152,7 @@ function withLifecycle<T>(
     await onFinally()
   }
   const cancel = () => {
+    observer.note({ outcome: signal.aborted ? 'interrupted' : 'cancelled' })
     cancellation ??= (async () => {
       try {
         await reader.cancel()
@@ -170,6 +176,7 @@ function withLifecycle<T>(
         }
         controller.enqueue(value)
       } catch (error) {
+        observer.note({ outcome: 'failed', code: 'stream' })
         await finalize()
         controller.error(error)
       }
@@ -296,6 +303,36 @@ export function chatFor(deps: ChatDeps) {
   const contextService = new ContextService(deps.memory)
 
   async function streamChat(owner: Owner, request: Request): Promise<Response> {
+    const observer = observeChat(
+      (deps.telemetry ?? noopTelemetry).beginOperation('chat.stream', {
+        ...httpContext(request),
+        actor: owner.kind,
+      }),
+    )
+    try {
+      return await startChat(owner, request, observer)
+    } catch (error) {
+      recordFailure(observer, error)
+      observer.settle()
+      throw error
+    }
+  }
+  function recordFailure(
+    observer: ReturnType<typeof observeChat>,
+    error: unknown,
+  ) {
+    if (!observer.issue(publicError(error)?.payload()))
+      observer.note(
+        errorResponse(error).status < 500
+          ? { outcome: 'rejected', code: 'validation' }
+          : { outcome: 'failed', code: 'stream' },
+      )
+  }
+  async function startChat(
+    owner: Owner,
+    request: Request,
+    observer: ReturnType<typeof observeChat>,
+  ) {
     rejectClientIdentity(request)
     const body = parseWith(requestSchema, await parseJson(request))
     const anonymous = owner.kind === 'anonymous'
@@ -413,6 +450,7 @@ export function chatFor(deps: ChatDeps) {
           const providerOptions =
             await deps.runtime.reasoningProviderOptions(requestContext)
           const steps: Array<{ usage: unknown; modelId?: string }> = []
+          observer.generation()
           const stream = await handleChatStream({
             mastra: deps.mastra,
             agentId: 'personalAssistant',
@@ -460,7 +498,19 @@ export function chatFor(deps: ChatDeps) {
                 return { usage: part.totalUsage, steps: [...steps] }
               return undefined
             },
-            onError: () => 'Chat generation failed',
+            onError: error => {
+              if (
+                !observer.issue(
+                  guest?.blocked?.payload() ?? publicError(error)?.payload(),
+                )
+              )
+                observer.note(
+                  abortSignal.aborted
+                    ? { outcome: 'interrupted' }
+                    : { outcome: 'failed', code: 'stream' },
+                )
+              return 'Chat generation failed'
+            },
           })
           let sentIssue = false
           const visibleStream = filterWorkingMemoryToolEvents(
@@ -469,6 +519,7 @@ export function chatFor(deps: ChatDeps) {
             new TransformStream<UIMessageChunk, UIMessageChunk>({
               transform(chunk, controller) {
                 if (guest?.blocked) {
+                  observer.issue(guest.blocked.payload())
                   if (!sentIssue)
                     controller.enqueue({
                       type: 'data-public-service',
@@ -478,9 +529,16 @@ export function chatFor(deps: ChatDeps) {
                   sentIssue = true
                   if (chunk.type !== 'finish') return
                 }
+                if (chunk.type === 'error')
+                  observer.note({ outcome: 'failed', code: 'stream' })
+                if (chunk.type === 'text-delta' && chunk.delta.trim())
+                  observer.firstText()
+                if (chunk.type === 'data-public-service')
+                  observer.issue(chunk.data)
                 controller.enqueue(chunk)
               },
               flush(controller) {
+                if (guest?.blocked) observer.issue(guest.blocked.payload())
                 if (!sentIssue && guest?.blocked)
                   controller.enqueue({
                     type: 'data-public-service',
@@ -509,20 +567,26 @@ export function chatFor(deps: ChatDeps) {
               ),
           })
           const response = createUIMessageStreamResponse({
-            stream: withLifecycle(compacted, abortSignal, async () => {
-              try {
-                await withExecutionFence(execution, () =>
-                  deps.memory.settled({
-                    threadId: thread.id,
-                    resourceId: owner.resourceId,
-                  }),
-                )
-              } catch (error) {
-                lifecycleError = error
-              } finally {
-                completion.resolve()
-              }
-            }),
+            stream: withLifecycle(
+              compacted,
+              abortSignal,
+              async () => {
+                try {
+                  await withExecutionFence(execution, () =>
+                    deps.memory.settled({
+                      threadId: thread.id,
+                      resourceId: owner.resourceId,
+                    }),
+                  )
+                } catch (error) {
+                  observer.note({ outcome: 'failed', code: 'memory' })
+                  lifecycleError = error
+                } finally {
+                  completion.resolve()
+                }
+              },
+              observer,
+            ),
           })
           ready.resolve(response)
           await completion.promise
@@ -539,7 +603,14 @@ export function chatFor(deps: ChatDeps) {
         }
       },
     )
-    void work.catch(error => ready.reject(error))
+    void work.then(
+      () => observer.settle(),
+      error => {
+        recordFailure(observer, error)
+        observer.settle()
+        ready.reject(error)
+      },
+    )
     return ready.promise
   }
 
