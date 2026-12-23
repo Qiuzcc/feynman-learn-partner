@@ -265,3 +265,13 @@ it('evicts an inactive draft when its last reservation expires', () => {
   })
   expect(result.current.getRuntimeForThread('a')).toBeNull()
 })
+
+it('does not reactivate a cancelled workspace from a late callback', () => {
+  const controller = new AbortController()
+  const { result } = renderHook(() => useChatRuntimeRegistry(controller.signal))
+  const registry = result.current
+  act(() => controller.abort())
+  act(() => registry.activateRuntime(record('late')))
+  expect(result.current.records).toEqual([])
+  expect(registry.tryReserveRun('late', 'late')).toBe(false)
+})

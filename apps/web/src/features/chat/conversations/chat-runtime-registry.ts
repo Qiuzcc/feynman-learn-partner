@@ -55,6 +55,7 @@ export function useChatRuntimeRegistry(
 
   const commit = useCallback(
     (nextRecords: ChatRuntimeRecord[], activeRuntimeKey: string | null) => {
+      if (signal?.aborted) return
       const retained = nextRecords.filter(
         record =>
           record.runtimeKey === activeRuntimeKey ||
@@ -71,7 +72,7 @@ export function useChatRuntimeRegistry(
       setReservations([...reservationsRef.current])
       setRecords(retained)
     },
-    [],
+    [signal],
   )
 
   const getRuntimeForThread = useCallback(
@@ -249,34 +250,41 @@ export function useChatRuntimeRegistry(
   useEffect(() => {
     const token = Symbol()
     lifetime.current = token
-    if (signal?.aborted) detachAll()
-    else signal?.addEventListener('abort', detachAll, { once: true })
-    return () => {
-      signal?.removeEventListener('abort', detachAll)
+    const release = () => {
       queueMicrotask(() => {
         if (lifetime.current === token) detachAll()
       })
     }
+    if (signal?.aborted) release()
+    else signal?.addEventListener('abort', detachAll, { once: true })
+    return () => {
+      signal?.removeEventListener('abort', detachAll)
+      release()
+    }
   }, [signal, detachAll])
 
-  const tryReserveRun = useCallback((runtimeKey: string, threadId: string) => {
-    const alreadyReserved = reservationsRef.current.has(runtimeKey)
-    const alreadyRunning = recordsRef.current.some(
-      record => record.runtimeKey === runtimeKey && record.isRunning,
-    )
-    if (alreadyReserved || alreadyRunning) return true
-    const runningKeys = new Set(
-      recordsRef.current
-        .filter(record => record.isRunning)
-        .map(record => record.runtimeKey),
-    )
-    for (const key of reservationsRef.current.keys()) runningKeys.add(key)
-    if (runningKeys.size >= MAX_CONCURRENT_RUNS) return false
-    reservationsRef.current.set(runtimeKey, threadId)
-    setReservations([...reservationsRef.current])
-    setRecords([...recordsRef.current])
-    return true
-  }, [])
+  const tryReserveRun = useCallback(
+    (runtimeKey: string, threadId: string) => {
+      if (signal?.aborted) return false
+      const alreadyReserved = reservationsRef.current.has(runtimeKey)
+      const alreadyRunning = recordsRef.current.some(
+        record => record.runtimeKey === runtimeKey && record.isRunning,
+      )
+      if (alreadyReserved || alreadyRunning) return true
+      const runningKeys = new Set(
+        recordsRef.current
+          .filter(record => record.isRunning)
+          .map(record => record.runtimeKey),
+      )
+      for (const key of reservationsRef.current.keys()) runningKeys.add(key)
+      if (runningKeys.size >= MAX_CONCURRENT_RUNS) return false
+      reservationsRef.current.set(runtimeKey, threadId)
+      setReservations([...reservationsRef.current])
+      setRecords([...recordsRef.current])
+      return true
+    },
+    [signal],
+  )
 
   const releaseRun = useCallback(
     (runtimeKey: string) => {
