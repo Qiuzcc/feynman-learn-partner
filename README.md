@@ -79,7 +79,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-`pnpm env:init` 根据 [.env.example](.env.example) 创建或补齐根目录的 `.env`，自动生成数据库密码和后端密钥，并填入连接串中的密码占位符。重复执行会保留已填写的值。首次初始化后，请将 `.env` 加密备份到项目目录之外，不要提交到 Git。
+`pnpm env:init` 根据 [.env.example](.env.example) 创建或补齐根目录的 `.env`，自动生成数据库密码和后端密钥，并填入连接串中的密码占位符。重复执行会补齐游客公共服务变量和注释，并按模板顺序整理连续的公共服务配置，保留已填写的值和自定义备注。首次初始化后，请将 `.env` 加密备份到项目目录之外，不要提交到 Git。
 
 `pnpm db:up` 通过 Docker 启动 PostgreSQL 17。`pnpm dev` 在本机同时启动后端和 Web 前端，数据库迁移需要单独执行。
 
@@ -305,7 +305,7 @@ pnpm selfhost:init
 pnpm selfhost:build
 ```
 
-`pnpm selfhost:init` 等价于 `pnpm env:init --selfhost`，只创建或补齐 `.env.selfhost`，不读取开发配置。请将两个环境的配置分别加密备份到仓库外。Compose 会启动 PostgreSQL、执行迁移，再启动后端和 Web。打开 [http://127.0.0.1:8080](http://127.0.0.1:8080) 注册或登录。默认仅允许本机访问，开放注册，关闭观测数据采集。
+`pnpm selfhost:init` 等价于 `pnpm env:init --selfhost`，只创建或补齐 `.env.selfhost`，同样会补齐游客公共服务变量的注释，不读取开发配置。请将两个环境的配置分别加密备份到仓库外。Compose 会启动 PostgreSQL、执行迁移，再启动后端和 Web。打开 [http://127.0.0.1:8080](http://127.0.0.1:8080) 注册或登录。默认仅允许本机访问，开放注册，关闭观测数据采集。
 
 ### 常用命令
 
