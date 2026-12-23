@@ -6,54 +6,61 @@ export async function createProbe() {
     '../../src/api/http-telemetry.ts',
     import.meta.url,
   )
-  const { httpObserver } = await tsImport(
-    '../../src/observability/arms.ts',
-    import.meta.url,
-  )
+  const { armsOptions, httpObserver } = await import('../../dist/apm.mjs')
+  const { NodeSDK } = await import('@loongsuite/cms_node_sdk')
   const spans = []
-  const sdk = {
-    getContextManager: () => ({
-      active: () => ({}),
-      with: (_, next) => next(),
+  // Embedded mode uses the real propagator, sampler and tracer without cloud export.
+  const sdk = new NodeSDK({
+    ...armsOptions({
+      mode: 'dev',
+      rootPercent: 100,
+      licenseKey: 'fixture',
+      serviceName: 'test',
+      workspace: 'test',
+      regionId: 'cn-hangzhou',
+      networkStrategy: 'public',
     }),
-    getPropagationManager: () => ({ extract: (_, headers) => headers }),
-    getTracerManager: () => ({
-      deleteSpan: () => ({}),
-      setSpan: () => ({}),
-      getTracer: () => ({
-        startSpan(name, { attributes }, parent) {
-          const span = {
-            name,
-            parent: parent.traceparent?.split('-')[2],
-            requestId: attributes['flp.request_id'],
-          }
-          return {
-            setAttribute: (_, status) => {
-              span.status = status
-            },
-            setStatus() {},
-            addEvent() {},
-            end() {
-              spans.push(span)
-            },
-          }
+    exportMode: 'rum',
+    spanProcessors: [
+      {
+        setContextManager() {},
+        onStart() {},
+        onEnd(span) {
+          spans.push(span)
         },
-      }),
-    }),
-  }
+        async forceFlush() {},
+        async shutdown() {},
+      },
+    ],
+  })
+  sdk.start()
   const app = new Hono()
   app.use('*', httpTelemetry({ http: httpObserver(sdk) }))
   app.post('/chat/personalAssistant', c => c.text('PRIVATE_TEST_SENTINEL', 500))
-  return async headers => {
+  async function probe(headers) {
     const response = await app.request('/chat/personalAssistant', {
       method: 'POST',
       headers,
     })
+    const requestId = response.headers.get('X-Request-Id')
+    assert.ok(requestId)
     const span = spans.pop()
-    assert.equal(span.status, 500)
-    assert.equal(span.requestId, response.headers.get('X-Request-Id'))
-    return span
+    if (!span) return { requestId }
+    assert.equal(spans.length, 0)
+    assert.equal(span.attributes['http.response.status_code'], 500)
+    assert.equal(span.attributes['flp.request_id'], requestId)
+    assert.equal(span.name, 'POST /chat/personalAssistant')
+    assert.ok(
+      !JSON.stringify(span.attributes).includes('PRIVATE_TEST_SENTINEL'),
+    )
+    return {
+      requestId,
+      traceId: span.spanContext().traceId,
+      parent: span.parentSpanContext?.spanId,
+    }
   }
+  probe.close = () => sdk.shutdown()
+  return probe
 }
 
 import { mkdtemp, copyFile, writeFile, rm } from 'node:fs/promises'
@@ -97,5 +104,22 @@ export async function checkBootstrap() {
     }
   } finally {
     await rm(dir, { recursive: true, force: true })
+  }
+}
+
+// Only the SDK itself should decide whether a remote parent is sampled.
+export async function checkSampling() {
+  const probe = await createProbe()
+  try {
+    const parent = '00-' + 'a'.repeat(32) + '-' + 'b'.repeat(16)
+    const sampled = await probe({ traceparent: parent + '-01' })
+    assert.equal(sampled.traceId, 'a'.repeat(32))
+    assert.equal(sampled.parent, 'b'.repeat(16))
+    const unsampled = await probe({ traceparent: parent + '-00' })
+    assert.equal(unsampled.traceId, undefined)
+    assert.ok(unsampled.requestId)
+    assert.notEqual(sampled.requestId, unsampled.requestId)
+  } finally {
+    await probe.close()
   }
 }

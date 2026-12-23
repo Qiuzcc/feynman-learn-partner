@@ -83,9 +83,10 @@ async function smoke() {
     })
   }
   build('agent', 'build')
-  const { checkBootstrap } =
+  const { checkBootstrap, checkSampling } =
     await import('../apps/agent/tests/smoke/telemetry.smoke.mjs')
   await checkBootstrap()
+  await checkSampling()
   await verifyBuild('agent', 'apps/agent/dist')
   build('web', 'build', { VITE_BACKEND_BASE_URL: '' })
   await verifyBuild('web', 'apps/web/out')

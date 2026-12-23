@@ -180,6 +180,6 @@ export async function exercise(
     }
   } finally {
     requests.dispose()
-    await browser.close()
+    await Promise.all([browser.close(), probe.close()])
   }
 }
