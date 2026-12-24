@@ -208,7 +208,9 @@ pnpm dev:desktop
 
 ### GitHub 打包官方版
 
-[Desktop installers 工作流](.github/workflows/desktop.yml) 分别生成 macOS Apple Silicon、macOS Intel 的 DMG 和 Windows x64 的 NSIS EXE。三个安装包都未签名，macOS 版本未经公证，安装时系统可能提示风险或阻止运行。CI 默认关闭遥测。
+[Desktop installers 工作流](.github/workflows/desktop.yml) 分别生成 macOS Apple Silicon、macOS Intel 的 DMG 和 Windows x64 的 NSIS EXE。CI 默认关闭遥测。
+
+两个 macOS 版本都使用 Ad-hoc 签名。上传前，CI 会校验 DMG 并挂载镜像，检查应用的签名类型和嵌套组件的签名完整性。校验失败会阻止发布。Ad-hoc 签名无法证明开发者身份，应用也未经 Apple 公证，macOS 仍可能阻止打开。Windows 安装包未签名。
 
 1. 在仓库 **Settings → Secrets and variables → Actions → Variables** 中添加 `VITE_BACKEND_BASE_URL`，例如 `https://learn.example.org`。使用非回环 HTTPS 地址，不含路径、参数或密钥。该地址会写入客户端。无需上传任何环境文件。
 2. 工作流进入默认分支后，在 **Actions → Desktop installers → Run workflow** 选择分支手动试打包。各平台会执行桌面端类型检查、测试及构建。运行结束后在 **Artifacts** 下载对应平台的压缩包。手动运行不会创建 Release。
