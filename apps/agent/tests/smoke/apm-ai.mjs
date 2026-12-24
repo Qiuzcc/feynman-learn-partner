@@ -39,9 +39,9 @@ async function withModel(options, exercise) {
   }
 }
 
-export async function runAi() {
+async function basic(options) {
   const replies = []
-  const result = await withModel({ enabled: false }, async ({ origin }) => {
+  const result = await withModel(options, async ({ origin }) => {
     for (const route of ['direct', 'agent']) {
       const response = await fetch(origin + '/ai/' + route)
       replies.push(await response.text())
@@ -49,9 +49,46 @@ export async function runAi() {
   })
   assert.deepEqual(replies, ['OK', 'OK'])
   assert.equal(result.attempts.length, 2)
+  return result
+}
+function descendant(spans, span, root) {
+  for (let i = 0; span && i < spans.length; i++) {
+    if (span.traceId !== root.traceId) return false
+    if (span.parent === root.spanId) return true
+    span = spans.find(s => s.spanId === span.parent)
+  }
+  return false
+}
+export async function runAi() {
+  const result = await basic({ enabled: false })
   assert.equal(result.spans.length, 0)
   assert.equal(
     result.metrics.length + result.traces.length + result.metadata.length,
     0,
   )
+  for (const source of [true, false]) {
+    const { spans } = await basic({ source })
+    for (const route of ['direct', 'agent']) {
+      const server = spans.find(
+        s => s.kind === 1 && s.name === 'GET /ai/' + route,
+      )
+      assert.ok(server)
+      const children = spans.filter(s => descendant(spans, s, server))
+      const models = children.filter(
+        s => s.attributes['gen_ai.operation.name'] === 'chat',
+      )
+      assert.equal(models.length, 1, route + ' model count')
+      if (route === 'agent') {
+        assert.equal(
+          models[0].attributes['gen_ai.mastra.span_type'],
+          'model_inference',
+        )
+        assert.ok(
+          children.some(
+            s => s.attributes['gen_ai.mastra.span_type'] === 'agent_run',
+          ),
+        )
+      }
+    }
+  }
 }

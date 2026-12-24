@@ -49,11 +49,11 @@
 
 **文件** `src/observability/{ai-hooks,ai-hooks.test,arms,arms.test}.ts`、`tests/smoke/apm-ai.mjs`。
 
-- [ ] 更新 `arms.test.ts` 原先关闭 Mastra 的断言。测试正常和注册失败两种配置。用 `ai-hooks.test.ts` 验证同一模块重复调用只注册一次，注册抛错只告警一次且不回显异常。每个测试隔离模块缓存，不在 Vitest 主进程安装真实钩子。
-- [ ] 扩展 `runAi()`，在 `source: true` 和 `source: false` 下分别开启 APM，根采样 100%。对每个独立请求找到真实服务端 Span，沿父 ID 验证模型 Span 的归属。直接调用至少有模型 Span，Agent 调用还要有 `agent_run` 和 `model_inference`。
-- [ ] 运行 `pnpm --filter agent test src/observability` 与 `node apps/agent/tests/smoke/apm-native.mjs ai`，预期旧实现没有 AI 模型 Span。不能将 HTTP 出站 Span 算作成功。
-- [ ] 新增 `registerAiHooks(): boolean`，内部使用 `node:module` 的 `register('@loongsuite/cms_node_sdk/import-hooks', import.meta.url)`，缓存成功或失败。失败返回 false，输出一次 `APM_AI_HOOK_INIT_FAILED`。在现有 `createArmsTelemetry` 构造 SDK 前调用。保持 `bootService` 和适配器的对外入参不变。
-- [ ] 将 `armsOptions` 增加第二参数 `aiEnabled: boolean`，调用方显式传入注册结果。保留先全关后选择启用的顺序。以下断言定义有效配置，失败时两个插件的 `enabled` 均为 false，原先开启的插件保持启用。
+- [x] 更新 `arms.test.ts` 原先关闭 Mastra 的断言。测试正常和注册失败两种配置。用 `ai-hooks.test.ts` 验证同一模块重复调用只注册一次，注册抛错只告警一次且不回显异常。每个测试隔离模块缓存，不在 Vitest 主进程安装真实钩子。
+- [x] 扩展 `runAi()`，在 `source: true` 和 `source: false` 下分别开启 APM，根采样 100%。对每个独立请求找到真实服务端 Span，沿父 ID 验证模型 Span 的归属。直接调用至少有模型 Span，Agent 调用还要有 `agent_run` 和 `model_inference`。
+- [x] 运行 `pnpm --filter agent test src/observability` 与 `node apps/agent/tests/smoke/apm-native.mjs ai`，预期旧实现没有 AI 模型 Span。不能将 HTTP 出站 Span 算作成功。
+- [x] 新增 `registerAiHooks(): boolean`，内部使用 `node:module` 的 `register('@loongsuite/cms_node_sdk/import-hooks', import.meta.url)`，缓存成功或失败。失败返回 false，输出一次 `APM_AI_HOOK_INIT_FAILED`。在现有 `createArmsTelemetry` 构造 SDK 前调用。保持 `bootService` 和适配器的对外入参不变。
+- [x] 将 `armsOptions` 增加第二参数 `aiEnabled: boolean`，调用方显式传入注册结果。保留先全关后选择启用的顺序。以下断言定义有效配置，失败时两个插件的 `enabled` 均为 false，原先开启的插件保持启用。
 
 ```ts
 expect(options.instrumentations).toMatchObject({
@@ -65,8 +65,8 @@ expect(options.instrumentations).toMatchObject({
 expect(options.content?.genai?.enabled).toBe(false)
 ```
 
-- [ ] 运行 `pnpm --filter agent test src/observability`、`pnpm --filter agent typecheck`、`pnpm --filter agent build`、`node apps/agent/tests/smoke/apm-native.mjs all`。预期两个入口真实命中，现有 HTTP、日志和运行时场景全部通过。记录 Node 26 的 DEP0205 提示，不屏蔽全局警告。
-- [ ] 提交 `feat(agent): 按需加载 Mastra 和 Vercel AI 自动插桩`。
+- [x] 运行 `pnpm --filter agent test src/observability`、`pnpm --filter agent typecheck`、`pnpm --filter agent build`、`node apps/agent/tests/smoke/apm-native.mjs all`。预期两个入口真实命中，现有 HTTP、日志和运行时场景全部通过。记录 Node 26 的 DEP0205 提示，不屏蔽全局警告。
+- [x] 提交 `feat(agent): 按需加载 Mastra 和 Vercel AI 自动插桩`。
 
 ### Task 3：验证用量、重复采集与正文边界
 

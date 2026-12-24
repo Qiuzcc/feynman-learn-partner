@@ -6,6 +6,7 @@ import {
   protectNetworkMetrics,
 } from './http-policy'
 import { readFileSync } from 'node:fs'
+import { registerAiHooks } from './ai-hooks'
 import type { ApmDebug } from './debug'
 import type { ApmConfig } from '../config/apm'
 import { createTelemetry, type Telemetry } from './telemetry'
@@ -28,6 +29,7 @@ function release() {
 }
 export function armsOptions(
   c: ApmConfig & Pick<NodeSDKConfiguration, 'spanProcessors'>,
+  aiEnabled: boolean,
 ): NodeSDKConfiguration {
   const { mode, rootPercent, ...connection } = c
   const policy = networkPolicy()
@@ -51,6 +53,12 @@ export function armsOptions(
     instrumentations: {
       ...Object.fromEntries(plugins.map(k => [k, { enabled: false }])),
       ...policy.instrumentations,
+      mastra: { enabled: aiEnabled, contentCapture: { mode: 'none' } },
+      vercel_ai: {
+        enabled: aiEnabled,
+        captureContent: 'NO_CONTENT',
+        emitEvents: false,
+      },
       console: { enabled: true },
       pino: { enabled: true },
       winston: { enabled: true },
@@ -82,7 +90,7 @@ export async function createArmsTelemetry(
   config: ApmConfig,
   debug?: ApmDebug,
 ): Promise<Telemetry> {
-  const sdk = new NodeSDK(armsOptions(config))
+  const sdk = new NodeSDK(armsOptions(config, registerAiHooks()))
   try {
     protectNetworkMetrics(sdk)
     sdk.start()
