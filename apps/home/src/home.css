@@ -246,3 +246,64 @@ small {
     aspect-ratio: 1/2;
   }
 }
+.tabs,
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.tabs {
+  margin-bottom: 18px;
+}
+.tabs button {
+  padding: 8px 18px;
+  border-radius: 10px;
+  color: #4c5b74;
+  font-size: 14px;
+  font-weight: 550;
+}
+.tabs button[aria-pressed='true'] {
+  color: #1d4ed8;
+  background: white;
+  box-shadow: 0 3px 12px #18378216;
+}
+.controls button {
+  font-size: 23px;
+  line-height: 1;
+  width: 34px;
+  height: 34px;
+  border-radius: 20px;
+}
+.controls button:disabled {
+  color: #adb6c9;
+  cursor: default;
+}
+.controls #play {
+  font-size: 14px;
+  color: #1d4ed8;
+  background: #edf3ff;
+  width: 68px;
+  font-weight: 600;
+}
+#retry {
+  color: #1d4ed8;
+  margin-top: 16px;
+}
+@media (max-width: 680px) {
+  .tabs button {
+    font-size: 13px;
+    padding: 8px 6px;
+  }
+  .tabs,
+  .controls {
+    gap: 1px;
+  }
+  .controls #play {
+    width: 50px;
+    font-size: 13px;
+  }
+  .controls button {
+    width: 29px;
+  }
+}
