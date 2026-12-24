@@ -42,10 +42,11 @@ export async function checkDesktop(enabled = false) {
     const partition =
       'persist:flp-' +
       createHash('sha256').update('http://127.0.0.1:4111').digest('hex')
+    // An old installation's preference must not override the deployment configuration.
     if (enabled)
       await writeFile(
         join(dir, 'diagnostics-selfhost-' + partition.slice(8) + '.txt'),
-        'yes',
+        'no',
       )
     await writeFile(
       join(dir, 'package.json'),
@@ -55,7 +56,6 @@ export async function checkDesktop(enabled = false) {
       join(dir, 'entry.cjs'),
       `const {app,session}=require('electron')
  app.setPath('userData',__dirname)
- require('electron').dialog.showMessageBoxSync=()=>1
  globalThis.wire=[]
  globalThis.fetch=async (url,options)=>{if(options.body)globalThis.wire.push(JSON.parse(options.body));return new Response(null,{status:204})}
  require('node:net').Socket.prototype.connect=function(){throw Error('No external connections')}
@@ -88,10 +88,10 @@ export async function checkDesktop(enabled = false) {
     await window.waitForLoadState('domcontentloaded')
     assert.ok(window.url().startsWith('app://mastra-shell/index.html'))
     if (enabled) {
-      const allowed = await window.evaluate(
+      const active = await window.evaluate(
         async () => (await window.diagnostics.read()).enabled,
       )
-      assert.ok(allowed, 'diagnostics read failed')
+      assert.ok(active, 'diagnostics read failed')
       await window.waitForFunction(() => !!window.RumSDK, null, {
         timeout: 4000,
       })
@@ -122,19 +122,13 @@ export async function checkDesktop(enabled = false) {
           .filter(e => e.message === 'script.client_error').length,
         1,
       )
-      await app.evaluate(({ Menu }) => {
-        const choice = Menu.getApplicationMenu().items.find(
-          e => e.label === '诊断',
-        ).submenu.items[0]
-        choice.click()
-      })
       assert.equal(
         await app.evaluate(({ ipcMain }) =>
           ipcMain.listenerCount('arms:rum-bridge'),
         ),
-        0,
+        1,
       )
-      console.log('Electron real SDK bridge and revoke OK')
+      console.log('Electron automatic startup and real SDK bridge OK')
       return
     }
     assert.deepEqual(

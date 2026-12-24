@@ -1,6 +1,5 @@
 import { logRum } from './telemetry-debug'
 import { startDesktopTelemetry, trusted, type DesktopConfig } from './telemetry'
-import { readFileSync, writeFileSync } from 'node:fs'
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { app, BrowserWindow, dialog, Menu, WebContentsView } from 'electron'
 import type { MenuItemConstructorOptions, Session } from 'electron'
@@ -21,18 +20,7 @@ let mainWindow: BrowserWindow | null = null
 
 declare const __DIAGNOSTICS__: DesktopConfig
 const diagnostics = __DIAGNOSTICS__
-let consent = false
 let controller: ReturnType<typeof startDesktopTelemetry> | undefined
-function preferenceFile() {
-  return join(
-    app.getPath('userData'),
-    'diagnostics-' +
-      (diagnostics.enabled ? diagnostics.deploymentMode : 'off') +
-      '-' +
-      partitionFor(BACKEND_ORIGIN).slice(8) +
-      '.txt',
-  )
-}
 function valid(event: IpcMainInvokeEvent | IpcMainEvent) {
   try {
     return (
@@ -64,15 +52,9 @@ function configure() {
     if (debug) logRum('disabled or invalid configuration')
     return
   }
-  try {
-    consent = readFileSync(preferenceFile(), 'utf8') === 'yes'
-  } catch {
-    consent = false
-  }
   controller = startDesktopTelemetry({
     config: diagnostics,
     origin: BACKEND_ORIGIN,
-    allowed: consent,
     debug,
     partition: partitionFor(BACKEND_ORIGIN),
     load: () => require('@arms/rum-electron').default,
@@ -102,46 +84,6 @@ function buildMenu(): void {
       submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }],
     },
   ]
-  if (controller)
-    template.push({
-      label: '诊断',
-      submenu: [
-        {
-          label: '发送诊断数据',
-          type: 'checkbox',
-          checked: consent,
-          click(item) {
-            if (
-              item.checked &&
-              dialog.showMessageBoxSync({
-                type: 'question',
-                buttons: ['取消', '允许'],
-                defaultId: 0,
-                cancelId: 0,
-                message:
-                  '允许阿里云接收错误、性能、IP 和设备信息以排查异常？下次启动生效，可在此关闭后续发送。',
-              }) !== 1
-            ) {
-              item.checked = false
-              return
-            }
-            if (!item.checked) controller?.disable()
-            try {
-              writeFileSync(preferenceFile(), item.checked ? 'yes' : 'no', {
-                mode: 0o600,
-              })
-            } catch {
-              controller?.disable()
-              item.checked = false
-              dialog.showErrorBox(
-                '无法保存选择',
-                '本次启动已停用诊断，请检查本机存储后重新设置。',
-              )
-            }
-          },
-        },
-      ],
-    })
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
@@ -213,7 +155,7 @@ async function start(): Promise<void> {
   try {
     configure()
   } catch {
-    controller?.disable()
+    controller?.dispose()
     console.warn('诊断采集不可用')
   }
   await app.whenReady()

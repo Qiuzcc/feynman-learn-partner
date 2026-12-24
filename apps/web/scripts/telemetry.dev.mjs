@@ -26,7 +26,6 @@ try {
   const wire = []
   await page.addInitScript(
     ({ endpoint, desktop }) => {
-      localStorage.setItem('diagnostics.v1', 'true')
       window.reads = 0
       window.ipc = []
       if (desktop) {

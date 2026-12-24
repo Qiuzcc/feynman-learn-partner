@@ -28,7 +28,6 @@ interface DesktopDeps {
   config: DesktopConfig
   origin: string
   partition: string
-  allowed: boolean
   debug?: boolean
   load(): NativeSdk
   notify(): void
@@ -123,14 +122,9 @@ export function startDesktopTelemetry(deps: DesktopDeps) {
   }
   const controller = {
     read: (): DesktopConfig => (ready ? config : off),
-    disable: () => disable('disabled consent revoked'),
     dispose: () => disable(),
   }
   if (!config.enabled || config.origin !== deps.origin) return controller
-  if (!deps.allowed) {
-    debug?.('disabled consent required (restart after allowing)')
-    return controller
-  }
   const project = projector(config, config.origin, token.signal, 'electron')
   try {
     if (

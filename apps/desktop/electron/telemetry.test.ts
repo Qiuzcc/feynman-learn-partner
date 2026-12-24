@@ -25,7 +25,7 @@ it('only registered top-level entry frames', () => {
   ])
     expect(trusted(path)).toBe(false)
 })
-it('checks origin and consent before loading and stops on revoke', async () => {
+it('starts automatically only for enabled config and matching origin', async () => {
   const destroy = vi.fn(),
     init = vi.fn(async () => {}),
     load = vi.fn(() => ({ init, destroy })),
@@ -34,11 +34,13 @@ it('checks origin and consent before loading and stops on revoke', async () => {
     config,
     origin,
     partition: 'persist:test',
-    allowed: true,
     load,
     notify,
   }
-  for (const patch of [{ origin: 'https://other.invalid' }, { allowed: false }])
+  for (const patch of [
+    { origin: 'https://other.invalid' },
+    { config: { enabled: false } as const },
+  ])
     expect(startDesktopTelemetry({ ...deps, ...patch }).read()).toEqual({
       enabled: false,
     })
@@ -53,10 +55,11 @@ it('checks origin and consent before loading and stops on revoke', async () => {
     }),
   )
   await vi.waitFor(() => expect(controller.read()).toEqual(config))
-  controller.disable()
+  controller.dispose()
   controller.dispose()
   expect(controller.read()).toEqual({ enabled: false })
   expect(destroy).toHaveBeenCalledOnce()
+  expect(notify).toHaveBeenCalledOnce()
 })
 import type { IpcMain } from 'electron'
 import { fence } from './telemetry'
@@ -87,16 +90,13 @@ it('logs projected RUM events and matching upload results only while active in d
     config: { ...config, deploymentMode: 'dev' as const },
     origin,
     partition: 'persist:test',
-    allowed: true,
     debug: true,
     load: () => ({ init, destroy: vi.fn() }),
     notify: vi.fn(),
   }
-  startDesktopTelemetry({ ...deps, allowed: false, config }).dispose()
+  startDesktopTelemetry({ ...deps, config }).dispose()
   expect(log).not.toHaveBeenCalled()
-  startDesktopTelemetry({ ...deps, allowed: false }).dispose()
-  expect(init).not.toHaveBeenCalled()
-  expect(JSON.stringify(log.mock.calls)).toContain('consent')
+  init.mockClear()
   const controller = startDesktopTelemetry(deps)
   await vi.waitFor(() => expect(controller.read()).toEqual(deps.config))
   const options = init.mock.calls[0]![0] as {
@@ -139,7 +139,7 @@ it('logs projected RUM events and matching upload results only while active in d
   upload(204)
   upload(403)
   upload(0)
-  controller.disable()
+  controller.dispose()
   upload(418)
   const output = JSON.stringify(log.mock.calls)
   expect(output).toContain('[RUM]')

@@ -33,16 +33,13 @@ function safely(fn: () => void) {
   }
 }
 export function createRuntime(deps: RuntimeDeps) {
-  const listeners = new Set<() => void>()
   let disposed = false,
-    config: PublicConfig | null = null,
-    allowed = false
+    config: PublicConfig | null = null
   let adapter: ClientAdapter | undefined,
     generation: AbortController | undefined
   let scope: AbortSignal | undefined, binding: symbol | undefined
   let starting: Promise<void> | undefined, loading: Promise<void> | undefined
   const read = new AbortController()
-  const notify = () => listeners.forEach(safely)
   function stop() {
     const active = adapter,
       previous = generation
@@ -53,7 +50,7 @@ export function createRuntime(deps: RuntimeDeps) {
     if (active) safely(() => active.stop())
   }
   function activate() {
-    if (!config || !allowed || disposed || scope?.aborted) return
+    if (!config || disposed || scope?.aborted) return
     if (loading) return loading
     const token = (generation = new AbortController()),
       target = config
@@ -87,8 +84,6 @@ export function createRuntime(deps: RuntimeDeps) {
       ])
       if (disposed || read.signal.aborted) return
       config = parseConfig(raw)
-      if (deps.desktop) allowed = !!config
-      notify()
     } catch {
       return
     } finally {
@@ -98,7 +93,7 @@ export function createRuntime(deps: RuntimeDeps) {
   }
   const client: ClientTelemetry = {
     reportError(summary) {
-      if (allowed && !scope?.aborted && !disposed)
+      if (!scope?.aborted && !disposed)
         safely(() => adapter?.reportError(summary))
     },
   }
@@ -112,21 +107,6 @@ export function createRuntime(deps: RuntimeDeps) {
     client,
     start() {
       return disposed ? Promise.resolve() : (starting ??= initialize())
-    },
-    subscribe(fn: () => void) {
-      listeners.add(fn)
-      return () => {
-        listeners.delete(fn)
-      }
-    },
-    available: () => !!config && !disposed && !deps.desktop,
-    allowed: () => allowed && !disposed,
-    setAllowed(value: boolean) {
-      if (disposed || value === allowed) return
-      allowed = value
-      if (value) void activate()
-      else stop()
-      notify()
     },
     bindScope(signal: AbortSignal) {
       if (disposed) return () => {}
@@ -151,8 +131,6 @@ export function createRuntime(deps: RuntimeDeps) {
       read.abort()
       stop()
       releaseScope()
-      notify()
-      listeners.clear()
     },
   }
 }
