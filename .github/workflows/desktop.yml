@@ -29,7 +29,6 @@ jobs:
     timeout-minutes: 45
     env:
       VITE_BACKEND_BASE_URL: ${{ vars.VITE_BACKEND_BASE_URL }}
-      TELEMETRY_ENABLED: 'false'
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       HUSKY: '0'
     steps:
@@ -49,7 +48,13 @@ jobs:
       - run: pnpm --filter desktop test
       - name: Build renderer and Electron
         working-directory: apps/desktop
-        run: node scripts/package.mjs
+        env:
+          TELEMETRY_ENABLED: ${{ vars.TELEMETRY_ENABLED }}
+          RUM_ELECTRON_ENABLED: ${{ vars.RUM_ELECTRON_ENABLED }}
+          RUM_ELECTRON_ENDPOINT: ${{ vars.RUM_ELECTRON_ENDPOINT }}
+          RUM_SESSION_PERCENT: ${{ vars.RUM_SESSION_PERCENT }}
+          RUM_TRACE_PERCENT: ${{ vars.RUM_TRACE_PERCENT }}
+        run: node scripts/package-ci.mjs
       - name: Package unsigned installer
         shell: bash
         run: |

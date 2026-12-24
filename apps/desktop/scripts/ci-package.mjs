@@ -1,8 +1,8 @@
 import { appendFileSync, readFileSync } from 'node:fs'
-import { resolveServiceOrigin } from '../../web/src/lib/service-origin.mjs'
+import { cloudOrigin } from './package-origin.mjs'
 
 export function installerName(env, version, platform, arch) {
-  resolveServiceOrigin(env.VITE_BACKEND_BASE_URL, true, '')
+  cloudOrigin(env.VITE_BACKEND_BASE_URL)
   if (!/^\d+\.\d+\.\d+$/.test(version))
     throw Error('Desktop version must use X.Y.Z')
   if (

@@ -44,3 +44,14 @@ it('rejects mismatched tags, missing origins and unsupported runners', () => {
   ).toThrow()
   expect(() => installerName(env, '0.1.0', 'win32', 'arm64')).toThrow()
 })
+
+it('rejects loopback targets for official installers', () => {
+  expect(() =>
+    installerName(
+      { ...env, VITE_BACKEND_BASE_URL: 'http://localhost:8080' },
+      '0.1.0',
+      'darwin',
+      'arm64',
+    ),
+  ).toThrow()
+})
