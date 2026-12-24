@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 
 import type { ConversationModelConfigInput } from '@/lib/http/rpc-types'
 
+import { ConversationApiError } from '@/lib/http/request'
 import { createConversation } from '@/features/chat/conversations/api'
 
 import { writePosition } from '@/lib/storage/workspace-storage'
@@ -25,7 +26,7 @@ export function useDraftConversation({
   list,
 }: ConversationControls): DraftControls {
   const navigate = useNavigate()
-  const { setConversations, upsert } = list
+  const { setConversations, upsert, refresh } = list
   const {
     activateRuntime,
     getRuntimeForThread,
@@ -127,6 +128,13 @@ export function useDraftConversation({
       draftCreationRef.current.set(runtimeKey, creation)
       try {
         return await creation
+      } catch (error) {
+        const rejected =
+          error instanceof ConversationApiError &&
+          (error.status < 500 || error.issue)
+        if (scope.kind === 'anonymous' && !scope.signal.aborted && !rejected)
+          void refresh().catch(() => {})
+        throw error
       } finally {
         if (draftCreationRef.current.get(runtimeKey) === creation) {
           draftCreationRef.current.delete(runtimeKey)
@@ -142,6 +150,7 @@ export function useDraftConversation({
       draftModelConfig,
       updateRuntimeThread,
       upsert,
+      refresh,
       clearDirty,
       setPage,
       setLoadedThreadId,

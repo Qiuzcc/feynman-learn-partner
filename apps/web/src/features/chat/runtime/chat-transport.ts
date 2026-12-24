@@ -13,6 +13,7 @@ type ChatTransportOptions = {
     signal?: AbortSignal | null,
   ) => (id: string | undefined, status: number) => void
   beforeSend?: () => Promise<string>
+  onDraftRejected?: (message: UIMessage) => void
   onUserMessage?: (threadId: string, message: UIMessage) => void
   getReplaceFromMessageId?: () => string | null
   takeDisableSearch?: () => boolean
@@ -25,6 +26,7 @@ export function createChatTransport({
   fetchImpl,
   beginAttempt,
   beforeSend,
+  onDraftRejected,
   onUserMessage,
   getReplaceFromMessageId,
   takeDisableSearch,
@@ -49,7 +51,13 @@ export function createChatTransport({
       const latestMessage = messages.at(-1)
       if (!latestMessage) throw new Error('Cannot send an empty conversation')
       if (beforeSend && activeThreadId === threadId) {
-        activeThreadId = await beforeSend()
+        try {
+          activeThreadId = await beforeSend()
+        } catch (error) {
+          if (!scope.signal.aborted && latestMessage.role === 'user')
+            onDraftRejected?.(latestMessage)
+          throw error
+        }
         scope.signal.throwIfAborted()
       }
       const metadata = latestMessage.metadata as

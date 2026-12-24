@@ -331,6 +331,27 @@ export function ConversationRuntimeSlot({
         threadId,
         beginAttempt,
         beforeSend,
+        onDraftRejected: message => {
+          if (threadId !== DRAFT_THREAD_ID || scope.kind !== 'anonymous') return
+          const composer = runtimeRef.current?.thread.composer
+          const chat = chatRef.current
+          // 若已经输入下一段或有附件，保留原消息供复制，不能覆盖新草稿。
+          if (
+            !chat ||
+            !composer?.getState().isEmpty ||
+            message.parts.some(p => p.type !== 'text')
+          )
+            return
+          const text = message.parts
+            .filter(p => p.type === 'text')
+            .map(p => p.text)
+            .join('')
+          if (!text) return
+          chat.setMessages(current =>
+            current.filter(item => item.id !== message.id),
+          )
+          composer.setText(text)
+        },
         takeDisableSearch: () => {
           const value = offline.current
           offline.current = false

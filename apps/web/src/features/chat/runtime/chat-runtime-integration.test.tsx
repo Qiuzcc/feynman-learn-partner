@@ -1,3 +1,4 @@
+import { ConversationApiError } from '@/lib/http/request'
 import { useConversations } from '../conversations/conversations-context'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
@@ -317,6 +318,50 @@ describe('persistent runtime view integration', () => {
           { role: 'user', parts: [{ type: 'text', text: '改写后的问题' }] },
         ],
       })
+    },
+  )
+
+  it.each(['quota', 'typing', 'disconnect'])(
+    'preserves a rejected first draft: %s',
+    async mode => {
+      const user = userEvent.setup()
+      const creation = Promise.withResolvers<never>()
+      apiMocks.listConversations.mockResolvedValue([])
+      apiMocks.createConversation
+        .mockReturnValueOnce(creation.promise)
+        .mockResolvedValue(conversation)
+      const requests = captureChatRequests()
+      await renderChat('/chat/new', { ...testScope, kind: 'anonymous' })
+      const input = await screen.findByLabelText('消息输入框')
+      await user.type(input, 'original{Enter}')
+      await waitFor(() =>
+        expect(apiMocks.createConversation).toHaveBeenCalledOnce(),
+      )
+      if (mode === 'typing') await user.type(input, 'new text')
+      creation.reject(
+        mode === 'disconnect'
+          ? new TypeError('offline')
+          : new ConversationApiError('limit', 429, undefined, undefined, {
+              error: 'public_quota_exhausted',
+              service: 'model',
+              code: 'public_quota_exhausted',
+              scope: 'user',
+            }),
+      )
+      if (mode === 'typing') {
+        await screen.findAllByRole('alert')
+        expect(input).toHaveValue('new text')
+        expect(screen.getByText('original')).toBeVisible()
+      } else {
+        await waitFor(() => expect(input).toHaveValue('original'))
+        expect(screen.queryByText('original', { selector: 'p' })).toBeNull()
+      }
+      if (mode === 'disconnect')
+        expect(apiMocks.listConversations).toHaveBeenCalledTimes(2)
+      expect(requests).toHaveLength(0)
+      expect(apiMocks.createConversation).toHaveBeenCalledOnce()
+      await user.click(screen.getByRole('button', { name: '发送消息' }))
+      await waitFor(() => expect(requests).toHaveLength(1))
     },
   )
 
