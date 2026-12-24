@@ -57,11 +57,13 @@ const create = createRoute({
   method: 'post',
   path: '/guest-sessions',
   operationId: 'createGuestSession',
-  summary: '首次操作建立游客工作区',
+  summary: '建立或复用游客工作区',
   tags,
   request: {
     body: body(
-      z.strictObject({ intent: z.enum(['chat', 'knowledge', 'retellings']) }),
+      z.strictObject({
+        intent: z.enum(['chat', 'knowledge', 'retellings']).optional(),
+      }),
     ),
   },
   responses: {
@@ -147,7 +149,7 @@ export function guestRoutes({
       const expected = c.req.header('X-Expected-User-Id')
       if (owner?.kind === 'member' || expected !== owner?.userId)
         return c.json({ error: 'identity_changed' }, 409)
-      // 只有首页点击发送时才预检模型。普通展示和工作区创建不依赖模型或额度。
+      // 兼容旧客户端首页发送时的模型预检。普通展示和工作区创建不依赖模型或额度。
       if (!owner && c.req.valid('query').intent === 'chat') {
         if (!config.model) throw new PublicServiceError('model')
         const [global] = await db

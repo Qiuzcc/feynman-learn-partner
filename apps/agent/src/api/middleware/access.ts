@@ -3,7 +3,7 @@ import { limits, checkRate } from '../../services/guest/limits'
 import { PublicServiceError } from '../../services/guest/errors'
 import type { Hono, Context } from 'hono'
 import type { Auth } from '../../auth/auth'
-import { resolveIdentity, type Owner } from '../../auth/identity'
+import { ownerById, resolveIdentity, type Owner } from '../../auth/identity'
 
 export class HttpError extends Error {
   constructor(
@@ -155,6 +155,25 @@ export function mountAccessControl(app: Hono, auth: Auth) {
       // 路由沿用本次校验的主体，不再次解析会话。
       checkedOwners.set(raw.headers, owner)
     } catch (error) {
+      // 工作区可能早于认证 Cookie 失效。只准注销本人，不授予工作区权限。
+      if (
+        path === '/auth/sign-out' &&
+        error instanceof HttpError &&
+        error.status === 401
+      ) {
+        try {
+          const current = await auth.api.getSession({ headers: raw.headers })
+          if (
+            current?.user.isAnonymous &&
+            raw.headers.get('X-Expected-User-Id') === current.user.id &&
+            !(await ownerById(auth.ownerDb, current.user.id))
+          ) {
+            return next()
+          }
+        } catch {
+          return c.body(null, 503)
+        }
+      }
       if (error instanceof PublicServiceError)
         return c.json(error.payload(), 429)
       if (error instanceof HttpError && error.status === 409)

@@ -36,12 +36,24 @@ test('游客切换只在成功时撤销，拒绝跨页旧请求与个人设置',
   const result = await call('/auth/sign-up/email', input)
   assert.equal(result.status, 200)
   assert.equal((await call('/identity')).status, 401)
+  const memberCookie = result.headers
+    .getSetCookie()
+    .map(v => v.split(';')[0])
+    .join('; ')
+  const guest = await fetch(f.url + '/guest-sessions', {
+    method: 'POST',
+    headers: {
+      cookie: memberCookie,
+      origin: f.url,
+      'content-type': 'application/json',
+    },
+    body: '{}',
+  })
+  assert.equal(guest.status, 409)
+  assert.equal(guest.headers.has('set-cookie'), false)
   const next = await fetch(f.url + '/identity', {
     headers: {
-      cookie: result.headers
-        .getSetCookie()
-        .map(v => v.split(';')[0])
-        .join('; '),
+      cookie: memberCookie,
     },
   })
   assert.equal((await next.json()).kind, 'member')
@@ -86,4 +98,33 @@ test('切换事务失败不下发新 Cookie 并保留旧会话', async t => {
     ).rowCount,
     1,
   )
+})
+
+test('失效的匿名 Cookie 仅允许匹配本人身份的退出', async t => {
+  const f = await startFixture()
+  t.after(f.close)
+  const g = await guestSession(f.options)
+  f.emails.add(g.email)
+  await f.pools.appPool.query(
+    "update app.guest_workspaces set last_active_at=now()-interval '8 days' where user_id=$1",
+    [g.id],
+  )
+  const call = (path: string, id = g.id) =>
+    fetch(f.url + path, {
+      headers: {
+        cookie: g.cookie,
+        origin: f.url,
+        'content-type': 'application/json',
+        'X-Expected-User-Id': id,
+      },
+      ...(path === '/auth/sign-out' ? { method: 'POST', body: '{}' } : {}),
+    })
+  assert.equal((await (await call('/auth/get-session')).json()).user.id, g.id)
+  assert.equal((await call('/identity')).status, 401)
+  assert.equal((await call('/conversations')).status, 401)
+  assert.equal((await call('/auth/sign-out', 'wrong')).ok, false)
+  const logout = await call('/auth/sign-out')
+  assert.equal(logout.status, 200)
+  assert.ok(logout.headers.has('set-cookie'))
+  assert.equal(await (await call('/auth/get-session')).json(), null)
 })
