@@ -44,6 +44,10 @@ export function PrepareDialog({
   const scope = useWorkspaceScope()
   const [mode, setMode] = useState<AccessMode>('closed')
   const { data, failed, retry } = useRetellingQuery(loadReadiness)
+  const missingServices = [
+    !data?.provider && '语音识别',
+    !data?.model && '默认模型',
+  ].filter(Boolean)
   const guest = scope.kind === 'anonymous'
   const [issue, setIssue] = useState<PublicServiceIssue>()
   const [pending, setPending] = useState(false)
@@ -52,7 +56,7 @@ export function PrepareDialog({
   useEffect(() => () => creating.current?.abort(), [scope])
   async function start() {
     if (
-      (!guest && (!data?.provider || !data.model)) ||
+      (!guest && missingServices.length > 0) ||
       creating.current ||
       scope.signal.aborted
     )
@@ -135,17 +139,14 @@ export function PrepareDialog({
           <p role="status">检查设置中…</p>
         ) : (
           <div className="grid gap-2">
-            {data.provider ? (
-              <span>语音识别 · {data.provider}</span>
-            ) : (
-              <a className="text-primary" href="#/settings/speech">
-                前往设置语音识别
-              </a>
-            )}
-            {!data.model && (
-              <a className="text-primary" href="#/settings/models">
-                前往设置模型
-              </a>
+            {data.provider && <span>语音识别 · {data.provider}</span>}
+            {missingServices.length > 0 && (
+              <p>
+                请先配置{missingServices.join('和')}。
+                <a className="text-primary" href="#/settings/ai-services">
+                  前往 AI 服务
+                </a>
+              </p>
             )}
           </div>
         )}
@@ -155,7 +156,7 @@ export function PrepareDialog({
           </p>
         )}
         <Button
-          disabled={(!guest && (!data?.provider || !data.model)) || pending}
+          disabled={(!guest && missingServices.length > 0) || pending}
           className="h-10 justify-self-end px-4 text-meta"
           onClick={start}
         >

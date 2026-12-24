@@ -382,9 +382,7 @@ describe('Assistant slash command', () => {
     expect(screen.getByRole('button', { name: '添加附件' })).toBeDisabled()
     expect(screen.getByRole('button', { name: /上下文用量/ })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: /未配置模型/ }))
-    expect(
-      await screen.findByRole('button', { name: '前往模型管理' }),
-    ).toBeEnabled()
+    expect(await screen.findByRole('button', { name: /AI 服务/ })).toBeEnabled()
   })
 
   it('shows a disabled command in a draft without loading knowledge doc runs', async () => {
