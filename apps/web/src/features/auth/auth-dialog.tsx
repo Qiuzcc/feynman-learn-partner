@@ -11,6 +11,8 @@ import { registrationOpen, signIn, signUp } from './api'
 import { useSession } from './session-provider'
 import { PasswordField } from './password-field'
 
+const maxNameLength = 24
+
 export function AuthDialog({ cancel }: { cancel: () => void }) {
   const { verify, state, withIdentityChange } = useSession()
   const scope =
@@ -71,15 +73,13 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
     try {
       await withIdentityChange(async () => {
         scope?.signal.throwIfAborted()
-        if (register)
-          await signUp(
-            String(data.get('name')).trim(),
-            email.trim(),
-            password,
-            signal,
-            scope,
-          )
-        else await signIn(email.trim(), password, signal, scope)
+        const address = email.trim()
+        if (register) {
+          const name =
+            String(data.get('name') ?? '').trim() ||
+            address.split('@')[0].slice(0, maxNameLength)
+          await signUp(name, address, password, signal, scope)
+        } else await signIn(address, password, signal, scope)
         signal.throwIfAborted()
         form.reset()
         setMode('login')
@@ -140,9 +140,8 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
                   昵称
                   <input
                     name="name"
-                    required
-                    maxLength={24}
-                    pattern=".*\S.*"
+                    placeholder="选填，默认使用邮箱前缀"
+                    maxLength={maxNameLength}
                     autoComplete="nickname"
                   />
                 </label>

@@ -50,6 +50,7 @@ let registrationOpen = true
 let signedIn = false
 let offline = false
 const posts: string[] = []
+const onSignUp = vi.fn()
 beforeEach(() => {
   localStorage.clear()
   vi.clearAllMocks()
@@ -93,6 +94,8 @@ beforeEach(() => {
     }
     if (init.method === 'POST' && path.startsWith('/auth/')) {
       posts.push(path)
+      if (path === '/auth/sign-up/email')
+        onSignUp(JSON.parse(String(init.body)))
       if (path === '/auth/sign-up/email' && !registrationOpen)
         return Response.json(
           { code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED' },
@@ -257,6 +260,28 @@ it('填写表单期间后端暂停注册，提交后返回暂停状态', async (
   await dialog.findByRole('status')
   expect(dialog.queryByLabelText('确认密码')).toBeNull()
   expect(posts).toEqual(['/auth/sign-up/email'])
+})
+
+it.each([
+  ['', 'alice+work', 'alice+work'],
+  ['   ', 'alice', 'alice'],
+  ['  小明  ', 'alice', '小明'],
+  ['', 'a'.repeat(25), 'a'.repeat(24)],
+])('注册时昵称 %j 和邮箱前缀 %s 得到 %s', async (name, prefix, expected) => {
+  const user = userEvent.setup()
+  await renderWithRouter({ liveSession: true })
+  await user.click(screen.getByRole('button', { name: '游客' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByRole('button', { name: /注册/ }))
+  const nickname = await dialog.findByLabelText('昵称')
+  if (name) await user.type(nickname, name)
+  const email = prefix + '@example.org'
+  await user.type(dialog.getByLabelText('邮箱'), email)
+  await user.type(dialog.getByLabelText('密码'), 'password1')
+  await user.type(dialog.getByLabelText('确认密码'), 'password1{Enter}')
+  expect(onSignUp).toHaveBeenCalledWith(
+    expect.objectContaining({ name: expected, email }),
+  )
 })
 
 it('checks confirmation and returns to login with email only when signup creates no session', async () => {
