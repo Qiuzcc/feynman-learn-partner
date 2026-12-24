@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>费曼学习搭档 · D 纵向展开</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          16px/1.65 'PingFang SC',
+          'Microsoft YaHei',
+          sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        padding-bottom: 112px;
+      }
+      body[data-v='b'] {
+        --bg: #fbfcff;
+        --ink: #20222b;
+        --accent: #1d4ed8;
+        --on: white;
+        --soft: #586379;
+        --line: #211a561b;
+        background:
+          radial-gradient(ellipse at 50% 51%, #dceaff, transparent 63%),
+          var(--bg);
+      }
+      button,
+      a {
+        font: inherit;
+        cursor: pointer;
+        color: inherit;
+        text-decoration: none;
+        background: none;
+        border: none;
+        padding: 0;
+      }
+      button:hover,
+      a:hover {
+        opacity: 0.78;
+      }
+      header,
+      .wrap {
+        width: min(88%, 1190px);
+        margin: auto;
+      }
+      header,
+      nav,
+      .brand,
+      .row,
+      .tabs,
+      aside {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .row {
+        justify-content: space-between;
+      }
+      header {
+        height: 88px;
+        border-bottom: 1px solid var(--line);
+      }
+      nav {
+        gap: 36px;
+        font-size: 14px;
+      }
+      .brand {
+        gap: 10px;
+        font-size: 19px;
+        font-weight: 700;
+      }
+      .brand svg {
+        color: var(--accent);
+        width: 34px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 15px;
+        background: var(--accent);
+        color: var(--on);
+        border-radius: 30px;
+        padding: 13px 25px;
+        font-weight: 600;
+      }
+      header .btn {
+        padding: 8px 19px;
+        font-size: 14px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(44px, 5.25vw, 80px);
+        letter-spacing: -0.045em;
+        line-height: 1.22;
+        font-weight: 650;
+      }
+      em {
+        font-style: normal;
+        color: var(--accent);
+      }
+      p {
+        color: var(--soft);
+      }
+      .intro {
+        font-size: 18px;
+        margin: 24px 0 32px;
+        line-height: 1.9;
+      }
+      .eyebrow {
+        font: 600 12px/1.5 monospace;
+        letter-spacing: 2px;
+        color: var(--accent);
+        margin-bottom: 24px;
+      }
+      #workbench {
+        text-align: center;
+        padding-top: 65px;
+      }
+      #workbench h1 {
+        font-size: clamp(42px, 4.7vw, 76px);
+      }
+      #workbench .intro {
+        margin: 17px auto 25px;
+      }
+      aside {
+        background: #edf2fc;
+        color: #53627d;
+        padding: 4px;
+        border-radius: 28px;
+        white-space: nowrap;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+      body[data-v='b'] {
+        background:
+          radial-gradient(ellipse 70% 530px at 50% 610px, #deebff, transparent),
+          linear-gradient(#fbfcff, #f5f9ff 34%, white 56%, #eff5ff 90%, white);
+      }
+      #workbench {
+        padding-top: 52px;
+      }
+      #workbench .intro {
+        max-width: 620px;
+        text-wrap: balance;
+      }
+      .actions,
+      .repo,
+      .jump,
+      .transport,
+      .label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .actions {
+        gap: 14px;
+      }
+      .download {
+        background: white;
+        border: 1px solid #cbd6ec;
+        color: var(--ink);
+        gap: 9px;
+      }
+      .jump {
+        gap: 24px;
+        margin: 42px 0 8px;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .jump a {
+        display: inline-flex;
+        gap: 9px;
+        align-items: center;
+      }
+      .jump i {
+        width: 48px;
+        height: 1px;
+        background: #bdcfea;
+      }
+      .jump a:hover,
+      .more {
+        color: var(--accent);
+      }
+      .flow {
+        display: grid;
+        grid-template-columns: 34% 60%;
+        gap: 6%;
+        align-items: center;
+        text-align: left;
+        padding: clamp(54px, 6vw, 94px) 0;
+        scroll-margin-top: 8px;
+      }
+      .flow + .flow {
+        border-top: 1px solid #d9e3f2;
+      }
+      #note {
+        grid-template-columns: 60% 34%;
+      }
+      #note .copy {
+        order: 2;
+      }
+      .copy {
+        max-width: 365px;
+        margin: auto;
+      }
+      .label {
+        justify-content: flex-start;
+        gap: 13px;
+        font-weight: 600;
+        font-size: 15px;
+        color: var(--accent);
+      }
+      .label b {
+        font:
+          600 14px/34px ui-monospace,
+          monospace;
+        text-align: center;
+        width: 34px;
+        border-radius: 50%;
+        background: #e3edff;
+      }
+      h2 {
+        font-size: clamp(27px, 2.7vw, 40px);
+        letter-spacing: -0.04em;
+        line-height: 1.35;
+        margin: 18px 0;
+      }
+      .copy p {
+        line-height: 1.95;
+        font-size: 17px;
+        text-wrap: pretty;
+      }
+      .more {
+        display: inline-block;
+        margin-top: 25px;
+        font-weight: 600;
+        font-size: 15px;
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      .shot {
+        display: block;
+        position: relative;
+        overflow: hidden;
+        border-radius: 16px;
+        background: white;
+        border: 1px solid #cfddf2;
+        box-shadow:
+          0 22px 50px #244c9c18,
+          0 0 0 6px #ffffff9c;
+        width: 100%;
+        cursor: zoom-in;
+      }
+      .shot:hover {
+        opacity: 1;
+        box-shadow:
+          0 22px 50px #244c9c26,
+          0 0 0 6px #ffffff9c;
+      }
+      .shot img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 3/2;
+      }
+      .shot:after {
+        content: '⤢';
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+        background: #17294ce0;
+        color: white;
+        width: 32px;
+        line-height: 32px;
+        font-size: 19px;
+        border-radius: 50%;
+        opacity: 0;
+      }
+      .shot:hover:after,
+      .shot:focus-visible:after {
+        opacity: 1;
+      }
+      .transport {
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 20px;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .transport button {
+        border: 1px solid #ccdaf2;
+        border-radius: 99px;
+        background: white;
+        width: 36px;
+        height: 36px;
+        color: var(--accent);
+        font-size: 18px;
+      }
+      .transport button:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      .transport span {
+        margin-right: auto;
+      }
+      #play {
+        margin-top: 24px;
+        padding: 10px 21px;
+      }
+      small {
+        display: block;
+        color: var(--soft);
+        margin-top: 14px;
+      }
+      dialog {
+        border: none;
+        border-radius: 18px;
+        padding: 25px;
+        max-width: min(420px, 92vw);
+        color: var(--ink);
+      }
+      dialog::backdrop {
+        background: #0e193a9c;
+      }
+      dialog h2 {
+        font-size: 22px;
+      }
+      dialog p {
+        margin-bottom: 18px;
+      }
+      #zoom {
+        max-width: 96vw;
+        max-height: 96dvh;
+        padding: 0;
+        background: transparent;
+      }
+      #zoom img {
+        display: block;
+        max-width: 96vw;
+        max-height: 94dvh;
+        cursor: zoom-out;
+      }
+      aside a {
+        padding: 8px 16px;
+        font-size: 13px;
+      }
+      aside span {
+        background: white;
+        color: var(--accent);
+        box-shadow: 0 2px 8px #26447312;
+        padding: 8px 16px;
+        border-radius: 22px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      @media (max-width: 850px) {
+        header {
+          height: 70px;
+        }
+        .brand {
+          font-size: 16px;
+        }
+        .brand svg {
+          width: 27px;
+        }
+        aside span {
+          display: none;
+        }
+        aside a {
+          padding: 4px 8px;
+          font-size: 12px;
+        }
+        nav a:first-child {
+          display: none;
+        }
+        #workbench {
+          padding-top: 38px;
+        }
+        #workbench .intro {
+          font-size: 16px;
+        }
+        .flow,
+        #note {
+          grid-template-columns: 100%;
+          gap: 28px;
+          padding: 44px 0;
+        }
+        .copy {
+          max-width: none;
+          margin: 0;
+        }
+        #note .copy {
+          order: 0;
+        }
+        .copy p {
+          font-size: 16px;
+        }
+        .more {
+          display: none;
+        }
+        h2 {
+          margin: 12px 0;
+        }
+        .jump {
+          gap: 10px;
+          font-size: 13px;
+        }
+        .jump i {
+          width: 24px;
+        }
+      }
+      @media (max-width: 560px) {
+        #workbench h1 {
+          font-size: clamp(30px, 9vw, 42px);
+          text-wrap: balance;
+        }
+        .actions {
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .actions .btn {
+          font-size: 14px;
+          gap: 5px;
+          padding: 11px 13px;
+        }
+        .jump {
+          gap: 8px;
+          justify-content: space-between;
+        }
+        .jump a {
+          gap: 4px;
+        }
+        .jump i {
+          width: 12px;
+        }
+        .transport {
+          font-size: 12px;
+          gap: 6px;
+        }
+        .transport button {
+          width: 30px;
+          height: 30px;
+        }
+        #workbench .intro {
+          font-size: 15px;
+        }
+        .shot:after {
+          opacity: 0.85;
+          right: 6px;
+          bottom: 6px;
+          width: 24px;
+          line-height: 24px;
+          font-size: 15px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body data-v="b" id="top">
+    <header>
+      <a class="brand" href="#top"
+        ><svg
+          viewBox="0 0 36 36"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3.6"
+          stroke-linecap="round"
+        >
+          <path d="M3 16v5m7-12v18m8-23v28m8-22v16m7-11v6" /></svg
+        >费曼学习搭档</a
+      >
+      <aside aria-label="比较布局">
+        <a href="index.html#b">B　切换查看</a><span>D　纵向展开</span>
+      </aside>
+      <nav>
+        <a href="#how">学习方法</a
+        ><a
+          class="repo"
+          title="GitHub 仓库"
+          aria-label="GitHub 仓库"
+          target="_blank"
+          rel="noopener"
+          href="https://github.com/Qiuzcc/feynman-learn-partner"
+          ><svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor">
+            <path
+              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+            /></svg
+        ></a>
+      </nav>
+    </header>
+    <main id="workbench" class="wrap">
+      <h1>从问明白，到<em>讲清楚。</em></h1>
+      <p class="intro">
+        把对话整理成笔记，再用实时语音复述。边讲边看字幕，提交评估后再看 AI
+        的追问。
+      </p>
+      <div class="actions">
+        <button class="btn" id="tour">查看语音演示 ↓</button
+        ><button
+          class="btn download"
+          onclick="document.querySelector('dialog').showModal()"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            fill="none"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg
+          >下载桌面端
+        </button>
+      </div>
+      <dialog aria-labelledby="downloadTitle">
+        <div class="row">
+          <h2 id="downloadTitle">下载桌面端</h2>
+          <button aria-label="关闭" onclick="this.closest('dialog').close()">
+            ×
+          </button>
+        </div>
+        <p>macOS 安装包暂未发布。发布后，你可以在 GitHub Releases 页面下载。</p>
+        <a
+          class="btn"
+          href="https://github.com/Qiuzcc/feynman-learn-partner/releases"
+          target="_blank"
+          rel="noopener"
+          >查看发布页面 ↗</a
+        >
+      </dialog>
+
+      <div id="how" class="jump" aria-label="跳转到学习步骤">
+        <a href="#chat"><em>01</em> 对话学习</a><i></i
+        ><a href="#note"><em>02</em> 知识笔记</a><i></i
+        ><a href="#voice"><em>03</em> 语音复述</a>
+      </div>
+      <section class="flow" id="chat">
+        <div class="copy">
+          <div class="label"><b>01</b> 对话学习</div>
+          <h2>从一个问题开始</h2>
+          <p>
+            同样存入 100 元，年利率都是 5%，为什么第二年的利息不同？和 AI
+            一起算一遍，看看差别出在哪一步。
+          </p>
+          <a class="more" href="#note">看看这次对话生成的笔记　↓</a>
+        </div>
+        <figure>
+          <button class="shot" aria-label="放大对话截图">
+            <img
+              src="../../../../apps/home/src/media/chat.webp"
+              alt="AI 对比单利和复利的计息本金，对话框中打开生成知识文档命令"
+            />
+          </button>
+        </figure>
+      </section>
+      <section class="flow" id="note">
+        <div class="copy">
+          <div class="label"><b>02</b> 知识笔记</div>
+          <h2>把讨论整理成笔记</h2>
+          <p>
+            把刚才的讨论存进知识库，留下两行关键算式。一个按 100
+            元计息，另一个按 105 元计息。你也可以补上自己的例子。
+          </p>
+          <a class="more" href="#voice">合上笔记，试着讲一遍　↓</a>
+        </div>
+        <figure>
+          <button class="shot" aria-label="放大知识笔记截图">
+            <img
+              src="../../../../apps/home/src/media/note.webp"
+              alt="知识库中的单利与复利笔记，包含计息方式和第二年利息的计算"
+            />
+          </button>
+        </figure>
+      </section>
+      <section class="flow" id="voice">
+        <div class="copy">
+          <div class="label"><b>03</b> 语音复述</div>
+          <h2>多出的 0.25 元，<br />你能讲清楚吗？</h2>
+          <p>
+            用自己的话讲一遍，边讲边看实时字幕。提交评估后，看看 AI
+            的追问，找到自己还没解释清楚的地方。
+          </p>
+          <button id="play" class="btn">▶　播放复述示例</button>
+          <small>真实界面截图 · 示例数据 · 不会录音</small>
+        </div>
+        <figure>
+          <button class="shot" aria-label="放大当前演示截图">
+            <img
+              id="frame"
+              src="../../../../apps/home/src/media/transcript.webp"
+              alt="实时字幕"
+            />
+          </button>
+          <figcaption class="transport">
+            <span aria-live="polite" id="status"></span
+            ><button id="prev" aria-label="上一步">←</button
+            ><button id="next" aria-label="下一步">→</button>
+          </figcaption>
+        </figure>
+      </section>
+      <a class="more" href="#top">回到顶部 ↑</a>
+    </main>
+    <dialog id="zoom" aria-label="点击关闭大图"><img alt="" /></dialog>
+    <script>
+      const $ = s => document.querySelector(s)
+      const frames = [
+        ['listening', '开始录音'],
+        ['partial', '实时字幕逐句出现'],
+        ['transcript', '讲出两种计算结果'],
+        ['segment', '结束本段，核对转写'],
+        ['assessment', '提交评估'],
+        ['report', '查看反馈和追问'],
+      ]
+      const path = '../../../../apps/home/src/media/'
+      let current = 2,
+        timer = null,
+        poster = true
+      function render() {
+        const [name, title] = frames[current]
+        $('#frame').src = path + name + '.webp'
+        $('#frame').alt = title
+        $('#status').textContent = current + 1 + ' / 6　' + title
+        $('#prev').disabled = current === 0
+        $('#next').disabled = current === frames.length - 1
+        $('#play').textContent = timer
+          ? 'Ⅱ　暂停演示'
+          : poster
+            ? '▶　播放复述示例'
+            : current === 5
+              ? '↻　再看一次'
+              : '▶　继续播放'
+      }
+      function stop() {
+        clearInterval(timer)
+        timer = null
+        render()
+      }
+      function start() {
+        if (poster || current === 5) current = 0
+        poster = false
+        timer = setInterval(() => {
+          current++
+          if (current === 5) stop()
+          else render()
+        }, 3200)
+        render()
+      }
+      $('#play').onclick = () => (timer ? stop() : start())
+      $('#tour').onclick = () => $('#voice').scrollIntoView({ block: 'center' })
+      for (const [id, delta] of [
+        ['#prev', -1],
+        ['#next', 1],
+      ])
+        $(id).onclick = () => {
+          poster = false
+          current += delta
+          stop()
+        }
+      for (const shot of document.querySelectorAll('.shot'))
+        shot.onclick = () => {
+          if (timer) stop()
+          const img = shot.querySelector('img')
+          $('#zoom img').src = matchMedia('(max-width:560px)').matches
+            ? img.src.replace('.webp', '-mobile.webp')
+            : img.src
+          $('#zoom img').alt = img.alt
+          $('#zoom').showModal()
+        }
+      $('#zoom').onclick = () => $('#zoom').close()
+      render()
+    </script>
+  </body>
+</html>
