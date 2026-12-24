@@ -14,16 +14,10 @@ DEFAULTS = (('DEPLOY_LOCAL_KEEP', '5'), ('DEPLOY_LOCAL_IMAGE_KEEP', '3'),
             ('DEPLOY_REMOTE_KEEP', '3'))
 
 
-def settings(path):
-    values = dict(DEFAULTS)
-    if path.is_file():
-        for line in path.read_text().splitlines():
-            name, _, value = line.partition('=')
-            if name.strip() in values:
-                values[name.strip()] = value.strip()
+def settings():
     result = []
-    for name, _ in DEFAULTS:
-        value = os.getenv(name, values[name])
+    for name, default in DEFAULTS:
+        value = os.getenv(name, default)
         if not re.fullmatch('[1-9][0-9]{0,5}', value):
             sys.exit(name + ' 必须是 1 到 999999 之间的整数')
         result.append(int(value))
@@ -103,7 +97,7 @@ def clean(current, keep, releases=None):
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['settings']:
-        print(*settings(Path('.env.production.local')))
+        print(*settings())
     else:
         mode, current, count = sys.argv[1:]
         if not TAG.fullmatch(current) or not re.fullmatch('[1-9][0-9]{0,5}', count):

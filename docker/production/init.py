@@ -1,7 +1,6 @@
 """通过 SSH 在目标机交互创建生产配置。仅依赖 Python 3.6+ 标准库。"""
 import base64
 import getpass
-import json
 import os
 from pathlib import Path
 import re
@@ -35,14 +34,14 @@ def database_url(host, port, name):
     return 'postgresql://{}:{}@{}:{}/{}'.format(name, quote(password, safe=''), host, port, name)
 
 
-def initialize(root, template, defaults):
+def initialize(root, template):
     os.umask(0o077)
     target = root / '.env.production'
     if os.path.lexists(target):
         sys.exit('生产配置已存在，保留原文件和密钥。请在服务器上检查配置。')
-    domain = prompt('应用域名', defaults.get('SELFHOST_DOMAIN', ''))
-    host = prompt('RDS 内网地址', defaults.get('RDS_HOST', ''))
-    port = prompt('RDS 端口', defaults.get('RDS_PORT', '5432'))
+    domain = prompt('应用域名', '')
+    host = prompt('RDS 内网地址', '')
+    port = prompt('RDS 端口', '5432')
     for value in (host, domain):
         if len(value) > 253 or '.' not in value or not all(
                 re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?', part)
@@ -79,13 +78,6 @@ def launch():
     if not re.fullmatch('[A-Za-z0-9][A-Za-z0-9._-]*', host):
         sys.exit('SSH 别名无效')
     script = Path(__file__).resolve()
-    defaults = {}
-    local = script.parents[2] / '.env.production.local'
-    if local.is_file():
-        for line in local.read_text().splitlines():
-            key, _, value = line.partition('=')
-            if key in ('RDS_HOST', 'RDS_PORT', 'SELFHOST_DOMAIN'):
-                defaults[key] = value.strip()
     template = script.with_name('.env.example').read_text()
     for key in ('RDS_APP_URL', 'RDS_OBS_URL', 'BACKEND_SECRET', 'BACKEND_ENCRYPTION_KEY',
                 'BACKEND_PUBLIC_MODEL_API_KEY', 'BACKEND_PUBLIC_SEARCH_API_KEY',
@@ -94,15 +86,15 @@ def launch():
             sys.exit('请保持生产模板中的凭据字段为空')
     print('连接 {}，请核对目标地址后输入两个普通账号密码。'.format(host), flush=True)
     # SSH 分配终端；脚本和空模板通过命令传递，标准输入专用于交互。
-    command = 'python3 -c {} {} {}'.format(
-        shlex.quote(script.read_text()), shlex.quote(template), shlex.quote(json.dumps(defaults)))
+    command = 'python3 -c {} {}'.format(
+        shlex.quote(script.read_text()), shlex.quote(template))
     os.execlp('ssh', 'ssh', '-t', host, command)
 
 
 if __name__ == '__main__':
     try:
         if sys.argv[0] == '-c':
-            initialize(Path('/opt/feynman'), sys.argv[1], json.loads(sys.argv[2]))
+            initialize(Path('/opt/feynman'), sys.argv[1])
         else:
             launch()
     except (KeyboardInterrupt, EOFError, getpass.GetPassWarning):
