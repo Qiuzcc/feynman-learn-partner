@@ -23,8 +23,7 @@ main {
 header,
 nav,
 .brand,
-.primary,
-.release {
+.hero-actions {
   display: flex;
   align-items: center;
 }
@@ -59,7 +58,6 @@ button:hover {
 }
 .brand svg,
 strong,
-.release a,
 .jump em {
   color: #1d4ed8;
 }
@@ -71,15 +69,19 @@ header nav {
   display: grid;
   place-items: center;
 }
-.primary {
+.primary,
+.download {
   display: inline-flex;
+  align-items: center;
   justify-content: center;
   gap: 8px;
   font-weight: 600;
-  background: #1d4ed8;
-  color: white;
   border-radius: 99px;
   padding: 12px 25px;
+}
+.primary {
+  background: #1d4ed8;
+  color: white;
   box-shadow: 0 4px 12px #1d4ed81a;
 }
 .primary:hover {
@@ -91,8 +93,6 @@ header nav .primary {
 }
 .hero {
   text-align: center;
-}
-.hero {
   padding: clamp(34px, 5vh, 74px) 0 27px;
 }
 h1,
@@ -108,8 +108,7 @@ h1 {
 h1 span {
   white-space: nowrap;
 }
-p,
-.release {
+p {
   color: #54627a;
 }
 .hero p {
@@ -117,14 +116,27 @@ p,
   font-size: clamp(15px, 1.4vw, 19px);
   text-wrap: balance;
 }
-.release {
+.hero-actions {
   justify-content: center;
-  gap: 12px;
-  font-size: 13px;
-  margin-top: 13px;
+  flex-wrap: wrap;
+  gap: 14px;
 }
-.release a:hover {
-  text-decoration: underline;
+.download {
+  background: white;
+  box-shadow: inset 0 0 0 1px #c7d5f1;
+}
+.download:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+@media (max-width: 400px) {
+  .hero-actions {
+    gap: 8px;
+    font-size: 14px;
+  }
+  .hero-actions a {
+    padding-inline: 12px;
+    gap: 6px;
+  }
 }
 
 [hidden] {
