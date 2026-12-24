@@ -27,7 +27,7 @@ export async function createTestMastra(
   return { ...service, isReady: lifecycle.isReady }
 }
 
-function buildService<T extends Observability | undefined>(
+export function buildService<T extends Observability | undefined>(
   storage: PostgresStoreVNext,
   observability: T,
 ) {

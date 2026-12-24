@@ -109,11 +109,11 @@ assert.deepEqual(combined, { calls: 2, input: 22, output: 14 })
 
 **文件** `tests/integration/observability/ai-apm.integration.ts`、`tests/smoke/telemetry.smoke.mjs`。复用 `tests/helpers/{isolated-storage,observability}.ts` 和回环接收端。
 
-- [ ] 在隔离进程内先初始化 APM，再动态导入依赖 Mastra 的测试辅助模块。按规格的四种开关组合各运行一次合成模型请求。先在缺少云端连接的对照进程中确认双开断言会失败，再接入回环端点。使用现有测试库随机 schema，禁止引用开发库。
-- [ ] 同时核对模型实际调用次数、云端接收端和 PostgreSQL 记录。双开时 `assert.equal(modelCalls, 1)`，两个目的地各有预期信号。本地关闭时无 Studio 写入。云端关闭时不注册钩子。验证 Studio 的敏感字段过滤、关闭刷新和观测库暂不可用时的既有降级逻辑。
-- [ ] 补强 `checkBootstrap()` 的缺包和无效配置场景。注册失败时原有网络插桩仍工作，SDK 加载失败时服务继续启动，业务异常原样传播且启动一次。复用已有启动和停机上限测试。
-- [ ] Docker 可用时运行 `pnpm db:test:up` 和 `pnpm --filter agent test:mastra-pg`，预期专用 5433 测试库上的新旧用例全部通过。只在本次启动了测试容器时执行 `pnpm db:test:down`。
-- [ ] 提交 `test(agent): 验证 AI 插桩与 Mastra 本地观测独立运行`。
+- [x] 在隔离进程内先初始化 APM，再动态导入依赖 Mastra 的测试辅助模块。按规格的四种开关组合各运行一次合成模型请求。先在缺少云端连接的对照进程中确认双开断言会失败，再接入回环端点。使用现有测试库随机 schema，禁止引用开发库。
+- [x] 同时核对模型实际调用次数、云端接收端和 PostgreSQL 记录。双开时 `assert.equal(modelCalls, 1)`，两个目的地各有预期信号。本地关闭时无 Studio 写入。云端关闭时不注册钩子。验证 Studio 的敏感字段过滤、关闭刷新和观测库暂不可用时的既有降级逻辑。
+- [x] 补强 `checkBootstrap()` 的缺包和无效配置场景。注册失败时原有网络插桩仍工作，SDK 加载失败时服务继续启动，业务异常原样传播且启动一次。复用已有启动和停机上限测试。
+- [x] Docker 可用时运行 `pnpm db:test:up` 和 `pnpm --filter agent test:mastra-pg`，预期专用 5433 测试库上的新旧用例全部通过。只在本次启动了测试容器时执行 `pnpm db:test:down`。
+- [x] 提交 `test(agent): 验证 AI 插桩与 Mastra 本地观测独立运行`。
 
 ### Task 6：更新操作手册并完成验收
 

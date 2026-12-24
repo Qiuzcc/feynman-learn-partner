@@ -31,8 +31,21 @@ async function worker() {
     source,
     upstream,
     aiOrigin,
+    failHook,
   } = JSON.parse(process.argv[2])
   let telemetry
+  if (failHook) {
+    // Only this child gets a broken AI loader. Leave tsx's own hooks intact.
+    const { default: modules, syncBuiltinESMExports } =
+      await import('node:module')
+    const original = modules.register
+    modules.register = (name, ...args) => {
+      if (name === '@loongsuite/cms_node_sdk/import-hooks')
+        throw Error('PRIVATE_TEST_SENTINEL')
+      return original(name, ...args)
+    }
+    syncBuiltinESMExports()
+  }
   if (enabled) {
     const { createArmsTelemetry } = source
       ? await import('../../src/observability/arms.ts')
@@ -145,6 +158,7 @@ export async function withApmFixture(
     source = false,
     upstream,
     aiOrigin,
+    failHook,
   } = {},
   exercise,
 ) {
@@ -173,6 +187,7 @@ export async function withApmFixture(
         source,
         upstream,
         aiOrigin,
+        failHook,
       }),
     ],
     {

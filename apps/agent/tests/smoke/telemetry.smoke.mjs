@@ -43,7 +43,11 @@ export async function checkBootstrap() {
       join(dir, 'backend.mjs'),
       "export function runBackendCli(options){console.log(options.telemetry?'unexpected':'ready')}",
     )
-    for (const enabled of ['false', 'true']) {
+    for (const [enabled, key] of [
+      ['false', 'fixture'],
+      ['true', ''],
+      ['true', 'fixture'],
+    ]) {
       const result = spawnSync(process.execPath, ['bootstrap.mjs'], {
         cwd: dir,
         timeout: 5000,
@@ -55,16 +59,28 @@ export async function checkBootstrap() {
           ARMS_APP_NAME: 'test',
           ARMS_REGION_ID: 'cn-hangzhou',
           ARMS_WORKSPACE: 'test',
-          ARMS_LICENSE_KEY: 'fixture',
+          ARMS_LICENSE_KEY: key,
         },
       })
       assert.equal(result.status, 0, result.stderr.slice(0, 360))
       assert.equal(result.stdout.trim(), 'ready')
+      assert.equal(result.stderr.includes('APM_CONFIG_INVALID'), !key)
       assert.equal(
         result.stderr.includes('APM_INIT_FAILED'),
-        enabled === 'true',
+        enabled === 'true' && !!key,
       )
     }
+    const fallback = await withApmFixture(
+      { failHook: true },
+      async ({ origin }) => {
+        assert.equal(await (await fetch(origin + '/logging')).text(), 'ok')
+      },
+    )
+    assert.equal(fallback.logs.match(/APM_AI_HOOK_INIT_FAILED/g)?.length, 1)
+    assert.ok(!fallback.logs.includes('PRIVATE_TEST_SENTINEL'))
+    assert.ok(
+      fallback.spans.some(s => s.kind === 1 && s.name === 'GET /logging'),
+    )
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
