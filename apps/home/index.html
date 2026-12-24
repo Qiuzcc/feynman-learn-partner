@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="./src/home.css" />
     <script type="module" src="./src/main.ts"></script>
   </head>
-  <body>
+  <body id="top">
     <header>
       <a href="/home/" class="brand"
         ><svg
@@ -26,8 +26,7 @@
         >费曼学习搭档</a
       >
       <nav>
-        <a href="#method">学习方法</a
-        ><a
+        <a
           class="repo"
           title="GitHub 仓库"
           aria-label="GitHub 仓库"
@@ -64,56 +63,87 @@
         >
         <div class="release"><!--release--></div>
       </section>
-      <section id="demo" aria-label="学习示例">
+      <nav class="jump" aria-label="跳转到学习步骤">
+        <a href="#chat"><em>01</em> 对话学习</a><i></i
+        ><a href="#note"><em>02</em> 知识笔记</a><i></i
+        ><a href="#demo"><em>03</em> 语音复述</a>
+      </nav>
+      <section class="flow" id="chat">
+        <div class="copy">
+          <div class="label"><b>01</b> 对话学习</div>
+          <h2>从一个问题开始</h2>
+          <p>
+            同样存入 100 元，年利率都是 5%，为什么第二年的利息不同？和 AI
+            一起算一遍，看看差别出在哪一步。
+          </p>
+          <a class="more" href="#note">看看这次对话生成的笔记　↓</a>
+        </div>
         <figure>
-          <figcaption><span>示例演示 · 不会录音</span></figcaption>
-          <picture>
-            <source
-              media="(max-width: 680px)"
-              srcset="./src/media/transcript-mobile.webp"
-            />
+          <button disabled class="shot" aria-label="放大对话截图">
             <img
-              src="./src/media/transcript.webp"
-              alt="复述房间里，实时字幕随讲解出现，底部显示录音时长与波形。"
-              width="1080"
-              height="720"
-              fetchpriority="high"
+              src="./src/media/chat.webp"
+              alt="AI 对比单利和复利的计息本金，对话框中打开生成知识文档命令"
             />
-          </picture>
+          </button>
         </figure>
-        <p id="caption">实时字幕记录你的讲解，结束本段后可以修正转写。</p>
-        <small
-          >真实界面截图 ·
-          使用示例数据与测试服务，演示节奏不代表实际响应速度。</small
-        >
       </section>
-      <section id="method">
-        <h2>一个概念，怎样才算学懂？</h2>
-        <ol>
-          <li>
-            <h3>从一个问题开始</h3>
-            <p>
-              同样存入 100 元，年利率都是
-              5%，为什么第二年单利和复利的利息就不同了？
-            </p>
-          </li>
-          <li>
-            <h3>把讨论整理成笔记</h3>
-            <p>
-              把对话生成的文档存进知识库，记下两种算法。也可以导入自己的
-              Markdown 笔记。
-            </p>
-          </li>
-          <li>
-            <h3>讲一遍，找到遗漏</h3>
-            <p>
-              合上笔记，试着解释多出的 0.25
-              元从哪来。读完评估报告，带着追问再讲一遍。
-            </p>
-          </li>
-        </ol>
-        <a class="primary" href="/">打开网页版　→</a>
+      <section class="flow" id="note">
+        <div class="copy">
+          <div class="label"><b>02</b> 知识笔记</div>
+          <h2>把讨论整理成笔记</h2>
+          <p>
+            把刚才的讨论存进知识库，留下两行关键算式。一个按 100
+            元计息，另一个按 105 元计息。你也可以补上自己的例子。
+          </p>
+          <a class="more" href="#demo">合上笔记，试着讲一遍　↓</a>
+        </div>
+        <figure>
+          <button disabled class="shot" aria-label="放大知识笔记截图">
+            <img
+              loading="lazy"
+              src="./src/media/note.webp"
+              alt="知识库中的单利与复利笔记，包含计息方式和第二年利息的计算"
+            />
+          </button>
+        </figure>
       </section>
+      <section class="flow" id="demo">
+        <div class="copy">
+          <div class="label"><b>03</b> 语音复述</div>
+          <h2>多出的 0.25 元，<br />你能讲清楚吗？</h2>
+          <p>
+            用自己的话讲一遍，边讲边看实时字幕。提交评估后，看看 AI
+            的追问，找到自己还没解释清楚的地方。
+          </p>
+          <button hidden id="play" class="primary">▶　播放复述示例</button>
+          <small
+            >真实界面截图 · 示例数据 ·
+            不会录音。演示节奏不代表实际响应速度。</small
+          >
+        </div>
+        <figure>
+          <button disabled class="shot" aria-label="放大当前演示截图">
+            <img
+              loading="lazy"
+              src="./src/media/transcript.webp"
+              alt="实时字幕"
+            />
+          </button>
+          <figcaption class="transport" hidden>
+            <span aria-live="polite" id="caption"></span
+            ><button id="prev" aria-label="上一步">←</button
+            ><button id="next" aria-label="下一步">→</button>
+          </figcaption>
+          <button hidden id="retry">图片未加载，点击重试</button>
+        </figure>
+      </section>
+      <footer>
+        <a class="primary" href="/">打开网页版　→</a
+        ><a href="#top">回到顶部 ↑</a>
+      </footer>
     </main>
+    <dialog aria-label="查看放大截图">
+      <button aria-label="关闭大图">×</button><img alt="" />
+    </dialog>
   </body>
 </html>
