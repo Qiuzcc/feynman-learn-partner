@@ -36,7 +36,7 @@ it('masks on page restore, visibility and storage changes and releases the lock 
     delayed.resolve(
       Response.json({ user: { id: 'A', name: 'A', email: 'a@example.org' } }),
     )
-    await vi.waitFor(() => expect(session.state.kind).toBe('guest'))
+    await vi.waitFor(() => expect(session.state.kind).toBe('signedOut'))
     expect(server.logout).not.toHaveBeenCalled()
   } finally {
     stop()
@@ -49,6 +49,11 @@ function backend() {
     owner: '',
     offline: false,
     logout: vi.fn(),
+    anonymous: false,
+    expired: false,
+    createGuest: vi.fn(async () =>
+      Response.json({ userId: 'guest-id', kind: 'anonymous' }, { status: 201 }),
+    ),
   }
   const http = vi.fn(async (url: string, init: RequestInit) => {
     const id = server.user
@@ -56,9 +61,22 @@ function backend() {
       case '/auth/get-session':
         if (server.offline) return new Response(null, { status: 503 })
         return Response.json(
-          id && { user: { id, name: id, email: `${id}@example.org` } },
+          id && {
+            user: {
+              id,
+              isAnonymous: server.anonymous,
+              name: id,
+              email: `${id}@example.org`,
+            },
+          },
         )
+      case '/guest-sessions':
+        expect(JSON.parse(String(init.body))).toEqual({})
+        return server.createGuest()
       case '/identity':
+        if (server.expired) return new Response(null, { status: 401 })
+        if (server.anonymous)
+          return Response.json({ kind: 'anonymous', userId: id })
         return Response.json({ kind: 'member', userId: server.owner || id })
       case '/auth/sign-out':
         server.logout(
@@ -138,7 +156,7 @@ it('retries a transient desktop probe failure without dropping the workspace and
     server.offline = false
     server.user = null
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(session.state).toEqual({ kind: 'guest', expired: true })
+    expect(session.state).toEqual({ kind: 'signedOut', reason: 'expired' })
     expect(initial.scope.signal.aborted).toBe(true)
   } finally {
     stop()
@@ -222,7 +240,7 @@ it('stops at null, fails closed on mismatch or outage and recovers', async () =>
   const session = new Session()
   server.user = null
   await session.verify()
-  expect(session.state.kind).toBe('guest')
+  expect(session.state.kind).toBe('signedOut')
   expect(http).toHaveBeenCalledTimes(1)
   server.user = 'A'
   server.owner = 'B'
@@ -300,8 +318,8 @@ it.each([401, 409])(
       Response.json({ error: 'identity_changed' }, { status }),
     )
     await Promise.all([send('/a'), send('/b')])
-    await vi.waitFor(() => expect(session.state.kind).toBe('guest'))
-    expect(session.state).toMatchObject({ expired: true })
+    await vi.waitFor(() => expect(session.state.kind).toBe('signedOut'))
+    expect(session.state).toMatchObject({ reason: 'expired' })
     expect(http).toHaveBeenCalledTimes(3)
   },
 )
@@ -326,7 +344,7 @@ it('keeps a local lock after storage failure and retries with the original expec
   expect(server.logout).not.toHaveBeenCalled()
   await session.signOut()
   expect(server.logout).toHaveBeenCalledWith('POST', 'A')
-  expect(session.state).toEqual({ kind: 'guest', expired: false })
+  expect(session.state).toEqual({ kind: 'signedOut', reason: 'empty' })
 })
 
 it('retires the old A scope when a delayed logout event arrives after A/B/A', async () => {
@@ -386,4 +404,120 @@ it('拒绝匿名 Cookie 和正式身份不一致', async () => {
   await expect(readAccount(new AbortController().signal)).rejects.toThrow(
     'Identity mismatch',
   )
+})
+
+it('合并并发建号与复核，确认 Cookie 后才进入匿名工作区', async () => {
+  const { server } = backend()
+  server.user = null
+  const session = new Session()
+  await session.verify()
+  expect(server.createGuest).not.toHaveBeenCalled()
+  const signal = new AbortController().signal
+  server.createGuest.mockImplementationOnce(async () => {
+    server.user = 'guest-id'
+    server.anonymous = true
+    return Response.json(
+      { userId: 'guest-id', kind: 'anonymous' },
+      { status: 201 },
+    )
+  })
+  await Promise.all([
+    session.ensureAnonymous(signal),
+    session.ensureAnonymous(signal),
+    session.verify(),
+  ])
+  expect(server.createGuest).toHaveBeenCalledOnce()
+  expect(ready(session).scope.kind).toBe('anonymous')
+})
+
+it.each([200, 400, 404, 409, 429, 503, 'timeout'])(
+  '建号未确认时保留失败状态，不自动重发 %s',
+  async status => {
+    const { server } = backend()
+    server.user = null
+    const session = new Session()
+    await session.verify()
+    const signal = new AbortController().signal
+    if (status === 'timeout')
+      server.createGuest.mockRejectedValueOnce(
+        new DOMException('timeout', 'TimeoutError'),
+      )
+    else if (typeof status === 'number' && status !== 200)
+      server.createGuest.mockResolvedValueOnce(new Response(null, { status }))
+    await session.ensureAnonymous(signal)
+    await session.verify()
+    await session.ensureAnonymous(signal)
+    expect(server.createGuest).toHaveBeenCalledOnce()
+    expect(session.state).toMatchObject({ reason: 'creationFailed' })
+    session.resetGuestEntry()
+    server.user = 'B'
+    await session.ensureAnonymous(signal)
+    expect(ready(session).scope.userId).toBe('B')
+    expect(server.createGuest).toHaveBeenCalledOnce()
+  },
+)
+
+it('工作区失效后仅清理残留匿名 Cookie，复核不解除失效提示', async () => {
+  const { server } = backend()
+  server.anonymous = true
+  server.expired = true
+  const session = new Session()
+  await session.verify()
+  expect(server.logout).toHaveBeenCalledWith('POST', 'A')
+  await session.verify()
+  await session.ensureAnonymous(new AbortController().signal)
+  expect(session.state).toMatchObject({ reason: 'expired' })
+  expect(server.createGuest).not.toHaveBeenCalled()
+})
+
+it('待退出时不创建匿名身份', async () => {
+  const { server } = backend()
+  const session = new Session()
+  server.user = null
+  await session.verify()
+  server.user = 'A'
+  localStorage.setItem(pendingKey, 'A')
+  await session.ensureAnonymous(new AbortController().signal)
+  expect(server.createGuest).not.toHaveBeenCalled()
+  expect(session.state.kind).toBe('signingOut')
+})
+
+it('等待身份锁时离开公开入口会取消等待，之后仍可再次进入', async () => {
+  const { server } = backend()
+  server.user = null
+  const session = new Session()
+  await session.verify()
+  const entry = new AbortController()
+  const request = vi.fn(
+    (_key: string, { signal }: { signal: AbortSignal }) =>
+      new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), {
+          once: true,
+        })
+      }),
+  )
+  vi.stubGlobal('navigator', { locks: { request } })
+  const pending = session.ensureAnonymous(entry.signal)
+  expect(request).toHaveBeenCalledOnce()
+  entry.abort()
+  await pending
+  expect(server.createGuest).not.toHaveBeenCalled()
+  expect(session.state).toEqual({ kind: 'signedOut', reason: 'empty' })
+})
+
+it('离开入口不会重放已发出的建号操作，响应丢失后仍按 Cookie 复核', async () => {
+  const { server } = backend()
+  server.user = null
+  const session = new Session()
+  await session.verify()
+  const entry = new AbortController()
+  server.createGuest.mockImplementationOnce(async () => {
+    entry.abort()
+    server.user = 'guest-id'
+    server.anonymous = true
+    throw new TypeError('disconnected')
+  })
+  await session.ensureAnonymous(entry.signal)
+  expect(ready(session).scope.userId).toBe('guest-id')
+  expect(server.createGuest).toHaveBeenCalledOnce()
 })

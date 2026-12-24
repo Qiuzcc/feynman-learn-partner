@@ -1,4 +1,4 @@
-import { observeRequests } from './observe-requests.mjs'
+import { observeRequests, checkWelcomeDraft } from './observe-requests.mjs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -22,42 +22,72 @@ async function localPort() {
 
 async function checkBlockedQuestion(page, question, message) {
   const input = page.getByLabel('消息输入框')
-  const shell = page.locator('[data-slot="aui_composer-shell"]')
-  const notice = page.getByRole('main').getByRole('alert')
   await input.fill(question)
-  await page.evaluate(() => document.fonts.ready)
+  const notice = page.getByRole('alert').filter({ hasText: message })
   assert.equal(await notice.count(), 0)
-  const before = await shell.boundingBox()
   await input.press('Enter')
-  await notice.getByText(message).waitFor()
-  const after = await shell.boundingBox()
-  const box = await notice.boundingBox()
-  assert.ok(Math.abs(before.y - after.y) < 1, '提示出现时输入框保持原位')
-  assert.ok(
-    Math.abs(box.x - after.x) < 1 && Math.abs(box.width - after.width) < 1,
-    '提示与输入框左右对齐',
-  )
-  assert.ok(
-    Math.abs(box.y - after.y - after.height - 12) < 1,
-    '提示距输入框 12px',
-  )
+  await notice.waitFor()
   assert.equal(await input.inputValue(), question)
-  await notice.getByRole('button', { name: '关闭提示' }).click()
-  await notice.waitFor({ state: 'hidden' })
-  assert.equal(await input.inputValue(), question)
+  assert.ok(await input.isEditable())
 }
 
-async function enterGuestPage(page, name, control) {
+async function openGuest(page, home, control) {
+  const [created] = await Promise.all([
+    page.waitForResponse(
+      r =>
+        r.url().endsWith('/guest-sessions') && r.request().method() === 'POST',
+    ),
+    page.goto(home),
+  ])
+  assert.equal(created.status(), 201)
+  await control('remember', (await created.json()).userId)
+}
+
+async function checkColdEntries(browser, home, control) {
+  const context = await browser.newContext()
+  const requests = observeRequests(context)
+  try {
+    const first = await context.newPage()
+    await first.goto(home + '/#/chat/private')
+    await first.getByRole('dialog').getByLabel('邮箱').waitFor()
+    await first.keyboard.press('Escape')
+    await first.getByRole('dialog').waitFor({ state: 'hidden' })
+    requests.verify('POST', '/guest-sessions', 0)
+    requests.verify('GET', '/conversations/private/messages', 0)
+    assert.equal(await first.getByLabel('消息输入框').count(), 0)
+    await first.goto('about:blank')
+    const second = await context.newPage()
+    const [a, b] = await Promise.all(
+      [first, second].map(async (page, i) => {
+        const identity = page.waitForResponse(
+          r =>
+            r.url().endsWith('/identity') &&
+            r.request().method() === 'GET' &&
+            r.ok(),
+        )
+        await page.goto(i ? home + '/#/chat/new' : home)
+        await page.getByLabel('消息输入框').waitFor()
+        return (await identity).json()
+      }),
+    )
+    await control('remember', a.userId)
+    assert.equal(a.kind, 'anonymous')
+    assert.ok(a.userId)
+    assert.equal(a.userId, b.userId)
+    requests.verify('POST', '/guest-sessions', 1)
+    requests.verify('POST', '/suggestions/welcome', 0)
+  } finally {
+    requests.dispose()
+    await context.close()
+  }
+}
+
+async function enterGuestPage(page, name) {
   const button = name => page.getByRole('button', { name, exact: true })
   if (await button('展开会话栏').isVisible()) await button('展开会话栏').click()
-  const [response] = await Promise.all([
-    page.waitForResponse(r => r.url().endsWith('/guest-sessions')),
-    button(name).click(),
-  ])
-  assert.equal(response.status(), 201, `新游客进入${name}应能创建工作区`)
-  await control('remember', (await response.json()).userId)
+  await button(name).click()
   await button('导入示例文档').waitFor()
-  assert.equal(await page.getByRole('dialog').count(), 0)
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
   assert.equal(await page.getByRole('alert').count(), 0)
 }
 
@@ -124,7 +154,9 @@ async function exercise(page, home, { email, password, control }) {
     await page.goto(home)
     await button('DeepSeek Flash').waitFor()
     await noMeter()
-    assert.equal(creates, 0)
+    assert.equal(creates, 1)
+    await checkWelcomeDraft(page, requests)
+    requests.verify('POST', '/suggestions/welcome', 0)
     step = '03 公共模型'
     await button('DeepSeek Flash').click()
     const model = page.getByRole('dialog', { name: '公共模型' })
@@ -240,10 +272,10 @@ async function exercise(page, home, { email, password, control }) {
     step = '14 全站额度耗尽'
     await control('global')
     const blocked = await page.context().browser().newPage()
-    await blocked.goto(home)
+    await openGuest(blocked, home, control)
     await button('DeepSeek Flash', blocked).waitFor()
-    await checkBlockedQuestion(blocked, '全站受限', '今日免费体验额度已用完')
-    await enterGuestPage(blocked, '知识库', control)
+    await checkBlockedQuestion(blocked, '全站受限', '今日公共服务额度已用完')
+    await enterGuestPage(blocked, '知识库')
     await blocked.close()
     await control('reset')
     step = '13 移除配置并重启后历史仍可读'
@@ -260,9 +292,9 @@ async function exercise(page, home, { email, password, control }) {
         viewport: { width: name === '知识库' ? 1350 : 390, height: 852 },
       })
       visitor.setDefaultTimeout(10000)
-      await visitor.goto(home)
+      await openGuest(visitor, home, control)
       await button('公共模型', visitor).waitFor()
-      await enterGuestPage(visitor, name, control)
+      await enterGuestPage(visitor, name)
       const modal = visitor.getByRole('dialog')
       await button('导入示例文档', visitor).click()
       await button('为什么天空是蓝色的', modal).click()
@@ -349,7 +381,7 @@ async function exercise(page, home, { email, password, control }) {
     await other.close()
     const fresh = await page.context().browser().newPage()
     await fresh.setViewportSize({ width: 390, height: 844 })
-    await fresh.goto(home)
+    await openGuest(fresh, home, control)
     step = '窄屏游客从侧栏直接登录，取消后回到首页'
     await button('展开会话栏', fresh).click()
     await button('游客', fresh).click()
@@ -357,8 +389,11 @@ async function exercise(page, home, { email, password, control }) {
     await fresh.keyboard.press('Escape')
     await fresh.getByRole('dialog').waitFor({ state: 'hidden' })
     step = '13 新用户无配置保留输入'
-    await checkBlockedQuestion(fresh, '没有公共模型', '暂未提供免费体验')
-    await fresh.getByLabel('消息输入框').press('Enter')
+    await checkBlockedQuestion(
+      fresh,
+      '没有公共模型',
+      '当前暂未提供此项免费体验',
+    )
     await fresh.getByRole('alert').getByRole('button', { name: /登录/ }).click()
     await fresh.getByLabel('邮箱').waitFor()
     await fresh.keyboard.press('Escape')
@@ -386,16 +421,10 @@ async function retell(page, home, control) {
     assert.ok((await title.boundingBox()).y >= banner.y + banner.height)
     assert.ok(await title.evaluate(el => el.clientHeight < 55))
   }
-  await page.goto(home)
+  await openGuest(page, home, control)
   await button('DeepSeek Flash').waitFor()
   if (await button('展开会话栏').isVisible()) await button('展开会话栏').click()
-  const [created] = await Promise.all([
-    page.waitForResponse(
-      r => r.url().endsWith('/guest-sessions') && r.status() === 201,
-    ),
-    button('费曼复述').click(),
-  ])
-  await control('remember', (await created.json()).userId)
+  await button('费曼复述').click()
   await geometry()
   await button('导入示例文档').click()
   await button('为什么天空是蓝色的', dialog).click()
@@ -522,18 +551,30 @@ async function desktopCheck(base, home, fixture, control) {
     }
     const win = await windowReady()
     win.setDefaultTimeout(12000)
-    await win.getByRole('button', { name: 'DeepSeek Flash' }).waitFor()
     const requests = observeRequests(win)
     const input = win.getByLabel('消息输入框')
-    const created = win.waitForResponse(
-      r => r.url().endsWith('/guest-sessions') && r.status() === 201,
-    )
+    await win.getByRole('button', { name: 'DeepSeek Flash' }).waitFor()
+    // Electron 的首个窗口可能在 Playwright 接管前就已完成建号。
+    const identity = await win.evaluate(async base => {
+      const count = performance.getEntriesByName(
+        base + '/guest-sessions',
+      ).length
+      const response = await fetch(base + '/identity', {
+        credentials: 'include',
+      })
+      return { ...(await response.json()), count }
+    }, base)
+    assert.equal(identity.kind, 'anonymous')
+    assert.equal(identity.count, 1)
+    await control('remember', identity.userId)
+    await checkWelcomeDraft(win, requests)
     await input.fill('桌面首问')
     await input.press('Enter')
-    await control('remember', (await (await created).json()).userId)
     const reply = win.getByText('reply:deepseek-flash', { exact: true })
     await reply.waitFor()
-    verifyFirstTurn(requests)
+    requests.verify('POST', '/conversations', 1)
+    requests.verify('POST', '/chat/personalAssistant', 1)
+    requests.verify('POST', '/suggestions/welcome', 0)
     requests.dispose()
     await win.clock.setFixedTime(new Date())
     await win.evaluate(() => window.dispatchEvent(new Event('blur')))
@@ -638,6 +679,7 @@ async function runJourney() {
         '--use-fake-ui-for-media-stream',
       ],
     })
+    await checkColdEntries(browser, home, control)
     const context = await browser.newContext({
       viewport: { width: 1350, height: 852 },
     })

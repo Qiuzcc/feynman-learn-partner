@@ -63,6 +63,9 @@ if (ai.status === 200 || ai.status === 422) {
   // @ts-expect-error 服务摘要不包含密钥
   void result.settings.reusableConnections[0]?.apiKey
 }
+void client['guest-sessions'].$post({ json: {} })
+// @ts-expect-error 旧版意图仍限定在既有枚举
+void client['guest-sessions'].$post({ json: { intent: 'invalid' } })
 void client['guest-sessions'].$post({ json: { intent: 'chat' } })
 const publicStatus = await client['public-services'].status.$get({ query: {} })
 if (publicStatus.status === 200) {

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import type { AuthIntent } from '@/features/auth/auth-context'
 import { BookOpen, Mic, Settings, Sparkles, UserRound } from 'lucide-react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 
@@ -12,18 +11,16 @@ type AppSidebarProps = {
   onNavigate?: () => void
   primaryAction: ReactNode
   children: ReactNode
-  guest?: boolean
   anonymous?: boolean
   offline?: boolean
   name?: string
-  openAuth?: (intent: AuthIntent) => void
+  openAuth?: () => void
 }
 
 export function AppSidebar({
   onNavigate,
   primaryAction,
   children,
-  guest,
   anonymous,
   offline,
   name,
@@ -73,8 +70,7 @@ export function AppSidebar({
                 )}
                 onClick={() => {
                   onNavigate?.()
-                  if (guest && !anonymous) openAuth?.({ path })
-                  else void navigate({ to: path })
+                  void navigate({ to: path })
                 }}
               >
                 <Icon
@@ -104,7 +100,7 @@ export function AppSidebar({
         data-testid="sidebar-bottom"
         className="flex flex-none items-center justify-between border-t p-2"
       >
-        {guest ? (
+        {anonymous ? (
           <button
             type="button"
             aria-haspopup="dialog"
@@ -112,7 +108,7 @@ export function AppSidebar({
             className="mr-auto inline-flex items-center gap-1 rounded-md p-1.5 text-body hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
             onClick={() => {
               onNavigate?.()
-              openAuth?.('login')
+              openAuth?.()
             }}
           >
             <UserRound aria-hidden className="size-4" />
@@ -151,7 +147,9 @@ export function AppSidebar({
           aria-current={pathname === '/settings' ? 'page' : undefined}
           onClick={() => {
             onNavigate?.()
-            void navigate({ to: guest ? '/settings/appearance' : '/settings' })
+            void navigate({
+              to: anonymous ? '/settings/appearance' : '/settings',
+            })
           }}
         >
           <Settings aria-hidden="true" />

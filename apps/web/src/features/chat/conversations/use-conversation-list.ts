@@ -20,9 +20,15 @@ function firstUserText(message: UIMessage): string | null {
   return text || null
 }
 
+const guestSuggestions = [
+  '为什么天空是蓝色的？请用生活中的例子解释',
+  '大模型的上下文窗口是什么？为什么聊久了会“忘记”前面的内容？',
+  '服务端接口为什么要做限流？令牌桶算法是怎么工作的？',
+] as const
+
 export function useConversationList(scope: Scope, skipSuggestions: boolean) {
   const [conversations, setConversations] = useState<ConversationDTO[]>([])
-  const [welcomeSuggestions, setWelcomeSuggestions] = useState<
+  const [generatedSuggestions, setWelcomeSuggestions] = useState<
     readonly string[]
   >([])
   const titleRevisionRef = useRef(new Map<string, number>())
@@ -101,7 +107,8 @@ export function useConversationList(scope: Scope, skipSuggestions: boolean) {
   return {
     conversations,
     setConversations,
-    welcomeSuggestions,
+    welcomeSuggestions:
+      scope.kind === 'anonymous' ? guestSuggestions : generatedSuggestions,
     refresh,
     upsert,
     nextTitleRevision,

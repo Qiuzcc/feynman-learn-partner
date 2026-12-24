@@ -18,7 +18,7 @@ export const Route = createFileRoute('/settings')({
       routeId !== '/settings/' &&
       routeId !== '/settings/appearance'
     useEffect(() => {
-      if (blocked) openAuth('login')
+      if (blocked) openAuth()
     }, [blocked, openAuth])
     useEffect(() => {
       if (state.kind === 'ready' && routeId)

@@ -19,7 +19,7 @@ import {
   useAuiState,
 } from '@assistant-ui/react'
 import { MicIcon, SquareIcon, PlayIcon } from 'lucide-react'
-import { useContext, type FC } from 'react'
+import { useContext, type FC, type Ref } from 'react'
 
 import { ThreadActionsContext } from './thread-actions-context'
 import { ThreadComponentsContext } from './thread-components-context'
@@ -28,11 +28,18 @@ const shouldShowComposerResume = (s: AssistantState) =>
   !!s.thread.canResume && s.composer.type === 'thread' && s.composer.isEmpty
 
 export const Composer: FC<{
+  inputRef?: Ref<HTMLTextAreaElement>
   autoFocus: boolean
   canEditInput?: boolean
   canSend: boolean
   sendDisabledReason?: string | { placeholder: string; disableTools?: boolean }
-}> = ({ autoFocus, canSend, canEditInput = canSend, sendDisabledReason }) => {
+}> = ({
+  inputRef,
+  autoFocus,
+  canSend,
+  canEditInput = canSend,
+  sendDisabledReason,
+}) => {
   const { slashCommand } = useContext(ThreadActionsContext)
   const reason = canSend ? undefined : sendDisabledReason
   const hint = typeof reason === 'string' ? reason : reason?.placeholder
@@ -55,6 +62,7 @@ export const Composer: FC<{
               attachments={<ComposerAttachments />}
               input={
                 <ComposerPrimitive.Input
+                  ref={inputRef}
                   render={<ComposerInput />}
                   placeholder={hint ?? '问点什么，或输入 / 唤起命令…'}
                   aria-description={hint}

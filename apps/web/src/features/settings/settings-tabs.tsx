@@ -86,11 +86,7 @@ export function SettingsTabs({ advanced = false }: { advanced?: boolean }) {
                   tab.to !== '/settings/appearance'
                 ) {
                   event.preventDefault()
-                  openAuth(
-                    tab.to === '/settings/account'
-                      ? 'account'
-                      : { path: tab.to },
-                  )
+                  openAuth()
                 }
               }}
               onKeyDown={event => handleKeyDown(event, index)}

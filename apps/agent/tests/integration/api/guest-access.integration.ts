@@ -39,13 +39,14 @@ test('公共状态只读，建号校验来源并复用旧身份，撤配置后�
     await status.text(),
     /secret|remaining|limit|apiKey|modelEntryId|https|quota/i,
   )
-  const post = (headers: Record<string, string>, intent = 'chat') =>
+  const post = (headers: Record<string, string>, body: object = {}) =>
     app.request('/guest-sessions', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
-      body: JSON.stringify({ intent }),
+      body: JSON.stringify(body),
     })
   assert.equal((await post({})).status, 403)
+  assert.equal((await post({ origin }, { extra: true })).status, 400)
   const created = await post({ origin })
   assert.equal(created.status, 201)
   assert.equal(signals.at(-1)?.operation, 'guest.create')
@@ -58,7 +59,9 @@ test('公共状态只读，建号校验来源并复用旧身份，撤配置后�
     .join('; ')
   try {
     const headers = { origin, cookie, 'X-Expected-User-Id': userId }
-    assert.equal((await post(headers)).status, 200)
+    const reused = await post(headers)
+    assert.equal(reused.status, 200)
+    assert.equal((await reused.json()).userId, userId)
     assert.equal(
       (await app.request('/public-services/status', { headers })).status,
       200,

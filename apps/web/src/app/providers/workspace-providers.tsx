@@ -7,7 +7,6 @@ import { WorkspaceMask } from '@/components/workspace/workspace-mask'
 import { ConversationsProvider } from '@/features/chat/conversations/conversations-provider'
 import { WorkspacePreload } from '../workspace/workspace-preload'
 import { AppShell } from '../app-shell'
-import { DraftTransfer } from '../workspace/draft-transfer'
 import { ChatRuntimeHost } from '@/features/chat/runtime/chat-runtime-host'
 import { KnowledgeDocBridge } from '@/features/chat/integrations/knowledge-doc-bridge'
 import { ChatRuntimeViewProvider } from '@/features/chat/runtime/chat-runtime-view-context'
@@ -46,7 +45,6 @@ export function WorkspaceProviders({
               <KnowledgeDocBridge>
                 <ChatRuntimeViewProvider>
                   <ChatRuntimeHost />
-                  <DraftTransfer />
                   <AssessmentProvider onOpen={openSession}>
                     <WorkspacePreload scope={scope} masked={masked}>
                       <AppShell />

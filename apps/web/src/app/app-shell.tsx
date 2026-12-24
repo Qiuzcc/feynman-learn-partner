@@ -11,10 +11,9 @@ import {
 } from 'react-resizable-panels'
 import { conversationList } from './page-loaders'
 import { OfflinePage } from './offline-page'
-import { GuestHome } from '@/features/auth/guest-home'
 import { useAuth } from '@/features/auth/auth-context'
 import { useSession } from '@/features/auth/session-provider'
-import { Outlet, useMatches, useNavigate } from '@tanstack/react-router'
+import { Outlet, useMatches } from '@tanstack/react-router'
 
 import { AppSidebar } from './app-sidebar'
 import { NewConversationButton } from '@/features/chat/components/new-conversation-button'
@@ -29,24 +28,11 @@ const SHELL_LAYOUT_ID = 'app-shell'
 const PANEL_IDS = [SIDEBAR_PANEL_ID, CONTENT_PANEL_ID]
 
 /** 应用外壳：左侧固定边栏 + 右侧整块路由区域（文件路由经 Outlet 渲染）。 */
-export function AppShell({
-  guest = false,
-  offline = false,
-  protectedPath = false,
-}: {
-  guest?: boolean
-  offline?: boolean
-  protectedPath?: boolean
-}) {
+export function AppShell({ offline = false }: { offline?: boolean }) {
   const chat = useContext(ConversationsContext)
-  const { openAuth, setDraft, beginGuest } = useAuth()
+  const { openAuth } = useAuth()
   const { state } = useSession()
-  const navigate = useNavigate()
   const route = useMatches({ select: matches => matches.at(-1)?.routeId })
-  function newDraft() {
-    setDraft('')
-    void navigate({ to: '/' })
-  }
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   // 两栏至少需要 200 + 360 像素，窄屏改用抽屉以保留全部导航入口。
   const [narrow, setNarrow] = useState(
@@ -95,37 +81,25 @@ export function AppShell({
     [onLayoutChanged],
   )
 
-  if (!guest && !offline && route === '/retellings/$sessionId') {
+  if (!offline && route === '/retellings/$sessionId') {
     return <Outlet />
   }
 
   const sidebar = (
     <AppSidebar
-      guest={
-        guest || (state.kind === 'ready' && state.scope.kind === 'anonymous')
-      }
       onNavigate={() => setDrawer(false)}
-      anonymous={state.kind === 'ready' && state.scope.kind === 'anonymous'}
+      anonymous={
+        offline || (state.kind === 'ready' && state.scope.kind === 'anonymous')
+      }
       offline={offline}
       name={state.kind === 'ready' ? state.account.name : ''}
-      openAuth={next => {
-        setDrawer(false)
-        if (
-          guest &&
-          typeof next === 'object' &&
-          (next.path === '/knowledge' || next.path === '/retellings')
-        )
-          beginGuest?.({
-            type: next.path === '/knowledge' ? 'knowledge' : 'retellings',
-          })
-        else openAuth(next)
-      }}
+      openAuth={openAuth}
       primaryAction={
         <NewConversationButton
           pending={offline || !!chat?.pending}
           onNew={() => {
             setDrawer(false)
-            return (chat?.create ?? newDraft)()
+            chat?.create()
           }}
         />
       }
@@ -193,17 +167,7 @@ export function AppShell({
               narrow ? () => setDrawer(true) : handleToggleSidebar
             }
           >
-            {offline ? (
-              <OfflinePage />
-            ) : guest &&
-              (protectedPath ||
-                (route !== '/' &&
-                  route !== '/settings/' &&
-                  route !== '/settings/appearance')) ? (
-              <GuestHome />
-            ) : (
-              <Outlet />
-            )}
+            {offline ? <OfflinePage /> : <Outlet />}
           </WorkspaceLayoutProvider>
         </Panel>
       </Group>

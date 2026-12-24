@@ -1,8 +1,8 @@
-import { GuestEntryFeedback } from '@/features/auth/service-feedback'
+import type { SessionState } from '@/features/auth/session'
 import { RuntimeContext } from '../telemetry/context'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { chatPage } from '../page-loaders'
-import { Navigate, useMatches } from '@tanstack/react-router'
+import { Navigate, useMatches, useNavigate } from '@tanstack/react-router'
 import { IS_DESKTOP } from '@/lib/config'
 import { Button } from '@/components/ui/button'
 import { AuthContext } from '@/features/auth/auth-context'
@@ -12,7 +12,7 @@ import { AppShell } from '../app-shell'
 import { createAsyncView } from '@/components/ui/async-view'
 import { useWorkspaceLifecycle } from './use-workspace-lifecycle'
 
-const { View: WorkspaceProviders } = createAsyncView(
+const { View: WorkspaceProviders, preload: preloadWorkspace } = createAsyncView(
   async () => ({
     default: (await import('../providers/workspace-providers'))
       .WorkspaceProviders,
@@ -26,22 +26,27 @@ export function WorkspaceGate() {
   const pathname = useMatches({
     select: matches => matches.at(-1)?.pathname.replace(/\/$/, '') || '/',
   })
-  const { auth, mounted, masked, redirectTo, showAuth, deepLink, cancel } =
-    useWorkspaceLifecycle(state, pathname)
+  const { mounted, masked, redirectTo, publicEntry } = useWorkspaceLifecycle(
+    state,
+    pathname,
+  )
   const runtime = useContext(RuntimeContext)
   const signal = mounted?.scope.signal
   useEffect(
     () => (signal ? runtime?.bindScope(signal) : undefined),
     [runtime, signal],
   )
+  const preparing =
+    publicEntry && !mounted && state.kind === 'checking' && !state.reconnecting
   useEffect(() => {
+    // 在等待 Cookie 的同时只加载代码，业务数据仍要等到 Scope 就绪。
+    if (preparing) void preloadWorkspace().catch(() => {})
     if (
-      mounted &&
-      !mounted.scope.signal.aborted &&
+      (preparing || (mounted && !mounted.scope.signal.aborted)) &&
       (pathname === '/' || pathname.startsWith('/chat/'))
     )
       void chatPage.preload().catch(() => {})
-  }, [mounted, pathname])
+  }, [mounted, pathname, preparing])
   const [loginEpoch, setLoginEpoch] = useState<number | null>(null)
   const trigger = useRef<HTMLElement | null>(null)
   const drain = useRef<(() => Promise<void>) | null>(null)
@@ -51,15 +56,14 @@ export function WorkspaceGate() {
     window.setTimeout(() => trigger.current?.focus(), 0)
   }
   const context = {
-    ...auth,
     registerDrain: (fn: () => Promise<void>) => {
       drain.current = fn
       return () => {
         if (drain.current === fn) drain.current = null
       }
     },
-    openAuth: (next: Parameters<typeof auth.openAuth>[0]) => {
-      if (!anonymous) return auth.openAuth(next)
+    openAuth: () => {
+      if (!anonymous) return
       trigger.current =
         document.activeElement instanceof HTMLElement
           ? document.activeElement
@@ -78,11 +82,6 @@ export function WorkspaceGate() {
     (storageBlocked ||
       state.kind === 'unavailable' ||
       (state.kind === 'checking' && state.reconnecting === true))
-  const showDialog =
-    !offline &&
-    !storageBlocked &&
-    (state.kind === 'guest' || state.kind === 'checking') &&
-    showAuth
   return (
     <AuthContext.Provider value={context}>
       {anonymous?.epoch === loginEpoch && <AuthDialog cancel={returnToWork} />}
@@ -94,7 +93,7 @@ export function WorkspaceGate() {
           masked={masked}
         />
       )}
-      {!ready && (
+      {!ready && !redirectTo && (
         <div className="flex h-dvh flex-col">
           {!offline && state.kind === 'unavailable' && (
             <div
@@ -120,19 +119,76 @@ export function WorkspaceGate() {
               )}
             </div>
           )}
-          <AppShell guest protectedPath={deepLink} offline={offline} />
+          {offline ? (
+            <AppShell offline />
+          ) : (
+            (state.kind === 'signedOut' || state.kind === 'checking') && (
+              <SessionEntry state={state} publicEntry={publicEntry} />
+            )
+          )}
         </div>
       )}
-      {auth.guestProblem &&
-        auth.guestProblem.source !== 'send' &&
-        !showDialog && (
-          <GuestEntryFeedback
-            problem={auth.guestProblem}
-            onDismiss={auth.guestProblem.dismiss}
-          />
-        )}
       {redirectTo && <Navigate to={redirectTo} replace />}
-      {!redirectTo && showDialog && <AuthDialog cancel={cancel} />}
     </AuthContext.Provider>
+  )
+}
+
+function SessionEntry({
+  state,
+  publicEntry,
+}: {
+  state: Extract<SessionState, { kind: 'signedOut' | 'checking' }>
+  publicEntry: boolean
+}) {
+  const { resetGuestEntry } = useSession()
+  const navigate = useNavigate()
+  const [dialog, setDialog] = useState<boolean | null>(null)
+  const [previous, setPrevious] = useState(state)
+  if (state.kind === 'signedOut' && previous !== state) setPrevious(state)
+  // 复核时保留登录表单，避免清掉注册失败的信息和重复打开已取消的弹窗。
+  const entry = state.kind === 'signedOut' ? state : previous
+  const busy = state.kind === 'checking'
+  if (entry.kind === 'checking' || (entry.reason === 'empty' && publicEntry))
+    return (
+      <main role="status" className="m-auto text-meta text-muted-foreground">
+        正在准备工作区…
+      </main>
+    )
+  const failed = entry.reason === 'creationFailed'
+  const message = failed
+    ? entry.status === 429
+      ? '创建游客账号过于频繁，请稍后重试'
+      : entry.status === 400 || entry.status === 404
+        ? '当前服务版本不支持游客体验，请登录或升级服务'
+        : '暂时无法建立游客工作区，请重试或登录'
+    : entry.reason === 'expired'
+      ? '会话已失效，请重新登录'
+      : '请登录后继续访问'
+  return (
+    <main className="m-auto flex flex-col items-center gap-4">
+      <p role={failed ? 'alert' : 'status'}>{message}</p>
+      <div className="flex gap-2">
+        <Button disabled={busy} onClick={() => setDialog(true)}>
+          登录
+        </Button>
+        {failed && publicEntry ? (
+          <Button disabled={busy} variant="outline" onClick={resetGuestEntry}>
+            重试
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={async () => {
+              await navigate({ to: '/', replace: true })
+              resetGuestEntry()
+            }}
+          >
+            返回首页体验
+          </Button>
+        )}
+      </div>
+      {(dialog ?? !failed) && <AuthDialog cancel={() => setDialog(false)} />}
+    </main>
   )
 }

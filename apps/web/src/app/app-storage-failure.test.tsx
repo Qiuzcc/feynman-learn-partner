@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
+import * as auth from '@/features/auth/api'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -28,28 +29,29 @@ beforeEach(() => {
 })
 
 describe('app startup with unavailable storage', () => {
-  it('mounts and switches font size when reads throw', async () => {
+  it('blocks workspace access when pending logout cannot be checked', async () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('storage unavailable')
     })
-    const user = userEvent.setup()
-
     render(<App />)
-
-    expect(
-      await screen.findByRole('heading', { name: '外观' }),
-    ).toBeInTheDocument()
-    await user.click(screen.getByRole('radio', { name: '大' }))
-    expect(document.documentElement.dataset.fontSize).toBe('large')
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: '外观' })).toBeNull()
   })
 
   it('mounts and switches font size when writes throw', async () => {
+    vi.spyOn(auth, 'readAccount').mockResolvedValue({
+      kind: 'anonymous',
+      id: 'test',
+      email: '',
+      name: '',
+    })
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('storage unavailable')
     })
     const user = userEvent.setup()
 
     render(<App />)
+    await act(() => vi.dynamicImportSettled())
 
     expect(
       await screen.findByRole('heading', { name: '外观' }),

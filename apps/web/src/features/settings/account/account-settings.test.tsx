@@ -149,7 +149,7 @@ it('signs out once and drops private inputs', async () => {
   const { signOut } = await setup()
   input('昵称', nextName)
   click('退出登录')
-  await screen.findByText('guest')
+  await screen.findByText('signedOut')
   expect(signOut).toHaveBeenCalledTimes(1)
   expect(screen.queryByDisplayValue(nextName)).toBeNull()
 })

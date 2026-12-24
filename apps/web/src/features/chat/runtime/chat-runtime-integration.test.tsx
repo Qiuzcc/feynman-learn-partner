@@ -1,8 +1,9 @@
+import { ConversationApiError } from '@/lib/http/request'
 import { useConversations } from '../conversations/conversations-context'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
 import { useState } from 'react'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -283,23 +284,86 @@ describe('persistent runtime view integration', () => {
     expect(Number.isNaN(Date.parse(dateTime ?? ''))).toBe(false)
   })
 
-  it('sends a welcome suggestion directly in a signed-in conversation', async () => {
-    const user = userEvent.setup()
-    apiMocks.listConversations.mockResolvedValue([])
-    apiMocks.createConversation.mockResolvedValue(conversation)
-    const requests = captureChatRequests()
+  it.each(['anonymous', 'member'] as const)(
+    '%s fills and focuses welcome prompts until explicit send',
+    async kind => {
+      const user = userEvent.setup()
+      apiMocks.listConversations.mockResolvedValue([])
+      apiMocks.createConversation.mockResolvedValue(conversation)
+      const requests = captureChatRequests()
+      await renderChat('/chat/new', { ...testScope, kind })
+      const input = await screen.findByLabelText('消息输入框')
+      const group = await screen.findByRole('group', { name: '推荐问题' })
+      const button = (await within(group).findAllByRole('button'))[0]!
+      const prompt = button.textContent
+      const before = apiMocks.getWelcomeSuggestions.mock.calls.length
+      await user.click(button)
+      expect(input).toHaveValue(prompt)
+      expect(input).toHaveFocus()
+      await user.clear(input)
+      button.focus()
+      await user.keyboard('{Enter}')
+      expect(input).toHaveValue(prompt)
+      expect(input).toHaveFocus()
+      expect(apiMocks.createConversation).not.toHaveBeenCalled()
+      expect(requests).toHaveLength(0)
+      expect(apiMocks.getWelcomeSuggestions).toHaveBeenCalledTimes(before)
+      await user.clear(input)
+      await user.type(input, '改写后的问题')
+      await user.click(screen.getByRole('button', { name: '发送消息' }))
+      await waitFor(() => expect(requests).toHaveLength(1))
+      expect(apiMocks.createConversation).toHaveBeenCalledOnce()
+      expect(requests[0]).toMatchObject({
+        messages: [
+          { role: 'user', parts: [{ type: 'text', text: '改写后的问题' }] },
+        ],
+      })
+    },
+  )
 
-    await renderChat('/chat/new')
-    await user.click(
-      await screen.findByRole('button', { name: /帮我规划今天的任务/ }),
-    )
-    await waitFor(() => expect(requests).toHaveLength(1))
-    expect(requests[0]).toMatchObject({
-      messages: [
-        { role: 'user', parts: [{ type: 'text', text: '帮我规划今天的任务' }] },
-      ],
-    })
-  })
+  it.each(['quota', 'typing', 'disconnect'])(
+    'preserves a rejected first draft: %s',
+    async mode => {
+      const user = userEvent.setup()
+      const creation = Promise.withResolvers<never>()
+      apiMocks.listConversations.mockResolvedValue([])
+      apiMocks.createConversation
+        .mockReturnValueOnce(creation.promise)
+        .mockResolvedValue(conversation)
+      const requests = captureChatRequests()
+      await renderChat('/chat/new', { ...testScope, kind: 'anonymous' })
+      const input = await screen.findByLabelText('消息输入框')
+      await user.type(input, 'original{Enter}')
+      await waitFor(() =>
+        expect(apiMocks.createConversation).toHaveBeenCalledOnce(),
+      )
+      if (mode === 'typing') await user.type(input, 'new text')
+      creation.reject(
+        mode === 'disconnect'
+          ? new TypeError('offline')
+          : new ConversationApiError('limit', 429, undefined, undefined, {
+              error: 'public_quota_exhausted',
+              service: 'model',
+              code: 'public_quota_exhausted',
+              scope: 'user',
+            }),
+      )
+      if (mode === 'typing') {
+        await screen.findAllByRole('alert')
+        expect(input).toHaveValue('new text')
+        expect(screen.getByText('original')).toBeVisible()
+      } else {
+        await waitFor(() => expect(input).toHaveValue('original'))
+        expect(screen.queryByText('original', { selector: 'p' })).toBeNull()
+      }
+      if (mode === 'disconnect')
+        expect(apiMocks.listConversations).toHaveBeenCalledTimes(2)
+      expect(requests).toHaveLength(0)
+      expect(apiMocks.createConversation).toHaveBeenCalledOnce()
+      await user.click(screen.getByRole('button', { name: '发送消息' }))
+      await waitFor(() => expect(requests).toHaveLength(1))
+    },
+  )
 
   it('keeps one live binding through draft promotion', async () => {
     apiMocks.listConversations.mockResolvedValue([])

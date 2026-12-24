@@ -136,6 +136,15 @@ async function measure(name, path) {
             })),
           }
         })
+        const guestCreates = sample.requests.filter(r =>
+          r.path.endsWith('/guest-sessions'),
+        ).length
+        const expectedCreates =
+          guest && mode === 'cold' && label === 'after' ? 1 : 0
+        if (guestCreates !== expectedCreates)
+          throw Error(
+            `Expected ${expectedCreates} guest creation requests, got ${guestCreates}`,
+          )
         const { ScriptDuration, V8CompileDuration } = await metrics()
         page.off('response', receive)
         const files = new Map()
@@ -161,6 +170,7 @@ async function measure(name, path) {
         rows.push({
           mode,
           ...sample,
+          guestCreates,
           gzip: gzipBytes(files),
           bytes: sample.requests.reduce((sum, r) => sum + r.bytes, 0),
           scriptMs: ScriptDuration * 1000,
