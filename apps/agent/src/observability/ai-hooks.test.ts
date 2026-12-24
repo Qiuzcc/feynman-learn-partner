@@ -20,6 +20,18 @@ it.each([true, false])(
     expect(load).toHaveBeenCalledExactlyOnceWith(
       '@loongsuite/cms_node_sdk/import-hooks',
       expect.any(String),
+      {
+        data: {
+          include: [
+            'ai',
+            '@mastra/core',
+            '@mastra/core/mastra',
+            'pino',
+            'winston',
+            'bunyan',
+          ],
+        },
+      },
     )
     expect(warn).toHaveBeenCalledTimes(available ? 0 : 1)
     expect(JSON.stringify(warn.mock.calls)).not.toContain(

@@ -6,7 +6,19 @@ let available: boolean | undefined
 export function registerAiHooks(): boolean {
   if (available !== undefined) return available
   try {
-    register('@loongsuite/cms_node_sdk/import-hooks', import.meta.url)
+    register('@loongsuite/cms_node_sdk/import-hooks', import.meta.url, {
+      // Limit startup overhead by wrapping only the enabled ESM integrations.
+      data: {
+        include: [
+          'ai',
+          '@mastra/core',
+          '@mastra/core/mastra',
+          'pino',
+          'winston',
+          'bunyan',
+        ],
+      },
+    })
     available = true
   } catch {
     available = false

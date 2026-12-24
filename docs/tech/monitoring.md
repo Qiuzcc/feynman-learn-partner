@@ -11,6 +11,7 @@
 | 页面加载慢、前端报错，哪些请求受影响？     | Web 真实用户监控（RUM） | 阿里云 Web RUM 应用      |
 | 桌面端异常发生在主进程还是渲染进程？       | Electron RUM            | 阿里云 Electron RUM 应用 |
 | 对话、文档生成或复述在哪个环节变慢或失败？ | 后端应用性能监控（APM） | 阿里云 Node.js 应用      |
+| 哪个模型调用慢、出错或消耗较多 Token？     | 后端 AI 自动插桩        | 阿里云 Node.js 应用      |
 | Agent 和工作流在一次调用中执行了哪些步骤？ | Mastra 观测             | PostgreSQL 观测库        |
 
 ## 实现原理
@@ -51,19 +52,21 @@ Web 和 Electron 共用 React 界面与[事件过滤规则](../../apps/web/src/l
 
 [后端启动入口](../../apps/agent/src/observability/bootstrap.ts)校验 APM 配置，按需初始化 [Node.js SDK 适配器](../../apps/agent/src/observability/arms.ts)。后端 APM 由服务端配置独立控制。配置无效或初始化失败时，后端记录警告并使用空实现。
 
-| 负责方       | 采集范围                             | 统计口径                                               |
-| ------------ | ------------------------------------ | ------------------------------------------------------ |
-| HTTP 插桩    | Node HTTP/HTTPS 入站和出站           | 请求量、耗时、状态、慢调用、错误和采样链路             |
-| Undici 插桩  | Fetch 发起的大模型和搜索等调用       | 每次实际网络请求单独统计，包括重试和重定向             |
-| Runtime 插桩 | Node.js 进程                         | CPU、内存、V8 堆、GC、事件循环延迟和利用率             |
-| 日志插桩     | console、Pino、Winston、Bunyan       | 存在活动 Span 时向日志注入链路关联字段                 |
-| 业务代码     | 聊天、文档、复述、语音识别、游客服务 | 按操作统计结果、阶段和耗时，一次聊天可对应多次网络请求 |
+| 负责方         | 采集范围                                   | 统计口径                                               |
+| -------------- | ------------------------------------------ | ------------------------------------------------------ |
+| HTTP 插桩      | Node HTTP/HTTPS 入站和出站                 | 请求量、耗时、状态、慢调用、错误和采样链路             |
+| Undici 插桩    | Fetch 发起的大模型和搜索等调用             | 每次实际网络请求单独统计，包括重试和重定向             |
+| Mastra 插桩    | 聊天 Agent、工具与知识文档工作流           | Agent、步骤、推理和实际工具调用的链路与指标            |
+| Vercel AI 插桩 | 推荐问题、复述评估等直接使用 AI SDK 的操作 | 模型调用、耗时、错误及供应商返回的 Token 用量          |
+| Runtime 插桩   | Node.js 进程                               | CPU、内存、V8 堆、GC、事件循环延迟和利用率             |
+| 日志插桩       | console、Pino、Winston、Bunyan             | 存在活动 Span 时向日志注入链路关联字段                 |
+| 业务代码       | 聊天、文档、复述、语音识别、游客服务       | 按操作统计结果、阶段和耗时，一次聊天可对应多次网络请求 |
 
 后端 APM 启动后，SDK 会给活动 Span 内的 `console.log`、`console.info`、`console.warn` 和 `console.error` 输出加上 `[trace_id=… span_id=…]` 前缀。没有活动 Span 时，输出保持原样。链路关联独立于 `TELEMETRY_DEBUG`，不会额外生成请求日志，也不会将日志正文上传到阿里云日志服务（SLS）。
 
 SDK 1.0.13 保留默认慢调用阈值 **500 ms**，正常的长流式回复也可能计入慢调用。按接口查看分布，避免流式接口影响其他接口的判断。HTTP 状态码默认按服务端 ≥ 500、客户端 ≥ 400 计错。连接错误还可能没有状态码。
 
-[网络采集策略](../../apps/agent/src/observability/http-policy.ts)跳过健康检查、预检、协议升级、自身上报和已知凭据路径。常用动态路径在指标中归并，例如 `/conversations/:id/messages`。Trace 可保留普通业务 ID 和主机信息。应用去除 URL 查询值，清理网络异常文本，不额外捕获鉴权头、正文、音频或转写。新增含签名或令牌的路径须同步检查过滤规则。数据库和 AI 自动插桩保持关闭。
+[网络采集策略](../../apps/agent/src/observability/http-policy.ts)跳过健康检查、预检、协议升级、自身上报和已知凭据路径。常用动态路径在指标中归并，例如 `/conversations/:id/messages`。Trace 可保留普通业务 ID 和主机信息。应用去除 URL 查询值，清理网络异常文本，不额外捕获鉴权头、正文、音频或转写。新增含签名或令牌的路径须同步检查过滤规则。数据库自动插桩保持关闭。
 
 模型请求保留目标主机和 `/chat/completions` 或 `/v1/chat/completions`，隐藏自定义网关前缀。带 Authorization 的 Fetch POST 若无法匹配已知模型或搜索接口，路径统一记为 `/:custom`，仍统计请求耗时、状态和错误。网络指标在聚合前去掉上游 EagleEye 请求头衍生的 `prpc`、`ppid` 标签，避免泄露查询值或按任意上游标识拆分指标。原生 HTTP/HTTPS 客户端 Span 记录收到的数值状态码。WebSocket 握手不注入 HTTP 追踪头，实时识别结果查看 `speech.recognize`。
 
@@ -89,6 +92,25 @@ sequenceDiagram
 3. [聊天路由](../../apps/agent/src/api/routes/chat.ts)记录 `chat.stream`。首段耗时截至首次非空 `text-delta`，不包含浏览器渲染。流结束、取消或出错后结算业务结果。
 
 例如，用户收到一半回复后界面提示失败，HTTP 状态码可能仍是 `200`。此时应检查 `chat.stream` 的结果和失败阶段，区分流传输异常、记忆写入失败和用户主动停止。
+
+#### 如何核对模型调用与 Token
+
+后端 APM 配置有效时，[适配器](../../apps/agent/src/observability/arms.ts)在导入业务模块前[注册 ESM 钩子](../../apps/agent/src/observability/ai-hooks.ts)，同时启用 `mastra` 和 `vercel_ai`。无需新增配置。Mastra 本地观测开启时，探针与 Studio 导出器共用观测实例。关闭本地写库后，两条云端采集路径仍可用。
+
+在调用链分析中找到请求，按 Trace ID 查看关联的模型和工具步骤。工作流挂起和恢复可跨请求。生成大纲和正文时，临时 Agent 继承所在步骤的追踪上下文。一次业务操作可能包含多轮推理，每一轮也可能有多次 HTTP 尝试。排查用户等了多久可看 `flp.chat.first_text`，它还包含模型调用前的业务处理。
+
+在指标探索中先按应用和时间窗筛选，再限定模型层 `spanKind=LLM`，按 `modelName` 和 `meterName` 分组。后者在本地导出为 `mastra` 或 `vercel_ai`。下表是 SDK 1.0.13 在本地回环接收端的实测名称，云端以工作空间的实际映射为准。
+
+| 检查项 | SDK 指标                           | 接收端名称与单位                                                                |
+| ------ | ---------------------------------- | ------------------------------------------------------------------------------- |
+| 调用   | `gen_ai.client.calls.count`        | `genai_calls_count`，次                                                         |
+| 错误   | `gen_ai.client.calls.error_count`  | `genai_calls_error_count`，次                                                   |
+| 耗时   | `gen_ai.client.operation.duration` | `genai_calls_duration_seconds`，秒，区间总耗时除以调用次数得到平均值            |
+| 用量   | `gen_ai.client.token.usage`        | `genai_llm_usage_tokens`，按 `usageType=input` 和 `output` 分别统计直方图的 sum |
+
+同一轮推理的用量也可能出现在 Agent 和步骤的汇总属性中。只统计模型层的输入和输出，避免重复累加。不要将缺失的流式用量视为零，也不要用采样 Span 数推算费用。上报的供应商名可能是兼容适配器名称。模型和供应商标识不符合过滤规则时归入 `unknown`。
+
+云端关闭提示词、系统指令、回复和工具输入输出的正文采集。[AI 过滤规则](../../apps/agent/src/observability/ai-policy.ts)还会清理异常消息、堆栈和模型标识中的可疑凭据。不要用密钥或用户内容作为模型、服务或工具名称。本地 Studio 按独立策略保存上下文。
 
 #### 业务操作与指标
 
@@ -231,7 +253,7 @@ bash "releases/$version/release.sh" apply
 
 将对应端的 `RUM_WEB_ENABLED`、`RUM_ELECTRON_ENABLED` 或 `BACKEND_APM_ENABLED` 设为 `false`，或用 `TELEMETRY_ENABLED=false` 关闭该环境的全部云监控。要停止 Mastra 观测库写入，单独设置 `BACKEND_OBSERVABILITY_ENABLED=false`。然后按[应用配置](#应用配置)重新加载设置，Web 用户需刷新已打开的页面。
 
-如果自动插桩出现凭据泄露、重复记录、业务异常或明显资源回归，先关闭 `BACKEND_APM_ENABLED` 并重启后端。需要恢复旧的手动 HTTP 追踪时，回退到改动前版本再启用 APM。RUM 与 Mastra 的开关无需调整。
+如果自动插桩出现凭据泄露、重复记录、业务异常或明显资源回归，先关闭 `BACKEND_APM_ENABLED` 并重启后端。若只需撤回两种 AI 插桩，部署接入前版本（本分支为 `708e739`）并重启，再按原配置启用 APM。RUM 与 Mastra 的开关无需调整。
 
 ## 验证与排查
 
@@ -244,7 +266,11 @@ pnpm --filter agent build
 node apps/agent/tests/smoke/apm-native.mjs all
 ```
 
-依次看到 `runtime OK`、`inbound OK` 和 `outbound OK` 表明本地运行时、入站和出站检查通过。可把 `all` 替换为其中一个场景单独运行。测试检查解压后的上报内容，覆盖标准指标、链路关联、模拟密钥和取消异常。升级 SDK 时需复验网络 Span 处理顺序、原生响应状态码、协议升级过滤以及 HTTP 和 Undici 两个 Meter 的聚合前脱敏。完整回归 `node scripts/telemetry-smoke.mjs` 还会重建产物并启动浏览器和 Electron。
+依次看到 `runtime OK`、`logging OK`、`inbound OK`、`outbound OK` 和 `ai OK` 表示对应场景通过。可将 `all` 换成 `ai` 单独验证模型链路。直接调用和注册 Agent 各执行一次，固定响应各含输入 11、输出 7，预期合计 2 次、输入 22、输出 14。两轮工具场景另行统计。并发采样用例中 4 次直接调用只保留 2 条模型链路，实测指标仍计 4 次、输入 44、输出 28。
+
+若见 `APM_AI_HOOK_INIT_FAILED`，检查部署产物能否解析 `@loongsuite/cms_node_sdk/import-hooks`。注册失败时 AI 插桩关闭，后端仍尝试初始化其他 APM 能力。若只有出站 HTTP 而没有模型 Span，核对是否在 SDK 启动前已导入 AI 模块，并用 100% 测试采样排除父级未采样的情况。Node 24 是部署基线，Node 26.8.1 会提示 `DEP0205`，该提示本身不代表注册失败。
+
+升级探针时复验 ESM 加载、凭据过滤、异常元数据、网络状态码及聚合前的指标标签。完整回归 `node scripts/telemetry-smoke.mjs` 会重建产物并启动浏览器和 Electron。另用专用测试库执行 `pnpm db:test:up` 和 `pnpm --filter agent test:mastra-pg`，核对两套观测共存与观测库故障降级。仅在本次启动了测试容器时运行 `pnpm db:test:down`。
 
 ### 检查 Mastra 观测库
 

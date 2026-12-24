@@ -117,10 +117,33 @@ assert.deepEqual(combined, { calls: 2, input: 22, output: 14 })
 
 ### Task 6：更新操作手册并完成验收
 
-**文件** 仓库根目录 `docs/tech/monitoring.md`。
+**文件** 仓库根目录 `docs/tech/monitoring.md`，以及根据实测开销调整的 `src/observability/ai-hooks.ts` 和 `ai-hooks.test.ts`。
 
-- [ ] 更新采集表和原来关闭 AI 的描述，说明两种框架、正文策略、插件加载失败、采样和回滚。列出实际观测到的指标名、模型维度、单位及 Token 查询口径，明确 HTTP 尝试、业务操作和模型调用的区别。
-- [ ] 运行 `pnpm --filter agent test`、`pnpm --filter agent typecheck`、`node --test scripts/telemetry-env.test.mjs` 和 `node scripts/telemetry-smoke.mjs`。预期后端、浏览器和 Electron 既有验收均通过。核实开发和构建入口的 SDK 加载顺序及非 APM 环境可用性。
-- [ ] 同机同负载对照接入前版本与双插件版本，记录 Node 版本、样本数、冷启动、首段延迟、内存、指标序列数和上报字节量。按规格记录差异、残余风险和未执行项。只保留汇总结果。
-- [ ] 若有获授权的测试应用，使用合成聊天和推荐请求核对云端链路、模型计数、错误和 Token。记录时间窗与采样配置，禁止提交凭据、正文及原始载荷。未实测时将云端验收单列为未验证。
-- [ ] 运行 `pnpm exec prettier --check docs/tech/monitoring.md` 和 `git diff --check`，预期退出码为 0。提交 `docs(telemetry): 补充 AI 自动插桩查询与验收指南`。
+- [x] 更新采集表和原来关闭 AI 的描述，说明两种框架、正文策略、插件加载失败、采样和回滚。列出实际观测到的指标名、模型维度、单位及 Token 查询口径，明确 HTTP 尝试、业务操作和模型调用的区别。
+- [x] 运行 `pnpm --filter agent test`、`pnpm --filter agent typecheck`、`node --test scripts/telemetry-env.test.mjs` 和 `node scripts/telemetry-smoke.mjs`。预期后端、浏览器和 Electron 既有验收均通过。核实开发和构建入口的 SDK 加载顺序及非 APM 环境可用性。
+- [x] 同机同负载对照接入前版本与双插件版本，记录 Node 版本、样本数、冷启动、首段延迟、内存、指标序列数和上报字节量。按规格记录差异、残余风险和未执行项。只保留汇总结果。
+- [x] 若有获授权的测试应用，使用合成聊天和推荐请求核对云端链路、模型计数、错误和 Token。记录时间窗与采样配置，禁止提交凭据、正文及原始载荷。未实测时将云端验收单列为未验证。
+- [x] 运行 `pnpm exec prettier --check docs/tech/monitoring.md` 和 `git diff --check`，预期退出码为 0。提交 `perf(agent): 限制 AI 插桩加载范围并补充监控验收指南`。
+
+## 执行与验收记录
+
+### 本地验证
+
+- `node scripts/telemetry-smoke.mjs` 全程通过，包含后端、Web 和 Electron。另在临时接收端验证了先初始化 APM，再导入完整后端入口并关闭 SDK，分别覆盖 Node 26 的 tsx 源码和 Node 24 的构建产物。
+- 后端单元测试 339 项、环境配置测试 5 项、专用 PostgreSQL 测试 25 项均通过。后端类型检查及构建通过。Node 24.16.0 和 26.8.1 均通过原生插桩验收。Node 26.8.1 会提示 `module.register` 弃用警告 `DEP0205`，升级 SDK 时需复验加载方式。
+- 回环接收端实测，直接调用和 Mastra Agent 各推理一次，合计输入 22、输出 14 个 Token。工具场景两轮推理只执行一次工具。并发四次调用保留两条采样链路，模型指标仍记录四次，输入 44、输出 28。流式取消、失败重试、工作流挂起恢复和本地观测开关组合均已覆盖。
+- **阿里云控制台未验证**。本次没有指定获授权的云端测试应用。测试仅使用合成数据和本机接收端，未核对云端入库、指标映射和看板展示。
+
+### 资源开销
+
+在同一台开发机上用 Node 24.16.0、100% 根采样、回环模型与接收端，交替启动接入前版本和双插件版本的测试进程各 3 次。每个进程顺序执行 5 个 `handleChatStream` 请求。下表为各版本中位数，首段延迟包含每个进程的首个请求，共 15 次。其余项目各取 3 次。
+
+| 测量项 | 接入前 `708e739` | 限定加载范围后 |
+| --- | ---: | ---: |
+| 启动至服务就绪 | 504 ms | 1,005 ms |
+| 发起请求至首段正文 | 6 ms | 11 ms |
+| 5 次请求后的进程 RSS | 323 MiB | 493 MiB |
+| 指标序列数（按名称与标签组合去重） | 273 | 409 |
+| 5 次请求期间全部上报请求体字节数（不含请求头） | 7,879 | 11,922 |
+
+未限定 ESM 钩子范围时，冷启动约 2,093 ms，RSS 约 658 MiB。将加载范围收窄到 AI 与已启用的日志库后，冷启动仍比接入前多约 501 ms，RSS 多约 170 MiB。新增 ESM 入口时须复验插桩命中情况。这组小样本用于识别资源回归，部署前仍需按实际容器内存和负载评估容量。
