@@ -147,6 +147,7 @@ const ThreadRoot: FC<{
     composerNotice,
     ExchangeTail,
   } = useContext(ThreadComponentsContext)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   const navigationRef = useRef<MessageMinimapController | null>(null)
   const hasMessages = useAuiState(s => s.thread.messages.length > 0)
@@ -186,13 +187,17 @@ const ThreadRoot: FC<{
             <ThreadFollowupSuggestions canSend={canSend} />
             {composerNotice}
             <Composer
+              inputRef={inputRef}
               autoFocus={autoFocus}
               canSend={canSend}
               canEditInput={canEditInput}
               sendDisabledReason={sendDisabledReason}
             />
             <AuiIf condition={isNewChatView}>
-              <ThreadSuggestions canSend={canSend} />
+              <ThreadSuggestions
+                canEditInput={canEditInput}
+                onFill={() => inputRef.current?.focus()}
+              />
             </AuiIf>
           </ThreadPrimitive.ViewportFooter>
         </ThreadContent>

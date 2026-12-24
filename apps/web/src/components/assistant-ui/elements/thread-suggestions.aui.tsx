@@ -4,28 +4,32 @@ import {
   ThreadPrimitive,
   useAuiState,
 } from '@assistant-ui/react'
-import type { FC } from 'react'
+type SuggestionProps = {
+  canEditInput: boolean
+  onFill: () => void
+}
 
-export const ThreadSuggestions: FC<{ canSend: boolean }> = ({ canSend }) => {
+export function ThreadSuggestions(props: SuggestionProps) {
   const hasText = useAuiState(s => !!s.composer.text.trim())
   const hasAttachments = useAuiState(s => s.composer.attachments.length > 0)
 
   return (
     <WelcomeSuggestions hasText={hasText} hasAttachments={hasAttachments}>
       <ThreadPrimitive.Suggestions>
-        {() => <ThreadSuggestion canSend={canSend} />}
+        {() => <ThreadSuggestion {...props} />}
       </ThreadPrimitive.Suggestions>
     </WelcomeSuggestions>
   )
 }
 
-function ThreadSuggestion({ canSend }: { canSend: boolean }) {
+function ThreadSuggestion({ canEditInput, onFill }: SuggestionProps) {
   const title = useAuiState(s => s.suggestion.title)
   const description = useAuiState(s => s.suggestion.label)
   return (
     <SuggestionPrimitive.Trigger
-      send
-      disabled={!canSend}
+      send={false}
+      onClick={onFill}
+      disabled={!canEditInput}
       render={<SuggestionButton description={description} />}
     >
       {title}

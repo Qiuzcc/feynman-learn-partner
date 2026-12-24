@@ -1187,9 +1187,12 @@ describe('ConversationsProvider', () => {
 it('skips disposed, disabled and anonymous suggestion requests', async () => {
   const view = renderHook(() => useConversationList(testScope, false))
   view.unmount()
-  renderHook(() =>
-    useConversationList({ ...testScope, kind: 'anonymous' }, false),
-  )
+  for (const skip of [true, false]) {
+    const { result } = renderHook(() =>
+      useConversationList({ ...testScope, kind: 'anonymous' }, skip),
+    )
+    expect(result.current.welcomeSuggestions).toHaveLength(3)
+  }
   renderHook(() => useConversationList(testScope, true))
   await act(async () => {})
   expect(apiMocks.getWelcomeSuggestions).not.toHaveBeenCalled()
