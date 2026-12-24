@@ -208,7 +208,9 @@ pnpm dev:desktop
 
 ### GitHub 打包官方版
 
-[Desktop installers 工作流](.github/workflows/desktop.yml) 分别生成 macOS Apple Silicon、macOS Intel 的 DMG 和 Windows x64 的 NSIS EXE。三个安装包都未签名，macOS 版本未经公证，安装时系统可能提示风险或阻止运行。CI 默认关闭遥测。
+[Desktop installers 工作流](.github/workflows/desktop.yml) 分别生成 macOS Apple Silicon、macOS Intel 的 DMG 和 Windows x64 的 NSIS EXE。CI 默认关闭遥测。
+
+两个 macOS 版本都使用 Ad-hoc 签名。上传前，CI 会校验 DMG 并挂载镜像，检查应用的签名类型和嵌套组件的签名完整性。校验失败会阻止发布。Ad-hoc 签名无法证明开发者身份，应用也未经 Apple 公证，macOS 仍可能阻止打开。Windows 安装包未签名。
 
 1. 在仓库 **Settings → Secrets and variables → Actions → Variables** 中添加 `VITE_BACKEND_BASE_URL`，例如 `https://learn.example.org`。使用非回环 HTTPS 地址，不含路径、参数或密钥。该地址会写入客户端。无需上传任何环境文件。
 2. 工作流进入默认分支后，在 **Actions → Desktop installers → Run workflow** 选择分支手动试打包。各平台会执行桌面端类型检查、测试及构建。运行结束后在 **Artifacts** 下载对应平台的压缩包。手动运行不会创建 Release。
@@ -221,11 +223,11 @@ git push origin desktop-v0.1.0
 
 标签必须为 `desktop-vX.Y.Z`，且版本与应用一致。三个平台都成功后，发布任务使用 GitHub 提供的 `GITHUB_TOKEN` 创建 Release，附上三个安装包。仓库策略须允许该任务写入仓库内容。请限制发布标签的创建权限。若同名 Release 已存在，工作流不会覆盖它。
 
-发布后按下方说明维护产品介绍页的下载链接。两种渠道的监控设置见[桌面端打包](docs/tech/monitoring.md#桌面端打包)。
+两种渠道的监控设置见[桌面端打包](docs/tech/monitoring.md#桌面端打包)。
 
 ## 单独预览产品介绍页
 
-安装工作区依赖后，在项目根目录运行 `pnpm --filter home dev`，打开终端显示的 `/home/` 地址。介绍页无需启动后端。默认的 `pnpm dev` 仍启动学习应用与后端。
+安装工作区依赖后，在项目根目录运行 `pnpm dev:home`，打开终端显示的 `/home/` 地址。修改页面后会自动刷新，无需启动后端。默认的 `pnpm dev` 仍启动学习应用与后端。
 
 ```bash
 pnpm --filter home typecheck
@@ -236,7 +238,7 @@ pnpm --filter home preview
 
 独立预览只提供介绍页。要检查「打开网页版」及既有 Hash 链接，使用上面的 Docker 部署。演示播放[真实界面截图](apps/home/CAPTURES.md)，使用示例数据，不会录音或发起评估。
 
-桌面端发布后，在 [release.ts](apps/home/src/release.ts) 将 `release` 从 `null` 改成包含版本 `version`、平台 `platform`、架构 `arch` 和下载链接 `url` 的对象。先核验本仓库 GitHub Releases 中的实际安装包，使用对应的 HTTPS 直链。重新构建后检查按钮和目标文件。安装包撤下或链接失效时将配置恢复为 `null` 并重新发布。空配置或格式校验失败时只显示发布页入口，页面不会在线探测下载地址。
+介绍页的「下载桌面端」在新标签页打开 [GitHub Releases](https://github.com/Qiuzcc/feynman-learn-partner/releases)，用户可按系统和架构选择安装包。发布新版本后无需更新链接。
 
 ## 云端部署
 

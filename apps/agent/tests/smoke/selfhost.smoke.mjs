@@ -1,3 +1,4 @@
+import desktopPackage from '../../../desktop/package.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -28,6 +29,7 @@ import {
   withProject,
 } from '../../../../docker/selfhost/tests/fixture.mjs'
 
+const { productName } = desktopPackage
 const mode = process.env.SELFHOST_SMOKE_MODE ?? 'http'
 assert.ok(['http', 'https'].includes(mode))
 const secure = mode === 'https'
@@ -78,7 +80,7 @@ function build(dir) {
   return join(
     out,
     process.arch === 'arm64' ? 'mac-arm64' : 'mac',
-    'Feynman Learn Partner.app/Contents/MacOS/Feynman Learn Partner',
+    `${productName}.app/Contents/MacOS/${productName}`,
   )
 }
 function prepare({ files, config, dir }) {

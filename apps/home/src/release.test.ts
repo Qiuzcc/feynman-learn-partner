@@ -1,7 +1,17 @@
 // @vitest-environment jsdom
 import { it, expect } from 'vitest'
-import { renderRelease } from './release'
+import { release, renderRelease } from './release'
 const repo = 'https://github.com/Qiuzcc/feynman-learn-partner/releases'
+it('offers desktop downloads on GitHub Releases by default', () => {
+  document.body.innerHTML = renderRelease(release)
+  const link = document.links[0]
+  expect(link?.href).toBe(repo)
+  expect(link?.textContent).toContain('下载桌面端')
+  expect(link?.target).toBe('_blank')
+  expect(link?.relList.contains('noopener')).toBe(true)
+  expect(document.body.textContent).not.toContain('暂未发布')
+})
+
 const valid = {
   version: '1.0',
   platform: 'macOS',

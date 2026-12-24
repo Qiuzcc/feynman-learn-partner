@@ -139,7 +139,7 @@ Caddy 会自动申请证书。用实际的 HTTPS 域名打开应用，重新登�
 
 生产与自部署共用 `feynman-web` 镜像。Caddy 从 `/srv` 提供 Web，从 `/srv/home/` 提供介绍页。无需额外域名、端口或容器。
 
-1. 打开同一域名的 `/home?from=readme`，确认跳转到 `/home/?from=readme`。切换三步示例并核对桌面端发布状态。
+1. 打开同一域名的 `/home?from=readme`，确认跳转到 `/home/?from=readme`。切换三步示例，确认「下载桌面端」在新标签页打开 [GitHub Releases](https://github.com/Qiuzcc/feynman-learn-partner/releases)。
 2. 点击「打开网页版」回到 `/`，检查既有 `/#/knowledge` 链接刷新后仍沿用 Web 的身份和导航流程。
 3. 在网络面板检查介绍页 HTML 使用 `no-cache`，带哈希的成功响应使用长期不可变缓存。直接打开 Web 时应无 `/home/assets/` 请求。
 

@@ -88,7 +88,13 @@ function buildMenu(): void {
 }
 
 function createWindow(allowedOrigins: string[], session: Session): void {
+  const icon = app.isPackaged
+    ? undefined
+    : join(app.getAppPath(), 'build', 'dev.png')
+  if (icon) app.dock?.setIcon(icon)
   const win = new BrowserWindow({
+    ...(icon ? { icon } : {}),
+    title: app.getName(),
     width: 1200,
     height: 800,
     minWidth: 960,
@@ -107,6 +113,8 @@ function createWindow(allowedOrigins: string[], session: Session): void {
   })
 
   mainWindow = win
+  // 保留桌面应用名称，避免网页标题覆盖窗口标题。
+  win.on('page-title-updated', event => event.preventDefault())
   // 最大化和全屏可能拥有相同的宽度。导航或刷新后也需同步原生状态。
   const syncFullScreen = () => {
     win.webContents.send('window-fullscreen', win.isFullScreen())
