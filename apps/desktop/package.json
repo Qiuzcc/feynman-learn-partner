@@ -1,5 +1,6 @@
 {
   "name": "desktop",
+  "productName": "费曼学习搭档",
   "version": "0.1.0",
   "description": "Electron client for Feynman Learn Partner",
   "author": "feynman-learn-partner",

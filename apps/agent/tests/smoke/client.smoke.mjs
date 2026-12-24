@@ -11,6 +11,7 @@ import {
   accountTab,
   signOut,
 } from '../helpers/client-helpers.mjs'
+import desktopPackage from '../../../desktop/package.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
@@ -38,6 +39,7 @@ import { createDatabasePools } from '../../src/db/pools.ts'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { startProviders } from '../helpers/providers.ts'
 
+const { productName } = desktopPackage
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const desktopRoot = resolve(root, 'apps/desktop')
 const work = await mkdtemp(join(tmpdir(), 'client-smoke-'))
@@ -313,7 +315,7 @@ async function buildClients(service, stage) {
     ],
     { env },
   )
-  bundle = join(output, 'mac-arm64/Feynman Learn Partner.app')
+  bundle = join(output, `mac-arm64/${productName}.app`)
   assert.ok(existsSync(join(bundle, 'Contents/Resources/app.asar')))
   await command('pnpm', ['--filter', 'web', 'build'], {
     env: { ...process.env, VITE_BACKEND_BASE_URL: service.webBase },
@@ -370,7 +372,7 @@ async function visibleMessages(page) {
 }
 
 async function desktopLaunch(base) {
-  const executablePath = join(bundle, 'Contents/MacOS/Feynman Learn Partner')
+  const executablePath = join(bundle, `Contents/MacOS/${productName}`)
   assert.ok(existsSync(executablePath), '缺少真实 Desktop 安装产物')
   desktop = await _electron.launch({
     executablePath,
@@ -1064,7 +1066,7 @@ async function verifyPackage() {
     volume,
     dmg,
   ])
-  const installed = join(volume, 'Feynman Learn Partner.app')
+  const installed = join(volume, `${productName}.app`)
   try {
     const digest = async path =>
       createHash('sha256')
@@ -1075,7 +1077,7 @@ async function verifyPackage() {
       withFileTypes: true,
     })
     const files = [
-      'Contents/MacOS/Feynman Learn Partner',
+      `Contents/MacOS/${productName}`,
       resources + 'app.asar',
       ...webFiles
         .filter(f => f.isFile())
