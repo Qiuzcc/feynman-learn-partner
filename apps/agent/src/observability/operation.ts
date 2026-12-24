@@ -1,17 +1,21 @@
 import type { PublicIssue } from './public-issue'
-export type Operation =
-  | 'guest.status'
-  | 'guest.create'
-  | 'guest.cleanup'
-  | 'chat.stream'
-  | 'document.generate'
-  | 'retelling.stream'
-  | 'retelling.assess'
+export const operations = [
+  'guest.status',
+  'guest.create',
+  'guest.cleanup',
+  'chat.stream',
+  'document.generate',
+  'retelling.stream',
+  'speech.recognize',
+  'retelling.assess',
+] as const
+export type Operation = (typeof operations)[number]
 export type Stage =
   | 'accepted'
   | 'generation'
   | 'first_text'
   | 'save'
+  | 'recognition'
   | 'seal'
   | 'assessment'
   | 'cleanup'
@@ -22,6 +26,8 @@ export type FailureCode =
   | 'public_service_busy'
   | 'rate_limited'
   | 'public_service_unavailable'
+  | 'SPEECH_AUTH'
+  | 'SPEECH_PROTOCOL'
   | 'SPEECH_TIMEOUT'
   | 'provider'
   | 'stream'
@@ -30,12 +36,20 @@ export type FailureCode =
   | 'shutdown'
   | 'connection'
   | 'validation'
+export const outcomes = [
+  'succeeded',
+  'failed',
+  'cancelled',
+  'rejected',
+  'interrupted',
+] as const
 export type Result = {
   deletedCount?: number
-  outcome: 'succeeded' | 'failed' | 'cancelled' | 'rejected' | 'interrupted'
+  outcome: (typeof outcomes)[number]
   code?: FailureCode
 }
 export type OperationContext = {
+  provider?: 'bailian' | 'volcengine'
   actor?: 'anonymous' | 'member' | 'unknown'
   requestId?: string
   operationId?: string
@@ -90,6 +104,8 @@ export function begin(
             Number.isSafeInteger(deletedCount) &&
             deletedCount >= 0 && { deletedCount }),
           actor,
+          ...(operation === 'speech.recognize' &&
+            context.provider && { provider: context.provider }),
           stage,
           outcome,
           durationMs: performance.now() - start,

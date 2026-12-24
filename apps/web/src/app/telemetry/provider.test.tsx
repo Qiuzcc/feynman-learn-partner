@@ -1,16 +1,15 @@
-import { render, screen, act, fireEvent } from '@testing-library/react'
+import { renderHook, act } from '@testing-library/react'
+import { useClientTelemetry } from '@/lib/telemetry'
 import { expect, it, vi } from 'vitest'
 import { TelemetryProvider } from './provider'
-import { DiagnosticsChoice } from './consent'
 import { createRuntime } from './runtime'
-function setup() {
-  localStorage.clear()
+function setup(enabled = true) {
   const adapter = { reportError: vi.fn(), stop: vi.fn() }
   const load = vi.fn(async () => adapter)
   const runtime = createRuntime({
     desktop: false,
     readWeb: async () => ({
-      enabled: true,
+      enabled,
       deploymentMode: 'dev',
       release: 'web-1234567890abcdef',
       endpoint:
@@ -18,37 +17,40 @@ function setup() {
     }),
     load,
   })
-  render(
-    <TelemetryProvider runtime={runtime}>
-      <DiagnosticsChoice />
-    </TelemetryProvider>,
-  )
-  return { runtime, load, adapter }
+  const { result } = renderHook(useClientTelemetry, {
+    wrapper: ({ children }) => (
+      <TelemetryProvider runtime={runtime}>{children}</TelemetryProvider>
+    ),
+  })
+  return { runtime, load, adapter, client: result.current }
 }
-it('requires explicit consent, other tab can revoke immediately', async () => {
-  const { runtime, load, adapter } = setup()
-  expect(screen.queryByRole('checkbox')).toBeNull()
+it.each([null, 'false'])(
+  'starts from config regardless of legacy preference %s',
+  async preference => {
+    const key = 'diagnostics.v1'
+    if (preference === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, preference)
+    const { runtime, load, adapter, client } = setup()
+    try {
+      await act(() => runtime.start())
+      expect(load).toHaveBeenCalledOnce()
+      expect(localStorage.getItem(key)).toBe(preference)
+      act(() => {
+        localStorage.removeItem(key)
+        window.dispatchEvent(new StorageEvent('storage', { key }))
+      })
+      client.reportError({ stage: 'react', code: 'client_error' })
+      expect(adapter.reportError).toHaveBeenCalledOnce()
+      expect(adapter.stop).not.toHaveBeenCalled()
+    } finally {
+      runtime.dispose()
+      localStorage.removeItem(key)
+    }
+  },
+)
+it('does not load when configuration disables RUM', async () => {
+  const { runtime, load } = setup(false)
   await act(() => runtime.start())
   expect(load).not.toHaveBeenCalled()
-  const toggle = screen.getByRole('checkbox', { name: '发送诊断数据' })
-  await act(async () => {
-    fireEvent.click(toggle)
-  })
-  expect(toggle).toBeChecked()
-  expect(load).toHaveBeenCalledOnce()
-  act(() => {
-    localStorage.clear()
-    window.dispatchEvent(new StorageEvent('storage'))
-  })
-  expect(toggle).not.toBeChecked()
-  expect(adapter.stop).toHaveBeenCalledOnce()
-})
-it('storage failure stays off', async () => {
-  const { runtime } = setup()
-  await act(() => runtime.start())
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-    throw Error()
-  })
-  fireEvent.click(screen.getByRole('checkbox'))
-  expect(runtime.allowed()).toBe(false)
+  runtime.dispose()
 })

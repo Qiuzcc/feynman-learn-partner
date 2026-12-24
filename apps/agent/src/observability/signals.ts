@@ -1,10 +1,11 @@
 import type { NodeSDK } from '@loongsuite/cms_node_sdk'
 import { SpanStatusCode } from '@opentelemetry/api'
-import type { SignalSink } from './operation'
+import type { ApmDebug } from './debug'
+import { operations, outcomes, type SignalSink } from './operation'
 // CMS 1.0.13 filters unknown application counters. Its exporter consumes this
 // routing attribute before writing the label set. Histograms use a separate path.
 export const customCounter = { 'cms.apm.metric.type': 'custom' } as const
-export function createSignalSink(sdk: NodeSDK): SignalSink {
+export function createSignalSink(sdk: NodeSDK, debug?: ApmDebug): SignalSink {
   const m = sdk.getMeter('flp')
   const count = m.createCounter('flp.operation.total'),
     duration = m.createHistogram('flp.operation.duration', { unit: 'ms' }),
@@ -22,11 +23,33 @@ export function createSignalSink(sdk: NodeSDK): SignalSink {
     const { operation, outcome, stage, actor = 'unknown', code = 'unknown' } = s
     for (const { service, code, scope } of s.issues ?? [])
       issue.add(1, { ...customCounter, service, code, scope: scope ?? 'other' })
-    count.add(1, { ...customCounter, operation, outcome, actor })
-    duration.record(s.durationMs, { operation, outcome })
+    const provider =
+      operation === 'speech.recognize' &&
+      (s.provider === 'bailian' || s.provider === 'volcengine')
+        ? s.provider
+        : undefined
+    const dimensions = provider ? { provider } : {}
+    count.add(1, { ...customCounter, operation, outcome, actor, ...dimensions })
+    duration.record(s.durationMs, { operation, outcome, ...dimensions })
     if (s.firstTextMs !== undefined) first.record(s.firstTextMs, { actor })
     if (outcome === 'failed')
-      failure.add(1, { ...customCounter, operation, stage, code })
+      failure.add(1, {
+        ...customCounter,
+        operation,
+        stage,
+        code,
+        ...dimensions,
+      })
+    const label =
+      debug && operations.includes(operation) ? operation : 'unknown'
+    if (debug) {
+      const metrics = ['flp.operation.total', 'flp.operation.duration']
+      if (s.firstTextMs !== undefined) metrics.push('flp.chat.first_text')
+      if (outcome === 'failed') metrics.push('flp.failure.total')
+      if (s.issues?.length) metrics.push('flp.public.issue')
+      const result = outcomes.includes(outcome) ? outcome : 'unknown'
+      debug(`metrics recorded ${label} ${result} ${metrics.join(' ')}`)
+    }
     try {
       const span = sdk
         .getTracerManager()
@@ -34,6 +57,7 @@ export function createSignalSink(sdk: NodeSDK): SignalSink {
         .startSpan(operation, {
           attributes: {
             'flp.operation': operation,
+            ...(provider && { 'flp.provider': provider }),
             ...(s.deletedCount !== undefined && {
               'flp.deleted_count': s.deletedCount,
             }),
@@ -48,9 +72,10 @@ export function createSignalSink(sdk: NodeSDK): SignalSink {
           startTime: Date.now() - s.durationMs,
         })
       if (outcome === 'failed') span.setStatus({ code: SpanStatusCode.ERROR })
+      debug?.(`span ${label} recording=${span.isRecording()}`)
       span.end()
     } catch {
-      /* Independent of metrics. */
+      debug?.('operation span unavailable')
     }
   }
 }

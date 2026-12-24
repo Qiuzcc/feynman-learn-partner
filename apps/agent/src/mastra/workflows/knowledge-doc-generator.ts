@@ -1,3 +1,4 @@
+import type { TracingContext } from '@mastra/core/observability'
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import type { RequestContext } from '@mastra/core/request-context'
@@ -28,6 +29,7 @@ export type KnowledgeDocRuntimeRef = {
   connectionId: string
 }
 export type KnowledgeDocGeneratorContext = {
+  tracingContext?: TracingContext | undefined
   requestContext?: RequestContext
   abortSignal?: AbortSignal
 }
@@ -73,6 +75,9 @@ export function createKnowledgeDocGenerator({
       model,
     })
     const result = await agent.generate(prompt, {
+      ...(context?.tracingContext && {
+        tracingContext: context.tracingContext,
+      }),
       abortSignal: context?.abortSignal,
       ...(providerOptions && { providerOptions }),
     })

@@ -62,26 +62,15 @@ const t = await createArmsTelemetry({
   collectorEndpoint: 'http://127.0.0.1:9999',
 })
 const requestId = crypto.randomUUID()
-await t.http.run(
-  {
-    method: 'POST',
-    route: '/chat/personalAssistant',
-    requestId,
-    traceparent: '00-' + 'a'.repeat(32) + '-' + 'b'.repeat(16) + '-01',
-  },
-  async () => {
-    const op = t.beginOperation('chat.stream', {
-      actor: 'member',
-      requestId,
-      message: 'PRIVATE_TEST_SENTINEL',
-    })
-    op.mark('generation')
-    op.mark('first_text')
-    op.issue({ service: 'chat', code: 'public_service_busy', scope: 'global' })
-    op.finish({ outcome: 'failed', code: 'stream' })
-    t.http.complete(500)
-  },
-)
+const op = t.beginOperation('chat.stream', {
+  actor: 'member',
+  requestId,
+  message: 'PRIVATE_TEST_SENTINEL',
+})
+op.mark('generation')
+op.mark('first_text')
+op.issue({ service: 'chat', code: 'public_service_busy', scope: 'global' })
+op.finish({ outcome: 'failed', code: 'stream' })
 await t.shutdown()
 assert.equal(blocked, 0)
 const body = Buffer.concat(reports)

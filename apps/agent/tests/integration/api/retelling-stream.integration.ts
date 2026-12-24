@@ -14,6 +14,10 @@ import { sessionsFor } from '../../../src/services/retelling/sessions'
 import { documentsFor } from '../../../src/services/document/documents'
 import { openSpeech } from '../../../src/services/speech'
 
+import { createTelemetry } from '../../../src/observability/telemetry'
+import type { Signal } from '../../../src/observability/operation'
+
+const signals: Signal[] = []
 const url = 'http://127.0.0.1:4291'
 const userIds: string[] = []
 const providers = ['bailian', 'volcengine'] as const
@@ -21,7 +25,7 @@ let pools: Awaited<ReturnType<typeof prepareBackendDatabase>>
 let server: Awaited<ReturnType<typeof startBackend>> | undefined
 let upstream: WebSocketServer
 let starts = 0
-let mode: 'normal' | 'disconnect' | 'timeout' | 'mixed' = 'normal'
+let mode: 'throw' | 'normal' | 'disconnect' | 'timeout' | 'mixed' = 'normal'
 
 function simulate(socket: WebSocket, provider: string) {
   const behavior = mode
@@ -109,6 +113,7 @@ before(async () => {
   upstream.on('connection', (socket, req) => simulate(socket, req.url!))
   server = await startBackend({
     pools,
+    telemetry: createTelemetry(signal => signals.push(signal)),
     baseURL: url,
     origins: [url],
     secret: 'backend-test-secret-at-least-32-characters',
@@ -116,6 +121,7 @@ before(async () => {
     registrationOpen: true,
     openSpeech(config, emit, signal) {
       starts++
+      if (mode === 'throw') throw new Error('fake socket failure')
       return openSpeech(
         {
           ...config,
@@ -226,6 +232,7 @@ async function record(
 test('提交时尾句先落库再 stopped', async () => {
   for (const provider of providers) {
     const c = await draft(provider)
+    const baseline = signals.length
     assert.deepEqual(await record(c, 'pause'), [
       'ready',
       'partial',
@@ -233,6 +240,22 @@ test('提交时尾句先落库再 stopped', async () => {
       'stopped',
     ])
     await record(c, 'segment', true)
+    const emitted = signals.slice(baseline)
+    const recognized = emitted.filter(s => s.operation === 'speech.recognize')
+    assert.equal(recognized.length, 2)
+    for (const signal of recognized) {
+      assert.equal(signal.provider, provider)
+      assert.equal(signal.outcome, 'succeeded')
+      assert.ok(signal.operationId)
+      assert.equal(
+        emitted.filter(
+          s =>
+            s.operation === 'retelling.stream' &&
+            s.operationId === signal.operationId,
+        ).length,
+        1,
+      )
+    }
     const saved = await c.read()
     assert.deepEqual(
       saved.segments.map(s => [s.text, s.durationMs]),
@@ -271,6 +294,7 @@ test('来源、身份或归属不符时不连接厂商', async () => {
   const a = await draft()
   const b = await draft()
   const empty = await draft(null)
+  const count = signals.length
   const baseline = starts
   const { cookie } = a.headers
   for (const [target, headers] of [
@@ -297,10 +321,31 @@ test('来源、身份或归属不符时不连接厂商', async () => {
     assert.equal((await next()).type, 'error')
   }
   assert.equal(starts - baseline, 0)
+  assert.ok(!signals.slice(count).some(s => s.operation === 'speech.recognize'))
   assert.equal((await empty.read()).streamState, 'idle')
 })
 
+test('打开供应商同步抛错只记录一次连接失败', async () => {
+  const c = await draft()
+  const baseline = signals.length
+  mode = 'throw'
+  try {
+    const { next } = await c.connect()
+    assert.equal((await next()).type, 'error')
+    assert.deepEqual(
+      signals
+        .slice(baseline)
+        .filter(s => s.operation === 'speech.recognize')
+        .map(s => s.code),
+      ['connection'],
+    )
+  } finally {
+    mode = 'normal'
+  }
+})
+
 test('登录失效后不保存尾句', async () => {
+  const baseline = signals.length
   const c = await draft()
   const { ws, next } = await c.connect()
   assert.equal((await next()).type, 'ready')
@@ -317,6 +362,13 @@ test('登录失效后不保存尾句', async () => {
   )
   ws.send(JSON.stringify({ type: 'stop', reason: 'segment' }))
   assert.equal((await next()).type, 'error')
+  assert.deepEqual(
+    signals
+      .slice(baseline)
+      .filter(s => s.operation === 'speech.recognize')
+      .map(s => s.outcome),
+    ['succeeded'],
+  )
   assert.deepEqual((await c.read()).segments, [])
   assert.equal((await c.read()).streamState, 'interrupted')
 })
@@ -358,6 +410,7 @@ test('重复 start、非法 PCM 与断开连接中断当前代', async () => {
 
 for (const behavior of ['disconnect', 'timeout'] as const) {
   test('两家上游异常中断录音 ' + behavior, async () => {
+    const baseline = signals.length
     mode = behavior
     try {
       await Promise.all(
@@ -376,6 +429,18 @@ for (const behavior of ['disconnect', 'timeout'] as const) {
           })
           assert.equal((await c.read()).streamState, 'interrupted')
         }),
+      )
+      const failures = signals
+        .slice(baseline)
+        .filter(s => s.operation === 'speech.recognize')
+      assert.equal(failures.length, 2)
+      assert.ok(
+        failures.every(
+          s =>
+            s.outcome === 'failed' &&
+            s.code ===
+              (behavior === 'timeout' ? 'SPEECH_TIMEOUT' : 'connection'),
+        ),
       )
     } finally {
       mode = 'normal'

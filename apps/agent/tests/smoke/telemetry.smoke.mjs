@@ -1,68 +1,31 @@
-import { Hono } from 'hono'
-import { tsImport } from 'tsx/esm/api'
 import assert from 'node:assert/strict'
+import { withApmFixture } from './apm-fixture.mjs'
 export async function createProbe() {
-  const { httpTelemetry } = await tsImport(
-    '../../src/api/http-telemetry.ts',
-    import.meta.url,
-  )
-  const { armsOptions, httpObserver } = await import('../../dist/apm.mjs')
-  const { NodeSDK } = await import('@loongsuite/cms_node_sdk')
-  const spans = []
-  // Embedded mode uses the real propagator, sampler and tracer without cloud export.
-  const sdk = new NodeSDK({
-    ...armsOptions({
-      mode: 'dev',
-      rootPercent: 100,
-      licenseKey: 'fixture',
-      serviceName: 'test',
-      workspace: 'test',
-      regionId: 'cn-hangzhou',
-      networkStrategy: 'public',
-    }),
-    exportMode: 'rum',
-    spanProcessors: [
-      {
-        setContextManager() {},
-        onStart() {},
-        onEnd(span) {
-          spans.push(span)
-        },
-        async forceFlush() {},
-        async shutdown() {},
-      },
-    ],
-  })
-  sdk.start()
-  const app = new Hono()
-  app.use('*', httpTelemetry({ http: httpObserver(sdk) }))
-  app.post('/chat/personalAssistant', c => c.text('PRIVATE_TEST_SENTINEL', 500))
-  async function probe(headers) {
-    const response = await app.request('/chat/personalAssistant', {
-      method: 'POST',
-      headers,
+  async function probe({ traceparent }) {
+    let requestId
+    const { spans } = await withApmFixture({}, async ({ origin }) => {
+      const response = await fetch(origin + '/chat/personalAssistant', {
+        method: 'POST',
+        headers: traceparent ? { traceparent } : {},
+      })
+      requestId = response.headers.get('X-Request-Id')
+      assert.ok(requestId)
+      assert.equal(response.status, 500)
+      await response.text()
     })
-    const requestId = response.headers.get('X-Request-Id')
-    assert.ok(requestId)
-    const span = spans.pop()
-    if (!span) return { requestId }
-    assert.equal(spans.length, 0)
-    assert.equal(span.attributes['http.response.status_code'], 500)
+    const server = spans.filter(s => s.kind === 1)
+    if (!server.length) return { requestId }
+    assert.equal(server.length, 1)
+    const [span] = server
     assert.equal(span.attributes['flp.request_id'], requestId)
+    assert.equal(span.attributes['http.response.status_code'], 500)
     assert.equal(span.name, 'POST /chat/personalAssistant')
-    assert.ok(
-      !JSON.stringify(span.attributes).includes('PRIVATE_TEST_SENTINEL'),
-    )
-    return {
-      requestId,
-      traceId: span.spanContext().traceId,
-      parent: span.parentSpanContext?.spanId,
-    }
+    return { requestId, traceId: span.traceId, parent: span.parent }
   }
-  probe.close = () => sdk.shutdown()
+  // Each invocation owns and drains its isolated SDK worker.
+  probe.close = async () => {}
   return probe
 }
-
 import { mkdtemp, copyFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -80,7 +43,11 @@ export async function checkBootstrap() {
       join(dir, 'backend.mjs'),
       "export function runBackendCli(options){console.log(options.telemetry?'unexpected':'ready')}",
     )
-    for (const enabled of ['false', 'true']) {
+    for (const [enabled, key] of [
+      ['false', 'fixture'],
+      ['true', ''],
+      ['true', 'fixture'],
+    ]) {
       const result = spawnSync(process.execPath, ['bootstrap.mjs'], {
         cwd: dir,
         timeout: 5000,
@@ -92,16 +59,28 @@ export async function checkBootstrap() {
           ARMS_APP_NAME: 'test',
           ARMS_REGION_ID: 'cn-hangzhou',
           ARMS_WORKSPACE: 'test',
-          ARMS_LICENSE_KEY: 'fixture',
+          ARMS_LICENSE_KEY: key,
         },
       })
       assert.equal(result.status, 0, result.stderr.slice(0, 360))
       assert.equal(result.stdout.trim(), 'ready')
+      assert.equal(result.stderr.includes('APM_CONFIG_INVALID'), !key)
       assert.equal(
         result.stderr.includes('APM_INIT_FAILED'),
-        enabled === 'true',
+        enabled === 'true' && !!key,
       )
     }
+    const fallback = await withApmFixture(
+      { failHook: true },
+      async ({ origin }) => {
+        assert.equal(await (await fetch(origin + '/logging')).text(), 'ok')
+      },
+    )
+    assert.equal(fallback.logs.match(/APM_AI_HOOK_INIT_FAILED/g)?.length, 1)
+    assert.ok(!fallback.logs.includes('PRIVATE_TEST_SENTINEL'))
+    assert.ok(
+      fallback.spans.some(s => s.kind === 1 && s.name === 'GET /logging'),
+    )
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -115,6 +94,11 @@ export async function checkSampling() {
     const sampled = await probe({ traceparent: parent + '-01' })
     assert.equal(sampled.traceId, 'a'.repeat(32))
     assert.equal(sampled.parent, 'b'.repeat(16))
+    for (const headers of [{}, { traceparent: 'invalid' }]) {
+      const root = await probe(headers)
+      assert.ok(root.traceId)
+      assert.equal(root.parent, undefined)
+    }
     const unsampled = await probe({ traceparent: parent + '-00' })
     assert.equal(unsampled.traceId, undefined)
     assert.ok(unsampled.requestId)

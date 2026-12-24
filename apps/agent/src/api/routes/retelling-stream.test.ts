@@ -42,7 +42,7 @@ async function setup(exhausted = false) {
     telemetry: createTelemetry(s => signals.push(s)),
     db: {} as never,
     requireOwner: async () => owner,
-    resolveSpeech: async () => ({}) as never,
+    resolveSpeech: async () => ({ provider: 'bailian' }) as never,
     usage: {
       reserveSpeech: async () => {
         count++
@@ -150,7 +150,7 @@ it('续额期间断开时不再转发缓存，也不重复封存计量', async (
   expect(settle).toHaveBeenCalledTimes(2)
 })
 
-it.each(['pause', 'disconnect', 'timeout', 'shutdown'])(
+it.each(['pause', 'disconnect', 'timeout', 'shutdown'] as const)(
   'reports %s once',
   async action => {
     const { signals, stream, server } = await setup()
@@ -161,17 +161,28 @@ it.each(['pause', 'disconnect', 'timeout', 'shutdown'])(
     if (action === 'disconnect') stream.onClose()
     await vi.advanceTimersByTimeAsync(action === 'timeout' ? 46000 : 10)
     await server.close()
-    expect(signals).toHaveLength(1)
-    expect(signals[0]?.outcome).toBe(
-      (
-        {
-          pause: 'succeeded',
-          disconnect: 'interrupted',
-          timeout: 'failed',
-          shutdown: 'cancelled',
-        } as Record<string, string>
-      )[action],
+    const result = {
+      pause: 'succeeded',
+      disconnect: 'interrupted',
+      timeout: 'failed',
+      shutdown: 'cancelled',
+    }[action]
+    // This timeout is the local idle timer. No upstream error was reported.
+    expect(signals).toHaveLength(2)
+    expect(signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          operation: 'retelling.stream',
+          outcome: result,
+          ...(action === 'timeout' && { code: 'SPEECH_TIMEOUT' }),
+        }),
+        expect.objectContaining({
+          operation: 'speech.recognize',
+          provider: 'bailian',
+          outcome: action === 'timeout' ? 'interrupted' : result,
+        }),
+      ]),
     )
-    if (action === 'timeout') expect(signals[0]?.code).toBe('SPEECH_TIMEOUT')
+    expect(signals[0]?.operationId).toBe(signals[1]?.operationId)
   },
 )

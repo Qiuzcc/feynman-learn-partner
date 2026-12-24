@@ -43,11 +43,10 @@ export async function exercise(
   try {
     await page.addInitScript(
       ({ renderer, config }) => {
-        localStorage.setItem('diagnostics.v1', 'true')
         if (renderer) {
           window.diagnostics = {
             onDisabled(fn) {
-              window.revoke = fn
+              window.disableDiagnostics = fn
               return () => {}
             },
             read() {
@@ -152,21 +151,20 @@ export async function exercise(
     if (renderer) assert.equal(reports.length, 0)
     if (!off) {
       await page.evaluate(renderer => {
-        if (renderer) window.revoke()
+        if (renderer) window.disableDiagnostics()
         else {
           localStorage.clear()
           dispatchEvent(new StorageEvent('storage'))
         }
       }, renderer)
       await action()
-      await page.waitForTimeout(1050)
-      assert.equal(spans[1].parent, undefined)
-      assert.equal(
-        renderer
-          ? await page.evaluate(() => window.wire.length)
-          : reports.length,
-        posts,
-      )
+      if (renderer) {
+        await page.waitForTimeout(1050)
+        assert.equal(spans[1].parent, undefined)
+        assert.equal(await page.evaluate(() => window.wire.length), posts)
+      } else {
+        assert.ok(spans[1].parent, 'clearing storage must not stop Web tracing')
+      }
     }
     return {
       target,

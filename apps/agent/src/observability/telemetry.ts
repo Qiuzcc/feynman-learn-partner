@@ -1,14 +1,3 @@
-import type { FailureCode } from './operation'
-export type SafeHttp = {
-  method: string
-  route: string
-  requestId: string
-  traceparent?: string
-}
-export interface HttpObserver {
-  run<T>(input: SafeHttp, next: () => Promise<T>): Promise<T>
-  complete(status: number, code?: FailureCode): void
-}
 import {
   begin,
   type Operation,
@@ -17,7 +6,8 @@ import {
   type SignalSink,
 } from './operation'
 export interface Telemetry {
-  http: HttpObserver
+  bindRequest(requestId: string): void
+  withoutBaggage<T>(next: () => T): T
   beginOperation(
     operation: Operation,
     context: OperationContext,
@@ -27,7 +17,8 @@ export interface Telemetry {
 const idle: OperationHandle = { issue() {}, mark() {}, finish() {} }
 export const noopTelemetry: Telemetry = {
   beginOperation: () => idle,
-  http: { run: (_, next) => next(), complete() {} },
+  bindRequest() {},
+  withoutBaggage: next => next(),
   async shutdown() {},
 }
 export function createTelemetry(sink: SignalSink): Telemetry {

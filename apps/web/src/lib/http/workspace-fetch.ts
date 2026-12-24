@@ -15,7 +15,7 @@ export function workspaceFetch(
     const caller = init?.signal ?? request?.signal
     const combined = caller ? AbortSignal.any([signal, caller]) : signal
     combined.throwIfAborted()
-    // Long-lived transports must respect later changes to browser consent.
+    // Use the current fetch wrapper when telemetry stops or the workspace changes.
     const send = fetchImpl ?? fetch
     const response = await send(request ?? url.href, {
       ...init,

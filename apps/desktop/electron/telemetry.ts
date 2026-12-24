@@ -1,3 +1,4 @@
+import { logRum, watchRumUploads } from './telemetry-debug'
 import { APP_ENTRY_URL } from './app-protocol'
 import {
   ipcProperties,
@@ -27,7 +28,7 @@ interface DesktopDeps {
   config: DesktopConfig
   origin: string
   partition: string
-  allowed: boolean
+  debug?: boolean
   load(): NativeSdk
   notify(): void
   ipc?: IpcMain
@@ -96,14 +97,19 @@ export function fence(
 }
 export function startDesktopTelemetry(deps: DesktopDeps) {
   const { config, ipc } = deps
+  const debug =
+    deps.debug && config.enabled && config.deploymentMode === 'dev'
+      ? logRum
+      : undefined
   const token = new AbortController()
   let sdk: NativeSdk | undefined,
     ready = false,
     release = () => {}
   let timer: ReturnType<typeof setTimeout> | undefined
-  function disable() {
+  function disable(reason = 'stopped') {
     if (token.signal.aborted) return
     token.abort()
+    debug?.(reason)
     ready = false
     clearTimeout(timer)
     release()
@@ -116,19 +122,20 @@ export function startDesktopTelemetry(deps: DesktopDeps) {
   }
   const controller = {
     read: (): DesktopConfig => (ready ? config : off),
-    disable,
-    dispose: disable,
+    dispose: () => disable(),
   }
-  if (!config.enabled || config.origin !== deps.origin || !deps.allowed)
-    return controller
+  if (!config.enabled || config.origin !== deps.origin) return controller
   const project = projector(config, config.origin, token.signal, 'electron')
   try {
     if (
       ipc &&
       (ipc.listenerCount('arms:rum-bridge') ||
         ipc.listenerCount('arms:rum-custom-report'))
-    )
+    ) {
+      debug?.('disabled IPC conflict')
       return controller
+    }
+    if (debug) watchRumUploads(config.endpoint, token.signal)
     sdk = deps.load()
     const initializing = sdk.init({
       endpoint: config.endpoint,
@@ -157,12 +164,23 @@ export function startDesktopTelemetry(deps: DesktopDeps) {
         profiling: false,
       },
       beforeReport(raw: unknown) {
-        return ready ? project(raw) : null
+        if (!ready) return null
+        const batch = project(raw)
+        if (debug && batch) {
+          for (const event of batch.events) {
+            const chat =
+              'name' in event && event.name === '/chat/personalAssistant'
+            debug(
+              `collected ${event.event_type} ${event.type}${chat ? ' chat.stream' : ''}`,
+            )
+          }
+        }
+        return batch
       },
     })
     if (ipc)
       release = fence(ipc, e => ready && !!deps.valid?.(e), config.origin)
-    timer = setTimeout(disable, 5000)
+    timer = setTimeout(() => disable('SDK init_timeout'), 5000)
     void initializing
       .then(() => {
         clearTimeout(timer)
@@ -174,6 +192,9 @@ export function startDesktopTelemetry(deps: DesktopDeps) {
         for (const name of ['context', 'control', 'payload'])
           ipc?.removeHandler('arms:profiling-' + name + '-v1')
         ready = true
+        debug?.(
+          `SDK initialized session_sample=${config.sessionPercent}% trace_sample=${config.tracePercent}%`,
+        )
         const onError = () => {
           if (ready)
             try {
@@ -198,9 +219,9 @@ export function startDesktopTelemetry(deps: DesktopDeps) {
           timestamp: Date.now(),
         })
       })
-      .catch(disable)
+      .catch(() => disable('SDK init_failed'))
   } catch {
-    disable()
+    disable('SDK init_failed')
   }
   return controller
 }
