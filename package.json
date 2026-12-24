@@ -42,6 +42,8 @@
     "selfhost:logs": "pnpm selfhost:compose logs -f",
     "selfhost:down": "pnpm selfhost:compose down",
     "production:init": "python3 -B docker/production/init.py",
+    "production:check": "python3 -B docker/production/env_sync.py check",
+    "production:sync": "python3 -B docker/production/env_sync.py sync",
     "deploy": "bash docker/production/deploy.sh"
   },
   "lint-staged": {
