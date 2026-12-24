@@ -202,9 +202,15 @@ pnpm dev:desktop
 
 ## 自动打包和发布桌面端
 
+### 本地打包自托管版
+
+在 macOS 上运行 `pnpm package:desktop`。命令只读取项目根目录的 `.env.selfhost`，首次使用见[快速开始](#快速开始)。默认连接安装客户端的机器上的 `http://127.0.0.1:8080`。启用 `compose.https.yaml` 时使用 `SELFHOST_DOMAIN` 对应的 HTTPS 地址。连接其他服务器时，在文件中显式设置 `VITE_BACKEND_BASE_URL`，它优先于前两种地址。
+
+### GitHub 打包官方版
+
 [Desktop installers 工作流](.github/workflows/desktop.yml) 分别生成 macOS Apple Silicon、macOS Intel 的 DMG 和 Windows x64 的 NSIS EXE。三个安装包都未签名，macOS 版本未经公证，安装时系统可能提示风险或阻止运行。CI 默认关闭遥测。
 
-1. 在仓库 **Settings → Secrets and variables → Actions → Variables** 中添加 `VITE_BACKEND_BASE_URL`，例如 `https://learn.example.org`。请替换为实际服务地址，不含路径、参数或密钥。该地址会写入客户端。无需上传任何环境文件。
+1. 在仓库 **Settings → Secrets and variables → Actions → Variables** 中添加 `VITE_BACKEND_BASE_URL`，例如 `https://learn.example.org`。使用非回环 HTTPS 地址，不含路径、参数或密钥。该地址会写入客户端。无需上传任何环境文件。
 2. 工作流进入默认分支后，在 **Actions → Desktop installers → Run workflow** 选择分支手动试打包。各平台会执行桌面端类型检查、测试及构建。运行结束后在 **Artifacts** 下载对应平台的压缩包。手动运行不会创建 Release。
 3. 正式发布前更新 [Desktop 版本号](apps/desktop/package.json) 并提交。对要发布的提交推送同版本标签。例如版本为 `0.1.0` 时，在该提交上执行以下命令。
 
@@ -215,7 +221,7 @@ git push origin desktop-v0.1.0
 
 标签必须为 `desktop-vX.Y.Z`，且版本与应用一致。三个平台都成功后，发布任务使用 GitHub 提供的 `GITHUB_TOKEN` 创建 Release，附上三个安装包。仓库策略须允许该任务写入仓库内容。请限制发布标签的创建权限。若同名 Release 已存在，工作流不会覆盖它。
 
-发布后按下方说明维护产品介绍页的下载链接。本地 macOS 打包仍可运行 `pnpm package:desktop`。
+发布后按下方说明维护产品介绍页的下载链接。两种渠道的监控设置见[桌面端打包](docs/tech/monitoring.md#桌面端打包)。
 
 ## 单独预览产品介绍页
 

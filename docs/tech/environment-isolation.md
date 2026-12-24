@@ -1,21 +1,44 @@
 # 本地开发、本地自托管与云端部署的环境隔离
 
-按项目默认方式启动时，三套环境各自保存账号、对话、知识文档和 AI 服务配置。在本地开发环境注册的账号，不能直接登录自托管或云端环境。即使在三处使用同一个邮箱注册，也会得到三个独立账号。云端发布可能更新 RDS 的表结构，但不会把本地数据库和运行配置一起上传。
+**先看客户端连接哪个后端，再看后端连接哪个数据库。** 默认情况下，三套环境的账号和数据各自独立。
 
-判断一次操作会影响哪套数据，可以依次确认两件事。**客户端把请求发给哪个后端？这个后端连接的是哪个 PostgreSQL 实例？** 同一份代码可以连接不同的数据源，数据库名相同也不代表数据共享。
+## 配置从哪里加载
+
+实线表示生成或读取配置，虚线表示安装后的客户端请求。打包命令见[桌面端发布指南](../../README.md#自动打包和发布桌面端)。
+
+```mermaid
+flowchart LR
+    subgraph dev["本地开发"]
+        D0[".env.example"] -->|pnpm env:init| D1[".env"]
+        D1 --> D2["Web、后端、Desktop 开发"]
+    end
+    subgraph self["自托管"]
+        S0["docker/selfhost/.env.example"] -->|pnpm selfhost:init| S1[".env.selfhost"]
+        S1 --> S2["Docker Compose 服务"]
+        S1 -->|pnpm package:desktop| S3["自托管 Desktop"]
+        S3 -.-> S2
+    end
+    subgraph cloud["云端生产"]
+        P0["docker/production/.env.example"] -->|pnpm production:init| P1["ECS 上的 /opt/feynman/.env.production"]
+        P1 --> P2["ECS 上的 Web 和后端"]
+    end
+    subgraph ci["GitHub Actions"]
+        G0["Actions Variables"] -->|desktop.yml| G1["官方 Desktop"]
+    end
+    G1 -.-> P2
+    classDef config fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    class D1,S1,P1,G0 config
+```
 
 ## 三套环境对照
 
-| 项目           | 本地开发                                    | 本地自托管                         | 云端部署                                 |
-| -------------- | ------------------------------------------- | ---------------------------------- | ---------------------------------------- |
-| 运行方式       | 本机运行 Web 和后端，Docker 运行 PostgreSQL | Docker 运行 Web、后端和 PostgreSQL | ECS 运行 Web 和后端，RDS 运行 PostgreSQL |
-| 初始化命令     | `pnpm env:init`                             | `pnpm selfhost:init`               | `pnpm production:init`                   |
-| 运行配置       | 项目根目录 `.env`                           | 项目根目录 `.env.selfhost`         | ECS 上的 `/opt/feynman/.env.production`  |
-| Web 入口       | `http://127.0.0.1:3000`                     | `http://127.0.0.1:8080`            | 启用 HTTPS 后使用应用域名                |
-| API 入口       | `http://127.0.0.1:4111`                     | Web 同源，由 Caddy 转发            | Web 同源，由 Caddy 转发                  |
-| Compose 项目名 | `feynman-learn-partner`                     | `feynman-learn-partner-selfhost`   | `feynman-production`                     |
-| 数据库地址     | `127.0.0.1:5432`                            | 容器内网 `postgres:5432`           | 生产配置指定的 RDS 内网地址              |
-| 部署模式       | `dev`                                       | `selfhost`                         | `cloud`                                  |
+| 项目           | 本地开发                | 本地自托管                       | 云端部署                    |
+| -------------- | ----------------------- | -------------------------------- | --------------------------- |
+| Web 入口       | `http://127.0.0.1:3000` | `http://127.0.0.1:8080`          | 启用 HTTPS 后使用应用域名   |
+| API 入口       | `http://127.0.0.1:4111` | Web 同源，由 Caddy 转发          | Web 同源，由 Caddy 转发     |
+| Compose 项目名 | `feynman-learn-partner` | `feynman-learn-partner-selfhost` | `feynman-production`        |
+| 数据库地址     | `127.0.0.1:5432`        | 容器内网 `postgres:5432`         | 生产配置指定的 RDS 内网地址 |
+| 部署模式       | `dev`                   | `selfhost`                       | `cloud`                     |
 
 这里列出的是默认配置。启动步骤见 [README 快速开始](../../README.md#快速开始)和[云端部署指南](cloud-deployment.md)。
 
@@ -48,28 +71,22 @@
 
 ## 配置和密钥如何隔离
 
-### 配置从哪里加载
+### 哪些操作会影响配置
 
-**本地开发。** [初始化脚本](../../scripts/env-init.mjs)读取[开发模板](../../.env.example)，创建或补齐 `.env`，保留已有的非空密钥和自定义连接地址。[开发启动脚本](../../scripts/telemetry-env.mjs)按进程过滤变量，启动 Web 和桌面端时移除数据库密码、后端密钥和 APM 凭据。
-
-开发服务支持通过 `DEV_ENV_FILE` 指定其他文件。这个选项只影响开发进程，`pnpm db:up` 仍按开发 Compose 配置启动数据库，`pnpm db:migrate` 显式加载 `.env`。使用自定义文件或在终端导出过数据库变量时，要分别核对应用和迁移命令的连接目标。
-
-**本地自托管。** 同一初始化脚本使用[自托管模板](../../docker/selfhost/.env.example)单独生成 `.env.selfhost`。[自托管入口](../../docker/selfhost/compose.sh)显式指定这个文件，[启动前检查](../../docker/selfhost/environment.sh)要求保留唯一的 `SELFHOST_MODE=1` 标记，禁止在文件中覆盖项目名，并清除终端中可能覆盖数据库密码、后端密钥、游客服务和监控配置的变量。后端连接串由 Compose 使用容器内的 `postgres` 地址和本环境密码组装。
-
-**云端部署。** [生产初始化脚本](../../docker/production/init.py)通过 SSH 在 ECS 上验证 RDS 账号并创建权限为 `0600` 的生产配置。文件已存在时会停止，避免覆盖原密钥。本机的 `.env.production.local` 只为域名、RDS 主机和端口提供输入默认值。生产 Compose 将服务器上的 `RDS_APP_URL` 和 `RDS_OBS_URL` 分别映射为后端的 `DATABASE_URL` 和 `OBSERVABILITY_DATABASE_URL`，迁移容器只接收业务库地址。
-
-[Docker 构建规则](../../.dockerignore)排除了 `.env*` 文件。[部署脚本](../../docker/production/deploy.sh)按清单上传镜像、Compose 文件和发布所需文件。ECS 上的发布脚本清理继承的环境变量，再显式加载服务器上的生产配置。不同发布版本共用这份配置和同一套 RDS 数据，回退应用版本不会还原配置或数据库。
+- **切换开发文件。** `DEV_ENV_FILE` 只影响开发进程。`pnpm db:up` 和 `pnpm db:migrate` 仍使用默认配置，迁移前单独核对目标库。[启动脚本](../../scripts/telemetry-env.mjs)会从 Web 和 Desktop 的环境中移除后端凭据。
+- **启动自托管服务。** [启动前检查](../../docker/selfhost/environment.sh)要求唯一的 `SELFHOST_MODE=1`，禁止覆盖项目名，并清除可能覆盖密码、后端密钥和监控配置的终端变量。
+- **发布与回退。** [生产初始化](../../docker/production/init.py)不会覆盖已有文件。[发布脚本](../../docker/production/deploy.sh)不上传本地环境文件。回退代码不会还原 ECS 配置或 RDS 数据。
 
 ### 配置和密钥分别保存在哪里
 
 三套环境首次初始化时分别生成认证密钥和加密密钥。两把密钥都保存在对应的运行配置中。恢复业务数据时，应同时找回与数据库配套的配置文件。
 
-| 配置                         | 保存位置                                                                                          | 切换或恢复环境时的影响                                                                               |
-| ---------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 个人模型、搜索和语音服务     | 当前业务库，API Key 等凭据由后端[加密保存](../../apps/agent/src/services/settings/credentials.ts) | 其他环境的同邮箱账号需单独配置。恢复原库时需保留原 `BACKEND_ENCRYPTION_KEY` 才能解密已有凭据         |
-| 登录会话                     | 业务库与客户端 Cookie，后端使用 `BACKEND_SECRET` 验证身份                                         | 更换认证密钥可能导致已有会话失效                                                                     |
-| 注册开关、游客服务和额度上限 | 各环境的运行配置                                                                                  | 仅影响对应后端。实际用量记录在各自的业务库，详见[游客体验配置](guest-experience.md)                  |
-| Mastra 观测和云监控          | 各环境的运行配置                                                                                  | Mastra 采集默认在开发环境开启，自托管和云端关闭。云监控三处默认均关闭，详见[监控配置](monitoring.md) |
+| 配置                          | 保存位置                                                                                          | 切换或恢复环境时的影响                                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 个人模型、搜索和语音服务      | 当前业务库，API Key 等凭据由后端[加密保存](../../apps/agent/src/services/settings/credentials.ts) | 其他环境的同邮箱账号需单独配置。恢复原库时需保留原 `BACKEND_ENCRYPTION_KEY` 才能解密已有凭据         |
+| 登录会话                      | 业务库与客户端 Cookie，后端使用 `BACKEND_SECRET` 验证身份                                         | 更换认证密钥可能导致已有会话失效                                                                     |
+| 注册开关、游客服务和额度上限  | 各环境的运行配置                                                                                  | 仅影响对应后端。实际用量记录在各自的业务库，详见[游客体验配置](guest-experience.md)                  |
+| Mastra 观测和服务端、Web 监控 | 各环境的运行配置                                                                                  | Mastra 采集默认在开发环境开启，自托管和云端关闭。云监控三处默认均关闭，详见[监控配置](monitoring.md) |
 
 **外部服务的用量和数据是否分开，取决于接入的资源。** 例如，两套环境复用同一个模型 API Key 时，应用各自统计游客额度，但供应商可能从同一账户扣费。若监控数据上报到同一应用，[Web RUM](../../apps/web/src/lib/rum-policy.ts) 和[后端 APM](../../apps/agent/src/observability/arms.ts) 都会把自托管和云端标记为 `prod`，可以用 `deployment_mode` 区分 `selfhost` 和 `cloud`。需要独立计费或分开管理访问权限时，应分别配置外部服务资源。
 

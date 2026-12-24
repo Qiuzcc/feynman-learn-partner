@@ -59,7 +59,7 @@ exit
 pnpm production:init
 ```
 
-依次输入应用域名（不含协议和路径）、RDS 内网地址、端口（默认 `5432`），以及 `feynman_app` 和 `feynman_observability` 的原始密码。密码输入时不会回显，无需手动转义。
+在终端依次输入应用域名（不含协议和路径）、RDS 内网地址、端口（默认 `5432`），以及 `feynman_app` 和 `feynman_observability` 的原始密码。密码输入时不会回显，无需手动转义。
 
 脚本在 ECS 上验证两个账号的连接和建 Schema 权限，生成认证与加密密钥，写入 `/opt/feynman/.env.production`。此时尚未执行数据库迁移或启动应用。
 
@@ -167,3 +167,17 @@ ls -1 /opt/feynman/releases
 | 仅有本地归档                       | 先执行 `pnpm run deploy verify 版本号`，校验通过后执行 `pnpm run deploy restore 版本号`，重新上传并执行迁移 |
 
 **应用回退不会回滚数据库。** 回退前请确认旧版本兼容当前表结构。发布脚本会清理较早的版本，请另存重要归档，并单独备份生产配置和 RDS 数据。
+
+## 本机部署参数迁移
+
+旧文件 `.env.production.local` 已停用。初始化通过交互输入获取域名和数据库地址，官方客户端使用 [GitHub Actions Variables](../../README.md#github-打包官方版)。生产 Web 和后端配置继续保存在 ECS。
+
+发布清理只接受本机终端环境变量，取值范围为 1 到 999999。使用默认值时无需设置。
+
+| 变量                      | 默认保留数量 | 对象                   |
+| ------------------------- | ------------ | ---------------------- |
+| `DEPLOY_LOCAL_KEEP`       | 5            | 本地发布归档           |
+| `DEPLOY_LOCAL_IMAGE_KEEP` | 3            | 本地镜像版本           |
+| `DEPLOY_REMOTE_KEEP`      | 3            | ECS 发布版本和关联镜像 |
+
+首次使用新版部署脚本前，先核对旧文件中的保留数量。若有自定义值，在运行部署命令的终端导出对应变量，例如 `export DEPLOY_LOCAL_KEEP=8`。确认无需其他内容后，可自行归档或删除旧文件。脚本不会自动删除它。
