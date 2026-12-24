@@ -16,8 +16,8 @@ rmSync(resourcesDir, { recursive: true, force: true })
 mkdirSync(resourcesDir, { recursive: true })
 
 console.log('[package] building web static export')
-execFileSync('pnpm', ['--filter', 'web', 'build:desktop'], {
-  cwd: repoRoot,
+execFileSync(process.execPath, ['scripts/build-desktop.mjs'], {
+  cwd: join(repoRoot, 'apps', 'web'),
   stdio: 'inherit',
 })
 cpSync(webOut, join(resourcesDir, 'web'), {

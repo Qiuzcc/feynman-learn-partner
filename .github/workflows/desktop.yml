@@ -1,0 +1,90 @@
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'desktop-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: mac-arm64
+            runner: macos-15
+            args: --mac dmg --arm64
+          - target: mac-x64
+            runner: macos-15-intel
+            args: --mac dmg --x64
+          - target: win-x64
+            runner: windows-2025
+            args: --win nsis --x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      VITE_BACKEND_BASE_URL: ${{ vars.VITE_BACKEND_BASE_URL }}
+      TELEMETRY_ENABLED: 'false'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check backend, version and target
+        id: installer
+        run: node apps/desktop/scripts/ci-package.mjs
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter desktop typecheck
+      - run: pnpm --filter desktop test
+      - name: Build renderer and Electron
+        working-directory: apps/desktop
+        run: node scripts/package.mjs
+      - name: Package unsigned installer
+        shell: bash
+        run: |
+          pnpm --filter desktop exec electron-builder ${{ matrix.args }} \
+            --publish never "-c.artifactName=${{ steps.installer.outputs.name }}"
+          test -s "apps/desktop/release/${{ steps.installer.outputs.name }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.target }}
+          path: apps/desktop/release/${{ steps.installer.outputs.name }}
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: package
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: installers
+          merge-multiple: true
+      - name: Publish all three installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#desktop-v}"
+          files=("installers/Feynman-$version-mac-arm64.dmg"
+                 "installers/Feynman-$version-mac-x64.dmg"
+                 "installers/Feynman-$version-win-x64.exe")
+          for file in "${files[@]}"; do test -s "$file"; done
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Desktop $version" --generate-notes \
+            --notes "本版本为未签名安装包，macOS 版本未经公证。"
