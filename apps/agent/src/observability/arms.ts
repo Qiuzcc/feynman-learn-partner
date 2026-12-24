@@ -41,7 +41,7 @@ export function armsOptions(
     autoDetectResources: false,
     logging: {
       internal: { enabled: false, level: 'off', consoleOutput: false },
-      traceInjection: { enabled: false },
+      traceInjection: { enabled: true },
     },
     resource: {
       deployment_mode: mode,
@@ -51,6 +51,10 @@ export function armsOptions(
     instrumentations: {
       ...Object.fromEntries(plugins.map(k => [k, { enabled: false }])),
       ...policy.instrumentations,
+      console: { enabled: true },
+      pino: { enabled: true },
+      winston: { enabled: true },
+      bunyan: { enabled: true },
       runtime: {
         enabled: true,
         collectV8HeapMetrics: true,

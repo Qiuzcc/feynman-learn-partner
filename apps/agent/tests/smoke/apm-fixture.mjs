@@ -73,6 +73,12 @@ async function worker() {
   )
   const app = new Hono()
   if (telemetry) app.use('*', httpTelemetry(telemetry))
+  app.get('/logging', async c => {
+    await delay(1)
+    for (const method of ['log', 'info', 'warn', 'error'])
+      console[method]('fixture-log-' + method)
+    return c.text('ok')
+  })
   if (upstream) {
     const { exerciseClients } = await import('./apm-upstream.mjs')
     app.get('/outbound', async c => {
@@ -103,6 +109,7 @@ async function worker() {
   )
   const server = serve({ fetch: app.fetch, hostname: host, port: 0 })
   await once(server, 'listening')
+  console.info('fixture-outside-request')
   process.on('message', async cmd => {
     if (cmd === 'close') {
       server.close()

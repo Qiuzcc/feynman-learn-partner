@@ -38,6 +38,41 @@ function verifyClean({ metrics, traces, metadata, logs, spans }) {
       'secret in exported telemetry',
     )
 }
+async function logging() {
+  for (const options of [
+    { enabled: false },
+    { source: true },
+    { source: false },
+  ]) {
+    const result = await withApmFixture(options, async ({ origin }) => {
+      assert.equal(await (await fetch(origin + '/logging')).text(), 'ok')
+    })
+    const lines = result.logs.split('\n')
+    assert.ok(lines.includes('fixture-outside-request'))
+    let prefix = ''
+    if (options.enabled !== false) {
+      const server = result.spans.find(s => s.kind === 1)
+      assert.ok(server?.traceId && server.spanId)
+      prefix = `[trace_id=${server.traceId} span_id=${server.spanId}] `
+    }
+    for (const method of ['log', 'info', 'warn', 'error']) {
+      const message = 'fixture-log-' + method
+      assert.deepEqual(
+        lines.filter(line => line.includes(message)),
+        [prefix + message],
+      )
+    }
+    for (const batch of [
+      ...result.metrics,
+      ...result.traces,
+      ...result.metadata,
+    ])
+      assert.ok(
+        !batch.includes('fixture-log-'),
+        'console message exported by APM',
+      )
+  }
+}
 async function inbound() {
   const unsampled = await withApmFixture(
     { source: true, rootPercent: 0 },
@@ -245,7 +280,7 @@ async function outbound() {
       assert.ok(metrics.includes('network'))
     })
 }
-const scenarios = { runtime, inbound, outbound }
+const scenarios = { runtime, logging, inbound, outbound }
 const scenario = process.argv[2]
 assert.ok(scenario === 'all' || Object.hasOwn(scenarios, scenario))
 for (const [name, test] of Object.entries(scenarios)) {

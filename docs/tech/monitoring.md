@@ -56,11 +56,14 @@ Web 和 Electron 共用 React 界面与[事件过滤规则](../../apps/web/src/l
 | HTTP 插桩    | Node HTTP/HTTPS 入站和出站           | 请求量、耗时、状态、慢调用、错误和采样链路             |
 | Undici 插桩  | Fetch 发起的大模型和搜索等调用       | 每次实际网络请求单独统计，包括重试和重定向             |
 | Runtime 插桩 | Node.js 进程                         | CPU、内存、V8 堆、GC、事件循环延迟和利用率             |
+| 日志插桩     | console、Pino、Winston、Bunyan       | 存在活动 Span 时向日志注入链路关联字段                 |
 | 业务代码     | 聊天、文档、复述、语音识别、游客服务 | 按操作统计结果、阶段和耗时，一次聊天可对应多次网络请求 |
+
+后端 APM 启动后，SDK 会给活动 Span 内的 `console.log`、`console.info`、`console.warn` 和 `console.error` 输出加上 `[trace_id=… span_id=…]` 前缀。没有活动 Span 时，输出保持原样。链路关联独立于 `TELEMETRY_DEBUG`，不会额外生成请求日志，也不会将日志正文上传到阿里云日志服务（SLS）。
 
 SDK 1.0.13 保留默认慢调用阈值 **500 ms**，正常的长流式回复也可能计入慢调用。按接口查看分布，避免流式接口影响其他接口的判断。HTTP 状态码默认按服务端 ≥ 500、客户端 ≥ 400 计错。连接错误还可能没有状态码。
 
-[网络采集策略](../../apps/agent/src/observability/http-policy.ts)跳过健康检查、预检、协议升级、自身上报和已知凭据路径。常用动态路径在指标中归并，例如 `/conversations/:id/messages`。Trace 可保留普通业务 ID 和主机信息。应用去除 URL 查询值，清理网络异常文本，不额外捕获鉴权头、正文、音频或转写。新增含签名或令牌的路径须同步检查过滤规则。数据库、AI、日志自动插桩保持关闭。
+[网络采集策略](../../apps/agent/src/observability/http-policy.ts)跳过健康检查、预检、协议升级、自身上报和已知凭据路径。常用动态路径在指标中归并，例如 `/conversations/:id/messages`。Trace 可保留普通业务 ID 和主机信息。应用去除 URL 查询值，清理网络异常文本，不额外捕获鉴权头、正文、音频或转写。新增含签名或令牌的路径须同步检查过滤规则。数据库和 AI 自动插桩保持关闭。
 
 模型请求保留目标主机和 `/chat/completions` 或 `/v1/chat/completions`，隐藏自定义网关前缀。带 Authorization 的 Fetch POST 若无法匹配已知模型或搜索接口，路径统一记为 `/:custom`，仍统计请求耗时、状态和错误。网络指标在聚合前去掉上游 EagleEye 请求头衍生的 `prpc`、`ppid` 标签，避免泄露查询值或按任意上游标识拆分指标。原生 HTTP/HTTPS 客户端 Span 记录收到的数值状态码。WebSocket 握手不注入 HTTP 追踪头，实时识别结果查看 `speech.recognize`。
 
@@ -270,7 +273,7 @@ pnpm studio:obs
 
 ```text
 [APM] SDK initialized root_sample=100%
-[APM] HTTP span recording=true
+[trace_id=0123456789abcdef0123456789abcdef span_id=0123456789abcdef] [APM] HTTP span recording=true
 [APM] metrics recorded chat.stream succeeded flp.operation.total flp.operation.duration flp.chat.first_text
 [APM] span chat.stream recording=true
 [APM] export traces sending
@@ -278,11 +281,12 @@ pnpm studio:obs
 [APM] export metrics HTTP 200
 ```
 
+- 用日志中的 `trace_id` 在阿里云调用链分析中查找已采样并成功上报的链路，再用 `span_id` 定位具体步骤。
 - `HTTP span recording=true` 表示绑定请求编号时有正在记录的服务端 Span。`recording=false` 时检查父级和根采样率。父子关系在调用链详情或离线测试中核验。
 - `collected` 和 `metrics recorded` 表示本地事件通过过滤或指标写入调用完成。`sending` 表示观察到上报请求。链路、指标、元数据分别发送，可能先后到达。仅看到 `metadata` 不能确认链路或指标已发送。
 - `HTTP 2xx` 表示收到成功响应头，无法据此确认单条事件已入库或控制台可见。`HTTP 4xx/5xx` 表示接收端返回错误，`network_error` 表示没有收到响应头。SDK 可能合批或重试，日志相邻的采集和发送记录不一定一一对应。
 
-日志不输出完整 URL、请求编号、密钥、对话正文或原始错误。排查后设回 `TELEMETRY_DEBUG=false` 并重启两个进程。
+监控调试日志不输出完整 URL、请求编号（`X-Request-Id`）、密钥、对话正文或原始错误。排查后设回 `TELEMETRY_DEBUG=false` 并重启两个进程。
 
 ### 检查云监控
 
