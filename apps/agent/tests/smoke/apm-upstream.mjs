@@ -17,8 +17,23 @@ export async function exerciseClients({ base, tls, ca }) {
     '../../src/mastra/tools/bailian-search.ts',
     import.meta.url,
   )
+  const { testModelConnections } = await tsImport(
+    '../../src/services/settings/model-connection-tester.ts',
+    import.meta.url,
+  )
+  for (const baseUrl of [
+    base + '/gateway/key/' + secret + '/v1',
+    base + '/unlisted/' + secret + '/v1?api-version=test',
+  ]) {
+    const [probe] = await testModelConnections({
+      apiKey: secret,
+      validateCompletion: true,
+      models: [{ baseUrl, modelId: 'test' }],
+    })
+    assert.ok(probe.success)
+  }
   const model = createOpenAICompatibleModel({
-    baseURL: base + '/v1',
+    baseURL: base + '/relay/' + secret + '/v1',
     apiKey: secret,
     modelId: 'test',
   })
@@ -35,18 +50,32 @@ export async function exerciseClients({ base, tls, ca }) {
     fetchImpl: (url, opts) => fetch(base + new URL(url).pathname, opts),
   })
   await search.search({ query: 'test' })
+  const { default: WebSocket } = await import('ws')
+  const socket = new WebSocket(
+    tls.replace('https:', 'wss:') + '/speech-upgrade',
+    { headers, ca },
+  )
+  await once(socket, 'open')
+  socket.close()
+  await once(socket, 'close')
   for (const [client, url] of [
     [http, base],
     [https, tls],
   ]) {
-    await new Promise((resolve, reject) => {
-      client
-        .get(url + '/native?signature=' + secret, { headers, ca }, res => {
-          res.resume()
-          res.once('end', resolve)
-        })
-        .once('error', reject)
-    })
+    for (const code of [200, 401])
+      await new Promise((resolve, reject) => {
+        client
+          .get(
+            url + '/native/' + code + '?signature=' + secret,
+            { headers, ca },
+            res => {
+              assert.equal(res.statusCode, code)
+              res.resume()
+              res.once('end', resolve)
+            },
+          )
+          .once('error', reject)
+      })
   }
   for (const path of ['/redirect', '/retry', '/retry']) {
     const res = await fetch(base + path + '?key=' + secret, { headers })
@@ -101,16 +130,31 @@ export async function withUpstream(exercise) {
   )[0]
   const attempts = []
   let retries = 0
-  function reply(req, res) {
+  function track(req) {
     const path = req.url.split('?')[0]
     attempts.push({
       path,
       authMatched: req.headers.authorization === headers.authorization,
       traceparent: req.headers.traceparent,
+      traceHeaders: Object.keys(req.headers).filter(name =>
+        /^(traceparent|tracestate|eagleeye-)/.test(name),
+      ),
       baggage: req.headers.baggage,
     })
+    return path
+  }
+  function reply(req, res) {
+    const path = track(req)
     req.resume()
-    if (path === '/v1/chat/completions') {
+    if (path === '/native/401') return res.writeHead(401, secret).end()
+    if (
+      path === '/gateway/key/' + secret + '/v1/chat/completions' ||
+      path === '/unlisted/' + secret + '/v1'
+    )
+      return res.end(
+        '{"choices":[{"message":{"role":"assistant","content":"ok"}}]}',
+      )
+    if (path === '/relay/' + secret + '/v1/chat/completions') {
       res.setHeader('Content-Type', 'text/event-stream')
       return res.end(
         'data: {"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
@@ -140,6 +184,9 @@ export async function withUpstream(exercise) {
   }
   const plain = http.createServer(reply),
     secure = https.createServer({ key: pem, cert: ca }, reply)
+  const { WebSocketServer } = await import('ws')
+  const sockets = new WebSocketServer({ server: secure })
+  sockets.on('connection', (_socket, req) => track(req))
   try {
     for (const server of [plain, secure]) {
       server.listen(0, '127.0.0.1')
@@ -154,6 +201,8 @@ export async function withUpstream(exercise) {
       attempts,
     )
   } finally {
+    for (const socket of sockets.clients) socket.terminate()
+    sockets.close()
     for (const server of [plain, secure]) {
       server.close()
       server.closeAllConnections()

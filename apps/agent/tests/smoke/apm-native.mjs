@@ -25,8 +25,14 @@ async function runtime() {
   )
   assert.equal(off.metrics.length + off.metadata.length + off.traces.length, 0)
 }
-function verifyClean({ metrics, traces, metadata, logs }) {
-  for (const payload of [...metrics, ...traces, ...metadata, logs])
+function verifyClean({ metrics, traces, metadata, logs, spans }) {
+  for (const payload of [
+    ...metrics,
+    ...traces,
+    ...metadata,
+    logs,
+    JSON.stringify(spans),
+  ])
     assert.ok(
       !payload.includes('PRIVATE_TEST_SENTINEL'),
       'secret in exported telemetry',
@@ -39,9 +45,23 @@ async function inbound() {
       const response = await fetch(origin + '/chat/personalAssistant', {
         method: 'POST',
       })
+      for (const id of ['first', 'second']) {
+        const r = await fetch(origin + '/conversations/' + id + '/messages', {
+          headers: {
+            'eagleeye-prpc':
+              '/conversations/' + id + '/messages?token=PRIVATE_TEST_SENTINEL',
+            'eagleeye-pappname': 'PRIVATE_TEST_SENTINEL-' + id,
+          },
+        })
+        await r.text()
+      }
       assert.ok(response.headers.get('X-Request-Id'))
       await response.text()
     },
+  )
+  verifyClean(unsampled)
+  assert.ok(
+    Buffer.concat(unsampled.metrics).includes('/conversations/:id/messages'),
   )
   assert.equal(unsampled.spans.length, 0)
   assert.ok(
@@ -66,6 +86,8 @@ async function inbound() {
         headers: {
           traceparent: '00-' + traceId + '-' + parent + '-01',
           cookie: 'sid=PRIVATE_TEST_SENTINEL',
+          'eagleeye-prpc': '/chat?token=PRIVATE_TEST_SENTINEL',
+          'eagleeye-pappname': 'PRIVATE_TEST_SENTINEL',
           'X-Request-Id': 'caller',
         },
       },
@@ -123,14 +145,15 @@ async function inbound() {
 async function outbound() {
   const { withUpstream } = await import('./apm-upstream.mjs')
   let baseline
-  for (const [enabled, source] of [
+  for (const [enabled, source, rootPercent = 100] of [
     [false, false],
     [true, false],
     [true, true],
+    [true, true, 0],
   ])
     await withUpstream(async (upstream, attempts) => {
       const result = await withApmFixture(
-        { upstream, enabled, source },
+        { upstream, enabled, source, rootPercent },
         async ({ origin }) => {
           const r = await fetch(origin + '/outbound', {
             headers: { baggage: 'secret=PRIVATE_TEST_SENTINEL' },
@@ -155,21 +178,57 @@ async function outbound() {
         return
       }
       assert.deepEqual(paths, baseline)
-      const clients = result.spans.filter(s => s.kind === 2)
-      assert.equal(clients.length, attempts.length)
+      const metrics = Buffer.concat(result.metrics)
+      const upgrades = attempts.filter(a => a.path === '/speech-upgrade')
+      assert.deepEqual(
+        upgrades.map(a => a.traceHeaders),
+        [[]],
+      )
+      assert.ok(!metrics.includes('/speech-upgrade'))
       verifyClean(result)
+      assert.ok(metrics.includes('/v1/chat/completions'))
+      if (rootPercent === 0) {
+        assert.equal(result.spans.length, 0)
+        return
+      }
+      const requests = attempts.filter(a => a.path !== '/speech-upgrade')
+      const clients = result.spans.filter(s => s.kind === 2)
+      assert.equal(clients.length, requests.length)
+      assert.equal(
+        clients.filter(s => s.name === 'POST /v1/chat/completions').length,
+        2,
+      )
+      assert.ok(clients.some(s => s.name === 'POST /:custom'))
+      assert.ok(
+        clients.some(
+          s => s.name === 'POST /api/v1/mcp/servers/WebSearch/tools/call',
+        ),
+      )
+      for (const code of [200, 401]) {
+        const native = clients.filter(s => s.name === 'GET /native/' + code)
+        assert.equal(native.length, 2)
+        for (const s of native)
+          assert.equal(s.attributes['http.response.status_code'], code)
+      }
       const server = result.spans.find(s => s.kind === 1)
       assert.ok(
         clients.every(
           s => s.traceId === server.traceId && s.parent === server.spanId,
         ),
       )
-      for (const code of [401, 500])
+      for (const [name, code] of [
+        ['GET /unauthorized', 401],
+        ['GET /retry', 500],
+      ])
         assert.ok(
-          clients.some(s => s.attributes['http.response.status_code'] === code),
+          clients.some(
+            s =>
+              s.name === name &&
+              s.attributes['http.response.status_code'] === code,
+          ),
         )
       assert.deepEqual(
-        attempts.map(a => a.traceparent).sort(),
+        requests.map(a => a.traceparent).sort(),
         clients
           .map(s => '00-' + server.traceId + '-' + s.spanId + '-01')
           .sort(),
@@ -181,7 +240,6 @@ async function outbound() {
         )
       }
       assert.equal(result.spans.filter(s => s.name === 'chat.stream').length, 1)
-      const metrics = Buffer.concat(result.metrics)
       assert.ok(metrics.includes('http_client'))
       assert.ok(metrics.includes('arms_rpc_requests_error_count'))
       assert.ok(metrics.includes('network'))

@@ -62,6 +62,8 @@ SDK 1.0.13 保留默认慢调用阈值 **500 ms**，正常的长流式回复也�
 
 [网络采集策略](../../apps/agent/src/observability/http-policy.ts)跳过健康检查、预检、协议升级、自身上报和已知凭据路径。常用动态路径在指标中归并，例如 `/conversations/:id/messages`。Trace 可保留普通业务 ID 和主机信息。应用去除 URL 查询值，清理网络异常文本，不额外捕获鉴权头、正文、音频或转写。新增含签名或令牌的路径须同步检查过滤规则。数据库、AI、日志自动插桩保持关闭。
 
+模型请求保留目标主机和 `/chat/completions` 或 `/v1/chat/completions`，隐藏自定义网关前缀。带 Authorization 的 Fetch POST 若无法匹配已知模型或搜索接口，路径统一记为 `/:custom`，仍统计请求耗时、状态和错误。网络指标在聚合前去掉上游 EagleEye 请求头衍生的 `prpc`、`ppid` 标签，避免泄露查询值或按任意上游标识拆分指标。原生 HTTP/HTTPS 客户端 Span 记录收到的数值状态码。WebSocket 握手不注入 HTTP 追踪头，实时识别结果查看 `speech.recognize`。
+
 #### 一次聊天请求的生命周期
 
 ```mermaid
@@ -244,7 +246,7 @@ pnpm --filter agent build
 node apps/agent/tests/smoke/apm-native.mjs all
 ```
 
-依次看到 `runtime OK`、`inbound OK` 和 `outbound OK` 表明本地运行时、入站和出站检查通过。可把 `all` 替换为其中一个场景单独运行。测试检查解压后的上报内容，覆盖标准指标、链路关联、模拟密钥和取消异常。升级 SDK 时需复验网络 Span 处理顺序以及两个网络 Meter 的 `collectAndReset` 脱敏。完整回归 `node scripts/telemetry-smoke.mjs` 还会重建产物并启动浏览器和 Electron。
+依次看到 `runtime OK`、`inbound OK` 和 `outbound OK` 表明本地运行时、入站和出站检查通过。可把 `all` 替换为其中一个场景单独运行。测试检查解压后的上报内容，覆盖标准指标、链路关联、模拟密钥和取消异常。升级 SDK 时需复验网络 Span 处理顺序、原生响应状态码、协议升级过滤以及 HTTP 和 Undici 两个 Meter 的聚合前脱敏。完整回归 `node scripts/telemetry-smoke.mjs` 还会重建产物并启动浏览器和 Electron。
 
 ### 检查 Mastra 观测库
 

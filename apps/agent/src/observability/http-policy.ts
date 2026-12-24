@@ -1,6 +1,7 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { uploadKind } from './upload-kind'
 import type { NodeSDK, NodeSDKConfiguration } from '@loongsuite/cms_node_sdk'
-import { SpanKind, type Span } from '@opentelemetry/api'
+import { SpanKind, type Attributes, type Span } from '@opentelemetry/api'
 
 type RequestInfo = {
   path?: string
@@ -8,9 +9,14 @@ type RequestInfo = {
   hostname?: string
   host?: string
   origin?: string
-  headers?: Record<string, unknown>
+  headers?: Record<string, unknown> | string | (string | string[])[]
   method?: string
 }
+// Only fixed API suffixes can be trusted on authenticated provider POSTs.
+// With a query or fragment in the base URL, Fetch may see no API suffix at all.
+const searchEndpoint =
+  /\/(?:v1\/tools\/(?:search|fetch)|search_api\/(?:web_search|fetch)|api\/v1\/mcp\/servers\/(?:WebSearch|WebFetch)\/tools\/call)$/
+
 // Inspect before URL normalization: dot segments can hide credentials.
 function safePath(req: RequestInfo) {
   const raw = req.path ?? req.url ?? '/'
@@ -18,8 +24,21 @@ function safePath(req: RequestInfo) {
   const path = raw.split(/[?#]/, 1)[0]!
   try {
     const decoded = decodeURIComponent(path)
+    // The gateway prefix of a custom model base URL is opaque and may itself
+    // contain a credential. Only the API suffix is known to be safe.
+    if (req.path !== undefined) {
+      const chat = decoded.match(/\/(?:v1\/)?chat\/completions\/?$/i)
+      if (chat) return chat[0].toLowerCase().replace(/\/$/, '')
+      if (
+        req.origin &&
+        req.method === 'POST' &&
+        hasHeader(req, 'authorization')
+      )
+        return decoded.match(searchEndpoint)?.[0] ?? '/:custom'
+    }
+
     if (
-      /[%\\?#\x00-\x1f]|(?:^|[/;])(?:reset-password|password|secret|token|access[_-]?token|api[_-]?key|signature|signed|auth[_-]?key|bearer|invite|verify-email)(?:[/=;]|$)|\/sk-[\w-]{10,}/i.test(
+      /[%\\?#\x00-\x1f]|(?:^|[/;])(?:reset-password|password|secret|token|access[_-]?token|(?:(?:api|access)[_-]?)?key|signature|signed|auth[_-]?key|bearer|invite|verify-email)(?:[/=;]|$)|\/sk-[\w-]{10,}/i.test(
         decoded,
       )
     )
@@ -29,9 +48,28 @@ function safePath(req: RequestInfo) {
     return
   }
 }
+// Node options preserve header casing. Undici can use a serialized or flat list.
+function hasHeader(
+  { headers }: RequestInfo,
+  name: 'upgrade' | 'authorization',
+) {
+  if (!headers) return false
+  if (typeof headers === 'string')
+    return headers
+      .split('\r\n')
+      .some(line => line.slice(0, name.length + 1).toLowerCase() === name + ':')
+  if (Array.isArray(headers))
+    return headers.some(
+      (part, i) =>
+        i % 2 === 0 && typeof part === 'string' && part.toLowerCase() === name,
+    )
+  return Object.keys(headers).some(key => key.toLowerCase() === name)
+}
 function ignoreOutgoing(req: RequestInfo) {
-  const path = safePath(req)
-  if (!path || uploadKind(path) || req.headers?.upgrade) return true
+  // Match the collector on the actual path, before masking a provider prefix.
+  const path = req.path ?? req.url ?? '/'
+  if (uploadKind(path) || hasHeader(req, 'upgrade') || !safePath(req))
+    return true
   try {
     const host = req.origin
       ? new URL(req.origin).hostname
@@ -48,6 +86,7 @@ function initial(req: RequestInfo) {
   const path = safePath(req) ?? '/'
   // Both legacy and stable conventions are set by the pinned SDK.
   return {
+    ...(req.path !== undefined && { endpoint: path }),
     'url.path': path,
     'url.query': '',
     'url.full': path,
@@ -108,13 +147,29 @@ export function networkPolicy(): Pick<
             !path ||
             path === '/readyz' ||
             req.method === 'OPTIONS' ||
-            !!req.headers?.upgrade
+            hasHeader(req, 'upgrade')
           )
         },
         ignoreOutgoingRequestHook: ignoreOutgoing,
         startIncomingSpanHook: initial,
         startOutgoingSpanHook: initial,
         requestHook: nameSpan,
+        // CMS 1.0.13 only adds the native client status to metrics. Server
+        // responses get their final status from the SDK when the stream ends.
+        responseHook(
+          span: Pick<Span, 'setAttributes'>,
+          response: IncomingMessage | ServerResponse,
+        ) {
+          if (
+            !('headers' in response) ||
+            typeof response.statusCode !== 'number'
+          )
+            return
+          span.setAttributes({
+            'http.response.status_code': response.statusCode,
+            'http.status_code': response.statusCode,
+          })
+        },
         applyCustomAttributesOnSpan: nameSpan,
       },
       undici: {
@@ -157,22 +212,51 @@ export const networkErrors: NonNullable<
   },
 }
 
-// CMS 1.0.13 sets error.type to the full Undici abort reason, independently
-// of span hooks. Decorate only these SDK-owned meters, before ARMS encodes
-// the labels. Preserve collection window callbacks and histogram compaction.
+// The SDK derives prpc and ppid from untrusted EagleEye headers and sets
+// error.type to the raw Undici abort reason. Clean before aggregation so
+// different untrusted values cannot split one series or exhaust its budget.
+function networkLabels(attributes?: Attributes) {
+  if (
+    !attributes ||
+    !(
+      'prpc' in attributes ||
+      'ppid' in attributes ||
+      'error.type' in attributes ||
+      'excepName' in attributes ||
+      'excepInfo' in attributes
+    )
+  )
+    return attributes
+  const labels = { ...attributes }
+  delete labels.prpc
+  delete labels.ppid
+  delete labels.excepInfo
+  if ('error.type' in labels) labels['error.type'] = 'network'
+  if ('excepName' in labels) labels.excepName = 'NetworkError'
+  return labels
+}
+
+// Only decorate the two SDK-owned meters, before sdk.start creates instruments.
 export function protectNetworkMetrics(sdk: NodeSDK) {
   for (const scope of ['http', 'undici']) {
     const meter = sdk.getMeter(scope)
-    const collect = meter.collectAndReset.bind(meter)
-    meter.collectAndReset = async (...args) => {
-      const records = await collect(...args)
-      for (const { attributes } of records) {
-        if (!attributes) continue
-        if ('error.type' in attributes) attributes['error.type'] = 'network'
-        if ('excepName' in attributes) attributes.excepName = 'NetworkError'
-        delete attributes.excepInfo
+    const createCounter = meter.createCounter.bind(meter)
+    const createHistogram = meter.createHistogram.bind(meter)
+    meter.createCounter = (name, options) => {
+      const counter = createCounter(name, options)
+      return {
+        add(value, attrs, context) {
+          counter.add(value, networkLabels(attrs), context)
+        },
       }
-      return records
+    }
+    meter.createHistogram = (name, options) => {
+      const histogram = createHistogram(name, options)
+      return {
+        record(value, attrs, context) {
+          histogram.record(value, networkLabels(attrs), context)
+        },
+      }
     }
   }
 }
