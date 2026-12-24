@@ -22,8 +22,8 @@ function firstUserText(message: UIMessage): string | null {
 
 const guestSuggestions = [
   '为什么天空是蓝色的？请用生活中的例子解释',
-  '用费曼学习法带我理解什么是复利',
-  '我想学会递归，可以从一个简单的问题开始吗？',
+  '大模型的上下文窗口是什么？为什么聊久了会“忘记”前面的内容？',
+  '服务端接口为什么要做限流？令牌桶算法是怎么工作的？',
 ] as const
 
 export function useConversationList(scope: Scope, skipSuggestions: boolean) {
