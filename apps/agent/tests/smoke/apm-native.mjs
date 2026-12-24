@@ -280,7 +280,11 @@ async function outbound() {
       assert.ok(metrics.includes('network'))
     })
 }
-const scenarios = { runtime, logging, inbound, outbound }
+async function ai() {
+  const { runAi } = await import('./apm-ai.mjs')
+  await runAi()
+}
+const scenarios = { runtime, logging, inbound, outbound, ai }
 const scenario = process.argv[2]
 assert.ok(scenario === 'all' || Object.hasOwn(scenarios, scenario))
 for (const [name, test] of Object.entries(scenarios)) {

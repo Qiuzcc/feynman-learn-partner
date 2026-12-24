@@ -24,8 +24,14 @@ function unpack(body) {
 }
 // Only this process loads the SDK. Do not load HTTP, Hono or providers first.
 async function worker() {
-  const { collectorEndpoint, rootPercent, enabled, source, upstream } =
-    JSON.parse(process.argv[2])
+  const {
+    collectorEndpoint,
+    rootPercent,
+    enabled,
+    source,
+    upstream,
+    aiOrigin,
+  } = JSON.parse(process.argv[2])
   let telemetry
   if (enabled) {
     const { createArmsTelemetry } = source
@@ -79,6 +85,9 @@ async function worker() {
       console[method]('fixture-log-' + method)
     return c.text('ok')
   })
+  const closeAi = aiOrigin
+    ? await (await import('./apm-ai-worker.mjs')).mountAiRoutes(app, aiOrigin)
+    : undefined
   if (upstream) {
     const { exerciseClients } = await import('./apm-upstream.mjs')
     app.get('/outbound', async c => {
@@ -113,6 +122,7 @@ async function worker() {
   process.on('message', async cmd => {
     if (cmd === 'close') {
       server.close()
+      await closeAi?.()
       await telemetry?.shutdown()
       process.disconnect()
     }
@@ -123,7 +133,13 @@ if (process.send && process.argv[1] === fileURLToPath(import.meta.url))
   await worker()
 
 export async function withApmFixture(
-  { rootPercent = 100, enabled = true, source = false, upstream } = {},
+  {
+    rootPercent = 100,
+    enabled = true,
+    source = false,
+    upstream,
+    aiOrigin,
+  } = {},
   exercise,
 ) {
   const http = await import('node:http')
@@ -150,6 +166,7 @@ export async function withApmFixture(
         enabled,
         source,
         upstream,
+        aiOrigin,
       }),
     ],
     {
