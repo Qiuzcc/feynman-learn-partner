@@ -188,7 +188,8 @@ it('copies only the diagnostic summary on an explicit click', async () => {
         diagnostic={{ time: 0, requestId: id }}
       />,
     )
-    render(<>{mocks.thread.mock.calls.at(-1)?.[0].components.composerNotice}</>)
+    const Notice = mocks.thread.mock.calls.at(-1)?.[0].components.ComposerNotice
+    render(<Notice focusInput={vi.fn()} />)
     expect(writeText).not.toHaveBeenCalled()
     screen.getByRole('button', { name: '复制排障信息' }).click()
     await screen.findByText('已复制')

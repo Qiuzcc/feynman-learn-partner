@@ -201,13 +201,20 @@ export const Assistant = ({
       ProcessGroup: ChatProcessGroup,
       ToolFallback: ChatTool,
       Mermaid: MermaidBlock,
-      composerNotice:
+      ComposerNotice: ({ focusInput }) =>
         issue || diagnostic || (knowledgeDoc?.issue && !knowledgeDoc.run) ? (
           <>
             {issue ? (
-              <ServiceFeedback issue={issue} onRetryOffline={onRetryOffline} />
+              <ServiceFeedback
+                issue={issue}
+                onBeforeLogin={focusInput}
+                onRetryOffline={onRetryOffline}
+              />
             ) : knowledgeDoc?.issue && !knowledgeDoc.run ? (
-              <ServiceFeedback issue={knowledgeDoc.issue} />
+              <ServiceFeedback
+                issue={knowledgeDoc.issue}
+                onBeforeLogin={focusInput}
+              />
             ) : null}
             {diagnostic && (
               <DiagnosticCopy key={diagnostic.time} details={diagnostic} />

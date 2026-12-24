@@ -42,7 +42,7 @@ export type ThreadComponents = {
   ReasoningGroup?:
     ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>> | undefined
   TaskGroup?: ComponentType<{ group: ThreadGroupPart }> | undefined
-  composerNotice?: ReactNode
+  ComposerNotice?: ComponentType<{ focusInput: () => void }>
   composerExtra?: ReactNode
   ComposerContextUsage?: ComponentType<{ disabled: boolean }> | undefined
   ExchangeTail?: ComponentType<{ messageId: string | null }> | undefined

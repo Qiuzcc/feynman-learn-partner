@@ -481,3 +481,43 @@ it('待退出时不创建匿名身份', async () => {
   expect(server.createGuest).not.toHaveBeenCalled()
   expect(session.state.kind).toBe('signingOut')
 })
+
+it('等待身份锁时离开公开入口会取消等待，之后仍可再次进入', async () => {
+  const { server } = backend()
+  server.user = null
+  const session = new Session()
+  await session.verify()
+  const entry = new AbortController()
+  const request = vi.fn(
+    (_key: string, { signal }: { signal: AbortSignal }) =>
+      new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), {
+          once: true,
+        })
+      }),
+  )
+  vi.stubGlobal('navigator', { locks: { request } })
+  const pending = session.ensureAnonymous(entry.signal)
+  expect(request).toHaveBeenCalledOnce()
+  entry.abort()
+  await pending
+  expect(server.createGuest).not.toHaveBeenCalled()
+  expect(session.state).toEqual({ kind: 'signedOut', reason: 'empty' })
+})
+
+it('离开入口不会重放已发出的建号操作，响应丢失后仍按 Cookie 复核', async () => {
+  const { server } = backend()
+  server.user = null
+  const session = new Session()
+  await session.verify()
+  const entry = new AbortController()
+  server.createGuest.mockImplementationOnce(async () => {
+    entry.abort()
+    server.user = 'guest-id'
+    server.anonymous = true
+    throw new TypeError('disconnected')
+  })
+  await session.ensureAnonymous(entry.signal)
+  expect(ready(session).scope.userId).toBe('guest-id')
+  expect(server.createGuest).toHaveBeenCalledOnce()
+})

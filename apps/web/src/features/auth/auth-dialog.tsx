@@ -71,7 +71,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
     setPending(true)
     setError('')
     try {
-      await withIdentityChange(async () => {
+      const submitted = await withIdentityChange(async () => {
         scope?.signal.throwIfAborted()
         // 弹窗打开后，另一标签可能已经建立会话。不要覆盖新身份。
         if (!scope && (await readSession(signal))) return
@@ -86,8 +86,9 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
         signal.throwIfAborted()
         form.reset()
         setMode('login')
-      })
-      await verify()
+        return true
+      }, signal)
+      await verify(submitted ? 'login' : undefined)
       setError(register ? '注册成功，请登录' : '尚未建立会话，请重新登录')
     } catch (error) {
       if (

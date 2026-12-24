@@ -25,7 +25,7 @@ export type SessionState =
       status?: number
     }
   | { kind: 'signingOut'; retry: boolean; reason?: 'storage' }
-  | { kind: 'ready'; account: Account; scope: Scope }
+  | { kind: 'ready'; account: Account; scope: Scope; entryConfirmed?: boolean }
 
 export const pendingKey = `pending-sign-out:${MASTRA_URL}`
 const DESKTOP_RECHECK_AFTER_MS = 60 * 60 * 1000
@@ -124,9 +124,9 @@ export class Session {
     this.workspace = undefined
   }
 
-  notifyAndVerify = () => {
+  notifyAndVerify = (source?: 'login') => {
     this.channel?.postMessage('changed')
-    return this.verify()
+    return this.creating ?? this.run(null, source)
   }
 
   mount = () => {
@@ -178,7 +178,7 @@ export class Session {
     scope.origin === MASTRA_URL &&
     scope.userId === this.state.account.id
 
-  private accept(account: Account | null) {
+  private accept(account: Account | null, entryConfirmed = false) {
     if (!account) {
       if (this.workspace) this.empty = { kind: 'signedOut', reason: 'expired' }
       this.release()
@@ -204,7 +204,12 @@ export class Session {
       }
       this.workspace = { controller, scope }
     }
-    this.publish({ kind: 'ready', account, scope: this.workspace.scope })
+    this.publish({
+      kind: 'ready',
+      account,
+      scope: this.workspace.scope,
+      entryConfirmed,
+    })
   }
 
   verify = () => this.creating ?? this.run(null)
@@ -267,7 +272,7 @@ export class Session {
     }
     if (lifetime.aborted) return
     // 在锁外用独立超时复核。仅广播已确认的创建，其他身份按正常换户处理。
-    await this.run(null)
+    await this.run(null, createdId ? { guestId: createdId } : undefined)
     if (
       createdId &&
       this.state.kind === 'ready' &&
@@ -277,7 +282,7 @@ export class Session {
   }
 
   private resume = () => {
-    if (this.state.kind === 'ready') void this.run(null, true)
+    if (this.state.kind === 'ready') void this.run(null, 'silent')
     else if (this.state.kind === 'unavailable') void this.verify()
   }
 
@@ -296,7 +301,11 @@ export class Session {
       : Promise.resolve()
   }
 
-  private async run(target: string | null, silent = false): Promise<void> {
+  private async run(
+    target: string | null,
+    source?: 'silent' | 'login' | { guestId: string },
+  ): Promise<void> {
+    const silent = source === 'silent'
     if (this.posting) return
     window.clearTimeout(this.retryTimer)
     this.operation?.abort()
@@ -396,7 +405,14 @@ export class Session {
         account.email === this.state.account.email
       )
         return
-      this.accept(account)
+      // 只有本页完成的身份操作与复核结果一致，才能继续原入口。
+      const confirmed =
+        source === 'login'
+          ? account?.kind === 'member'
+          : typeof source === 'object' &&
+            account?.kind === 'anonymous' &&
+            account.id === source.guestId
+      this.accept(account, confirmed)
     } catch (error) {
       if (operation.signal.aborted) return
       if (silent && this.state.kind === 'ready') {

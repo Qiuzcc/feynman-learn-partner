@@ -45,6 +45,7 @@ it('keeps the desktop workspace blocked through retries until the session resolv
   expect(retry).toBeDisabled()
   expect(screen.queryByRole('textbox')).toBeNull()
   await act(async () => checking.resolve(guest))
+  await act(() => vi.dynamicImportSettled())
   expect(await screen.findByRole('textbox')).toBeEnabled()
   expect(screen.queryByRole('alert')).toBeNull()
 })

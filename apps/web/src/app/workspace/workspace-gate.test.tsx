@@ -28,9 +28,10 @@ vi.mock('../providers/workspace-providers', () => ({
   }) => <input aria-label={scope.userId} hidden={masked} />,
 }))
 
-function ready(scope: Scope): SessionState {
+function ready(scope: Scope, entryConfirmed = false): SessionState {
   return {
     kind: 'ready',
+    entryConfirmed,
     scope,
     account: {
       kind: scope.kind,
@@ -95,7 +96,7 @@ it('does not load paid suggestions after signing in from a private link', () => 
   const view = renderHook(() =>
     useWorkspaceLifecycle(session, '/settings/account'),
   )
-  session = ready(testScope)
+  session = ready(testScope, true)
   view.rerender()
   expect(view.result.current.mounted?.skipSuggestions).toBe(true)
   expect(view.result.current.redirectTo).toBeNull()

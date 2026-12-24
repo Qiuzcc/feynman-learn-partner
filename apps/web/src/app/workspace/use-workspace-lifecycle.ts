@@ -33,8 +33,8 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
     (reset ||
       (ready &&
         workspace === 'entry' &&
-        !publicEntry &&
-        state.scope.kind === 'anonymous'))
+        (!state.entryConfirmed ||
+          (!publicEntry && state.scope.kind === 'anonymous'))))
       ? '/'
       : null
 

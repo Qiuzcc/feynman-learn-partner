@@ -4,12 +4,12 @@ Web 在浏览器和桌面容器中共用 React 应用。桌面主进程在页面
 
 ## 入口与职责
 
-[main.tsx](src/main.tsx) 在共用根的 React StrictMode 内挂载 [App](src/app/app.tsx)。Web 和桌面开发环境会额外检查渲染、Effect 和 ref 的清理，生产构建不执行开发重放。全局 Provider 提供主题、字号和会话，TanStack Router 使用 hash 历史。[根路由](src/routes/__root.tsx) 进入 [WorkspaceGate](src/app/workspace/workspace-gate.tsx)，根据身份、连接状态和导航意图决定显示游客外壳、离线页还是已登录工作区。
+[main.tsx](src/main.tsx) 在共用根的 React StrictMode 内挂载 [App](src/app/app.tsx)。Web 和桌面开发环境会额外检查渲染、Effect 和 ref 的清理，生产构建不执行开发重放。全局 Provider 提供主题、字号和会话，TanStack Router 使用 hash 历史。[根路由](src/routes/__root.tsx) 进入 [WorkspaceGate](src/app/workspace/workspace-gate.tsx)，根据身份、连接状态和导航意图决定显示准备状态、登录或恢复入口、离线页还是已验证的工作区。
 
 | 位置                       | 负责的决策                                                          | 边界                                                                                                                                                         |
 | -------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `app/`、`routes/`          | 应用组装、路由参数、身份切换和跨功能协调                            | 路由树由工具生成。具体业务操作保留在功能内                                                                                                                   |
-| `features/auth/`           | 会话验证、登录和退出、游客输入与登录引导                            | 通过认证上下文传递意图，不操作聊天运行时                                                                                                                     |
+| `features/auth/`           | 会话验证、匿名建号、登录和退出                                      | 通过认证上下文打开登录表单和注册录音收尾操作，不操作聊天运行时                                                                                               |
 | `features/chat/`           | 会话、消息、聊天运行时和聊天页面                                    | 业务组件将模型、文档操作和会话状态接入共享 UI                                                                                                                |
 | `features/settings/`       | 账户、模型、外观、对话、搜索和语音识别设置                          | 模型选项及其刷新归设置功能管理，聊天负责当前会话的选择                                                                                                       |
 | `features/knowledge-base/` | Markdown 单篇导入与导出、知识库文档检索、收藏、编辑和删除           | 管理独立知识库页面，导入只提交文件名和 UTF-8 正文，详情页直接导出当前已保存的正文                                                                            |
@@ -23,8 +23,8 @@ Web 在浏览器和桌面容器中共用 React 应用。桌面主进程在页面
 
 ## 首屏与异步加载
 
-- [WorkspaceGate](src/app/workspace/workspace-gate.tsx) 根据现有身份与导航决定是否挂载异步 WorkspaceProviders。游客、离线提示、基础布局和登录校验保留在入口。复核遮罩不销毁已挂载工作区。聊天与后台任务的生命周期仍归工作区。
-- [页面加载器](src/app/page-loaders.ts) 将页面代码与静态路由定义分开。路由保留地址、参数和重定向。工作区挂载时为首页和聊天地址准备聊天视图。主动访问直接加载目标模块，侧栏悬停和聚焦不再预测目标。设置页仍恢复上次位置。独立复述页的 [应用层视图](src/app/retelling-session-route.tsx) 与采集逻辑一同加载，继续在离开前等待 drain。
+- [WorkspaceGate](src/app/workspace/workspace-gate.tsx) 根据现有身份与导航决定是否挂载异步 WorkspaceProviders。公开入口可在验证期间并行加载工作区和目标聊天页代码，验证前不读取私人数据。复核遮罩不销毁已挂载工作区。聊天与后台任务的生命周期仍归工作区。
+- [页面加载器](src/app/page-loaders.ts) 将页面代码与静态路由定义分开。路由保留地址、参数和重定向。私有对话直达时待身份验证后准备聊天视图。主动访问直接加载目标模块，侧栏悬停和聚焦不再预测目标。设置页仍恢复上次位置。独立复述页的 [应用层视图](src/app/retelling-session-route.tsx) 与采集逻辑一同加载，继续在离开前等待 drain。
 - [异步视图](src/components/ui/async-view.tsx) 按模块共享加载请求及结果。调用方负责 props、身份校验和状态。后台失败只释放在途请求，用户首次访问重新尝试。前台导入失败可局部重试，旧资源失效时提示用户保留输入后手动刷新。页面渲染异常由原有错误边界处理。
 - [消息渲染器](src/components/assistant-ui/elements/async-markdown-text.tsx) 在出现正文或推理时立即加载，也可由空闲队列提前准备，保留 Mermaid 原有的延迟计算。[编辑器](src/components/markdown/async-markdown-editor.tsx) 和专属样式由知识库详情与知识文档面板共用。详情页脚本与编辑器并行下载。生成面板仅在进入编辑分支时使用编辑器。知识库等待创建和初始只读状态同步完成才允许提交。
 
@@ -65,7 +65,7 @@ Web 在浏览器和桌面容器中共用 React 应用。桌面主进程在页面
 
 其他功能不得导入 chat 内部实现。需要连接两个功能时，先查应用层或现有集成层能否传递数据和操作。例如 [KnowledgeDocBridge](src/features/chat/integrations/knowledge-doc-bridge.tsx) 将当前会话映射为文档上下文，新对话草稿传入 `null`。文档模块通过回调请求打开面板，[ChatPage](src/features/chat/pages/chat-page.tsx) 管理面板的展开状态。聊天页和知识文档面板头部共用收起回调。收起只改变分栏，不销毁编辑器或放弃生成。确认、保存和放弃操作由对话卡片提供。
 
-知识文档上下文按工作区身份和会话管理生成、确认、放弃及草稿，提供 `blocksSend`。右侧面板负责预览和编辑，确认、保存和放弃生成等工作流操作集中在对话卡片。聊天层仅对匹配的会话限制发送与对应 slash 命令。通用对话组件分别接收 `canEditInput` 和 `canSend`，工作流期间仍可编辑聊天草稿。按钮、键盘、建议和编辑提交共用发送限制，工作流结束后由用户主动发送。
+知识文档上下文按工作区身份和会话管理生成、确认、放弃及草稿，提供 `blocksSend`。右侧面板负责预览和编辑，确认、保存和放弃生成等工作流操作集中在对话卡片。聊天层仅对匹配的会话限制发送与对应 slash 命令。通用对话组件分别接收 `canEditInput` 和 `canSend`，工作流期间仍可编辑聊天草稿。欢迎推荐填入遵守编辑限制，发送按钮、键盘、回复后追问和编辑提交共用发送限制，工作流结束后由用户主动发送。
 
 知识文档卡片按当前生成步骤读取运行记录中的 `generationModels`。服务端在任务启动时绑定大纲和正文的模型与思考强度，卡片无需读取工作流设置。卡片、设置和会话模型选择器共用 [思考强度标签](src/lib/reasoning-labels.ts)。
 
@@ -95,7 +95,7 @@ Web 在浏览器和桌面容器中共用 React 应用。桌面主进程在页面
 
 - 聊天层通过 ThreadComponents.ProcessGroup 注入 ChatProcessGroup，负责按组读取消息、统计调用和组合摘要。共享层负责分组、时间线和局部展开状态，web-source.aui.tsx 定义来源展示类型。聊天层适配工具数据并传入来源，展示组件不引用业务类型。
 - ChatTool 通过 ThreadComponents.ToolFallback 接入。聊天层识别工具、解析输入和结果、转换状态，保留通用工具的审批与中断操作。WebSearch 和 WebFetch 只接收展示属性，复用 WebSourceLink，不读取聊天上下文。
-- [GuestHome](src/features/auth/guest-home.tsx) 和登录态的聊天界面共用 [PureComposer](src/components/assistant-ui/elements/pure-composer.tsx)、布局和建议控件。游客通过认证上下文编辑草稿，无需启动聊天运行时。登录态的 [Composer](src/components/assistant-ui/elements/composer.aui.tsx) 连接运行时，[ThreadSuggestions](src/components/assistant-ui/elements/thread-suggestions.aui.tsx) 读取建议并触发发送。产品欢迎标题由 `components/welcome-hero.tsx` 提供。
+- 匿名和正式工作区共用 [Composer](src/components/assistant-ui/elements/composer.aui.tsx)、[ThreadSuggestions](src/components/assistant-ui/elements/thread-suggestions.aui.tsx) 与产品欢迎标题。聊天层为匿名账号提供三条静态推荐，不请求生成。正式账号沿用动态推荐，主动登录后的首次挂载跳过生成。点击或键盘激活欢迎推荐只填入完整问题并聚焦当前输入框，由用户编辑后主动发送。回复后的追问仍使用原发送行为。
 - [Assistant](src/features/chat/components/assistant.tsx) 负责组装。通过 `ThreadComponents` 提供欢迎区、模型选择和用量等插槽，通过 `ThreadActions` 提供编辑、分叉和斜杠命令。命令定义在 Web 的 `lib/slash-commands.ts`，对话 UI 无需知道知识文档的业务流程。
 - 知识文档命令和卡片一起显示在执行命令时的最后一条可见消息之后。聊天层的 `KnowledgeDocTail` 优先使用服务端锚点，实时回复的 ID 尚未与历史记录对齐时回退到该次运行的客户端锚点。旧记录若指向用户提问，且同轮有回复，则显示在该轮最后一条回复之后。编辑操作仍只针对最后一条用户消息。
 - [ConversationRuntimeSlot](src/features/chat/runtime/conversation-runtime-slot.tsx) 解析上下文上限。草稿优先采用已选模型配置，其次使用模型默认配置。已有会话读取自身上限。缺失时统一使用契约默认值。
@@ -121,10 +121,12 @@ Web 在浏览器和桌面容器中共用 React 应用。桌面主进程在页面
 
 ### 身份与工作区
 
-[Session](src/features/auth/session.ts) 管理身份验证和工作区的 [Scope](src/lib/workspace.ts)。Scope 包含服务来源、用户、身份类型、工作区代次和取消信号。无会话首页使用 guest，匿名与正式工作区均使用 ready。两次身份查询必须一致。游客工作区失效时清理本地位置。公共服务查询由 lib/http/public-services 发起，匿名请求使用当前 Scope，403 和 429 不触发换户。释放工作区会中止旧信号，新工作区按 `epoch` 重新挂载，避免跨用户复用会话和交互状态。Mermaid 的已完成图表按上节规则共享。
+[Session](src/features/auth/session.ts) 管理身份验证和工作区的 [Scope](src/lib/workspace.ts)。Scope 包含服务来源、用户、身份类型、工作区代次和取消信号。明确无会话时使用 `signedOut`，区分首次进入、使用中失效、创建失败。匿名与正式工作区均使用 `ready`。两次身份查询必须一致。游客工作区失效时清理本地位置。公共服务查询由 lib/http/public-services 发起，匿名请求使用当前 Scope，403 和 429 不触发换户。释放工作区会中止旧信号，新工作区按 `epoch` 重新挂载，避免跨用户复用会话和交互状态。Mermaid 的已完成图表按上节规则共享。
 
-[工作区生命周期](src/app/workspace/use-workspace-lifecycle.ts) 协调登录意图、游客草稿、重定向和挂载。新游客进入知识库或费曼复述直接申请匿名工作区，不依赖公共模型、绑定或额度。首页首次发送才查询带 `intent=chat` 的公共状态。创建复述草稿仍由后端检查模型和语音两项能力。阻塞式身份复核期间遮蔽已验证的工作区并禁用交互，保留布局尺寸以免虚拟列表卸载消息。退出或身份变化时释放旧工作区，异步请求仍需遵守取消信号。
+[工作区生命周期](src/app/workspace/use-workspace-lifecycle.ts) 按已提交的路由精确判断入口。首页、新对话、知识库与复述列表、设置索引和外观页在确认无会话后调用 `Session.ensureAnonymous`。私有详情、受限设置或使用中失效时先提示登录，可明确返回首页体验。主动退出结束后回首页建立新的匿名工作区。普通身份复核遮罩保留工作区，换户时按新代次重建。
 
+- `verify` 不发起建号。Session 合并同一在途操作，在身份锁内检查待退出标记、复读会话，再按需向 `/guest-sessions` 发送空 JSON 对象。建号结果由实际 Cookie 和身份查询确认。超时、未保存 Cookie 或冲突只做对账，不自动重复写入。缺少 Web Locks 时同页仍能合并，跨页以复核结果为准。
+- 建号不依赖公共模型、绑定或额度。匿名工作区按需读取公共服务能力，实际创建对话时由服务端检查。未发出消息的建对话失败会保留可编辑文本，用户已输入新内容时保留原文供复制。跨账号不移交或发送草稿。复述录音中的登录先等待收尾。
 - Web 页面重新可见时立即遮罩复核。桌面端从窗口失焦或页面隐藏开始计时，连续离开满 60 分钟后，在窗口可见且获得焦点时静默复核。核验期间允许继续查看和操作已有工作区，网络暂时异常时每分钟重试，确认过期或换户后释放旧作用域。
 - 启动、页面恢复（`pageshow`）、跨窗口身份通知、受保护请求返回 401 或 `409 identity_changed` 时仍执行阻塞式核验，优先于静默复核。
 
@@ -132,8 +134,6 @@ Web 在浏览器和桌面容器中共用 React 应用。桌面主进程在页面
 - `pnpm typecheck:web` 先生成 `apps/agent/.rpc`。`pnpm dev` 会监听声明变化。Vite 构建会擦除类型导入，Web 自托管镜像无需后端源码。运行时由服务端校验普通 JSON，复述 WebSocket 由接收方按共享 Zod 协议校验。聊天流沿用 `AssistantChatTransport`，Better Auth 托管操作沿用原生请求。
 - 受身份约束的请求使用 [workspaceFetch](src/lib/http/workspace-fetch.ts) 等工作区感知的请求路径，保留来源校验、用户标识及调用方取消信号。异步结果写回前确认所属工作区仍有效。
 - [位置存储](src/lib/storage/workspace-storage.ts) 按来源、用户和用途隔离会话与设置位置。会话位置使用 localStorage，设置位置使用 sessionStorage，失效的 Scope 不再写入。
-- 首页首次主动发送或访问知识库与复述概览时，应用层通过浏览器锁串行创建匿名工作区。一次性操作仅绑定于服务端确认的同一匿名用户和当前工作区代次。草稿运行时就绪后再发送。建号响应中断或另一页已建号时只恢复未发送的输入。仅本页主动登录可将首页草稿填入正式账号。
-- 登录后进入新对话时，[DraftTransfer](src/app/workspace/draft-transfer.tsx) 等待活动草稿运行时就绪，再取走本次登录携带的文本并填入输入框。草稿最多读取一次，避免重复覆盖用户输入。
 
 ### 聊天运行时与路由
 

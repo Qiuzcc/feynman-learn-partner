@@ -317,11 +317,18 @@ it.each(['/settings/account', '/chat/missing'])(
   'does not request generated suggestions after signing in from %s',
   async path => {
     const user = userEvent.setup()
-    await renderWithRouter({ initialEntries: [path], liveSession: true })
+    const { router } = await renderWithRouter({
+      initialEntries: [path],
+      liveSession: true,
+    })
     const dialog = within(await screen.findByRole('dialog'))
     await user.type(dialog.getByLabelText('邮箱'), 'a@example.org')
     await user.type(dialog.getByLabelText('密码'), 'password1{Enter}')
     await waitFor(() => expect(privateRequests).toContain('list'))
+    if (path === '/settings/account') {
+      await screen.findByRole('button', { name: '退出登录' })
+      expect(router.state.location.pathname).toBe(path)
+    }
     expect(privateRequests).not.toContain('suggestions')
     expect(send).not.toHaveBeenCalled()
   },
@@ -435,7 +442,7 @@ it('主动退出正式账号后从首页创建新的匿名工作区', async () =
 
 it('私有链接登录前另一标签已登录时不会覆盖其身份', async () => {
   const user = userEvent.setup()
-  await renderWithRouter({
+  const { router } = await renderWithRouter({
     liveSession: true,
     initialEntries: ['/settings/account'],
   })
@@ -444,6 +451,25 @@ it('私有链接登录前另一标签已登录时不会覆盖其身份', async (
   signedIn = true
   await user.type(dialog.getByLabelText('密码'), 'password1{Enter}')
   await screen.findByRole('button', { name: 'Alice' })
+  await waitFor(() => expect(router.state.location.pathname).toBe('/chat/new'))
   expect(posts).toHaveLength(0)
   expect(createGuest).not.toHaveBeenCalled()
+})
+
+it('建号响应和复核身份不同时放弃原入口，进入已核实账号首页', async () => {
+  createGuest.mockImplementationOnce(() => {
+    signedIn = true
+    return Response.json(
+      { userId: 'guest', kind: 'anonymous' },
+      { status: 201 },
+    )
+  })
+  const { router } = await renderWithRouter({
+    liveSession: true,
+    initialEntries: ['/knowledge'],
+  })
+  await screen.findByRole('button', { name: 'Alice' })
+  await waitFor(() => expect(router.state.location.pathname).toBe('/chat/new'))
+  expect(createGuest).toHaveBeenCalledOnce()
+  expect(privateRequests).not.toContain('suggestions')
 })

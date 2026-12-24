@@ -19,9 +19,11 @@ function useRegistrationOpen(enabled = true) {
 
 export function ServiceFeedback({
   issue,
+  onBeforeLogin,
   onRetryOffline,
 }: {
   issue: PublicServiceIssue
+  onBeforeLogin?: () => void
   onRetryOffline?: () => void
 }) {
   const auth = useContext(AuthContext)
@@ -30,7 +32,11 @@ export function ServiceFeedback({
     <PublicServiceNotice
       issue={issue}
       registrationOpen={open}
-      onLogin={() => auth?.openAuth()}
+      onLogin={() => {
+        // 登录弹窗记录当前焦点，取消后继续编辑原草稿。
+        onBeforeLogin?.()
+        auth?.openAuth()
+      }}
       onRetryOffline={onRetryOffline}
     />
   )

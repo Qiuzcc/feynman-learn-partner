@@ -1,4 +1,4 @@
-import { observeRequests } from './observe-requests.mjs'
+import { observeRequests, checkWelcomeDraft } from './observe-requests.mjs'
 import assert from 'node:assert/strict'
 import { fork } from 'node:child_process'
 import { once } from 'node:events'
@@ -120,6 +120,7 @@ async function exercise(page, home, { base, accounts }) {
     await Promise.all([response(welcome, 'POST'), page.reload()])
     await button('新建会话').click()
     await page.getByLabel('消息输入框').waitFor()
+    await checkWelcomeDraft(page, requests)
     assert.equal(requests.count('POST', welcome) - before, 1)
     await button('新建会话').click()
     step = '导入 Markdown'
@@ -251,9 +252,12 @@ async function exercise(page, home, { base, accounts }) {
     step = '新聊天读取最终摘要'
     await dialog.waitFor({ state: 'hidden' })
     await button('新建会话').click()
+    await checkWelcomeDraft(page, requests)
     await page.getByLabel('消息输入框').fill('回顾学习进度')
     await button('发送消息').click()
     await page.getByText('reply:qwen3.8-flash').waitFor()
+    requests.verify('POST', '/conversations', 1)
+    requests.verify('POST', '/chat/personalAssistant', 1)
     step = '退出并切换工作区'
     await go('settings/account')
     await button('退出登录').click()

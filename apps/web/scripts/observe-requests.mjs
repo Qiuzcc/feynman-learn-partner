@@ -35,3 +35,28 @@ export function observeRequests(page) {
     },
   }
 }
+
+export async function checkWelcomeDraft(page, requests) {
+  const prompt = page
+    .getByRole('group', { name: '推荐问题' })
+    .getByRole('button')
+    .first()
+  const input = page.getByLabel('消息输入框')
+  const expected = await prompt.textContent()
+  const paths = [
+    '/guest-sessions',
+    '/conversations',
+    '/chat/personalAssistant',
+    '/suggestions/welcome',
+  ]
+  const counts = () => paths.map(path => requests.count('POST', path))
+  const before = counts()
+  await prompt.click()
+  await input.evaluate(el => {
+    if (document.activeElement !== el) throw Error('点击推荐未聚焦输入框')
+  })
+  assert.equal(await input.inputValue(), expected)
+  await input.fill('')
+  await prompt.waitFor()
+  assert.deepEqual(counts(), before)
+}

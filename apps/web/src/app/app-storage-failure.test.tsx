@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import * as auth from '@/features/auth/api'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -51,6 +51,7 @@ describe('app startup with unavailable storage', () => {
     const user = userEvent.setup()
 
     render(<App />)
+    await act(() => vi.dynamicImportSettled())
 
     expect(
       await screen.findByRole('heading', { name: '外观' }),
