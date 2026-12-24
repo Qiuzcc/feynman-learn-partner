@@ -90,7 +90,9 @@ async function worker() {
     return c.text('ok')
   })
   const closeAi = aiOrigin
-    ? await (await import('./apm-ai-worker.mjs')).mountAiRoutes(app, aiOrigin)
+    ? await (
+        await import('./apm-ai-worker.mjs')
+      ).mountAiRoutes(app, aiOrigin, source)
     : undefined
   if (upstream) {
     const { exerciseClients } = await import('./apm-upstream.mjs')

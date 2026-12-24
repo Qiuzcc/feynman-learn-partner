@@ -132,6 +132,7 @@ export function createKnowledgeDocWorkflow({
       resumeData,
       suspend,
       requestContext,
+      tracingContext,
       abortSignal,
     }) => {
       if (resumeData?.outline) {
@@ -139,6 +140,7 @@ export function createKnowledgeDocWorkflow({
       }
       const outline = await generator.generateOutline(inputData, {
         requestContext,
+        tracingContext,
         abortSignal,
       })
       return await suspend({ outline })
@@ -161,6 +163,7 @@ export function createKnowledgeDocWorkflow({
       resumeData,
       suspend,
       requestContext,
+      tracingContext,
       abortSignal,
     }) => {
       const title =
@@ -175,6 +178,7 @@ export function createKnowledgeDocWorkflow({
       }
       const document = await generator.generateDocument(inputData, {
         requestContext,
+        tracingContext,
         abortSignal,
       })
       const payload = { document, title }

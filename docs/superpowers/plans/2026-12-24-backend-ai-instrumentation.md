@@ -90,8 +90,8 @@ assert.deepEqual(combined, { calls: 2, input: 22, output: 14 })
 
 **文件** `tests/smoke/{apm-ai,apm-ai-worker,apm-fixture}.mjs`。核对 `src/api/routes/chat.ts`、`src/mastra/workflows/knowledge-doc-generator.ts`、`src/services/{conversation/suggestions-service,retelling/assessment}.ts`，不向这些业务入口加入探针代码。
 
-- [ ] 先为模拟服务添加下表断言，运行 `node apps/agent/tests/smoke/apm-native.mjs ai` 确认缺少对应场景，再实现回环 SSE、工具、工作流、失败及取消响应。在源码子进程中动态导入并运行 `generateWelcomeSuggestions`、`assess`、`createKnowledgeDocGenerator`。模拟响应按实际业务 schema 构造。聊天走 `handleChatStream`，工作流步骤调用临时 Agent。构建产物复用同一组回环响应，保持 worker 在 SDK 启动之后才加载框架。
-- [ ] 分别对照 APM 关闭与开启时的响应、可见分片顺序、取消行为、网络次数及工具执行次数。取消靠已到达的首个分片触发，重试由固定响应驱动。禁止使用固定等待时间代替结束条件。
+- [x] 先为模拟服务添加下表断言，运行 `node apps/agent/tests/smoke/apm-native.mjs ai` 确认缺少对应场景，再实现回环 SSE、工具、工作流、失败及取消响应。在源码子进程中动态导入并运行 `generateWelcomeSuggestions`、`assess`、`createKnowledgeDocGenerator`。模拟响应按实际业务 schema 构造。聊天走 `handleChatStream`，工作流步骤调用临时 Agent。构建产物复用同一组回环响应，保持 worker 在 SDK 启动之后才加载框架。
+- [x] 分别对照 APM 关闭与开启时的响应、可见分片顺序、取消行为、网络次数及工具执行次数。取消靠已到达的首个分片触发，重试由固定响应驱动。禁止使用固定等待时间代替结束条件。
 
 | 场景 | 通过条件 |
 | --- | --- |
@@ -102,8 +102,8 @@ assert.deepEqual(combined, { calls: 2, input: 22, output: 14 })
 | 失败与重试 | 一次不可重试错误保留失败状态与错误指标。一次 429 后成功有两次网络尝试，业务只结算一次 |
 | 并发和采样 | 两个不同 `traceparent` 无交叉归属。根 0%、未采样父级不强制留链，采样父级按原策略继承。记录未采样时指标实际行为 |
 
-- [ ] 执行 `pnpm --filter agent test`、`pnpm --filter agent build`、`node apps/agent/tests/smoke/apm-native.mjs all`。确保现有 `scripts/telemetry-smoke.mjs` 中 120 秒子进程预算能容纳新增验收。必要时将 AI 场景独立调用并单设超时，避免重复执行。
-- [ ] 提交 `test(agent): 覆盖 AI 流式调用、工作流和采样隔离`。
+- [x] 执行 `pnpm --filter agent test`、`pnpm --filter agent build`、`node apps/agent/tests/smoke/apm-native.mjs all`。确保现有 `scripts/telemetry-smoke.mjs` 中 120 秒子进程预算能容纳新增验收。必要时将 AI 场景独立调用并单设超时，避免重复执行。
+- [x] 提交 `test(agent): 覆盖 AI 流式调用、工作流和采样隔离`。
 
 ### Task 5：验证 Studio 共存与故障隔离
 
