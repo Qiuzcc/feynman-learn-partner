@@ -112,9 +112,21 @@ bash "releases/$version/release.sh" apply
 
 Caddy 会自动申请证书。用实际的 HTTPS 域名打开应用，重新登录并确认对话正常。验证完成后，可在隧道终端按 `Ctrl+C` 断开连接。
 
+### 检查产品介绍页
+
+生产与自部署共用 `feynman-web` 镜像。Caddy 从 `/srv` 提供 Web，从 `/srv/home/` 提供介绍页。无需额外域名、端口或容器。
+
+1. 打开同一域名的 `/home?from=readme`，确认跳转到 `/home/?from=readme`。切换三步示例并核对桌面端发布状态。
+2. 点击「打开网页版」回到 `/`，检查既有 `/#/knowledge` 链接刷新后仍沿用 Web 的身份和导航流程。
+3. 在网络面板检查介绍页 HTML 使用 `no-cache`，带哈希的成功响应使用长期不可变缓存。直接打开 Web 时应无 `/home/assets/` 请求。
+
 ## 7. 后续更新与回退
 
 在**本机项目根目录**执行 `pnpm run deploy`，脚本会根据上次成功发布的版本自动选择更新范围。增量发布也可能执行数据库迁移。若脚本提示缺少基准归档或需要全量发布，请先核对变更和数据库备份，再运行 `pnpm run deploy all`。
+
+首次从不含 Home 的版本升级时，`.dockerignore` 和 `pnpm-lock.yaml` 等公共构建输入有变化，需要按全量流程执行 `pnpm run deploy all`，其中包含迁移步骤。介绍页本身没有新增数据库迁移。后续若仅改动 `apps/home` 的页面、素材或[桌面端发布配置](../../apps/home/src/release.ts)，`pnpm run deploy` 应只重建 Web 镜像。若增加新的构建输入，同步检查 `.dockerignore` 和 [Web 发布输入](../../docker/production/plan.mjs)。
+
+介绍页与 Web 同版本回退。回退到接入前的版本时，`/home/` 将不可用，原有 Web 根入口仍保留。
 
 发布失败时，先检查本机发布输出和迁移错误，再登录 **ECS** 查看容器状态和日志。
 

@@ -28,14 +28,14 @@
 			}
 		}
 		handle {
-			@hashed path_regexp ^/assets/[^/]+-[A-Za-z0-9_-]{8}\.[a-zA-Z0-9]+$
+			@hashed path_regexp ^/(home/)?assets/[^/]+-[A-Za-z0-9_-]{8}\.[a-zA-Z0-9]+$
 			header @hashed {
 				Cache-Control "public, max-age=31536000, immutable"
 				match status 200
 			}
-			@html path / /index.html
+			@html path / /index.html /home/ /home/index.html
 			header @html Cache-Control "no-cache"
-			@text path / *.html *.js *.css *.svg
+			@text path / /home/ *.html *.js *.css *.svg
 			encode @text gzip
 			file_server
 		}

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>费曼学习搭档 · 从问明白，到讲清楚</title>
+    <meta
+      name="description"
+      content="与 AI 对话，把讨论整理成知识笔记。用实时语音复述，查看字幕、评估报告和追问，发现还没讲清楚的地方。"
+    />
+    <link rel="stylesheet" href="./src/home.css" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body id="top">
+    <header>
+      <a href="/home/" class="brand"
+        ><svg
+          viewBox="0 0 36 36"
+          width="32"
+          aria-hidden="true"
+          stroke="currentColor"
+          stroke-width="3.6"
+          stroke-linecap="round"
+        >
+          <path d="M3 16v5m7-12v18m8-23v28m8-22v16m7-11v6" /></svg
+        >费曼学习搭档</a
+      >
+      <nav>
+        <a
+          class="repo"
+          title="GitHub 仓库"
+          aria-label="GitHub 仓库"
+          target="_blank"
+          rel="noopener"
+          href="https://github.com/Qiuzcc/feynman-learn-partner"
+          ><svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor">
+            <path
+              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+            /></svg
+        ></a>
+        <a class="primary" href="/">打开网页版</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <h1>
+          从问明白，<span>到<strong>讲清楚。</strong></span>
+        </h1>
+        <p>
+          把对话整理成笔记，再用自己的话讲一遍。<br />边讲边看实时字幕，提交评估后，看看
+          AI 的反馈和追问。
+        </p>
+        <a class="primary" id="tour" href="#demo"
+          ><svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M6 4v16l14-8z" /></svg
+          >查看语音演示</a
+        >
+        <div class="release"><!--release--></div>
+      </section>
+      <nav class="jump" aria-label="跳转到学习步骤">
+        <a href="#chat"><em>01</em> 对话学习</a><i></i
+        ><a href="#note"><em>02</em> 知识笔记</a><i></i
+        ><a href="#demo"><em>03</em> 语音复述</a>
+      </nav>
+      <section class="flow" id="chat">
+        <div class="copy">
+          <div class="label"><b>01</b> 对话学习</div>
+          <h2>从一个问题开始</h2>
+          <p>
+            同样存入 100 元，年利率都是 5%，为什么第二年的利息不同？和 AI
+            一起算一遍，看看差别出在哪一步。
+          </p>
+          <a class="more" href="#note">看看这次对话生成的笔记　↓</a>
+        </div>
+        <figure>
+          <button disabled class="shot" aria-label="放大对话截图">
+            <img
+              src="./src/media/chat.webp"
+              alt="AI 对比单利和复利的计息本金，对话框中打开生成知识文档命令"
+            />
+          </button>
+        </figure>
+      </section>
+      <section class="flow" id="note">
+        <div class="copy">
+          <div class="label"><b>02</b> 知识笔记</div>
+          <h2>把讨论整理成笔记</h2>
+          <p>
+            把刚才的讨论存进知识库，留下两行关键算式。一个按 100
+            元计息，另一个按 105 元计息。你也可以补上自己的例子。
+          </p>
+          <a class="more" href="#demo">合上笔记，试着讲一遍　↓</a>
+        </div>
+        <figure>
+          <button disabled class="shot" aria-label="放大知识笔记截图">
+            <img
+              loading="lazy"
+              src="./src/media/note.webp"
+              alt="知识库中的单利与复利笔记，包含计息方式和第二年利息的计算"
+            />
+          </button>
+        </figure>
+      </section>
+      <section class="flow" id="demo">
+        <div class="copy">
+          <div class="label"><b>03</b> 语音复述</div>
+          <h2>多出的 0.25 元，<br />你能讲清楚吗？</h2>
+          <p>
+            用自己的话讲一遍，边讲边看实时字幕。提交评估后，看看 AI
+            的追问，找到自己还没解释清楚的地方。
+          </p>
+          <button hidden id="play" class="primary">▶　播放复述示例</button>
+          <small
+            >真实界面截图 · 示例数据 ·
+            不会录音。演示节奏不代表实际响应速度。</small
+          >
+        </div>
+        <figure>
+          <button disabled class="shot" aria-label="放大当前演示截图">
+            <img
+              loading="lazy"
+              src="./src/media/transcript.webp"
+              alt="实时字幕"
+            />
+          </button>
+          <figcaption class="transport" hidden>
+            <span aria-live="polite" id="caption"></span
+            ><button id="prev" aria-label="上一步">←</button
+            ><button id="next" aria-label="下一步">→</button>
+          </figcaption>
+          <button hidden id="retry">图片未加载，点击重试</button>
+        </figure>
+      </section>
+      <footer>
+        <a class="primary" href="/">打开网页版　→</a
+        ><a href="#top">回到顶部 ↑</a>
+      </footer>
+    </main>
+    <dialog aria-label="查看放大截图">
+      <button aria-label="关闭大图">×</button><img alt="" />
+    </dialog>
+  </body>
+</html>

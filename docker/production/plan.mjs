@@ -35,6 +35,11 @@ const groups = {
   ],
   web: [
     'scripts/private-maps.mjs',
+    'apps/home/package.json',
+    'apps/home/src',
+    'apps/home/index.html',
+    'apps/home/tsconfig.json',
+    'apps/home/vite.config.ts',
     'apps/web/package.json',
     'apps/web/src',
     'apps/web/public',

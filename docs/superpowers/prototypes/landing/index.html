@@ -1,0 +1,1054 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>费曼学习搭档 · 落地页方向预览</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font:
+        16px/1.65 'PingFang SC',
+        'Microsoft YaHei',
+        sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: 112px;
+    }
+    body[data-v='a'] {
+      --bg: #061614;
+      --ink: #f1fff9;
+      --accent: #8ff6d4;
+      --on: #08221d;
+      --soft: #a3bdb6;
+      --line: #ffffff25;
+    }
+    body[data-v='b'] {
+      --bg: #fbfcff;
+      --ink: #20222b;
+      --accent: #1d4ed8;
+      --on: white;
+      --soft: #586379;
+      --line: #211a561b;
+      background:
+        radial-gradient(ellipse at 50% 51%, #dceaff, transparent 63%), var(--bg);
+    }
+    body[data-v='c'] {
+      --bg: #f7f2e6;
+      --ink: #26291f;
+      --accent: #ad4023;
+      --on: white;
+      --soft: #655f50;
+      --line: #42392c38;
+    }
+    button,
+    a {
+      font: inherit;
+      cursor: pointer;
+      color: inherit;
+      text-decoration: none;
+      background: none;
+      border: none;
+      padding: 0;
+    }
+    button:hover,
+    a:hover {
+      opacity: 0.78;
+    }
+    header,
+    .wrap {
+      width: min(88%, 1190px);
+      margin: auto;
+    }
+    header,
+    nav,
+    .brand,
+    .row,
+    .tabs,
+    aside {
+      display: flex;
+      align-items: center;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      height: 88px;
+      border-bottom: 1px solid var(--line);
+    }
+    nav {
+      gap: 36px;
+      font-size: 14px;
+    }
+    .brand {
+      gap: 10px;
+      font-size: 19px;
+      font-weight: 700;
+    }
+    .brand svg {
+      color: var(--accent);
+      width: 34px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 15px;
+      background: var(--accent);
+      color: var(--on);
+      border-radius: 30px;
+      padding: 13px 25px;
+      font-weight: 600;
+    }
+    header .btn {
+      padding: 8px 19px;
+      font-size: 14px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(44px, 5.25vw, 80px);
+      letter-spacing: -0.045em;
+      line-height: 1.22;
+      font-weight: 650;
+    }
+    em {
+      font-style: normal;
+      color: var(--accent);
+    }
+    p {
+      color: var(--soft);
+    }
+    .intro {
+      font-size: 18px;
+      margin: 24px 0 32px;
+      line-height: 1.9;
+    }
+    .eyebrow {
+      font: 600 12px/1.5 monospace;
+      letter-spacing: 2px;
+      color: var(--accent);
+      margin-bottom: 24px;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+      min-height: clamp(600px, 75vh, 830px);
+      gap: 4%;
+    }
+    [data-v='a'] main:not(#a),
+    [data-v='b'] main:not(#workbench),
+    [data-v='c'] main:not(#c) {
+      display: none;
+    }
+    #a {
+      overflow: hidden;
+      background: radial-gradient(
+        ellipse 38% 50% at 77% 45%,
+        #11443c,
+        transparent
+      );
+    }
+    .demo {
+      text-align: center;
+      position: relative;
+      min-width: 0;
+    }
+    .wave {
+      width: 139%;
+      margin: 0 -19.5%;
+      display: block;
+      height: auto;
+      pointer-events: none;
+    }
+    .caption {
+      font-size: 19px;
+      min-height: 66px;
+      max-width: 420px;
+      margin: auto;
+      text-wrap: balance;
+    }
+    .tiny {
+      font: 12px monospace;
+      letter-spacing: 1px;
+      color: var(--soft);
+    }
+    .round {
+      display: inline-grid;
+      place-items: center;
+      width: 49px;
+      height: 49px;
+      border-radius: 100%;
+      background: var(--accent);
+      color: var(--on);
+      font-size: 20px;
+      margin: 15px 0;
+    }
+    .demo .eyebrow {
+      margin-bottom: 0;
+    }
+    .second {
+      margin-left: 26px;
+      font-size: 15px;
+    }
+    #workbench {
+      text-align: center;
+      padding-top: 65px;
+    }
+    #workbench h1 {
+      font-size: clamp(42px, 4.7vw, 76px);
+    }
+    #workbench .intro {
+      margin: 17px auto 25px;
+    }
+    .tabs {
+      justify-content: center;
+      gap: 6px;
+      margin: 36px auto 18px;
+    }
+    .tabs button {
+      padding: 7px 18px;
+      color: var(--soft);
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    .tabs .active {
+      color: var(--accent);
+      background: #fff;
+      box-shadow: 0 2px 9px #35315816;
+      font-weight: bold;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 21% auto;
+      max-width: 970px;
+      margin: 0 auto 68px;
+      text-align: left;
+      border: 1px solid #cdd9ed;
+      box-shadow:
+        0 26px 60px #164caa1a,
+        0 0 0 7px #ffffff68;
+      border-radius: 17px;
+      overflow: hidden;
+      background: white;
+      font-size: 14px;
+    }
+    .side {
+      background: #f7f9fe;
+      padding: 19px;
+      border-right: 1px solid var(--line);
+    }
+    .dots {
+      color: #c9c9d5;
+      letter-spacing: 4px;
+      margin-bottom: 22px;
+    }
+    .side div {
+      padding: 9px;
+      border-radius: 7px;
+    }
+    .selected {
+      background: #e5edff;
+      color: var(--accent);
+    }
+    article {
+      padding: 25px 7% 32px;
+      min-height: 310px;
+    }
+    article .row {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    article p {
+      margin: 15px 0;
+      color: #393951;
+      line-height: 1.9;
+    }
+    .bubble {
+      background: #eef4ff;
+      border-radius: 15px 15px 3px 15px;
+      padding: 10px 17px;
+      width: fit-content;
+      margin: 0 0 20px auto;
+    }
+    .note {
+      border-left: 3px solid var(--accent);
+      padding: 12px 16px;
+      background: #f5f8ff;
+      margin: 15px 0;
+    }
+    article button {
+      color: var(--accent);
+      font-weight: bold;
+    }
+    [data-v='c'] header {
+      border-bottom: 2px solid;
+    }
+    [data-v='c'] .btn {
+      border-radius: 4px;
+    }
+    #c h1,
+    #c h2,
+    .paper h3 {
+      font-family: 'Songti SC', STSong, serif;
+      font-weight: 700;
+    }
+    #c .hero {
+      padding: 68px 0 80px;
+    }
+    .paper {
+      position: relative;
+      transform: rotate(2.5deg);
+      background:
+        repeating-linear-gradient(transparent 0 31px, #84887724 31px 32px),
+        #fffdf5;
+      padding: 32px 8%;
+      box-shadow:
+        0 1px 4px #46332020,
+        6px 8px #eee6d5,
+        7px 9px #cec5b0,
+        12px 23px 45px #54432b20;
+      line-height: 32px;
+      width: 94%;
+      margin: auto;
+    }
+    .paper:before {
+      content: '';
+      position: absolute;
+      width: 32%;
+      height: 36px;
+      left: 34%;
+      top: -16px;
+      background: #d6bd8590;
+      transform: rotate(-7deg);
+      clip-path: polygon(
+        0 0,
+        100% 0,
+        98% 25%,
+        100% 45%,
+        98% 70%,
+        100% 100%,
+        0 100%,
+        2% 75%,
+        0 60%,
+        2% 30%
+      );
+    }
+    .paper h3 {
+      font-size: 30px;
+      margin: 16px 0;
+    }
+    .paper svg {
+      display: block;
+      width: 100%;
+      height: 192px;
+    }
+    .paper button {
+      color: var(--accent);
+      font-weight: bold;
+      text-decoration: underline;
+      text-underline-offset: 5px;
+    }
+    .paper p {
+      min-height: 64px;
+      color: var(--ink);
+    }
+    mark {
+      background: linear-gradient(transparent 55%, #f7dc87 55%);
+      color: inherit;
+    }
+    #how {
+      border-top: 1px solid var(--line);
+      padding: 45px 0 20px;
+    }
+    h2 {
+      font-size: 32px;
+      letter-spacing: -1px;
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5%;
+      margin-top: 28px;
+    }
+    .steps h3 {
+      margin: 10px 0;
+    }
+    .steps p {
+      font-size: 15px;
+    }
+    aside {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #202126f7;
+      color: #eee;
+      padding: 5px;
+      gap: 3px;
+      box-shadow: 0 6px 26px #0003;
+      border-radius: 28px;
+      white-space: nowrap;
+      border: 1px solid #ffffff30;
+      z-index: 5;
+    }
+    aside button {
+      font-size: 13px;
+      padding: 8px 16px;
+      border-radius: 22px;
+    }
+    aside .active {
+      background: white;
+      color: #191919;
+      font-weight: 600;
+    }
+    @media (max-width: 800px) {
+      header {
+        height: 70px;
+      }
+      .brand {
+        font-size: 16px;
+      }
+      .brand svg {
+        width: 27px;
+      }
+      nav a:first-child {
+        display: none;
+      }
+      header .btn {
+        font-size: 12px;
+        padding: 7px 12px;
+      }
+      .hero {
+        grid-template-columns: 100%;
+        gap: 50px;
+        padding: 55px 0;
+        min-height: 0;
+      }
+      .intro {
+        font-size: 16px;
+      }
+      .intro br {
+        display: none;
+      }
+      .demo {
+        max-width: 450px;
+        margin: auto;
+        width: 100%;
+      }
+      .caption {
+        font-size: 16px;
+      }
+      .steps {
+        grid-template-columns: auto;
+        gap: 24px;
+      }
+      .side {
+        display: none;
+      }
+      .app {
+        display: block;
+      }
+      article {
+        padding: 21px;
+      }
+      .tabs button {
+        padding: 7px 10px;
+      }
+      aside button {
+        padding: 7px 11px;
+        font-size: 12px;
+      }
+      #workbench {
+        padding-top: 48px;
+      }
+      .paper {
+        width: 96%;
+        padding: 32px 6%;
+      }
+      .paper svg {
+        height: 160px;
+      }
+      #c h1 {
+        font-size: clamp(32px, 10vw, 44px);
+      }
+      .paper h3 {
+        font-size: 25px;
+      }
+      .paper p {
+        min-height: 96px;
+      }
+      h2 {
+        font-size: 25px;
+      }
+      .second {
+        margin-left: 14px;
+      }
+    }
+
+    [data-v='b'] #action {
+      display: none;
+    }
+    body:not([data-v='b']) .repo {
+      display: none;
+    }
+    .repo,
+    .actions,
+    .audio,
+    .status,
+    .meter,
+    .mic,
+    .controls {
+      display: flex;
+      align-items: center;
+    }
+    .repo {
+      padding: 8px;
+    }
+    .actions,
+    .controls {
+      justify-content: center;
+      gap: 14px;
+    }
+    .download {
+      background: white;
+      border: 1px solid #cbd6ec;
+      color: var(--ink);
+      gap: 9px;
+    }
+    #workbench {
+      padding-top: 52px;
+    }
+    #workbench .intro {
+      max-width: 620px;
+    }
+    .tabs {
+      margin-top: 31px;
+    }
+    .side button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 9px;
+      margin: 4px 0;
+    }
+    .side span {
+      margin-right: 9px;
+    }
+    .audio {
+      background: linear-gradient(110deg, #eff5ff, #f7faff);
+      padding: 18px;
+      border-radius: 14px;
+      gap: 18px;
+    }
+    .mic {
+      border-radius: 50%;
+      background: var(--accent);
+      color: white;
+      width: 44px;
+      height: 44px;
+      justify-content: center;
+      flex: none;
+    }
+    .status {
+      gap: 7px;
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .status:before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #12a379;
+    }
+    time {
+      font: 13px monospace;
+      font-variant-numeric: tabular-nums;
+      color: var(--soft);
+    }
+    .meter {
+      flex: 1;
+      height: 54px;
+      gap: 3px;
+      overflow: hidden;
+      justify-content: center;
+    }
+    .meter i {
+      background: var(--accent);
+      width: 3px;
+      border-radius: 4px;
+      flex: none;
+      animation: pulse 0.84s ease-in-out infinite alternate;
+    }
+    @keyframes pulse {
+      from {
+        transform: scaleY(0.28);
+        opacity: 0.48;
+      }
+      to {
+        transform: scaleY(1);
+      }
+    }
+    .paused .meter i {
+      animation-play-state: paused;
+    }
+    .paused .status:before {
+      background: #939bab;
+    }
+    .sub {
+      color: var(--soft);
+      font-size: 13px;
+      margin: 18px 0 6px;
+    }
+    #words {
+      font-size: 18px;
+      min-height: 62px;
+      margin: 0;
+      line-height: 1.7;
+    }
+    #words:after {
+      content: '';
+      border-right: 2px solid var(--accent);
+      margin-left: 4px;
+    }
+    .controls {
+      justify-content: flex-start;
+      margin-top: 16px;
+      gap: 20px;
+    }
+    .controls .btn {
+      padding: 8px 18px;
+    }
+    dialog {
+      width: min(400px, 90%);
+      border: none;
+      color: var(--ink);
+      padding: 28px;
+      border-radius: 18px;
+    }
+    dialog::backdrop {
+      background: #0c183855;
+    }
+    dialog p {
+      margin: 18px 0 22px;
+    }
+    dialog h2 {
+      font-size: 22px;
+    }
+    dialog button {
+      font-size: 24px;
+    }
+    @media (max-width: 600px) {
+      .actions {
+        gap: 9px;
+      }
+      .actions .btn {
+        padding: 11px 14px;
+        font-size: 14px;
+        gap: 6px;
+      }
+      .tabs button {
+        padding: 8px;
+        font-size: 13px;
+      }
+      .audio {
+        gap: 9px;
+        padding: 12px;
+      }
+      .mic {
+        width: 34px;
+        height: 34px;
+      }
+      .status {
+        font-size: 12px;
+      }
+      .meter {
+        gap: 2px;
+        height: 42px;
+      }
+      #words {
+        font-size: 16px;
+        min-height: 84px;
+      }
+      #workbench {
+        padding-top: 34px;
+      }
+      #workbench h1 {
+        font-size: clamp(32px, 9.8vw, 42px);
+        text-wrap: balance;
+      }
+      #workbench .intro {
+        font-size: 15px;
+        text-wrap: balance;
+      }
+      .app article {
+        padding: 17px;
+      }
+      .tabs {
+        gap: 1px;
+      }
+      .actions {
+        flex-wrap: wrap;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .meter i {
+        animation: none;
+      }
+    }
+    aside a {
+      font-size: 13px;
+      padding: 8px 13px;
+    }
+    @media (max-width: 480px) {
+      aside button,
+      aside a {
+        padding: 7px 6px;
+        font-size: 12px;
+      }
+    }
+  </style>
+  <body data-v="b">
+    <header>
+      <a class="brand" href="#top"
+        ><svg
+          viewBox="0 0 36 36"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3.6"
+          stroke-linecap="round"
+        >
+          <path d="M3 16v5m7-12v18m8-23v28m8-22v16m7-11v6" /></svg
+        >费曼学习搭档</a
+      >
+      <nav>
+        <a href="#how">学习方法</a
+        ><a class="btn" id="action" href="#demo">体验示例 ↓</a
+        ><a
+          class="repo"
+          title="GitHub 仓库"
+          aria-label="GitHub 仓库"
+          target="_blank"
+          rel="noopener"
+          href="https://github.com/Qiuzcc/feynman-learn-partner"
+          ><svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor">
+            <path
+              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+            /></svg
+        ></a>
+      </nav>
+    </header>
+    <main id="a">
+      <div class="wrap hero">
+        <div>
+          <div class="eyebrow">●　费曼复述练习</div>
+          <h1>学懂了？<br />试着<em>讲一遍。</em></h1>
+          <p class="intro">
+            用自己的话讲给 AI 听。<br />从一句追问里，发现自己还没想清楚的地方。
+          </p>
+          <button class="btn" id="play">▶　看一段复述</button
+          ><a href="#how" class="second">了解方法 ↓</a>
+        </div>
+        <div class="demo" id="demo">
+          <div class="eyebrow" id="phase"></div>
+          <svg class="wave" viewBox="0 0 760 300" aria-hidden="true"></svg>
+          <div class="caption" id="line" aria-live="polite"></div>
+          <button class="round" id="advance" aria-label="下一句">→</button>
+          <div class="tiny" id="counter"></div>
+        </div>
+      </div>
+    </main>
+    <main id="workbench" class="wrap">
+      <h1>从问明白，到<em>讲清楚。</em></h1>
+      <p class="intro">
+        把对话整理成笔记，再用实时语音复述。边讲边看字幕，讲完再看 AI 的追问。
+      </p>
+      <div class="actions">
+        <button class="btn" id="tour">体验语音复述 ↓</button
+        ><button
+          class="btn download"
+          onclick="document.querySelector('dialog').showModal()"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            fill="none"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg
+          >下载桌面端
+        </button>
+      </div>
+      <dialog aria-labelledby="downloadTitle">
+        <div class="row">
+          <h2 id="downloadTitle">下载桌面端</h2>
+          <button aria-label="关闭" onclick="this.closest('dialog').close()">
+            ×
+          </button>
+        </div>
+        <p>macOS 安装包暂未发布。发布后，你可以在 GitHub Releases 页面下载。</p>
+        <a
+          class="btn"
+          href="https://github.com/Qiuzcc/feynman-learn-partner/releases"
+          target="_blank"
+          rel="noopener"
+          >查看发布页面 ↗</a
+        >
+      </dialog>
+      <div id="workflow" class="tabs">
+        <button>01　对话</button><button>02　笔记</button
+        ><button>03　语音复述</button>
+      </div>
+      <div class="app">
+        <div class="side">
+          <div class="dots">●●●</div>
+          <button><span>◫</span>对话学习</button
+          ><button><span>▤</span>知识库</button
+          ><button><span>◉</span>费曼复述</button>
+        </div>
+        <article aria-live="polite"></article>
+      </div>
+    </main>
+    <main id="c">
+      <div class="wrap hero">
+        <div>
+          <div class="eyebrow">学习手记　/　VOL. 01</div>
+          <h1>合上笔记，<br /><em>你能讲清楚吗？</em></h1>
+          <p class="intro">
+            把读过的知识，变成自己的话。<br />选一篇笔记，跟费曼学习搭档练习复述。
+          </p>
+          <button class="btn" id="closeNote">合上这页试试　→</button>
+        </div>
+        <div class="paper" id="paper">
+          <div class="row"><em>经济学笔记</em><small>01 / 03</small></div>
+          <div id="leaf" aria-live="polite"></div>
+          <button id="flip"></button>
+        </div>
+      </div>
+    </main>
+    <section class="wrap" id="how">
+      <h2>一个概念，怎样才算学懂？</h2>
+      <div class="steps">
+        <div>
+          <em>01 / 对话</em>
+          <h3>从一个问题开始</h3>
+          <p>
+            为什么利率一样，复利和单利的差距却越来越大？让 AI 用一组数字来解释。
+          </p>
+        </div>
+        <div>
+          <em>02 / 笔记</em>
+          <h3>把讨论整理成笔记</h3>
+          <p>
+            从对话生成知识文档，补上自己的例子。也可以直接导入已有的 Markdown
+            笔记。
+          </p>
+        </div>
+        <div>
+          <em>03 / 复述</em>
+          <h3>讲一遍，再补上遗漏</h3>
+          <p>
+            试着解释第二年的利息怎么算。看完 AI
+            的反馈，再讲一次，对照两次报告看看进步。
+          </p>
+        </div>
+      </div>
+    </section>
+    <aside aria-label="切换设计方向">
+      <button>A　声波</button><button>B　工作台</button><button>C　手记</button
+      ><a href="vertical.html">D　纵向</a>
+    </aside>
+    <script>
+      let timer
+      const $ = s => document.querySelector(s),
+        all = s => [...document.querySelectorAll(s)]
+      function activate(s, i) {
+        all(s).forEach((el, j) => {
+          el.classList.toggle('active', i === j)
+          el.setAttribute('aria-pressed', i === j)
+        })
+      }
+      function select(i) {
+        if (i !== 1) clearInterval(timer)
+        document.body.dataset.v = 'abc'[i]
+        activate('aside button', i)
+        $('#action').href = ['#demo', '#workflow', '#paper'][i]
+        window.scrollTo(0, 0)
+      }
+      all('aside button').forEach(
+        (el, i) =>
+          (el.onclick = () => {
+            history.replaceState(null, '', '#' + 'abc'[i])
+            select(i)
+            if (i === 1) tab(2)
+          }),
+      )
+      select(location.hash === '#a' ? 0 : location.hash === '#c' ? 2 : 1)
+      const lines = [
+        ['我的复述', '「复利就是把利息也存进去，让钱越滚越多。」'],
+        [
+          'AI 追问',
+          '「如果第一年存了 100 元，年利率 5%，第二年按多少钱算利息？」',
+        ],
+        [
+          '再讲一次',
+          '「按 105 元算。第一年的 5 元利息，也会在第二年产生利息。」',
+        ],
+      ]
+      let step = 0
+      function wave(i) {
+        step = i
+        $('#phase').textContent = '复利　/　' + lines[i][0]
+        $('#line').textContent = lines[i][1]
+        $('#counter').textContent = '0' + (i + 1) + '　/　03'
+        $('#advance').textContent = i === 2 ? '↻' : '→'
+        $('#play').textContent = [
+          '看 AI 如何追问　→',
+          '看第二次复述　→',
+          '重新体验　↻',
+        ][i]
+        let paths = ''
+        for (let k = 0; k < 52; k++) {
+          let d = '',
+            z = k / 51
+          for (let x = 0; x <= 760; x += 3) {
+            let t = x / 760,
+              y =
+                150 +
+                Math.sin(Math.PI * t) ** 2 *
+                  (87 * Math.sin(13 * t + z * 3 + i * 2) +
+                    39 * Math.cos(22 * t - z * 4 + i) +
+                    12 * Math.sin(35 * t + z))
+            d += (x ? 'L' : 'M') + x + ' ' + y.toFixed(1)
+          }
+          paths +=
+            '<path d="' +
+            d +
+            '" fill="none" stroke="hsl(' +
+            (156 + z * 40) +
+            ' 92% 74%)" opacity="' +
+            (0.22 + 0.6 * Math.pow(Math.cos(k * 0.16), 6)) +
+            '" stroke-width=".95"/>'
+        }
+        $('.wave').innerHTML = paths
+      }
+      wave(0)
+      $('#advance').onclick = () => wave((step + 1) % 3)
+      $('#play').onclick = () => {
+        $('#advance').click()
+        $('#demo').scrollIntoView({ block: 'center' })
+      }
+      const pages = [
+        '<div class="bubble">复利和单利，差别在哪里？</div><b>✦　费曼学习搭档</b><p>假设存入 100 元，年利率 5%。第一年都能得到 5 元利息。差别从第二年开始。</p><div class="note">单利按 100 元算，复利按 105 元算。</div>',
+        '<h2>复利的原理</h2><p>复利会把上期获得的利息计入下期本金。</p><div class="note">第一年末　100 × 1.05 = 105 元<br>第二年末　105 × 1.05 = 110.25 元</div>',
+        '<div class="bubble">复利就是每年都会多赚一点。第一年赚了 5 元，第二年就能赚 5.25 元。</div><b>✦　复述反馈</b><p>你说出了结果。再补上原因，听的人就能自己算出下一年的利息了。</p><div class="note">试着解释一下，多出的 0.25 元是怎么来的？</div>',
+      ]
+
+      const voice = `<div class="audio">
+<div class="mic"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></div>
+<div><div class="status">复述中</div><time>00:00</time></div>
+<div class="meter" aria-hidden="true">${Array.from({ length: 110 }, (_, i) => `<i style="height:${12 + 78 * Math.abs(Math.cos(i * 0.12) * Math.sin(i * 13))}%;animation-delay:-${i * 0.137}s"></i>`).join('')}</div></div>
+<div class="sub">实时字幕 · 第 1 段</div><p id="words" aria-live="off"></p>
+<div class="controls"><button class="btn" id="finish">结束复述</button><button id="pause">暂停</button></div>`
+      function tab(i, report = false) {
+        clearInterval(timer)
+        activate('.tabs button', i)
+        all('.side button').forEach((el, j) =>
+          el.classList.toggle('selected', j === i),
+        )
+        const live = i === 2 && !report
+        $('article').innerHTML =
+          '<div class="row"><b>单利与复利</b><small>' +
+          (live
+            ? '实时语音演示 · 无需麦克风'
+            : report
+              ? '复述报告'
+              : '学习示例　0' + (i + 1) + ' / 03') +
+          '</small></div>' +
+          (live
+            ? voice
+            : pages[i] +
+              '<button>' +
+              ['整理成笔记', '开始语音复述', '再讲一次'][i] +
+              '　→</button>')
+        if (!live) {
+          $('article button').onclick = () => tab(Math.min(i + 1, 2))
+          return
+        }
+        const text =
+          '复利就是每年都会多赚一点。比如我存了 100 元，年利率是 5%，第一年赚了 5 元，第二年就能赚 5.25 元。'
+        let t = 0,
+          paused = false
+        function render() {
+          $('#words').textContent = text.slice(0, 13 + Math.floor(t / 2))
+          $('time').textContent =
+            '00:' + String(Math.floor(t / 10)).padStart(2, '0')
+        }
+        render()
+        if (document.body.dataset.v === 'b')
+          timer = setInterval(() => {
+            if (!paused) {
+              t = (t + 1) % 155
+              render()
+            }
+          }, 100)
+        $('#pause').onclick = () => {
+          paused = !paused
+          $('.audio').classList.toggle('paused', paused)
+          $('.status').textContent = paused ? '已暂停' : '复述中'
+          $('#pause').textContent = paused ? '继续' : '暂停'
+        }
+        $('#finish').onclick = () => tab(2, true)
+      }
+      for (const selector of ['.tabs button', '.side button'])
+        all(selector).forEach((el, i) => (el.onclick = () => tab(i)))
+      tab(2)
+      $('#tour').onclick = () => {
+        tab(2)
+        $('#workflow').scrollIntoView({ block: 'start' })
+      }
+      const graph =
+        '<svg viewBox="0 0 360 192" fill="none" stroke="#323c34" stroke-width="2"><path d="M22 12v152h323M22 155L323 94" stroke-dasharray="5 4"/><path d="M22 155Q250 122 320 14l-2 14m2-14-14 6" stroke="#ad4023" stroke-width="3"/><g fill="#323c34" stroke="none" font-size="15"><text x="280" y="120">单利</text><text x="245" y="34" fill="#ad4023">复利</text><text x="290" y="185">时间 →</text></g></svg>'
+      let n = 0
+      function note(i) {
+        n = i
+        $('.paper small').textContent = '0' + (i + 1) + ' / 03'
+        $('#leaf').innerHTML = [
+          '<h3>复利，像滚雪球。</h3>' +
+            graph +
+            '<p>每一期的利息，都成为<mark>下一期本金的一部分</mark>。时间越久，差距越大。</p>',
+          '<h3>现在，轮到你讲了。</h3><p>存入 100 元，年利率 5%，按年复利计算。第二年的利息为什么会多出 0.25 元？</p><p style="margin:64px 0"><em>先用自己的话说一遍，再翻页核对。</em><br>这段练习不会录音。</p>',
+          '<h3>你讲到了这一步吗？</h3><p>第一年的 5 元利息也会产生利息。</p><h3><mark>5 × 5% = 0.25 元</mark></h3><p style="margin:32px 0">如果只讲了「钱会越滚越多」，试着把这一步也讲给朋友听。</p>',
+        ][i]
+        $('#closeNote').textContent = $('#flip').textContent = [
+          '合上这页试试　→',
+          '翻开看解释　→',
+          '重读笔记　↻',
+        ][i]
+      }
+      note(0)
+      $('#flip').onclick = () => note((n + 1) % 3)
+      $('#closeNote').onclick = () => {
+        $('#flip').click()
+        $('#paper').scrollIntoView({ block: 'center' })
+      }
+    </script>
+  </body>
+</html>

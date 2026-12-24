@@ -43,6 +43,7 @@ flowchart TB
 
 | 目录                                     | 职责                                  |
 | ---------------------------------------- | ------------------------------------- |
+| [apps/home](apps/home)                   | 产品介绍页和语音复述示例              |
 | [apps/web](apps/web)                     | 对话、知识库、费曼复述和设置界面      |
 | [apps/desktop](apps/desktop)             | Electron 桌面窗口、导航和应用打包     |
 | [apps/agent](apps/agent)                 | Hono API、身份认证、AI 服务和数据存储 |
@@ -112,7 +113,7 @@ sh docker/selfhost/compose.sh up -d --build --wait
 
 #### 4. 打开应用
 
-在浏览器访问 [http://127.0.0.1:8080](http://127.0.0.1:8080)，看到首页即表示部署成功。默认仅本机可访问。
+在浏览器访问 [http://127.0.0.1:8080](http://127.0.0.1:8080)，看到首页即表示部署成功。默认仅本机可访问。产品介绍页在 [同一站点的 /home/](http://127.0.0.1:8080/home/)，点击「打开网页版」可返回应用。
 
 默认部署未配置公共 AI 服务。要开始第一次对话，请注册并登录，在「设置 → AI 服务」中选择供应商和模型，按提示填写自己的 API Key 等信息，点击「测试并保存」。测试通过后，回到对话页发出第一个问题。
 
@@ -198,6 +199,21 @@ pnpm dev:desktop
 开发结束后，在运行开发服务的终端按 `Ctrl+C`，再执行 `pnpm db:down` 停止数据库。数据会保留在 Docker 数据卷中。
 
 下次开发时，先执行 `pnpm db:up`，再按第 4 步或第 5 步启动应用。如果拉取的代码包含新的数据库迁移，请在启动应用前执行 `pnpm db:migrate`。
+
+## 单独预览产品介绍页
+
+安装工作区依赖后，在项目根目录运行 `pnpm --filter home dev`，打开终端显示的 `/home/` 地址。介绍页无需启动后端。默认的 `pnpm dev` 仍启动学习应用与后端。
+
+```bash
+pnpm --filter home typecheck
+pnpm --filter home test
+pnpm --filter home build
+pnpm --filter home preview
+```
+
+独立预览只提供介绍页。要检查「打开网页版」及既有 Hash 链接，使用上面的 Docker 部署。演示播放[真实界面截图](apps/home/CAPTURES.md)，使用示例数据，不会录音或发起评估。
+
+桌面端发布后，在 [release.ts](apps/home/src/release.ts) 将 `release` 从 `null` 改成包含版本 `version`、平台 `platform`、架构 `arch` 和下载链接 `url` 的对象。先核验本仓库 GitHub Releases 中的实际安装包，使用对应的 HTTPS 直链。重新构建后检查按钮和目标文件。安装包撤下或链接失效时将配置恢复为 `null` 并重新发布。空配置或格式校验失败时只显示发布页入口，页面不会在线探测下载地址。
 
 ## 云端部署
 
