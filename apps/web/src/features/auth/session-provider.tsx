@@ -28,6 +28,8 @@ export function useSession() {
     state,
     withIdentityChange: session.withIdentityChange,
     verify: session.notifyAndVerify,
+    ensureAnonymous: session.ensureAnonymous,
+    resetGuestEntry: session.resetGuestEntry,
     signOut: session.signOut,
     isCurrent: session.isCurrent,
   }

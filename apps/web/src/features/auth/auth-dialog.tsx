@@ -83,8 +83,8 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
         signal.throwIfAborted()
         form.reset()
         setMode('login')
-        await verify()
       })
+      await verify()
       setError(register ? '注册成功，请登录' : '尚未建立会话，请重新登录')
     } catch (error) {
       if (

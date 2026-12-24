@@ -70,10 +70,7 @@ export function useWorkspaceLifecycle(state: SessionState, pathname: string) {
           return
         }
         attempted = true
-        const id = await startGuest(
-          action.type === 'send' ? 'chat' : action.type,
-          signal,
-        )
+        const id = await startGuest(signal)
         signal.throwIfAborted()
         if (id === null) {
           setPending(null)

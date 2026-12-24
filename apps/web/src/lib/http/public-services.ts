@@ -18,12 +18,9 @@ export async function readPublicStatus(
   scope?.signal.throwIfAborted()
   return status
 }
-export async function startGuest(
-  intent: 'chat' | 'knowledge' | 'retellings',
-  signal: AbortSignal,
-) {
+export async function startGuest(signal: AbortSignal) {
   const res = await publicClient(MASTRA_URL)['guest-sessions'].$post(
-    { json: { intent } },
+    { json: {} },
     { init: { signal } },
   )
   if ((res as Response).status === 404) return null

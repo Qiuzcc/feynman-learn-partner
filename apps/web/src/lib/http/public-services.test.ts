@@ -25,7 +25,7 @@ it('保留限额来源并兼容旧服务', async () => {
       ),
   )
   expect(await readPublicStatus(signal)).toBeNull()
-  await expect(startGuest('chat', signal)).rejects.toMatchObject({
+  await expect(startGuest(signal)).rejects.toMatchObject({
     issue: { service: 'model', scope: 'global' },
   })
 })

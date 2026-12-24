@@ -49,6 +49,11 @@ function backend() {
     owner: '',
     offline: false,
     logout: vi.fn(),
+    anonymous: false,
+    expired: false,
+    createGuest: vi.fn(async () =>
+      Response.json({ userId: 'guest-id', kind: 'anonymous' }, { status: 201 }),
+    ),
   }
   const http = vi.fn(async (url: string, init: RequestInit) => {
     const id = server.user
@@ -56,9 +61,22 @@ function backend() {
       case '/auth/get-session':
         if (server.offline) return new Response(null, { status: 503 })
         return Response.json(
-          id && { user: { id, name: id, email: `${id}@example.org` } },
+          id && {
+            user: {
+              id,
+              isAnonymous: server.anonymous,
+              name: id,
+              email: `${id}@example.org`,
+            },
+          },
         )
+      case '/guest-sessions':
+        expect(JSON.parse(String(init.body))).toEqual({})
+        return server.createGuest()
       case '/identity':
+        if (server.expired) return new Response(null, { status: 401 })
+        if (server.anonymous)
+          return Response.json({ kind: 'anonymous', userId: id })
         return Response.json({ kind: 'member', userId: server.owner || id })
       case '/auth/sign-out':
         server.logout(
@@ -386,4 +404,80 @@ it('拒绝匿名 Cookie 和正式身份不一致', async () => {
   await expect(readAccount(new AbortController().signal)).rejects.toThrow(
     'Identity mismatch',
   )
+})
+
+it('合并并发建号与复核，确认 Cookie 后才进入匿名工作区', async () => {
+  const { server } = backend()
+  server.user = null
+  const session = new Session()
+  await session.verify()
+  expect(server.createGuest).not.toHaveBeenCalled()
+  const signal = new AbortController().signal
+  server.createGuest.mockImplementationOnce(async () => {
+    server.user = 'guest-id'
+    server.anonymous = true
+    return Response.json(
+      { userId: 'guest-id', kind: 'anonymous' },
+      { status: 201 },
+    )
+  })
+  await Promise.all([
+    session.ensureAnonymous(signal),
+    session.ensureAnonymous(signal),
+    session.verify(),
+  ])
+  expect(server.createGuest).toHaveBeenCalledOnce()
+  expect(ready(session).scope.kind).toBe('anonymous')
+})
+
+it.each([200, 400, 404, 409, 429, 503, 'timeout'])(
+  '建号未确认时保留失败状态，不自动重发 %s',
+  async status => {
+    const { server } = backend()
+    server.user = null
+    const session = new Session()
+    await session.verify()
+    const signal = new AbortController().signal
+    if (status === 'timeout')
+      server.createGuest.mockRejectedValueOnce(
+        new DOMException('timeout', 'TimeoutError'),
+      )
+    else if (typeof status === 'number' && status !== 200)
+      server.createGuest.mockResolvedValueOnce(new Response(null, { status }))
+    await session.ensureAnonymous(signal)
+    await session.verify()
+    await session.ensureAnonymous(signal)
+    expect(server.createGuest).toHaveBeenCalledOnce()
+    expect(session.state).toMatchObject({ reason: 'creationFailed' })
+    session.resetGuestEntry()
+    server.user = 'B'
+    await session.ensureAnonymous(signal)
+    expect(ready(session).scope.userId).toBe('B')
+    expect(server.createGuest).toHaveBeenCalledOnce()
+  },
+)
+
+it('工作区失效后仅清理残留匿名 Cookie，复核不解除失效提示', async () => {
+  const { server } = backend()
+  server.anonymous = true
+  server.expired = true
+  const session = new Session()
+  await session.verify()
+  expect(server.logout).toHaveBeenCalledWith('POST', 'A')
+  await session.verify()
+  await session.ensureAnonymous(new AbortController().signal)
+  expect(session.state).toMatchObject({ expired: true })
+  expect(server.createGuest).not.toHaveBeenCalled()
+})
+
+it('待退出时不创建匿名身份', async () => {
+  const { server } = backend()
+  const session = new Session()
+  server.user = null
+  await session.verify()
+  server.user = 'A'
+  localStorage.setItem(pendingKey, 'A')
+  await session.ensureAnonymous(new AbortController().signal)
+  expect(server.createGuest).not.toHaveBeenCalled()
+  expect(session.state.kind).toBe('signingOut')
 })

@@ -39,6 +39,12 @@ export async function readSession(
   }
 }
 
+export class ExpiredGuest extends Error {
+  constructor(readonly userId: string) {
+    super('Expired anonymous workspace')
+  }
+}
+
 export async function readAccount(
   signal: AbortSignal,
   onSessionUser?: (id: string) => void,
@@ -47,10 +53,13 @@ export async function readAccount(
   if (!account) return null
   signal.throwIfAborted()
   onSessionUser?.(account.id)
-  const owner = await readJson(
-    await publicClient(MASTRA_URL).identity.$get({}, { init: { signal } }),
-    signal,
+  const response = await publicClient(MASTRA_URL).identity.$get(
+    {},
+    { init: { signal } },
   )
+  if (response.status === 401 && account.kind === 'anonymous')
+    throw new ExpiredGuest(account.id)
+  const owner = await readJson(response, signal)
   if (owner?.userId !== account.id) throw new Error('Identity mismatch')
   if (owner.kind !== account.kind) {
     if (

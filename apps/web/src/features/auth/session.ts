@@ -2,12 +2,24 @@ import { clearPositions } from '@/lib/storage/workspace-storage'
 import { IS_DESKTOP, MASTRA_URL } from '@/lib/config'
 import { ConversationApiError } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'
-import { postSignOut, readAccount, readSession, type Account } from './api'
+import { startGuest } from '@/lib/http/public-services'
+import {
+  ExpiredGuest,
+  postSignOut,
+  readAccount,
+  readSession,
+  type Account,
+} from './api'
 
 export type SessionState =
   | { kind: 'checking'; reconnecting?: boolean; reason?: 'storage' }
   | { kind: 'unavailable'; reason?: 'storage' }
-  | { kind: 'guest'; expired?: boolean }
+  | {
+      kind: 'guest'
+      expired?: boolean
+      reason?: 'creationFailed'
+      status?: number
+    }
   | { kind: 'signingOut'; retry: boolean; reason?: 'storage' }
   | { kind: 'ready'; account: Account; scope: Scope }
 
@@ -80,6 +92,11 @@ export class Session {
   private workspace?: { scope: Scope; controller: AbortController }
   private epoch = 0
   private posting = false
+  private creating?: Promise<void>
+  private empty: Extract<SessionState, { kind: 'guest' }> = {
+    kind: 'guest',
+    expired: false,
+  }
   private channel?: BroadcastChannel
   private pending: string | null = null
   private unsaved: string | null = null
@@ -144,6 +161,7 @@ export class Session {
   dispose() {
     window.clearTimeout(this.retryTimer)
     this.operation?.abort()
+    this.creating = undefined
     this.release()
     this.state = { kind: 'checking' }
   }
@@ -158,10 +176,11 @@ export class Session {
 
   private accept(account: Account | null) {
     if (!account) {
-      const expired = Boolean(this.workspace)
+      if (this.workspace) this.empty = { kind: 'guest', expired: true }
       this.release()
-      return this.publish({ kind: 'guest', expired })
+      return this.publish(this.empty)
     }
+    this.empty = { kind: 'guest', expired: false }
     if (
       this.workspace?.scope.userId !== account.id ||
       this.workspace.scope.kind !== account.kind
@@ -184,16 +203,83 @@ export class Session {
     this.publish({ kind: 'ready', account, scope: this.workspace.scope })
   }
 
-  verify = () => this.run(null)
+  verify = () => this.creating ?? this.run(null)
+
+  resetGuestEntry = () => {
+    if (this.state.kind !== 'guest') return
+    this.empty = { kind: 'guest', expired: false }
+    this.publish(this.empty)
+  }
+
+  ensureAnonymous = (entry: AbortSignal): Promise<void> => {
+    if (this.creating) return this.creating
+    if (
+      entry.aborted ||
+      this.state.kind !== 'guest' ||
+      this.state.expired ||
+      this.state.reason
+    )
+      return Promise.resolve()
+    const operation = new AbortController()
+    this.operation?.abort()
+    this.operation = operation
+    const task = this.createGuest(entry, operation.signal).finally(() => {
+      if (this.creating === task) this.creating = undefined
+    })
+    this.creating = task
+    return task
+  }
+
+  private async createGuest(entry: AbortSignal, lifetime: AbortSignal) {
+    this.publish({ kind: 'checking' })
+    const signal = AbortSignal.any([lifetime, AbortSignal.timeout(15_000)])
+    const waiting = AbortSignal.any([entry, signal])
+    let createdId: string | null = null
+    try {
+      await this.withIdentityChange(async () => {
+        waiting.throwIfAborted()
+        if (readPending() || this.unsaved || (await readSession(waiting)))
+          return
+        waiting.throwIfAborted()
+        if (readPending()) return
+        // POST 发出后，即使离开入口也要核对 Cookie。空结果不得再次触发创建。
+        this.empty = { kind: 'guest', reason: 'creationFailed' }
+        createdId = await startGuest(signal)
+        if (!createdId)
+          this.empty = { kind: 'guest', reason: 'creationFailed', status: 404 }
+      }, waiting)
+    } catch (error) {
+      if (lifetime.aborted) return
+      if (!entry.aborted || this.empty.reason)
+        this.empty = {
+          kind: 'guest',
+          reason: 'creationFailed',
+          status:
+            error instanceof ConversationApiError ? error.status : undefined,
+        }
+    }
+    if (lifetime.aborted) return
+    // 在锁外用独立超时复核。仅广播已确认的创建，其他身份按正常换户处理。
+    await this.run(null)
+    if (
+      createdId &&
+      this.state.kind === 'ready' &&
+      this.state.scope.userId === createdId
+    )
+      this.channel?.postMessage('changed')
+  }
 
   private resume = () => {
     if (this.state.kind === 'ready') void this.run(null, true)
     else if (this.state.kind === 'unavailable') void this.verify()
   }
 
-  withIdentityChange = async <T>(action: () => Promise<T>): Promise<T> => {
+  withIdentityChange = async <T>(
+    action: () => Promise<T>,
+    signal?: AbortSignal,
+  ): Promise<T> => {
     if (!navigator.locks) return action()
-    return navigator.locks.request('identity:' + MASTRA_URL, action)
+    return navigator.locks.request('identity:' + MASTRA_URL, { signal }, action)
   }
   signOut = () => {
     const target =
@@ -245,6 +331,7 @@ export class Session {
           pendingStorage(store => store.removeItem(pendingKey))
         if (this.unsaved === id) this.unsaved = null
         this.pending = null
+        this.empty = { kind: 'guest', expired: false }
       }
       if (!silent) {
         const reconnecting =
@@ -268,9 +355,32 @@ export class Session {
           this.release()
           this.publish({ kind: 'checking' })
         }
+      }).catch(async error => {
+        if (!(error instanceof ExpiredGuest)) throw error
+        signal.throwIfAborted()
+        this.release()
+        this.empty = { kind: 'guest', expired: true }
+        this.publish({ kind: 'checking' })
+        const clearExpired = async () => {
+          try {
+            return await readAccount(signal)
+          } catch (current) {
+            if (
+              !(current instanceof ExpiredGuest) ||
+              current.userId !== error.userId
+            )
+              throw current
+            signal.throwIfAborted()
+            await postSignOut(current.userId, signal)
+            return readAccount(signal)
+          }
+        }
+        return target
+          ? clearExpired()
+          : this.withIdentityChange(clearExpired, signal)
       })
       signal.throwIfAborted()
-      if (readPending() || this.unsaved) return this.verify()
+      if (readPending() || this.unsaved) return this.run(null)
       if (
         this.state.kind === 'ready' &&
         account?.id === this.state.account.id &&
