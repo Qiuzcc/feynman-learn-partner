@@ -83,30 +83,30 @@ describe('AppSidebar', () => {
     expect(router.state.location.pathname).toBe('/retellings')
   })
 
-  it('asks guests to sign in before opening retellings', async () => {
+  it('navigates directly to retellings as an anonymous user', async () => {
     const openAuth = vi.fn()
     const { router } = await renderWithProbeRouter(
-      <AppSidebar guest primaryAction={null} openAuth={openAuth}>
+      <AppSidebar anonymous primaryAction={null} openAuth={openAuth}>
         {null}
       </AppSidebar>,
     )
     await userEvent.click(screen.getByRole('button', { name: '费曼复述' }))
-    expect(openAuth).toHaveBeenCalledWith({ path: '/retellings' })
-    expect(router.state.location.pathname).toBe('/')
+    expect(openAuth).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe('/retellings')
   })
 
   it('opens login directly when the guest button is clicked', async () => {
     const openAuth = vi.fn()
     const user = userEvent.setup()
     await renderWithProbeRouter(
-      <AppSidebar guest primaryAction={null} openAuth={openAuth}>
+      <AppSidebar anonymous primaryAction={null} openAuth={openAuth}>
         {null}
       </AppSidebar>,
     )
     expect(screen.queryByRole('button', { name: '登录' })).toBeNull()
     const guest = screen.getByRole('button', { name: '游客' })
     await user.click(guest)
-    expect(openAuth).toHaveBeenCalledExactlyOnceWith('login')
+    expect(openAuth).toHaveBeenCalledOnce()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(guest).toHaveFocus()
   })

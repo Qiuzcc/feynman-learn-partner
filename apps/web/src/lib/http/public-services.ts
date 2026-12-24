@@ -6,11 +6,10 @@ import type { PublicStatus } from './rpc-types'
 export async function readPublicStatus(
   signal: AbortSignal,
   scope?: Scope,
-  query: { intent?: 'chat' } = {},
 ): Promise<PublicStatus | null> {
   const client = scope ? workspaceClient(scope) : publicClient(MASTRA_URL)
   const res = await client['public-services'].status.$get(
-    { query },
+    { query: {} },
     { init: { signal } },
   )
   if ((res as Response).status === 404) return null

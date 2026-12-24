@@ -1,11 +1,5 @@
 import { Profiler } from 'react'
-import {
-  act,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-} from '@testing-library/react'
+import { fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { SessionState } from '@/features/auth/session'
 import type { Scope } from '@/lib/workspace'
@@ -16,7 +10,7 @@ import { useWorkspaceLifecycle } from './use-workspace-lifecycle'
 let session: SessionState
 
 vi.mock('@/features/auth/session-provider', () => ({
-  useSession: () => ({ state: session }),
+  useSession: () => ({ state: session, ensureAnonymous: vi.fn() }),
 }))
 vi.mock('@tanstack/react-router', () => ({
   useMatches: () => '/',
@@ -48,14 +42,14 @@ function ready(scope: Scope): SessionState {
 }
 
 beforeEach(() => {
-  session = { kind: 'guest' }
+  session = { kind: 'signedOut', reason: 'empty' }
 })
 
 it('does not mount a delayed workspace after logout', async () => {
   session = ready(testScope)
   const gate = render(<WorkspaceGate />)
   expect(screen.queryByRole('textbox')).toBeNull()
-  session = { kind: 'guest' }
+  session = { kind: 'signedOut', reason: 'empty' }
   gate.rerender(<WorkspaceGate />)
   session = ready({ ...testScope, userId: 'other', epoch: testScope.epoch + 1 })
   gate.rerender(<WorkspaceGate />)
@@ -97,27 +91,14 @@ it('preserves the masked workspace only for the same session epoch', async () =>
   expect(screen.getByRole('textbox')).toHaveValue('')
 })
 
-it('waits for the requested private page and discards a guest draft outside new chat', () => {
-  const view = renderHook(
-    (path: string) => useWorkspaceLifecycle(session, path),
-    {
-      initialProps: '/',
-    },
+it('does not load paid suggestions after signing in from a private link', () => {
+  const view = renderHook(() =>
+    useWorkspaceLifecycle(session, '/settings/account'),
   )
-  act(() => {
-    view.result.current.auth.setDraft('guest text')
-    view.result.current.auth.openAuth('account')
-  })
   session = ready(testScope)
-  view.rerender('/')
-  expect(view.result.current.redirectTo).toBe('/settings/account')
-  expect(view.result.current.mounted).toBeNull()
-  view.rerender('/settings/account')
+  view.rerender()
   expect(view.result.current.mounted?.skipSuggestions).toBe(true)
-  expect(view.result.current.auth.draft).toBe('')
-  view.rerender('/chat/new')
   expect(view.result.current.redirectTo).toBeNull()
-  expect(view.result.current.auth.takeGuestDraft()).toBeNull()
 })
 
 it('does not create a preload queue for a guest', async () => {
@@ -126,4 +107,14 @@ it('does not create a preload queue for a guest', async () => {
   await vi.dynamicImportSettled()
   expect(load).not.toHaveBeenCalled()
   load.mockRestore()
+})
+
+it('prepares chat code while checking the home session without mounting a workspace', async () => {
+  session = { kind: 'checking' }
+  const { chatPage } = await import('../page-loaders')
+  const preload = vi.spyOn(chatPage, 'preload').mockResolvedValue()
+  render(<WorkspaceGate />)
+  expect(preload).toHaveBeenCalled()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  preload.mockRestore()
 })

@@ -12,12 +12,16 @@ import {
 } from './api'
 
 export type SessionState =
-  | { kind: 'checking'; reconnecting?: boolean; reason?: 'storage' }
+  | {
+      kind: 'checking'
+      creating?: boolean
+      reconnecting?: boolean
+      reason?: 'storage'
+    }
   | { kind: 'unavailable'; reason?: 'storage' }
   | {
-      kind: 'guest'
-      expired?: boolean
-      reason?: 'creationFailed'
+      kind: 'signedOut'
+      reason: 'empty' | 'expired' | 'creationFailed'
       status?: number
     }
   | { kind: 'signingOut'; retry: boolean; reason?: 'storage' }
@@ -93,9 +97,9 @@ export class Session {
   private epoch = 0
   private posting = false
   private creating?: Promise<void>
-  private empty: Extract<SessionState, { kind: 'guest' }> = {
-    kind: 'guest',
-    expired: false,
+  private empty: Extract<SessionState, { kind: 'signedOut' }> = {
+    kind: 'signedOut',
+    reason: 'empty',
   }
   private channel?: BroadcastChannel
   private pending: string | null = null
@@ -176,11 +180,11 @@ export class Session {
 
   private accept(account: Account | null) {
     if (!account) {
-      if (this.workspace) this.empty = { kind: 'guest', expired: true }
+      if (this.workspace) this.empty = { kind: 'signedOut', reason: 'expired' }
       this.release()
       return this.publish(this.empty)
     }
-    this.empty = { kind: 'guest', expired: false }
+    this.empty = { kind: 'signedOut', reason: 'empty' }
     if (
       this.workspace?.scope.userId !== account.id ||
       this.workspace.scope.kind !== account.kind
@@ -206,8 +210,8 @@ export class Session {
   verify = () => this.creating ?? this.run(null)
 
   resetGuestEntry = () => {
-    if (this.state.kind !== 'guest') return
-    this.empty = { kind: 'guest', expired: false }
+    if (this.state.kind !== 'signedOut') return
+    this.empty = { kind: 'signedOut', reason: 'empty' }
     this.publish(this.empty)
   }
 
@@ -215,9 +219,8 @@ export class Session {
     if (this.creating) return this.creating
     if (
       entry.aborted ||
-      this.state.kind !== 'guest' ||
-      this.state.expired ||
-      this.state.reason
+      this.state.kind !== 'signedOut' ||
+      this.state.reason !== 'empty'
     )
       return Promise.resolve()
     const operation = new AbortController()
@@ -231,7 +234,7 @@ export class Session {
   }
 
   private async createGuest(entry: AbortSignal, lifetime: AbortSignal) {
-    this.publish({ kind: 'checking' })
+    this.publish({ kind: 'checking', creating: true })
     const signal = AbortSignal.any([lifetime, AbortSignal.timeout(15_000)])
     const waiting = AbortSignal.any([entry, signal])
     let createdId: string | null = null
@@ -243,16 +246,20 @@ export class Session {
         waiting.throwIfAborted()
         if (readPending()) return
         // POST 发出后，即使离开入口也要核对 Cookie。空结果不得再次触发创建。
-        this.empty = { kind: 'guest', reason: 'creationFailed' }
+        this.empty = { kind: 'signedOut', reason: 'creationFailed' }
         createdId = await startGuest(signal)
         if (!createdId)
-          this.empty = { kind: 'guest', reason: 'creationFailed', status: 404 }
+          this.empty = {
+            kind: 'signedOut',
+            reason: 'creationFailed',
+            status: 404,
+          }
       }, waiting)
     } catch (error) {
       if (lifetime.aborted) return
-      if (!entry.aborted || this.empty.reason)
+      if (!entry.aborted || this.empty.reason === 'creationFailed')
         this.empty = {
-          kind: 'guest',
+          kind: 'signedOut',
           reason: 'creationFailed',
           status:
             error instanceof ConversationApiError ? error.status : undefined,
@@ -331,7 +338,7 @@ export class Session {
           pendingStorage(store => store.removeItem(pendingKey))
         if (this.unsaved === id) this.unsaved = null
         this.pending = null
-        this.empty = { kind: 'guest', expired: false }
+        this.empty = { kind: 'signedOut', reason: 'empty' }
       }
       if (!silent) {
         const reconnecting =
@@ -359,7 +366,7 @@ export class Session {
         if (!(error instanceof ExpiredGuest)) throw error
         signal.throwIfAborted()
         this.release()
-        this.empty = { kind: 'guest', expired: true }
+        this.empty = { kind: 'signedOut', reason: 'expired' }
         this.publish({ kind: 'checking' })
         const clearExpired = async () => {
           try {

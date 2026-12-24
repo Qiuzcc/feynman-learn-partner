@@ -6,14 +6,23 @@ import { Session } from '@/features/auth/session'
 import * as auth from '@/features/auth/api'
 import { renderWithRouter } from '@/test/router'
 
+vi.mock('@/features/chat/conversations/api', async importOriginal => ({
+  ...(await importOriginal<
+    typeof import('@/features/chat/conversations/api')
+  >()),
+  listConversations: async () => [],
+}))
+
 vi.mock('@/lib/config', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/config')>()),
   IS_DESKTOP: true,
 }))
 
+const guest = { kind: 'anonymous' as const, id: 'guest', name: '', email: '' }
+
 it('keeps the desktop workspace blocked through retries until the session resolves', async () => {
   const user = userEvent.setup()
-  const checking = Promise.withResolvers<null>()
+  const checking = Promise.withResolvers<auth.Account>()
   let phase: 'offline' | 'still offline' | 'checking' = 'offline'
   const read = vi.spyOn(auth, 'readAccount').mockImplementation(async () => {
     if (phase === 'checking') return checking.promise
@@ -35,14 +44,14 @@ it('keeps the desktop workspace blocked through retries until the session resolv
   expect(read).toHaveBeenCalledTimes(before + 2)
   expect(retry).toBeDisabled()
   expect(screen.queryByRole('textbox')).toBeNull()
-  await act(async () => checking.resolve(null))
+  await act(async () => checking.resolve(guest))
   expect(await screen.findByRole('textbox')).toBeEnabled()
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
 it('blocks private content and retries verification when storage becomes available', async () => {
   const user = userEvent.setup()
-  const read = vi.spyOn(auth, 'readAccount').mockResolvedValue(null)
+  const read = vi.spyOn(auth, 'readAccount').mockResolvedValue(guest)
   const original = Storage.prototype.getItem
   const storage = vi
     .spyOn(Storage.prototype, 'getItem')

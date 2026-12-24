@@ -36,7 +36,7 @@ it('masks on page restore, visibility and storage changes and releases the lock 
     delayed.resolve(
       Response.json({ user: { id: 'A', name: 'A', email: 'a@example.org' } }),
     )
-    await vi.waitFor(() => expect(session.state.kind).toBe('guest'))
+    await vi.waitFor(() => expect(session.state.kind).toBe('signedOut'))
     expect(server.logout).not.toHaveBeenCalled()
   } finally {
     stop()
@@ -156,7 +156,7 @@ it('retries a transient desktop probe failure without dropping the workspace and
     server.offline = false
     server.user = null
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(session.state).toEqual({ kind: 'guest', expired: true })
+    expect(session.state).toEqual({ kind: 'signedOut', reason: 'expired' })
     expect(initial.scope.signal.aborted).toBe(true)
   } finally {
     stop()
@@ -240,7 +240,7 @@ it('stops at null, fails closed on mismatch or outage and recovers', async () =>
   const session = new Session()
   server.user = null
   await session.verify()
-  expect(session.state.kind).toBe('guest')
+  expect(session.state.kind).toBe('signedOut')
   expect(http).toHaveBeenCalledTimes(1)
   server.user = 'A'
   server.owner = 'B'
@@ -318,8 +318,8 @@ it.each([401, 409])(
       Response.json({ error: 'identity_changed' }, { status }),
     )
     await Promise.all([send('/a'), send('/b')])
-    await vi.waitFor(() => expect(session.state.kind).toBe('guest'))
-    expect(session.state).toMatchObject({ expired: true })
+    await vi.waitFor(() => expect(session.state.kind).toBe('signedOut'))
+    expect(session.state).toMatchObject({ reason: 'expired' })
     expect(http).toHaveBeenCalledTimes(3)
   },
 )
@@ -344,7 +344,7 @@ it('keeps a local lock after storage failure and retries with the original expec
   expect(server.logout).not.toHaveBeenCalled()
   await session.signOut()
   expect(server.logout).toHaveBeenCalledWith('POST', 'A')
-  expect(session.state).toEqual({ kind: 'guest', expired: false })
+  expect(session.state).toEqual({ kind: 'signedOut', reason: 'empty' })
 })
 
 it('retires the old A scope when a delayed logout event arrives after A/B/A', async () => {
@@ -466,7 +466,7 @@ it('工作区失效后仅清理残留匿名 Cookie，复核不解除失效提示
   expect(server.logout).toHaveBeenCalledWith('POST', 'A')
   await session.verify()
   await session.ensureAnonymous(new AbortController().signal)
-  expect(session.state).toMatchObject({ expired: true })
+  expect(session.state).toMatchObject({ reason: 'expired' })
   expect(server.createGuest).not.toHaveBeenCalled()
 })
 

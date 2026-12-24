@@ -7,7 +7,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { ConversationApiError } from '@/lib/http/request'
-import { registrationOpen, signIn, signUp } from './api'
+import { readSession, registrationOpen, signIn, signUp } from './api'
 import { useSession } from './session-provider'
 import { PasswordField } from './password-field'
 
@@ -19,7 +19,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
     state.kind === 'ready' && state.scope.kind === 'anonymous'
       ? state.scope
       : undefined
-  const eligible = state.kind === 'guest' || !!scope
+  const eligible = state.kind === 'signedOut' || !!scope
   const [mode, setMode] = useState<'login' | 'register' | 'paused'>('login')
   const register = mode === 'register'
   const [pending, setPending] = useState(false)
@@ -73,6 +73,9 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
     try {
       await withIdentityChange(async () => {
         scope?.signal.throwIfAborted()
+        // 弹窗打开后，另一标签可能已经建立会话。不要覆盖新身份。
+        if (!scope && (await readSession(signal))) return
+        signal.throwIfAborted()
         const address = email.trim()
         if (register) {
           const name =
@@ -167,7 +170,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
               )}
               {scope && (
                 <DialogDescription role="note" className="text-center">
-                  登录后，游客记录将无法再次访问
+                  登录后将无法再访问游客记录，未发送的草稿也不会转移
                 </DialogDescription>
               )}
               <Button type="submit">{title}</Button>
