@@ -1,3 +1,4 @@
+import { protectMetrics } from './metric-policy'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { uploadKind } from './upload-kind'
 import type { NodeSDK, NodeSDKConfiguration } from '@loongsuite/cms_node_sdk'
@@ -192,6 +193,7 @@ export const networkErrors: NonNullable<
   async shutdown() {},
   async forceFlush() {},
   onEnd(span) {
+    if ('gen_ai.operation.name' in span.attributes) return
     if (span.kind !== SpanKind.SERVER && span.kind !== SpanKind.CLIENT) return
     delete span.status.message
     for (const key of [
@@ -236,27 +238,6 @@ function networkLabels(attributes?: Attributes) {
   return labels
 }
 
-// Only decorate the two SDK-owned meters, before sdk.start creates instruments.
 export function protectNetworkMetrics(sdk: NodeSDK) {
-  for (const scope of ['http', 'undici']) {
-    const meter = sdk.getMeter(scope)
-    const createCounter = meter.createCounter.bind(meter)
-    const createHistogram = meter.createHistogram.bind(meter)
-    meter.createCounter = (name, options) => {
-      const counter = createCounter(name, options)
-      return {
-        add(value, attrs, context) {
-          counter.add(value, networkLabels(attrs), context)
-        },
-      }
-    }
-    meter.createHistogram = (name, options) => {
-      const histogram = createHistogram(name, options)
-      return {
-        record(value, attrs, context) {
-          histogram.record(value, networkLabels(attrs), context)
-        },
-      }
-    }
-  }
+  protectMetrics(sdk, ['http', 'undici'], networkLabels)
 }

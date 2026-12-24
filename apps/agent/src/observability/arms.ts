@@ -1,3 +1,5 @@
+import { aiLabels, aiSpans } from './ai-policy'
+import { protectMetrics } from './metric-policy'
 import { createRequire, syncBuiltinESMExports } from 'node:module'
 import { NodeSDK, type NodeSDKConfiguration } from '@loongsuite/cms_node_sdk'
 import {
@@ -35,7 +37,7 @@ export function armsOptions(
   const policy = networkPolicy()
   return {
     ...connection,
-    spanProcessors: [networkErrors, ...(c.spanProcessors ?? [])],
+    spanProcessors: [networkErrors, aiSpans, ...(c.spanProcessors ?? [])],
     ...policy,
     remoteConfig: { mode: 'local' },
     content: { genai: { enabled: false } },
@@ -93,6 +95,7 @@ export async function createArmsTelemetry(
   const sdk = new NodeSDK(armsOptions(config, registerAiHooks()))
   try {
     protectNetworkMetrics(sdk)
+    protectMetrics(sdk, ['mastra', 'vercel_ai'], aiLabels)
     sdk.start()
     // The SDK wraps the default HTTP(S) exports. Refresh named ESM bindings
     // before the application imports them.

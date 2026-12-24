@@ -1,3 +1,4 @@
+import { measures } from './apm-measures.mjs'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
@@ -9,6 +10,18 @@ async function withModel(options, exercise) {
     const chunks = []
     for await (const chunk of req) chunks.push(chunk)
     attempts.push(JSON.parse(Buffer.concat(chunks).toString()))
+    if (attempts.at(-1).model.includes('SENTINEL_MODEL')) {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end(
+        JSON.stringify({
+          error: {
+            message: 'PRIVATE_TEST_SENTINEL_ERROR',
+            type: 'bad_request',
+          },
+        }),
+      )
+      return
+    }
     res.writeHead(200, { 'content-type': 'application/json' })
     res.end(
       JSON.stringify({
@@ -19,7 +32,10 @@ async function withModel(options, exercise) {
         choices: [
           {
             index: 0,
-            message: { role: 'assistant', content: 'OK' },
+            message: {
+              role: 'assistant',
+              content: 'PRIVATE_TEST_SENTINEL_REPLY',
+            },
             finish_reason: 'stop',
           },
         ],
@@ -47,7 +63,10 @@ async function basic(options) {
       replies.push(await response.text())
     }
   })
-  assert.deepEqual(replies, ['OK', 'OK'])
+  assert.deepEqual(replies, [
+    'PRIVATE_TEST_SENTINEL_REPLY',
+    'PRIVATE_TEST_SENTINEL_REPLY',
+  ])
   assert.equal(result.attempts.length, 2)
   return result
 }
@@ -59,6 +78,42 @@ function descendant(spans, span, root) {
   }
   return false
 }
+function checkClean(result) {
+  const artifacts = {
+    logs: result.logs,
+    spans: JSON.stringify(result.spans),
+    ...Object.fromEntries(
+      ['metrics', 'traces', 'metadata'].map(k => [k, Buffer.concat(result[k])]),
+    ),
+  }
+  for (const [kind, payload] of Object.entries(artifacts)) {
+    assert.ok(
+      !payload.includes('PRIVATE_TEST_SENTINEL'),
+      'sensitive AI data in ' + kind,
+    )
+  }
+}
+
+function modelMeasures(result) {
+  return [...measures(result.metrics)].filter(m => m.labels.spanKind === 'LLM')
+}
+function totals(rows, meter) {
+  const samples = rows.filter(r => !meter || r.labels.meterName === meter)
+  assert.ok(
+    samples.some(
+      m => m.name === 'genai_calls_duration_seconds' && m.value >= 0,
+    ),
+  )
+  const sum = (name, type) =>
+    samples
+      .filter(m => m.name === name && (!type || m.labels.usageType === type))
+      .reduce((total, m) => total + m.value, 0)
+  return {
+    calls: sum('genai_calls_count'),
+    input: sum('genai_llm_usage_tokens', 'input'),
+    output: sum('genai_llm_usage_tokens', 'output'),
+  }
+}
 export async function runAi() {
   const result = await basic({ enabled: false })
   assert.equal(result.spans.length, 0)
@@ -66,8 +121,33 @@ export async function runAi() {
     result.metrics.length + result.traces.length + result.metadata.length,
     0,
   )
+  const failed = await withModel({ source: true }, async ({ origin }) =>
+    assert.equal((await fetch(origin + '/ai/error')).status, 502),
+  )
+  checkClean(failed)
+  assert.equal(failed.attempts.length, 1)
+  assert.equal(
+    modelMeasures(failed).find(m => m.name === 'genai_calls_error_count')
+      ?.value,
+    1,
+  )
+  const error = failed.spans.find(
+    s => s.attributes['gen_ai.operation.name'] === 'chat',
+  )
+  assert.equal(error?.status.code, 2)
+  assert.equal(error?.attributes['error.type'], 'AI_APICallError')
   for (const source of [true, false]) {
-    const { spans } = await basic({ source })
+    const sample = await basic({ source })
+    const { spans } = sample
+    checkClean(sample)
+    const rows = modelMeasures(sample)
+    assert.deepEqual(totals(rows, 'vercel_ai'), {
+      calls: 1,
+      input: 11,
+      output: 7,
+    })
+    assert.deepEqual(totals(rows, 'mastra'), { calls: 1, input: 11, output: 7 })
+    assert.deepEqual(totals(rows), { calls: 2, input: 22, output: 14 })
     for (const route of ['direct', 'agent']) {
       const server = spans.find(
         s => s.kind === 1 && s.name === 'GET /ai/' + route,

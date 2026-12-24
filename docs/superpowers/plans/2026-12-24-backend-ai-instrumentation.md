@@ -72,8 +72,8 @@ expect(options.content?.genai?.enabled).toBe(false)
 
 **文件** `tests/smoke/{apm-ai,apm-ai-worker,apm-fixture}.mjs`。若存在真实导出缺口，在 `src/observability/arms.ts` 接入最小策略，配套测试写在 `arms.test.ts`。网络策略只在确认网络字段归类有误时修改 `http-policy.ts` 及同名测试。
 
-- [ ] 在子进程的现有测试 SpanProcessor 中添加状态、事件、链接和插桩来源快照。父进程检查解压后的全部批次，包含被现有接收端归为 metadata 的日志路径。仅在测试中解析 SDK 实际导出格式，按框架、模型、模型层级、输入输出区分序列，识别累计或增量语义。不能只用字符串搜索确认指标存在。
-- [ ] 对直接、Agent、混合三组负载分别核对增量。输入输出是 Token 直方图的 sum，调用数取模型层计数器。先以改变一次模拟响应的用量做负对照，确认断言确实失败，再恢复固定样本。
+- [x] 在子进程的现有测试 SpanProcessor 中添加状态、事件、链接和插桩来源快照。父进程检查解压后的全部批次，包含被现有接收端归为 metadata 的日志路径。仅在测试中解析 SDK 实际导出格式，按框架、模型、模型层级、输入输出区分序列，识别累计或增量语义。不能只用字符串搜索确认指标存在。
+- [x] 对直接、Agent、混合三组负载分别核对增量。输入输出是 Token 直方图的 sum，调用数取模型层计数器。先以改变一次模拟响应的用量做负对照，确认断言确实失败，再恢复固定样本。
 
 ```js
 assert.deepEqual(direct, { calls: 1, input: 11, output: 7 })
@@ -81,10 +81,10 @@ assert.deepEqual(agent, { calls: 1, input: 11, output: 7 })
 assert.deepEqual(combined, { calls: 2, input: 22, output: 14 })
 ```
 
-- [ ] 检查模型层 `gen_ai.client.calls.count`、`gen_ai.client.token.usage`、`gen_ai.client.operation.duration` 及平台映射。每个固定请求仅有一个模型推理记录。若模型层指标缺失或无法区分层级，先确认上报名称映射与导出周期，明确未满足的验收项，不能用 Span 属性代替导出值。若重复，用隔离进程分别只开一种插件，定位框架层级或真实重叠。仅使用经过验证的公开配置消除重叠。独立调用和多轮用例必须同时通过。
-- [ ] 加入提示词、系统指令、回复、工具输入输出、API Key、URL 查询值和供应商错误的独立合成标记。对所有导出批次、Span 快照和终端日志断言 `assert.ok(!payload.includes(marker))`。负对照仅用合成数据，不提交故意泄露的配置。确认原始凭据不进入指标维度，保留必要的模型、耗时与错误分类。
-- [ ] 运行 `pnpm --filter agent build && node apps/agent/tests/smoke/apm-native.mjs ai`。若出现缺口，先保留失败用例再修复并复跑。不能以关闭某一路、伪造用量或放宽断言交付。若 SDK 限制需引入新依赖或自建导出通道，记录实测差异并单独评审。
-- [ ] 提交 `test(agent): 核验模型调用计数、Token 用量及正文过滤`。若含生产修复，使用 `fix(agent)` 并按实际修复写主题。
+- [x] 检查模型层 `gen_ai.client.calls.count`、`gen_ai.client.token.usage`、`gen_ai.client.operation.duration` 及平台映射。每个固定请求仅有一个模型推理记录。若模型层指标缺失或无法区分层级，先确认上报名称映射与导出周期，明确未满足的验收项，不能用 Span 属性代替导出值。若重复，用隔离进程分别只开一种插件，定位框架层级或真实重叠。仅使用经过验证的公开配置消除重叠。独立调用和多轮用例必须同时通过。
+- [x] 加入提示词、系统指令、回复、工具输入输出、API Key、URL 查询值和供应商错误的独立合成标记。对所有导出批次、Span 快照和终端日志断言 `assert.ok(!payload.includes(marker))`。负对照仅用合成数据，不提交故意泄露的配置。确认原始凭据不进入指标维度，保留必要的模型、耗时与错误分类。
+- [x] 运行 `pnpm --filter agent build && node apps/agent/tests/smoke/apm-native.mjs ai`。若出现缺口，先保留失败用例再修复并复跑。不能以关闭某一路、伪造用量或放宽断言交付。若 SDK 限制需引入新依赖或自建导出通道，记录实测差异并单独评审。
+- [x] 提交 `test(agent): 核验模型调用计数、Token 用量及正文过滤`。若含生产修复，使用 `fix(agent)` 并按实际修复写主题。
 
 ### Task 4：覆盖流式、工作流与失败场景
 

@@ -60,6 +60,10 @@ async function worker() {
                 duration: span.duration,
                 name: span.name,
                 attributes: span.attributes,
+                events: span.events,
+                links: span.links,
+                status: span.status,
+                scope: span.instrumentationScope?.name,
                 ...span.spanContext(),
                 parent: span.parentSpanContext?.spanId,
               })
