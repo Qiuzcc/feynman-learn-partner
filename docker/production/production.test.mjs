@@ -211,13 +211,14 @@ function sandbox(t) {
   writeFileSync(join(dir, 'git'), '#!/bin/bash\necho abcdef0\n', {
     mode: 0o700,
   })
+  const overrides = {}
   const call = (...args) =>
     spawnSync('bash', ['docker/production/deploy.sh', ...args], {
       cwd,
       encoding: 'utf8',
-      env: { ...env, PATH: dir + ':' + env.PATH },
+      env: { ...env, ...overrides, PATH: dir + ':' + env.PATH },
     })
-  return { dir, releases, call }
+  return { dir, releases, call, overrides }
 }
 
 function mockTools(t) {
@@ -336,11 +337,12 @@ test('模拟 ECS 首次接收和同版本恢复，传输损坏不会调用 Docke
 })
 
 test('保留参数在构建前验证，发布失败不清理，手工归档按配置轮换', t => {
-  const { dir, call, releases } = sandbox(t)
+  const { dir, call, releases, overrides } = sandbox(t)
   const config = join(dir, 'repo', '.env.production.local')
-  writeFileSync(config, 'DEPLOY_LOCAL_KEEP=0\n')
+  writeFileSync(config, 'DEPLOY_REMOTE_KEEP=0\n')
+  overrides.DEPLOY_LOCAL_KEEP = '0'
   assert.notEqual(call('all').status, 0)
-  writeFileSync(config, 'DEPLOY_LOCAL_KEEP=1\n')
+  overrides.DEPLOY_LOCAL_KEEP = '1'
   for (const tag of [
     '20261222T022431Z-abcdef0-1',
     '20261222T022431Z-abcdef0-2',

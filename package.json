@@ -8,6 +8,7 @@
     "dev": "pnpm --filter agent rpc:types && concurrently -k -n backend,web,rpc \"pnpm dev:backend\" \"pnpm dev:web\" \"pnpm --filter agent rpc:types --watch\"",
     "dev:backend": "dotenv -e \"${DEV_ENV_FILE:-.env}\" -- node scripts/telemetry-env.mjs agent pnpm --filter agent dev",
     "dev:web": "dotenv -e \"${DEV_ENV_FILE:-.env}\" -- node scripts/telemetry-env.mjs web pnpm --filter web dev",
+    "dev:home": "pnpm --filter home dev",
     "dev:desktop": "dotenv -e \"${DEV_ENV_FILE:-.env}\" -- concurrently -k -n web,shell -c blue,magenta \"node scripts/telemetry-env.mjs web pnpm --filter web dev:desktop\" \"wait-on tcp:127.0.0.1:3000 && node scripts/telemetry-env.mjs desktop pnpm --filter desktop dev\"",
     "studio:app": "node scripts/telemetry-env.mjs maintenance pnpm --filter agent studio:app",
     "studio:obs": "node scripts/telemetry-env.mjs maintenance pnpm --filter agent studio:obs",
@@ -42,6 +43,8 @@
     "selfhost:logs": "pnpm selfhost:compose logs -f",
     "selfhost:down": "pnpm selfhost:compose down",
     "production:init": "python3 -B docker/production/init.py",
+    "production:check": "python3 -B docker/production/env_sync.py check",
+    "production:sync": "python3 -B docker/production/env_sync.py sync",
     "deploy": "bash docker/production/deploy.sh"
   },
   "lint-staged": {

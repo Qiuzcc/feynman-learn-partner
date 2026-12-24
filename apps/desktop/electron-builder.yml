@@ -1,5 +1,4 @@
 appId: com.example.feynman-learn-partner
-productName: Feynman Learn Partner
 directories:
   output: release
 files:
@@ -18,3 +17,6 @@ mac:
   target:
     - dmg
     - dir
+win:
+  target:
+    - nsis

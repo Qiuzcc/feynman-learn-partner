@@ -18,14 +18,16 @@ class InitTest(unittest.TestCase):
         self.root = Path(tmp.name)
         self.target = self.root / '.env.production'
         self.template = Path(__file__).with_name('.env.example').read_text()
-        self.defaults = {'RDS_HOST': 'postgres.internal', 'SELFHOST_DOMAIN': 'learn.example.org'}
+        self.host = 'postgres.internal'
 
     def generate(self, results=('t', 't')):
-        with patch('builtins.input', return_value=''), \
+        with patch('builtins.input', side_effect=['learn.example.org', self.host, '']) as inputs, \
                 patch('getpass.getpass', side_effect=['p@ss#%$?', 'a:b/c+']), \
                 patch('subprocess.run') as run:
             run.side_effect = [init.subprocess.CompletedProcess([], 0, stdout=v) for v in results]
-            init.initialize(self.root, self.template, self.defaults)
+            init.initialize(self.root, self.template)
+            self.assertEqual([c[0][0] for c in inputs.call_args_list],
+                             ['应用域名 []: ', 'RDS 内网地址 []: ', 'RDS 端口 [5432]: '])
             return run.call_args_list
 
     def test_create(self):
@@ -38,6 +40,7 @@ class InitTest(unittest.TestCase):
                 ('RDS_APP_URL', 'feynman_app', 'p@ss#%$?'),
                 ('RDS_OBS_URL', 'feynman_observability', 'a:b/c+')]):
             url = urlsplit(values[key])
+            self.assertEqual((url.hostname, url.port), ('postgres.internal', 5432))
             self.assertEqual((url.username, url.path, unquote(url.password)), (user, '/' + user, password))
             args, kwargs = calls[i]
             self.assertNotIn(password, str(args))
@@ -55,7 +58,7 @@ class InitTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.generate(('t', 'f'))
         self.assertFalse(self.target.exists())
-        self.defaults['RDS_HOST'] = 'bad@host'
+        self.host = 'bad@host'
         with self.assertRaises(SystemExit):
             self.generate()
         self.assertFalse(self.target.exists())
@@ -74,7 +77,8 @@ class InitTest(unittest.TestCase):
             args = ssh.call_args[0]
             self.assertEqual(args[:4], ('ssh', 'ssh', '-t', 'test-host'))
             self.assertNotIn('local-secret', args[4])
-            self.assertIn('db.example.org', args[4])
+            self.assertNotIn('db.example.org', args[4])
+            self.assertEqual(len(shlex.split(args[4])), 4)
             self.assertEqual(shlex.split(args[4])[3], self.template)
             template.write_text(self.template.replace('RDS_APP_URL=', 'RDS_APP_URL=private'))
             with self.assertRaises(SystemExit):

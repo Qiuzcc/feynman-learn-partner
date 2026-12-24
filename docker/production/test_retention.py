@@ -24,15 +24,14 @@ class RetentionTest(unittest.TestCase):
 
     def test_settings(self):
         with patch.dict(os.environ, {}, clear=True):
-            config = self.base / '.env.production.local'
-            self.assertEqual(retention.settings(config), [5, 3, 3])
-            config.write_text('DEPLOY_LOCAL_KEEP=2\nDEPLOY_LOCAL_IMAGE_KEEP=4\n')
+            self.assertEqual(retention.settings(), [5, 3, 3])
+            os.environ.update(DEPLOY_LOCAL_KEEP='2', DEPLOY_LOCAL_IMAGE_KEEP='4')
             os.environ['DEPLOY_REMOTE_KEEP'] = '1'
-            self.assertEqual(retention.settings(config), [2, 4, 1])
+            self.assertEqual(retention.settings(), [2, 4, 1])
             for bad in ['0', '-1', '1.5', '3;echo', '']:
                 os.environ['DEPLOY_REMOTE_KEEP'] = bad
                 with self.assertRaises(SystemExit):
-                    retention.settings(config)
+                    retention.settings()
 
     @patch('retention.docker')
     def test_remote(self, docker):
@@ -62,7 +61,9 @@ class RetentionTest(unittest.TestCase):
     @patch('retention.docker')
     def test_local(self, docker):
         docker.side_effect = ['\n'.join(self.images), '', '', '', '']
-        retention.clean(self.tags[-1], 3)
+        # Local image retention must not pick up the developer's release archives.
+        with patch('retention.Path', return_value=self.base / 'no-archives'):
+            retention.clean(self.tags[-1], 3)
         self.assertEqual(docker.call_count, 5)
         self.assertEqual(len(list(self.base.iterdir())), 6)
 

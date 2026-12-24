@@ -218,20 +218,25 @@ APM_ROOT_TRACE_PERCENT=5
 
 #### 桌面端打包
 
-已安装的桌面端不会读取服务器的环境文件。打包时需要显式传入后端地址、部署模式和桌面端 RUM 配置。以下示例适用于在 macOS 上打包连接云端的桌面应用，请替换后端地址和整个 RUM 上报地址。
+桌面端在构建时固定后端和监控配置。选择打包渠道后，在同一个来源填写所有字段。无需设置 `DEPLOYMENT_MODE`。
 
-```bash
-DEPLOYMENT_MODE=cloud \
-VITE_BACKEND_BASE_URL=https://learn.example.com \
-TELEMETRY_ENABLED=true \
-RUM_ELECTRON_ENABLED=true \
-RUM_ELECTRON_ENDPOINT='https://<接入点>.log.aliyuncs.com/rum/web/v2?workspace=<工作空间>&service_id=<桌面应用ID>' \
-RUM_SESSION_PERCENT=100 \
-RUM_TRACE_PERCENT=10 \
-pnpm package:desktop
+| 渠道     | 填写位置                                             | 生效方式                                                     |
+| -------- | ---------------------------------------------------- | ------------------------------------------------------------ |
+| 自托管   | 根目录 `.env.selfhost`，保留唯一的 `SELFHOST_MODE=1` | macOS 运行 `pnpm package:desktop`                            |
+| 官方云端 | GitHub 仓库的 Actions Variables，逐项添加同名变量    | [运行 Desktop installers](../../README.md#github-打包官方版) |
+
+以下示例用于开启采集。请替换后端和整个接入地址。只填写公开配置，禁止上传环境文件或后端密钥。
+
+```dotenv
+VITE_BACKEND_BASE_URL=https://learn.example.org
+TELEMETRY_ENABLED=true
+RUM_ELECTRON_ENABLED=true
+RUM_ELECTRON_ENDPOINT=https://<接入点>.log.aliyuncs.com/rum/web/v2?workspace=<工作空间>&service_id=<桌面应用ID>
+RUM_SESSION_PERCENT=100
+RUM_TRACE_PERCENT=10
 ```
 
-连接自托管服务时使用 `DEPLOYMENT_MODE=selfhost`，并将 `VITE_BACKEND_BASE_URL` 改为实际服务地址。只提供 `SELFHOST_DOMAIN` 作为打包默认值时，桌面端监控不会启用。
+两个开关默认关闭。自托管总开关和采样率也供相应的 Compose 服务使用。官方云端包始终要求非回环 HTTPS 地址，ECS 开关不影响它。自托管包关闭监控时可使用域名或默认回环地址。启用监控后，两种渠道都要求显式填写后端和桌面端点。缺项或采样率无效会阻止打包。修改后需重新构建并安装。
 
 ### 应用配置
 
@@ -321,7 +326,7 @@ pnpm studio:obs
 | 现象                        | 检查方法                                                                                                                                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web 监控未启动              | 访问站点的 `/rum-config.json`，例如[本地 Docker 配置](http://127.0.0.1:8080/rum-config.json)。若 `enabled` 为 `false`，核对总开关、Web 开关、地址和采样率。为 `true` 时，刷新页面并核对构建版本。 |
-| 桌面端监控未启动            | 核对打包时显式传入的后端地址、部署模式、桌面端开关和上报地址。确认已安装新版本。                                                                                                                  |
+| 桌面端监控未启动            | 核对打包摘要中的渠道、后端地址及监控状态，再检查对应来源的开关和端点。确认已安装新版本。                                                                                                          |
 | 已配置 RUM 但没有事件       | 核对会话采样率。切换页面、发起对话，再到对应的 Web 或 Electron RUM 应用查看会话和请求。                                                                                                           |
 | 聊天响应缺少 `X-Request-Id` | 查看 `/chat/personalAssistant` 的响应头和后端启动日志。`APM_CONFIG_INVALID` 表示参数无效，`APM_INIT_FAILED` 表示 SDK 初始化失败。                                                                 |
 | 有请求编号但查不到链路      | 核对环境、应用、时间范围和采样率。可在测试环境临时将相关采样率调至 `100`，重试后恢复原值。                                                                                                        |

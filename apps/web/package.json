@@ -7,7 +7,7 @@
     "dev": "vite",
     "dev:desktop": "DESKTOP_BUILD=1 vite",
     "build": "vite build",
-    "build:desktop": "DESKTOP_BUILD=1 vite build",
+    "build:desktop": "node scripts/build-desktop.mjs",
     "start": "vite preview",
     "lint": "pnpm run check:deps && eslint",
     "check:deps": "vitest run scripts/architecture",

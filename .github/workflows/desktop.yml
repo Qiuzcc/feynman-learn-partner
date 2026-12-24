@@ -1,0 +1,113 @@
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'desktop-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: mac-arm64
+            runner: macos-15
+            args: --mac dmg --arm64 -c.mac.identity=-
+          - target: mac-x64
+            runner: macos-15-intel
+            args: --mac dmg --x64 -c.mac.identity=-
+          - target: win-x64
+            runner: windows-2025
+            args: --win nsis --x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      VITE_BACKEND_BASE_URL: ${{ vars.VITE_BACKEND_BASE_URL }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check backend, version and target
+        id: installer
+        run: node apps/desktop/scripts/ci-package.mjs
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter desktop typecheck
+      - run: pnpm --filter desktop test
+      - name: Build renderer and Electron
+        working-directory: apps/desktop
+        env:
+          TELEMETRY_ENABLED: ${{ vars.TELEMETRY_ENABLED }}
+          RUM_ELECTRON_ENABLED: ${{ vars.RUM_ELECTRON_ENABLED }}
+          RUM_ELECTRON_ENDPOINT: ${{ vars.RUM_ELECTRON_ENDPOINT }}
+          RUM_SESSION_PERCENT: ${{ vars.RUM_SESSION_PERCENT }}
+          RUM_TRACE_PERCENT: ${{ vars.RUM_TRACE_PERCENT }}
+        run: node scripts/package-ci.mjs
+      - name: Package installer
+        shell: bash
+        run: |
+          pnpm --filter desktop exec electron-builder ${{ matrix.args }} \
+            --publish never "-c.artifactName=${{ steps.installer.outputs.name }}"
+          test -s "apps/desktop/release/${{ steps.installer.outputs.name }}"
+      - name: Verify DMG and ad-hoc app signature
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          DMG: apps/desktop/release/${{ steps.installer.outputs.name }}
+        run: |
+          set -euo pipefail
+          hdiutil verify "$DMG"
+          mount=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$DMG"
+          trap 'hdiutil detach "$mount"' EXIT
+          apps=("$mount"/*.app)
+          if [[ ${#apps[@]} -ne 1 || ! -d "${apps[0]}" ]]; then
+            echo "::error::Expected exactly one application in the DMG"
+            exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "${apps[0]}"
+          codesign --display --verbose=2 "${apps[0]}" 2>&1 | grep -Fx 'Signature=adhoc'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.target }}
+          path: apps/desktop/release/${{ steps.installer.outputs.name }}
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: package
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: installers
+          merge-multiple: true
+      - name: Publish all three installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#desktop-v}"
+          files=("installers/Feynman-$version-mac-arm64.dmg"
+                 "installers/Feynman-$version-mac-x64.dmg"
+                 "installers/Feynman-$version-win-x64.exe")
+          for file in "${files[@]}"; do test -s "$file"; done
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Desktop $version" --generate-notes \
+            --notes "macOS 应用已通过 Ad-hoc 签名完整性校验，未经 Apple 公证，系统仍可能阻止打开。Windows 安装包未签名。"

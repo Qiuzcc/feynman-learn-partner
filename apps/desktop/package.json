@@ -1,6 +1,7 @@
 {
   "name": "desktop",
-  "version": "0.1.0",
+  "productName": "费曼学习搭档",
+  "version": "0.1.1",
   "description": "Electron client for Feynman Learn Partner",
   "author": "feynman-learn-partner",
   "private": true,
@@ -8,7 +9,7 @@
   "main": "dist/main.cjs",
   "scripts": {
     "build:main": "node scripts/build-main.mjs",
-    "dev": "node scripts/build-main.mjs && DESKTOP_RENDERER_URL=http://localhost:3000 electron .",
+    "dev": "node scripts/build-main.mjs && DESKTOP_RENDERER_URL=http://localhost:3000 node scripts/dev.mjs .",
     "package": "node scripts/package.mjs && electron-builder --mac",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

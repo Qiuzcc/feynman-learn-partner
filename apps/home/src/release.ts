@@ -13,6 +13,11 @@ function escape(text: string) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 }
+const downloadIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 3v12m-6-6 6 6 6-6M4 16v4h16v-4"/>
+</svg>`
+
 export function renderRelease(value: Release | null): string {
   const prefix = releases + '/download/'
   if (
@@ -23,17 +28,10 @@ export function renderRelease(value: Release | null): string {
     !value.url?.startsWith(prefix) ||
     !/^[-\w][\w.+-]*\/[-\w][\w.+-]*$/.test(value.url.slice(prefix.length))
   ) {
-    return (
-      '<span>桌面端暂未发布</span><a href="' +
-      releases +
-      '" target="_blank" rel="noopener">查看发布页 ↗</a>'
-    )
+    return `<a class="download" href="${releases}" target="_blank" rel="noopener">${downloadIcon}下载桌面端</a>`
   }
-  return (
-    '<a href="' +
-    escape(value.url) +
-    '">下载桌面端 · ' +
-    [value.platform, value.arch, value.version].map(escape).join(' ') +
-    '</a>'
-  )
+  const label = [value.platform, value.arch, value.version]
+    .map(escape)
+    .join(' ')
+  return `<a class="download" href="${escape(value.url)}">${downloadIcon}下载桌面端 · ${label}</a>`
 }
