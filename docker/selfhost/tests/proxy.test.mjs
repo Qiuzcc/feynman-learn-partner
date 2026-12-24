@@ -47,6 +47,49 @@ test('同源页面、API 和可取消事件流', t =>
     const base = 'http://' + compose('port', 'web', '8080')
     const get = (path, options = {}) =>
       fetch(base + path, { signal: AbortSignal.timeout(5000), ...options })
+    const redirect = await get('/home?from=readme', { redirect: 'manual' })
+    assert.ok([301, 308].includes(redirect.status), String(redirect.status))
+    assert.equal(
+      new URL(redirect.headers.get('location'), base).href,
+      base + '/home/?from=readme',
+    )
+    const home = await get('/home/')
+    assert.equal(home.status, 200)
+    assert.equal(home.headers.get('cache-control'), 'no-cache')
+    const html = await home.text()
+    const direct = await get('/home/index.html')
+    assert.equal(direct.headers.get('cache-control'), 'no-cache')
+    assert.equal(await direct.text(), html)
+    for (const ext of ['css', 'js', 'webp']) {
+      const asset = Array.from(
+        html.matchAll(/"(\/home\/assets\/[^"]+)"/g),
+        m => m[1],
+      ).find(path => path.endsWith('.' + ext))
+      assert.ok(asset, ext)
+      const response = await get(asset)
+      assert.equal(response.status, 200)
+      assert.equal(
+        response.headers.get('cache-control'),
+        'public, max-age=31536000, immutable',
+      )
+    }
+    for (const path of [
+      '/home/missing',
+      '/home/assets/missing-AbCd1234.js',
+      '/home/CAPTURES.md',
+      '/home/.env',
+    ]) {
+      const missing = await get(path)
+      assert.equal(missing.status, 404)
+      assert.doesNotMatch(
+        missing.headers.get('cache-control') ?? '',
+        /immutable/,
+      )
+    }
+    assert.equal(
+      compose('exec', '-T', 'web', 'find', '/srv', '-name', '*.map'),
+      '',
+    )
     const cfg = await get('/rum-config.json')
     assert.equal(cfg.headers.get('cache-control'), 'no-store')
     assert.deepEqual(await cfg.json(), { enabled: false })
@@ -99,6 +142,7 @@ test('同源页面、API 和可取消事件流', t =>
     const index = await get('/index.html')
     assert.equal(index.headers.get('cache-control'), 'no-cache')
     const page = await index.text()
+    assert.doesNotMatch(page, /\/home\/assets\//)
     for (const ext of ['js', 'css']) {
       const url = page
         .match(new RegExp('"/assets/[^"]+\\.' + ext + '"'))?.[0]

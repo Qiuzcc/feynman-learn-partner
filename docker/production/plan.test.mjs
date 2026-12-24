@@ -88,3 +88,39 @@ test('private map script changes rebuild both applications', t => {
   writeFileSync(join(root, 'scripts/private-maps.mjs'), '// test')
   assert.deepEqual(plan('auto', snapshot(root), base).build, ['agent', 'web'])
 })
+
+test('Home 产物和维护说明不参与发布，源码或素材增删只发布 Web', t => {
+  const root = mkdtempSync(join(tmpdir(), 'home-plan-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const base = snapshot(root)
+  function add(path) {
+    const file = join(root, path)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, 'test')
+    return file
+  }
+  for (const path of [
+    'apps/home/dist/index.html',
+    'apps/home/CAPTURES.md',
+    'apps/home/src/.env.local',
+    'apps/home/src/private.key',
+  ])
+    add(path)
+  assert.deepEqual(plan('auto', snapshot(root), base).build, [])
+  for (const name of [
+    'package.json',
+    'tsconfig.json',
+    'vite.config.ts',
+    'index.html',
+    'src/release.ts',
+    'src/media/report.webp',
+  ]) {
+    const file = add('apps/home/' + name)
+    const now = snapshot(root)
+    assert.deepEqual(plan('auto', now, base).build, ['web'], name)
+    rmSync(file)
+    assert.deepEqual(plan('auto', snapshot(root), now).build, ['web'], name)
+  }
+  add('.dockerignore')
+  assert.throws(() => plan('auto', snapshot(root), base), /deploy all/)
+})

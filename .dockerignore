@@ -11,6 +11,11 @@
 !apps/agent/src/**
 !apps/agent/scripts/build-backend.mjs
 !apps/agent/tsconfig.json
+!apps/home/package.json
+!apps/home/src/**
+!apps/home/index.html
+!apps/home/tsconfig.json
+!apps/home/vite.config.ts
 !apps/web/package.json
 !apps/web/src/**
 !apps/web/public/**
