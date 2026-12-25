@@ -3,6 +3,7 @@ import {
   waitFor,
   api,
   identity,
+  readOwner,
   login,
   register,
   configure,
@@ -112,9 +113,14 @@ async function serve(directory, host, port, backend) {
         response.end()
         return
       }
+      if (pathname === '/rum-config.json') {
+        response.writeHead(200, { 'content-type': 'application/json' })
+        response.end(JSON.stringify({ enabled: false }))
+        return
+      }
       if (
         backend &&
-        /^\/(auth|identity|settings|knowledge-docs|knowledge-workflow|conversations|chat|context|suggestions)(\/|$)/.test(
+        /^\/(auth|guest-sessions|public-services|identity|settings|retellings|knowledge-docs|knowledge-workflow|conversations|chat|context|suggestions)(\/|$)/.test(
           pathname,
         )
       ) {
@@ -125,7 +131,12 @@ async function serve(directory, host, port, backend) {
         })
         const upstream = await fetch(backend + request.url, {
           method: request.method,
-          headers: { ...request.headers, host: new URL(backend).host },
+          headers: {
+            ...request.headers,
+            host: new URL(backend).host,
+            // 模拟 Caddy 覆盖来源地址。Web 和直连的 Electron 各自使用固定的游客建号额度。
+            'x-guest-client-ip': '192.0.2.1',
+          },
           body: ['GET', 'HEAD'].includes(request.method)
             ? undefined
             : Readable.toWeb(request),
@@ -181,7 +192,9 @@ async function serve(directory, host, port, backend) {
       })
       response.end(payload)
     } catch (error) {
-      if (error.name !== 'AbortError') console.error('Proxy', error.name)
+      if (response.destroyed) return
+      if (error.name !== 'AbortError')
+        console.error('Proxy', error.name, error.code)
       if (response.headersSent) {
         response.end()
         return
@@ -244,6 +257,7 @@ async function createService(stage) {
     BACKEND_SECRET: randomBytes(32).toString('hex'),
     BACKEND_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     BACKEND_REGISTRATION_OPEN: 'true',
+    BACKEND_TRUSTED_PROXY: 'caddy',
     BACKEND_DEEPSEEK_BASE_URL: new URL(providers.url).origin,
   }
   const requests = []
@@ -358,14 +372,12 @@ async function position(page, base, userId) {
 async function assertGuest(page, base) {
   await page.getByRole('button', { name: '游客', exact: true }).waitFor()
   await page.waitForLoadState('networkidle')
-  assert.equal(await identity(page, base), null)
+  const owner = await readOwner(page, base)
+  assert.equal(owner?.kind, 'anonymous')
+  assert.ok(owner.userId)
   assert.equal(await page.getByRole('dialog').count(), 0)
-  assert.equal(
-    await page.evaluate(() =>
-      Object.keys(localStorage).some(key => key.endsWith(',"thread"]')),
-    ),
-    false,
-  )
+  assert.equal(await position(page, base, owner.userId), null)
+  return owner.userId
 }
 async function visibleMessages(page) {
   return page.locator('[data-slot="aui_thread-content"]').innerText()
@@ -414,11 +426,11 @@ async function guest(client, service, stage, registerAccount) {
   const { page, base, kind } = client
   const traffic = () =>
     service.requests.filter(r => r.desktop === (kind === 'Desktop'))
-  await assertGuest(page, base)
+  const guestId = await assertGuest(page, base)
   const draft = stage + '-' + kind + '-draft'
   const box = page.getByLabel('消息输入框')
   await box.fill(draft)
-  await box.press('Enter')
+  await page.getByRole('button', { name: '游客', exact: true }).click()
   await page.getByRole('dialog').waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
@@ -448,7 +460,12 @@ async function guest(client, service, stage, registerAccount) {
     await page.getByRole('button', { name: '展开会话栏' }).click()
     await page.setViewportSize({ width: 1200, height: 800 })
   }
-  assert.equal(traffic().length, 0, kind + ' 游客不得发起私人请求')
+  const guestRequests = traffic().length
+  assert.ok(guestRequests > 0, '未捕获游客工作区请求')
+  assert.ok(
+    traffic().every(r => r.owner === guestId),
+    '游客请求归属',
+  )
   const before = providers.calls.length
   const account = await register(
     page,
@@ -458,17 +475,17 @@ async function guest(client, service, stage, registerAccount) {
   )
   const user = await identity(page, base)
   assert.ok(user)
-  await waitFor(
-    async () => (await box.inputValue()) === draft,
-    kind + ' 登录后保留草稿',
-  )
-  await waitFor(() => traffic().length > 0, kind + ' 首次私人请求')
-  const owners = traffic().map(r => r.owner)
+  assert.notEqual(user, guestId)
+  await page.getByRole('button', { name: account.name, exact: true }).waitFor()
+  assert.equal(await box.inputValue(), '', '游客草稿不得转入会员工作区')
+  await waitFor(() => traffic().length > guestRequests, kind + ' 首次会员请求')
+  const owners = traffic()
+    .slice(guestRequests)
+    .map(r => r.owner)
   const expected = negativeMode ? 'isolated-negative-owner' : user
-  assert.equal(owners[0], expected, '首个产品请求归属')
+  assert.equal(owners[0], expected, '首个会员请求归属')
   assert.ok(owners.every(owner => owner === user))
   assert.equal(providers.calls.length, before, '登录不得自动发送')
-  await page.getByRole('button', { name: account.name, exact: true }).waitFor()
   const footer = page.getByTestId('sidebar-bottom')
   for (const name of [account.name, /切换到.*主题/, '设置']) {
     await footer
@@ -477,9 +494,10 @@ async function guest(client, service, stage, registerAccount) {
   }
   await visual(page, stage + '-' + kind + '-long-name')
   log(stage + '-V1-' + kind, {
-    guestRequests: 0,
+    guestRequests,
     firstOwnerVerified: true,
-    draftPreserved: true,
+    draftKeptOnCancel: true,
+    draftClearedOnSwitch: true,
     loginDidNotSend: true,
   })
   return { ...account, user }
@@ -490,7 +508,7 @@ async function changeAccount(client, account, stage) {
   const name = stage + '-' + kind + '-昵称'
   await accountTab(page, base, home)
   await page.getByLabel('昵称', { exact: true }).fill(name)
-  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await page.getByRole('button', { name: '保存设置', exact: true }).click()
   await page.getByRole('button', { name, exact: true }).waitFor()
   await page.getByRole('button', { name: '修改密码' }).click()
   await page.getByLabel('当前密码', { exact: true }).fill(account.password)
@@ -514,7 +532,7 @@ async function verifyRevocation(client, account) {
   const { page, base } = client
   assert.equal(await identity(page, base), null, '改密撤销另一端')
   await page.goto(client.home + '/')
-  await page.reload()
+  const guestId = await assertGuest(page, base)
   await page.getByRole('button', { name: '游客', exact: true }).click()
   await page.getByLabel('邮箱').fill(account.email)
   await page.getByLabel('密码', { exact: true }).fill('wrong-password')
@@ -523,7 +541,7 @@ async function verifyRevocation(client, account) {
     .getByRole('button', { name: '登录', exact: true })
     .click()
   await page.getByRole('dialog').getByRole('alert').waitFor()
-  assert.equal(await identity(page, base), null)
+  assert.equal(await identity(page, base), guestId)
   await page.keyboard.press('Escape')
   await login(page, base, account.email, account.password)
   assert.equal(await identity(page, base), account.user)
@@ -802,7 +820,7 @@ async function delayedTab(web, a) {
     const response = tab.waitForResponse(r =>
       r.url().endsWith('/auth/update-user'),
     )
-    await tab.getByRole('button', { name: '保存', exact: true }).click()
+    await tab.getByRole('button', { name: '保存设置', exact: true }).click()
     const conflict = await response
     assert.equal(conflict.request().headers()['x-expected-user-id'], a.user)
     assert.equal(conflict.status(), 409)
@@ -973,10 +991,7 @@ async function pendingLogout(client, account, b) {
     await signOut(client.page, base, home)
   }
   await client.page.getByRole('button', { name: '游客', exact: true }).waitFor()
-  await waitFor(
-    async () => (await identity(client.page, base)) === null,
-    '退出重试后服务端会话失效',
-  )
+  assert.equal((await readOwner(client.page, base))?.kind, 'anonymous')
   await client.page
     .getByRole('status')
     .filter({ hasText: '正在退出' })
@@ -1090,8 +1105,28 @@ async function verifyPackage() {
         await digest(join(bundle, file)),
       )
     const entries = asar.listPackage(join(installed, resources, 'app.asar'))
-    assert.ok(entries.includes('/dist/main.cjs'))
-    assert.ok(entries.every(e => /^\/(dist(\/|$)|package\.json$)/.test(e)))
+    const required = [
+      '/package.json',
+      '/dist',
+      '/dist/build-id',
+      '/dist/main.cjs',
+      '/dist/preload.cjs',
+      '/node_modules',
+      '/node_modules/@arms',
+    ]
+    for (const entry of required) assert.ok(entries.includes(entry), entry)
+    // 主进程外置的 RUM SDK 和它的核心库是仅有的运行时依赖。
+    const unexpected = entries.filter(
+      entry =>
+        !required.includes(entry) &&
+        !/^\/node_modules\/@arms\/rum-(core|electron)(\/|$)/.test(entry),
+    )
+    assert.deepEqual(unexpected, [], '安装包包含非预期文件')
+    assert.ok(
+      entries.includes('/node_modules/@arms/rum-electron/dist/index.cjs'),
+    )
+    assert.ok(entries.includes('/node_modules/@arms/rum-core/package.json'))
+    assert.ok(!entries.some(entry => entry.endsWith('.map')))
     const extras = await readdir(join(installed, resources))
     assert.ok(
       !extras.some(file =>

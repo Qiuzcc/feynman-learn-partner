@@ -65,10 +65,21 @@ async function api(
   )
 }
 
-async function identity(page, base) {
+async function readOwner(page, base) {
   const result = await api(page, base, '/identity')
   assert.ok([200, 401].includes(result.status), '身份接口异常')
-  return result.status === 200 ? result.body.userId : null
+  return result.status === 200 ? result.body : null
+}
+
+async function identity(page, base) {
+  return (await readOwner(page, base))?.userId ?? null
+}
+
+function waitForMember(page, base) {
+  return waitFor(
+    async () => (await readOwner(page, base))?.kind === 'member',
+    '等待工作区切换为会员身份',
+  )
 }
 
 async function login(page, base, email, password) {
@@ -83,7 +94,7 @@ async function login(page, base, email, password) {
     .getByRole('dialog')
     .getByRole('button', { name: '登录', exact: true })
     .click()
-  await waitFor(async () => await identity(page, base), '登录后身份核验')
+  await waitForMember(page, base)
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
   await page.waitForLoadState('networkidle')
 }
@@ -114,7 +125,7 @@ async function register(
   if (
     !(await page.getByRole('button', { name: '登录', exact: true }).count())
   ) {
-    await waitFor(async () => await identity(page, base), '注册后自动登录')
+    await waitForMember(page, base)
     return account
   }
   await page.getByRole('dialog').getByLabel('邮箱').fill(email)
@@ -126,7 +137,7 @@ async function register(
     .getByRole('dialog')
     .getByRole('button', { name: '登录', exact: true })
     .click()
-  await waitFor(async () => await identity(page, base), '注册后登录')
+  await waitForMember(page, base)
   await page.waitForLoadState('networkidle')
   return account
 }
@@ -237,12 +248,16 @@ async function accountTab(page, base, pageBase = base) {
 
 async function signOut(page, base, pageBase = base) {
   await accountTab(page, base, pageBase)
-  await page.getByRole('button', { name: '退出登录' }).click()
-  await waitFor(
-    async () => (await identity(page, base)) === null,
-    '退出服务端会话',
-  )
+  const [logout] = await Promise.all([
+    page.waitForResponse(
+      r =>
+        r.url().endsWith('/auth/sign-out') && r.request().method() === 'POST',
+    ),
+    page.getByRole('button', { name: '退出登录' }).click(),
+  ])
+  assert.equal(logout.status(), 200)
   await page.getByRole('button', { name: '游客', exact: true }).waitFor()
+  assert.equal((await readOwner(page, base))?.kind, 'anonymous')
 }
 
 export {
@@ -250,6 +265,7 @@ export {
   waitFor,
   api,
   identity,
+  readOwner,
   login,
   register,
   configure,
