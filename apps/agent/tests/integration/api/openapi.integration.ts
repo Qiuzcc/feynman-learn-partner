@@ -92,6 +92,13 @@ test('开发后端从完整注册表提供 OpenAPI，非回环监听不注册文
       'feynman-dev.session_token',
     )
     verifyDocument(registered, spec.paths)
+    assert.deepEqual(
+      registered
+        .filter(r => r.path === '/auth/*')
+        .map(r => r.method)
+        .sort(),
+      ['GET', 'POST'],
+    )
     for (const group of Object.values(spec.paths))
       for (const op of Object.values(
         group as Record<
@@ -246,6 +253,8 @@ const expected = [
   ],
 ]
 const excluded = new Set([
+  'GET /auth/*',
+  'POST /auth/*',
   'GET /docs',
   'GET /docs/scalar.js',
   'GET /openapi.json',

@@ -1,4 +1,3 @@
-import type { ApiRoute } from '@mastra/core/server'
 import { Mastra } from '@mastra/core/mastra'
 import { z } from 'zod'
 import type { BackendPools } from '../db/pools'
@@ -32,7 +31,6 @@ export type BackendStorageOptions = {
 
 export async function createBackendStorage(
   pools: BackendPools,
-  apiRoutes: ApiRoute[] = [],
   options?: BackendStorageOptions,
 ) {
   const store = createPostgresStorage(pools)
@@ -109,7 +107,6 @@ export async function createBackendStorage(
     storage: store,
     ...(observability && { observability }),
     logger: false,
-    server: { apiRoutes },
     ...(personalAssistant ? { agents: { personalAssistant } } : {}),
     ...(knowledgeDocWorkflow
       ? { workflows: { [KNOWLEDGE_DOC_WORKFLOW_ID]: knowledgeDocWorkflow } }
