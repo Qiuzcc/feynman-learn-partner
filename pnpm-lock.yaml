@@ -50,9 +50,6 @@ importers:
       '@mastra/core':
         specifier: ^1.87.0
         version: 1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7)
-      '@mastra/hono':
-        specifier: 1.7.31
-        version: 1.7.31(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(hono@4.13.24)(zod@4.6.7)
       '@mastra/memory':
         specifier: ^1.42.0
         version: 1.42.0(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(supports-color@7.2.0)
@@ -90,6 +87,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@mastra/hono':
+        specifier: 1.7.31
+        version: 1.7.31(@hono/node-server@2.1.12(hono@4.13.24))(@mastra/core@1.87.0(@opentelemetry/api@1.9.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.0.2)))(ai@7.1.1(zod@4.6.7))(rxjs@7.8.2)(supports-color@11.0.0)(valibot@1.6.0(typescript@7.0.2))(zod@4.6.7))(hono@4.13.24)(zod@4.6.7)
       '@scalar/api-reference':
         specifier: ^1.89.0
         version: 1.89.0(@oxc-project/types@0.161.0)(esbuild@0.28.2)(lightningcss@1.33.0)(rolldown@1.4.0)(rollup@4.70.0)(supports-color@11.0.0)(tailwindcss@4.3.3)(typescript@7.0.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
