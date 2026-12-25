@@ -8,12 +8,9 @@ import { createGuestCleanup } from '../services/guest/cleanup'
 import { ownerById } from '../auth/identity'
 import { serve } from '@hono/node-server'
 import { once } from 'node:events'
-import { Hono } from 'hono'
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { publicRoutes, identityRoutes } from './routes/system.routes'
 import { cors } from 'hono/cors'
-import { registerApiRoute } from '@mastra/core/server'
-import { MastraServer } from '@mastra/hono'
 import { createAuth, sessionCookieName, type AuthOptions } from '../auth/auth'
 import { mountAccessControl } from './middleware/access'
 import type { BackendPools } from '../db/pools'
@@ -127,23 +124,18 @@ export function createBackendApp(options: BackendOptions) {
   })
   mountDocuments(app, requireOwner, options.pools.db)
   mountRetellings(app, requireOwner, options.pools.db, options.publicServices)
-  const apiRoutes = (['GET', 'POST'] as const).map(method =>
-    registerApiRoute('/auth/*', {
-      method,
-      handler: c => auth.handler(c.req.raw),
-    }),
-  )
+  app.on(['GET', 'POST'], '/auth/*', c => auth.handler(c.req.raw))
   app.route('/', identityRoutes(requireOwner))
-  return { app, auth, requireOwner, apiRoutes }
+  return { app, auth, requireOwner }
 }
 
 export async function startBackend(options: BackendOptions) {
-  const { app, apiRoutes, requireOwner } = createBackendApp(options)
+  const { app, requireOwner } = createBackendApp(options)
   const documents =
     options.telemetry && options.telemetry !== noopTelemetry
       ? createDocumentObserver(options.telemetry)
       : undefined
-  const backend = await createBackendStorage(options.pools, apiRoutes, {
+  const backend = await createBackendStorage(options.pools, {
     publicServices: options.publicServices,
     documents,
     publicFetchImpl: options.publicFetchImpl,
@@ -264,9 +256,6 @@ export async function startBackend(options: BackendOptions) {
     }),
     openSpeech: options.openSpeech ?? openSpeech,
   })
-  const routes = new Hono()
-  await new MastraServer({ app: routes, mastra: backend.mastra }).init()
-  app.all('*', c => routes.fetch(c.req.raw))
   const server = serve({
     fetch: app.fetch,
     websocket: { server: streams.server },

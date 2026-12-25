@@ -8,7 +8,7 @@ import { createCredentials } from '../../../src/services/settings/credentials'
 test('关闭观测后业务读写正常，不初始化观测存储', async () => {
   const pools = await prepareBackendDatabase()
   try {
-    const backend = await createBackendStorage(pools, [], {
+    const backend = await createBackendStorage(pools, {
       credentials: createCredentials(randomBytes(32).toString('base64')),
       observabilityEnabled: false,
     })

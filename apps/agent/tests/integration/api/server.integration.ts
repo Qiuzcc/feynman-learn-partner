@@ -29,6 +29,34 @@ test('服务缺少有效凭据主密钥时拒绝启动', async () => {
   }
 })
 
+test('应用工厂直接处理认证请求并限制方法和路径', async t => {
+  const pools = await prepareBackendDatabase()
+  t.after(() => pools.close())
+  const baseURL = 'http://127.0.0.1:4198'
+  const { app } = createBackendApp({
+    pools,
+    baseURL,
+    origins: [baseURL],
+    secret: randomBytes(32).toString('hex'),
+    encryptionKey: randomBytes(32).toString('base64'),
+  })
+  const session = await app.request(baseURL + '/auth/get-session')
+  assert.equal(session.status, 200)
+  assert.equal(await session.json(), null)
+
+  const post = (path: string) =>
+    app.request(baseURL + path, {
+      method: 'POST',
+      headers: { origin: baseURL, 'content-type': 'application/json' },
+      body: '{}',
+    })
+  const invalid = await post('/auth/sign-in/email')
+  assert.equal(invalid.status, 400)
+  assert.equal((await invalid.json()).code, 'VALIDATION_ERROR')
+  assert.equal((await post('/auth/sign-in/anonymous')).status, 404)
+  assert.equal((await app.request(baseURL + '/auth/sign-in/email')).status, 404)
+})
+
 test('两端真实登录且只能访问白名单', async () => {
   const pools = await prepareBackendDatabase()
   const url = 'http://127.0.0.1:4198'
@@ -98,6 +126,23 @@ test('两端真实登录且只能访问白名单', async () => {
       [401, 401],
     )
     assert.equal(preflight.headers.get('access-control-allow-origin'), url)
+    assert.equal(
+      preflight.headers.get('access-control-allow-credentials'),
+      'true',
+    )
+    // 允许的前缀下，身份校验仍先于未匹配路由的 404。
+    const missing = (headers: Record<string, string>) =>
+      fetch(url + '/settings/unknown', { headers })
+    const { cookie, userId } = clients[0]!
+    assert.equal((await missing({})).status, 401)
+    assert.equal(
+      (await missing({ cookie, 'X-Expected-User-Id': 'stale' })).status,
+      409,
+    )
+    assert.equal(
+      (await missing({ cookie, 'X-Expected-User-Id': userId })).status,
+      404,
+    )
     const badOrigin = await fetch(`${url}/identity`, {
       headers: {
         cookie: clients[0]!.cookie,
