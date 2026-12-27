@@ -1,6 +1,5 @@
 import { platformModelName } from './models/model-options'
 import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
 import { FileText, ListTree } from 'lucide-react'
 import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
 import type {
@@ -16,6 +15,7 @@ import {
   supportsReasoning,
 } from './models/model-options'
 import {
+  ModelSetupHint,
   SettingsPage,
   SettingsCard,
   SettingsFeedback,
@@ -284,16 +284,7 @@ export function WorkflowSettings() {
               </div>
               {draft.mode === 'custom' &&
                 (models.length === 0 ? (
-                  <p className="mt-5 text-meta text-muted-foreground">
-                    暂无已连接的模型，请先在
-                    <Link
-                      className="text-primary underline"
-                      to="/settings/models"
-                    >
-                      模型管理
-                    </Link>
-                    中配置。
-                  </p>
+                  <ModelSetupHint className="mt-5" />
                 ) : (
                   <div className="mt-4 grid gap-4">
                     <div

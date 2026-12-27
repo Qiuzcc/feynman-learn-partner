@@ -9,7 +9,6 @@ import type { WorkflowStageModel } from '../schemas/settings'
 import { modelEntries, threadExecutions, userSettings } from '../db/schema'
 import {
   createRuntimeModel,
-  toMemoryOptions,
   toReasoningProviderOptions,
 } from '../mastra/models/model-registry'
 import type { SearchClient } from '../mastra/tools/search-client'
@@ -460,13 +459,6 @@ export function runtimeFor(deps: RuntimeDeps) {
     })
   }
 
-  function memoryOptions(requestContext: RequestContext) {
-    const request = readRequest(requestContext)
-    return toMemoryOptions({
-      contextUsageLimit: request.binding.contextUsageLimit,
-    } as Parameters<typeof toMemoryOptions>[0])
-  }
-
   return {
     usage,
     searchUnits: services.search?.provider === 'bailian' ? 2 : 1,
@@ -482,7 +474,6 @@ export function runtimeFor(deps: RuntimeDeps) {
     getRequestSearchClient,
     reasoningProviderOptions,
     generateSuggestions,
-    memoryOptions,
   }
 }
 

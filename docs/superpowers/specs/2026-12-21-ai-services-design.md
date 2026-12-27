@@ -37,7 +37,7 @@
 - 尚未接入任何能力时显示表单。已有任意连接或模型时显示[服务概览](../prototypes/2026-12-21-ai-services-overview.png)。概览分开显示可用模型数量、当前语音与搜索供应商和各自的可选数量。未测试与测试失败的历史连接单独标明，不能显示为正常。
 - 「接入更多服务」返回供应商表单。「高级配置（添加模型、切换搜索和语音供应商）」进入分项管理。保留原有深链接，访问分项页面时顶层仍选中「AI 服务」。返回、取消或离开不会提交草稿。
 - 沿用 [设置页签](../../../apps/web/src/features/settings/settings-tabs.tsx) 和 [路由记忆](../../../apps/web/src/features/settings/settings-route-storage.ts)。建议新增 `/settings/ai-services`，保留 `/settings/models`、`/settings/web-search`、`/settings/speech`，由这三条路由共用二级导航。保留键盘导航、窄屏滚动和深浅主题。
-- 同步更新[登录后跳转白名单](../../../apps/web/src/app/workspace/use-auth-navigation.ts)和[设置默认路由](../../../apps/web/src/routes/settings/index.tsx)。模型选择器和复述准备页的原有链接仍直达对应分项。
+- 同步更新[登录后跳转白名单](../../../apps/web/src/app/workspace/use-auth-navigation.ts)和[设置默认路由](../../../apps/web/src/routes/settings/index.tsx)。模型选择器、会话配置、工作流和复述准备页缺少配置时，统一引导至 `/settings/ai-services`。复述同时缺少模型和语音识别时只显示一个入口。
 
 ### 接入表单
 

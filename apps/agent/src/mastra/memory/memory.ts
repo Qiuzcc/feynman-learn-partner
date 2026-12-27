@@ -10,19 +10,6 @@ import { chatProfilePatchSchema } from './profile'
 
 export { OBSERVATION_MESSAGE_TOKENS } from '../models/model-registry'
 
-type ObservationalMemoryObject = Exclude<
-  MemoryConfigInternal['observationalMemory'],
-  boolean | undefined
->
-
-type RuntimeMemoryConfig = Omit<MemoryConfigInternal, 'observationalMemory'> & {
-  observationalMemory?:
-    | boolean
-    | (ObservationalMemoryObject & {
-        messageTokens?: number
-      })
-}
-
 const toolInput = z.strictObject({ memory: chatProfilePatchSchema })
 
 class AgentMemory extends Memory {
@@ -71,31 +58,6 @@ ${data || '{}'}
 
     return super.updateThread({ ...args, metadata })
   }
-
-  override getMergedThreadConfig(
-    config?: RuntimeMemoryConfig,
-  ): MemoryConfigInternal {
-    const observationalMemory = config?.observationalMemory
-    if (
-      !observationalMemory ||
-      typeof observationalMemory === 'boolean' ||
-      observationalMemory.messageTokens === undefined
-    ) {
-      return super.getMergedThreadConfig(config)
-    }
-
-    const { messageTokens, ...rest } = observationalMemory
-    return super.getMergedThreadConfig({
-      ...config,
-      observationalMemory: {
-        ...rest,
-        observation: {
-          ...observationalMemory.observation,
-          messageTokens,
-        },
-      },
-    })
-  }
 }
 
 export function createAgentMemory(
@@ -131,4 +93,32 @@ export function createAgentMemory(
       },
     },
   })
+}
+
+export async function syncObservationThreshold(
+  memory: Memory,
+  threadId: string,
+  resourceId: string,
+  limit: number | null,
+  signal?: AbortSignal,
+): Promise<void> {
+  signal?.throwIfAborted()
+  const engine = await memory.omEngine
+  if (!engine) return
+  const messageTokens =
+    limit == null ? OBSERVATION_MESSAGE_TOKENS : Math.floor(limit * 0.8)
+  // 只比较会话阈值，传空数组避免每次聊天都重新加载并统计历史消息。
+  const { threshold } = await engine.getStatus({
+    threadId,
+    resourceId,
+    messages: [],
+  })
+  signal?.throwIfAborted()
+  if (threshold === messageTokens) return
+  await memory.updateObservationalMemoryConfig({
+    threadId,
+    resourceId,
+    config: { observation: { messageTokens } },
+  })
+  signal?.throwIfAborted()
 }

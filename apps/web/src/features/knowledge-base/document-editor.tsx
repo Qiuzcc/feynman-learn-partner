@@ -14,8 +14,9 @@ import { ConfirmDialog } from './confirm-dialog'
 
 export type DocumentEditorProps = {
   navigation: DocumentNavigation
-  favoritePending: boolean
+  metadataPending: boolean
   onToggleFavorite: () => void
+  onRename: (name: string) => void
   document: KnowledgeDocumentDetail
   draft: string
   isEditing: boolean
@@ -46,11 +47,9 @@ function estimateMinutes(content: string) {
 
 function DocumentIntro({
   document,
-  hideTitle,
   editing,
 }: {
   document: KnowledgeDocumentDetail
-  hideTitle: boolean
   editing: boolean
 }) {
   const date = new Date(document.updatedAt)
@@ -58,16 +57,11 @@ function DocumentIntro({
   return (
     <div
       className={
-        'mb-2.5 border-b pt-12 pb-6 @max-[601px]:pt-7 ' +
+        'mb-2.5 border-b pt-8 pb-5 @max-[601px]:pt-7 ' +
         (editing ? 'border-primary' : '')
       }
     >
-      {!hideTitle && (
-        <h1 className="document-title text-hero leading-[1.4] font-bold tracking-tight wrap-anywhere">
-          {document.title}
-        </h1>
-      )}
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-meta text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-meta text-muted-foreground">
         {Number.isFinite(date.getTime()) && (
           <time
             dateTime={document.updatedAt}
@@ -90,8 +84,9 @@ function DocumentIntro({
 
 export function DocumentEditor({
   navigation,
-  favoritePending,
+  metadataPending,
   onToggleFavorite,
+  onRename,
   document,
   draft,
   isEditing,
@@ -114,10 +109,9 @@ export function DocumentEditor({
   onCancel,
   onConfirmSave,
 }: DocumentEditorProps) {
-  const [titleMatch, setTitleMatch] = useState(false)
   const [headings, setHeadings] = useState<MarkdownHeading[]>([])
-  const { viewport, article, sidebar, toggle, progress, expanded, crumb } =
-    useDocumentOutline(document.title, headings)
+  const { viewport, article, sidebar, toggle, progress, expanded } =
+    useDocumentOutline(headings)
   const favoriteLabel = document.favorite ? '取消收藏' : '收藏文档'
   return (
     <section
@@ -125,7 +119,9 @@ export function DocumentEditor({
       aria-label="知识库文档编辑器"
     >
       <DocumentToolbar
-        title={crumb}
+        title={document.title}
+        onRename={onRename}
+        renameDisabled={metadataPending || saving}
         navigation={navigation}
         onBack={onBack}
         disabled={saving}
@@ -136,7 +132,7 @@ export function DocumentEditor({
             aria-pressed={document.favorite}
             aria-label={favoriteLabel}
             title={favoriteLabel}
-            disabled={favoritePending}
+            disabled={metadataPending}
             onClick={onToggleFavorite}
             className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted aria-pressed:text-amber-500 disabled:opacity-50"
           >
@@ -171,6 +167,7 @@ export function DocumentEditor({
             type="button"
             aria-label="导出为 Markdown"
             title="导出为 Markdown"
+            disabled={metadataPending}
             onClick={onExport}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-meta text-muted-foreground hover:bg-muted @max-[601px]:px-2"
           >
@@ -182,7 +179,7 @@ export function DocumentEditor({
           type="button"
           className="bg-primary hover:bg-primary-hover text-primary-foreground inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-meta font-medium disabled:opacity-50"
           disabled={
-            favoritePending || (isEditing && (!editorReady || !dirty || saving))
+            metadataPending || (isEditing && (!editorReady || !dirty || saving))
           }
           aria-busy={saving || undefined}
           onClick={isEditing ? onUpdate : onEdit}
@@ -202,16 +199,11 @@ export function DocumentEditor({
       <div ref={viewport} className="min-h-0 flex-1 overflow-y-auto">
         <div className="document-layout" data-pinned={expanded || undefined}>
           <article ref={article} className="min-w-0 [--editor-gutter:0px]">
-            <DocumentIntro
-              document={document}
-              editing={isEditing}
-              hideTitle={isEditing && titleMatch}
-            />
+            <DocumentIntro document={document} editing={isEditing} />
             <AsyncMarkdownEditor
               onReadyChange={onReadyChange}
               onHeadingsChange={setHeadings}
-              readingTitle={document.title}
-              onTitleMatch={setTitleMatch}
+              decorateReading
               density="comfortable"
               ref={editorRef}
               key={editorSession}

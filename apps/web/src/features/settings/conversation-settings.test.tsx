@@ -1,4 +1,5 @@
 import { withWorkspaceScope } from '@/test/workspace-scope'
+import { renderWithProbeRouter } from '@/test/router'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -185,7 +186,7 @@ describe('ConversationSettings', () => {
     expect(screen.getByLabelText('上下文窗口用量上限')).toHaveValue('200000')
   })
 
-  it('shows the model placeholder only when no connected model exists', async () => {
+  it('offers AI services instead of saving when no model is connected', async () => {
     apiMocks.getSettings.mockResolvedValue({
       ...snapshot,
       models: [],
@@ -195,13 +196,16 @@ describe('ConversationSettings', () => {
         contextUsageLimit: null,
       },
     })
-    render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
-    await screen.findByLabelText('默认模型')
-
-    expect(
-      screen.getByRole('option', { name: '请选择默认模型' }),
-    ).toBeInTheDocument()
+    const Workspace = withWorkspaceScope()
+    const { router } = await renderWithProbeRouter(
+      <Workspace>
+        <ConversationSettings />
+      </Workspace>,
+    )
+    expect(await screen.findByLabelText('默认模型')).toHaveValue('')
     expect(screen.getByRole('button', { name: '保存设置' })).toBeDisabled()
+    await userEvent.setup().click(screen.getByRole('link'))
+    expect(router.state.location.pathname).toBe('/settings/ai-services')
   })
 
   it('saves the selected reasoning and context values', async () => {

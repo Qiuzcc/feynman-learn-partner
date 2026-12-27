@@ -1,16 +1,18 @@
 import { PageReadyContext } from '@/components/workspace/page-ready'
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProbeRouter } from '@/test/router'
+import { ConversationApiError } from '@/lib/http/request'
 import type { KnowledgeDocumentSummary } from '@/lib/http/rpc-types'
 import { KnowledgePage } from './knowledge-page'
 
 const apiMocks = vi.hoisted(() => ({
   importMarkdown: vi.fn(),
+  renameKnowledgeDocument: vi.fn(),
   listKnowledgeDocuments: vi.fn(),
   setKnowledgeDocumentFavorite: vi.fn(),
   deleteKnowledgeDocument: vi.fn(),
@@ -92,6 +94,249 @@ afterEach(() => {
 })
 
 describe('KnowledgeRoute', () => {
+  it('列表行内重命名只提交一次，刷新当前收藏筛选', async () => {
+    const user = userEvent.setup()
+    const updated = { ...document, title: '新版说明', favorite: true }
+    apiMocks.listKnowledgeDocuments.mockResolvedValue([
+      { ...document, favorite: true },
+    ])
+    const request = deferred<KnowledgeDocumentSummary>()
+    apiMocks.renameKnowledgeDocument.mockReturnValueOnce(request.promise)
+    await renderRoute()
+    await user.click(screen.getByRole('tab', { name: '收藏' }))
+    await user.click(
+      await screen.findByRole('button', { name: '重命名 项目说明' }),
+    )
+    const input = screen.getByRole('textbox', { name: '文档名称' })
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue(document.title)
+    await user.clear(input)
+    await user.type(input, '  新版说明  {Enter}')
+    expect(apiMocks.renameKnowledgeDocument).toHaveBeenCalledExactlyOnceWith(
+      document.id,
+      updated.title,
+    )
+    expect(screen.getByRole('button', { name: '删除 项目说明' })).toBeDisabled()
+    apiMocks.listKnowledgeDocuments.mockResolvedValue([updated])
+    const reads = apiMocks.listKnowledgeDocuments.mock.calls.length
+    await act(async () => request.resolve(updated))
+    expect(
+      await screen.findByRole('button', { name: '打开 新版说明' }),
+    ).toBeEnabled()
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(reads + 1)
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith({
+      tab: 'favorites',
+      query: '',
+      sort: 'recent',
+    })
+  })
+
+  it('列表重命名取消、空名称和未变更不写入，失败后可以重试', async () => {
+    const user = userEvent.setup()
+    apiMocks.renameKnowledgeDocument.mockRejectedValueOnce(new Error('failed'))
+    await renderRoute()
+    const rename = await screen.findByRole('button', {
+      name: '重命名 项目说明',
+    })
+    for (const value of ['取消{Escape}', '  {Enter}', '项目说明{Enter}']) {
+      await user.click(rename)
+      const input = screen.getByRole('textbox', { name: '文档名称' })
+      await user.clear(input)
+      await user.type(input, value)
+      expect(
+        screen.getByRole('button', { name: '打开 项目说明' }),
+      ).toBeEnabled()
+    }
+    expect(apiMocks.renameKnowledgeDocument).not.toHaveBeenCalled()
+    await user.click(rename)
+    const input = screen.getByRole('textbox', { name: '文档名称' })
+    fireEvent.change(input, { target: { value: '新名称' } })
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(apiMocks.renameKnowledgeDocument).not.toHaveBeenCalled()
+    await user.tab()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(rename).toBeEnabled()
+    expect(screen.getByRole('button', { name: '打开 项目说明' })).toBeEnabled()
+  })
+
+  describe('批量导入', () => {
+    const first = new File(['甲'], '笔记.md')
+    const second = new File(['乙'], '补充.markdown')
+    const empty = new File([' '], '空.md')
+
+    async function fromRetelling() {
+      const onReturn = vi.fn()
+      const view = await renderWithProbeRouter(
+        <TestWorkspace>
+          <KnowledgePage
+            fromRetelling
+            onReturn={onReturn}
+            sidebarCollapsed={false}
+            onToggleSidebar={vi.fn()}
+          />
+        </TestWorkspace>,
+      )
+      await screen.findByText('项目说明')
+      return {
+        onReturn,
+        input: screen.getByLabelText('选择 Markdown 文件'),
+        unmount: view.unmount,
+      }
+    }
+
+    it('按选择顺序串行提交同名文件，更新进度并在整批完成后只刷新一次', async () => {
+      const one = deferred<KnowledgeDocumentSummary>()
+      const two = deferred<KnowledgeDocumentSummary>()
+      apiMocks.importMarkdown
+        .mockReturnValueOnce(one.promise)
+        .mockReturnValueOnce(two.promise)
+      await renderRoute()
+      await screen.findByText('项目说明')
+      const input = screen.getByLabelText('选择 Markdown 文件')
+      const button = screen.getByRole('button', { name: /导入 Markdown/ })
+      await userEvent.upload(input, [first, new File(['乙'], first.name)])
+      await waitFor(() =>
+        expect(apiMocks.importMarkdown).toHaveBeenCalledOnce(),
+      )
+      expect(button).toHaveTextContent('1/2')
+      expect(input).toBeDisabled()
+      expect(apiMocks.importMarkdown).toHaveBeenCalledWith({
+        fileName: first.name,
+        content: '甲',
+      })
+      await act(async () => one.resolve(document))
+      await waitFor(() =>
+        expect(apiMocks.importMarkdown).toHaveBeenCalledTimes(2),
+      )
+      expect(apiMocks.importMarkdown).toHaveBeenLastCalledWith({
+        fileName: first.name,
+        content: '乙',
+      })
+      expect(button).toHaveTextContent('2/2')
+      expect(button).toBeDisabled()
+      expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledOnce()
+      await act(async () => two.resolve(document))
+      await waitFor(() =>
+        expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(2),
+      )
+      expect(screen.getByRole('status')).toHaveTextContent('2')
+      expect(input).toBeEnabled()
+    })
+
+    it('校验或提交失败后继续导入，展示失败文件并保留复述返回入口', async () => {
+      const { input, onReturn } = await fromRetelling()
+      apiMocks.importMarkdown.mockRejectedValueOnce(new Error('请求失败'))
+      apiMocks.listKnowledgeDocuments.mockResolvedValueOnce([
+        document,
+        { ...document, id: 'doc-2', title: '乙' },
+      ])
+      await userEvent.upload(input, [empty, first, second])
+      expect(await screen.findByText('乙')).toBeInTheDocument()
+      expect(apiMocks.importMarkdown).toHaveBeenCalledTimes(2)
+      expect(apiMocks.importMarkdown).toHaveBeenLastCalledWith({
+        fileName: second.name,
+        content: '乙',
+      })
+      const alert = screen.getByRole('alert')
+      expect(alert).toHaveTextContent(empty.name)
+      expect(alert).toHaveTextContent(first.name)
+      expect(alert).not.toHaveTextContent(second.name)
+      expect(onReturn).not.toHaveBeenCalled()
+      await userEvent.click(
+        within(alert).getByRole('button', { name: /返回复述/ }),
+      )
+      expect(onReturn).toHaveBeenCalledOnce()
+    })
+
+    it('全部失败保留原列表，重选成功后清除失败详情', async () => {
+      await renderRoute()
+      await screen.findByText('项目说明')
+      const input = screen.getByLabelText('选择 Markdown 文件')
+      await userEvent.upload(input, [
+        empty,
+        new File([new Uint8Array([255])], '编码.md'),
+      ])
+      const alert = await screen.findByRole('alert')
+      expect(within(alert).getAllByRole('listitem')).toHaveLength(2)
+      expect(apiMocks.importMarkdown).not.toHaveBeenCalled()
+      expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledOnce()
+      expect(screen.getByText('项目说明')).toBeInTheDocument()
+      await userEvent.upload(input, [first, second])
+      await waitFor(() =>
+        expect(apiMocks.importMarkdown).toHaveBeenCalledTimes(2),
+      )
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('游客库满后不再读取剩余文件，区分提交失败和跳过的数量', async () => {
+      conversationState.scope = { ...testScope, kind: 'anonymous' }
+      await renderRoute()
+      await screen.findByText('项目说明')
+      const next = new File(['丙'], '剩余.md')
+      const read = vi.spyOn(next, 'arrayBuffer')
+      apiMocks.importMarkdown
+        .mockResolvedValueOnce(document)
+        .mockRejectedValueOnce(
+          new ConversationApiError(
+            'full',
+            409,
+            undefined,
+            'guest_library_full',
+          ),
+        )
+      await userEvent.upload(screen.getByLabelText('选择 Markdown 文件'), [
+        first,
+        second,
+        next,
+        empty,
+      ])
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(second.name)
+      expect(alert).toHaveTextContent('2')
+      expect(within(alert).getAllByRole('listitem')).toHaveLength(1)
+      expect(read).not.toHaveBeenCalled()
+      expect(apiMocks.importMarkdown).toHaveBeenCalledTimes(2)
+      await waitFor(() =>
+        expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(2),
+      )
+    })
+
+    it('全部成功才自动返回复述一次', async () => {
+      const { input, onReturn } = await fromRetelling()
+      const last = deferred<KnowledgeDocumentSummary>()
+      apiMocks.importMarkdown
+        .mockResolvedValueOnce(document)
+        .mockReturnValueOnce(last.promise)
+      await userEvent.upload(input, [first, second])
+      await waitFor(() =>
+        expect(apiMocks.importMarkdown).toHaveBeenCalledTimes(2),
+      )
+      expect(onReturn).not.toHaveBeenCalled()
+      await act(async () => last.resolve(document))
+      expect(onReturn).toHaveBeenCalledOnce()
+    })
+
+    it.each(['释放工作区', '离开页面'])(
+      '%s停止后续提交和跳转',
+      async action => {
+        const controller = new AbortController()
+        conversationState.scope = { ...testScope, signal: controller.signal }
+        const { input, onReturn, unmount } = await fromRetelling()
+        const pending = deferred<KnowledgeDocumentSummary>()
+        apiMocks.importMarkdown.mockReturnValueOnce(pending.promise)
+        fireEvent.change(input, { target: { files: [first, second] } })
+        await waitFor(() =>
+          expect(apiMocks.importMarkdown).toHaveBeenCalledOnce(),
+        )
+        if (action === '释放工作区') controller.abort()
+        else unmount()
+        await act(async () => pending.resolve(document))
+        expect(apiMocks.importMarkdown).toHaveBeenCalledOnce()
+        expect(onReturn).not.toHaveBeenCalled()
+      },
+    )
+  })
+
   async function requestsForInvalidFiles() {
     await renderRoute()
     await screen.findByText('项目说明')

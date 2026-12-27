@@ -1,27 +1,3 @@
-const normalize = (value: string) => value.trim().replace(/\s+/g, ' ')
-
-export function matchesTitle(first: Element | null, title: string) {
-  return (
-    !!first &&
-    /^H[1-6]$/.test(first.tagName) &&
-    normalize(first.textContent ?? '') === normalize(title)
-  )
-}
-
-export function firstContent(body: Element) {
-  return (
-    Array.from(body.children).find(
-      el =>
-        !el.matches('.ProseMirror-widget,.prosemirror-virtual-cursor') &&
-        !(
-          el.matches('p') &&
-          !el.textContent?.trim() &&
-          !el.querySelector('img,[data-type]')
-        ),
-    ) ?? null
-  )
-}
-
 // Crepe renders HTML as non-editable text atoms. Only decorate their presentation:
 // never replace the atom, interpret the HTML or send a transaction to the editor.
 function disclosure(atom: HTMLElement, text: string) {
@@ -57,20 +33,12 @@ function disclosure(atom: HTMLElement, text: string) {
   }
 }
 
-function decorate(
-  body: Element,
-  title: string,
-  onMatch?: (value: boolean) => void,
-) {
+function decorate(body: Element) {
   const dispose: Array<() => void> = []
   const hide = (node: Element) => {
     node.setAttribute('hidden', '')
     dispose.push(() => node.removeAttribute('hidden'))
   }
-  const first = firstContent(body)
-  const matched = matchesTitle(first, title)
-  onMatch?.(matched)
-  if (first && matched) hide(first)
   for (const paragraph of body.querySelectorAll(
     'p:has(span[data-type="html"])',
   )) {
@@ -101,17 +69,13 @@ function decorate(
   return () => dispose.forEach(undo => undo())
 }
 
-export function observeReading(
-  root: HTMLElement,
-  title: string,
-  onMatch?: (value: boolean) => void,
-) {
+export function observeReading(root: HTMLElement) {
   let undo: (() => void) | undefined
   const sync = () => {
     const body = root.querySelector('.milkdown > .ProseMirror')
     if (!body) return
     undo?.()
-    undo = decorate(body, title, onMatch)
+    undo = decorate(body)
   }
   const observer = new MutationObserver(changes => {
     if (

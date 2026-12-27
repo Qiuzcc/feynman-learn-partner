@@ -3,7 +3,7 @@ import { startDesktopTelemetry, trusted, type DesktopConfig } from './telemetry'
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { app, BrowserWindow, dialog, Menu, WebContentsView } from 'electron'
 import type { MenuItemConstructorOptions, Session } from 'electron'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -190,6 +190,14 @@ async function start(): Promise<void> {
   installMicrophonePermissions(appSession, allowedOrigins)
   buildMenu()
   createWindow(allowedOrigins, appSession)
+}
+
+// 单实例锁和持久化会话都要在开发版目录下创建。
+if (isDev && !app.isPackaged) {
+  const devData = join(app.getPath('appData'), app.getName() + '-dev')
+  mkdirSync(devData, { recursive: true })
+  app.setPath('userData', devData)
+  app.setPath('sessionData', devData)
 }
 
 if (!app.requestSingleInstanceLock()) {

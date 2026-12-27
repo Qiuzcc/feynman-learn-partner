@@ -19,7 +19,6 @@ import {
   modelEntries,
   threadExecutions,
 } from '../../db/schema'
-import { firstHeadingTitle } from '../../mastra/workflows/knowledge-doc-transcript'
 import { ExecutionError } from '../execution/execution'
 import type { BackendPools } from '../../db/pools'
 import type { Ref } from '../settings/settings'
@@ -70,55 +69,13 @@ function validateContentLength(content: string) {
     throw new DocumentError(400, 'Invalid content length')
 }
 
-// 下划线标题必须以普通段落开始。列表、引用等块后面的 --- 是分隔线。
-function setextCandidate(line: string): string {
-  if (!/^ {0,3}\S/.test(line)) return ''
-  const text = line.trim()
-  if (
-    text.startsWith('>') ||
-    /^(?:[-+*]|\d{1,9}[.)]|#{1,6})(?:[ \t]|$)/.test(text)
-  )
-    return ''
-  if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(text.replace(/[ \t]/g, ''))) return ''
-  return text
-}
-
-// 导入的笔记可能从任意级别的标题开始，代码块中的 # 注释不作为标题。
-function importedTitle(content: string): string | undefined {
-  let fence: string | undefined
-  let previous = ''
-  for (const line of content.split(/\r\n?|\n/)) {
-    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
-    if (fence) {
-      if (marker?.startsWith(fence) && line.trim() === marker) fence = undefined
-      continue
-    }
-    if (marker) {
-      fence = marker
-      previous = ''
-      continue
-    }
-    const title = /^ {0,3}#{1,6}([ \t].*)$/
-      .exec(line)?.[1]
-      ?.trimEnd()
-      .replace(/[ \t]#+$/, '')
-      .trim()
-    if (title) return title
-    if (previous && /^ {0,3}(?:=+|-+)[ \t]*$/.test(line)) return previous
-    previous = setextCandidate(line)
-  }
-}
-
 type DocumentOwner = { userId: string; kind?: 'anonymous' | 'member' }
 export async function assertGuestDocumentWrite(
   tx: Tx,
   owner: DocumentOwner,
-  content: string,
   creating: boolean,
 ) {
   if (owner.kind !== 'anonymous') return
-  if (Array.from(content).length > limits.characters)
-    throw new DocumentError(400, 'guest_document_too_long')
   const [row] = await tx
     .select()
     .from(guestWorkspaces)
@@ -350,14 +307,14 @@ export class DocumentStore {
     if (!content.trim() || /(?![\t\r\n])[\p{Cc}\p{Cs}]/u.test(content))
       throw new DocumentError(400, 'Invalid Markdown text')
     return this.db.transaction(async tx => {
-      await assertGuestDocumentWrite(tx, this.owner, content, true)
+      await assertGuestDocumentWrite(tx, this.owner, true)
       const [row] = await tx
         .insert(knowledgeDocuments)
         .values({
           id: randomUUID(),
           userId: this.owner.userId,
           sourceType: 'imported',
-          title: importedTitle(content) ?? stem,
+          title: stem,
           content,
         })
         .returning()
@@ -418,7 +375,7 @@ export class DocumentStore {
       if (run.savedAt) throw new DocumentError(409, 'Run already saved')
       const id = randomUUID()
       const now = new Date()
-      await assertGuestDocumentWrite(tx, this.owner, content, true)
+      await assertGuestDocumentWrite(tx, this.owner, true)
       await tx.insert(knowledgeDocuments).values({
         id,
         userId: this.owner.userId,
@@ -522,19 +479,23 @@ export class DocumentStore {
   }
   async update(id: string, content: string) {
     validateContentLength(content)
-    const old = await this.get(id)
+    return this.updateFields(id, { content })
+  }
+  async rename(id: string, title: string) {
+    const name = title.trim()
+    if (!name || /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(name))
+      throw new DocumentError(400, 'Invalid document title')
+    return this.updateFields(id, { title: name })
+  }
+  private async updateFields(
+    id: string,
+    fields: { content: string } | { title: string },
+  ) {
     return this.db.transaction(async tx => {
-      await assertGuestDocumentWrite(tx, this.owner, content, false)
-      const rows = await tx
+      await assertGuestDocumentWrite(tx, this.owner, false)
+      const [row] = await tx
         .update(knowledgeDocuments)
-        .set({
-          content,
-          title:
-            (old.sourceType === 'imported'
-              ? importedTitle(content)
-              : firstHeadingTitle(content)) ?? old.title,
-          updatedAt: new Date(),
-        })
+        .set({ ...fields, updatedAt: new Date() })
         .where(
           and(
             eq(knowledgeDocuments.id, id),
@@ -542,7 +503,8 @@ export class DocumentStore {
           ),
         )
         .returning()
-      return detail(rows[0]!)
+      if (!row) throw new DocumentError(404, 'Document not found')
+      return detail(row)
     })
   }
   async setFavorite(id: string, favorite: boolean) {

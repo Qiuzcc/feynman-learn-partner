@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { withWorkspaceScope } from '@/test/workspace-scope'
+import { renderWithProbeRouter } from '@/test/router'
 import type { WorkflowModels } from '@/lib/http/rpc-types'
 import type { SettingsView } from './api'
 import { WorkflowSettings } from './workflow-settings'
@@ -77,6 +78,20 @@ beforeEach(() => {
 const combo = (name: string) => screen.getByRole('combobox', { name })
 const save = () => screen.getByRole('button', { name: '保存设置' })
 const changeMode = (name: string) => screen.findByRole('radio', { name })
+
+it('opens AI services for a custom workflow without connected models', async () => {
+  const user = userEvent.setup()
+  api.getSettings.mockResolvedValue({ ...settings, models: [] })
+  const Workspace = withWorkspaceScope()
+  const { router } = await renderWithProbeRouter(
+    <Workspace>
+      <WorkflowSettings />
+    </Workspace>,
+  )
+  await user.click(await changeMode('单独设置'))
+  await user.click(screen.getByRole('link'))
+  expect(router.state.location.pathname).toBe('/settings/ai-services')
+})
 
 it('requires both stages and clears custom settings only on save', async () => {
   const user = userEvent.setup()

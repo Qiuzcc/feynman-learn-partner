@@ -72,11 +72,21 @@ export const visit = createRoute({
   },
 })
 export const update = createRoute({
-  ...operation('知识文档', 'update', '更新正文'),
+  ...operation('知识文档', 'update', '更新正文或重命名文档（每次仅修改一项）'),
   method: 'patch',
   path: '/knowledge-docs/{id}',
   middleware: acceptJson,
-  request: { body: body(z.object({ content: documentContent })), params },
+  request: {
+    body: body(
+      z.union([
+        z.strictObject({ content: documentContent }),
+        z.strictObject({
+          title: z.string().describe('去除首尾空白后非空的单行文档标题'),
+        }),
+      ]),
+    ),
+    params,
+  },
   responses: {
     ...commonResponses,
     404: notFound,

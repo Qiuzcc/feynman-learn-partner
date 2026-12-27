@@ -5,12 +5,13 @@ import type { MastraDBMessage } from '@mastra/core/agent'
 import type { ConversationMessagesPage } from '../../../src/schemas/conversations'
 import { eq } from 'drizzle-orm'
 import { user } from '../../../src/db/schema'
-import { replaceLatestUserMessage } from '../../../src/services/conversation/latest-user-edit'
+import { startProviders } from '../../helpers/providers'
 import { prepareBackendDatabase, registerClient } from '../../helpers/backend'
 import { startBackend } from '../../../src/api/server'
 
 test('重启后会话分页、分支补偿与编辑后的观察记忆', async t => {
   const pools = await prepareBackendDatabase()
+  const provider = await startProviders()
   const url = 'http://127.0.0.1:4223'
   const options = {
     pools,
@@ -19,7 +20,10 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
     secret: randomBytes(32).toString('hex'),
     encryptionKey: randomBytes(32).toString('base64'),
     registrationOpen: true,
-    modelTester: async () => [{ modelId: 'local', success: true as const }],
+    modelTester: async () => [
+      { modelId: 'local', success: true as const },
+      { modelId: 'other', success: true as const },
+    ],
   }
   let server = await startBackend(options)
   const suffix = randomUUID()
@@ -32,6 +36,7 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
           .delete(user)
           .where(eq(user.email, 'backend-' + suffix + '@test.invalid'))
       } finally {
+        await provider.close()
         await pools.close()
       }
     }
@@ -61,7 +66,7 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
     {
       providerId: 'local',
       providerName: 'Local',
-      baseUrl: 'http://127.0.0.1:1/v1',
+      baseUrl: provider.url,
       apiKey: 'synthetic',
       models: [
         {
@@ -69,12 +74,19 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
           contextWindow: 200000,
           reasoningLevels: ['high'],
         },
+        { modelId: 'other', contextWindow: 200000, reasoningLevels: [] },
       ],
     },
     initial.version,
   )
   assert.equal(settings.status, 200)
-  const modelEntryId = (await settings.json()).models[0].id
+  const { models } = await settings.json()
+  const modelEntryId = models.find(
+    (m: { modelId: string }) => m.modelId === 'local',
+  ).id
+  const otherModelId = models.find(
+    (m: { modelId: string }) => m.modelId === 'other',
+  ).id
   const created = await request('/conversations', 'POST', {
     modelConfig: {
       modelEntryId,
@@ -143,43 +155,49 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
     ids,
   )
 
-  // Keep PostgreSQL and real thread cloning. Replace only the external observer.
-  const memory = server.memory
-  const store = await server.store.getStore('memory')
-  assert.ok(store)
+  const usage = async (id: string) => {
+    const response = await request('/context/usage?threadId=' + id)
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  // 只替换外部观察调用，保留引擎的记录初始化、配置更新和清除逻辑。
+  const om = await server.memory.omEngine
+  assert.ok(om)
   let fail = false
-  const om = {
-    getRecord: (id: string) => store.getObservationalMemory(id, userId),
-    clear: (id: string) => store.clearObservationalMemory(id, userId),
-    observe: async ({
-      threadId: id,
-      messages: input,
-    }: {
-      threadId: string
-      messages: MastraDBMessage[]
-    }) => {
+  t.mock.method(
+    om,
+    'observe',
+    async (opts: Parameters<typeof om.observe>[0]) => {
       if (fail) throw new Error('synthetic observation failure')
-      await store.initializeObservationalMemory({
-        threadId: id,
-        resourceId: userId,
-        scope: 'thread',
-        config: {},
-      })
-      const record = await store.getObservationalMemory(id, userId)
-      assert.ok(record)
-      await store.updateActiveObservations({
+      assert.equal(opts.force, true)
+      const { threadId: id, resourceId, messages: input } = opts
+      assert.equal(resourceId, userId)
+      const observed =
+        input ??
+        (await server.memory.recall({ threadId: id, perPage: false })).messages
+      const record = await om.getOrCreateRecord(id, resourceId)
+      await om.getStorage().updateActiveObservations({
         id: record.id,
         observations: 'seen',
         tokenCount: 1,
         lastObservedAt: new Date(),
-        observedMessageIds: input.map(m => m.id),
+        observedMessageIds: observed.map(m => m.id),
       })
+      return {
+        observed: true,
+        reflected: false,
+        record: await om.getRecord(id, resourceId),
+      }
     },
-  }
-  Object.defineProperty(memory, 'omEngine', {
-    value: Promise.resolve(om),
-    configurable: true,
-  })
+  )
+  const compact = await request('/context/compact', 'POST', { threadId })
+  assert.equal(compact.status, 200)
+  assert.equal((await compact.json()).usage.messageThreshold, 160_000)
+  assert.ok(
+    (await om.getRecord(threadId, userId))?.observedMessageIds?.includes(
+      ids[2]!,
+    ),
+  )
   const fork = () => request(path + '/forks', 'POST', { messageId: ids[1] })
   fail = true
   assert.equal((await fork()).status, 500)
@@ -188,45 +206,108 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
     1,
   )
   fail = false
+  const failedUpdate = t.mock.method(
+    server.memory,
+    'updateObservationalMemoryConfig',
+    async () => {
+      throw new Error('synthetic branch threshold failure')
+    },
+  )
+  assert.equal((await fork()).status, 500)
+  assert.equal(failedUpdate.mock.callCount(), 1)
+  failedUpdate.mock.restore()
+  assert.equal(
+    (await (await request('/conversations')).json()).conversations.length,
+    1,
+  )
+  assert.equal((await usage(threadId)).messageThreshold, 160_000)
   const response = await fork()
   assert.equal(response.status, 200)
   const branch = await response.json()
+  const branchId = branch.conversation.id
+  assert.equal((await usage(branchId)).messageThreshold, 160_000)
   assert.notEqual(branch.conversation.id, threadId)
   assert.deepEqual(
     branch.messages.map((m: { parts: { text: string }[] }) => m.parts[0]!.text),
     ['one', 'two'],
   )
   assert.deepEqual(
-    (await om.getRecord(branch.conversation.id))?.observedMessageIds,
+    (await om.getRecord(branchId, userId))?.observedMessageIds,
     branch.messages.map((m: { id: string }) => m.id),
   )
-  await om.observe({ threadId, messages })
-  const edit = async (id: string, from: string) => {
-    const next = randomUUID()
-    await replaceLatestUserMessage({
-      memory,
-      threadId: id,
-      resourceId: userId,
+  const chat = (id: string, next: string, from?: string) =>
+    request('/chat/personalAssistant', 'POST', {
+      memory: { thread: id },
       replaceFromMessageId: from,
-      newMessage: {
-        role: 'user',
-        id: next,
-        parts: [{ type: 'text', text: 'edited' }],
-      },
+      messages: [
+        {
+          role: 'user',
+          id: next,
+          parts: [{ type: 'text', text: from ? 'edited' : 'next' }],
+        },
+      ],
     })
+  const send = async (id: string, from?: string) => {
+    const next = randomUUID()
+    const reply = await chat(id, next, from)
+    assert.equal(reply.status, 200)
+    const stream = await reply.text()
+    assert.match(stream, /"type":"finish"/)
+    assert.doesNotMatch(stream, /"type":"error"/)
     return next
   }
-  const next = await edit(threadId, ids[2]!)
+  const snapshot = await om.getRecord(threadId, userId)
+  fail = true
+  assert.equal((await chat(threadId, randomUUID(), ids[2]!)).status, 500)
+  fail = false
+  const restored = await om.getRecord(threadId, userId)
+  assert.equal(restored?.id, snapshot?.id)
+  assert.deepEqual(restored?.observedMessageIds, snapshot?.observedMessageIds)
+  assert.equal((await usage(threadId)).messageThreshold, 160_000)
   assert.deepEqual(
     (await page('')).messages.map(m => m.id),
-    [ids[0], ids[1], next],
+    ids,
   )
+  const next = await send(threadId, ids[2]!)
+  const edited = (await page('')).messages
   assert.deepEqual(
-    (await om.getRecord(threadId))?.observedMessageIds,
+    edited.filter(m => m.role === 'user').map(m => m.id),
+    [ids[0], next],
+  )
+  assert.ok(!edited.some(m => m.id === ids[3]))
+  assert.deepEqual(
+    (await om.getRecord(threadId, userId))?.observedMessageIds,
     ids.slice(0, 2),
   )
-  await edit(branch.conversation.id, branch.messages[0].id)
-  assert.ok(!(await om.getRecord(branch.conversation.id))?.activeObservations)
+  assert.equal((await usage(threadId)).messageThreshold, 160_000)
+  await send(branchId, branch.messages[0].id)
+  assert.ok(!(await om.getRecord(branchId, userId))?.activeObservations)
+  assert.equal((await usage(branchId)).messageThreshold, 160_000)
+
+  await server.close()
+  server = await startBackend(options)
+  assert.equal((await usage(threadId)).messageThreshold, 160_000)
+  assert.equal((await usage(branchId)).messageThreshold, 160_000)
+  const reset = await request(
+    '/conversations/' + branchId + '/model-config',
+    'PUT',
+    {
+      modelEntryId: otherModelId,
+      contextUsageLimit: null,
+    },
+  )
+  assert.equal(reset.status, 200)
+  await send(branchId)
+  assert.equal(
+    provider.calls.findLast(call => call.body.stream)?.body.model,
+    'other',
+  )
+  assert.equal((await usage(branchId)).messageThreshold, 128_000)
+  assert.equal((await usage(threadId)).messageThreshold, 160_000)
+  assert.deepEqual(
+    (await page('')).messages.map(m => m.id),
+    edited.map(m => m.id),
+  )
   for (const id of [threadId, branch.conversation.id])
     assert.equal((await request('/conversations/' + id, 'DELETE')).status, 204)
 })

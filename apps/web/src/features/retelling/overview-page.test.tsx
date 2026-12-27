@@ -49,7 +49,7 @@ const draft: Doc = {
 afterEach(() => vi.unstubAllGlobals())
 function setup(
   documents: Doc[],
-  configured = true,
+  { speech, model } = { speech: true, model: true },
   scope = testScope,
   offline = false,
 ) {
@@ -103,12 +103,14 @@ function setup(
       })
     if (path === '/settings/speech')
       return Response.json({
-        active: configured ? 'bailian' : null,
-        providers: [{ provider: 'bailian', configured, displayName: '百炼' }],
+        active: speech ? 'bailian' : null,
+        providers: [
+          { provider: 'bailian', configured: speech, displayName: '百炼' },
+        ],
       })
     if (path === '/settings')
       return Response.json({
-        conversationDefaults: { modelEntryId: configured ? 'model' : null },
+        conversationDefaults: { modelEntryId: model ? 'model' : null },
       })
     if (path === '/retellings' && init.method === 'POST') {
       creates.push(JSON.parse(String(init.body)))
@@ -195,19 +197,19 @@ it('首次复述无角色选择和导入按钮', async () => {
   expect(creates).toEqual([{ documentId: 'b', mode: 'reference' }])
 })
 
-it('缺少配置时提供设置入口并阻止创建', async () => {
-  const { user } = setup([fresh], false)
+it.each([
+  { speech: false, model: false },
+  { speech: false, model: true },
+  { speech: true, model: false },
+])('缺少配置时提供统一的 AI 服务入口并阻止创建 %o', async services => {
+  const { user } = setup([fresh], services)
   await user.click(
     (await screen.findAllByRole('button', { name: /开始复述/ }))[0]!,
   )
   const dialog = within(screen.getByRole('dialog'))
-  expect(await dialog.findByRole('link', { name: /语音/ })).toHaveAttribute(
+  expect(await dialog.findByRole('link')).toHaveAttribute(
     'href',
-    '#/settings/speech',
-  )
-  expect(dialog.getByRole('link', { name: /模型/ })).toHaveAttribute(
-    'href',
-    '#/settings/models',
+    '#/settings/ai-services',
   )
   expect(dialog.getByRole('button', { name: '开始复述' })).toBeDisabled()
 })
@@ -242,7 +244,7 @@ it('空库引导到知识库', async () => {
 
 it('工作区释放取消请求，忽略旧结果', async () => {
   const controller = new AbortController()
-  const { fetcher } = setup([completed], true, {
+  const { fetcher } = setup([completed], undefined, {
     ...testScope,
     signal: controller.signal,
   })
@@ -255,7 +257,7 @@ it('工作区释放取消请求，忽略旧结果', async () => {
 it('加载失败后可重试读取当前工作区', async () => {
   const { user, fetcher, cancelled, reconnect } = setup(
     [completed],
-    true,
+    undefined,
     testScope,
     true,
   )

@@ -25,8 +25,7 @@ export type MarkdownEditorProps = {
   ref?: Ref<MarkdownEditorHandle>
   onReadyChange?: (ready: boolean) => void
   onHeadingsChange?: (items: MarkdownHeading[]) => void
-  readingTitle?: string
-  onTitleMatch?: (matches: boolean) => void
+  decorateReading?: boolean
   density?: 'comfortable' | 'compact'
   defaultValue: string
   onChange: (markdown: string) => void
@@ -60,8 +59,7 @@ function EditorInstance({
   onFailure,
   ref,
   onHeadingsChange,
-  readingTitle,
-  onTitleMatch,
+  decorateReading = false,
   density = 'comfortable',
   defaultValue,
   onChange,
@@ -193,15 +191,13 @@ function EditorInstance({
 
   useEffect(() => {
     const root = rootRef.current
-    if (root && readingTitle !== undefined && readOnly)
-      return observeReading(root, readingTitle, onTitleMatch)
-  }, [readingTitle, readOnly, onTitleMatch])
+    if (root && decorateReading && readOnly) return observeReading(root)
+  }, [decorateReading, readOnly])
 
   useEffect(() => {
     const root = rootRef.current
-    if (root && onHeadingsChange)
-      return observeHeadings(root, onHeadingsChange, readingTitle)
-  }, [onHeadingsChange, readingTitle])
+    if (root && onHeadingsChange) return observeHeadings(root, onHeadingsChange)
+  }, [onHeadingsChange])
 
   return (
     <>

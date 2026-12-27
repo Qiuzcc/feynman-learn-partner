@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
+  ModelSetupHint,
   SettingsPage,
   SettingsCard,
   SettingsField,
@@ -223,11 +224,7 @@ export function ConversationSettings() {
                   </SettingsSelect>
                 </SettingsField>
               )}
-              {models.length === 0 && (
-                <p className="text-meta text-muted-foreground">
-                  暂无已连接的模型，请先在模型管理中配置。
-                </p>
-              )}
+              {models.length === 0 && <ModelSetupHint />}
             </fieldset>
             <SettingsFormActions
               dirty={edited}

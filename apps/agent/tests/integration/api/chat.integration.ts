@@ -155,7 +155,7 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
         baseUrl: providers.url,
         apiKey,
         models: [
-          { modelId, contextWindow: 200000, reasoningLevels: ['none', 'high'] },
+          { modelId, contextWindow: 400000, reasoningLevels: ['none', 'high'] },
         ],
       },
     )
@@ -228,6 +228,37 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
     const a2 = await createConversation(clientA, firstUrl)
     const b1 = await createConversation(clientB, secondUrl)
 
+    const usage = async (threadId: string) => {
+      const response = await request(
+        clientA,
+        secondUrl,
+        'GET',
+        '/context/usage?threadId=' + threadId,
+      )
+      await assertStatus(response, 200)
+      return response.json()
+    }
+    const setBudget = async (
+      threadId: string,
+      contextUsageLimit: number | null,
+    ) => {
+      await assertStatus(
+        await request(
+          clientA,
+          firstUrl,
+          'PUT',
+          '/conversations/' + threadId + '/model-config',
+          {
+            modelEntryId: modelA.id,
+            reasoningLevel: 'none',
+            contextUsageLimit,
+          },
+        ),
+        200,
+      )
+    }
+    // 旧记录尚无覆盖。拒绝的请求和用量查询都不应提前校准。
+    assert.equal((await usage(a1.id)).messageThreshold, 128_000)
     const anonymous = await fetch(`${firstUrl}/chat/personalAssistant`, {
       method: 'POST',
       headers: { origin: firstUrl, 'content-type': 'application/json' },
@@ -265,6 +296,18 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
       400,
     )
 
+    assert.equal((await usage(a1.id)).messageThreshold, 128_000)
+    await first.execution.withExecution(
+      { userId: clientA.userId },
+      a2.id,
+      async () => {
+        assert.equal(
+          (await chat(clientA, secondUrl, a2.id, 'busy')).status,
+          409,
+        )
+        assert.equal((await usage(a2.id)).messageThreshold, 128_000)
+      },
+    )
     const gate = deferred()
     releaseGate = gate.resolve
     providers.setChatGate(gate.promise)
@@ -304,7 +347,10 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
       `/context/usage?threadId=${a1.id}`,
     )
     assert.equal(usageDuringChat.status, 200)
-    assert.equal((await usageDuringChat.json()).enabled, true)
+    const memberUsage = await usageDuringChat.json()
+    assert.equal(memberUsage.enabled, true)
+    assert.equal(memberUsage.messageThreshold, 160_000)
+    assert.equal(memberUsage.observationThreshold, 40_000)
     assert.equal(
       (
         await request(clientA, firstUrl, 'POST', '/context/compact', {
@@ -372,6 +418,26 @@ test('同线程先冲突后释放，不同线程真实重叠', async () => {
       outputTokens: 1,
     })
 
+    // 在另一后端实例读取已持久化的配置，切换预算后由手动整理校准。
+    assert.equal((await usage(a1.id)).messageThreshold, 160_000)
+    for (const [limit, before, after] of [
+      [400_000, 128_000, 320_000],
+      [null, 320_000, 128_000],
+    ] as const) {
+      await setBudget(a2.id, limit)
+      assert.equal((await usage(a2.id)).messageThreshold, before)
+      const compact = await request(
+        clientA,
+        firstUrl,
+        'POST',
+        '/context/compact',
+        { threadId: a2.id },
+      )
+      await assertStatus(compact, 200)
+      assert.equal((await compact.json()).usage.messageThreshold, after)
+      assert.equal((await usage(a2.id)).messageThreshold, after)
+    }
+    assert.equal((await usage(a1.id)).messageThreshold, 160_000)
     const suggestions = await request(
       clientA,
       firstUrl,

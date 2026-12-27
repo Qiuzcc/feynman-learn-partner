@@ -1,4 +1,5 @@
 import { usePageReady } from '@/components/workspace/page-ready'
+import { Link } from '@tanstack/react-router'
 import type { ComponentProps, ReactNode } from 'react'
 import { ChevronDown, CircleAlert, CircleCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -11,6 +12,18 @@ export const settingsSelectClass = cn(
   settingsControlClass,
   'appearance-none truncate pr-9 enabled:hover:border-primary disabled:bg-muted/40',
 )
+
+export function ModelSetupHint({ className }: { className?: string }) {
+  return (
+    <p className={cn('text-meta text-muted-foreground', className)}>
+      暂无已连接的模型，请先在「
+      <Link className="text-primary underline" to="/settings/ai-services">
+        AI 服务
+      </Link>
+      」中接入模型。
+    </p>
+  )
+}
 
 export function SettingsSelect({
   className,

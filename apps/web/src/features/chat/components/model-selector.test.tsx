@@ -316,12 +316,12 @@ describe('ModelSelector', () => {
     expect(screen.getByRole('radio', { name: /model-0/i })).toBeVisible()
   })
 
-  it('shows the empty state and navigates to model management', async () => {
+  it('opens AI services when there are no connected models', async () => {
     const user = userEvent.setup()
     render(<ModelSelector {...props({ models: [], modelConfig: null })} />)
     await user.click(screen.getByRole('button'))
-    await user.click(screen.getByRole('button', { name: '前往模型管理' }))
-    expect(navigate).toHaveBeenCalledWith({ to: '/settings/models' })
+    await user.click(within(screen.getByRole('dialog')).getByRole('button'))
+    expect(navigate).toHaveBeenCalledWith({ to: '/settings/ai-services' })
   })
 
   it('rolls back and shows a local error on failure', async () => {
@@ -372,7 +372,7 @@ describe('ModelSelector', () => {
     render(<ModelSelector {...props({ status: 'error' })} />)
     await user.click(screen.getByRole('button'))
     expect(
-      screen.queryByRole('button', { name: '前往模型管理' }),
+      screen.queryByRole('button', { name: /AI 服务/ }),
     ).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '重试' }))
     expect(retry).toHaveBeenCalledTimes(1)

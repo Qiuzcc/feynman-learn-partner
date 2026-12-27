@@ -6,7 +6,7 @@ export const documentContent = text.describe(
 export const markdown = z
   .strictObject({
     fileName: text.describe(
-      '仅文件名，扩展名 .md 或 .markdown，禁止路径、控制字符和空白主文件名',
+      '仅文件名，扩展名 .md 或 .markdown，禁止路径、控制字符和空白主文件名，去掉扩展名后作为文档标题',
     ),
     content: documentContent.describe(
       '1 至 200000 个 Unicode 码点，含非空白正文，控制字符仅允许制表与换行',

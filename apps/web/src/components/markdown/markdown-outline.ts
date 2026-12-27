@@ -1,5 +1,3 @@
-import { firstContent, matchesTitle } from './markdown-reading'
-
 export type MarkdownHeading = {
   key: string
   level: number
@@ -10,7 +8,6 @@ export type MarkdownHeading = {
 export function observeHeadings(
   root: HTMLElement,
   emit: (items: MarkdownHeading[]) => void,
-  title?: string,
 ) {
   const keys = new WeakMap<HTMLElement, string>()
   let id = 0
@@ -20,12 +17,10 @@ export function observeHeadings(
     frame = 0
     const body = root.querySelector('.milkdown > .ProseMirror')
     if (!body) return
-    const first = firstContent(body)
     const items: MarkdownHeading[] = []
     for (const node of body.children) {
       if (!(node instanceof HTMLElement) || !/^H[1-6]$/.test(node.tagName))
         continue
-      if (title && first === node && matchesTitle(node, title)) continue
       const text = node.innerText?.trim() || node.textContent?.trim()
       if (!text) continue
       const key = keys.get(node) ?? String(++id)
