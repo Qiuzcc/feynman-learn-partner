@@ -132,3 +132,31 @@ export function createAgentMemory(
     },
   })
 }
+
+export async function syncObservationThreshold(
+  memory: Memory,
+  threadId: string,
+  resourceId: string,
+  limit: number | null,
+  signal?: AbortSignal,
+): Promise<void> {
+  signal?.throwIfAborted()
+  const engine = await memory.omEngine
+  if (!engine) return
+  const messageTokens =
+    limit == null ? OBSERVATION_MESSAGE_TOKENS : Math.floor(limit * 0.8)
+  // 只比较会话阈值，传空数组避免每次聊天都重新加载并统计历史消息。
+  const { threshold } = await engine.getStatus({
+    threadId,
+    resourceId,
+    messages: [],
+  })
+  signal?.throwIfAborted()
+  if (threshold === messageTokens) return
+  await memory.updateObservationalMemoryConfig({
+    threadId,
+    resourceId,
+    config: { observation: { messageTokens } },
+  })
+  signal?.throwIfAborted()
+}
