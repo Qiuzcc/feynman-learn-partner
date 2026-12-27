@@ -138,6 +138,15 @@ export function projectEvent(raw: unknown, origin = '', view = 'unknown') {
         display: p.display,
         permissionBefore: permission(p.permissionBefore),
         permissionAfter: permission(p.permissionAfter),
+        ...(typeof p.captureResult === 'string' &&
+          [
+            'not_started',
+            'pending',
+            'started',
+            'failed',
+            'timeout',
+            'interrupted',
+          ].includes(p.captureResult) && { captureResult: p.captureResult }),
         rendered: p.rendered === true,
         ...counts,
       },

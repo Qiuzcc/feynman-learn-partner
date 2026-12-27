@@ -173,6 +173,7 @@ export function startRetelling(
           'flp.client.sent_frames': v.sentFrames,
           'flp.client.sent_bytes': v.sentBytes,
           'flp.client.capture_ms': v.captureMs,
+          'flp.client.capture_result': v.captureResult,
           'flp.client.received_partial': v.receivedPartial,
           'flp.client.received_final': v.receivedFinal,
           'flp.client.rendered': v.rendered,

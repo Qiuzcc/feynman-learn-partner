@@ -15,7 +15,7 @@ async function localPort() {
   return port
 }
 
-async function exercise(page, home, { base, accounts }) {
+async function exercise(page, home, { base, accounts }, checkReport) {
   const requests = observeRequests(page)
   const button = (name, root = page) =>
     root.getByRole('button', { name, exact: true })
@@ -162,6 +162,7 @@ async function exercise(page, home, { base, accounts }) {
         'ended',
       )
     await released()
+    await checkReport()
     await page.reload()
     await button('修正转写').click()
     const transcript = dialog.getByLabel('第 1 段转写')
@@ -403,6 +404,16 @@ async function exercise(page, home, { base, accounts }) {
 async function runJourney() {
   const base = 'http://127.0.0.1:' + (await localPort())
   process.env.VITE_BACKEND_BASE_URL = base
+  const endpoint =
+    'https://fixture.log.aliyuncs.com/rum/web/v2?workspace=w&service_id=x@y'
+  Object.assign(process.env, {
+    DEPLOYMENT_MODE: 'dev',
+    TELEMETRY_ENABLED: 'true',
+    RUM_WEB_ENABLED: 'true',
+    RUM_WEB_ENDPOINT: endpoint,
+    RUM_TRACE_PERCENT: '100',
+    RUM_SESSION_PERCENT: '100',
+  })
   const server = await createServer({
     server: { host: '127.0.0.1', port: await localPort(), strictPort: true },
   })
@@ -451,7 +462,104 @@ async function runJourney() {
       }
     })
     page.setDefaultTimeout(10000)
-    return await exercise(page, home, fixture)
+    const renderer = process.env.DESKTOP_BUILD === '1'
+    const events = [],
+      operations = new Set(),
+      stops = []
+    await page.route(endpoint, route => {
+      const req = route.request()
+      if (req.method() === 'POST') {
+        events.push(...req.postDataJSON().events)
+        collect(events)
+      }
+      return route.fulfill({
+        status: 204,
+        headers: { 'Access-Control-Allow-Origin': '*' },
+      })
+    })
+    page.on('websocket', ws => {
+      if (!ws.url().endsWith('/stream')) return
+      ws.on('framereceived', ({ payload }) => {
+        if (typeof payload === 'string') {
+          const msg = JSON.parse(payload)
+          if (msg.type === 'ready' && msg.operationId)
+            operations.add(msg.operationId)
+        }
+      })
+      ws.on('framesent', ({ payload }) => {
+        if (typeof payload === 'string') {
+          const msg = JSON.parse(payload)
+          if (msg.type === 'stop' && msg.diagnostics)
+            stops.push(msg.diagnostics)
+        }
+      })
+    })
+    const received = Promise.withResolvers()
+    const collect = list => {
+      if (list.some(e => e.name === 'retelling.recording')) received.resolve()
+    }
+    if (renderer) {
+      await page.exposeFunction('fixtureReport', list => {
+        events.push(...list)
+        collect(list)
+      })
+      await page.addInitScript(
+        ({ base, endpoint }) => {
+          window.diagnostics = {
+            read: () => ({
+              enabled: true,
+              origin: base,
+              endpoint,
+              deploymentMode: 'dev',
+              release: 'desktop-1234567890abcdef',
+              sessionPercent: 100,
+              tracePercent: 100,
+            }),
+            onDisabled: () => () => {},
+            microphoneStatus: async () => 'not-determined',
+          }
+          window.ArmsEventBridge = {
+            send: raw => void window.fixtureReport(JSON.parse(raw)),
+          }
+        },
+        { base, endpoint },
+      )
+    }
+    const result = await exercise(page, home, fixture, async () => {
+      const signal = AbortSignal.timeout(6000)
+      await Promise.race([
+        received.promise,
+        new Promise((_, reject) =>
+          signal.addEventListener('abort', () =>
+            reject(Error('missing recording event before reload')),
+          ),
+        ),
+      ])
+    })
+
+    const records = events.filter(e => e.name === 'retelling.recording')
+    if (renderer)
+      assert.equal(records[0]?.properties.permissionAfter, 'not-determined')
+    assert.ok(operations.size >= 2, 'missing v2 operations: ' + operations.size)
+    assert.ok(
+      stops.some(s => s.sentBytes > 0 && s.receivedPartial > 0),
+      'missing diagnostics',
+    )
+    assert.ok(
+      records.some(
+        e =>
+          operations.has(e.properties.operation_id) &&
+          e.properties.display === 'rendered' &&
+          e.properties.captureResult === 'started' &&
+          e.properties.receivedFinal > 0,
+      ),
+      'missing associated rendered result: ' + records.length,
+    )
+    assert.doesNotMatch(
+      JSON.stringify([records, stops]),
+      /首次讲解|private-provider-detail/,
+    )
+    return result
   } finally {
     try {
       await browser?.close()

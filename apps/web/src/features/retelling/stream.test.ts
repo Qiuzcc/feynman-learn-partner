@@ -252,3 +252,26 @@ it('v2 绑定操作号并在 stop 快照带上已发送帧和已收到的字幕�
   await stopped
   expect(diag.snapshot()?.receivedFinal).toBe(1)
 })
+it('坏操作号不能中断有效 ready', async () => {
+  vi.stubGlobal('WebSocket', Socket)
+  const trace = {
+    active: () => true,
+    bind: vi.fn(),
+    permission: vi.fn(),
+    finish: vi.fn(),
+  }
+  const ready = connectStream(
+    testScope,
+    session,
+    'new',
+    vi.fn(),
+    createRecordingDiagnostics(trace, Date.now),
+  )
+  const socket = Socket.last
+  socket.protocol = 'flp.retelling.v2'
+  socket.onopen?.()
+  socket.event({ type: 'ready', epoch: 1, operationId: 'invalid' })
+  const stream = await ready
+  expect(trace.bind).not.toHaveBeenCalled()
+  stream.abort()
+})

@@ -8,6 +8,7 @@ export function createRecordingDiagnostics(
   const summary: ClientSpeechSummary = {
     permissionBefore: 'unknown',
     permissionAfter: 'unknown',
+    captureResult: 'not_started',
     captureMs: 0,
     sentFrames: 0,
     sentBytes: 0,
@@ -18,6 +19,15 @@ export function createRecordingDiagnostics(
   let start: number | undefined,
     ended: number | undefined,
     done = false
+  let visible = false,
+    mounted = false,
+    opportunity: number | undefined
+  const received = () =>
+    summary.receivedPartial > 0 || summary.receivedFinal > 0
+  function updateOpportunity() {
+    if (visible && mounted && received()) opportunity ??= now()
+    else opportunity = undefined
+  }
   const active = () => !done && trace.active()
   function snapshot() {
     if (!active()) return
@@ -48,7 +58,11 @@ export function createRecordingDiagnostics(
         })
         .catch(() => {})
     },
+    captureResult(state: 'failed' | 'timeout' | 'pending' | 'interrupted') {
+      if (active()) summary.captureResult = state
+    },
     capture() {
+      summary.captureResult = 'started'
       start ??= now()
     },
     stopCapture() {
@@ -64,6 +78,18 @@ export function createRecordingDiagnostics(
       if (!active()) return
       if (kind === 'partial') summary.receivedPartial++
       else summary.receivedFinal++
+      updateOpportunity()
+    },
+    observeDisplay(show: boolean, present: boolean) {
+      visible = show
+      mounted = present
+      updateOpportunity()
+    },
+    rendered() {
+      if (!active() || opportunity === undefined || summary.rendered) return
+      summary.rendered = true
+      if (start !== undefined)
+        summary.firstRenderMs = Math.max(0, Math.round(now() - start))
     },
     finish() {
       const value = snapshot()
@@ -71,9 +97,15 @@ export function createRecordingDiagnostics(
       done = true
       trace.finish(
         value,
-        summary.receivedPartial || summary.receivedFinal
-          ? 'unknown'
-          : 'not_received',
+        summary.rendered
+          ? 'rendered'
+          : !received()
+            ? 'not_received'
+            : mounted && !visible
+              ? 'hidden'
+              : opportunity !== undefined && now() - opportunity >= 1000
+                ? 'render_missing'
+                : 'unknown',
       )
     },
   }

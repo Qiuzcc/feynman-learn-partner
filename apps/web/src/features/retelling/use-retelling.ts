@@ -46,6 +46,7 @@ type State = {
       }
   phase: Phase
   mode?: AccessMode
+  evidence?: { diagnostics: RecordingDiagnostics; confirmedVersion?: number }
   partial: string
   error?: string
   saving: boolean
@@ -97,7 +98,19 @@ function createRoom(
   function release() {
     const recording = active
     active = undefined
-    recording?.diagnostics?.finish()
+    const diagnostics = recording?.diagnostics
+    if (diagnostics) {
+      diagnostics.stopCapture()
+      // stopped may be batched with the last confirmed React update.
+      const value = diagnostics.snapshot()
+      if (
+        value &&
+        value.receivedFinal + value.receivedPartial > 0 &&
+        !value.rendered
+      )
+        setTimeout(() => diagnostics.finish(), 100)
+      else diagnostics.finish()
+    }
     clearTimeout(recording?.permissionTimer)
     recording?.controller.abort()
     recording?.stream?.abort()
@@ -188,6 +201,13 @@ function createRoom(
       segments[index < 0 ? segments.length : index] = event.segment
       update({
         partial: '',
+        ...(recording.diagnostics &&
+          event.segment.text.trim() && {
+            evidence: {
+              diagnostics: recording.diagnostics,
+              confirmedVersion: event.transcriptVersion,
+            },
+          }),
         segment: segments.length,
         session: {
           ...session,
@@ -264,6 +284,9 @@ function createRoom(
       )
     active = recording
     update({
+      evidence: recording.diagnostics
+        ? { diagnostics: recording.diagnostics }
+        : undefined,
       phase: 'connecting',
       issue: undefined,
       error: undefined,
@@ -286,20 +309,24 @@ function createRoom(
         return
       }
       recording.stream = stream
-      recording.permissionTimer = setTimeout(
-        () => recover(recording, '等待麦克风授权超时，请重试。'),
-        45_000,
-      )
+      recording.permissionTimer = setTimeout(() => {
+        recording.diagnostics?.captureResult('timeout')
+        recover(recording, '等待麦克风授权超时，请重试。')
+      }, 45_000)
+      recording.diagnostics?.captureResult('pending')
       recording.diagnostics?.samplePermission('before')
       const capture = await startCapture(stream.send, local).finally(() =>
         recording.diagnostics?.samplePermission('after'),
       )
-      recording.diagnostics?.capture()
       if (local.aborted) return
+      recording.diagnostics?.capture()
       clearTimeout(recording.permissionTimer)
       recording.capture = capture
       void capture.interrupted.then(reason => {
-        if (reason) recover(recording)
+        if (reason) {
+          recording.diagnostics?.captureResult('interrupted')
+          recover(recording)
+        }
       })
       // begin 在 ready 前推进一次 revision，确认句只推进 transcriptVersion。
       const current = state.session!
@@ -313,6 +340,8 @@ function createRoom(
         },
       })
     } catch {
+      if (!local.aborted && recording.stream)
+        recording.diagnostics?.captureResult('failed')
       recover(
         recording,
         recording.stream

@@ -5,6 +5,7 @@ import { createServer, request } from 'node:http'
 import { gunzipSync } from 'node:zlib'
 import { inArray } from 'drizzle-orm'
 import { WebSocketServer } from 'ws'
+import { createTelemetry } from '../../src/observability/telemetry'
 import { startBackend } from '../../src/api/server'
 import { user } from '../../src/db/schema'
 import { openSpeech } from '../../src/services/speech'
@@ -192,6 +193,7 @@ try {
   const modelUrl = 'http://127.0.0.1:' + modelAddress.port + '/v1'
 
   server = await startBackend({
+    telemetry: createTelemetry(() => {}),
     pools,
     baseURL: base,
     origins: [base, home],

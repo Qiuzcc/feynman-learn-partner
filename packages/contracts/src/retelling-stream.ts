@@ -113,6 +113,16 @@ export const MicrophoneStatusSchema = z.enum([
 export const ClientSpeechSummarySchema = z.strictObject({
   permissionBefore: MicrophoneStatusSchema,
   permissionAfter: MicrophoneStatusSchema,
+  captureResult: z
+    .enum([
+      'not_started',
+      'pending',
+      'started',
+      'failed',
+      'timeout',
+      'interrupted',
+    ])
+    .optional(),
   captureMs: count,
   sentFrames: count,
   sentBytes: count,
@@ -142,6 +152,8 @@ export const StreamClientMessageV2Schema = z.discriminatedUnion('type', [
 ])
 const [, ...restEvents] = StreamEventSchema.options
 export const StreamEventV2Schema = z.discriminatedUnion('type', [
-  StreamEventSchema.options[0].extend({ operationId: z.uuid().optional() }),
+  StreamEventSchema.options[0].extend({
+    operationId: z.uuidv4().optional().catch(undefined),
+  }),
   ...restEvents,
 ])
