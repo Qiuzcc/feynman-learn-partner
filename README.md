@@ -24,7 +24,7 @@
 
 Web 和 Electron 桌面端共享一套 React 界面。后端采用模块化单体架构，在同一个 Node.js 进程中运行 API、业务服务和 Mastra 智能体与工作流。PostgreSQL 分库存储业务数据和观测记录。
 
-![费曼学习搭档系统架构全景图](docs/tech/assets/architecture-overview.svg)
+![费曼学习搭档系统架构全景图](https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261227190524656.svg)
 
 阅读[项目架构设计](docs/tech/architecture.md)，了解技术选型、部署方式和核心业务流程，并查阅各专项技术文档。
 

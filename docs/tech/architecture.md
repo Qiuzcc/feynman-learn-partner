@@ -27,7 +27,7 @@
 
 ### 2.1 架构全景图
 
-![系统分层架构图，左侧展示客户端、接入层、单进程后端及其依赖，右侧展示可观测性](assets/architecture-overview.svg)
+![系统分层架构图，左侧展示客户端、接入层、单进程后端及其依赖，右侧展示可观测性](https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261227190448039.svg)
 
 **左侧按职责分层。** 接口、业务服务和 AI 运行时共享一个 Node.js 进程。业务服务可以直接读写数据库或调用语音识别服务，无需经过 Agent。
 

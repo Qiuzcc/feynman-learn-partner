@@ -8,7 +8,7 @@
 
 > 一次请求进入后端后，哪些模块会参与处理？
 
-![Agent 后端分层架构，左侧为接口、业务服务、AI 运行时和 AI 能力，右侧为跨模块支撑，底部为进程外依赖](assets/backend-overview.svg)
+![Agent 后端分层架构，左侧为接口、业务服务、AI 运行时和 AI 能力，右侧为跨模块支撑，底部为进程外依赖](https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261227190504602.svg)
 
 图中按职责分层。请求经过接口校验后，由业务服务根据操作选择执行路径。
 
