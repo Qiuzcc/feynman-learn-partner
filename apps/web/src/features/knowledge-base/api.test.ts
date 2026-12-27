@@ -8,6 +8,7 @@ import { knowledgeApi } from './api'
 const {
   deleteKnowledgeDocument,
   listKnowledgeDocuments,
+  renameKnowledgeDocument,
   setKnowledgeDocumentFavorite,
   updateKnowledgeDocument,
   visitKnowledgeDocument,
@@ -86,6 +87,19 @@ describe('knowledge document API client', () => {
         'X-Expected-User-Id',
       ),
     ).toBe('test')
+  })
+
+  it('重命名只提交标题，使用文档自身的地址', async () => {
+    const updated = { ...document, title: '新名称' }
+    const fetchImpl = fetchReturning(jsonResponse({ document: updated }))
+    await expect(
+      renameKnowledgeDocument(DOCUMENT_ID, '新名称', fetchImpl),
+    ).resolves.toEqual(updated)
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      location.origin + '/knowledge-docs/document%2Fa',
+    )
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('PATCH')
+    expect(requestBody(fetchImpl)).toEqual({ title: '新名称' })
   })
 
   it('updates content with PATCH', async () => {

@@ -40,7 +40,7 @@ test('无聊天也能导入并编辑', async () => {
     return (await response.json()).document
   }
   try {
-    assert.equal((await importAsAlice('笔记.md', '# 网络')).title, '网络')
+    assert.equal((await importAsAlice('笔记.md', '# 网络')).title, '笔记')
     const duplicate = await importAsAlice('笔记.md', '正文')
     assert.equal(duplicate.title, '笔记')
     const store = documentsFor(alice, pools.db)
@@ -73,13 +73,46 @@ test('无聊天也能导入并编辑', async () => {
     await assert.rejects(documentsFor(bob, pools.db).visit(duplicate.id), {
       status: 404,
     })
-    await store.update(duplicate.id, '# 新标题')
-    assert.equal((await store.visit(duplicate.id)).title, '新标题')
+    const patch = (body: unknown, client = alice) =>
+      fetch(url + '/knowledge-docs/' + duplicate.id, {
+        method: 'PATCH',
+        headers: {
+          cookie: client.cookie,
+          origin: url,
+          'X-Expected-User-Id': client.userId,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      })
+    const before = await store.update(duplicate.id, '# 新标题')
+    assert.equal(before.title, '笔记')
+    for (const body of [
+      { title: '  ' },
+      { title: '无\n效' },
+      { title: '无\u0000效' },
+      { title: '冲突', content: '不应写入' },
+    ])
+      assert.equal((await patch(body)).status, 400)
+    assert.equal((await patch({ title: '越权' }, bob)).status, 404)
+    const renamed = await patch({ title: '  我的文档  ' })
+    assert.equal(renamed.status, 200)
+    const { document: saved } = await renamed.json()
+    assert.equal(saved.title, '我的文档')
+    assert.equal(saved.content, '# 新标题')
+    assert.equal(saved.lastAccessedAt, before.lastAccessedAt)
+    assert.equal((await patch({ content: '# 再次编辑' })).status, 200)
+    assert.equal((await store.visit(duplicate.id)).title, '我的文档')
+    assert.deepEqual(
+      (
+        await store.list({ tab: 'recent', sort: 'recent', query: '我的文档' })
+      ).map(doc => doc.id),
+      [duplicate.id],
+    )
     await store.setFavorite(duplicate.id, true)
     const favorites = await store.list({
       tab: 'favorites',
       sort: 'created',
-      query: '新标题',
+      query: '再次编辑',
     })
     assert.deepEqual(
       favorites.map(doc => doc.id),
@@ -87,29 +120,11 @@ test('无聊天也能导入并编辑', async () => {
     )
     await store.delete(duplicate.id)
     await assert.rejects(store.visit(duplicate.id), { status: 404 })
-    const section = await importAsAlice(
-      '测试.MARKDOWN',
-      '~~~sh\n# 注释\n~~~\n前言\r\n## 章节 ##\r\n# 结尾',
-    )
-    const underlined = await importAsAlice('笔记.md', '小结\n===\n# 结尾')
-    assert.deepEqual([section.title, underlined.title], ['章节', '小结'])
-    for (const block of [
-      '- 项目',
-      '  1. 项目',
-      '> 引用',
-      '***',
-      '_ _ _',
-      '---',
-      '#',
-      '    代码',
-    ]) {
-      const note = await importAsAlice('笔记.md', `${block}\n---\n# 网络`)
-      assert.equal(note.title, '网络')
+    for (const content of ['## 章节', '网络\n---', '前言\n# 结尾']) {
+      const note = await importAsAlice('笔记.v2.MARKDOWN', content)
+      assert.equal(note.title, '笔记.v2')
+      assert.equal(note.content, content)
     }
-    assert.equal(
-      (await importAsAlice('笔记.md', '网络\n---\n# 结尾')).title,
-      '网络',
-    )
     for (const [fileName, content] of [
       ['文档.pdf', '正文'],
       ['文档.docx', '正文'],
@@ -251,10 +266,12 @@ test('同一运行只保存一次且删除不复活', async () => {
           await assert.rejects(first.update(ids[0]!.documentId, content), {
             status: 400,
           })
+        await first.rename(ids[0]!.documentId, '生成后改名')
         const updated = await first.update(
           ids[0]!.documentId,
           '# Edited 100%\nbody under_score drive\\file',
         )
+        assert.equal(updated.title, '生成后改名')
         const retried = await first.save(
           run.runId,
           'changed',

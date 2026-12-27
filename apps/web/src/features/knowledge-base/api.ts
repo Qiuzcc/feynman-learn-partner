@@ -35,6 +35,14 @@ export function knowledgeApi(scope: Scope) {
         )
       ).document
     },
+    async renameKnowledgeDocument(id: string, title: string, f?: typeof fetch) {
+      return (
+        await readJson(
+          await api(f)[':id'].$patch({ param: param(id), json: { title } }),
+          scope.signal,
+        )
+      ).document
+    },
     async updateKnowledgeDocument(
       id: string,
       content: string,

@@ -67,16 +67,16 @@ export function documentRoutes(
         200,
       ),
     )
-    .openapi(spec.update, async c =>
-      c.json(
-        output(spec.update, {
-          document: await c
-            .get('store')
-            .update(c.req.valid('param').id, c.req.valid('json').content),
-        }),
-        200,
-      ),
-    )
+    .openapi(spec.update, async c => {
+      const { id } = c.req.valid('param')
+      const patch = c.req.valid('json')
+      const store = c.get('store')
+      const document =
+        'title' in patch
+          ? await store.rename(id, patch.title)
+          : await store.update(id, patch.content)
+      return c.json(output(spec.update, { document }), 200)
+    })
     .openapi(spec.favorite, async c =>
       c.json(
         output(spec.favorite, {

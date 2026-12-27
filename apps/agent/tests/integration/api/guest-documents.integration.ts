@@ -44,8 +44,9 @@ test('并发导入不超过五篇，满库允许编辑、删除后再导入', as
     results.find(x => x.status === 'rejected')?.reason.message,
     'guest_library_full',
   )
+  await store.rename(first.id, '已满时改名')
   const content = '语'.repeat(200_000)
-  await store.update(first.id, content)
+  assert.equal((await store.update(first.id, content)).title, '已满时改名')
   await assert.rejects(store.update(first.id, content + '字'), { status: 400 })
   assert.equal((await store.visit(first.id)).content, content)
   await assert.rejects(
