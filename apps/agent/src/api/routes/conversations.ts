@@ -12,6 +12,7 @@ import type {
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import type { MastraDBMessage } from '@mastra/core/agent'
 import type { StorageThreadType } from '@mastra/core/memory'
+import { syncObservationThreshold } from '../../mastra/memory/memory'
 import {
   rebuildClonedThreadObservationalMemory,
   ObservationalMemoryRebuildError,
@@ -337,29 +338,35 @@ export function conversationRoutes(
             },
           })
         })
+        const branch = cloned
         await deps.execution.withExecution(
           owner,
-          cloned.thread.id,
+          branch.thread.id,
           async execution => {
-            const binding = await deps.runtime.bindModel(
-              owner,
-              cloned!.thread.id,
-            )
+            const threadId = branch.thread.id
+            const binding = await deps.runtime.bindModel(owner, threadId)
             const requestContext = deps.runtime.requestContext({
               owner,
               binding,
-              threadId: cloned!.thread.id,
+              threadId,
               generation: execution.generation,
             })
-            await withExecutionFence(execution, () =>
-              rebuildClonedThreadObservationalMemory({
+            await withExecutionFence(execution, async () => {
+              await rebuildClonedThreadObservationalMemory({
                 memory: deps.memory,
-                threadId: cloned!.thread.id,
-                resourceId: cloned!.thread.resourceId,
-                messages: cloned!.clonedMessages,
+                threadId,
+                resourceId: owner.resourceId,
+                messages: branch.clonedMessages,
                 requestContext,
-              }),
-            )
+              })
+              await syncObservationThreshold(
+                deps.memory,
+                threadId,
+                owner.resourceId,
+                binding.contextUsageLimit,
+                execution.signal,
+              )
+            })
           },
         )
         const clonedMessages = [...cloned.clonedMessages].sort(
