@@ -192,7 +192,6 @@ it('closes fullscreen on masking and keeps wheel scrolling outside the diagram z
 
 it('projects imported markup only while reading without changing the original Crepe document', async () => {
   const onChange = vi.fn()
-  const match = vi.fn()
   const ocr = '<!-- 这是一张图片，ocr 内容为：示例 -->'
   const source = [
     '## 项目 **说明**',
@@ -208,8 +207,7 @@ it('projects imported markup only while reading without changing the original Cr
       defaultValue={source}
       onChange={onChange}
       readOnly={readOnly}
-      readingTitle="项目 说明"
-      onTitleMatch={match}
+      decorateReading
     />
   )
   const { container, rerender } = render(editor(true))
@@ -217,8 +215,7 @@ it('projects imported markup only while reading without changing the original Cr
   expect(note).toHaveAttribute('aria-expanded', 'false')
   fireEvent.click(note)
   expect(note).toHaveAttribute('aria-expanded', 'true')
-  expect(match).toHaveBeenCalledWith(true)
-  expect(screen.getAllByRole('heading')).toHaveLength(1)
+  expect(screen.getAllByRole('heading')).toHaveLength(2)
   expect(screen.getByText('<font style="color:red;">')).not.toBeVisible()
   expect(screen.getByText('<font>code</font>')).toBeVisible()
   expect(screen.getByText('<font>')).toBeVisible()

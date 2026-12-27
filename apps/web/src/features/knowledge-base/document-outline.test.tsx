@@ -1,12 +1,11 @@
 import { it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useDocumentOutline } from './document-outline'
 const target = document.createElement('h2')
 const headings = [{ key: 'k', text: '内容', level: 2, element: target }]
 function View({ empty = false }) {
   const { viewport, article, sidebar, toggle, progress } = useDocumentOutline(
-    '起点',
     empty ? [] : headings,
   )
   return (
@@ -44,6 +43,9 @@ it('closes a narrow outline on Escape and restores the trigger', async () => {
   const trigger = screen.getByRole('button', { name: '目录' })
   await userEvent.click(trigger)
   expect(screen.getByRole('navigation')).toBeVisible()
+  expect(
+    within(screen.getByRole('navigation')).getAllByRole('button'),
+  ).toHaveLength(1)
   await userEvent.keyboard('{Escape}')
   expect(trigger).toHaveFocus()
   expect(screen.queryByRole('navigation')).toBeNull()

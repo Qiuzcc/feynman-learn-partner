@@ -27,6 +27,7 @@ import { ConversationApiError } from '@/lib/http/request'
 import { DocumentPage } from './document-page'
 
 const apiMocks = vi.hoisted(() => ({
+  renameKnowledgeDocument: vi.fn(),
   setKnowledgeDocumentFavorite: vi.fn(),
   visitKnowledgeDocument: vi.fn(),
   updateKnowledgeDocument: vi.fn(),
@@ -174,11 +175,68 @@ beforeEach(() => {
   delayReady = false
   conversationState.scope = testScope
   apiMocks.visitKnowledgeDocument.mockReset().mockResolvedValue(document)
+  apiMocks.renameKnowledgeDocument.mockReset()
   apiMocks.setKnowledgeDocumentFavorite.mockReset()
   apiMocks.updateKnowledgeDocument.mockReset()
 })
 
 describe('KnowledgeDocumentRoute', () => {
+  it('导航栏失焦保存名称，正文和导出内容保持不变', async () => {
+    const user = userEvent.setup()
+    const updated = { ...document, title: '新版说明' }
+    apiMocks.renameKnowledgeDocument.mockResolvedValue(updated)
+    const urls = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:export')
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+    const { container } = await renderRoute()
+    await screen.findByRole('textbox', { name: '文档正文' })
+    const header = within(container.querySelector('header')!)
+    expect(screen.queryByRole('heading', { name: document.title })).toBeNull()
+    await user.click(header.getByRole('button', { name: /重命名 项目说明/ }))
+    const input = header.getByRole('textbox')
+    await user.clear(input)
+    await user.type(input, '新版说明')
+    await user.tab()
+    expect(
+      await header.findByRole('button', { name: /重命名 新版说明/ }),
+    ).toBeEnabled()
+    expect(apiMocks.renameKnowledgeDocument).toHaveBeenCalledExactlyOnceWith(
+      document.id,
+      updated.title,
+    )
+    expect(screen.getByRole('textbox', { name: '文档正文' })).toHaveValue(
+      document.content,
+    )
+    expect(apiMocks.updateKnowledgeDocument).not.toHaveBeenCalled()
+    expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledOnce()
+    await user.click(header.getByRole('button', { name: '导出为 Markdown' }))
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe(
+      '新版说明.md',
+    )
+    expect(await (urls.mock.calls[0][0] as Blob).text()).toBe(document.content)
+  })
+
+  it('切换文档后忽略旧文档的重命名响应', async () => {
+    const pending = Promise.withResolvers<KnowledgeDocumentDetail>()
+    apiMocks.renameKnowledgeDocument.mockReturnValueOnce(pending.promise)
+    await renderRoute()
+    await userEvent.click(
+      await screen.findByRole('button', { name: /重命名 项目说明/ }),
+    )
+    await userEvent.keyboard('改名{Enter}')
+    expect(apiMocks.renameKnowledgeDocument).toHaveBeenCalledOnce()
+    apiMocks.visitKnowledgeDocument.mockResolvedValue({
+      ...document,
+      id: 'doc-2',
+      title: '另一篇',
+    })
+    await userEvent.click(screen.getByRole('button', { name: '打开新文档' }))
+    await screen.findByRole('button', { name: /重命名 另一篇/ })
+    await act(async () => pending.resolve({ ...document, title: '改名' }))
+    expect(screen.getByRole('button', { name: /重命名 另一篇/ })).toBeEnabled()
+  })
+
   it('visits and renders the document in readonly mode by default', async () => {
     const ready = vi.fn()
     await renderRoute(undefined, ready)
@@ -197,7 +255,7 @@ describe('KnowledgeDocumentRoute', () => {
     expect(screen.getByRole('button', { name: '编辑' })).toBeInTheDocument()
   })
 
-  it('exports only the saved version without revisiting the document', async () => {
+  it('编辑正文标题后按原文档名导出新正文，无需重新访问', async () => {
     const user = userEvent.setup()
     const urls = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:export')
     const click = vi
@@ -205,7 +263,6 @@ describe('KnowledgeDocumentRoute', () => {
       .mockImplementation(() => {})
     apiMocks.updateKnowledgeDocument.mockResolvedValue({
       ...document,
-      title: '新内容',
       content: '# 新内容',
     })
     await renderRoute()
@@ -221,7 +278,7 @@ describe('KnowledgeDocumentRoute', () => {
     await user.click(await screen.findByRole('button', action))
     expect(click).toHaveBeenCalledTimes(2)
     expect((click.mock.contexts[1] as HTMLAnchorElement).download).toBe(
-      '新内容.md',
+      '项目说明.md',
     )
     expect(await (urls.mock.calls[1][0] as Blob).text()).toBe('# 新内容')
     expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledTimes(1)
@@ -468,7 +525,7 @@ it.each([
     })
     await renderRoute()
     expect(
-      await screen.findByRole('heading', { name: document.title }),
+      await screen.findByRole('button', { name: '重命名 ' + document.title }),
     ).toBeVisible()
     expect(screen.queryByText(/更新于/)).toBeNull()
     if (minutes)

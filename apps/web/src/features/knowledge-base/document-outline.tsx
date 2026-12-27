@@ -8,14 +8,13 @@ import {
 } from '@/components/ui/dialog'
 import type { MarkdownHeading } from '@/components/markdown/markdown-editor'
 
-export function useDocumentOutline(title: string, headings: MarkdownHeading[]) {
+export function useDocumentOutline(headings: MarkdownHeading[]) {
   const viewport = useRef<HTMLDivElement>(null)
   const article = useRef<HTMLElement>(null)
   const [wide, setWide] = useState(false)
   const [pinned, setPinned] = useState(true)
   const [open, setOpen] = useState(false)
-  const [active, setActive] = useState('start')
-  const [pastTitle, setPastTitle] = useState(false)
+  const [active, setActive] = useState<string>()
   const [percent, setPercent] = useState<number | null>(null)
   const available = headings.length > 0
   const expanded = available && wide && pinned
@@ -32,9 +31,6 @@ export function useDocumentOutline(title: string, headings: MarkdownHeading[]) {
       if (desktop || !available) setOpen(false)
       const max = view.scrollHeight - view.clientHeight
       const top = view.getBoundingClientRect().top
-      const heading =
-        content.querySelector('.document-title') ?? content.firstElementChild
-      setPastTitle(!!heading && heading.getBoundingClientRect().bottom < top)
       setPercent(
         max > 0
           ? Math.max(0, Math.min(100, Math.round((view.scrollTop / max) * 100)))
@@ -46,7 +42,7 @@ export function useDocumentOutline(title: string, headings: MarkdownHeading[]) {
           : headings.findLast(
               h => h.element.getBoundingClientRect().top <= top + 50,
             )
-      setActive(current?.key ?? 'start')
+      setActive(current?.key ?? headings[0]?.key)
     }
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(measure)
@@ -63,25 +59,20 @@ export function useDocumentOutline(title: string, headings: MarkdownHeading[]) {
     }
   }, [headings, available])
 
-  function go(element: HTMLElement | null) {
+  function go(element: HTMLElement) {
     const view = viewport.current
     if (!view) return
     setOpen(false)
-    view.scrollTop = element
-      ? view.scrollTop +
-        element.getBoundingClientRect().top -
-        view.getBoundingClientRect().top -
-        24
-      : 0
+    view.scrollTop +=
+      element.getBoundingClientRect().top -
+      view.getBoundingClientRect().top -
+      24
   }
 
   const base = headings.reduce((min, h) => Math.min(min, h.level), 6)
   const links = available && (
     <nav aria-label="本文目录" className="text-meta">
-      {[
-        { key: 'start', text: title, level: base, element: null },
-        ...headings,
-      ].map(item => (
+      {headings.map(item => (
         <button
           key={item.key}
           type="button"
@@ -126,7 +117,7 @@ export function useDocumentOutline(title: string, headings: MarkdownHeading[]) {
       </Dialog>
     ))
   const sidebar = expanded && (
-    <aside className="sticky top-12 mt-12 max-h-[calc(100dvh-135px)] self-start overflow-y-auto pb-3">
+    <aside className="sticky top-8 mt-8 max-h-[calc(100dvh-135px)] self-start overflow-y-auto pb-3">
       <div className="mb-4 flex items-center gap-2 text-meta font-semibold">
         <ListTree className="text-muted-foreground size-4" aria-hidden="true" />
         本文目录
@@ -150,6 +141,5 @@ export function useDocumentOutline(title: string, headings: MarkdownHeading[]) {
     sidebar,
     toggle,
     progress,
-    crumb: pastTitle ? title : undefined,
   }
 }

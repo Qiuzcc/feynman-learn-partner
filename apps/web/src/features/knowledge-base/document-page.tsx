@@ -63,7 +63,7 @@ export function DocumentPage({
   }, [])
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
-  const [favoritePending, setFavoritePending] = useState(false)
+  const [metadataPending, setMetadataPending] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [intent, setIntent] = useState<LeaveIntent | null>(null)
@@ -99,7 +99,7 @@ export function DocumentPage({
           // A new document/resource always starts in the safe readonly state.
           setIsEditing(false)
           setSaving(false)
-          setFavoritePending(false)
+          setMetadataPending(false)
           setIntent(null)
           setDocument(loaded)
           setDraft(loaded.content)
@@ -109,7 +109,7 @@ export function DocumentPage({
           if (!current()) return
           setIsEditing(false)
           setSaving(false)
-          setFavoritePending(false)
+          setMetadataPending(false)
           setIntent(null)
           setDocument(null)
           setDraft('')
@@ -139,9 +139,9 @@ export function DocumentPage({
   }
 
   const toggleFavorite = async () => {
-    if (!document || !isCurrent() || favoritePending || saving || isEditing)
+    if (!document || !isCurrent() || metadataPending || saving || isEditing)
       return
-    setFavoritePending(true)
+    setMetadataPending(true)
     setError(null)
     try {
       const { favorite, updatedAt } = await knowledgeApi(
@@ -154,7 +154,26 @@ export function DocumentPage({
       if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
       else setError(errorMessage(cause))
     } finally {
-      if (isCurrent()) setFavoritePending(false)
+      if (isCurrent()) setMetadataPending(false)
+    }
+  }
+
+  const rename = async (name: string) => {
+    if (!document || !isCurrent() || masked || metadataPending || saving) return
+    setMetadataPending(true)
+    setError(null)
+    try {
+      const { title, updatedAt } = await knowledgeApi(
+        scope,
+      ).renameKnowledgeDocument(document.id, name)
+      if (isCurrent())
+        setDocument(current => current && { ...current, title, updatedAt })
+    } catch (cause) {
+      if (!isCurrent()) return
+      if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
+      else setError('重命名失败，请重试')
+    } finally {
+      if (isCurrent()) setMetadataPending(false)
     }
   }
 
@@ -165,7 +184,7 @@ export function DocumentPage({
       !isEditing ||
       !editorReady ||
       saving ||
-      favoritePending
+      metadataPending
     )
       return
     editorRef.current?.flush()
@@ -224,6 +243,7 @@ export function DocumentPage({
   const shortcut = useEffectEvent((event: KeyboardEvent) => {
     if (
       event.defaultPrevented ||
+      event.target instanceof HTMLInputElement ||
       event.isComposing ||
       event.altKey ||
       event.shiftKey ||
@@ -265,8 +285,9 @@ export function DocumentPage({
         <DocumentEditor
           key={requestKey}
           navigation={navigation}
-          favoritePending={favoritePending}
+          metadataPending={metadataPending}
           onToggleFavorite={toggleFavorite}
+          onRename={rename}
           document={currentDocument}
           draft={draft}
           isEditing={isEditing}
