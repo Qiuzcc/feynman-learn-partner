@@ -68,6 +68,8 @@ it('录音事件双层投影只保留诊断白名单', () => {
       display: 'not_received',
       permissionBefore: 'unknown',
       permissionAfter: 'denied',
+      failureReason: 'permission_denied',
+      errorRendered: true,
       sentFrames: 2,
       device: 'PRIVATE_TEST_SENTINEL',
       text: 'PRIVATE_TEST_SENTINEL',
@@ -79,7 +81,23 @@ it('录音事件双层投影只保留诊断白名单', () => {
       display: 'not_received',
       sentFrames: 2,
       permissionAfter: 'denied',
+      failureReason: 'permission_denied',
+      errorRendered: true,
     },
   })
   expect(JSON.stringify(safe)).not.toContain('PRIVATE_TEST_SENTINEL')
+})
+
+it('录音错误只允许固定分类和布尔渲染标志', () => {
+  const event = projectEvent({
+    event_type: 'custom',
+    type: 'retelling',
+    name: 'retelling.recording',
+    properties: {
+      display: 'not_received',
+      failureReason: 'PRIVATE',
+      errorRendered: 'PRIVATE',
+    },
+  })
+  expect(JSON.stringify(event)).not.toContain('PRIVATE')
 })

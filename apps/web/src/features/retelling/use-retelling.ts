@@ -13,7 +13,7 @@ import type { Scope } from '@/lib/workspace'
 import { AssessmentContext } from './assessment-provider'
 import { reviewFailure, type ReviewFailure } from './assessment-errors'
 import { retellingApi } from './api'
-import { startCapture } from './audio/capture'
+import { MicrophoneError, startCapture } from './audio/capture'
 import { useClientTelemetry, type ClientTelemetry } from '@/lib/telemetry'
 import {
   createRecordingDiagnostics,
@@ -47,7 +47,9 @@ type State = {
   phase: Phase
   mode?: AccessMode
   evidence?: { diagnostics: RecordingDiagnostics; confirmedVersion?: number }
+  noInput: boolean
   partial: string
+  errorEvidence?: RecordingDiagnostics
   error?: string
   saving: boolean
   segment: number
@@ -66,6 +68,7 @@ type Recording = {
 }
 const initial: State = {
   phase: 'idle',
+  noInput: false,
   partial: '',
   saving: false,
   segment: 1,
@@ -104,9 +107,10 @@ function createRoom(
       // stopped may be batched with the last confirmed React update.
       const value = diagnostics.snapshot()
       if (
-        value &&
-        value.receivedFinal + value.receivedPartial > 0 &&
-        !value.rendered
+        diagnostics.awaitingFeedback() ||
+        (value &&
+          value.receivedFinal + value.receivedPartial > 0 &&
+          !value.rendered)
       )
         setTimeout(() => diagnostics.finish(), 100)
       else diagnostics.finish()
@@ -171,6 +175,7 @@ function createRoom(
     } catch {
       update({
         phase: 'error',
+        errorEvidence: undefined,
         error: '无法读取草稿，请重新加载。未识别的部分需要补讲。',
       })
     } finally {
@@ -179,6 +184,7 @@ function createRoom(
   }
   function recover(recording: Recording, message = interrupted) {
     if (active !== recording) return
+    update({ errorEvidence: recording.diagnostics })
     release()
     void reload(message)
   }
@@ -232,6 +238,7 @@ function createRoom(
       })
     }
     if (event.type === 'error') {
+      if (event.code === 'network') recording.diagnostics?.failure('network')
       if (
         scope.kind === 'anonymous' &&
         [
@@ -284,10 +291,12 @@ function createRoom(
       )
     active = recording
     update({
+      errorEvidence: undefined,
       evidence: recording.diagnostics
         ? { diagnostics: recording.diagnostics }
         : undefined,
       phase: 'connecting',
+      noInput: false,
       issue: undefined,
       error: undefined,
       segment: Math.max(
@@ -310,20 +319,35 @@ function createRoom(
       }
       recording.stream = stream
       recording.permissionTimer = setTimeout(() => {
+        recording.diagnostics?.failure('permission_timeout')
         recording.diagnostics?.captureResult('timeout')
         recover(recording, '等待麦克风授权超时，请重试。')
       }, 45_000)
       recording.diagnostics?.captureResult('pending')
       recording.diagnostics?.samplePermission('before')
-      const capture = await startCapture(stream.send, local).finally(() =>
-        recording.diagnostics?.samplePermission('after'),
-      )
+      // 只检查开头的全零 PCM。正常停顿不告警，出现声音后立即停止检测。
+      let silentBytes = 0
+      let heard = false
+      const capture = await startCapture(frame => {
+        if (active !== recording) return
+        stream.send(frame)
+        if (heard) return
+        if (new Uint8Array(frame).some(byte => byte !== 0)) {
+          heard = true
+          if (state.noInput) update({ noInput: false })
+        } else {
+          silentBytes += frame.byteLength
+          if (!state.noInput && silentBytes >= 5 * 16000 * 2)
+            update({ noInput: true })
+        }
+      }, local).finally(() => recording.diagnostics?.samplePermission('after'))
       if (local.aborted) return
       recording.diagnostics?.capture()
       clearTimeout(recording.permissionTimer)
       recording.capture = capture
       void capture.interrupted.then(reason => {
         if (reason) {
+          recording.diagnostics?.failure('capture_interrupted')
           recording.diagnostics?.captureResult('interrupted')
           recover(recording)
         }
@@ -339,14 +363,20 @@ function createRoom(
           revision: Math.max(current.revision, session.revision + 1),
         },
       })
-    } catch {
-      if (!local.aborted && recording.stream)
+    } catch (error) {
+      if (!local.aborted && recording.stream) {
+        recording.diagnostics?.failure(
+          error instanceof MicrophoneError ? error.reason : 'capture_failed',
+        )
         recording.diagnostics?.captureResult('failed')
+      }
       recover(
         recording,
-        recording.stream
-          ? '无法启动录音，请检查麦克风权限和设备后重试。'
-          : interrupted,
+        error instanceof MicrophoneError
+          ? error.message
+          : recording.stream
+            ? '无法启动录音，请检查麦克风权限和设备后重试。'
+            : interrupted,
       )
     }
   }
@@ -380,12 +410,12 @@ function createRoom(
       const saved = await recording.stream.stop(reason)
       recording.controller.signal.throwIfAborted()
       release()
-      const elapsed = state.elapsed
+      const { elapsed, noInput } = state
       restore(
         saved,
         recording.unconfirmed ? '未确认的文字没有保存，请补讲。' : undefined,
       )
-      update({ elapsed: Math.max(state.elapsed, elapsed) })
+      update({ noInput, elapsed: Math.max(state.elapsed, elapsed) })
       if (recording.modeFailed) {
         update({ phase: 'error', error: conflict })
         throw new Error('conflict')

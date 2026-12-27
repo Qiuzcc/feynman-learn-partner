@@ -1,16 +1,17 @@
-import {
-  MicrophoneStatusSchema,
-  type ClientSpeechSummary,
-} from '@feynman-learn-partner/contracts'
+import { MicrophoneStatusSchema } from '@feynman-learn-partner/contracts'
 import { requestId } from '@/lib/request-id'
-import type { DisplayState, ClientTelemetry } from '@/lib/telemetry'
+import type {
+  DisplayState,
+  ClientTelemetry,
+  RecordingReport,
+} from '@/lib/telemetry'
 import { parseConfig, type PublicConfig } from './config'
 export interface ClientAdapter extends ClientTelemetry {
   reportRecording?(value: {
     name: 'retelling.recording'
     type: 'retelling'
     value: number
-    properties: ClientSpeechSummary & {
+    properties: RecordingReport & {
       display: DisplayState
       operation_id?: string
       samplePercent: number

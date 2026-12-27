@@ -15,10 +15,14 @@ import { withWorkspaceScope } from '@/test/workspace-scope'
 import { RoomPage } from './room-page'
 import { useRetelling } from './use-retelling'
 import { connectStream } from './stream'
-import { startCapture } from './audio/capture'
+import { ClientContext, type RecordingTrace } from '@/lib/telemetry'
+import { startCapture, MicrophoneError } from './audio/capture'
 
 vi.mock('./stream')
-vi.mock('./audio/capture')
+vi.mock('./audio/capture', async importOriginal => ({
+  ...(await importOriginal<typeof import('./audio/capture')>()),
+  startCapture: vi.fn(),
+}))
 afterEach(() => {
   vi.resetAllMocks()
   vi.unstubAllGlobals()
@@ -114,11 +118,18 @@ function setup(initial: Partial<SessionView> = {}) {
   function TestRoom() {
     return <RoomPage room={useRetelling('s')} onBack={leave} />
   }
-  function mount() {
-    return render(<TestRoom />, { wrapper })
+  function mount(trace?: RecordingTrace) {
+    return render(
+      <ClientContext.Provider
+        value={{ reportError: vi.fn(), beginRecording: () => trace }}
+      >
+        <TestRoom />
+      </ClientContext.Provider>,
+      { wrapper },
+    )
   }
-  async function record() {
-    mount()
+  async function record(trace?: RecordingTrace) {
+    mount(trace)
     fireEvent.click(await screen.findByRole('button', { name: '开始录音' }))
     await screen.findByRole('button', { name: '暂停' })
   }
@@ -234,11 +245,27 @@ it.each(['设备中断', '断线'])(
   '%s 后清空未确认字幕，重读草稿并等待主动恢复',
   async reason => {
     const { record, emit, interrupted, load } = setup()
-    await record()
+    const finish = vi.fn()
+    await record({
+      active: () => true,
+      bind: vi.fn(),
+      permission: async () => 'granted',
+      finish,
+    })
     emit({ type: 'partial', text: '尚未确认' })
     if (reason === '设备中断') interrupted.resolve(new Error('中断'))
     else emit({ type: 'error', code: 'network' })
     await waitFor(() => expect(load).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(finish).toHaveBeenCalledWith(
+        expect.objectContaining({
+          failureReason:
+            reason === '设备中断' ? 'capture_interrupted' : 'network',
+          errorRendered: true,
+        }),
+        'not_received',
+      ),
+    )
     expect(screen.queryByText(/尚未确认/)).toBeNull()
     expect(startCapture).toHaveBeenCalledOnce()
     expect(vi.mocked(startCapture).mock.calls[0][1].aborted).toBe(true)
@@ -382,4 +409,59 @@ it('空的新段暂停并恢复后，临时字幕不与上一段拼接', async (
   expect(screen.queryByText(first.text)).toBeNull()
   click('完整转写')
   expect(screen.getByText(first.text)).toBeVisible()
+})
+
+it('开始后一直没有输入时提示用户，恢复有效声音后自动收起且录音不中断', async () => {
+  const { record, abort } = setup()
+  await record()
+  const send = vi.mocked(startCapture).mock.calls[0]![0]
+  act(() => send(new ArrayBuffer(16000 * 2 * 5)))
+  expect(screen.getByRole('alert')).toBeVisible()
+  act(() => send(new Int16Array([1]).buffer))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(abort).not.toHaveBeenCalled()
+})
+
+it('全零后暂停仍能看到输入提示，重新录音会重新检测', async () => {
+  const { record } = setup()
+  await record()
+  const send = vi.mocked(startCapture).mock.calls[0]![0]
+  act(() => {
+    for (let n = 0; n < 50; n++) send(new ArrayBuffer(3200))
+  })
+  click('暂停')
+  await screen.findByRole('button', { name: '继续录音' })
+  expect(screen.getByRole('alert')).toBeVisible()
+  click('继续录音')
+  await screen.findByRole('button', { name: '暂停' })
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('首拒时直接记录授权结果及实际挂载的提示，异步权限查询不会覆盖', async () => {
+  const { mount } = setup()
+  const finish = vi.fn()
+  vi.mocked(startCapture).mockRejectedValueOnce(
+    new MicrophoneError('拒绝', 'permission_denied'),
+  )
+  mount({
+    active: () => true,
+    bind: vi.fn(),
+    permission: async () => 'not-determined',
+    finish,
+  })
+  fireEvent.click(await screen.findByRole('button', { name: '开始录音' }))
+  await screen.findByRole('alert')
+  await waitFor(() =>
+    expect(finish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        permissionAfter: 'denied',
+        captureResult: 'failed',
+        failureReason: 'permission_denied',
+        errorRendered: true,
+        sentFrames: 0,
+      }),
+      'not_received',
+    ),
+  )
+  expect(finish).toHaveBeenCalledOnce()
 })

@@ -15,3 +15,19 @@ export function microphoneStatus(
     return 'unknown'
   }
 }
+
+export async function requestMicrophone(
+  trusted: boolean,
+  read: () => string,
+  ask: () => Promise<boolean>,
+) {
+  const status = microphoneStatus(trusted, 'darwin', read)
+  if (status !== 'not-determined') return status
+  try {
+    const allowed = await ask()
+    const current = microphoneStatus(trusted, 'darwin', read)
+    return !allowed && current === 'granted' ? 'unknown' : current
+  } catch {
+    return 'unknown'
+  }
+}

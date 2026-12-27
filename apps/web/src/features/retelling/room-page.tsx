@@ -352,8 +352,16 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
         </Button>
       ) : null}
       {downloadFailed && <p role="alert">导出失败，请重试</p>}
+      {room.noInput && !error && (
+        <div role="alert" className="bg-primary-soft p-2 text-center text-meta">
+          未检测到麦克风输入，请检查静音开关和系统输入设备，确认有声音后补讲。
+        </div>
+      )}
       {error && (
         <div
+          ref={node => {
+            if (node) room.errorEvidence?.errorMounted()
+          }}
           role="alert"
           className="flex items-center justify-center gap-2 bg-primary-soft p-2 text-meta"
         >
@@ -401,7 +409,7 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
               {data?.provider && <span>{data.provider} · </span>}
               {finished ? (
                 '复述已结束'
-              ) : error ? (
+              ) : error || room.noInput ? (
                 ''
               ) : room.assessing ? (
                 <span role="status">正在后台评估，可离开此页面</span>

@@ -1,5 +1,14 @@
 import { requestId } from './request-id'
-import type { ErrorSummary } from './telemetry'
+import type { ErrorSummary, RecordingFailure } from './telemetry'
+const recordingFailures: Record<RecordingFailure, true> = {
+  permission_denied: true,
+  permission_restricted: true,
+  permission_unknown: true,
+  permission_timeout: true,
+  capture_failed: true,
+  capture_interrupted: true,
+  network: true,
+}
 const paths = new Set([
   '/chat/personalAssistant',
   '/knowledge-docs',
@@ -147,6 +156,13 @@ export function projectEvent(raw: unknown, origin = '', view = 'unknown') {
             'timeout',
             'interrupted',
           ].includes(p.captureResult) && { captureResult: p.captureResult }),
+        ...(typeof p.failureReason === 'string' &&
+          Object.hasOwn(recordingFailures, p.failureReason) && {
+            failureReason: p.failureReason,
+            ...(typeof p.errorRendered === 'boolean' && {
+              errorRendered: p.errorRendered,
+            }),
+          }),
         rendered: p.rendered === true,
         ...counts,
       },

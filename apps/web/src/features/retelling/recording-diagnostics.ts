@@ -1,4 +1,4 @@
-import type { RecordingTrace } from '@/lib/telemetry'
+import type { RecordingTrace, RecordingFailure } from '@/lib/telemetry'
 import type { ClientSpeechSummary } from '@feynman-learn-partner/contracts'
 export type RecordingDiagnostics = ReturnType<typeof createRecordingDiagnostics>
 export function createRecordingDiagnostics(
@@ -16,6 +16,8 @@ export function createRecordingDiagnostics(
     receivedFinal: 0,
     rendered: false,
   }
+  let failureReason: RecordingFailure | undefined
+  let errorRendered = false
   let start: number | undefined,
     ended: number | undefined,
     done = false
@@ -40,6 +42,15 @@ export function createRecordingDiagnostics(
     }
   }
   return {
+    failure(reason: RecordingFailure) {
+      if (active()) failureReason ??= reason
+    },
+    errorMounted() {
+      if (active() && failureReason) errorRendered = true
+    },
+    awaitingFeedback() {
+      return Boolean(failureReason)
+    },
     active,
     snapshot,
     bind(id: string) {
@@ -95,8 +106,13 @@ export function createRecordingDiagnostics(
       const value = snapshot()
       if (!value) return
       done = true
+      // 失败诊断只随最终 RUM 上报，保持 WebSocket v2 停止帧兼容。
+      if (failureReason === 'permission_denied')
+        value.permissionAfter = 'denied'
+      if (failureReason === 'permission_restricted')
+        value.permissionAfter = 'restricted'
       trace.finish(
-        value,
+        failureReason ? { ...value, failureReason, errorRendered } : value,
         summary.rendered
           ? 'rendered'
           : !received()

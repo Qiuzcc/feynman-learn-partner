@@ -119,7 +119,9 @@ export async function checkDesktop(enabled = false) {
                 operation_id: id,
                 permissionAfter,
                 display: 'not_received',
-                captureResult: 'started',
+                captureResult: 'failed',
+                failureReason: 'capture_failed',
+                errorRendered: true,
                 device: 'PRIVATE_TEST_SENTINEL',
               },
             },
@@ -139,7 +141,9 @@ export async function checkDesktop(enabled = false) {
         operation.permissionAfter,
       )
       assert.equal(recording.properties.display, 'not_received')
-      assert.equal(recording.properties.captureResult, 'started')
+      assert.equal(recording.properties.captureResult, 'failed')
+      assert.equal(recording.properties.failureReason, 'capture_failed')
+      assert.equal(recording.properties.errorRendered, true)
       const views = reports.flatMap(r =>
         r.events.filter(e => e.type === 'pv').map(e => e.view ?? r.view),
       )

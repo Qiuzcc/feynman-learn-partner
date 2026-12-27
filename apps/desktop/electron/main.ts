@@ -1,6 +1,6 @@
 import { logRum } from './telemetry-debug'
 import { startDesktopTelemetry, trusted, type DesktopConfig } from './telemetry'
-import { microphoneStatus } from './microphone-status'
+import { microphoneStatus, requestMicrophone } from './microphone-status'
 import {
   systemPreferences,
   ipcMain,
@@ -173,6 +173,16 @@ async function loadReactDevTools(
 
 async function start(): Promise<void> {
   await registerAppScheme()
+  // 系统授权与可选的监控采样相互独立。
+  if (process.platform === 'darwin') {
+    ipcMain.handle('microphone:request', event =>
+      requestMicrophone(
+        valid(event),
+        () => systemPreferences.getMediaAccessStatus('microphone'),
+        () => systemPreferences.askForMediaAccess('microphone'),
+      ),
+    )
+  }
   try {
     configure()
   } catch {
