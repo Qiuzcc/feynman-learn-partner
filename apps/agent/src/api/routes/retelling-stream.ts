@@ -1,4 +1,9 @@
 import { randomUUID } from 'node:crypto'
+import {
+  createSpeechQuality,
+  type SpeechQuality,
+} from '../../observability/speech-quality'
+import type { RetellingTrace } from '../../observability/retelling-trace'
 import { observeSpeech } from '../../observability/speech-operation'
 import { classifyPublicIssue } from '../../observability/public-issue'
 import type { Telemetry } from '../../observability/telemetry'
@@ -58,6 +63,25 @@ function connect(
   release: () => void,
 ) {
   let op: OperationHandle | undefined
+  let trace: RetellingTrace | undefined
+  let quality: SpeechQuality | undefined
+  function settle(result: Result) {
+    if (quality) trace?.summary(quality.finish(result.outcome))
+    op?.finish(result)
+  }
+  async function persist<T>(name: 'save' | 'seal', action: () => Promise<T>) {
+    const end = trace?.phase(name)
+    try {
+      const result = await action()
+      end?.(true)
+      return result
+    } catch (error) {
+      end?.(false)
+      if (!(error instanceof RetellingError))
+        cause ??= { outcome: 'failed', code: 'storage' }
+      throw error
+    }
+  }
   let recognition: ReturnType<typeof observeSpeech> | undefined
   let cause: Result | undefined
   function recordIssue(code: string, scope?: 'global' | 'user') {
@@ -94,6 +118,10 @@ function connect(
   function forward(frame: Uint8Array) {
     bytes += frame.byteLength
     speech!.send(frame)
+    if (!controller.signal.aborted) {
+      quality?.forwarded(frame)
+      trace?.event('first_audio')
+    }
   }
   function scheduleRenewal() {
     if (!meter) return
@@ -121,7 +149,13 @@ function connect(
   let timer = setTimeout(() => fail('timeout'), 5000)
 
   function send(event: StreamEvent) {
-    if (ws.readyState === 1) ws.send(JSON.stringify(event))
+    if (ws.readyState !== 1) return
+    if (event.type === 'ready') {
+      quality?.mark('ready')
+      trace?.event('ready')
+    }
+    ws.send(JSON.stringify(event))
+    if (event.type === 'confirmed') quality?.mark('confirmed')
   }
   function close() {
     clearTimeout(timer)
@@ -175,7 +209,7 @@ function connect(
       .then(() => meter?.close())
       .catch(() => {})
       .finally(() => {
-        op?.finish(cause ?? { outcome: 'interrupted' })
+        settle(cause ?? { outcome: 'interrupted' })
         send({ type: 'error', code, ...(scope && { scope }) })
         close()
       })
@@ -222,6 +256,10 @@ function connect(
           send({ type: 'ready', epoch: epoch! })
         })
       case 'partial':
+        if (event.text.trim()) {
+          quality?.mark('partial')
+          trace?.event('first_partial')
+        }
         // 同帧可能先确认上一句再给出下一句字幕，不能越过待落库的确认事件。
         return enqueue(async () => {
           if (phase !== 'closed') send(event)
@@ -234,23 +272,27 @@ function connect(
             : event.code,
         )
       case 'done':
+        quality?.mark('done')
+        trace?.event('done')
         recognition?.event('done')
         done = true
         return
       case 'final': {
         if (keys.has(event.key)) return
         keys.add(event.key)
+        const nonempty = !!event.text.trim()
+        if (nonempty) {
+          quality?.mark('final')
+          trace?.event('first_final')
+        }
         const key = keys.size
         const durationMs = Math.floor(bytes / 32)
         enqueue(async () => {
           await verify()
-          const saved = await sessions.append(
-            id,
-            epoch!,
-            key,
-            event.text,
-            durationMs,
+          const saved = await persist('save', () =>
+            sessions.append(id, epoch!, key, event.text, durationMs),
           )
+          if (nonempty) quality?.mark('saved')
           if (phase !== 'closed')
             send({
               type: 'confirmed',
@@ -267,6 +309,8 @@ function connect(
     if (phase !== 'ready' || !speech) return
     clearTimeout(renewal)
     phase = 'stopping'
+    if (exhausted) quality?.mark('quota_stop')
+    trace?.event('finish')
     // finish 等待厂商终态，尾句可能在等待中到达。仅 done 后才把封存排在所有写入之后。
     void speech!
       .finish()
@@ -278,11 +322,13 @@ function connect(
           await verify()
           if (controller.signal.aborted) return
           op?.mark('seal')
-          const session = await sessions.seal(id, epoch!, reason)
+          const session = await persist('seal', () =>
+            sessions.seal(id, epoch!, reason),
+          )
           await meter?.close()
           if (exhausted)
             recordIssue('public_quota_exhausted', meter?.exhaustedScope())
-          if (!controller.signal.aborted) op?.finish({ outcome: 'succeeded' })
+          if (!controller.signal.aborted) settle({ outcome: 'succeeded' })
           if (!controller.signal.aborted)
             send({
               type: 'stopped',
@@ -306,44 +352,47 @@ function connect(
         if (input.expectedUserId !== owner.userId)
           return fail('identity_changed')
         phase = 'starting'
-        const operationId = randomUUID()
-        if (deps.telemetry)
-          op = deps.telemetry.beginOperation('retelling.stream', {
+        if (deps.telemetry) {
+          quality = createSpeechQuality(() => performance.now())
+          trace = deps.telemetry.startRetelling({
             actor: owner.kind,
-            operationId,
+            operationId: randomUUID(),
           })
+          op = trace.stream
+        }
         clearTimeout(timer)
         enqueue(async () => {
-          await verify()
-          const config = await deps.resolveSpeech(owner)
-          if (controller.signal.aborted) return
-          if (meter) {
-            const current = await sessions.get(id)
-            if (
-              current.revision !== input.revision ||
-              current.status !== 'draft'
-            )
-              return fail('conflict')
-            releaseSlot = acquireSlot('speech:' + owner.userId, limits.speech)
-            await meter.start()
-            if (controller.signal.aborted) return
-          }
-          epoch = (await sessions.begin(id, input.revision, input.action)).epoch
-          if (controller.signal.aborted) return
-          scheduleCheck()
-          if (deps.telemetry)
-            recognition = observeSpeech(
-              deps.telemetry.beginOperation('speech.recognize', {
-                actor: owner.kind,
-                operationId,
-                provider: config.provider,
-              }),
-            )
+          const prepared = trace?.phase('prepare')
           try {
-            speech = deps.openSpeech(config, receive, controller.signal)
-          } catch (error) {
-            recognition?.event('error', 'network')
-            throw error
+            await verify()
+            const config = await deps.resolveSpeech(owner)
+            if (controller.signal.aborted) return
+            if (meter) {
+              const current = await sessions.get(id)
+              if (
+                current.revision !== input.revision ||
+                current.status !== 'draft'
+              )
+                return fail('conflict')
+              releaseSlot = acquireSlot('speech:' + owner.userId, limits.speech)
+              await meter.start()
+              if (controller.signal.aborted) return
+            }
+            epoch = (await sessions.begin(id, input.revision, input.action))
+              .epoch
+            if (controller.signal.aborted) return
+            scheduleCheck()
+            prepared?.(true)
+            if (trace)
+              recognition = observeSpeech(trace.recognize(config.provider))
+            try {
+              speech = deps.openSpeech(config, receive, controller.signal)
+            } catch (error) {
+              recognition?.event('error', 'network')
+              throw error
+            }
+          } finally {
+            prepared?.(false)
           }
         })
         return
@@ -353,6 +402,7 @@ function connect(
       if (data instanceof ArrayBuffer) {
         if (!data.byteLength || data.byteLength % 2) return fail('protocol')
         const frame = new Uint8Array(data)
+        quality?.received(frame.byteLength)
         if (meter) {
           lastFrame = Date.now()
           if (
@@ -373,6 +423,7 @@ function connect(
       if (typeof data !== 'string') return fail('protocol')
       const input = StreamClientMessageSchema.parse(JSON.parse(data))
       if (input.type !== 'stop') return fail('protocol')
+      quality?.mark('stop')
       const { reason } = input
       if (buffered.length) pendingStop = reason
       else stop(reason)

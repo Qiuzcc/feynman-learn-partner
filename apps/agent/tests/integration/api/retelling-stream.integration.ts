@@ -243,6 +243,18 @@ test('提交时尾句先落库再 stopped', async () => {
     const emitted = signals.slice(baseline)
     const recognized = emitted.filter(s => s.operation === 'speech.recognize')
     assert.equal(recognized.length, 2)
+    const streams = emitted.filter(s => s.operation === 'retelling.stream')
+    assert.deepEqual(
+      streams.map(s => s.speech?.forwardedBytes),
+      [3200, 320],
+    )
+    for (const { speech } of streams) {
+      assert.equal(speech?.quality, 'normal')
+      assert.equal(speech.finals, 1)
+      assert.equal(speech.saved, 1)
+      assert.equal(speech.confirmed, 1)
+      assert.equal(speech.done, true)
+    }
     for (const signal of recognized) {
       assert.equal(signal.provider, provider)
       assert.equal(signal.outcome, 'succeeded')

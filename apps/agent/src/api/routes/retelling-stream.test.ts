@@ -139,7 +139,7 @@ it('续额中暂停时先送出已获授权的尾帧再封存，重复暂停不�
 })
 
 it('续额期间断开时不再转发缓存，也不重复封存计量', async () => {
-  const { server, frame, received, stream, settle } = await setup()
+  const { server, frame, received, stream, settle, signals } = await setup()
   frame(1)
   await vi.advanceTimersByTimeAsync(15010)
   frame(2)
@@ -148,6 +148,9 @@ it('续额期间断开时不再转发缓存，也不重复封存计量', async (
   await server.close()
   expect(received).toEqual([1])
   expect(settle).toHaveBeenCalledTimes(2)
+  expect(
+    signals.find(s => s.operation === 'retelling.stream')?.speech,
+  ).toMatchObject({ receivedBytes: 4, forwardedBytes: 2, quality: 'unknown' })
 })
 
 it.each(['pause', 'disconnect', 'timeout', 'shutdown'] as const)(
@@ -168,6 +171,9 @@ it.each(['pause', 'disconnect', 'timeout', 'shutdown'] as const)(
       shutdown: 'cancelled',
     }[action]
     // This timeout is the local idle timer. No upstream error was reported.
+    expect(
+      signals.find(s => s.operation === 'retelling.stream')?.speech?.ready,
+    ).toBe(true)
     expect(signals).toHaveLength(2)
     expect(signals).toEqual(
       expect.arrayContaining([
