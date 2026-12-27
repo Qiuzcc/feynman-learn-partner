@@ -5,7 +5,6 @@ export const limits = {
   generation: 2,
   speech: 1,
   documents: 5,
-  characters: 20000,
 }
 const slots = new Map<string, number>()
 const windows = new Map<string, { until: number; count: number }>()

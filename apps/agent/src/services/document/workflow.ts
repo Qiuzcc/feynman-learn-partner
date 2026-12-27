@@ -628,7 +628,7 @@ export function workflowFor(owner: Owner, deps: WorkflowDeps) {
           try {
             if (owner.kind === 'anonymous' && resume.key === 'document') {
               await deps.db.transaction(tx =>
-                assertGuestDocumentWrite(tx, owner, resume.content, true),
+                assertGuestDocumentWrite(tx, owner, true),
               )
             } else {
               await deps.runtime.resolveModel(owner, binding)

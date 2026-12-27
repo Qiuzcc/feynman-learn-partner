@@ -113,12 +113,9 @@ type DocumentOwner = { userId: string; kind?: 'anonymous' | 'member' }
 export async function assertGuestDocumentWrite(
   tx: Tx,
   owner: DocumentOwner,
-  content: string,
   creating: boolean,
 ) {
   if (owner.kind !== 'anonymous') return
-  if (Array.from(content).length > limits.characters)
-    throw new DocumentError(400, 'guest_document_too_long')
   const [row] = await tx
     .select()
     .from(guestWorkspaces)
@@ -350,7 +347,7 @@ export class DocumentStore {
     if (!content.trim() || /(?![\t\r\n])[\p{Cc}\p{Cs}]/u.test(content))
       throw new DocumentError(400, 'Invalid Markdown text')
     return this.db.transaction(async tx => {
-      await assertGuestDocumentWrite(tx, this.owner, content, true)
+      await assertGuestDocumentWrite(tx, this.owner, true)
       const [row] = await tx
         .insert(knowledgeDocuments)
         .values({
@@ -418,7 +415,7 @@ export class DocumentStore {
       if (run.savedAt) throw new DocumentError(409, 'Run already saved')
       const id = randomUUID()
       const now = new Date()
-      await assertGuestDocumentWrite(tx, this.owner, content, true)
+      await assertGuestDocumentWrite(tx, this.owner, true)
       await tx.insert(knowledgeDocuments).values({
         id,
         userId: this.owner.userId,
@@ -524,7 +521,7 @@ export class DocumentStore {
     validateContentLength(content)
     const old = await this.get(id)
     return this.db.transaction(async tx => {
-      await assertGuestDocumentWrite(tx, this.owner, content, false)
+      await assertGuestDocumentWrite(tx, this.owner, false)
       const rows = await tx
         .update(knowledgeDocuments)
         .set({
