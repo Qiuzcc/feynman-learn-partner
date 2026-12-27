@@ -37,6 +37,7 @@ export async function checkDesktop(enabled = false) {
       join(dir, 'node_modules/@arms/rum-electron'),
       { recursive: true, dereference: true },
     )
+    await cp('apps/desktop/build/dev.png', join(dir, 'build/dev.png'))
     await cp('apps/desktop/dist', join(dir, 'dist'), { recursive: true })
     await cp('apps/web/out', join(dir, 'resources/web'), { recursive: true })
     const partition =
@@ -55,6 +56,7 @@ export async function checkDesktop(enabled = false) {
     await writeFile(
       join(dir, 'entry.cjs'),
       `const {app,session}=require('electron')
+ require('electron').dialog.showErrorBox=(title,message)=>{console.error(title,message);app.exit(1)}
  app.setPath('userData',__dirname)
  globalThis.wire=[]
  globalThis.fetch=async (url,options)=>{if(options.body)globalThis.wire.push(JSON.parse(options.body));return new Response(null,{status:204})}
@@ -101,9 +103,47 @@ export async function checkDesktop(enabled = false) {
           throw new Error('PRIVATE_TEST_SENTINEL')
         })
       })
+      const operation = await window.evaluate(async () => {
+        const id = crypto.randomUUID()
+        const permissionAfter = await window.diagnostics.microphoneStatus()
+        window.ArmsEventBridge.send(
+          JSON.stringify([
+            {
+              event_type: 'custom',
+              type: 'retelling',
+              name: 'retelling.recording',
+              value: 1,
+              properties: {
+                epoch: crypto.randomUUID(),
+                release: 'renderer-1234567890abcdef',
+                operation_id: id,
+                permissionAfter,
+                display: 'not_received',
+                captureResult: 'failed',
+                failureReason: 'capture_failed',
+                errorRendered: true,
+                device: 'PRIVATE_TEST_SENTINEL',
+              },
+            },
+          ]),
+        )
+        return { id, permissionAfter }
+      })
       await window.waitForTimeout(1800)
       const reports = await app.evaluate(() => globalThis.wire)
       assert.ok(!JSON.stringify(reports).includes('PRIVATE_TEST_SENTINEL'))
+      const recording = reports
+        .flatMap(r => r.events)
+        .find(e => e.name === 'retelling.recording')
+      assert.equal(recording?.properties.operation_id, operation.id)
+      assert.equal(
+        recording.properties.permissionAfter,
+        operation.permissionAfter,
+      )
+      assert.equal(recording.properties.display, 'not_received')
+      assert.equal(recording.properties.captureResult, 'failed')
+      assert.equal(recording.properties.failureReason, 'capture_failed')
+      assert.equal(recording.properties.errorRendered, true)
       const views = reports.flatMap(r =>
         r.events.filter(e => e.type === 'pv').map(e => e.view ?? r.view),
       )

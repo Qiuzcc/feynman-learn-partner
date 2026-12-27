@@ -6,7 +6,29 @@ export interface ErrorSummary {
   frames?: readonly string[]
   requestId?: string
 }
+import type { ClientSpeechSummary } from '@feynman-learn-partner/contracts'
+export type DisplayState =
+  'rendered' | 'hidden' | 'not_received' | 'render_missing' | 'unknown'
+export type RecordingFailure =
+  | 'permission_denied'
+  | 'permission_restricted'
+  | 'permission_unknown'
+  | 'permission_timeout'
+  | 'capture_failed'
+  | 'capture_interrupted'
+  | 'network'
+export type RecordingReport = ClientSpeechSummary & {
+  failureReason?: RecordingFailure
+  errorRendered?: boolean
+}
+export interface RecordingTrace {
+  active(): boolean
+  bind(id: string): void
+  permission(): Promise<ClientSpeechSummary['permissionBefore']>
+  finish(summary: RecordingReport, display: DisplayState): void
+}
 export interface ClientTelemetry {
+  beginRecording?(signal: AbortSignal): RecordingTrace | undefined
   reportError(summary: ErrorSummary): void
 }
 export const noopClient: ClientTelemetry = { reportError() {} }

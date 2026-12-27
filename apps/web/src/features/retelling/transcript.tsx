@@ -34,6 +34,40 @@ export function Transcript({
     const el = scroll.current
     if (el && (!expanded || follow)) el.scrollTop = el.scrollHeight
   }, [segments, partial, expanded, hidden, follow])
+  const evidence = room.evidence
+  const diagnostics = evidence?.diagnostics
+  useLayoutEffect(() => {
+    if (!diagnostics) return
+    const show = () => {
+      const mounted = !!segments && document.visibilityState === 'visible'
+      diagnostics.observeDisplay(!hidden, mounted)
+      const el = scroll.current
+      if (hidden || !mounted || !el) return
+      const confirmed =
+        evidence.confirmedVersion === session?.transcriptVersion &&
+        evidence.confirmedVersion !== undefined
+      const expected =
+        partial.trim() ||
+        (confirmed ? segments[segment - 1]?.text.trim() : undefined)
+      if (expected && el.textContent?.includes(expected)) diagnostics.rendered()
+    }
+    show()
+    document.addEventListener('visibilitychange', show)
+    return () => document.removeEventListener('visibilitychange', show)
+  }, [
+    diagnostics,
+    evidence,
+    hidden,
+    segments,
+    partial,
+    segment,
+    expanded,
+    session?.transcriptVersion,
+  ])
+  useLayoutEffect(
+    () => () => diagnostics?.observeDisplay(false, false),
+    [diagnostics],
+  )
   if (!segments) return null
   if (hidden)
     return (

@@ -33,4 +33,10 @@ export async function readEmpty(response: Response, signal?: AbortSignal) {
   if (!response.ok) return throwApiError(response, signal)
   signal?.throwIfAborted()
 }
-export const streamClient = (origin: string) => hc<StreamAppType>(origin)
+export const streamClient = (origin: string, protocols?: readonly string[]) =>
+  hc<StreamAppType>(
+    origin,
+    protocols
+      ? { webSocket: url => new WebSocket(url, [...protocols]) }
+      : undefined,
+  )

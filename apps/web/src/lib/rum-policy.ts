@@ -1,5 +1,14 @@
 import { requestId } from './request-id'
-import type { ErrorSummary } from './telemetry'
+import type { ErrorSummary, RecordingFailure } from './telemetry'
+const recordingFailures: Record<RecordingFailure, true> = {
+  permission_denied: true,
+  permission_restricted: true,
+  permission_unknown: true,
+  permission_timeout: true,
+  capture_failed: true,
+  capture_interrupted: true,
+  network: true,
+}
 const paths = new Set([
   '/chat/personalAssistant',
   '/knowledge-docs',
@@ -81,11 +90,83 @@ function trace(r: Record<string, unknown>) {
   }
   return {}
 }
+function permission(value: unknown) {
+  return typeof value === 'string' &&
+    ['granted', 'denied', 'restricted', 'not-determined'].includes(value)
+    ? value
+    : 'unknown'
+}
 export function projectEvent(raw: unknown, origin = '', view = 'unknown') {
   const r = record(raw)
   const base = {
     ...numeric(r, ['timestamp', 'times']),
     event_id: crypto.randomUUID(),
+  }
+  if (
+    r.event_type === 'custom' &&
+    r.type === 'retelling' &&
+    r.name === 'retelling.recording'
+  ) {
+    const p = record(r.properties)
+    if (
+      typeof p.display !== 'string' ||
+      ![
+        'rendered',
+        'hidden',
+        'not_received',
+        'render_missing',
+        'unknown',
+      ].includes(p.display)
+    )
+      return null
+    const operation_id = requestId(p.operation_id)
+    const counts = Object.fromEntries(
+      [
+        'captureMs',
+        'sentFrames',
+        'sentBytes',
+        'receivedPartial',
+        'receivedFinal',
+        'firstRenderMs',
+        'samplePercent',
+      ].flatMap(key => {
+        const v = p[key]
+        return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+          ? [[key, v]]
+          : []
+      }),
+    )
+    return {
+      ...base,
+      event_type: 'custom',
+      type: 'retelling',
+      name: 'retelling.recording',
+      value: 1,
+      properties: {
+        ...(operation_id && { operation_id }),
+        display: p.display,
+        permissionBefore: permission(p.permissionBefore),
+        permissionAfter: permission(p.permissionAfter),
+        ...(typeof p.captureResult === 'string' &&
+          [
+            'not_started',
+            'pending',
+            'started',
+            'failed',
+            'timeout',
+            'interrupted',
+          ].includes(p.captureResult) && { captureResult: p.captureResult }),
+        ...(typeof p.failureReason === 'string' &&
+          Object.hasOwn(recordingFailures, p.failureReason) && {
+            failureReason: p.failureReason,
+            ...(typeof p.errorRendered === 'boolean' && {
+              errorRendered: p.errorRendered,
+            }),
+          }),
+        rendered: p.rendered === true,
+        ...counts,
+      },
+    }
   }
   if (
     r.event_type === 'exception' &&

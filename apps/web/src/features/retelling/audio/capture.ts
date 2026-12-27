@@ -1,5 +1,51 @@
 import workletUrl from './pcm.worklet.ts?worker&url'
 
+declare global {
+  interface Window {
+    desktopMicrophone?: { request(): Promise<unknown> }
+  }
+}
+
+export class MicrophoneError extends Error {
+  constructor(
+    message: string,
+    reason: MicrophoneError['reason'] = 'capture_failed',
+  ) {
+    super(message)
+    this.reason = reason
+  }
+  readonly reason:
+    | 'permission_denied'
+    | 'permission_restricted'
+    | 'permission_unknown'
+    | 'capture_failed'
+  override name = 'MicrophoneError'
+}
+
+async function authorize(request: () => Promise<unknown>) {
+  let status: unknown
+  try {
+    status = await request()
+  } catch {
+    status = 'unknown'
+  }
+  if (status === 'granted') return
+  if (status === 'denied')
+    throw new MicrophoneError(
+      '请在 macOS「系统设置 → 隐私与安全性 → 麦克风」中允许费曼学习搭档，然后完全退出并重新打开应用。',
+      'permission_denied',
+    )
+  if (status === 'restricted')
+    throw new MicrophoneError(
+      '系统限制了麦克风访问，请检查屏幕使用时间或联系设备管理员。',
+      'permission_restricted',
+    )
+  throw new MicrophoneError(
+    '未能确认麦克风授权，请检查 macOS 麦克风设置后重试。',
+    'permission_unknown',
+  )
+}
+
 export async function startCapture(
   onFrame: (pcm: ArrayBuffer) => void,
   signal: AbortSignal,
@@ -55,6 +101,10 @@ export async function startCapture(
   }
 
   async function start() {
+    if (window.desktopMicrophone) {
+      await authorize(window.desktopMicrophone.request)
+      signal.throwIfAborted()
+    }
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     tracks = stream.getTracks()
     if (released) {
@@ -103,11 +153,14 @@ export async function startCapture(
       const denied =
         error instanceof DOMException && error.name === 'NotAllowedError'
       release(
-        new Error(
-          denied
-            ? '请在系统和浏览器中允许使用麦克风。'
-            : '无法启动录音，请检查麦克风后重试。',
-        ),
+        error instanceof MicrophoneError
+          ? error
+          : new MicrophoneError(
+              denied
+                ? '请在系统和浏览器中允许使用麦克风。'
+                : '无法启动录音，请检查麦克风后重试。',
+              denied ? 'permission_denied' : 'capture_failed',
+            ),
       )
     }
   }

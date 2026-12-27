@@ -1,3 +1,4 @@
+import type { SpeechSummary } from './speech-quality'
 import type { PublicIssue } from './public-issue'
 export const operations = [
   'guest.status',
@@ -62,6 +63,8 @@ export type OperationHandle = {
 }
 export type Signal = Result &
   OperationContext & {
+    liveTrace?: boolean
+    speech?: SpeechSummary
     operation: Operation
     stage: Stage
     durationMs: number

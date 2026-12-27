@@ -159,3 +159,43 @@ it('不安全来源不会获取音频', async () => {
   await expect(start()).rejects.toThrow()
   expect(getUserMedia).not.toHaveBeenCalled()
 })
+
+it.each(['denied', 'restricted', 'unknown', 'not-determined'])(
+  '桌面麦克风状态 %s 时不启动采集',
+  async status => {
+    const { start, getUserMedia } = devices()
+    vi.stubGlobal('desktopMicrophone', { request: async () => status })
+    await expect(start()).rejects.toMatchObject({
+      name: 'MicrophoneError',
+      reason:
+        status === 'denied' || status === 'restricted'
+          ? 'permission_' + status
+          : 'permission_unknown',
+    })
+    expect(getUserMedia).not.toHaveBeenCalled()
+  },
+)
+
+it('等待系统授权期间退出，迟到的许可不会打开设备', async () => {
+  const { start, controller, getUserMedia } = devices()
+  const grant = Promise.withResolvers<string>()
+  vi.stubGlobal('desktopMicrophone', { request: () => grant.promise })
+  const pending = start()
+  controller.abort()
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  grant.resolve('granted')
+  await grant.promise
+  expect(getUserMedia).not.toHaveBeenCalled()
+})
+
+it('macOS 明确允许后才开启音轨', async () => {
+  const { start, controller, getUserMedia } = devices()
+  const grant = Promise.withResolvers<string>()
+  vi.stubGlobal('desktopMicrophone', { request: () => grant.promise })
+  const pending = start()
+  expect(getUserMedia).not.toHaveBeenCalled()
+  grant.resolve('granted')
+  await pending
+  expect(getUserMedia).toHaveBeenCalledExactlyOnceWith({ audio: true })
+  controller.abort()
+})

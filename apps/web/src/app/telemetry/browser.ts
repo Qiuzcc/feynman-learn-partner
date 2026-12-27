@@ -96,6 +96,9 @@ export async function loadBrowser(
       }
     }
     return {
+      reportRecording(payload) {
+        if (!local.signal.aborted) sdk.sendCustom(payload)
+      },
       reportError(summary) {
         // Default aggregation merges failures by stack and loses the second request ID.
         if (!local.signal.aborted)

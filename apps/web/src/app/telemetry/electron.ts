@@ -137,6 +137,9 @@ export async function loadElectron(
     trackViews(source, sdk, visits, local.signal)
     return {
       stop,
+      reportRecording(payload) {
+        if (!local.signal.aborted) sdk.sendCustom(payload)
+      },
       reportError(summary) {
         if (!local.signal.aborted) sdk.sendException(exception(summary))
       },

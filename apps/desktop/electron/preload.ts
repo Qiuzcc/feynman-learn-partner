@@ -1,7 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
+if (process.isMainFrame && process.platform === 'darwin')
+  contextBridge.exposeInMainWorld('desktopMicrophone', {
+    request: () => ipcRenderer.invoke('microphone:request'),
+  })
+
 if (process.isMainFrame)
   contextBridge.exposeInMainWorld('diagnostics', {
+    microphoneStatus: () => ipcRenderer.invoke('diagnostics:microphone-status'),
     read: () => ipcRenderer.invoke('diagnostics:read'),
     onDisabled(callback: () => void) {
       const notify = () => callback()

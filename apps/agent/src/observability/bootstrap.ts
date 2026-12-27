@@ -1,5 +1,6 @@
 import { readApmConfig, type ApmConfig } from '../config/apm'
-import { noopTelemetry, type Telemetry } from './telemetry'
+import { noopTelemetry } from './noop'
+import type { Telemetry } from './telemetry'
 import { logApm, watchApmUploads, type ApmDebug } from './debug'
 
 async function initialize(config: ApmConfig, debug?: ApmDebug) {

@@ -66,3 +66,32 @@ it('rebind retains session but abort invalidates it before effect cleanup', asyn
   expect(load).toHaveBeenCalledOnce()
   expect(adapter.stop).toHaveBeenCalledOnce()
 })
+it('撤销后旧录音不得上报', async () => {
+  const adapter = { ...mock(), reportRecording: vi.fn() }
+  const r = createRuntime({
+    desktop: false,
+    load: async () => adapter,
+    readWeb: async () => ({ ...cfg, tracePercent: 100 }),
+  })
+  const s = new AbortController()
+  r.bindScope(s.signal)
+  await r.start()
+  const rec = r.client.beginRecording?.(s.signal)
+  expect(rec?.active()).toBe(true)
+  s.abort()
+  expect(rec?.active()).toBe(false)
+  rec?.finish(
+    {
+      permissionBefore: 'unknown',
+      permissionAfter: 'unknown',
+      captureMs: 0,
+      sentFrames: 0,
+      sentBytes: 0,
+      receivedPartial: 0,
+      receivedFinal: 0,
+      rendered: false,
+    },
+    'unknown',
+  )
+  expect(adapter.reportRecording).not.toHaveBeenCalled()
+})

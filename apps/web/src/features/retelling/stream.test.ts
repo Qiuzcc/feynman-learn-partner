@@ -1,3 +1,4 @@
+import { createRecordingDiagnostics } from './recording-diagnostics'
 import { afterEach, expect, it, vi } from 'vitest'
 import { testScope } from '@/test/scope'
 import { connectStream } from './stream'
@@ -7,7 +8,11 @@ class Socket {
   static last: Socket
   readyState = Socket.OPEN
   bufferedAmount = 0
-  constructor(readonly url: string) {
+  protocol = ''
+  constructor(
+    readonly url: string,
+    readonly protocols?: string[],
+  ) {
     Socket.last = this
   }
   send = vi.fn()
@@ -177,4 +182,96 @@ it('服务端到限可主动封存，迟到帧不会重启发送', async () => {
   stream.send(new ArrayBuffer(2))
   expect(socket.send).toHaveBeenCalledTimes(1)
   expect(socket.close).toHaveBeenCalledOnce()
+})
+it('协商失败仅在 start 前回退一次，忽略旧连接事件', async () => {
+  vi.stubGlobal('WebSocket', Socket)
+  const ready = connectStream(
+    testScope,
+    session,
+    'new',
+    vi.fn(),
+    createRecordingDiagnostics(
+      {
+        active: () => true,
+        bind: vi.fn(),
+        permission: vi.fn(),
+        finish: vi.fn(),
+      },
+      Date.now,
+    ),
+  )
+  const first = Socket.last
+  first.onclose?.()
+  const fallback = Socket.last
+  expect(first).not.toBe(fallback)
+  first.onopen?.()
+  expect(first.send).not.toHaveBeenCalled()
+  fallback.onopen?.()
+  fallback.event({ type: 'ready', epoch: 1 })
+  const stream = await ready
+  expect(fallback.send).toHaveBeenCalledTimes(1)
+  stream.abort()
+})
+
+it('v2 绑定操作号并在 stop 快照带上已发送帧和已收到的字幕，尾句单独统计', async () => {
+  vi.stubGlobal('WebSocket', Socket)
+  const trace = {
+    active: () => true,
+    bind: vi.fn(),
+    permission: vi.fn(),
+    finish: vi.fn(),
+  }
+  const diag = createRecordingDiagnostics(trace, Date.now)
+  const ready = connectStream(testScope, session, 'new', vi.fn(), diag)
+  const socket = Socket.last
+  expect(socket.protocols).toEqual(['flp.retelling.v1', 'flp.retelling.v2'])
+  socket.protocol = 'flp.retelling.v2'
+  socket.onopen?.()
+  const operationId = crypto.randomUUID()
+  socket.event({ type: 'ready', epoch: 1, operationId })
+  const s = await ready
+  expect(trace.bind).toHaveBeenCalledWith(operationId)
+  s.send(new ArrayBuffer(640))
+  socket.event({ type: 'partial', text: 'PRIVATE_TEST_SENTINEL' })
+  const stopped = s.stop('pause')
+  const stop = JSON.parse(socket.send.mock.calls[2][0])
+  expect(stop.diagnostics).toMatchObject({
+    sentBytes: 640,
+    sentFrames: 1,
+    receivedPartial: 1,
+    receivedFinal: 0,
+  })
+  expect(JSON.stringify(stop)).not.toContain('PRIVATE_TEST_SENTINEL')
+  socket.event({
+    type: 'confirmed',
+    segment: { id: 'n', text: 'tail', durationMs: 20 },
+    revision: 1,
+    transcriptVersion: 1,
+  })
+  socket.event({ type: 'stopped', session })
+  await stopped
+  expect(diag.snapshot()?.receivedFinal).toBe(1)
+})
+it('坏操作号不能中断有效 ready', async () => {
+  vi.stubGlobal('WebSocket', Socket)
+  const trace = {
+    active: () => true,
+    bind: vi.fn(),
+    permission: vi.fn(),
+    finish: vi.fn(),
+  }
+  const ready = connectStream(
+    testScope,
+    session,
+    'new',
+    vi.fn(),
+    createRecordingDiagnostics(trace, Date.now),
+  )
+  const socket = Socket.last
+  socket.protocol = 'flp.retelling.v2'
+  socket.onopen?.()
+  socket.event({ type: 'ready', epoch: 1, operationId: 'invalid' })
+  const stream = await ready
+  expect(trace.bind).not.toHaveBeenCalled()
+  stream.abort()
 })

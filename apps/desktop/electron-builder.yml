@@ -13,7 +13,9 @@ mac:
   extendInfo:
     NSMicrophoneUsageDescription: 在你主动开始复述时使用麦克风，将语音实时转为文字。
   category: public.app-category.productivity
-  identity: null
+  identity: '-'
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
   target:
     - dmg
     - dir

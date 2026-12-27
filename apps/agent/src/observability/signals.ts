@@ -50,6 +50,7 @@ export function createSignalSink(sdk: NodeSDK, debug?: ApmDebug): SignalSink {
       const result = outcomes.includes(outcome) ? outcome : 'unknown'
       debug(`metrics recorded ${label} ${result} ${metrics.join(' ')}`)
     }
+    if (s.liveTrace) return
     try {
       const span = sdk
         .getTracerManager()

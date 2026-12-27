@@ -13,7 +13,12 @@ import type { Scope } from '@/lib/workspace'
 import { AssessmentContext } from './assessment-provider'
 import { reviewFailure, type ReviewFailure } from './assessment-errors'
 import { retellingApi } from './api'
-import { startCapture } from './audio/capture'
+import { MicrophoneError, startCapture } from './audio/capture'
+import { useClientTelemetry, type ClientTelemetry } from '@/lib/telemetry'
+import {
+  createRecordingDiagnostics,
+  type RecordingDiagnostics,
+} from './recording-diagnostics'
 import { connectStream } from './stream'
 
 type Phase =
@@ -41,7 +46,10 @@ type State = {
       }
   phase: Phase
   mode?: AccessMode
+  evidence?: { diagnostics: RecordingDiagnostics; confirmedVersion?: number }
+  noInput: boolean
   partial: string
+  errorEvidence?: RecordingDiagnostics
   error?: string
   saving: boolean
   segment: number
@@ -49,6 +57,7 @@ type State = {
   startedAt?: number
 }
 type Recording = {
+  diagnostics?: RecordingDiagnostics
   controller: AbortController
   permissionTimer?: ReturnType<typeof setTimeout>
   final?: SessionView
@@ -59,6 +68,7 @@ type Recording = {
 }
 const initial: State = {
   phase: 'idle',
+  noInput: false,
   partial: '',
   saving: false,
   segment: 1,
@@ -72,6 +82,7 @@ function createRoom(
   scope: Scope,
   signal: AbortSignal,
   id: string,
+  telemetry: ClientTelemetry,
   notify: (state: State) => void,
 ) {
   let state = initial
@@ -90,6 +101,20 @@ function createRoom(
   function release() {
     const recording = active
     active = undefined
+    const diagnostics = recording?.diagnostics
+    if (diagnostics) {
+      diagnostics.stopCapture()
+      // stopped may be batched with the last confirmed React update.
+      const value = diagnostics.snapshot()
+      if (
+        diagnostics.awaitingFeedback() ||
+        (value &&
+          value.receivedFinal + value.receivedPartial > 0 &&
+          !value.rendered)
+      )
+        setTimeout(() => diagnostics.finish(), 100)
+      else diagnostics.finish()
+    }
     clearTimeout(recording?.permissionTimer)
     recording?.controller.abort()
     recording?.stream?.abort()
@@ -150,6 +175,7 @@ function createRoom(
     } catch {
       update({
         phase: 'error',
+        errorEvidence: undefined,
         error: '无法读取草稿，请重新加载。未识别的部分需要补讲。',
       })
     } finally {
@@ -158,6 +184,7 @@ function createRoom(
   }
   function recover(recording: Recording, message = interrupted) {
     if (active !== recording) return
+    update({ errorEvidence: recording.diagnostics })
     release()
     void reload(message)
   }
@@ -180,6 +207,13 @@ function createRoom(
       segments[index < 0 ? segments.length : index] = event.segment
       update({
         partial: '',
+        ...(recording.diagnostics &&
+          event.segment.text.trim() && {
+            evidence: {
+              diagnostics: recording.diagnostics,
+              confirmedVersion: event.transcriptVersion,
+            },
+          }),
         segment: segments.length,
         session: {
           ...session,
@@ -204,6 +238,7 @@ function createRoom(
       })
     }
     if (event.type === 'error') {
+      if (event.code === 'network') recording.diagnostics?.failure('network')
       if (
         scope.kind === 'anonymous' &&
         [
@@ -249,9 +284,19 @@ function createRoom(
       return
     const next = phase === 'idle' || phase === 'segmented' || action === 'new'
     const recording: Recording = { controller: new AbortController() }
+    const trace = telemetry.beginRecording?.(scope.signal)
+    if (trace)
+      recording.diagnostics = createRecordingDiagnostics(trace, () =>
+        performance.now(),
+      )
     active = recording
     update({
+      errorEvidence: undefined,
+      evidence: recording.diagnostics
+        ? { diagnostics: recording.diagnostics }
+        : undefined,
       phase: 'connecting',
+      noInput: false,
       issue: undefined,
       error: undefined,
       segment: Math.max(
@@ -266,22 +311,46 @@ function createRoom(
         session,
         next ? 'new' : 'resume',
         event => receive(recording, event),
+        recording.diagnostics,
       )
       if (local.aborted) {
         stream.abort()
         return
       }
       recording.stream = stream
-      recording.permissionTimer = setTimeout(
-        () => recover(recording, '等待麦克风授权超时，请重试。'),
-        45_000,
-      )
-      const capture = await startCapture(stream.send, local)
+      recording.permissionTimer = setTimeout(() => {
+        recording.diagnostics?.failure('permission_timeout')
+        recording.diagnostics?.captureResult('timeout')
+        recover(recording, '等待麦克风授权超时，请重试。')
+      }, 45_000)
+      recording.diagnostics?.captureResult('pending')
+      recording.diagnostics?.samplePermission('before')
+      // 只检查开头的全零 PCM。正常停顿不告警，出现声音后立即停止检测。
+      let silentBytes = 0
+      let heard = false
+      const capture = await startCapture(frame => {
+        if (active !== recording) return
+        stream.send(frame)
+        if (heard) return
+        if (new Uint8Array(frame).some(byte => byte !== 0)) {
+          heard = true
+          if (state.noInput) update({ noInput: false })
+        } else {
+          silentBytes += frame.byteLength
+          if (!state.noInput && silentBytes >= 5 * 16000 * 2)
+            update({ noInput: true })
+        }
+      }, local).finally(() => recording.diagnostics?.samplePermission('after'))
       if (local.aborted) return
+      recording.diagnostics?.capture()
       clearTimeout(recording.permissionTimer)
       recording.capture = capture
       void capture.interrupted.then(reason => {
-        if (reason) recover(recording)
+        if (reason) {
+          recording.diagnostics?.failure('capture_interrupted')
+          recording.diagnostics?.captureResult('interrupted')
+          recover(recording)
+        }
       })
       // begin 在 ready 前推进一次 revision，确认句只推进 transcriptVersion。
       const current = state.session!
@@ -294,12 +363,20 @@ function createRoom(
           revision: Math.max(current.revision, session.revision + 1),
         },
       })
-    } catch {
+    } catch (error) {
+      if (!local.aborted && recording.stream) {
+        recording.diagnostics?.failure(
+          error instanceof MicrophoneError ? error.reason : 'capture_failed',
+        )
+        recording.diagnostics?.captureResult('failed')
+      }
       recover(
         recording,
-        recording.stream
-          ? '无法启动录音，请检查麦克风权限和设备后重试。'
-          : interrupted,
+        error instanceof MicrophoneError
+          ? error.message
+          : recording.stream
+            ? '无法启动录音，请检查麦克风权限和设备后重试。'
+            : interrupted,
       )
     }
   }
@@ -327,17 +404,18 @@ function createRoom(
     })
     try {
       await recording.capture.stop()
+      recording.diagnostics?.stopCapture()
       await saving
       recording.controller.signal.throwIfAborted()
       const saved = await recording.stream.stop(reason)
       recording.controller.signal.throwIfAborted()
       release()
-      const elapsed = state.elapsed
+      const { elapsed, noInput } = state
       restore(
         saved,
         recording.unconfirmed ? '未确认的文字没有保存，请补讲。' : undefined,
       )
-      update({ elapsed: Math.max(state.elapsed, elapsed) })
+      update({ noInput, elapsed: Math.max(state.elapsed, elapsed) })
       if (recording.modeFailed) {
         update({ phase: 'error', error: conflict })
         throw new Error('conflict')
@@ -533,6 +611,7 @@ function createRoom(
 
 export function useRetelling(id: string) {
   const scope = useWorkspaceScope()
+  const telemetry = useClientTelemetry()
   const [current, setCurrent] = useState<{
     scope: Scope
     id: string
@@ -542,12 +621,12 @@ export function useRetelling(id: string) {
   useEffect(() => {
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, scope.signal])
-    const room = createRoom(scope, signal, id, state =>
+    const room = createRoom(scope, signal, id, telemetry, state =>
       setCurrent({ scope, id, state, room }),
     )
     void room.reload()
     return () => controller.abort()
-  }, [scope, id])
+  }, [scope, id, telemetry])
   const result =
     current?.scope === scope && current.id === id ? current : undefined
   const assessments = useContext(AssessmentContext)
