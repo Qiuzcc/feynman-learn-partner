@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import { publicError } from '../../services/guest/errors'
 import { acquireSlot, limits } from '../../services/guest/limits'
-import type { GuestOperation } from '../../runtime/runtime'
+import type { Binding, GuestOperation } from '../../runtime/runtime'
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { HTTPException } from 'hono/http-exception'
 import { createMiddleware } from 'hono/factory'
@@ -16,7 +16,7 @@ import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import { handleChatStream, type ChatStreamHandlerParams } from '@mastra/ai-sdk'
 import type { Mastra } from '@mastra/core/mastra'
-import type { MemoryConfigInternal } from '@mastra/core/memory'
+import { syncObservationThreshold } from '../../mastra/memory/memory'
 import type { Memory } from '@mastra/memory'
 import {
   createUIMessageStreamResponse,
@@ -302,6 +302,25 @@ export function chatFor(deps: ChatDeps) {
   const scoped = memoryFor(deps)
   const contextService = new ContextService(deps.memory)
 
+  async function checkedBinding(
+    owner: Owner,
+    threadId: string,
+    capability?: 'tools',
+    preflight?: Binding,
+  ) {
+    const binding = await deps.runtime.bindModel(owner, threadId)
+    if (
+      !preflight ||
+      preflight.modelEntryId !== binding.modelEntryId ||
+      preflight.connectionId !== binding.connectionId ||
+      preflight.reasoningLevel !== binding.reasoningLevel ||
+      preflight.contextUsageLimit !== binding.contextUsageLimit
+    ) {
+      await deps.runtime.resolveModel(owner, binding, capability)
+    }
+    return binding
+  }
+
   async function streamChat(owner: Owner, request: Request): Promise<Response> {
     const observer = observeChat(
       (deps.telemetry ?? noopTelemetry).beginOperation('chat.stream', {
@@ -348,8 +367,7 @@ export function chatFor(deps: ChatDeps) {
     )
       throw new ChatError(400, 'Invalid guest message')
     const thread = await scoped.ownedThread(owner, body.memory.thread)
-    const binding = await deps.runtime.bindModel(owner, thread.id)
-    await deps.runtime.resolveModel(owner, binding, 'tools')
+    const preflight = await checkedBinding(owner, thread.id, 'tools')
 
     const ready = deferred<Response>()
     const completion = deferred<void>()
@@ -365,6 +383,12 @@ export function chatFor(deps: ChatDeps) {
           : undefined
         try {
           await scoped.assertNoActiveKnowledgeRun(owner, thread.id)
+          const binding = await checkedBinding(
+            owner,
+            thread.id,
+            'tools',
+            preflight,
+          )
           if (guest) {
             const last = body.messages.at(-1)!
             if (!body.replaceFromMessageId && !body.regenerate) {
@@ -425,21 +449,28 @@ export function chatFor(deps: ChatDeps) {
             )
           }
 
-          let currentThread = thread
+          await withExecutionFence(execution, () =>
+            syncObservationThreshold(
+              deps.memory,
+              thread.id,
+              owner.resourceId,
+              binding.contextUsageLimit,
+              abortSignal,
+            ),
+          )
           if (
-            !currentThread.title &&
-            currentThread.metadata?.titleSource !== 'manual' &&
-            !currentThread.metadata?.fallbackTitle
+            !thread.title &&
+            thread.metadata?.titleSource !== 'manual' &&
+            !thread.metadata?.fallbackTitle
           ) {
             const preview = getConversationTitlePreview(
               firstUserText(body.messages) ?? '',
             )
             if (preview) {
-              currentThread = await withExecutionFence(execution, () =>
+              await withExecutionFence(execution, () =>
                 deps.memory.updateThread({
                   id: thread.id,
                   metadata: {
-                    ...currentThread.metadata,
                     fallbackTitle: preview,
                   },
                 }),
@@ -469,10 +500,7 @@ export function chatFor(deps: ChatDeps) {
               memory: {
                 thread: thread.id,
                 resource: owner.resourceId,
-                options: {
-                  ...body.memory.options,
-                  ...deps.runtime.memoryOptions(requestContext),
-                } as unknown as MemoryConfigInternal,
+                options: { ...body.memory.options },
               },
               ...(providerOptions
                 ? {
@@ -624,12 +652,26 @@ export function chatFor(deps: ChatDeps) {
     body: z.output<typeof spec.compactSchema>,
   ) {
     await scoped.ownedThread(owner, body.threadId)
-    const binding = await deps.runtime.bindModel(owner, body.threadId)
-    await deps.runtime.resolveModel(owner, binding)
+    const preflight = await checkedBinding(owner, body.threadId)
     return deps.execution.withExecution(
       owner,
       body.threadId,
       async execution => {
+        const binding = await checkedBinding(
+          owner,
+          body.threadId,
+          undefined,
+          preflight,
+        )
+        await withExecutionFence(execution, () =>
+          syncObservationThreshold(
+            deps.memory,
+            body.threadId,
+            owner.resourceId,
+            binding.contextUsageLimit,
+            execution.signal,
+          ),
+        )
         const requestContext = deps.runtime.requestContext({
           owner,
           binding,

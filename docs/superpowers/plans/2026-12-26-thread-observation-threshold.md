@@ -62,7 +62,7 @@ expect(defaultStatus.shouldObserve).toBe(true)
 
 **文件** `src/api/routes/chat.ts`、`src/runtime/runtime.ts`、`src/mastra/models/model-registry{,.test}.ts`、`src/mastra/memory/memory{,.test}.ts`、`tests/integration/api/chat.integration.ts`、`tests/integration/api/guest-chat.integration.ts`。
 
-- [ ] 用已有路由测试夹具增加“旧会话首次聊天应用预算”“游客使用公共模型预算”“切换后手动压缩采用新阈值”。先创建无覆盖或旧值的记录，经真实 POST 后查询 `GET /context/usage`。现有游客公共模型与会员均使用 200K 预算。切换回缺省后验证恢复 128K。显式 128K 只在 Task 1 验证。
+- [x] 用已有路由测试夹具增加“旧会话首次聊天应用预算”“游客使用公共模型预算”“切换后手动压缩采用新阈值”。先创建无覆盖或旧值的记录，经真实 POST 后查询 `GET /context/usage`。现有游客公共模型与会员均使用 200K 预算。切换回缺省后验证恢复 128K。显式 128K 只在 Task 1 验证。
 
 ```typescript
 assert.equal(memberUsage.messageThreshold, 160_000)
@@ -71,11 +71,11 @@ assert.equal(resetUsage.messageThreshold, 128_000)
 assert.equal(memberUsage.observationThreshold, 40_000)
 ```
 
-- [ ] 运行 `pnpm db:test:up`，再运行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/chat.integration.ts tests/integration/api/guest-chat.integration.ts`，确认自定义预算仍得到旧阈值。
-- [ ] 在 `startChat` 取得执行权且排除文档任务冲突后重读绑定。沿用最新绑定执行模型能力校验并构建请求上下文。普通聊天在调用 `handleChatStream` 前完成 Task 1 的同步，放在已有错误清理范围内。编辑重发的重建顺序由 Task 3 验收。手动压缩在 `compactContext` 的执行权内确认绑定并在 `contextService.compact` 前同步。保持用量查询只读覆盖配置。
-- [ ] 移除 `runtime.memoryOptions`、`toMemoryOptions` 及仅为旧格式服务的 `AgentMemory.getMergedThreadConfig` 重写和类型。保留默认配置、其他请求选项和已有模型解析测试。将旧配置形状断言替换为 Task 1 的引擎行为覆盖。核对 `rg -n 'toMemoryOptions|runtime\.memoryOptions' apps/agent/src apps/agent/tests` 无残留。
-- [ ] 增加“越权和执行冲突不改写阈值”“同步失败后可重试”。对越权前后断言 `assert.equal(after.threshold, before.threshold)`。注入配置更新失败，断言 `assert.equal(providerCallsAfter, providerCallsBefore)`，恢复后同会话可重试，游客预留与并发槽位均释放。用量查询在同步前保持旧值，同步后反映新值。
-- [ ] 复跑本任务集成命令及 `pnpm typecheck:agent`、`pnpm test:agent`，预期无失败。提交 `fix(chat): 按当前会话预算校准聊天和手动压缩阈值`。
+- [x] 运行 `pnpm db:test:up`，再运行 `pnpm --filter agent exec node --import tsx --test --test-concurrency=1 tests/integration/api/chat.integration.ts tests/integration/api/guest-chat.integration.ts`，确认自定义预算仍得到旧阈值。
+- [x] 在 `startChat` 取得执行权且排除文档任务冲突后重读绑定。沿用最新绑定执行模型能力校验并构建请求上下文。普通聊天在调用 `handleChatStream` 前完成 Task 1 的同步，放在已有错误清理范围内。编辑重发的重建顺序由 Task 3 验收。手动压缩在 `compactContext` 的执行权内确认绑定并在 `contextService.compact` 前同步。保持用量查询只读覆盖配置。
+- [x] 移除 `runtime.memoryOptions`、`toMemoryOptions` 及仅为旧格式服务的 `AgentMemory.getMergedThreadConfig` 重写和类型。保留默认配置、其他请求选项和已有模型解析测试。将旧配置形状断言替换为 Task 1 的引擎行为覆盖。核对 `rg -n 'toMemoryOptions|runtime\.memoryOptions' apps/agent/src apps/agent/tests` 无残留。
+- [x] 增加“越权和执行冲突不改写阈值”“同步失败后可重试”。对越权前后断言 `assert.equal(after.threshold, before.threshold)`。注入配置更新失败，断言 `assert.equal(providerCallsAfter, providerCallsBefore)`，恢复后同会话可重试，游客预留与并发槽位均释放。用量查询在同步前保持旧值，同步后反映新值。
+- [x] 复跑本任务集成命令及 `pnpm typecheck:agent`、`pnpm test:agent`，预期无失败。提交 `fix(chat): 按当前会话预算校准聊天和手动压缩阈值`。
 
 ### Task 3：验证记忆重建、分支隔离与持久化
 

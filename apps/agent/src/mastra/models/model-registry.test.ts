@@ -8,7 +8,6 @@ import {
   RUNTIME_CONFIG_CONTEXT_KEY,
   createRuntimeModel,
   resolveRuntimeModel,
-  toMemoryOptions,
   toReasoningProviderOptions,
 } from './model-registry'
 
@@ -131,26 +130,4 @@ describe('reasoning provider options', () => {
       ).toBeUndefined()
     },
   )
-})
-
-describe('memory options', () => {
-  it('reserves twenty percent of the snapshotted context limit for safety', () => {
-    expect(toMemoryOptions(RUNTIME_CONFIG)).toEqual({
-      observationalMemory: { messageTokens: 320_000 },
-    })
-  })
-
-  it('floors the safety-adjusted observation threshold', () => {
-    expect(
-      toMemoryOptions({ ...RUNTIME_CONFIG, contextUsageLimit: 200_001 }),
-    ).toEqual({
-      observationalMemory: { messageTokens: 160_000 },
-    })
-  })
-
-  it('does not override the memory threshold when the snapshot has no limit', () => {
-    expect(
-      toMemoryOptions({ ...RUNTIME_CONFIG, contextUsageLimit: null }),
-    ).toEqual({})
-  })
 })

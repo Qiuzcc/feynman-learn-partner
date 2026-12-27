@@ -1,14 +1,12 @@
-import type { MemoryConfigInternal } from '@mastra/core/memory'
 import { noopObserve } from '@mastra/core/tools'
 import { InMemoryStore } from '@mastra/core/storage'
 import { describe, expect, it, vi } from 'vitest'
 import { MockLanguageModelV4, convertArrayToReadableStream } from 'ai/test'
 import { createPersonalAssistant } from '../agents/personal-assistant'
 
-import type { ConversationRuntimeConfig } from '../../services/settings/settings-types'
 import { chatProfilePatchSchema, parseProfile } from './profile'
 import { createAgentMemory, syncObservationThreshold } from './memory'
-import { resolveRuntimeModel, toMemoryOptions } from '../models/model-registry'
+import { resolveRuntimeModel } from '../models/model-registry'
 import { createOpenAICompatibleModel } from '../models/model'
 
 const testModel = () =>
@@ -24,6 +22,9 @@ describe('memory configuration', () => {
     })
     const memory = createAgentMemory(storage, resolveRuntimeModel)
 
+    expect(memory.getMergedThreadConfig().observationalMemory).toMatchObject({
+      model: resolveRuntimeModel,
+    })
     expect(memory.getMergedThreadConfig().generateTitle).toMatchObject({
       model: resolveRuntimeModel,
       minMessages: 2,
@@ -52,40 +53,6 @@ describe('memory configuration', () => {
     const om = await memory.omEngine
     expect(om).not.toBeNull()
     expect(om?.getObservationConfig().messageTokens).toBe(128_000)
-
-    await memory.settled()
-    await storage.close()
-  })
-
-  it('uses the runtime model resolver and accepts a per-run threshold override', async () => {
-    const storage = new InMemoryStore({
-      id: 'runtime-configuration-storage',
-    })
-    const memory = createAgentMemory(storage, resolveRuntimeModel)
-    const runtimeConfig: ConversationRuntimeConfig = {
-      modelEntryId: 'model-a',
-      connectionId: 'connection-a',
-      providerId: 'deepseek',
-      providerName: 'DeepSeek',
-      baseUrl: 'https://api.deepseek.com/v1',
-      modelId: 'deepseek-chat',
-      contextUsageLimit: 1_000_000,
-    }
-
-    const defaults = memory.getMergedThreadConfig()
-    expect(defaults.observationalMemory).toMatchObject({
-      model: resolveRuntimeModel,
-    })
-
-    const runConfig = memory.getMergedThreadConfig(
-      toMemoryOptions(runtimeConfig) as MemoryConfigInternal,
-    )
-    expect(runConfig.observationalMemory).toMatchObject({
-      observation: { messageTokens: 800_000 },
-    })
-    expect(defaults.observationalMemory).toMatchObject({
-      observation: { messageTokens: 128_000 },
-    })
 
     await memory.settled()
     await storage.close()

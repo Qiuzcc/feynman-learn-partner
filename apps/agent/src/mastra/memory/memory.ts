@@ -10,19 +10,6 @@ import { chatProfilePatchSchema } from './profile'
 
 export { OBSERVATION_MESSAGE_TOKENS } from '../models/model-registry'
 
-type ObservationalMemoryObject = Exclude<
-  MemoryConfigInternal['observationalMemory'],
-  boolean | undefined
->
-
-type RuntimeMemoryConfig = Omit<MemoryConfigInternal, 'observationalMemory'> & {
-  observationalMemory?:
-    | boolean
-    | (ObservationalMemoryObject & {
-        messageTokens?: number
-      })
-}
-
 const toolInput = z.strictObject({ memory: chatProfilePatchSchema })
 
 class AgentMemory extends Memory {
@@ -70,31 +57,6 @@ ${data || '{}'}
     }
 
     return super.updateThread({ ...args, metadata })
-  }
-
-  override getMergedThreadConfig(
-    config?: RuntimeMemoryConfig,
-  ): MemoryConfigInternal {
-    const observationalMemory = config?.observationalMemory
-    if (
-      !observationalMemory ||
-      typeof observationalMemory === 'boolean' ||
-      observationalMemory.messageTokens === undefined
-    ) {
-      return super.getMergedThreadConfig(config)
-    }
-
-    const { messageTokens, ...rest } = observationalMemory
-    return super.getMergedThreadConfig({
-      ...config,
-      observationalMemory: {
-        ...rest,
-        observation: {
-          ...observationalMemory.observation,
-          messageTokens,
-        },
-      },
-    })
   }
 }
 

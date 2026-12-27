@@ -72,6 +72,7 @@ async function setup(t: test.TestContext, limit = '1') {
       ...extra,
     })
   return {
+    server,
     signals,
     store: documentsFor({ kind: 'anonymous', userId: g.id }, pools.db),
     post,
@@ -85,19 +86,58 @@ async function setup(t: test.TestContext, limit = '1') {
     },
   }
 }
+
+async function replyText(response: Response) {
+  return (await response.text())
+    .split('\n')
+    .filter(s => s.startsWith('data: {'))
+    .map(s => JSON.parse(s.slice(6)).delta ?? '')
+    .join('')
+}
+
+test('游客同步阈值失败会释放额度和并发槽位，同一消息可重试', async t => {
+  const { server, chat, calls, post, thread } = await setup(t)
+  const update = t.mock.method(
+    server.memory,
+    'updateObservationalMemoryConfig',
+    async () => {
+      throw new Error('synthetic threshold update failure')
+    },
+  )
+  // 游客只有一次模型额度和两个并发槽位。
+  for (let i = 0; i < 2; i++) {
+    const failed = await chat()
+    assert.equal(failed.status, 500)
+    assert.equal(calls(), 0)
+    for (
+      let j = 0;
+      j < 100 &&
+      (await server.workflows.getRunOwnership({ runId: thread }))?.live;
+      j++
+    )
+      await delay(10)
+  }
+  assert.equal(update.mock.callCount(), 2)
+  update.mock.restore()
+  const reply = await chat()
+  assert.equal(reply.status, 200)
+  assert.equal(await replyText(reply), 'reply:deepseek-flash')
+  assert.equal(calls(), 1)
+  const usage = await post(
+    '/context/usage?threadId=' + thread,
+    undefined,
+    'GET',
+  )
+  assert.equal(usage.status, 200)
+  assert.equal((await usage.json()).messageThreshold, 160_000)
+})
+
 test('游客首问、重复提交、限额与历史', async t => {
   const { chat, thread, id, msg, calls, signals } = await setup(t)
   assert.equal((await chat({ memory: { thread, options: {} } })).status, 400)
   const first = await chat()
   assert.equal(first.status, 200)
-  assert.equal(
-    (await first.text())
-      .split('\n')
-      .filter(s => s.startsWith('data: {'))
-      .map(s => JSON.parse(s.slice(6)).delta ?? '')
-      .join(''),
-    'reply:deepseek-flash',
-  )
+  assert.equal(await replyText(first), 'reply:deepseek-flash')
   assert.equal(calls(), 1)
   const duplicate = await chat()
   assert.equal(duplicate.status, 409)

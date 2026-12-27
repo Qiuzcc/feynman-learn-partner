@@ -66,17 +66,3 @@ export function toReasoningProviderOptions(
   }
   return { openaiCompatible: { reasoningEffort: config.reasoningLevel } }
 }
-
-export function toMemoryOptions(config: ConversationRuntimeConfig): {
-  observationalMemory?: { messageTokens: number }
-} {
-  // null means no configured override: keep the memory singleton's intentional
-  // default rather than treating the historical usage limit as a threshold.
-  return config.contextUsageLimit === null
-    ? {}
-    : {
-        observationalMemory: {
-          messageTokens: Math.floor(config.contextUsageLimit * 0.8),
-        },
-      }
-}
