@@ -28,6 +28,7 @@ function renderList(
     onQueryChange: vi.fn(),
     onSortChange: vi.fn(),
     onToggleFavorite: vi.fn(),
+    onRename: vi.fn(),
     onDelete: vi.fn(),
     ...overrides,
   }
@@ -79,7 +80,7 @@ describe('DocumentList', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
-  it('等待写入仅锁定同行星标和删除，长标题可用键盘打开', async () => {
+  it('等待写入只锁定同行操作，长标题可用键盘打开', async () => {
     const other = { ...document, id: 'doc-2', title: '阅读笔记'.repeat(50) }
     const onOpen = vi.fn()
     renderList({
@@ -89,6 +90,9 @@ describe('DocumentList', () => {
     })
     expect(
       screen.getByRole('button', { name: '收藏 项目说明', pressed: false }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: '重命名 项目说明' }),
     ).toBeDisabled()
     expect(screen.getByRole('button', { name: '删除 项目说明' })).toBeDisabled()
     expect(
@@ -125,6 +129,7 @@ describe('DocumentList', () => {
     const parentClick = vi.fn()
     const props = {
       onToggleFavorite: vi.fn(),
+      onRename: vi.fn(),
       onDelete: vi.fn(),
     }
     render(
@@ -140,6 +145,7 @@ describe('DocumentList', () => {
           onQueryChange={vi.fn()}
           onSortChange={vi.fn()}
           onToggleFavorite={props.onToggleFavorite}
+          onRename={props.onRename}
           onDelete={props.onDelete}
         />
       </div>,
@@ -191,6 +197,7 @@ describe('DocumentList', () => {
         onQueryChange={vi.fn()}
         onSortChange={vi.fn()}
         onToggleFavorite={vi.fn()}
+        onRename={vi.fn()}
         onDelete={vi.fn()}
       />,
     )
@@ -208,6 +215,7 @@ describe('DocumentList', () => {
         onQueryChange={vi.fn()}
         onSortChange={vi.fn()}
         onToggleFavorite={vi.fn()}
+        onRename={vi.fn()}
         onDelete={vi.fn()}
       />,
     )
@@ -225,6 +233,7 @@ describe('DocumentList', () => {
         onQueryChange={vi.fn()}
         onSortChange={vi.fn()}
         onToggleFavorite={vi.fn()}
+        onRename={vi.fn()}
         onDelete={vi.fn()}
       />,
     )

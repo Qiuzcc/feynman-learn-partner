@@ -12,6 +12,7 @@ import { KnowledgePage } from './knowledge-page'
 
 const apiMocks = vi.hoisted(() => ({
   importMarkdown: vi.fn(),
+  renameKnowledgeDocument: vi.fn(),
   listKnowledgeDocuments: vi.fn(),
   setKnowledgeDocumentFavorite: vi.fn(),
   deleteKnowledgeDocument: vi.fn(),
@@ -93,6 +94,71 @@ afterEach(() => {
 })
 
 describe('KnowledgeRoute', () => {
+  it('列表行内重命名只提交一次，刷新当前收藏筛选', async () => {
+    const user = userEvent.setup()
+    const updated = { ...document, title: '新版说明', favorite: true }
+    apiMocks.listKnowledgeDocuments.mockResolvedValue([
+      { ...document, favorite: true },
+    ])
+    const request = deferred<KnowledgeDocumentSummary>()
+    apiMocks.renameKnowledgeDocument.mockReturnValueOnce(request.promise)
+    await renderRoute()
+    await user.click(screen.getByRole('tab', { name: '收藏' }))
+    await user.click(
+      await screen.findByRole('button', { name: '重命名 项目说明' }),
+    )
+    const input = screen.getByRole('textbox', { name: '文档名称' })
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue(document.title)
+    await user.clear(input)
+    await user.type(input, '  新版说明  {Enter}')
+    expect(apiMocks.renameKnowledgeDocument).toHaveBeenCalledExactlyOnceWith(
+      document.id,
+      updated.title,
+    )
+    expect(screen.getByRole('button', { name: '删除 项目说明' })).toBeDisabled()
+    apiMocks.listKnowledgeDocuments.mockResolvedValue([updated])
+    const reads = apiMocks.listKnowledgeDocuments.mock.calls.length
+    await act(async () => request.resolve(updated))
+    expect(
+      await screen.findByRole('button', { name: '打开 新版说明' }),
+    ).toBeEnabled()
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(reads + 1)
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenLastCalledWith({
+      tab: 'favorites',
+      query: '',
+      sort: 'recent',
+    })
+  })
+
+  it('列表重命名取消、空名称和未变更不写入，失败后可以重试', async () => {
+    const user = userEvent.setup()
+    apiMocks.renameKnowledgeDocument.mockRejectedValueOnce(new Error('failed'))
+    await renderRoute()
+    const rename = await screen.findByRole('button', {
+      name: '重命名 项目说明',
+    })
+    for (const value of ['取消{Escape}', '  {Enter}', '项目说明{Enter}']) {
+      await user.click(rename)
+      const input = screen.getByRole('textbox', { name: '文档名称' })
+      await user.clear(input)
+      await user.type(input, value)
+      expect(
+        screen.getByRole('button', { name: '打开 项目说明' }),
+      ).toBeEnabled()
+    }
+    expect(apiMocks.renameKnowledgeDocument).not.toHaveBeenCalled()
+    await user.click(rename)
+    const input = screen.getByRole('textbox', { name: '文档名称' })
+    fireEvent.change(input, { target: { value: '新名称' } })
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(apiMocks.renameKnowledgeDocument).not.toHaveBeenCalled()
+    await user.tab()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(rename).toBeEnabled()
+    expect(screen.getByRole('button', { name: '打开 项目说明' })).toBeEnabled()
+  })
+
   describe('批量导入', () => {
     const first = new File(['甲'], '笔记.md')
     const second = new File(['乙'], '补充.markdown')

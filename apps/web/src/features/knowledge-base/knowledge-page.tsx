@@ -277,6 +277,32 @@ export function KnowledgePage({
     [beginMutation, finishMutation, reloadDocuments, requestKey, scope, tab],
   )
 
+  async function handleRename(id: string, title: string) {
+    if (scope.signal.aborted || !beginMutation(id)) return
+    setError(null)
+    try {
+      const updated = await knowledgeApi(scope).renameKnowledgeDocument(
+        id,
+        title,
+      )
+      if (scope.signal.aborted) return
+      setDocuments(current =>
+        current.map(item =>
+          item.id === id
+            ? { ...item, title: updated.title, updatedAt: updated.updatedAt }
+            : item,
+        ),
+      )
+      // 新名称可能不再符合搜索条件，也要让写入前发出的列表请求失效。
+      reloadDocuments()
+    } catch {
+      if (!scope.signal.aborted && currentRequestKey.current === requestKey)
+        setError('重命名失败，请重试')
+    } finally {
+      finishMutation(id)
+    }
+  }
+
   const handleDelete = useCallback(() => {
     if (scope.signal.aborted || !deleteTarget) return
     const id = deleteTarget.id
@@ -488,6 +514,7 @@ export function KnowledgePage({
               }
             }}
             onToggleFavorite={handleToggleFavorite}
+            onRename={handleRename}
             onDelete={setDeleteTarget}
             pendingDocumentIds={pendingDocumentIds}
             onOpen={document =>

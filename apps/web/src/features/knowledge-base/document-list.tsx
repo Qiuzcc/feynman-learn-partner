@@ -1,10 +1,12 @@
-import { useId, useRef } from 'react'
+import { useId, useRef, useState } from 'react'
+import { DocumentNameInput } from './document-name-input'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
   BookOpen,
   ChevronDown,
   FileText,
+  Pencil,
   Search,
   Star,
   Trash2,
@@ -26,6 +28,7 @@ export type DocumentListProps = {
   onQueryChange: (query: string) => void
   onSortChange: (sort: KnowledgeDocumentListOptions['sort']) => void
   onToggleFavorite: (document: KnowledgeDocumentSummary) => void
+  onRename: (id: string, title: string) => void
   onDelete: (document: KnowledgeDocumentSummary) => void
   pendingDocumentIds?: ReadonlySet<string>
   onOpen?: (document: KnowledgeDocumentSummary) => void
@@ -75,6 +78,7 @@ export function DocumentList({
   onQueryChange,
   onSortChange,
   onToggleFavorite,
+  onRename,
   onDelete,
   pendingDocumentIds,
   onOpen,
@@ -276,7 +280,7 @@ export function DocumentList({
                   </th>
                   <th
                     scope="col"
-                    className="w-[100px] pr-5 text-right @max-[891px]:w-[88px] @max-[571px]:w-[80px] @max-[571px]:pr-3"
+                    className="w-[134px] pr-5 text-right @max-[891px]:w-[122px] @max-[571px]:w-[114px] @max-[571px]:pr-3"
                   >
                     操作
                   </th>
@@ -291,6 +295,7 @@ export function DocumentList({
                     onOpen={onOpen}
                     pending={pendingDocumentIds?.has(document.id)}
                     onToggleFavorite={onToggleFavorite}
+                    onRename={onRename}
                     onDelete={onDelete}
                   />
                 ))}
@@ -305,7 +310,7 @@ export function DocumentList({
 
 type DocumentRowProps = Pick<
   DocumentListProps,
-  'sort' | 'onOpen' | 'onToggleFavorite' | 'onDelete'
+  'sort' | 'onOpen' | 'onToggleFavorite' | 'onRename' | 'onDelete'
 > & {
   document: KnowledgeDocumentSummary
   pending?: boolean
@@ -317,8 +322,10 @@ function DocumentRow({
   onOpen,
   pending,
   onToggleFavorite,
+  onRename,
   onDelete,
 }: DocumentRowProps) {
+  const [renaming, setRenaming] = useState(false)
   const created = (
     <time dateTime={document.createdAt}>
       {formatCreated(document.createdAt)}
@@ -347,7 +354,15 @@ function DocumentRow({
         title={document.title}
       >
         <div className="relative">
-          {onOpen ? (
+          {renaming ? (
+            <DocumentNameInput
+              title={document.title}
+              onFinish={title => {
+                setRenaming(false)
+                if (title) onRename(document.id, title)
+              }}
+            />
+          ) : onOpen ? (
             <button
               type="button"
               aria-label={`打开 ${document.title}`}
@@ -362,7 +377,7 @@ function DocumentRow({
           ) : (
             <div className={nameClass}>{name}</div>
           )}
-          <span className="mt-0.5 hidden pl-[42px] text-caption font-normal text-muted-foreground @max-[571px]:block">
+          <span className="mt-0.5 hidden truncate pl-[42px] text-caption font-normal text-muted-foreground @max-[571px]:block">
             {sort === 'created' ? <>创建 {created}</> : <>访问 {visited}</>}
           </span>
         </div>
@@ -394,6 +409,19 @@ function DocumentRow({
               )}
               aria-hidden="true"
             />
+          </button>
+          <button
+            type="button"
+            aria-label={`重命名 ${document.title}`}
+            title="重命名"
+            disabled={pending || renaming}
+            className="grid size-[34px] shrink-0 place-items-center rounded-lg hover:bg-muted hover:text-foreground focus-visible:outline-ring disabled:opacity-50"
+            onClick={event => {
+              event.stopPropagation()
+              setRenaming(true)
+            }}
+          >
+            <Pencil className="size-[16px]" aria-hidden="true" />
           </button>
           <button
             type="button"
