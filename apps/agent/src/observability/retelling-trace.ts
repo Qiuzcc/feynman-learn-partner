@@ -1,3 +1,4 @@
+import type { ClientSpeechSummary } from '@feynman-learn-partner/contracts'
 import type { NodeSDK } from '@loongsuite/cms_node_sdk'
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api'
 import {
@@ -163,6 +164,21 @@ export function startRetelling(
       if (seen.has(name)) return
       seen.add(name)
       safely(() => recognition?.addEvent(name))
+    },
+    client(v: ClientSpeechSummary) {
+      safely(() =>
+        scope?.root.setAttributes({
+          'flp.client.permission_before': v.permissionBefore,
+          'flp.client.permission_after': v.permissionAfter,
+          'flp.client.sent_frames': v.sentFrames,
+          'flp.client.sent_bytes': v.sentBytes,
+          'flp.client.capture_ms': v.captureMs,
+          'flp.client.received_partial': v.receivedPartial,
+          'flp.client.received_final': v.receivedFinal,
+          'flp.client.rendered': v.rendered,
+          'flp.client.first_render_ms': v.firstRenderMs,
+        }),
+      )
     },
     summary(value: SpeechSummary) {
       summary = value

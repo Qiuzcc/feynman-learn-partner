@@ -16,6 +16,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { WebSocketServer } from 'ws'
 import {
   StreamClientMessageSchema,
+  StreamClientMessageV2Schema,
+  streamProtocols,
   type StreamEvent,
 } from '@feynman-learn-partner/contracts'
 import type { Owner } from '../../auth/identity'
@@ -63,6 +65,8 @@ function connect(
   deps: Dependencies,
   release: () => void,
 ) {
+  const v2 = ws.protocol === streamProtocols[1]
+  let operationId: string | undefined
   const disconnected = deps.telemetry?.openedStream()
   let op: OperationHandle | undefined
   let trace: RetellingTrace | undefined
@@ -156,7 +160,13 @@ function connect(
       quality?.mark('ready')
       trace?.event('ready')
     }
-    ws.send(JSON.stringify(event))
+    ws.send(
+      JSON.stringify(
+        v2 && event.type === 'ready' && operationId
+          ? { ...event, operationId }
+          : event,
+      ),
+    )
     if (event.type === 'confirmed') quality?.mark('confirmed')
   }
   function close(reason: DisconnectReason = 'normal') {
@@ -384,9 +394,10 @@ function connect(
         phase = 'starting'
         if (deps.telemetry) {
           quality = createSpeechQuality(() => performance.now())
+          operationId = randomUUID()
           trace = deps.telemetry.startRetelling({
             actor: owner.kind,
-            operationId: randomUUID(),
+            operationId,
           })
           op = trace.stream
         }
@@ -453,8 +464,12 @@ function connect(
         return
       }
       if (typeof data !== 'string') return fail('protocol')
-      const input = StreamClientMessageSchema.parse(JSON.parse(data))
+      const raw: unknown = JSON.parse(data)
+      const input = StreamClientMessageV2Schema.parse(
+        v2 ? raw : StreamClientMessageSchema.parse(raw),
+      )
       if (input.type !== 'stop') return fail('protocol')
+      if (input.diagnostics) trace?.client(input.diagnostics)
       quality?.mark('stop')
       const { reason } = input
       if (buffered.length) pendingStop = reason
@@ -476,7 +491,16 @@ function connect(
 }
 
 export function mountRetellingStream(app: Hono, deps: Dependencies) {
-  const server = new WebSocketServer({ noServer: true, maxPayload: 3200 })
+  const server = new WebSocketServer({
+    noServer: true,
+    maxPayload: 3200,
+    handleProtocols: offered =>
+      offered.has(streamProtocols[1])
+        ? streamProtocols[1]
+        : offered.has(streamProtocols[0])
+          ? streamProtocols[0]
+          : false,
+  })
   const active = new Set<ReturnType<typeof connect>>()
   let closing = false
   const routes = new Hono().get(

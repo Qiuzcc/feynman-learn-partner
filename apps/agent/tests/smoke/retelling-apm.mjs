@@ -15,6 +15,8 @@ for (const rootPercent of [100, 0]) {
   if (rootPercent) {
     const server = ops.find(s => s.name === 'retelling.stream')
     const client = ops.find(s => s.name === 'speech.recognize')
+    assert.equal(server.attributes['flp.client.permission_after'], 'denied')
+    assert.equal(server.attributes['flp.client.sent_bytes'], 96000)
     assert.equal(server.kind, 1)
     assert.equal(client.kind, 2)
     assert.equal(

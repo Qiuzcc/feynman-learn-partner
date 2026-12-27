@@ -101,3 +101,47 @@ export type Report = z.output<typeof ReportSchema>
 export type SessionView = z.output<typeof SessionViewSchema>
 export type StreamClientMessage = z.output<typeof StreamClientMessageSchema>
 export type StreamEvent = z.output<typeof StreamEventSchema>
+
+export const streamProtocols = ['flp.retelling.v1', 'flp.retelling.v2'] as const
+export const MicrophoneStatusSchema = z.enum([
+  'granted',
+  'denied',
+  'restricted',
+  'not-determined',
+  'unknown',
+])
+export const ClientSpeechSummarySchema = z.strictObject({
+  permissionBefore: MicrophoneStatusSchema,
+  permissionAfter: MicrophoneStatusSchema,
+  captureMs: count,
+  sentFrames: count,
+  sentBytes: count,
+  receivedPartial: count,
+  receivedFinal: count,
+  rendered: z.boolean(),
+  firstRenderMs: count.optional(),
+})
+export type ClientSpeechSummary = z.output<typeof ClientSpeechSummarySchema>
+export const StreamClientMessageV2Schema = z.discriminatedUnion('type', [
+  StreamClientMessageSchema.options[0],
+  StreamClientMessageSchema.options[1].extend({
+    diagnostics: z
+      .unknown()
+      .transform(value => {
+        if (value === undefined) return undefined
+        try {
+          if (new TextEncoder().encode(JSON.stringify(value)).length > 1024)
+            return undefined
+          return ClientSpeechSummarySchema.safeParse(value).data
+        } catch {
+          return undefined
+        }
+      })
+      .optional(),
+  }),
+])
+const [, ...restEvents] = StreamEventSchema.options
+export const StreamEventV2Schema = z.discriminatedUnion('type', [
+  StreamEventSchema.options[0].extend({ operationId: z.uuid().optional() }),
+  ...restEvents,
+])

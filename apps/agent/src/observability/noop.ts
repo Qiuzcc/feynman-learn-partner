@@ -10,6 +10,7 @@ export const noopTelemetry: Telemetry = {
     phase: () => () => {},
     event() {},
     summary() {},
+    client() {},
   }),
   beginOperation: () => idle,
   bindRequest() {},

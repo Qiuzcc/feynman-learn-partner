@@ -180,8 +180,15 @@ async function draft(provider: SpeechProvider | null = 'bailian') {
     action: 'new',
   }
   const read = () => store.get(id)
-  async function connect(input: object | null = start, target = endpoint) {
-    const ws = new WebSocket(target, { origin: url, headers: { cookie } })
+  async function connect(
+    input: object | null = start,
+    target = endpoint,
+    protocols: string[] = [],
+  ) {
+    const ws = new WebSocket(target, protocols, {
+      origin: url,
+      headers: { cookie },
+    })
     await once(ws, 'open')
     const messages = on(ws, 'message', {
       signal: AbortSignal.timeout(15000),
@@ -198,6 +205,31 @@ async function draft(provider: SpeechProvider | null = 'bailian') {
   return { connect, read, endpoint, headers, path, start }
 }
 
+test('v2 优先协商，非法摘要不影响暂停，旧版保持原契约', async () => {
+  for (const v2 of [true, false]) {
+    const client = await draft()
+    const { ws, next } = await client.connect(
+      client.start,
+      client.endpoint,
+      v2 ? ['flp.retelling.v1', 'flp.retelling.v2'] : ['flp.retelling.v1'],
+    )
+    assert.equal(ws.protocol, v2 ? 'flp.retelling.v2' : 'flp.retelling.v1')
+    const ready = await next()
+    assert.equal(ready.type, 'ready')
+    assert.equal('operationId' in ready, v2)
+    ws.send(Buffer.alloc(640))
+    assert.equal((await next()).type, 'partial')
+    ws.send(
+      JSON.stringify({
+        type: 'stop',
+        reason: 'pause',
+        ...(v2 && { diagnostics: { unexpected: '字'.repeat(400) } }),
+      }),
+    )
+    assert.equal((await next()).type, 'confirmed')
+    assert.equal((await next()).type, 'stopped')
+  }
+})
 async function record(
   client: Awaited<ReturnType<typeof draft>>,
   reason: 'pause' | 'segment',

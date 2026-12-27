@@ -114,6 +114,17 @@ async function worker() {
     op.event('done')
     client.finish({ outcome: 'succeeded' })
     op.phase('seal')(true)
+    op.client({
+      permissionBefore: 'unknown',
+      permissionAfter: 'denied',
+      sentBytes: 96000,
+      sentFrames: 30,
+      captureMs: 3000,
+      receivedPartial: 0,
+      receivedFinal: 0,
+      rendered: false,
+      private: 'PRIVATE_TEST_SENTINEL',
+    })
     op.summary({
       quality: 'silent_audio',
       ready: true,
