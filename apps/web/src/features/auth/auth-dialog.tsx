@@ -171,7 +171,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
               )}
               {scope && (
                 <DialogDescription role="note" className="text-center">
-                  登录后将无法再访问游客记录，未发送的草稿也不会转移
+                  登录后，游客记录将无法再次访问
                 </DialogDescription>
               )}
               <Button type="submit">{title}</Button>
