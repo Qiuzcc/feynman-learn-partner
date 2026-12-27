@@ -112,7 +112,7 @@ export async function createArmsTelemetry(
         debug?.('metrics write_failed')
         dropped.add(1, { ...customCounter, reason: 'sink' })
       }
-    })
+    }, sdk)
     let closing: Promise<void> | undefined
     return {
       ...telemetry,
