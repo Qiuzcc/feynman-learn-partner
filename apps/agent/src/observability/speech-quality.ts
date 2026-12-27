@@ -12,6 +12,7 @@ type Mark =
   | 'stop'
   | 'partial'
   | 'final'
+  | 'sealed'
   | 'saved'
   | 'done'
   | 'confirmed'
@@ -24,6 +25,7 @@ export function createSpeechQuality(now: () => number) {
   let ready: number | undefined,
     stop: number | undefined,
     first: number | undefined
+  let sealed: number | undefined
   let partial: number | undefined, final: number | undefined
   let samples = 0,
     zeros = 0,
@@ -55,6 +57,7 @@ export function createSpeechQuality(now: () => number) {
     if (counts.finals) return 'unknown'
     if (counts.partials) return 'partial_only'
     if (stop - ready < 3000 || ended < stop) return 'unknown'
+    if (counts.receivedBytes > counts.forwardedBytes) return 'unknown'
     if (!samples) return 'no_audio'
     if (samples < 48000) return 'unknown'
     return quiet / samples >= 0.99 ? 'silent_audio' : 'no_transcript'
@@ -78,7 +81,7 @@ export function createSpeechQuality(now: () => number) {
         ? { firstFinalMs: final - first }
         : {}),
       ...(stop !== undefined && outcome === 'succeeded'
-        ? { finalizeMs: end - stop }
+        ? { finalizeMs: (sealed ?? end) - stop }
         : {}),
     }
   }
@@ -103,6 +106,9 @@ export function createSpeechQuality(now: () => number) {
         case 'final':
           counts.finals++
           final ??= now()
+          break
+        case 'sealed':
+          sealed ??= now()
           break
         case 'saved':
           counts.saved++

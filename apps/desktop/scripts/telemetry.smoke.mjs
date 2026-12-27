@@ -37,6 +37,7 @@ export async function checkDesktop(enabled = false) {
       join(dir, 'node_modules/@arms/rum-electron'),
       { recursive: true, dereference: true },
     )
+    await cp('apps/desktop/build/dev.png', join(dir, 'build/dev.png'))
     await cp('apps/desktop/dist', join(dir, 'dist'), { recursive: true })
     await cp('apps/web/out', join(dir, 'resources/web'), { recursive: true })
     const partition =
@@ -55,6 +56,7 @@ export async function checkDesktop(enabled = false) {
     await writeFile(
       join(dir, 'entry.cjs'),
       `const {app,session}=require('electron')
+ require('electron').dialog.showErrorBox=(title,message)=>{console.error(title,message);app.exit(1)}
  app.setPath('userData',__dirname)
  globalThis.wire=[]
  globalThis.fetch=async (url,options)=>{if(options.body)globalThis.wire.push(JSON.parse(options.body));return new Response(null,{status:204})}

@@ -1,3 +1,4 @@
+import type { DisconnectReason } from '../../observability/speech-metrics'
 import { randomUUID } from 'node:crypto'
 import {
   createSpeechQuality,
@@ -62,6 +63,7 @@ function connect(
   deps: Dependencies,
   release: () => void,
 ) {
+  const disconnected = deps.telemetry?.openedStream()
   let op: OperationHandle | undefined
   let trace: RetellingTrace | undefined
   let quality: SpeechQuality | undefined
@@ -157,7 +159,8 @@ function connect(
     ws.send(JSON.stringify(event))
     if (event.type === 'confirmed') quality?.mark('confirmed')
   }
-  function close() {
+  function close(reason: DisconnectReason = 'normal') {
+    disconnected?.(reason)
     clearTimeout(timer)
     phase = 'closed'
     controller.abort()
@@ -169,16 +172,22 @@ function connect(
 
   async function sealInterrupted() {
     if (epoch === undefined) return
+    const end = trace?.phase('seal')
     for (const waitMs of [0, 100, 300]) {
       if (waitMs) await delay(waitMs)
       try {
         await sessions.seal(id, epoch, 'interrupted')
+        end?.(true)
         return
       } catch (error) {
         // 已封存或被新代接管时，无需再次修改会话。
-        if (error instanceof RetellingError && error.status === 409) return
+        if (error instanceof RetellingError && error.status === 409) {
+          end?.(true)
+          return
+        }
       }
     }
+    end?.(false)
     // 数据库错误可能含有查询参数，仅记录固定诊断。
     console.error('Failed to seal interrupted retelling stream')
   }
@@ -186,6 +195,15 @@ function connect(
   // 中断可与 begin 或 append 并发。等已接收的确认句处理完，且仅封存本代。
   function fail(code: Code, scope?: 'global' | 'user') {
     if (phase === 'closed') return
+    const beforeStart = phase === 'waiting'
+    if (beforeStart && code !== 'network')
+      deps.telemetry?.rejectStream(
+        code === 'timeout'
+          ? 'timeout'
+          : code === 'identity_changed'
+            ? 'auth'
+            : 'protocol',
+      )
     phase = 'closed'
     const issue = recordIssue(code, scope)
     cause ??=
@@ -211,7 +229,17 @@ function connect(
       .finally(() => {
         settle(cause ?? { outcome: 'interrupted' })
         send({ type: 'error', code, ...(scope && { scope }) })
-        close()
+        close(
+          cause?.code === 'shutdown'
+            ? 'shutdown'
+            : cause?.code === 'connection'
+              ? 'connection'
+              : code === 'timeout'
+                ? 'timeout'
+                : code === 'protocol'
+                  ? 'protocol'
+                  : 'unknown',
+        )
       })
   }
 
@@ -325,10 +353,12 @@ function connect(
           const session = await persist('seal', () =>
             sessions.seal(id, epoch!, reason),
           )
+          quality?.mark('sealed')
           await meter?.close()
+          if (controller.signal.aborted) return
           if (exhausted)
             recordIssue('public_quota_exhausted', meter?.exhaustedScope())
-          if (!controller.signal.aborted) settle({ outcome: 'succeeded' })
+          settle({ outcome: 'succeeded' })
           if (!controller.signal.aborted)
             send({
               type: 'stopped',
@@ -384,7 +414,9 @@ function connect(
             scheduleCheck()
             prepared?.(true)
             if (trace)
-              recognition = observeSpeech(trace.recognize(config.provider))
+              recognition = observeSpeech(
+                trace.recognize(config.provider, config.endpoint),
+              )
             try {
               speech = deps.openSpeech(config, receive, controller.signal)
             } catch (error) {
@@ -451,7 +483,11 @@ export function mountRetellingStream(app: Hono, deps: Dependencies) {
     '/retellings/:id/stream',
     upgradeWebSocket(async c => {
       const headers = c.req.raw.headers
-      const owner = await deps.requireOwner(headers)
+      const owner = await deps.requireOwner(headers).catch(error => {
+        if (error instanceof HttpError && error.status === 401)
+          deps.telemetry?.rejectStream('auth')
+        throw error
+      })
       const id = c.req.param('id')!
       let connection: ReturnType<typeof connect> | undefined
       return {

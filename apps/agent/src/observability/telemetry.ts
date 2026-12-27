@@ -1,5 +1,12 @@
+import { noopTelemetry } from './noop'
+export { noopTelemetry }
 import type { NodeSDK } from '@loongsuite/cms_node_sdk'
-import { startRetelling, type RetellingTrace } from './retelling-trace'
+import {
+  createSpeechMetrics,
+  type DisconnectReason,
+  type Rejection,
+} from './speech-metrics'
+import { startRetelling, safely, type RetellingTrace } from './retelling-trace'
 import {
   begin,
   type Operation,
@@ -8,6 +15,8 @@ import {
   type SignalSink,
 } from './operation'
 export interface Telemetry {
+  openedStream(): (reason: DisconnectReason) => void
+  rejectStream(reason: Rejection): void
   startRetelling(context: OperationContext): RetellingTrace
   bindRequest(requestId: string): void
   withoutBaggage<T>(next: () => T): T
@@ -17,18 +26,13 @@ export interface Telemetry {
   ): OperationHandle
   shutdown(): Promise<void>
 }
-const idle: OperationHandle = { issue() {}, mark() {}, finish() {} }
-export const noopTelemetry: Telemetry = {
-  startRetelling: ctx => startRetelling(ctx, () => {}),
-  beginOperation: () => idle,
-  bindRequest() {},
-  withoutBaggage: next => next(),
-  async shutdown() {},
-}
 export function createTelemetry(sink: SignalSink, sdk?: NodeSDK): Telemetry {
+  const metrics = sdk && safely(() => createSpeechMetrics(sdk))
   return {
     ...noopTelemetry,
-    startRetelling: ctx => startRetelling(ctx, sink, sdk),
+    openedStream: () => metrics?.opened() ?? (() => {}),
+    rejectStream: reason => metrics?.reject(reason),
+    startRetelling: ctx => startRetelling(ctx, sink, sdk, metrics?.record),
     beginOperation: (operation, context) => begin(operation, context, sink),
   }
 }

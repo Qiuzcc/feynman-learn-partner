@@ -96,6 +96,39 @@ async function worker() {
   )
   const app = new Hono()
   if (telemetry) app.use('*', httpTelemetry(telemetry))
+  app.get('/speech-probe', async c => {
+    if (!telemetry) return c.text('disabled')
+    const close = telemetry.openedStream()
+    const op = telemetry.startRetelling({
+      operationId: 'synthetic-probe',
+      actor: 'member',
+    })
+    op.phase('prepare')(true)
+    const client = op.recognize(
+      'bailian',
+      'wss://PRIVATE-TEST.cn-beijing.maas.aliyuncs.com/api-ws/v1/inference',
+    )
+    client.mark('recognition')
+    op.event('ready')
+    op.event('first_audio')
+    op.event('done')
+    client.finish({ outcome: 'succeeded' })
+    op.phase('seal')(true)
+    op.summary({
+      quality: 'silent_audio',
+      ready: true,
+      readyMs: 8,
+      forwardedBytes: 96000,
+      audioMs: 3000,
+      finalizeMs: 12,
+      lowEnergyRatio: 1,
+      private: 'PRIVATE_TEST_SENTINEL',
+    })
+    op.stream.mark('seal')
+    op.stream.finish({ outcome: 'succeeded' })
+    close('normal')
+    return c.text('ok')
+  })
   app.get('/logging', async c => {
     await delay(1)
     for (const method of ['log', 'info', 'warn', 'error'])

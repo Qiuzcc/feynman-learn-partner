@@ -89,3 +89,18 @@ it('尾窗按实际点数计权，首事件不被后续字幕覆盖', () => {
   partial.q.mark('partial')
   expect(partial.stop(5000).quality).toBe('partial_only')
 })
+it('额度中止造成的转发缺口不算无音频，封存耗时排除结算', () => {
+  let t = 0
+  const q = createSpeechQuality(() => t)
+  q.mark('ready')
+  t = 5000
+  q.received(640)
+  q.mark('quota_stop')
+  t = 5010
+  q.mark('sealed')
+  t = 6000
+  expect(q.finish('succeeded')).toMatchObject({
+    quality: 'unknown',
+    finalizeMs: 10,
+  })
+})

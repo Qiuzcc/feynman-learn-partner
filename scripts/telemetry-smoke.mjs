@@ -104,6 +104,9 @@ async function smoke() {
       stdio: 'inherit',
     },
   )
+  execFileSync(process.execPath, ['apps/agent/tests/smoke/retelling-apm.mjs'], {
+    stdio: 'inherit',
+  })
   await verifyBuild('agent', 'apps/agent/dist')
   build('web', 'build', { VITE_BACKEND_BASE_URL: '' })
   await verifyBuild('web', 'apps/web/out')

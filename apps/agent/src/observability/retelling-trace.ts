@@ -27,6 +27,7 @@ export function startRetelling(
   ctx: OperationContext,
   sink: SignalSink,
   sdk?: NodeSDK,
+  record?: (value: SpeechSummary, ctx: OperationContext) => void,
 ) {
   const common = {
     'flp.actor_kind': ctx.actor ?? 'unknown',
@@ -49,6 +50,7 @@ export function startRetelling(
       )
       return { root, tracer, parent: manager.setSpan(base, root) }
     })
+  let providerName: OperationContext['provider']
   let recognition: Span | undefined, summary: SpeechSummary | undefined
   let saves = 0,
     total = 0,
@@ -56,6 +58,15 @@ export function startRetelling(
     errors = 0
   const seen = new Set<Milestone>()
   function settle(span: Span | undefined, s: Signal) {
+    if (s.operation === 'retelling.stream' && summary) {
+      const value = summary
+      safely(() =>
+        record?.(
+          value,
+          providerName ? { ...ctx, provider: providerName } : ctx,
+        ),
+      )
+    }
     safely(() =>
       sink({
         ...s,
@@ -78,7 +89,22 @@ export function startRetelling(
   }
   return {
     stream: begin('retelling.stream', ctx, s => settle(scope?.root, s)),
-    recognize(provider: NonNullable<OperationContext['provider']>) {
+    recognize(
+      provider: NonNullable<OperationContext['provider']>,
+      endpoint = '',
+    ) {
+      const address =
+        provider === 'bailian' &&
+        /^wss:\/\/[a-z0-9-]+\.cn-beijing\.maas\.aliyuncs\.com\/api-ws\/v1\/inference$/i.test(
+          endpoint,
+        )
+          ? 'cn-beijing.maas.aliyuncs.com'
+          : provider === 'volcengine' &&
+              endpoint ===
+                'wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async'
+            ? 'openspeech.bytedance.com'
+            : undefined
+      providerName = provider
       recognition =
         scope &&
         safely(() =>
@@ -91,6 +117,7 @@ export function startRetelling(
                 'flp.operation': 'speech.recognize',
                 'flp.provider': provider,
                 'peer.service': provider,
+                ...(address && { 'server.address': address }),
               },
             },
             scope.parent,
