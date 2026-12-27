@@ -1,197 +1,477 @@
 # 项目架构设计
 
-费曼学习搭档把一次学习过程串联在三个可以独立保存的对象上。**对话**记录探索问题的过程，**知识文档**沉淀经过确认的内容，**复述会话**记录用户针对某一版文档的讲解与评估。用户也可以从导入 Markdown 开始，直接进入复述。
+## 设计目标
 
-[返回项目架构图](../../README.md#项目架构) · [Web 前端架构](#web-前端架构) · [对话与记忆](#对话与记忆) · [知识文档生成](#知识文档生成) · [费曼复述](#费曼复述) · [数据存储](#数据存储)
+- 支持跨端共享数据，先支持 Web 和桌面端，并为后续支持移动端预留快速扩展的能力
+- 支持用户自托管和云公共服务两种工作方式，并让本地自托管部署和使用的门槛尽可能低
+- 支持多用户隔离，同时支持用户无需注册登录也可低门槛试用
+- 控制系统复杂度，保持模块职责和代码结构的清晰，尽力降低理解和维护的成本
 
-## 运行边界
+## 一、架构分层模型
 
-项目用 pnpm 工作区管理三个应用和一个共享包。浏览器和 Electron 各自运行同一套 React 界面。Hono API、业务服务、Mastra 智能体和工作流运行在同一个 Node.js 后端进程中，可以一起部署和调试。
+> 本章回答：
+>
+> - 整个系统由哪些部分组成
+> - Mastra 如何参与业务、哪些事情交给智能体完成、哪些事情由确定性的业务代码完成
 
-| 模块           | 负责什么                                                 | 代码入口                                                                                                                            |
-| -------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Web            | 页面路由、用户工作区、流式消息展示、文档编辑、录音与报告 | [React 入口](../../apps/web/src/main.tsx)、[功能目录](../../apps/web/src/features)                                                  |
-| Electron       | 窗口和导航、后端地址、会话隔离、麦克风权限与桌面资源加载 | [主进程](../../apps/desktop/electron/main.ts)、[应用协议](../../apps/desktop/electron/app-protocol.ts)                              |
-| API 与业务服务 | 校验身份和资源归属，管理会话、文档、复述及服务配置       | [后端入口](../../apps/agent/src/main.ts)、[路由装配](../../apps/agent/src/api/server.ts)、[业务服务](../../apps/agent/src/services) |
-| AI 运行时      | 为当前请求选择模型与工具，组装记忆、智能体和工作流       | [请求运行时](../../apps/agent/src/runtime/runtime.ts)、[Mastra 初始化](../../apps/agent/src/runtime/mastra.ts)                      |
-| 共享契约       | 在前后端复用业务类型、运行时常量和消息校验规则           | [公共导出](../../packages/contracts/src/index.ts)                                                                                   |
+![image-20261225114354938](https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261225114355163.png)
 
-### 两端如何共用界面
+| 架构分层   | 核心职责                                               | 主要技术                                       |
+| ---------- | ------------------------------------------------------ | ---------------------------------------------- |
+| 表现层     | 用户交互、界面渲染、客户端状态管理与平台适配           | React、Electron、TanStack Router、assistant-ui |
+| 接口层     | 请求接入、身份认证、参数校验与通信协议处理             | Hono、Better Auth、Zod、WebSocket              |
+| 业务服务层 | 执行业务规则、协调业务流程、管理资源与任务生命周期     | TypeScript、Node.js                            |
+| AI 能力层  | 智能体运行、工作流编排、上下文管理、工具调用与模型适配 | Mastra、AI SDK                                 |
+| 数据存储层 | 持久化用户数据、业务数据、AI 记忆及运行观测数据        | PostgreSQL、Drizzle ORM                        |
+| 第三方服务 | 提供模型推理、联网搜索与语音识别等外部能力             | 各服务供应商 API                               |
 
-浏览器直接访问 Web 应用。Electron 开发时加载 Vite 页面，打包后通过 `app://mastra-shell` 加载随安装包分发的 Web 资源。桌面端也需要连接后端。两端连到同一实例并登录同一账号时，读取同一份会话、知识文档和报告。
+## 二、Monorepo 职责划分
 
-### 身份和数据隔离
+> 本章回答：
+>
+> - 各模块职责是什么、依赖关系长什么样
+> - `apps/web` 如何获得 `apps/agent` 的接口类型
+> - `packages/contracts` 为什么需要独立存在
+> - `apps/desktop` 如何消费 Web 构建产物
 
-[Better Auth](../../apps/agent/src/auth/auth.ts) 管理登录会话与匿名身份。访客首次发起聊天或进入知识库、复述功能时，客户端按需申请[游客工作区](../../apps/agent/src/api/routes/guest.routes.ts)。后端从会话解析出用户 ID、记忆资源 ID 和身份类型，并检查匿名工作区是否仍有效。
+项目采用 pnpm Workspace 管理 Monorepo，按照应用与共享包划分为 `apps` 和 `packages` 两个目录，包含四个应用模块和一个公共契约模块。
 
-[工作区请求](../../apps/web/src/lib/http/workspace-fetch.ts) 携带会话 Cookie 和 `X-Expected-User-Id`。后端以会话确定实际身份，再与客户端预期身份比对。若用户在另一个标签页切换账号，旧页面的请求可能收到 `409 identity_changed`，前端会重新核验身份。工作区切换时，旧工作区的取消信号会终止尚未完成的请求。
+### 模块依赖关系
 
-登录用户使用个人配置，服务凭据由后端[加密保存](../../apps/agent/src/services/settings/credentials.ts)。游客使用部署者配置的服务，受个人和全站额度限制。游客记录不会自动合并到个人账号。详见[游客体验配置指南](guest-experience.md)。
+<img src="https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261225120615038.png" alt="image-20261225120614971" style="zoom:50%;" />
 
-## Web 前端架构
+_实线表示源码、类型或构建依赖，虚线表示运行时通信，箭头指向被依赖的模块_
 
-Web 应用由 Vite 构建，使用 React、TypeScript 和 TanStack Router。代码按功能组织，状态按需要保留的时间分配给页面、工作区或整个应用。例如，用户从聊天页切换到知识库时，页面会替换，当前工作区里的对话仍能继续生成。
+### 模块职责
 
-### 模块与依赖方向
+| 模块                 | 定位       | 核心职责                                                                         |
+| -------------------- | ---------- | -------------------------------------------------------------------------------- |
+| `apps/home`          | 产品介绍页 | 产品介绍、功能演示、应用访问与下载引导                                           |
+| `apps/web`           | Web 客户端 | 页面渲染、用户交互、路由管理、客户端状态管理与后端通信，同时为桌面端提供界面实现 |
+| `apps/desktop`       | 桌面客户端 | Electron 窗口管理、Web 资源加载、系统权限管理、平台适配与应用打包                |
+| `apps/agent`         | 业务后端   | API 接入、身份认证、业务逻辑、AI 能力编排与数据持久化                            |
+| `packages/contracts` | 共享契约   | 定义前后端共享的业务类型、常量、消息协议与运行时校验规则                         |
 
-| 模块                                                                 | 职责                                                           | 依赖边界                                                                 |
-| -------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [app](../../apps/web/src/app) 和 [routes](../../apps/web/src/routes) | 组装应用、路由、工作区和跨功能交互                             | 可以组合多个功能，负责把路由参数和导航回调交给页面                       |
-| [features](../../apps/web/src/features)                              | 按认证、聊天、文档生成、知识库、复述和设置组织页面、状态及请求 | 功能模块不能反向导入应用入口或路由文件，其他功能不能直接依赖聊天内部实现 |
-| [components](../../apps/web/src/components)                          | 复用界面控件、Markdown 编辑与渲染、工作区布局和上下文          | 共享组件不能依赖具体业务模块或应用入口                                   |
-| [lib](../../apps/web/src/lib)                                        | 封装服务地址、HTTP 客户端、存储和诊断等通用能力                | 通过参数接收工作区等上下文，避免依赖上层页面                             |
+### 模块边界约束
 
-例如，知识文档生成需要当前聊天的会话 ID。[KnowledgeDocBridge](../../apps/web/src/features/chat/integrations/knowledge-doc-bridge.tsx) 从聊天上下文读取 `loadedThreadId`，把已保存的会话 ID 传给文档模块，同时提供打开文档面板的回调。文档模块只处理任务和审阅状态，无需知道侧栏选择了哪个会话。
+- **Home 独立运行**，不依赖其他应用的业务实现。
+- **Desktop 复用 Web**，负责桌面平台特有能力，业务界面统一由 Web 实现。
+- **Web 与 Agent 保持运行时独立**，通过网络协议通信，编译期间通过 Agent 导出的 RPC 类型获得接口类型约束。
+- **Contracts 保持单向依赖**，由 Web 和 Agent 共同引用，不反向依赖任何应用模块。
 
-### 从应用启动到页面显示
+## 三、运行架构与部署拓扑
 
-下图展示主要组件的职责和挂载关系，省略了主题、布局等中间组件。用户获得工作区后，页面内容与跨页面任务共享同一份身份上下文。
+> 本章回答：
+>
+> - 代码运行在哪里、有哪些独立进程
 
-```mermaid
-flowchart TB
-    App["App · 全局设置与登录会话"] --> Router["TanStack Router · 匹配路由"]
-    Router --> Gate["WorkspaceGate · 核验身份"]
-    Gate -->|尚无工作区| Guest["访客首页或登录提示"]
-    Gate -->|匿名或个人工作区就绪| Workspace["WorkspaceProviders"]
-    Workspace --> Tasks["聊天运行时 · 文档任务 · 复述评估"]
-    Workspace --> Shell["AppShell · 侧栏与内容区"]
-    Shell --> Outlet["Outlet · 当前路由页面"]
-    Tasks -.->|显示当前会话| Outlet
+项目采用前后端分离的运行架构。Web 与桌面端共用同一套前端代码，后端采用模块化单体架构，API 服务、业务逻辑、Mastra 智能体与工作流运行在同一个 Node.js 进程中。
+
+### 本地开发运行架构
+
+<img src="https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261225120554395.png" alt="image-20261225120554318" style="zoom:50%;" />
+
+本地开发环境下，前后端直接在宿主机运行，Docker 负责提供 PostgreSQL 数据库。
+
+| 运行单元   | 运行环境         | 默认端口 | 职责                                      |
+| ---------- | ---------------- | -------- | ----------------------------------------- |
+| 浏览器     | 宿主机           | —        | 加载并执行 React 应用                     |
+| Electron   | 宿主机           | —        | 管理桌面窗口，在渲染进程中执行 React 应用 |
+| Vite       | Node.js 独立进程 | 3000     | 提供前端资源与热更新                      |
+| Agent      | Node.js 独立进程 | 4111     | 提供 API、业务服务与 AI 运行时            |
+| PostgreSQL | Docker 容器      | 5432     | 提供业务库和观测库                        |
+
+浏览器和 Electron 分别代表两种开发入口，均从 Vite 加载前端资源，并直接访问后端服务。产品介绍页 `apps/home` 可通过独立的 Vite 开发服务器按需启动，图中省略。
+
+### 本地 Docker 自托管部署架构
+
+自托管模式通过 Docker Compose 将前端、后端和数据库部署在同一台宿主机上，无需额外配置 Node.js 运行环境或独立的数据库服务。
+
+<img src="https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261225141036003.png" alt="image-20261225141035375" style="zoom:50%;" />
+
+自托管环境下，Docker Compose 管理三个常驻容器和一个一次性迁移容器。
+
+| 容器     | 内部端口 | 宿主机端口映射 | 职责                               |
+| -------- | -------- | -------------- | ---------------------------------- |
+| web      | 8080     | 127.0.0.1:8080 | 静态资源托管与反向代理             |
+| agent    | 4111     | 不映射         | 业务服务与 AI 运行时               |
+| postgres | 5432     | 不映射         | 业务数据与观测数据存储             |
+| migrate  | —        | 不映射         | 启动阶段执行数据库迁移，完成后退出 |
+
+数据库通过 Docker Volume `pgdata` 持久化存储，容器重建后仍可保留原有数据。
+
+Docker Compose 通过健康检查和服务依赖关系控制启动顺序。
+
+![image-20261225141320314](https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261225141320401.png)
+
+为什么给 Migrate 单独用一个容器？
+
+这样设计，主要是为了**将数据库结构变更与应用服务的启动解耦**。
+
+### 生产环境部署架构
+
+以当前云端部署方案为例，应用服务通过 Docker Compose 部署在云服务器上，数据库使用独立的云数据库 RDS。
+
+<img src="https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261225121049042.png" alt="image-20261225121048992" style="zoom:50%;" />
+
+生产环境（启用 HTTPS）中，云服务器上常驻运行两个应用容器。
+
+| 部署单元     | 运行位置 | 职责                                                                   |
+| ------------ | -------- | ---------------------------------------------------------------------- |
+| Web 容器     | ECS      | 运行 Caddy，托管 Web 应用和产品介绍页的静态资源，负责 HTTPS 与反向代理 |
+| Agent 容器   | ECS      | 运行 Node.js 后端，通过容器内部网络提供服务                            |
+| Migrate 容器 | ECS      | 发布时按需执行数据库迁移，完成后退出                                   |
+| PostgreSQL   | RDS      | 独立提供数据持久化服务                                                 |
+| Electron     | 用户设备 | 加载安装包内的前端资源，连接云端后端服务                               |
+
+### 三种运行环境对比
+
+| 对比项                 | 本地开发         | 自托管部署         | 云端生产部署           |
+| ---------------------- | ---------------- | ------------------ | ---------------------- |
+| 部署位置               | 开发者本机       | 用户宿主机         | 云服务器 ECS           |
+| Web 资源托管           | Vite             | Caddy              | Caddy                  |
+| Desktop 资源加载       | Vite             | 安装包内置         | 安装包内置             |
+| 后端运行环境           | 宿主机 Node.js   | Docker             | Docker                 |
+| 数据库                 | 本地 Docker      | 本地 Docker        | 云数据库 RDS           |
+| 常驻应用及数据库容器数 | 1                | 3                  | 2                      |
+| 后端访问方式           | 客户端直连       | Caddy 反向代理     | Caddy 反向代理         |
+| 默认访问入口           | `localhost:3000` | `127.0.0.1:8080`   | 公网域名（启用 HTTPS） |
+| 通信协议               | HTTP / WS        | HTTP / WS          | HTTPS / WSS            |
+| 数据库迁移             | 开发命令         | Compose 启动时执行 | 发布流程按需执行       |
+
+**三种运行环境共享同一套业务代码和逻辑架构，差异主要体现在资源交付方式、进程运行环境、网络拓扑和基础设施配置上**。
+
+## 四、通信方式与接口契约
+
+> 本章回答：
+>
+> - 各模块之间如何交换数据
+> - 类型一致性、类型安全如何保证
+
+### 通信方式与选型
+
+根据不同业务场景对**实时性**、**数据传输方向**和**任务生命周期**的要求，采用四种主要的前后端通信模式。
+
+| 通信方式        | 适用场景                             | 技术实现               | 选型原因                                 |
+| --------------- | ------------------------------------ | ---------------------- | ---------------------------------------- |
+| HTTP 请求与响应 | 会话管理、知识库、用户设置、评估报告 | Hono RPC               | 请求与响应边界明确，易于实现接口类型推导 |
+| HTTP 流式响应   | AI 对话                              | SSE、AI SDK            | 服务端持续输出生成内容，客户端增量渲染   |
+| HTTP 轮询       | 知识文档生成                         | HTTP + 任务状态查询    | 支持长时间运行、人工审阅、暂停与恢复     |
+| WebSocket       | 实时语音复述                         | WebSocket + PCM + JSON | 支持音频上传与转写结果返回的实时双向通信 |
+
+#### HTTP 请求与响应
+
+普通业务接口采用 Hono RPC 构建类型安全的 HTTP 客户端，前端可以直接获得接口路径、请求参数和响应数据的类型提示。
+
+#### SSE
+
+AI 对话采用 AI SDK 的 UI Message Stream 协议，通过 HTTP 流式响应持续返回模型生成的内容：
+
+<img src="https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261225142607825.png" alt="image-20261225142607780" style="zoom:50%;" />
+
+用户发送消息后，主要的数据传输方向为服务端向客户端持续输出。HTTP 流式响应可以满足这一需求，同时复用现有 HTTP 请求的身份认证、错误处理和取消机制。
+
+#### HTTP 轮询
+
+知识文档生成涉及大纲生成、人工审阅、正文生成和最终确认，整个任务可能跨越较长时间。
+
+采用异步任务机制。客户端提交生成请求后，服务端返回任务 ID 并在后台继续执行，客户端通过定时查询获取任务进度，无需长时间保持 HTTP 连接。
+
+<img src="https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261225142932862.png" alt="image-20261225142932817" style="zoom:50%;" />
+
+采用轮询主要基于以下考虑：
+
+- 任务生命周期独立于单次 HTTP 请求（HTTP 请求结束后，服务端的任务仍然可以继续执行）。
+- 任务进度对实时性要求较低。
+- 用户重新打开页面后，可以通过 `runId` 查询任务状态。
+
+当前实现中，任务生成期间默认每 1.5 秒查询一次，等待人工审阅期间降至每 5 秒一次（此处的轮询是为了实现跨标签页/跨端同步）。
+
+#### WebSocket
+
+实时语音复述需要客户端持续上传音频，同时接收服务端返回的语音识别结果。
+
+<img src="https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261225143158285.png" alt="image-20261225143158225" style="zoom:50%;" />
+
+WebSocket 在同一条连接上支持双向数据传输，能够同时传递二进制音频数据和 JSON 控制消息，满足实时语音交互对延迟和连续性的要求。
+
+| 数据类型       | 传输方向        | 数据格式       |
+| -------------- | --------------- | -------------- |
+| 音频数据       | 客户端 → 服务端 | PCM 二进制数据 |
+| 控制消息       | 客户端 → 服务端 | JSON           |
+| 转写结果       | 服务端 → 客户端 | JSON           |
+| 状态与异常事件 | 服务端 → 客户端 | JSON           |
+
+### 接口契约与类型一致性
+
+项目采用 TypeScript 全栈开发，通过 **Hono RPC 类型推导、Monorepo 共享契约和 Zod 运行时校验** 三种机制，共同保证前后端接口的一致性。
+
+<img src="https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261225143307110.png" alt="image-20261225143307020" style="zoom:50%;" />
+
+#### Hono RPC 类型推导
+
+普通 HTTP 接口以后端路由定义作为类型来源，前端通过 TypeScript 类型推导获得完整的接口类型。
+
+以收藏知识文档接口为例。
+
+**第一步：后端定义接口契约**
+
+后端通过 Zod 描述请求参数和响应结构，并通过 Hono 注册路由。
+
+以下为简化后的代码示例：
+
+```typescript
+const favorite = createRoute({
+  method: 'patch',
+  path: '/knowledge-docs/{id}/favorite',
+  request: {
+    params: z.object({
+      id: z.string(),
+    }),
+    body: body(
+      z.object({
+        favorite: z.boolean(),
+      }),
+    ),
+  },
+  responses: {
+    200: json(documentResult, '已更新的收藏状态'),
+  },
+})
 ```
 
-1. [main.tsx](../../apps/web/src/main.tsx) 创建 React 根节点，在 Strict Mode 下挂载 [App](../../apps/web/src/app/app.tsx)。[AppProviders](../../apps/web/src/app/providers/app-providers.tsx) 提供主题、字号和登录会话，路由切换时这些设置保持有效。
-2. [路由器](../../apps/web/src/app/router.tsx) 使用 Hash History。浏览器和桌面端都通过 `#` 后的路径导航，例如 `#/knowledge/文档ID`。Vite 的 TanStack Router 插件根据 `src/routes` 下的文件生成 `routeTree.gen.ts`。
-3. [根路由](../../apps/web/src/routes/__root.tsx) 将入口交给 [WorkspaceGate](../../apps/web/src/app/workspace/workspace-gate.tsx)。它结合已匹配的路径和登录状态，决定是否创建游客工作区、提示登录或挂载已有工作区。仅打开首页时可以先展示访客界面。
-4. 工作区就绪后，[WorkspaceProviders](../../apps/web/src/app/providers/workspace-providers.tsx) 组装会话、文档和评估功能。[AppShell](../../apps/web/src/app/app-shell.tsx) 保留侧栏，通过 `Outlet` 替换当前页面。窄屏下侧栏改为抽屉。
+**第二步：导出后端路由类型**
 
-### 工作区与状态生命周期
+后端从实际注册的路由中提取接口类型，统一导出 `AppType` 和 `StreamAppType`。
 
-[登录会话](../../apps/web/src/features/auth/session.ts)负责确定当前用户。[工作区生命周期](../../apps/web/src/app/workspace/use-workspace-lifecycle.ts)负责协调身份变化、导航和草稿交接。工作区使用 [Scope](../../apps/web/src/lib/workspace.ts) 传递后端地址、身份类型、用户 ID、实例编号 `epoch` 和取消信号。
+通过 TypeScript 编译器生成类型声明文件。
 
-| 状态范围           | 示例                                         | 何时保留或重建                                                                                                                             |
-| ------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 整个应用           | 主题、字号、登录状态                         | 切换路由时保留，由全局 Provider 管理                                                                                                       |
-| 当前工作区         | 会话列表、正在生成的回复、文档任务和复述评估 | 同一工作区内可跨页存在。身份变化后以新的 `epoch` 重新挂载                                                                                  |
-| 当前页面或资源     | 编辑器界面、复述录音、弹窗                   | 由页面管理，离开页面或切换资源时按需清理                                                                                                   |
-| 浏览器中的导航记录 | 上次选中的会话、上次打开的设置页             | [存储模块](../../apps/web/src/lib/storage/workspace-storage.ts)按后端地址、用户 ID 和用途区分，分别写入 `localStorage` 和 `sessionStorage` |
-
-重新核验身份期间，前端暂时隐藏原工作区并禁止交互。同一身份通过核验后，可以继续使用已挂载的界面和未提交的编辑。切换账号或退出时，旧工作区的 `AbortSignal` 会触发取消，新工作区重新创建自己的状态。
-
-需要身份的页面通过 [useWorkspaceScope](../../apps/web/src/components/workspace/workspace-scope.tsx) 获取当前作用域。访客也能打开的页面可以用 `useOptionalWorkspaceScope` 处理尚无工作区的情况。工作区内的普通 HTTP 请求经 [workspaceClient](../../apps/web/src/lib/http/rpc.ts) 和 [workspaceFetch](../../apps/web/src/lib/http/workspace-fetch.ts) 发送，后者合并调用方与工作区的取消信号。身份校验规则见[身份和数据隔离](#身份和数据隔离)。
-
-### 跨页面任务如何运行
-
-**聊天可以在后台继续生成。** [ConversationsProvider](../../apps/web/src/features/chat/conversations/conversations-provider.tsx) 协调会话列表、草稿、导航和运行状态。[ChatRuntimeHost](../../apps/web/src/features/chat/runtime/chat-runtime-host.tsx) 为当前会话和仍在生成的会话保留运行实例。每个 [ConversationRuntimeSlot](../../apps/web/src/features/chat/runtime/conversation-runtime-slot.tsx) 持有自己的 assistant-ui 和 AI SDK 运行时，通过 React Portal 将聊天界面渲染到[聊天页面](../../apps/web/src/features/chat/pages/chat-page.tsx)提供的容器中。切到知识库时，聊天页面可以卸载，正在接收回复的实例仍然保留。
-
-**录音在离开页面前收尾。** [复述会话路由](../../apps/web/src/app/retelling-session-route.tsx) 在连接、录音、结束录音或保存期间拦截导航，等待 `room.drain()` 完成。收尾失败时保留当前页面。提交评估后，[AssessmentProvider](../../apps/web/src/features/retelling/assessment-provider.tsx) 在工作区内跟踪结果，用户可以离开录音页等待报告。
-
-### 页面加载与预加载
-
-[页面加载器](../../apps/web/src/app/page-loaders.ts)通过动态导入拆分聊天、知识库、复述、设置等页面。[createAsyncView](../../apps/web/src/components/ui/async-view.tsx) 复用加载结果，提供加载提示和失败重试。以[知识文档详情路由](../../apps/web/src/routes/knowledge/$documentId.tsx)为例，进入页面时会并行准备详情页和 Markdown 编辑器，并用 `documentId` 作为组件的 `key`，切换文档时重建页面状态。
-
-首屏就绪后，[WorkspacePreload](../../apps/web/src/app/workspace/workspace-preload.tsx) 启动[空闲预加载队列](../../apps/web/src/app/workspace/idle-preload.ts)。队列每批最多加载两个模块，页面隐藏、离线、开启节省流量模式或工作区被遮挡时暂停调度。预加载只准备代码，业务数据由实际挂载的页面请求。
-
-### 如何新增页面
-
-1. 在对应的 `features/<功能>` 中实现页面、请求和测试。只在该页面使用的状态留在页面内，需要跨页运行的任务由工作区持有。
-2. 在 `src/routes` 注册文件路由，在 `app/page-loaders.ts` 声明需要按需加载的入口。由路由读取路径参数并传给页面，路由树由工具生成。
-3. 在项目根目录运行 `pnpm --filter web check:deps` 和 `pnpm typecheck:web`。前者按[依赖规则](../../apps/web/scripts/architecture/rules.mjs)检查非法引用和循环依赖，后者生成后端 RPC 类型并校验前端类型。
-
-## 通信方式
-
-| 场景                             | 传输方式                          | 客户端如何获得结果                               |
-| -------------------------------- | --------------------------------- | ------------------------------------------------ |
-| 设置、会话列表、知识库、评估报告 | HTTP 请求与响应                   | Hono RPC 客户端读取结果                          |
-| AI 对话                          | HTTP 流式响应                     | 同一次请求持续返回消息片段和工具事件             |
-| 知识文档生成                     | HTTP 创建任务、查询状态和提交确认 | 以 `runId` 跟踪进度，跨越两次人工审阅            |
-| 实时复述                         | WebSocket                         | 发送二进制音频帧，接收临时字幕和已确认的转写片段 |
-
-普通接口由后端[导出 Hono 路由类型](../../apps/agent/src/api/rpc.ts)，前端[创建类型化客户端](../../apps/web/src/lib/http/rpc.ts)。`pnpm dev` 会生成并持续更新 RPC 类型。复述的控制消息和事件还通过[共享 Zod 契约](../../packages/contracts/src/retelling-stream.ts)校验实际内容。
-
-本地开发后端启动后，可通过[交互式 API 文档](http://127.0.0.1:4111/docs)查看普通 HTTP 接口。聊天流和复述 WebSocket 的交互顺序见下文。
-
-## 对话与记忆
-
-1. **建立会话。** 用户在新对话中首次发送消息时，[草稿逻辑](../../apps/web/src/features/chat/conversations/use-draft-conversation.ts)创建会话，取得 `threadId`。[聊天传输层](../../apps/web/src/features/chat/runtime/chat-transport.ts)将消息和会话标识发往 `POST /chat/personalAssistant`。
-2. **确定执行上下文。** [聊天路由](../../apps/agent/src/api/routes/chat.ts)检查会话归属，解析会话绑定的模型，并申请该会话的执行权。如果同一会话正在执行冲突任务，后端会拒绝并发写入。知识文档生成尚未结束时，也不能继续在原会话中发起普通聊天。
-3. **生成回复。** [个人助手](../../apps/agent/src/mastra/agents/personal-assistant.ts)结合对话记忆调用模型，按需使用联网搜索和网页抓取工具。后端通过 AI SDK 消息流返回结果，客户端边接收边渲染。
-4. **保留上下文。** [记忆配置](../../apps/agent/src/mastra/memory/memory.ts)把对话上下文限制在当前会话，并将用户资料和学习进度放在用户级工作记忆中。这样，新会话可以利用学习进度，无需加载其他会话的完整消息。
-
-[执行服务](../../apps/agent/src/services/execution/execution.ts)通过可续期的租约和执行代次控制写入。任务失去执行权后，旧任务不能继续用过期的代次写入新一轮结果。
-
-## 知识文档生成
-
-用户可以[直接导入 Markdown](../../apps/agent/src/api/routes/documents.ts)，也可以从会话启动 [Mastra 知识文档工作流](../../apps/agent/src/mastra/workflows/knowledge-doc.ts)。直接导入无需经过模型生成和审阅。
-
-```mermaid
-flowchart LR
-    History["读取会话"] --> Outline["生成大纲"]
-    Outline --> Review1["审阅大纲"]
-    Review1 -->|确认| Draft["生成正文"]
-    Draft --> Review2["审阅正文"]
-    Review2 -->|保存| Library[("知识库")]
+```
+apps/agent/
+├── src/api/rpc.ts
+├── tsconfig.rpc.json
+└── .rpc/
+    └── api/
+        └── rpc.d.ts
 ```
 
-客户端通过 `POST /knowledge-docs/runs` 提交 `threadId`，拿到 `runId` 后[轮询任务状态](../../apps/web/src/features/knowledge-doc/use-knowledge-doc-run.ts)。登录用户可为大纲和正文分别选择模型。未单独配置时，两个阶段沿用会话模型。
+其中 `.rpc` 目录由以下命令生成：
 
-工作流在大纲和正文生成后分别暂停。用户编辑时可用 `PATCH /knowledge-docs/runs/{runId}/draft` 保存草稿，确认时通过 `POST /knowledge-docs/runs/{runId}/resume` 继续。只有确认保存后，[文档服务](../../apps/agent/src/services/document/documents.ts)才将结果写入知识库。
-
-任务进度与最终文档分开存储。后端启动时会检查未结束的任务，由[工作流服务](../../apps/agent/src/services/document/workflow.ts)核对业务记录与 Mastra 执行状态。排查“生成后找不到文档”时，可先根据 `runId` 判断任务是否仍在等待确认、已取消或已失败。
-
-## 费曼复述
-
-复述包含录音、评估和结束三个步骤。停止录音后仍可校对转写、继续讲解或重新评估。用户明确结束复述后，系统才把最终报告中的学习进度写入工作记忆。
-
-```mermaid
-sequenceDiagram
-    participant UI as Web 或桌面端
-    participant API as Node.js 后端
-    participant ASR as 语音识别
-    participant Model as 大模型
-    UI->>API: HTTP 创建复述会话
-    API-->>UI: 会话 ID、文档快照和版本
-    UI->>API: WebSocket 连接并发送 start
-    API->>ASR: 建立识别流
-    API-->>UI: ready
-    loop 录音期间
-        UI->>API: PCM 音频帧
-        API->>ASR: 转发音频
-        ASR-->>API: 识别结果
-        API-->>UI: partial 临时字幕或 confirmed 确认片段
-    end
-    UI->>API: stop
-    API-->>UI: stopped 和当前会话
-    UI->>API: HTTP 请求评估当前转写
-    API->>Model: 文档、转写和已有评估信息
-    Model-->>API: 结构化评估
-    API-->>UI: 已保存的本轮报告
-    UI->>API: HTTP 确认结束并指定最终报告
-    API-->>UI: 结束结果与学习进度同步状态
+```bash
+pnpm --filter agent rpc:types
 ```
 
-- **录音与转写。** 客户端通过 `POST /retellings` 创建会话，再连接 `/retellings/{id}/stream`。[音频采集模块](../../apps/web/src/features/retelling/audio)将音频转换为 16 kHz、16 位 PCM。[流处理路由](../../apps/agent/src/api/routes/retelling-stream.ts)校验身份和会话版本，连接[语音识别服务](../../apps/agent/src/services/speech)，并将确认后的片段保存到数据库。
-- **生成报告。** `POST /retellings/{id}/reports` 由[报告服务](../../apps/agent/src/services/retelling/reports.ts)处理。它取得默认模型，结合文档快照、当前转写和已有报告进行[结构化评估](../../apps/agent/src/services/retelling/assessment.ts)。保存前会重新检查转写版本，避免把旧录音的评估结果用于新内容。
-- **结束与同步。** `POST /retellings/{id}/finish` 要求最新报告与文档、转写版本一致。[结束服务](../../apps/agent/src/services/retelling/finish.ts)先记录最终报告和结束时间，再[同步学习进度](../../apps/agent/src/services/retelling/progress.ts)。如果同步失败，已完成的复述仍然保留，可重试同步。
+编译配置启用 `emitDeclarationOnly`，仅生成类型声明文件。开发期间，`pnpm dev` 会监听后端类型变化并自动更新声明。
 
-工作记忆按文档保留最近五篇的学习进度，每篇只记录最新的完成摘要。用户回顾历轮评估时，系统从业务库读取完整报告，因此工作记忆中的数量限制不会截断报告历史。
+**第三步：前端创建类型安全的客户端**
 
-## 数据存储
+```typescript
+import { hc } from 'hono/client'
+import type { AppType } from '@agent-rpc'
 
-后端使用[两个独立连接池](../../apps/agent/src/db/pools.ts)访问 PostgreSQL。业务库和观测库可以位于同一实例，但必须是不同的数据库。
+const client = hc<AppType>(origin)
+```
 
-| 数据库                  | Schema   | 保存内容                                                       | 维护方式                       |
-| ----------------------- | -------- | -------------------------------------------------------------- | ------------------------------ |
-| `feynman_app`           | `auth`   | 用户、账户、登录会话和验证信息                                 | Better Auth 读写，Drizzle 迁移 |
-| `feynman_app`           | `app`    | 服务配置、执行状态、知识文档、复述片段与报告、游客工作区和额度 | 业务服务读写，Drizzle 迁移     |
-| `feynman_app`           | `mastra` | 会话、消息、工作记忆和工作流执行状态                           | Mastra 存储适配器初始化        |
-| `feynman_observability` | `mastra` | 可选的 Mastra 链路、指标和日志                                 | 启用观测时由后端初始化和清理   |
+前端通过 TypeScript 路径别名 `@agent-rpc` 引用后端生成的类型声明，无需将后端业务实现打包到浏览器中。
 
-[业务表定义](../../apps/agent/src/db/schema.ts)和 [Mastra 存储配置](../../apps/agent/src/mastra/storage/postgres.ts)分别管理自己的数据。恢复业务时需要同时保留业务库中的三个 Schema 和与之配套的加密密钥。即使关闭观测采集，后端启动时也会校验观测库连接地址。
+**第四步：前端调用接口**
 
-## 部署与监控
+```typescript
+const response = await client['knowledge-docs'][':id'].favorite.$patch({
+  param: {
+    id: 'doc-123',
+  },
+  json: {
+    favorite: true,
+  },
+})
 
-本地开发时，Vite 和 Node.js 后端分别监听 `3000` 和 `4111` 端口。Docker 部署时，[Caddy](../../docker/selfhost/Caddyfile)提供 Web 静态资源，并将业务 API 与复述 WebSocket 转发给后端。自托管使用 Compose 中的 PostgreSQL，云端部署连接外部 RDS。桌面端始终连接配置的服务地址。
+if (response.status === 200) {
+  const result = await response.json()
+  console.log(result.document)
+}
+```
 
-- [快速开始](../../README.md#快速开始)介绍本地源码运行和 Docker 自托管。
-- [云端部署指南](cloud-deployment.md)说明镜像构建、数据库迁移、发布和回退。
-- [监控配置与验证指南](monitoring.md)说明如何独立启用 Mastra 观测、Web 和桌面端 RUM、后端 APM。
+整个调用过程中，TypeScript 可以自动推导并检查：
+
+- 接口路径是否存在。
+- HTTP 请求方法是否正确。
+- 路径参数、查询参数和请求体是否合法。
+- 响应数据结构是否正确。
+- 不同 HTTP 状态码对应的响应类型。
+
+如果后端将 `favorite` 字段从布尔类型修改为字符串类型，更新类型声明后，前端原有调用将在类型检查阶段报错。
+
+#### Monorepo 共享契约
+
+Hono RPC 主要解决路由级别的接口类型一致性。部分跨越具体 HTTP 接口的公共定义，则统一维护在 `packages/contracts` 中。
+
+```
+packages/contracts/src/
+├── context.ts            # 上下文相关定义
+├── conversations.ts      # 对话相关公共定义
+├── public-service.ts     # 公共服务与额度错误协议
+├── retelling-stream.ts   # 复述 WebSocket 消息协议
+├── settings.ts           # 设置相关类型与常量
+└── index.ts              # 统一导出
+```
+
+例如，复述 WebSocket 中客户端发送的控制消息，通过共享 Zod Schema 定义：
+
+```typescript
+export const StreamClientMessageSchema = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal('start'),
+    expectedUserId: z.string().min(1),
+    revision: z.int().nonnegative(),
+    action: z.enum(['new', 'resume']),
+  }),
+  z.strictObject({
+    type: z.literal('stop'),
+    reason: z.enum(['pause', 'segment']),
+  }),
+])
+
+export type StreamClientMessage = z.output<typeof StreamClientMessageSchema>
+```
+
+前后端共同引用这份定义，同时获得 TypeScript 类型和运行时数据校验能力。
+
+#### Zod 运行时校验
+
+TypeScript 提供编译期类型检查，但实际经过网络传输的数据仍可能出现格式错误、字段缺失或版本不兼容等问题。因此，项目在关键通信边界使用 Zod 进行运行时校验。
+
+| 校验位置            | 校验内容                     | 实现方式                            |
+| ------------------- | ---------------------------- | ----------------------------------- |
+| HTTP 服务端请求入口 | 路径参数、查询参数、请求体   | Hono + Zod                          |
+| HTTP 服务端响应出口 | 业务响应数据结构             | Zod `safeParse`                     |
+| WebSocket 服务端    | 客户端控制消息               | `StreamClientMessageSchema.parse()` |
+| WebSocket 客户端    | 服务端返回事件               | `StreamEventSchema.parse()`         |
+| AI 对话服务端       | 消息列表、会话标识等请求参数 | Zod                                 |
+| AI 对话客户端       | 流式消息协议                 | AI SDK                              |
+
+#### 三种机制的职责划分
+
+| 机制               | 解决的问题                         | 生效阶段       |
+| ------------------ | ---------------------------------- | -------------- |
+| Hono RPC           | 前后端 HTTP 接口定义不同步         | 编译期         |
+| packages/contracts | 跨模块公共类型、常量和协议重复定义 | 编译期及运行时 |
+| Zod                | 实际传输的数据与预期结构不一致     | 运行时         |
+
+项目还通过 [rpc.type-test.ts](apps/web/src/lib/http/rpc.type-test.ts) 编写编译期类型测试，验证错误请求参数、不存在的接口路径、错误的响应字段访问等情况能够被 TypeScript 拦截。
+
+### 通信层的统一处理
+
+前端通过统一的 HTTP 请求封装处理工作区身份、请求取消及异常响应，减少各业务模块中的重复逻辑。
+
+| 通用能力       | 实现机制                          | 作用                                   |
+| -------------- | --------------------------------- | -------------------------------------- |
+| 身份认证       | Session Cookie                    | 服务端识别当前用户                     |
+| 身份一致性校验 | `X-Expected-User-Id`              | 检测多标签页切换账号导致的身份变化     |
+| 请求取消       | `AbortController` / `AbortSignal` | 工作区销毁或用户取消操作时终止请求     |
+| 异常处理       | HTTP 状态码与业务错误码           | 区分身份失效、资源冲突、额度不足等异常 |
+| 请求追踪       | `X-Request-Id`                    | 关联客户端请求与服务端日志             |
+
+WebSocket 由于连接方式存在差异，在建立连接后的 `start` 控制消息中传递预期用户 ID 和资源版本信息，由后端完成一致性检查。
+
+## 五、Agent 后端架构
+
+> 本章回答：
+>
+> - 业务逻辑、AI 能力、基础设施如何组织
+> - 为什么对话用 Agent、知识文档生成用 workflow
+> - 如何根据不同用户、不同会话动态选择模型、凭据和工具？
+> - 会话级记忆和用户级工作记忆如何划分？
+
+[《Agent 后端架构》](./backend-architecture.md)
+
+## 六、Web 前端架构
+
+> 本章回答：
+>
+> - 页面、业务模块、状态如何组织
+
+[《Web 前端架构》](./web-architecture.md)
+
+建议组织思路：
+
+- **静态结构**：目录划分、模块职责、依赖方向。
+- **运行结构**：React 组件树、Provider 层级、路由与挂载关系。
+- **状态结构**：状态归属、生命周期、持久化与销毁时机。
+
+重点回答：
+
+- 多会话后台并行生成。
+- 页面卸载后聊天运行时仍能继续运行。
+- 工作区切换时的状态清理与请求取消。
+- Portal 如何解耦聊天运行时与聊天页面。
+- 不同业务 Feature 之间如何协作。
+
+## 七、一码双端的实现机制
+
+> 本章回答：
+>
+> - 如何复用 web 代码并处理平台差异
+
+用一张构建与运行关系图，解释同一份 Web 源码如何最终交付到两个平台。
+
+| 能力          | Web 端         | Desktop 端             |
+| ------------- | -------------- | ---------------------- |
+| UI 与业务逻辑 | React          | 共用 React             |
+| 页面资源加载  | HTTP/HTTPS     | 开发服务器或自定义协议 |
+| 页面导航      | Hash Router    | Hash Router            |
+| 后端连接      | Web 服务地址   | 桌面端配置的服务地址   |
+| 窗口管理      | 浏览器         | Electron 主进程        |
+| 麦克风权限    | 浏览器权限机制 | Electron 权限管理      |
+| 分发方式      | 静态资源部署   | 桌面应用打包           |
+
+## 八、数据库设计
+
+> 本章回答：
+>
+> - 输入如何存储、建模和关联
+
+分三个层次展开：
+
+**第一层，数据库物理划分**
+
+说明业务库和观测库为什么分离。
+
+**第二层，Schema 逻辑划分**
+
+说明 `auth`、`app`、`mastra` 各自的数据所有权和维护方式。
+
+**第三层，核心业务实体关系**
+
+使用 ER 图展示：
+
+- 用户与模型配置
+- 用户与对话会话
+- 会话与知识文档生成任务
+- 知识文档与复述会话
+- 复述会话、转写片段与评估报告
+
+**Mastra 管理的数据与应用自行管理的数据之间如何建立关联，以及各自以什么数据为准。**（这是引入 AI 框架后非常实际的架构问题）
+
+## 九、关键结构机制
+
+> 本章回答：
+>
+> - 隔离性、一致性、可靠性的机制设计
+
+这些机制可以采用统一的写作结构：
+
+> 问题场景 → 设计方案 → 实现原理 → 异常情况 → 方案局限
+
+## 十、核心功能的全链路交互时序图
+
+> 本章回答：
+>
+> - 各个模块如何协同完成业务
+
+1. 游客首次发起对话与工作区创建。
+2. AI 对话、工具调用、流式输出与记忆持久化。
+3. 知识文档生成、人工审阅与工作流恢复。
+4. 语音复述、实时转写、评估与学习进度同步。
+
+画图时注意体现异常分支、可选流程和并行过程
