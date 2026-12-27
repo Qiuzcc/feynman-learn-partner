@@ -14,6 +14,11 @@ import { AssessmentContext } from './assessment-provider'
 import { reviewFailure, type ReviewFailure } from './assessment-errors'
 import { retellingApi } from './api'
 import { startCapture } from './audio/capture'
+import { useClientTelemetry, type ClientTelemetry } from '@/lib/telemetry'
+import {
+  createRecordingDiagnostics,
+  type RecordingDiagnostics,
+} from './recording-diagnostics'
 import { connectStream } from './stream'
 
 type Phase =
@@ -49,6 +54,7 @@ type State = {
   startedAt?: number
 }
 type Recording = {
+  diagnostics?: RecordingDiagnostics
   controller: AbortController
   permissionTimer?: ReturnType<typeof setTimeout>
   final?: SessionView
@@ -72,6 +78,7 @@ function createRoom(
   scope: Scope,
   signal: AbortSignal,
   id: string,
+  telemetry: ClientTelemetry,
   notify: (state: State) => void,
 ) {
   let state = initial
@@ -90,6 +97,7 @@ function createRoom(
   function release() {
     const recording = active
     active = undefined
+    recording?.diagnostics?.finish()
     clearTimeout(recording?.permissionTimer)
     recording?.controller.abort()
     recording?.stream?.abort()
@@ -249,6 +257,11 @@ function createRoom(
       return
     const next = phase === 'idle' || phase === 'segmented' || action === 'new'
     const recording: Recording = { controller: new AbortController() }
+    const trace = telemetry.beginRecording?.(scope.signal)
+    if (trace)
+      recording.diagnostics = createRecordingDiagnostics(trace, () =>
+        performance.now(),
+      )
     active = recording
     update({
       phase: 'connecting',
@@ -266,6 +279,7 @@ function createRoom(
         session,
         next ? 'new' : 'resume',
         event => receive(recording, event),
+        recording.diagnostics,
       )
       if (local.aborted) {
         stream.abort()
@@ -276,7 +290,11 @@ function createRoom(
         () => recover(recording, '等待麦克风授权超时，请重试。'),
         45_000,
       )
-      const capture = await startCapture(stream.send, local)
+      recording.diagnostics?.samplePermission('before')
+      const capture = await startCapture(stream.send, local).finally(() =>
+        recording.diagnostics?.samplePermission('after'),
+      )
+      recording.diagnostics?.capture()
       if (local.aborted) return
       clearTimeout(recording.permissionTimer)
       recording.capture = capture
@@ -327,6 +345,7 @@ function createRoom(
     })
     try {
       await recording.capture.stop()
+      recording.diagnostics?.stopCapture()
       await saving
       recording.controller.signal.throwIfAborted()
       const saved = await recording.stream.stop(reason)
@@ -533,6 +552,7 @@ function createRoom(
 
 export function useRetelling(id: string) {
   const scope = useWorkspaceScope()
+  const telemetry = useClientTelemetry()
   const [current, setCurrent] = useState<{
     scope: Scope
     id: string
@@ -542,12 +562,12 @@ export function useRetelling(id: string) {
   useEffect(() => {
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, scope.signal])
-    const room = createRoom(scope, signal, id, state =>
+    const room = createRoom(scope, signal, id, telemetry, state =>
       setCurrent({ scope, id, state, room }),
     )
     void room.reload()
     return () => controller.abort()
-  }, [scope, id])
+  }, [scope, id, telemetry])
   const result =
     current?.scope === scope && current.id === id ? current : undefined
   const assessments = useContext(AssessmentContext)
