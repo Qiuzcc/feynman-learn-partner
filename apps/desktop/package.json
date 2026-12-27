@@ -1,7 +1,7 @@
 {
   "name": "desktop",
   "productName": "费曼学习搭档",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Electron client for Feynman Learn Partner",
   "author": "timegogo",
   "private": true,
