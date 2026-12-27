@@ -10,25 +10,23 @@
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 自动整理笔记 | <img src="https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261227105749152.png" alt="image-20261227105748563" style="zoom: 25%;" /> |
 | 内置知识库   | <img src="https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261227110600203.png" alt="image-20261227110600147" style="zoom: 25%;" /> |
-| 语音复述     |                                                                                                                                                       |
+| 语音复述     | <img src="https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261227172425019.png" alt="image-20261227172424930" style="zoom:25%;" />  |
 
 ## 快速开始
 
-| 文档                                                    | 主要内容 |
-| ------------------------------------------------------- | -------- |
-| [快速开始](docs/operation/quick-start.md)               |          |
-| [公共 ai 服务配置](docs/operation/public-ai-service.md) |          |
-| [遥测配置](docs/operation/telemetry.md)                 |          |
+| 文档                                                        | 主要内容                                                     |
+| ----------------------------------------------------------- | ------------------------------------------------------------ |
+| [快速开始](docs/operation/quick-start.md)                   | 选择本地 Docker 部署、源码运行或云端部署，按步骤启动应用。   |
+| [游客公共 AI 服务配置](docs/operation/public-ai-service.md) | 为游客配置模型、联网搜索和语音识别，设置每日限额并验证服务。 |
+| [可观测性配置](docs/operation/observability.md)             | 启用 Mastra 观测库或阿里云监控，调整采样率并排查上报问题。   |
 
-## 了解更多
+## 技术架构
 
-| 文档                                                | 主要内容                                                                         |
-| --------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [项目架构设计](docs/tech/architecture.md)           | Web、桌面端与后端如何协作，如何处理对话、生成知识文档和评估费曼复述。            |
-| [前后端 API 与界面一致性](docs/tech/consistency.md) | 前端如何从后端路由推导接口类型，如何通过主题变量和通用组件统一配色、字号与交互。 |
-| [Web 性能优化](docs/tech/web-performance.md)        | 如何加快首屏加载和页面切换，优化长对话与图表渲染，并验证优化效果。               |
-| [环境隔离](docs/tech/environment-isolation.md)      | 本地开发、本地自托管和云端部署如何隔离数据、配置与登录状态。                     |
-| [监控系统的实现与配置](docs/tech/monitoring.md)     | Mastra 观测与阿里云监控各自采集哪些数据，如何按需启用、验证和排查问题。          |
+Web 和 Electron 桌面端共享一套 React 界面。后端采用模块化单体架构，在同一个 Node.js 进程中运行 API、业务服务和 Mastra 智能体与工作流。PostgreSQL 分库存储业务数据和观测记录。
+
+![费曼学习搭档系统架构全景图](https://qiuzcc-typora-images.oss-cn-shenzhen.aliyuncs.com/images/20261227190524656.svg)
+
+阅读[项目架构设计](docs/tech/architecture.md)，了解技术选型、部署方式和核心业务流程，并查阅各专项技术文档。
 
 ## 许可证
 
