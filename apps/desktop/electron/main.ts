@@ -1,6 +1,12 @@
 import { logRum } from './telemetry-debug'
 import { startDesktopTelemetry, trusted, type DesktopConfig } from './telemetry'
-import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { microphoneStatus } from './microphone-status'
+import {
+  systemPreferences,
+  ipcMain,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+} from 'electron'
 import { app, BrowserWindow, dialog, Menu, WebContentsView } from 'electron'
 import type { MenuItemConstructorOptions, Session } from 'electron'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -41,6 +47,13 @@ function configure() {
     !app.isPackaged &&
     process.env.DEPLOYMENT_MODE === 'dev' &&
     process.env.TELEMETRY_DEBUG === 'true'
+  ipcMain.handle('diagnostics:microphone-status', event =>
+    microphoneStatus(
+      !!controller?.read().enabled && valid(event),
+      process.platform,
+      () => systemPreferences.getMediaAccessStatus('microphone'),
+    ),
+  )
   ipcMain.handle('diagnostics:read', event =>
     controller && valid(event) ? controller.read() : { enabled: false },
   )

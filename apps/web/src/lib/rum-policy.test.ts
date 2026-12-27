@@ -58,3 +58,28 @@ it('rotates desktop wire identity when the renderer workspace changes', () => {
   expect(a?.app.version).toBe('renderer-1234567890abcdef')
   expect(JSON.stringify(a)).not.toContain(first)
 })
+it('录音事件双层投影只保留诊断白名单', () => {
+  const raw = {
+    event_type: 'custom',
+    type: 'retelling',
+    name: 'retelling.recording',
+    properties: {
+      operation_id: crypto.randomUUID(),
+      display: 'not_received',
+      permissionBefore: 'unknown',
+      permissionAfter: 'denied',
+      sentFrames: 2,
+      device: 'PRIVATE_TEST_SENTINEL',
+      text: 'PRIVATE_TEST_SENTINEL',
+    },
+  }
+  const safe = projectEvent(projectEvent(raw))
+  expect(safe).toMatchObject({
+    properties: {
+      display: 'not_received',
+      sentFrames: 2,
+      permissionAfter: 'denied',
+    },
+  })
+  expect(JSON.stringify(safe)).not.toContain('PRIVATE_TEST_SENTINEL')
+})

@@ -1,6 +1,21 @@
-import type { ClientTelemetry } from '@/lib/telemetry'
+import {
+  MicrophoneStatusSchema,
+  type ClientSpeechSummary,
+} from '@feynman-learn-partner/contracts'
+import { requestId } from '@/lib/request-id'
+import type { DisplayState, ClientTelemetry } from '@/lib/telemetry'
 import { parseConfig, type PublicConfig } from './config'
 export interface ClientAdapter extends ClientTelemetry {
+  reportRecording?(value: {
+    name: 'retelling.recording'
+    type: 'retelling'
+    value: number
+    properties: ClientSpeechSummary & {
+      display: DisplayState
+      operation_id?: string
+      samplePercent: number
+    }
+  }): void
   stop(): void
 }
 interface RuntimeDeps {
@@ -92,6 +107,69 @@ export function createRuntime(deps: RuntimeDeps) {
     await activate()
   }
   const client: ClientTelemetry = {
+    beginRecording(signal) {
+      const target = adapter,
+        token = generation,
+        samplePercent = config?.tracePercent
+      if (
+        !target?.reportRecording ||
+        !token ||
+        !samplePercent ||
+        signal !== scope ||
+        signal.aborted ||
+        Math.random() * 100 >= samplePercent
+      )
+        return
+      let operationId: string | undefined,
+        finished = false
+      const active = () =>
+        !finished &&
+        !disposed &&
+        !signal.aborted &&
+        !token.signal.aborted &&
+        scope === signal &&
+        adapter === target
+      return {
+        active,
+        bind(id) {
+          if (active()) operationId ??= requestId(id)
+        },
+        async permission() {
+          if (!active()) return 'unknown'
+          try {
+            if (deps.desktop)
+              return (
+                MicrophoneStatusSchema.safeParse(
+                  await window.diagnostics?.microphoneStatus?.(),
+                ).data ?? 'unknown'
+              )
+            const { state } = await navigator.permissions.query({
+              name: 'microphone' as PermissionName,
+            })
+            return state === 'prompt' ? 'not-determined' : state
+          } catch {
+            return 'unknown'
+          }
+        },
+        finish(value, display) {
+          if (!active()) return
+          finished = true
+          safely(() =>
+            target.reportRecording?.({
+              name: 'retelling.recording',
+              type: 'retelling',
+              value: 1,
+              properties: {
+                ...value,
+                display,
+                samplePercent,
+                ...(operationId && { operation_id: operationId }),
+              },
+            }),
+          )
+        },
+      }
+    },
     reportError(summary) {
       if (!scope?.aborted && !disposed)
         safely(() => adapter?.reportError(summary))
