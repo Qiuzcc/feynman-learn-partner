@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="644" viewBox="0 0 1120 644" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">费曼学习搭档 · 系统分层架构</title>
+  <desc id="desc">浏览器和 Electron 共享 React 前端。部署时由 Caddy 接入业务请求。接口、业务服务和 AI 运行时同属一个 Node.js 进程。底部为数据存储和外部服务，右侧为可独立启用的观测能力。</desc>
+  <style>
+    text { font-family: "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; font-size: 20px; fill: #24354b }
+    .label { font-weight: 600; font-size: 22px }
+    .detail { font-size: 18px; fill: #42566c }
+    .blue { fill: #1d529b }
+    .green { fill: #126249 }
+    .purple { fill: #6441a0 }
+    .amber { fill: #905112 }
+    .teal { fill: #0b656b }
+    .rule { stroke-width: 1.5; stroke-linecap: round }
+  </style>
+  <rect width="1120" height="644" rx="18" fill="#fff"/>
+
+  <g id="clients">
+    <rect x="20" y="20" width="820" height="104" rx="12" fill="#eaf3ff" stroke="#bbd6fa"/>
+    <text class="label blue" x="50" y="80">客户端层</text>
+    <path class="rule" d="M198 40V104" stroke="#bad3f4"/>
+    <text x="228" y="62">Web 浏览器  ·  Electron 桌面端</text>
+    <text x="228" y="96" class="detail">共享 React 界面、路由和业务逻辑</text>
+  </g>
+
+  <g id="gateway">
+    <rect x="20" y="138" width="820" height="76" rx="12" fill="#f1f4f8" stroke="#d1dbe6"/>
+    <text class="label" x="50" y="184">接入层</text>
+    <path class="rule" d="M198 154V198" stroke="#c8d4e0"/>
+    <text x="228" y="183">Caddy  ·  静态资源托管  ·  反向代理  ·  可选 HTTPS</text>
+  </g>
+
+  <g id="agent-backend">
+    <rect x="20" y="228" width="820" height="280" rx="12" fill="#fff" stroke="#8b9fb5" stroke-width="1.5"/>
+    <text class="label" x="50" y="263">Agent 后端</text>
+    <text class="detail" x="810" y="262" text-anchor="end">单个 Node.js 进程</text>
+    <rect x="34" y="280" width="792" height="66" rx="8" fill="#e7f7ef"/>
+    <rect x="34" y="354" width="792" height="66" rx="8" fill="#e7f7ef"/>
+    <rect x="34" y="428" width="792" height="66" rx="8" fill="#f1ecfc"/>
+    <path class="rule" d="M198 294V332M198 368V406" stroke="#b6decd"/>
+    <path class="rule" d="M198 442V480" stroke="#d1c3ed"/>
+    <text class="label green" x="50" y="321">接口层</text>
+    <text x="228" y="320">Hono API  ·  Better Auth  ·  Zod  ·  WebSocket</text>
+    <text class="label green" x="50" y="395">业务服务层</text>
+    <text x="228" y="394">对话  ·  知识库  ·  费曼复述  ·  用户与模型配置</text>
+    <text class="label purple" x="50" y="469">AI 运行时</text>
+    <text x="228" y="468">Mastra  /  Agent  ·  Workflow  ·  Tools  ·  Memory</text>
+  </g>
+
+  <g id="dependencies">
+    <rect x="20" y="522" width="403" height="102" rx="12" fill="#fff5e6" stroke="#efd4ac"/>
+    <rect x="437" y="522" width="403" height="102" rx="12" fill="#fff5e6" stroke="#efd4ac"/>
+    <text class="label amber" x="50" y="562">数据存储</text>
+    <text x="50" y="598">PostgreSQL  ·  业务库与观测库</text>
+    <text class="label amber" x="467" y="562">外部服务</text>
+    <text x="467" y="598">模型推理  ·  联网搜索  ·  语音识别</text>
+  </g>
+
+  <g id="observability" text-anchor="middle">
+    <rect x="856" y="20" width="244" height="604" rx="12" fill="#e7f8f9" stroke="#aedcde"/>
+    <text class="label teal" x="978" y="66">可观测性</text>
+    <text class="detail" x="978" y="100">按需启用</text>
+    <path class="rule" d="M880 136H1076M880 294H1076M880 452H1076" stroke="#b1dcdf"/>
+    <text class="label teal" x="978" y="194">RUM</text>
+    <text x="978" y="233">客户端体验</text>
+    <text class="detail" x="978" y="264">页面性能与异常</text>
+    <text class="label teal" x="978" y="352">APM</text>
+    <text x="978" y="391">后端性能</text>
+    <text class="detail" x="978" y="422">请求链路与业务指标</text>
+    <text class="label teal" x="978" y="510">Mastra 观测</text>
+    <text x="978" y="549">执行过程</text>
+    <text class="detail" x="978" y="580">Agent 与工作流记录</text>
+  </g>
+</svg>

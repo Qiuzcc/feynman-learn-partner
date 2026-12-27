@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="632" viewBox="0 0 1120 632" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">Agent 后端职责分层</title>
+  <desc id="desc">同一 Node.js 进程内，接口接入请求，业务服务管理流程，AI 运行时选择资源，Mastra 实现 AI 能力。右侧是跨模块支撑，底部是进程外依赖。</desc>
+  <style>
+    text { font-family: "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; font-size: 20px; fill: #24354b }
+    .label { font-weight: 600; font-size: 22px }
+    .detail { font-size: 18px; fill: #42566c }
+    .blue { fill: #1d529b }
+    .green { fill: #126249 }
+    .purple { fill: #6441a0 }
+    .teal { fill: #0b656b }
+    .amber { fill: #905112 }
+  </style>
+  <rect width="1120" height="632" rx="18" fill="#fff"/>
+  <rect x="18" y="16" width="1084" height="474" rx="16" fill="#f7f9fc" stroke="#c6d4e5"/>
+  <text class="label" x="42" y="55">Agent 后端 · Node.js 单进程</text>
+  <text class="detail" x="770" y="54" text-anchor="end">Web 与 Electron 共用接口</text>
+  <text class="label teal" x="940" y="55" text-anchor="middle">跨模块支撑</text>
+  <g transform="translate(40 76)">
+    <rect width="740" height="88" rx="10" fill="#eaf3ff" stroke="#bbd6fa"/>
+    <text class="label blue" x="24" y="38">接口层</text>
+    <text class="detail" x="24" y="65">api</text>
+    <path d="M185 17V71" stroke="#bbd6fa" stroke-width="2"/>
+    <text x="210" y="51">HTTP 与 WebSocket 接入、身份校验、参数校验</text>
+  </g>
+  <g transform="translate(40 176)">
+    <rect width="740" height="88" rx="10" fill="#eaf9f1" stroke="#afdfc8"/>
+    <text class="label green" x="24" y="38">业务服务</text>
+    <text class="detail" x="24" y="65">services</text>
+    <path d="M185 17V71" stroke="#afdfc8" stroke-width="2"/>
+    <text x="210" y="51">对话、知识文档、费曼复述、设置与用量管理</text>
+  </g>
+  <g transform="translate(40 276)">
+    <rect width="740" height="88" rx="10" fill="#f3efff" stroke="#d7c9f8"/>
+    <text class="label purple" x="24" y="38">AI 运行时</text>
+    <text class="detail" x="24" y="65">runtime</text>
+    <path d="M185 17V71" stroke="#d7c9f8" stroke-width="2"/>
+    <text x="210" y="51">按用户、会话和任务阶段选择模型、凭据与工具</text>
+  </g>
+  <g transform="translate(40 376)">
+    <rect width="740" height="88" rx="10" fill="#f3efff" stroke="#d7c9f8"/>
+    <text class="label purple" x="24" y="38">AI 能力</text>
+    <text class="detail" x="24" y="65">mastra</text>
+    <path d="M185 17V71" stroke="#d7c9f8" stroke-width="2"/>
+    <text x="210" y="51">智能体、工作流、工具实现与记忆管理</text>
+  </g>
+  <rect x="800" y="76" width="280" height="388" rx="10" fill="#e9f8f8" stroke="#b6e1e1"/>
+  <text class="label teal" x="826" y="117">身份认证</text>
+  <text class="detail" x="826" y="145">登录会话与资源归属</text>
+  <path d="M826 173h228" stroke="#b6e1e1"/>
+  <text class="label teal" x="826" y="213">契约与校验</text>
+  <text class="detail" x="826" y="241">请求和响应的数据结构</text>
+  <path d="M826 269h228" stroke="#b6e1e1"/>
+  <text class="label teal" x="826" y="309">配置管理</text>
+  <text class="detail" x="826" y="337">环境变量与公共服务配置</text>
+  <path d="M826 365h228" stroke="#b6e1e1"/>
+  <text class="label teal" x="826" y="405">可观测性</text>
+  <text class="detail" x="826" y="433">日志、指标与链路追踪</text>
+  <rect x="18" y="508" width="1084" height="106" rx="14" fill="#fff7e8" stroke="#eed6a9"/>
+  <text class="label amber" x="44" y="569">进程外依赖</text>
+  <path d="M210 530V592 M610 530V592" stroke="#eed6a9" stroke-width="2"/>
+  <text class="label" x="244" y="555">PostgreSQL</text>
+  <text class="detail" x="244" y="584">业务库与观测库</text>
+  <text class="label" x="644" y="555">外部服务</text>
+  <text class="detail" x="644" y="584">模型推理、联网搜索、语音识别</text>
+</svg>
