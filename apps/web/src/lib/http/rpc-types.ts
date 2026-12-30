@@ -93,3 +93,10 @@ export type PublicStatus = Result<
   Client['public-services']['status']['$get'],
   200
 >
+
+type Organization = Client['conversations']['organization']
+export type SidebarSnapshot = Result<Organization['sidebar']['$get'], 200>
+export type SidebarPage = SidebarSnapshot['ungrouped']
+export type SidebarRow = SidebarPage['items'][number]
+export type FolderSummary = SidebarSnapshot['folders'][number]
+export type OrganizationChange = Input<Thread['organization']['$put']>['json']
