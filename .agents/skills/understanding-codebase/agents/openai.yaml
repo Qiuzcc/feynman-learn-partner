@@ -1,0 +1,4 @@
+interface:
+  display_name: '理解代码库'
+  short_description: '从全局架构到具体执行路径，结合源码解释关键机制并检验理解'
+  default_prompt: '请用 $understanding-codebase 帮我理解当前项目，并推荐第一条值得追踪的业务流程。'
