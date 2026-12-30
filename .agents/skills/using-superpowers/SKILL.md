@@ -15,7 +15,15 @@ description: 仅在明确要求使用 Superpowers 或执行实质性软件开发
 
 ## 选择技能
 
-按需读取同级目录下对应的 `../<技能名>/SKILL.md`，并说明使用该技能的目的。由本入口选择相关子技能，无需用户逐个点名。优先选择决定工作方式的流程技能，再按需选择实现技能。
+本入口只能从以下白名单中选择 Superpowers 子技能。未列出的技能（如 `understanding-codebase`）独立使用，不由本入口调度。新增同级目录不会自动扩展白名单。
+
+- 设计与计划：`brainstorming`、`writing-plans`
+- 开发与执行：`executing-plans`、`test-driven-development`、`systematic-debugging`
+- 审查与验证：`requesting-code-review`、`receiving-code-review`、`verification-before-completion`、`finishing-a-development-branch`
+- 协作与工作区：`dispatching-parallel-agents`、`subagent-driven-development`、`using-git-worktrees`
+- 技能维护：`writing-skills`、`diagnosing-superpowers`
+
+先核对技能名是否在白名单内，再按需读取 `../<技能名>/SKILL.md` 并说明用途。优先选择决定工作方式的流程技能，再按需选择实现技能。列入白名单的技能仍须满足项目规则和用户授权条件。
 
 - 设计新功能时，先使用 `brainstorming`。
 - 排查故障时，先使用 `systematic-debugging`。
