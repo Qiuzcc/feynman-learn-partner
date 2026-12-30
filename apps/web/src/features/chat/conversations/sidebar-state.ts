@@ -167,7 +167,14 @@ export function createSidebarStore(scope: Scope) {
       if (visible.has(key) && state.mode === 'paged') void rebuild(key)
     }
   }
-  async function refresh(): Promise<SidebarSnapshot> {
+  let initial: Promise<SidebarSnapshot> | undefined
+  function refresh(): Promise<SidebarSnapshot> {
+    if (state.mode !== 'loading') return fetchSnapshot()
+    return (initial ??= fetchSnapshot().finally(() => {
+      initial = undefined
+    }))
+  }
+  async function fetchSnapshot(): Promise<SidebarSnapshot> {
     const version = ++snapshotVersion,
       start = clock
     try {

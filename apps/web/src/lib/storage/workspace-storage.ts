@@ -1,6 +1,6 @@
 import type { Scope } from '../workspace'
 
-type Kind = 'thread' | 'settings'
+type Kind = 'thread' | 'settings' | 'folders'
 const fallback = new Map<string, string>()
 
 export function scopeKey(scope: Scope, kind: Kind): string {
@@ -8,7 +8,7 @@ export function scopeKey(scope: Scope, kind: Kind): string {
 }
 
 function storage(kind: Kind) {
-  return kind === 'thread' ? window.localStorage : window.sessionStorage
+  return kind !== 'settings' ? window.localStorage : window.sessionStorage
 }
 
 export function readPosition(scope: Scope, kind: Kind): string | null {
@@ -43,7 +43,7 @@ export function selectThread(
 }
 
 export function clearPositions(scope: Scope) {
-  for (const kind of ['thread', 'settings'] as const) {
+  for (const kind of ['thread', 'settings', 'folders'] as const) {
     const key = scopeKey(scope, kind)
     fallback.delete(key)
     try {
