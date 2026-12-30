@@ -1373,3 +1373,13 @@ it('starts the workspace queue only when a real knowledge page has loaded', asyn
     loaders.mockRestore()
   }
 })
+
+vi.mock(
+  '@/features/chat/conversations/organization-api',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/chat/conversations/organization-api')
+    >()),
+    ...(await import('@/test/sidebar-api')),
+  }),
+)

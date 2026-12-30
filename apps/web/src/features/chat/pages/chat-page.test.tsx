@@ -361,6 +361,7 @@ describe('ChatRoute', () => {
         <ConversationsContext.Provider
           value={{
             ...value,
+            lastDeletedThreadId: value.loadedThreadId,
             loadedThreadId: 'thread-b',
             conversations: [conversationB],
           }}

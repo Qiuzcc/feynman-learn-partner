@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
 import type { ConversationModelConfigInput } from '@/lib/http/rpc-types'
@@ -19,10 +19,7 @@ import type {
   DraftControls,
 } from './conversation-controls'
 import type { useConversationNavigation } from './use-conversation-navigation'
-import {
-  DRAFT_THREAD_ID,
-  type ConversationsContextValue as CV,
-} from './conversations-context'
+import { type ConversationsContextValue as CV } from './conversations-context'
 import { parseChatThreadId } from './conversation-path'
 import { errorMessage } from './conversation-error'
 
@@ -43,7 +40,17 @@ export function useConversationActions(
     typeof useConversationNavigation
   >['applyConversation'],
   stopAndSettle: (key: string) => Promise<boolean>,
-): Pick<CV, 'remove' | 'fork' | 'rename' | 'updateModelConfig'> {
+): Pick<
+  CV,
+  'lastDeletedThreadId' | 'remove' | 'fork' | 'rename' | 'updateModelConfig'
+> {
+  const [lastDeletedThreadId, setLastDeletedThreadId] = useState<string | null>(
+    null,
+  )
+  const {
+    sidebar: { removeRow },
+    resolveConversation,
+  } = list
   const navigate = useNavigate()
   const { detachRuntime, getRuntimeForThread, setActiveRuntimeKey } = registry
   const {
@@ -91,25 +98,16 @@ export function useConversationActions(
         if (scope.signal.aborted) return
         if (target) detachRuntime(target.runtimeKey)
         clearDirty(threadId)
+        removeRow(threadId)
+        setLastDeletedThreadId(threadId)
         const remaining = await refresh()
         if (scope.signal.aborted) return
 
         const onChatRoute = parseChatThreadId(pathname) !== null
-        // 知识库 / 设置页删除非当前会话：只更新列表，不重拉消息、不把用户拽回对话路由。
-        if (!onChatRoute && threadId !== loadedThreadId) return
-        if (loadedThreadId === DRAFT_THREAD_ID && threadId !== loadedThreadId) {
-          return
-        }
-
-        if (remaining.length === 0) {
-          openDraft()
-          return
-        }
-
-        const next =
-          remaining.find(conversation => conversation.id === loadedThreadId) ??
-          remaining[0]
-        if (!next) throw new Error('No conversation is available')
+        if (threadId !== loadedThreadId) return
+        if (!remaining.latestThreadId) return openDraft()
+        const next = await resolveConversation(remaining.latestThreadId)
+        if (!next) return openDraft()
         const nextRuntime = getRuntimeForThread(next.id)
         if (nextRuntime) {
           setActiveRuntimeKey(nextRuntime.runtimeKey)
@@ -138,6 +136,8 @@ export function useConversationActions(
       setActiveRuntimeKey,
       stopAndSettle,
       refresh,
+      removeRow,
+      resolveConversation,
       clearDirty,
       setLoadedThreadId,
       setError,
@@ -215,5 +215,5 @@ export function useConversationActions(
     [scope, setConversations],
   )
 
-  return { fork, remove, rename, updateModelConfig }
+  return { fork, remove, rename, updateModelConfig, lastDeletedThreadId }
 }

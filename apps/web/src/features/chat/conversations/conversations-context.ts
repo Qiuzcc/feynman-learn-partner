@@ -24,6 +24,8 @@ export type ConversationsContextValue = Pick<
   | 'tryReserveRun'
   | 'releaseRun'
 > & {
+  sidebar?: import('./use-sidebar-pages').Sidebar
+  lastDeletedThreadId?: string | null
   conversations: ConversationDTO[]
   draftModelConfig: ConversationModelConfigInput | null
   setDraftModelConfig: (input: ConversationModelConfigInput | null) => void

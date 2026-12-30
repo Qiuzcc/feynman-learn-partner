@@ -12,11 +12,7 @@ import {
 } from '@/features/chat/conversations/api'
 
 import type { Scope } from '@/lib/workspace'
-import {
-  readPosition,
-  selectThread,
-  writePosition,
-} from '@/lib/storage/workspace-storage'
+import { readPosition, writePosition } from '@/lib/storage/workspace-storage'
 import { ConversationApiError } from '@/lib/http/request'
 
 import { errorMessage } from './conversation-error'
@@ -61,7 +57,7 @@ export function useConversationNavigation(
 ) {
   const navigate = useNavigate()
   const { activateRuntime, getRuntimeForThread, setActiveRuntimeKey } = registry
-  const { upsert, refresh, conversations } = list
+  const { upsert, refresh, resolveConversation } = list
   const [loading, setLoading] = useState(true)
   const initialLoadRef = useRef<Promise<void> | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -100,20 +96,27 @@ export function useConversationNavigation(
     const load =
       initialLoadRef.current ??
       (async () => {
-        const available = await refresh()
+        const urlId = parseChatThreadId(pathname)
+        const stored = readPosition(scope, 'thread')
+        const available = await refresh().catch(async error => {
+          if (!urlId && !stored) throw error
+          if (urlId === DRAFT_THREAD_ID) return null
+          const id = urlId ?? stored
+          if (!id || !(await resolveConversation(id))) throw error
+          return null
+        })
         if (scope.signal.aborted) return
 
         // 知识库 / 设置路由只需要侧边栏列表，不解析会话、不加载消息。
-        const urlId = parseChatThreadId(pathname)
         if (urlId === null && pathname !== '/') return
-        const id = selectThread(
-          available.map(item => item.id),
-          urlId,
-          readPosition(scope, 'thread'),
-        )
-        const target = available.find(item => item.id === id)
-        if (!target || urlId === DRAFT_THREAD_ID) return openDraft(true)
-
+        if (urlId === DRAFT_THREAD_ID) return openDraft(true)
+        let target: ConversationDTO | null = null
+        for (const id of new Set([urlId, stored, available?.latestThreadId])) {
+          if (!id) continue
+          target = await resolveConversation(id)
+          if (target) break
+        }
+        if (!target) return openDraft(true)
         const history = await loadReadableHistory(scope, target.id)
         if (scope.signal.aborted) return
         if (history === null) return openDraft(true)
@@ -141,6 +144,7 @@ export function useConversationNavigation(
     }
   }, [
     applyConversation,
+    resolveConversation,
     attempt,
     setError,
     refresh,
@@ -170,11 +174,10 @@ export function useConversationNavigation(
       }
 
       return runTransition(async () => {
+        const conversation = await resolveConversation(threadId)
+        if (!conversation) return openDraft(true)
         const history = await loadReadableHistory(scope, threadId)
         if (history === null) return openDraft(true)
-        const conversation = conversations.find(item => item.id === threadId)
-        if (!conversation)
-          throw new Error('Conversation is no longer available')
         applyConversation(conversation, history)
         if (pathname !== `/chat/${threadId}`)
           navigate({ to: '/chat/$threadId', params: { threadId } })
@@ -182,7 +185,7 @@ export function useConversationNavigation(
     },
     [
       applyConversation,
-      conversations,
+      resolveConversation,
       getRuntimeForThread,
       loadedThreadId,
       navigate,
@@ -215,11 +218,6 @@ export function useConversationNavigation(
       return
     }
 
-    if (!conversations.some(conversation => conversation.id === urlId)) {
-      openDraft(true)
-      return
-    }
-
     void select(urlId).then(ok => {
       // 外部 URL 变化引发的加载失败：replace 回已就绪的会话，避免 URL 与内容永久错位。
       if (!ok && !scope.signal.aborted) {
@@ -235,7 +233,6 @@ export function useConversationNavigation(
       }
     })
   }, [
-    conversations,
     loadedThreadId,
     loading,
     loadFailed,

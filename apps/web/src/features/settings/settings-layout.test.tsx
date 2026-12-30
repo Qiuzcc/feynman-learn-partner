@@ -10,6 +10,13 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const url = input instanceof Request ? input.url : String(input)
     switch (new URL(url, location.origin).pathname) {
+      case '/conversations/organization/sidebar':
+        return Response.json({
+          pinned: [],
+          folders: [],
+          latestThreadId: null,
+          ungrouped: { items: [], nextCursor: null },
+        })
       case '/conversations':
         return Response.json({ conversations: [] })
       case '/suggestions/welcome':

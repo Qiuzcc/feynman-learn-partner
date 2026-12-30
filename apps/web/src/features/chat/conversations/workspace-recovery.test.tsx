@@ -39,10 +39,30 @@ let deniedHistory: number | undefined
 const respond: typeof fetch = async input => {
   const path = new URL(String(input)).pathname
   if (path === '/suggestions/welcome') return Response.json({ suggestions: [] })
-  if (path === '/conversations')
+  if (path === '/conversations/deep/organization')
+    return Response.json({
+      conversation: { id: 'deep' },
+      folderId: 'folder',
+      pinnedAt: null,
+    })
+  if (path === '/conversations/private/organization')
+    return new Response(null, { status: 404 })
+  if (path === '/conversations/organization/sidebar')
     return failList
       ? new Response(null, { status: 503 })
-      : Response.json({ conversations: [{ id: 'a' }, { id: 'b' }] })
+      : Response.json({
+          pinned: [],
+          folders: [],
+          latestThreadId: 'a',
+          ungrouped: {
+            items: ['a', 'b'].map(id => ({
+              conversation: { id },
+              pinnedAt: null,
+              folderId: null,
+            })),
+            nextCursor: null,
+          },
+        })
   if (path === '/conversations/b/messages' && deniedHistory)
     return new Response(null, { status: deniedHistory })
   const id = path.split('/')[2]
@@ -109,13 +129,14 @@ it('restores non-first history for the verified account only', async () => {
     ),
   ).toBe(true)
 })
-it('replaces an unreadable link with a draft without fetching its history', async () => {
+it('falls back to the stored thread without reading inaccessible messages', async () => {
   localStorage.setItem(key, 'b')
-  const { router } = await start('/chat/private')
-  await waitFor(() => expect(router.state.location.pathname).toBe('/chat/new'))
-  expect(screen.getByTestId('state').textContent).toBe('new:')
+  await start('/chat/private')
+  await screen.findByText('b:history-b')
   expect(
-    network.mock.calls.some(([url]) => String(url).includes('/messages')),
+    network.mock.calls.some(([url]) =>
+      String(url).includes('/private/messages'),
+    ),
   ).toBe(false)
 })
 it.each([403, 404])(
@@ -214,4 +235,13 @@ it('binds stream cancellation to the sending scope without declaring an owner', 
   expect(JSON.parse(String(init?.body)).memory).toEqual({ thread: 'b' })
   controller.abort()
   expect(init?.signal?.aborted).toBe(true)
+})
+
+it('opens a deep link using only a single organization lookup', async () => {
+  await start('/chat/deep')
+  await screen.findByText('deep:history-deep')
+  const paths = network.mock.calls.map(([url]) => new URL(String(url)).pathname)
+  expect(paths).toContain('/conversations/deep/organization')
+  expect(paths).not.toContain('/conversations/organization/threads')
+  expect(paths).not.toContain('/conversations')
 })

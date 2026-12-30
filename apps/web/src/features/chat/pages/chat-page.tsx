@@ -58,8 +58,15 @@ export type ChatPageProps = {
 
 /** 对话路由页：列头 + 「对话 / 知识文档」双列；状态与切换流程都在 ConversationsProvider。 */
 export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
-  const { conversations, loadedThreadId, page, pending, error, records } =
-    useConversations()
+  const {
+    lastDeletedThreadId,
+    conversations,
+    loadedThreadId,
+    page,
+    pending,
+    error,
+    records,
+  } = useConversations()
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
   const [docCollapsed, setDocCollapsed] = useState(false)
   const docPanelRef = usePanelRef()
@@ -123,14 +130,10 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
     const previous = previousThreadIdRef.current
     if (previous === loadedThreadId) return
     previousThreadIdRef.current = loadedThreadId
-    if (
-      previous !== null &&
-      (isDraft ||
-        !conversations.some(conversation => conversation.id === previous))
-    ) {
+    if (previous !== null && (isDraft || lastDeletedThreadId === previous)) {
       setKnowledgeDocOpen(false)
     }
-  }, [conversations, isDraft, loadedThreadId])
+  }, [lastDeletedThreadId, isDraft, loadedThreadId])
 
   const title =
     conversations.find(conversation => conversation.id === loadedThreadId)

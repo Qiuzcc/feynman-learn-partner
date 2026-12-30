@@ -142,7 +142,13 @@ export function ConversationsProvider({
   } = useDraftConversation(controls)
   const { select, applyConversation, loading, loadFailed, retry } =
     useConversationNavigation(controls, openDraft)
-  const { fork, remove, rename, updateModelConfig } = useConversationActions(
+  const {
+    fork,
+    remove,
+    rename,
+    updateModelConfig,
+    lastDeletedThreadId = null,
+  } = useConversationActions(
     controls,
     openDraft,
     applyConversation,
@@ -164,6 +170,8 @@ export function ConversationsProvider({
       updateRuntimeHasMessages: registry.updateRuntimeHasMessages,
       tryReserveRun: registry.tryReserveRun,
       releaseRun: registry.releaseRun,
+      sidebar: list.sidebar,
+      lastDeletedThreadId,
       conversations,
       draftModelConfig,
       setDraftModelConfig,
@@ -186,6 +194,8 @@ export function ConversationsProvider({
     }),
     [
       applyGeneratedTitle,
+      list.sidebar,
+      lastDeletedThreadId,
       conversations,
       create,
       draftModelConfig,

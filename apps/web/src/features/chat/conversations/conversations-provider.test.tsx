@@ -982,13 +982,13 @@ describe('ConversationsProvider', () => {
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
   })
 
-  it('replaces an unknown thread id with a draft', async () => {
+  it('recovers the latest conversation after an unknown link', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
     await renderProvider('/chat/thread-zzz')
 
-    await waitForLoaded('new')
-    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/new')
+    await waitForLoaded('thread-a')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
     expect(screen.getByTestId('error')).toBeEmptyDOMElement()
   })
 
@@ -1217,3 +1217,13 @@ it('ignores suggestions arriving after a workspace change', async () => {
   await act(async () => old.resolve(['stale']))
   expect(result.current.welcomeSuggestions).toEqual(['new'])
 })
+
+vi.mock(
+  '@/features/chat/conversations/organization-api',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/chat/conversations/organization-api')
+    >()),
+    ...(await import('@/test/sidebar-api')),
+  }),
+)

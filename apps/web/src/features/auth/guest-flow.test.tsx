@@ -473,3 +473,13 @@ it('建号响应和复核身份不同时放弃原入口，进入已核实账号�
   expect(createGuest).toHaveBeenCalledOnce()
   expect(privateRequests).not.toContain('suggestions')
 })
+
+vi.mock(
+  '@/features/chat/conversations/organization-api',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/chat/conversations/organization-api')
+    >()),
+    ...(await import('@/test/sidebar-api')),
+  }),
+)

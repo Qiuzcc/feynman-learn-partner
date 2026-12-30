@@ -60,3 +60,13 @@ describe('app startup with unavailable storage', () => {
     expect(document.documentElement.dataset.fontSize).toBe('large')
   })
 })
+
+vi.mock(
+  '@/features/chat/conversations/organization-api',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/chat/conversations/organization-api')
+    >()),
+    ...(await import('@/test/sidebar-api')),
+  }),
+)
