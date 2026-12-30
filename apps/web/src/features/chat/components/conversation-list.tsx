@@ -1,6 +1,7 @@
 import { Pencil, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { ScrollViewport } from '@/components/ui/scroll-viewport'
 import { cn } from '@/lib/utils'
 import type { ConversationDTO } from '@/lib/http/rpc-types'
 import { groupConversations } from '../conversations/conversation-groups'
@@ -57,9 +58,10 @@ export function ConversationList({
       <div className="text-muted-foreground flex flex-none items-center px-3.5 pt-5 pb-1.5 text-caption tracking-wide uppercase">
         <span>会话记录</span>
       </div>
-      <nav
+      <ScrollViewport
+        role="navigation"
         aria-label="会话列表"
-        className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+        className="min-h-0 flex-1 px-2 pb-2"
       >
         {groups.map(group => (
           <section key={group.key}>
@@ -75,7 +77,7 @@ export function ConversationList({
                   <li key={conversation.id}>
                     <div
                       className={cn(
-                        'group flex items-center gap-1 rounded-md pr-1 pl-2',
+                        'group relative flex items-center gap-1 rounded-md pr-1 pl-2',
                         isSelected ? 'bg-primary-soft/65' : 'hover:bg-accent',
                       )}
                     >
@@ -131,6 +133,7 @@ export function ConversationList({
                             aria-current={isSelected ? 'page' : undefined}
                             className={cn(
                               'min-w-0 flex-1 truncate rounded-md px-1 py-1.5 text-start text-body text-muted-foreground disabled:opacity-50',
+                              'group-hover:mask-r-from-[calc(100%-4.5rem)] group-hover:mask-r-to-[calc(100%-3.5rem)] group-has-focus-visible:mask-r-from-[calc(100%-4.5rem)] group-has-focus-visible:mask-r-to-[calc(100%-3.5rem)]',
                               isSelected && 'font-medium text-foreground',
                             )}
                             disabled={pending}
@@ -138,7 +141,7 @@ export function ConversationList({
                           >
                             {conversation.title}
                           </button>
-                          <span className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                          <span className="pointer-events-none absolute right-1 flex opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100">
                             <button
                               type="button"
                               aria-label={`重命名 ${conversation.title}`}
@@ -180,7 +183,7 @@ export function ConversationList({
             </ul>
           </section>
         ))}
-      </nav>
+      </ScrollViewport>
     </>
   )
 }

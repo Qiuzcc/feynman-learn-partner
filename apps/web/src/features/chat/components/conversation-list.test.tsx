@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 
@@ -66,10 +66,24 @@ function renderConversationList(
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
 describe('ConversationList', () => {
+  it('hides the scrollbar after scrolling stops', () => {
+    vi.useFakeTimers()
+    renderConversationList()
+    const list = screen.getByRole('navigation')
+    expect(list).toHaveAttribute('data-scrolling', 'false')
+    fireEvent.scroll(list)
+    expect(list).toHaveAttribute('data-scrolling', 'true')
+    act(() => {
+      vi.advanceTimersByTime(500)
+    })
+    expect(list).toHaveAttribute('data-scrolling', 'false')
+  })
+
   it('groups conversations by day and hides empty groups', () => {
     const items = [
       conversation('today', 'Today chat', new Date(2026, 11, 10, 9, 0, 0)),
