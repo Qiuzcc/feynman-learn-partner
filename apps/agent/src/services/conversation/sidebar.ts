@@ -60,7 +60,7 @@ async function readPage(
   { limit = 30, cursor, folderId }: PageInput,
 ): Promise<SidebarPage> {
   const boundary = cursor ? parseCursor(cursor, owner, folderId) : undefined
-  if (folderId && !(await storage.folders(folderId)).length)
+  if (folderId && !(await storage.hasFolder(folderId)))
     throw new MemoryError(404, 'Folder not found')
   const found = await storage.page(limit, folderId, boundary)
   const last = found[limit - 1]

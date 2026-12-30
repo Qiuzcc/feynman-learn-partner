@@ -229,6 +229,15 @@ export function ConversationList({
         aria-label="会话列表"
         className="min-h-0 flex-1 px-2 pb-2"
       >
+        {sidebar?.state.error && (
+          <button
+            type="button"
+            className="p-2 text-meta text-muted-foreground"
+            onClick={() => void sidebar.refresh().catch(() => {})}
+          >
+            侧栏加载失败，重试
+          </button>
+        )}
         {sidebar?.state.mode === 'paged' ? (
           <ConversationSections
             sidebar={sidebar}

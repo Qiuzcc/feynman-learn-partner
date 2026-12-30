@@ -47,6 +47,12 @@ export function sidebarStorage(db: DB, owner: Owner) {
       )
       return result.rows[0]?.id ?? null
     },
+    async hasFolder(id: string) {
+      const result = await db.execute(
+        sql`select 1 from app.conversation_folders where user_id=${owner.userId} and id=${id}`,
+      )
+      return result.rows.length > 0
+    },
     async folders(id?: string) {
       const result = await db.execute<{
         id: string

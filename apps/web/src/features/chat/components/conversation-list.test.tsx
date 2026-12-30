@@ -1,3 +1,6 @@
+import type { Sidebar } from '../conversations/use-sidebar-pages'
+import { testScope } from '@/test/scope'
+import { createSidebarStore } from '../conversations/sidebar-state'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
@@ -33,6 +36,7 @@ const conversations = [
 function renderConversationList(
   options: {
     pending?: boolean
+    sidebar?: Sidebar
     items?: ConversationDTO[]
     selectedId?: string | null
     runningThreadIds?: string[]
@@ -51,6 +55,7 @@ function renderConversationList(
 
   const { unmount } = render(
     <ConversationList
+      sidebar={options.sidebar}
       conversations={options.items ?? conversations}
       selectedId={
         options.selectedId === undefined ? 'thread-a' : options.selectedId
@@ -214,4 +219,17 @@ describe('ConversationList', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '保存标题' })).toBeInTheDocument()
   })
+})
+
+it('offers retry when the first snapshot failed but the linked chat loaded', async () => {
+  const store = createSidebarStore(testScope)
+  const refresh = vi.fn().mockResolvedValue(null)
+  renderConversationList({
+    sidebar: { ...store, refresh, state: { ...store.snapshot(), error: true } },
+  })
+  await userEvent.click(
+    screen.getByRole('button', { name: '侧栏加载失败，重试' }),
+  )
+  expect(refresh).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('button', { name: '新建文件夹' })).toBeNull()
 })

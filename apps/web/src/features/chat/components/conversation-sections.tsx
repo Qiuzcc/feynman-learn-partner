@@ -33,7 +33,7 @@ export function ConversationSections({
   folderMenu,
   now,
 }: Props) {
-  const { byId, folders, pages, pinnedIds, error } = sidebar.state
+  const { byId, folders, pages, pinnedIds } = sidebar.state
   const scope = useOptionalWorkspaceScope()
   const anchor = useRef<{ id: string; top: number } | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -173,15 +173,6 @@ export function ConversationSections({
   const groups = groupConversations(rows(null), now ?? day)
   return (
     <div ref={root}>
-      {error && (
-        <button
-          type="button"
-          className="p-2 text-meta text-muted-foreground"
-          onClick={() => void sidebar.refresh().catch(() => {})}
-        >
-          侧栏加载失败，重试
-        </button>
-      )}
       {pinnedIds.length > 0 && (
         <section>
           <div className={caption}>置顶</div>
