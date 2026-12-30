@@ -218,7 +218,7 @@ export function ConversationSections({
                     <span className="flex-1 truncate text-start">
                       {folder.name}
                     </span>
-                    <span className="text-caption text-muted-foreground">
+                    <span className="text-caption text-muted-foreground group-hover:invisible group-has-focus-visible:invisible group-has-data-popup-open:invisible [@media(hover:none)]:invisible">
                       {folder.count}
                     </span>
                   </button>

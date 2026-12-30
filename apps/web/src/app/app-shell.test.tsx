@@ -638,9 +638,9 @@ describe('AppShell', () => {
     await renderShell()
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
-    await user.click(
-      screen.getByRole('button', { name: '删除 Conversation A' }),
-    )
+    screen.getByRole('button', { name: '会话操作 Conversation A' }).focus()
+    await user.keyboard('{Enter}')
+    await user.click(await screen.findByRole('menuitem', { name: '删除' }))
     await waitForThread('thread-b')
 
     expect(runtimeOrder).toEqual([
@@ -665,9 +665,9 @@ describe('AppShell', () => {
 
     await renderShell()
     await waitForThread('thread-a')
-    await user.click(
-      screen.getByRole('button', { name: '删除 Conversation A' }),
-    )
+    screen.getByRole('button', { name: '会话操作 Conversation A' }).focus()
+    await user.keyboard('{Enter}')
+    await user.click(await screen.findByRole('menuitem', { name: '删除' }))
     await waitForThread('new')
 
     expect(apiMocks.deleteConversation).toHaveBeenCalledWith(
@@ -688,9 +688,9 @@ describe('AppShell', () => {
     await renderShell()
     await waitForThread('thread-a')
     await user.click(screen.getByRole('button', { name: 'Register runtime' }))
-    await user.click(
-      screen.getByRole('button', { name: '重命名 Conversation A' }),
-    )
+    screen.getByRole('button', { name: '会话操作 Conversation A' }).focus()
+    await user.keyboard('{Enter}')
+    await user.click(await screen.findByRole('menuitem', { name: '重命名' }))
     await user.clear(screen.getByRole('textbox', { name: '会话标题' }))
     await user.type(
       screen.getByRole('textbox', { name: '会话标题' }),
@@ -737,9 +737,9 @@ describe('AppShell', () => {
 
     await renderShell()
     await waitForThread('thread-a')
-    await user.click(
-      screen.getByRole('button', { name: '重命名 Conversation A' }),
-    )
+    screen.getByRole('button', { name: '会话操作 Conversation A' }).focus()
+    await user.keyboard('{Enter}')
+    await user.click(await screen.findByRole('menuitem', { name: '重命名' }))
     await user.clear(screen.getByRole('textbox', { name: '会话标题' }))
     await user.type(
       screen.getByRole('textbox', { name: '会话标题' }),
@@ -872,9 +872,9 @@ describe('AppShell knowledge doc panel', () => {
     await waitForThread('thread-a')
     openPanel()
 
-    await user.click(
-      screen.getByRole('button', { name: '删除 Conversation A' }),
-    )
+    screen.getByRole('button', { name: '会话操作 Conversation A' }).focus()
+    await user.keyboard('{Enter}')
+    await user.click(await screen.findByRole('menuitem', { name: '删除' }))
 
     await waitForThread('thread-b')
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
@@ -1146,16 +1146,16 @@ describe('AppShell routing', () => {
       .mockResolvedValueOnce([conversationA, conversationB])
       .mockResolvedValue([conversationA])
     const view = await renderShell('/knowledge')
-    await screen.findByRole('button', { name: '删除 Conversation B' })
+    await screen.findByRole('button', { name: '会话操作 Conversation B' })
     const loadsBefore = apiMocks.getConversationMessages.mock.calls.length
 
-    await user.click(
-      screen.getByRole('button', { name: '删除 Conversation B' }),
-    )
+    screen.getByRole('button', { name: '会话操作 Conversation B' }).focus()
+    await user.keyboard('{Enter}')
+    await user.click(await screen.findByRole('menuitem', { name: '删除' }))
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: '删除 Conversation B' }),
+        screen.queryByRole('button', { name: '会话操作 Conversation B' }),
       ).not.toBeInTheDocument(),
     )
     expect(view.router.state.location.pathname).toBe('/knowledge')

@@ -108,6 +108,7 @@ export function AppShell({ offline = false }: { offline?: boolean }) {
         <conversationList.View
           conversations={chat.conversations}
           sidebar={chat.sidebar}
+          organization={chat.organization}
           reveal={chat.organization?.reveal}
           onNewInFolder={id => {
             setDrawer(false)

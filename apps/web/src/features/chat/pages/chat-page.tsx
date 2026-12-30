@@ -1,3 +1,5 @@
+import { ConversationMenu } from '../components/conversation-menu'
+import { OrganizationDialog } from '../components/organization-dialogs'
 import { useChatPageReady } from './use-chat-page-ready'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -58,6 +60,17 @@ export type ChatPageProps = {
 
 /** 对话路由页：列头 + 「对话 / 知识文档」双列；状态与切换流程都在 ConversationsProvider。 */
 export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const {
+    organization,
+    sidebar,
+    rename,
+    remove,
+    create,
+    draftFolderId,
+    failedMoves,
+    retryMove,
+  } = useConversations()
   const {
     lastDeletedThreadId,
     conversations,
@@ -140,6 +153,11 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
       ?.title ?? '新会话'
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
 
+  const row =
+    loadedThreadId && sidebar?.state.mode === 'paged'
+      ? sidebar.state.byId.get(loadedThreadId)
+      : null
+  const targetFolder = sidebar?.state.folders.find(f => f.id === draftFolderId)
   const content = (
     <Group
       orientation="horizontal"
@@ -172,27 +190,71 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
                 />
               }
               trailing={
-                canShowDocPanel ? (
-                  <PanelToggle
-                    side="right"
-                    collapsed={!docPanelMounted || docCollapsed}
-                    onToggle={() => {
-                      if (!docPanelMounted) {
-                        setDocCollapsed(false)
-                        setKnowledgeDocOpen(true)
-                        return
-                      }
-                      if (docCollapsed) {
-                        docPanelRef.current?.expand()
-                        setDocCollapsed(false)
-                      } else {
-                        collapseDocument()
-                      }
-                    }}
-                  />
-                ) : null
+                <>
+                  {row && organization && sidebar && (
+                    <ConversationMenu
+                      header
+                      row={row}
+                      folders={sidebar.state.folders}
+                      organization={organization}
+                      pending={pending}
+                      onRename={() => setRenaming(row.conversation.id)}
+                      onDelete={() => remove(row.conversation.id)}
+                    />
+                  )}
+                  {canShowDocPanel ? (
+                    <PanelToggle
+                      side="right"
+                      collapsed={!docPanelMounted || docCollapsed}
+                      onToggle={() => {
+                        if (!docPanelMounted) {
+                          setDocCollapsed(false)
+                          setKnowledgeDocOpen(true)
+                          return
+                        }
+                        if (docCollapsed) {
+                          docPanelRef.current?.expand()
+                          setDocCollapsed(false)
+                        } else {
+                          collapseDocument()
+                        }
+                      }}
+                    />
+                  ) : null}
+                </>
               }
             />
+          )}
+          {renaming && renaming === loadedThreadId && (
+            <OrganizationDialog
+              title="重命名会话"
+              initial={title}
+              thread
+              onClose={() => setRenaming(null)}
+              onSubmit={async name => {
+                if (!(await rename(renaming, name))) throw Error()
+              }}
+            />
+          )}
+          {isDraft && targetFolder && (
+            <div className="flex items-center justify-center gap-2 text-meta text-muted-foreground">
+              保存至「{targetFolder.name}」
+              <button type="button" className="text-primary" onClick={create}>
+                移回日期分组
+              </button>
+            </div>
+          )}
+          {loadedThreadId && failedMoves?.has(loadedThreadId) && (
+            <div role="alert" className="text-center text-meta">
+              会话已创建，归档失败{' '}
+              <button
+                type="button"
+                className="text-primary"
+                onClick={() => void retryMove?.(loadedThreadId)}
+              >
+                重试移动
+              </button>
+            </div>
           )}
           <main
             ref={root}
