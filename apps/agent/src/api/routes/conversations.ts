@@ -26,16 +26,11 @@ import {
   memoryFor,
   type MemoryDeps,
 } from '../../services/conversation/memory'
-import {
-  RuntimeError,
-  type BackendRuntime,
-  type Binding,
-} from '../../runtime/runtime'
+import { RuntimeError, type BackendRuntime } from '../../runtime/runtime'
 import type { BackendPools } from '../../db/pools'
 import type { Owner } from '../../auth/identity'
 
-const DEFAULT_CONTEXT_USAGE_LIMIT = 200000
-const NEW_CONVERSATION_TITLE = '新会话'
+import { toDTO } from '../../services/conversation/conversation-dto'
 type Env = {
   Variables: {
     owner: Owner
@@ -54,45 +49,6 @@ function rejectClientIdentity(c: Context) {
     c.req.query('resourceId') !== undefined
   )
     throw new MemoryError(400, 'Client identity is not accepted')
-}
-
-function toDTO(thread: StorageThreadType): ConversationDTO {
-  const fallbackTitle =
-    typeof thread.metadata?.fallbackTitle === 'string'
-      ? thread.metadata.fallbackTitle
-      : ''
-  const titleKind =
-    thread.metadata?.titleSource === 'manual'
-      ? 'manual'
-      : thread.title
-        ? 'generated'
-        : fallbackTitle
-          ? 'preview'
-          : 'none'
-  const title =
-    titleKind === 'manual' || titleKind === 'generated'
-      ? (thread.title ?? NEW_CONVERSATION_TITLE)
-      : titleKind === 'preview'
-        ? fallbackTitle
-        : NEW_CONVERSATION_TITLE
-  const runtimeConfig = thread.metadata?.runtimeConfig as Binding | undefined
-  return {
-    id: thread.id,
-    resourceId: thread.resourceId,
-    title,
-    titleKind,
-    contextUsageLimit:
-      runtimeConfig?.contextUsageLimit ?? DEFAULT_CONTEXT_USAGE_LIMIT,
-    modelConfig: runtimeConfig
-      ? {
-          modelEntryId: runtimeConfig.modelEntryId,
-          reasoningLevel: runtimeConfig.reasoningLevel ?? null,
-          contextUsageLimit: runtimeConfig.contextUsageLimit,
-        }
-      : null,
-    createdAt: new Date(thread.createdAt).toISOString(),
-    updatedAt: new Date(thread.updatedAt).toISOString(),
-  }
 }
 
 export async function historyMessages(
