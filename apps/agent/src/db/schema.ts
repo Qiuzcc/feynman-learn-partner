@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core'
 import type {
   AccessMode,
@@ -601,5 +602,45 @@ export const publicUsageReservations = app.table(
       'reservation_values',
       sql`${t.units}>0 and ${t.used} between 0 and ${t.units} and ${t.status} in ('reserved','sent','settled','released') and ${t.service} in ('model','search','speech')`,
     ),
+  ],
+)
+
+export const conversationFolders = app.table(
+  'conversation_folders',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    ...dates(),
+  },
+  t => [
+    unique().on(t.userId, t.id),
+    uniqueIndex('conversation_folder_name').on(t.userId, sql`lower(${t.name})`),
+    check(
+      'conversation_folder_name_length',
+      sql`char_length(${t.name}) between 1 and 40 and ${t.name}=btrim(${t.name})`,
+    ),
+  ],
+)
+export const conversationOrganization = app.table(
+  'conversation_organization',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    threadId: text('thread_id').notNull(),
+    folderId: text('folder_id'),
+    pinnedAt: timestamp('pinned_at', { withTimezone: true }),
+  },
+  t => [
+    primaryKey({ columns: [t.userId, t.threadId] }),
+    foreignKey({
+      name: 'conversation_folder_owner',
+      columns: [t.userId, t.folderId],
+      foreignColumns: [conversationFolders.userId, conversationFolders.id],
+    }),
+    index('conversation_by_folder').on(t.userId, t.folderId),
   ],
 )

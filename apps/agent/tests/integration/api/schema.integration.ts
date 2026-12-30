@@ -40,6 +40,8 @@ test('重复迁移保留数据且拒绝跨用户引用', async () => {
         .filter(name => name !== 'thread_executions'),
       [
         'bailian_credentials',
+        'conversation_folders',
+        'conversation_organization',
         'guest_workspaces',
         'knowledge_documents',
         'knowledge_runs',
@@ -54,6 +56,24 @@ test('重复迁移保留数据且拒绝跨用户引用', async () => {
         'user_settings',
         'web_search_settings',
       ],
+    )
+    const folder = randomUUID()
+    const addFolder = (id: string, uid: string, name: string) =>
+      pools.appPool.query(
+        'insert into app.conversation_folders(id,user_id,name) values ($1,$2,$3)',
+        [id, uid, name],
+      )
+    await addFolder(folder, owner, 'Test')
+    await assert.rejects(addFolder(randomUUID(), owner, 'TEST'), {
+      code: '23505',
+    })
+    await addFolder(randomUUID(), other, 'test')
+    await assert.rejects(
+      pools.appPool.query(
+        'insert into app.conversation_organization(user_id,thread_id,folder_id) values ($1,$2,$3)',
+        [other, thread, folder],
+      ),
+      { code: '23503' },
     )
     await pools.db
       .insert((await import('../../../src/db/schema')).modelConnections)
