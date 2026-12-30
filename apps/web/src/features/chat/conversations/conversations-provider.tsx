@@ -141,7 +141,11 @@ export function ConversationsProvider({
     create,
     ensureDraftThread,
     openDraft,
-  } = useDraftConversation(controls)
+    createInFolder,
+    draftFolderId,
+    failedMoves,
+    retryMove,
+  } = useDraftConversation(controls, organization.move)
   const { select, applyConversation, loading, loadFailed, retry } =
     useConversationNavigation(controls, openDraft)
   const {
@@ -172,6 +176,10 @@ export function ConversationsProvider({
       updateRuntimeHasMessages: registry.updateRuntimeHasMessages,
       tryReserveRun: registry.tryReserveRun,
       releaseRun: registry.releaseRun,
+      createInFolder,
+      draftFolderId,
+      failedMoves,
+      retryMove,
       organization,
       sidebar: list.sidebar,
       lastDeletedThreadId,
@@ -197,6 +205,10 @@ export function ConversationsProvider({
     }),
     [
       applyGeneratedTitle,
+      createInFolder,
+      draftFolderId,
+      failedMoves,
+      retryMove,
       organization,
       list.sidebar,
       lastDeletedThreadId,

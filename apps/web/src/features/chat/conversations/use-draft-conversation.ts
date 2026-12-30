@@ -15,16 +15,54 @@ import type {
 } from './conversation-controls'
 const DRAFT_PATH = `/chat/${DRAFT_THREAD_ID}`
 
-export function useDraftConversation({
-  scope,
-  pathname,
-  loadedThreadId,
-  setLoadedThreadId,
-  setPage,
-  clearDirty,
-  registry,
-  list,
-}: ConversationControls): DraftControls {
+export function useDraftConversation(
+  {
+    scope,
+    pathname,
+    loadedThreadId,
+    setLoadedThreadId,
+    setPage,
+    clearDirty,
+    registry,
+    list,
+  }: ConversationControls,
+  move: (id: string, folderId: string | null) => Promise<void>,
+): DraftControls {
+  const [target, setTarget] = useState<{ key: string; folder: string } | null>(
+    null,
+  )
+  const [failedMoves, setFailedMoves] = useState(new Map<string, string>())
+  const assign = useCallback(
+    async (id: string, folder: string) => {
+      try {
+        await move(id, folder)
+        setFailedMoves(old => {
+          const next = new Map(old)
+          next.delete(id)
+          return next
+        })
+      } catch (error) {
+        if (scope.signal.aborted) return
+        if (error instanceof ConversationApiError && error.status === 404) {
+          setFailedMoves(old => {
+            const next = new Map(old)
+            next.delete(id)
+            return next
+          })
+          return
+        }
+        setFailedMoves(old => new Map(old).set(id, folder))
+      }
+    },
+    [scope, move],
+  )
+  const retryMove = useCallback(
+    async (id: string) => {
+      const folder = failedMoves.get(id)
+      if (folder) await assign(id, folder)
+    },
+    [failedMoves, assign],
+  )
   const navigate = useNavigate()
   const { setConversations, upsert, refresh } = list
   const {
@@ -52,15 +90,18 @@ export function useDraftConversation({
   )
 
   const openDraft = useCallback(
-    (replace = false) => {
+    (replace = false, folder?: string) => {
       if (scope.signal.aborted) return
       // 草稿已就绪：不重置内容，只把 URL 补回草稿路由。
       // 从设置/知识库等其它路由点「新建会话」时，草稿内容可能还在，也必须能回到对话页。
       if (loadedThreadId === DRAFT_THREAD_ID) {
+        const key = getRuntimeForThread(DRAFT_THREAD_ID)?.runtimeKey
+        setTarget(key && folder ? { key, folder } : null)
         openDraftPath(replace)
         return
       }
       const runtimeKey = `draft:${++draftSequenceRef.current}`
+      setTarget(folder ? { key: runtimeKey, folder } : null)
       setDraftModelConfig(null)
       setConversations(current =>
         current.filter(conversation => conversation.id !== DRAFT_THREAD_ID),
@@ -80,6 +121,7 @@ export function useDraftConversation({
     },
     [
       activateRuntime,
+      getRuntimeForThread,
       loadedThreadId,
       openDraftPath,
       scope,
@@ -123,6 +165,10 @@ export function useDraftConversation({
             replace: true,
           })
         }
+        if (target?.key === runtimeKey) {
+          setTarget(current => (current?.key === runtimeKey ? null : current))
+          void assign(created.id, target.folder)
+        } else list.sidebar.invalidate([null])
         return created.id
       })()
       draftCreationRef.current.set(runtimeKey, creation)
@@ -148,6 +194,9 @@ export function useDraftConversation({
       navigate,
       scope,
       draftModelConfig,
+      target,
+      assign,
+      list.sidebar,
       updateRuntimeThread,
       upsert,
       refresh,
@@ -161,7 +210,15 @@ export function useDraftConversation({
     openDraft()
   }, [openDraft])
 
+  const createInFolder = useCallback(
+    (folder: string) => openDraft(false, folder),
+    [openDraft],
+  )
   return {
+    createInFolder,
+    draftFolderId: target?.folder ?? null,
+    failedMoves,
+    retryMove,
     draftModelConfig,
     setDraftModelConfig,
     openDraft,
