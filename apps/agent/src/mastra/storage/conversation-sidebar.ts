@@ -69,3 +69,16 @@ export function sidebarStorage(db: DB, owner: Owner) {
     },
   }
 }
+
+export async function lockThread(db: DB, owner: Owner, id: string) {
+  const result = await db.execute(
+    sql`select 1 from mastra.mastra_threads where id=${id} and "resourceId"=${owner.resourceId} for key share`,
+  )
+  return !!result.rows.length
+}
+
+export async function cleanOrphans(db: DB, owner: Owner) {
+  await db.execute(sql`delete from app.conversation_organization o where o.user_id=${owner.userId} and o.thread_id in
+ (select x.thread_id from app.conversation_organization x where x.user_id=${owner.userId}
+ and not exists(select 1 from mastra.mastra_threads t where t.id=x.thread_id and t."resourceId"=${owner.resourceId}) limit 100)`)
+}

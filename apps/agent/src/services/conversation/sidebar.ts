@@ -17,7 +17,7 @@ function convert(row: Awaited<ReturnType<Storage['one']>>[number]): SidebarRow {
     conversation: toDTO({
       id: row.id,
       resourceId: row.resourceId,
-      title: row.title ?? undefined,
+      ...(row.title !== null && { title: row.title }),
       metadata: metadata ?? {},
       createdAt: new Date(row.createdAt),
       updatedAt: new Date(row.updatedAt),

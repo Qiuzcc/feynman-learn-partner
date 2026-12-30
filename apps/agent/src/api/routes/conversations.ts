@@ -1,3 +1,4 @@
+import { organizationFor } from '../../services/conversation/organization'
 import { randomUUID } from 'node:crypto'
 import type { Hono, Context } from 'hono'
 import { OpenAPIHono } from '@hono/zod-openapi'
@@ -131,6 +132,7 @@ export function conversationRoutes(
   deps: ConversationDeps,
 ) {
   const scoped = memoryFor(deps)
+  const organization = organizationFor(deps)
   const routes = new OpenAPIHono<Env>({
     defaultHook: (result, c) => {
       if (!result.success) return c.json({ error: 'Invalid request' }, 400)
@@ -417,6 +419,7 @@ export function conversationRoutes(
         await scoped.ownedThread(owner, id)
         await scoped.assertDeletable(owner, id)
         await deps.memory.deleteThread(id)
+        await organization.forget(owner, id)
       })
       return c.body(null, 204)
     })
