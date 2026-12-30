@@ -1,3 +1,4 @@
+import { sidebarFor } from '../../services/conversation/sidebar'
 import { organizationFor } from '../../services/conversation/organization'
 import { randomUUID } from 'node:crypto'
 import type { Hono, Context } from 'hono'
@@ -6,7 +7,6 @@ import { HTTPException } from 'hono/http-exception'
 import { output, statusOutput, businessError } from '../openapi'
 import * as spec from './conversations.routes'
 import type {
-  ConversationDTO,
   ConversationMessagesPage,
   ForkConversationResponse,
 } from '../../schemas/conversations'
@@ -132,6 +132,7 @@ export function conversationRoutes(
   deps: ConversationDeps,
 ) {
   const scoped = memoryFor(deps)
+  const sidebar = sidebarFor(deps.db)
   const organization = organizationFor(deps)
   const routes = new OpenAPIHono<Env>({
     defaultHook: (result, c) => {
@@ -149,6 +150,85 @@ export function conversationRoutes(
   })
   routes.onError((error, c) => errorResponse(c, error))
   return routes
+    .openapi(spec.conversationSidebar, async c => {
+      const owner = c.get('owner')
+      return c.json(
+        statusOutput(
+          spec.conversationSidebar,
+          200,
+          await sidebar.snapshot(owner),
+        ),
+        200,
+      )
+    })
+    .openapi(spec.sidebarThreads, async c => {
+      const owner = c.get('owner')
+      return c.json(
+        statusOutput(
+          spec.sidebarThreads,
+          200,
+          await sidebar.page(owner, c.req.valid('query')),
+        ),
+        200,
+      )
+    })
+    .openapi(spec.sidebarThread, async c => {
+      const owner = c.get('owner')
+      return c.json(
+        statusOutput(
+          spec.sidebarThread,
+          200,
+          await sidebar.one(owner, c.req.valid('param').threadId),
+        ),
+        200,
+      )
+    })
+    .openapi(spec.organizeThread, async c => {
+      const owner = c.get('owner')
+      return c.json(
+        statusOutput(
+          spec.organizeThread,
+          200,
+          await organization.organize(
+            owner,
+            c.req.valid('param').threadId,
+            c.req.valid('json'),
+          ),
+        ),
+        200,
+      )
+    })
+    .openapi(spec.createFolder, async c => {
+      const owner = c.get('owner')
+      return c.json(
+        statusOutput(
+          spec.createFolder,
+          201,
+          await organization.createFolder(owner, c.req.valid('json').name),
+        ),
+        201,
+      )
+    })
+    .openapi(spec.renameFolder, async c => {
+      const owner = c.get('owner')
+      return c.json(
+        statusOutput(
+          spec.renameFolder,
+          200,
+          await organization.renameFolder(
+            owner,
+            c.req.valid('param').folderId,
+            c.req.valid('json').name,
+          ),
+        ),
+        200,
+      )
+    })
+    .openapi(spec.removeFolder, async c => {
+      const owner = c.get('owner')
+      await organization.removeFolder(owner, c.req.valid('param').folderId)
+      return c.body(null, 204)
+    })
     .openapi(spec.listConversations, async c => {
       const owner = c.get('owner')
       const { threads } = await deps.memory.listThreads({

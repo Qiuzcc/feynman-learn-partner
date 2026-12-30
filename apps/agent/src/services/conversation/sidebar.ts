@@ -26,7 +26,11 @@ function convert(row: Awaited<ReturnType<Storage['one']>>[number]): SidebarRow {
     pinnedAt: row.pinnedAt ? new Date(row.pinnedAt).toISOString() : null,
   }
 }
-type PageInput = { limit?: number; cursor?: string; folderId?: string }
+type PageInput = {
+  limit?: number | undefined
+  cursor?: string | undefined
+  folderId?: string | undefined
+}
 function parseCursor(value: string, owner: Owner, folderId?: string) {
   try {
     const [version, user, folder, time, id] = JSON.parse(

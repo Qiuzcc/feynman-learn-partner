@@ -13,3 +13,11 @@ it('limits request IDs to supported paths', () => {
     '/conversations/:id/messages',
   )
 })
+it('removes folder and thread ids', () => {
+  expect(
+    safeRoute('PATCH', '/conversations/organization/folders/private'),
+  ).toBe('/conversations/organization/folders/:id')
+  expect(safeRoute('PUT', '/conversations/private/organization')).toBe(
+    '/conversations/:id/organization',
+  )
+})
