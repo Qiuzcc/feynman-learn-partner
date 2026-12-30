@@ -24,6 +24,7 @@ export type ConversationsContextValue = Pick<
   | 'tryReserveRun'
   | 'releaseRun'
 > & {
+  organization?: import('./use-organization-actions').OrganizationActions
   sidebar?: import('./use-sidebar-pages').Sidebar
   lastDeletedThreadId?: string | null
   conversations: ConversationDTO[]

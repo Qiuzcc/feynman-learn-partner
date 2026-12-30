@@ -48,9 +48,16 @@ export function useConversationActions(
     null,
   )
   const {
-    sidebar: { removeRow },
+    sidebar: { removeRow, snapshot, invalidate },
     resolveConversation,
   } = list
+  const reordered = useCallback(
+    (id: string) => {
+      const row = snapshot().byId.get(id)
+      if (!row?.pinnedAt) invalidate([row?.folderId ?? null])
+    },
+    [invalidate, snapshot],
+  )
   const navigate = useNavigate()
   const { detachRuntime, getRuntimeForThread, setActiveRuntimeKey } = registry
   const {
@@ -71,12 +78,13 @@ export function useConversationActions(
           hasMore: false,
           nextCursor: null,
         })
+        reordered(result.conversation.id)
         navigate({
           to: '/chat/$threadId',
           params: { threadId: result.conversation.id },
         })
       }),
-    [applyConversation, navigate, scope, runTransition],
+    [applyConversation, navigate, scope, runTransition, reordered],
   )
 
   const remove = useCallback(
@@ -156,6 +164,7 @@ export function useConversationActions(
         setConversations(current =>
           current.map(item => (item.id === threadId ? renamed : item)),
         )
+        reordered(threadId)
         return true
       } catch (cause) {
         if (!scope.signal.aborted) setError(errorMessage(cause))
@@ -167,6 +176,7 @@ export function useConversationActions(
       setError,
       setConversations,
       nextTitleRevision,
+      reordered,
       isCurrentTitleRevision,
     ],
   )
@@ -197,6 +207,7 @@ export function useConversationActions(
                 setConversations(current =>
                   current.map(item => (item.id === threadId ? updated : item)),
                 )
+                reordered(threadId)
               }
               return { ok: true }
             } catch (cause) {
@@ -212,7 +223,7 @@ export function useConversationActions(
         }
       }
     },
-    [scope, setConversations],
+    [scope, setConversations, reordered],
   )
 
   return { fork, remove, rename, updateModelConfig, lastDeletedThreadId }

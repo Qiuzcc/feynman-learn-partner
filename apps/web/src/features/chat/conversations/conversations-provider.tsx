@@ -1,3 +1,4 @@
+import { useOrganizationActions } from './use-organization-actions'
 import { useConversationActions } from './use-conversation-actions'
 import { errorMessage } from './conversation-error'
 import { decodePathname } from './conversation-path'
@@ -40,6 +41,7 @@ export function ConversationsProvider({
   const pathname = useMemo(() => decodePathname(rawPathname), [rawPathname])
 
   const list = useConversationList(scope, skipSuggestions)
+  const organization = useOrganizationActions(scope, list.sidebar)
   const {
     conversations,
     welcomeSuggestions,
@@ -170,6 +172,7 @@ export function ConversationsProvider({
       updateRuntimeHasMessages: registry.updateRuntimeHasMessages,
       tryReserveRun: registry.tryReserveRun,
       releaseRun: registry.releaseRun,
+      organization,
       sidebar: list.sidebar,
       lastDeletedThreadId,
       conversations,
@@ -194,6 +197,7 @@ export function ConversationsProvider({
     }),
     [
       applyGeneratedTitle,
+      organization,
       list.sidebar,
       lastDeletedThreadId,
       conversations,
