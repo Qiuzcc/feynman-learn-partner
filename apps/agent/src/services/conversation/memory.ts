@@ -26,7 +26,10 @@ export type MemoryDeps = {
   db: BackendPools['db']
 }
 
-export function memoryFor({ memory, db }: MemoryDeps) {
+export function memoryFor({
+  memory,
+  db,
+}: Omit<MemoryDeps, 'execution'> & Partial<Pick<MemoryDeps, 'execution'>>) {
   async function ownedThread(
     owner: Owner,
     threadId: string,

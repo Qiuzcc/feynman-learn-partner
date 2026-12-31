@@ -1,3 +1,4 @@
+import { useOrganizationActions } from './use-organization-actions'
 import { useConversationActions } from './use-conversation-actions'
 import { errorMessage } from './conversation-error'
 import { decodePathname } from './conversation-path'
@@ -40,6 +41,7 @@ export function ConversationsProvider({
   const pathname = useMemo(() => decodePathname(rawPathname), [rawPathname])
 
   const list = useConversationList(scope, skipSuggestions)
+  const organization = useOrganizationActions(scope, list.sidebar)
   const {
     conversations,
     welcomeSuggestions,
@@ -139,10 +141,20 @@ export function ConversationsProvider({
     create,
     ensureDraftThread,
     openDraft,
-  } = useDraftConversation(controls)
+    createInFolder,
+    draftFolderId,
+    failedMoves,
+    retryMove,
+  } = useDraftConversation(controls, organization.move)
   const { select, applyConversation, loading, loadFailed, retry } =
     useConversationNavigation(controls, openDraft)
-  const { fork, remove, rename, updateModelConfig } = useConversationActions(
+  const {
+    fork,
+    remove,
+    rename,
+    updateModelConfig,
+    lastDeletedThreadId = null,
+  } = useConversationActions(
     controls,
     openDraft,
     applyConversation,
@@ -164,6 +176,13 @@ export function ConversationsProvider({
       updateRuntimeHasMessages: registry.updateRuntimeHasMessages,
       tryReserveRun: registry.tryReserveRun,
       releaseRun: registry.releaseRun,
+      createInFolder,
+      draftFolderId,
+      failedMoves,
+      retryMove,
+      organization,
+      sidebar: list.sidebar,
+      lastDeletedThreadId,
       conversations,
       draftModelConfig,
       setDraftModelConfig,
@@ -186,6 +205,13 @@ export function ConversationsProvider({
     }),
     [
       applyGeneratedTitle,
+      createInFolder,
+      draftFolderId,
+      failedMoves,
+      retryMove,
+      organization,
+      list.sidebar,
+      lastDeletedThreadId,
       conversations,
       create,
       draftModelConfig,

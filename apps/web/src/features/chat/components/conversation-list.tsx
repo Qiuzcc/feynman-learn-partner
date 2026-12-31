@@ -1,12 +1,23 @@
-import { Pencil, Trash2 } from 'lucide-react'
+import { ConversationMenu } from './conversation-menu'
+import { FolderMenu } from './folder-menu'
+import { OrganizationDialog } from './organization-dialogs'
+import type { OrganizationActions } from '../conversations/use-organization-actions'
+import { ConversationSections } from './conversation-sections'
+import type { Sidebar } from '../conversations/use-sidebar-pages'
+import { FolderPlus, Pin, Pencil, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { ScrollViewport } from '@/components/ui/scroll-viewport'
 import { cn } from '@/lib/utils'
 import type { ConversationDTO } from '@/lib/http/rpc-types'
 import { groupConversations } from '../conversations/conversation-groups'
 import { RunningIndicator } from './running-indicator'
 
 type ConversationListProps = {
+  organization?: OrganizationActions | undefined
+  sidebar?: Sidebar | undefined
+  reveal?: { id: string } | null | undefined
+  onNewInFolder?: (id: string) => void
   conversations: ConversationDTO[]
   selectedId: string | null
   pending: boolean
@@ -23,6 +34,10 @@ const ICON_BUTTON_CLASS =
 
 export function ConversationList({
   conversations,
+  sidebar,
+  organization,
+  reveal,
+  onNewInFolder,
   selectedId,
   pending,
   runningThreadIds = [],
@@ -32,11 +47,15 @@ export function ConversationList({
   onDelete,
 }: ConversationListProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
   const [title, setTitle] = useState('')
 
   const groups = useMemo(
-    () => groupConversations(conversations, now ?? new Date()),
-    [conversations, now],
+    () =>
+      sidebar?.state.mode === 'paged'
+        ? []
+        : groupConversations(conversations, now ?? new Date()),
+    [conversations, now, sidebar?.state.mode],
   )
 
   const startRename = (conversation: ConversationDTO) => {
@@ -52,135 +71,204 @@ export function ConversationList({
     setEditingId(null)
   }
 
+  function renderRow(conversation: ConversationDTO, hint?: string) {
+    const row =
+      sidebar?.state.mode === 'paged'
+        ? sidebar.state.byId.get(conversation.id)
+        : undefined
+    const isEditing = editingId === conversation.id
+    const isSelected = conversation.id === selectedId
+
+    return (
+      <li data-thread={conversation.id} key={conversation.id}>
+        <div
+          className={cn(
+            'group relative flex items-center gap-1 rounded-md pr-1 pl-2',
+            isSelected ? 'bg-primary-soft/65' : 'hover:bg-accent',
+          )}
+        >
+          {sidebar?.state.byId.get(conversation.id)?.pinnedAt ? (
+            <Pin className="size-3.5 shrink-0 text-primary" />
+          ) : (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-1.5 shrink-0 rounded-full bg-muted-foreground/50',
+                isSelected && 'bg-primary',
+              )}
+            />
+          )}
+          {runningThreadIds.includes(conversation.id) ? (
+            <RunningIndicator />
+          ) : null}
+          {isEditing ? (
+            <form
+              className="min-w-0 flex-1 space-y-2 px-1 py-1"
+              onSubmit={event => {
+                event.preventDefault()
+                void submitRename(conversation.id)
+              }}
+            >
+              <input
+                aria-label="会话标题"
+                className="border-input bg-background w-full rounded-md border px-2 py-1 text-body"
+                value={title}
+                disabled={pending}
+                onChange={event => setTitle(event.target.value)}
+                autoFocus
+              />
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  className="bg-primary text-primary-foreground rounded-md px-2 py-1 text-meta disabled:opacity-50"
+                  disabled={pending}
+                >
+                  保存标题
+                </button>
+                <button
+                  type="button"
+                  className="rounded-md px-2 py-1 text-meta"
+                  disabled={pending}
+                  onClick={() => setEditingId(null)}
+                >
+                  取消改名
+                </button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-label={`打开 ${conversation.title}`}
+                aria-current={isSelected ? 'page' : undefined}
+                className={cn(
+                  'min-w-0 flex-1 truncate rounded-md px-1 py-1.5 text-start text-body text-muted-foreground disabled:opacity-50',
+                  row && organization
+                    ? 'group-hover:mask-r-from-[calc(100%-3rem)] group-hover:mask-r-to-[calc(100%-2rem)] group-has-focus-visible:mask-r-from-[calc(100%-3rem)] group-has-focus-visible:mask-r-to-[calc(100%-2rem)] [@media(hover:none)]:pr-8 group-has-data-popup-open:pr-8'
+                    : 'group-hover:mask-r-from-[calc(100%-4.5rem)] group-hover:mask-r-to-[calc(100%-3.5rem)] group-has-focus-visible:mask-r-from-[calc(100%-4.5rem)] group-has-focus-visible:mask-r-to-[calc(100%-3.5rem)]',
+                  isSelected && 'font-medium text-foreground',
+                )}
+                disabled={pending}
+                onClick={() => void onSelect(conversation.id)}
+              >
+                {conversation.title}
+                {hint && (
+                  <small className="ms-1 text-muted-foreground">{hint}</small>
+                )}
+              </button>
+              {row && organization && sidebar ? (
+                <ConversationMenu
+                  row={row}
+                  folders={sidebar.state.folders}
+                  organization={organization}
+                  pending={pending}
+                  onRename={() => startRename(conversation)}
+                  onDelete={() => void onDelete(conversation.id)}
+                />
+              ) : (
+                <span className="pointer-events-none absolute right-1 flex opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100">
+                  <button
+                    type="button"
+                    aria-label={`重命名 ${conversation.title}`}
+                    title={`重命名 ${conversation.title}`}
+                    className={ICON_BUTTON_CLASS}
+                    disabled={pending}
+                    onClick={() => startRename(conversation)}
+                  >
+                    <Pencil aria-hidden="true" className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`删除 ${conversation.title}`}
+                    title={`删除 ${conversation.title}`}
+                    className={cn(ICON_BUTTON_CLASS, 'hover:text-destructive')}
+                    disabled={pending}
+                    onClick={() => {
+                      if (window.confirm(`删除「${conversation.title}」？`)) {
+                        void onDelete(conversation.id)
+                      }
+                    }}
+                  >
+                    <Trash2 aria-hidden="true" className="size-3.5" />
+                  </button>
+                </span>
+              )}
+            </>
+          )}
+        </div>
+      </li>
+    )
+  }
   return (
     <>
       <div className="text-muted-foreground flex flex-none items-center px-3.5 pt-5 pb-1.5 text-caption tracking-wide uppercase">
-        <span>会话记录</span>
+        <span className="flex-1">会话记录</span>
+        {organization && sidebar?.state.mode === 'paged' && (
+          <>
+            <button
+              type="button"
+              aria-label="新建文件夹"
+              title="新建文件夹"
+              className="hover:bg-accent hover:text-foreground rounded-md p-1"
+              onClick={() => setCreating(true)}
+            >
+              <FolderPlus className="size-4" />
+            </button>
+            {creating && (
+              <OrganizationDialog
+                title="新建文件夹"
+                onClose={() => setCreating(false)}
+                onSubmit={organization.createFolder}
+              />
+            )}
+          </>
+        )}
       </div>
-      <nav
+      <ScrollViewport
+        role="navigation"
         aria-label="会话列表"
-        className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+        className="min-h-0 flex-1 px-2 pb-2"
       >
-        {groups.map(group => (
-          <section key={group.key}>
-            <div className="bg-sidebar text-muted-foreground sticky top-0 z-10 px-2 py-1.5 text-caption">
-              {group.label}
-            </div>
-            <ul className="space-y-0.5">
-              {group.items.map(conversation => {
-                const isEditing = editingId === conversation.id
-                const isSelected = conversation.id === selectedId
-
-                return (
-                  <li key={conversation.id}>
-                    <div
-                      className={cn(
-                        'group flex items-center gap-1 rounded-md pr-1 pl-2',
-                        isSelected ? 'bg-primary-soft/65' : 'hover:bg-accent',
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'size-1.5 shrink-0 rounded-full bg-muted-foreground/50',
-                          isSelected && 'bg-primary',
-                        )}
-                      />
-                      {runningThreadIds.includes(conversation.id) ? (
-                        <RunningIndicator />
-                      ) : null}
-                      {isEditing ? (
-                        <form
-                          className="min-w-0 flex-1 space-y-2 px-1 py-1"
-                          onSubmit={event => {
-                            event.preventDefault()
-                            void submitRename(conversation.id)
-                          }}
-                        >
-                          <input
-                            aria-label="会话标题"
-                            className="border-input bg-background w-full rounded-md border px-2 py-1 text-body"
-                            value={title}
-                            disabled={pending}
-                            onChange={event => setTitle(event.target.value)}
-                            autoFocus
-                          />
-                          <div className="flex gap-2">
-                            <button
-                              type="submit"
-                              className="bg-primary text-primary-foreground rounded-md px-2 py-1 text-meta disabled:opacity-50"
-                              disabled={pending}
-                            >
-                              保存标题
-                            </button>
-                            <button
-                              type="button"
-                              className="rounded-md px-2 py-1 text-meta"
-                              disabled={pending}
-                              onClick={() => setEditingId(null)}
-                            >
-                              取消改名
-                            </button>
-                          </div>
-                        </form>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            aria-label={`打开 ${conversation.title}`}
-                            aria-current={isSelected ? 'page' : undefined}
-                            className={cn(
-                              'min-w-0 flex-1 truncate rounded-md px-1 py-1.5 text-start text-body text-muted-foreground disabled:opacity-50',
-                              isSelected && 'font-medium text-foreground',
-                            )}
-                            disabled={pending}
-                            onClick={() => void onSelect(conversation.id)}
-                          >
-                            {conversation.title}
-                          </button>
-                          <span className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                            <button
-                              type="button"
-                              aria-label={`重命名 ${conversation.title}`}
-                              title={`重命名 ${conversation.title}`}
-                              className={ICON_BUTTON_CLASS}
-                              disabled={pending}
-                              onClick={() => startRename(conversation)}
-                            >
-                              <Pencil aria-hidden="true" className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`删除 ${conversation.title}`}
-                              title={`删除 ${conversation.title}`}
-                              className={cn(
-                                ICON_BUTTON_CLASS,
-                                'hover:text-destructive',
-                              )}
-                              disabled={pending}
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    `删除「${conversation.title}」？`,
-                                  )
-                                ) {
-                                  void onDelete(conversation.id)
-                                }
-                              }}
-                            >
-                              <Trash2 aria-hidden="true" className="size-3.5" />
-                            </button>
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        ))}
-      </nav>
+        {sidebar?.state.error && (
+          <button
+            type="button"
+            className="p-2 text-meta text-muted-foreground"
+            onClick={() => void sidebar.refresh().catch(() => {})}
+          >
+            侧栏加载失败，重试
+          </button>
+        )}
+        {sidebar?.state.mode === 'paged' ? (
+          <ConversationSections
+            sidebar={sidebar}
+            folderMenu={folder =>
+              organization && (
+                <FolderMenu
+                  folder={folder}
+                  organization={organization}
+                  onCreate={() => onNewInFolder?.(folder.id)}
+                />
+              )
+            }
+            renderRow={renderRow}
+            selectedId={selectedId}
+            now={now}
+            reveal={reveal}
+            onNewInFolder={onNewInFolder}
+          />
+        ) : (
+          groups.map(group => (
+            <section key={group.key}>
+              <div className="bg-sidebar text-muted-foreground sticky top-0 z-10 px-2 py-1.5 text-caption">
+                {group.label}
+              </div>
+              <ul className="space-y-0.5">
+                {group.items.map(item => renderRow(item))}
+              </ul>
+            </section>
+          ))
+        )}
+      </ScrollViewport>
     </>
   )
 }

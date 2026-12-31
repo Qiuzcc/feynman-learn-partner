@@ -100,6 +100,8 @@ function nameSpan(span: Pick<Span, 'updateName'>, req: RequestInfo) {
 }
 
 const routes = [
+  '/conversations/organization/folders/{id}',
+  '/conversations/{id}/organization',
   '/conversations/{id}/messages',
   '/conversations/{id}/forks',
   '/conversations/{id}/model-config',
@@ -120,6 +122,10 @@ const routes = [
 ]
 // Keep named endpoints distinct from the adjacent dynamic segments.
 const fixed = [
+  '/conversations/organization/sidebar',
+  '/conversations/organization/threads',
+  '/conversations/organization/folders',
+
   '/knowledge-docs/import',
   '/knowledge-docs/runs',
   '/retellings/history',

@@ -846,3 +846,17 @@ const contextEstimate =
 ```
 
 前端会优先使用新的 `contextEstimate`，并在界面上通过「约」标识估算值。
+
+### 6.5 聊天侧栏与整理操作
+
+[侧栏服务](../../apps/agent/src/services/conversation/sidebar.ts) 在同一只读可重复读事务中生成首屏。所有请求从身份上下文取得用户及资源范围。旧 `GET /conversations` 保持原响应。
+
+| 路径                                                    | 用途                                                                                                                  |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `GET /conversations/organization/sidebar`               | 四次查询读取全部置顶、目录摘要、未分组首屏和全局最近 ID。目录的 `count` 排除置顶，`totalCount` 计入保留原归属的置顶。 |
+| `GET /conversations/organization/threads`               | 省略 `folderId` 读取日期区。目录页先检查归属，无需重新计数。默认 30 条，上限 100 条，多读一条判断是否有下一页。       |
+| `GET、PUT /conversations/:threadId/organization`        | 单查摘要与归属，或显式设置置顶状态、移动到文件夹或日期区。                                                            |
+| `POST /conversations/organization/folders`              | 创建单层目录。                                                                                                        |
+| `PATCH、DELETE /conversations/organization/folders/:id` | 重命名或解散目录，保留线程及其消息。                                                                                  |
+
+[存储查询](../../apps/agent/src/mastra/storage/conversation-sidebar.ts) 先限定用户、分区和非置顶条件，再按更新时间、线程 ID 双降序读取。游标含版本、用户、分区与微秒边界，每次请求重新校验。跨页期间的写入由客户端刷新相关分区处理。只有旧服务返回明确的纯文本 `404 Not Found` 时，新客户端才回退到全量列表并隐藏整理入口。超时、身份失败和服务异常不触发降级。

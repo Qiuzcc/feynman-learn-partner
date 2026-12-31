@@ -13,6 +13,7 @@ import { renderWithProbeRouter } from '@/test/router'
 import type { ConversationDTO } from '@/lib/http/rpc-types'
 import { DRAFT_THREAD_ID, useConversations } from './conversations-context'
 
+const organize = vi.hoisted(() => vi.fn())
 const apiMocks = vi.hoisted(() => ({
   listConversations: vi.fn(),
   createConversation: vi.fn(),
@@ -107,6 +108,14 @@ function Probe() {
         {(conversations.welcomeSuggestions ?? []).join('|')}
       </output>
       <output data-testid="draft-thread" />
+      <button onClick={() => conversations.createInFolder?.('folder')}>
+        folder-draft
+      </button>
+      {conversations.failedMoves?.has('thread-b') ? (
+        <button onClick={() => conversations.retryMove?.('thread-b')}>
+          retry-folder
+        </button>
+      ) : null}
       <output data-testid="titles">
         {conversations.conversations.map(item => item.title).join('|')}
       </output>
@@ -982,13 +991,13 @@ describe('ConversationsProvider', () => {
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
   })
 
-  it('replaces an unknown thread id with a draft', async () => {
+  it('recovers the latest conversation after an unknown link', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
 
     await renderProvider('/chat/thread-zzz')
 
-    await waitForLoaded('new')
-    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/new')
+    await waitForLoaded('thread-a')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
     expect(screen.getByTestId('error')).toBeEmptyDOMElement()
   })
 
@@ -1216,4 +1225,33 @@ it('ignores suggestions arriving after a workspace change', async () => {
   )
   await act(async () => old.resolve(['stale']))
   expect(result.current.welcomeSuggestions).toEqual(['new'])
+})
+
+vi.mock(
+  '@/features/chat/conversations/organization-api',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/chat/conversations/organization-api')
+    >()),
+    ...(await import('@/test/sidebar-api')),
+    organizeConversation: organize,
+  }),
+)
+it('retries folder assignment without recreating the conversation', async () => {
+  organize.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+    conversation: conversationB,
+    folderId: 'folder',
+    pinnedAt: null,
+  })
+  await renderProvider('/chat/new')
+  await waitForLoaded('new')
+  const user = userEvent.setup()
+  await user.click(screen.getByText('folder-draft'))
+  expect(apiMocks.createConversation).not.toHaveBeenCalled()
+  await user.click(screen.getByText('ensure-draft'))
+  await waitForLoaded('thread-b')
+  await user.click(await screen.findByText('retry-folder'))
+  expect(organize).toHaveBeenCalledTimes(2)
+  expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText('retry-folder')).toBeNull()
 })

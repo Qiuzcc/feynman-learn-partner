@@ -111,3 +111,13 @@ it('rejects a late verification from the previous workspace', async () => {
     read.mockRestore()
   }
 })
+
+vi.mock(
+  '@/features/chat/conversations/organization-api',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/chat/conversations/organization-api')
+    >()),
+    ...(await import('@/test/sidebar-api')),
+  }),
+)

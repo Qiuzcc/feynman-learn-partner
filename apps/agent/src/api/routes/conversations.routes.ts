@@ -145,3 +145,100 @@ export const deleteConversation = createRoute({
     204: { description: '已删除（空响应）' },
   },
 })
+import * as org from '../../schemas/conversation-organization'
+const exampleRow = { conversation: sample, folderId: null, pinnedAt: null }
+const exampleFolder = {
+  id: 'folder-1',
+  name: '学习',
+  createdAt: date,
+  count: 0,
+  totalCount: 0,
+}
+const folderParams = z.object({ folderId: z.string().min(1) })
+export const conversationSidebar = createRoute({
+  ...operation('会话', 'conversationSidebar', '读取会话侧栏'),
+  method: 'get',
+  path: '/conversations/organization/sidebar',
+  responses: {
+    ...commonResponses,
+    404: notFound,
+    200: json(org.sidebarSnapshot, '读取会话侧栏', {
+      pinned: [],
+      folders: [],
+      ungrouped: { items: [], nextCursor: null },
+      latestThreadId: null,
+    }),
+  },
+})
+export const sidebarThreads = createRoute({
+  ...operation('会话', 'sidebarThreads', '按归属分页读取会话'),
+  method: 'get',
+  path: '/conversations/organization/threads',
+  request: { query: org.pageQuery },
+  responses: {
+    ...commonResponses,
+    404: notFound,
+    200: json(org.sidebarPage, '按归属分页读取会话', {
+      items: [],
+      nextCursor: null,
+    }),
+  },
+})
+export const sidebarThread = createRoute({
+  ...operation('会话', 'sidebarThread', '读取单个会话归属'),
+  method: 'get',
+  path: '/conversations/{threadId}/organization',
+  request: { params },
+  responses: {
+    ...commonResponses,
+    404: notFound,
+    200: json(org.sidebarRow, '读取单个会话归属', exampleRow),
+  },
+})
+export const organizeThread = createRoute({
+  ...operation('会话', 'organizeThread', '移动或置顶会话'),
+  method: 'put',
+  path: '/conversations/{threadId}/organization',
+  request: { params, body: body(org.organizationChange) },
+  middleware: acceptJson,
+  responses: {
+    ...commonResponses,
+    404: notFound,
+    200: json(org.sidebarRow, '移动或置顶会话', exampleRow),
+  },
+})
+export const createFolder = createRoute({
+  ...operation('会话', 'createFolder', '新建会话文件夹'),
+  method: 'post',
+  path: '/conversations/organization/folders',
+  request: { body: body(org.folderInput) },
+  middleware: acceptJson,
+  responses: {
+    ...commonResponses,
+    404: notFound,
+    201: json(org.folderSummary, '新建会话文件夹', exampleFolder),
+  },
+})
+export const renameFolder = createRoute({
+  ...operation('会话', 'renameFolder', '修改文件夹名称'),
+  method: 'patch',
+  path: '/conversations/organization/folders/{folderId}',
+  request: { params: folderParams, body: body(org.folderInput) },
+  middleware: acceptJson,
+  responses: {
+    ...commonResponses,
+    404: notFound,
+    200: json(org.folderSummary, '修改文件夹名称', exampleFolder),
+  },
+})
+export const removeFolder = createRoute({
+  ...operation('会话', 'removeFolder', '移除文件夹并保留会话'),
+  method: 'delete',
+  path: '/conversations/organization/folders/{folderId}',
+  request: { params: folderParams },
+  responses: {
+    ...commonResponses,
+    404: notFound,
+    204: { description: '已删除' },
+  },
+})

@@ -58,8 +58,20 @@ export type ChatPageProps = {
 
 /** 对话路由页：列头 + 「对话 / 知识文档」双列；状态与切换流程都在 ConversationsProvider。 */
 export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
-  const { conversations, loadedThreadId, page, pending, error, records } =
-    useConversations()
+  const {
+    sidebar,
+    create,
+    draftFolderId,
+    failedMoves,
+    retryMove,
+    lastDeletedThreadId,
+    conversations,
+    loadedThreadId,
+    page,
+    pending,
+    error,
+    records,
+  } = useConversations()
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
   const [docCollapsed, setDocCollapsed] = useState(false)
   const docPanelRef = usePanelRef()
@@ -123,20 +135,17 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
     const previous = previousThreadIdRef.current
     if (previous === loadedThreadId) return
     previousThreadIdRef.current = loadedThreadId
-    if (
-      previous !== null &&
-      (isDraft ||
-        !conversations.some(conversation => conversation.id === previous))
-    ) {
+    if (previous !== null && (isDraft || lastDeletedThreadId === previous)) {
       setKnowledgeDocOpen(false)
     }
-  }, [conversations, isDraft, loadedThreadId])
+  }, [lastDeletedThreadId, isDraft, loadedThreadId])
 
   const title =
     conversations.find(conversation => conversation.id === loadedThreadId)
       ?.title ?? '新会话'
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
 
+  const targetFolder = sidebar?.state.folders.find(f => f.id === draftFolderId)
   const content = (
     <Group
       orientation="horizontal"
@@ -190,6 +199,26 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
                 ) : null
               }
             />
+          )}
+          {isDraft && targetFolder && (
+            <div className="flex items-center justify-center gap-2 text-meta text-muted-foreground">
+              保存至「{targetFolder.name}」
+              <button type="button" className="text-primary" onClick={create}>
+                移回日期分组
+              </button>
+            </div>
+          )}
+          {loadedThreadId && failedMoves?.has(loadedThreadId) && (
+            <div role="alert" className="text-center text-meta">
+              会话已创建，归档失败{' '}
+              <button
+                type="button"
+                className="text-primary"
+                onClick={() => void retryMove?.(loadedThreadId)}
+              >
+                重试移动
+              </button>
+            </div>
           )}
           <main
             ref={root}

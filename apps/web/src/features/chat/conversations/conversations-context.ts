@@ -24,6 +24,9 @@ export type ConversationsContextValue = Pick<
   | 'tryReserveRun'
   | 'releaseRun'
 > & {
+  organization?: import('./use-organization-actions').OrganizationActions
+  sidebar?: import('./use-sidebar-pages').Sidebar
+  lastDeletedThreadId?: string | null
   conversations: ConversationDTO[]
   draftModelConfig: ConversationModelConfigInput | null
   setDraftModelConfig: (input: ConversationModelConfigInput | null) => void
@@ -38,6 +41,10 @@ export type ConversationsContextValue = Pick<
   loading: boolean
   pending: boolean
   error: string | null
+  createInFolder?: (folderId: string) => void
+  draftFolderId?: string | null
+  failedMoves?: ReadonlyMap<string, string>
+  retryMove?: (threadId: string) => Promise<void>
   create: () => void
   ensureDraftThread: (runtimeKey: string) => Promise<string>
   fork: (threadId: string, messageId: string) => Promise<boolean>

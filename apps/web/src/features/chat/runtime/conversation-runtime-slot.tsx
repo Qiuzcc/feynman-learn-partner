@@ -64,6 +64,7 @@ export function ConversationRuntimeSlot({
   initialPage,
 }: ConversationRuntimeSlotProps) {
   const {
+    organization,
     conversations,
     draftModelConfig,
     setDraftModelConfig,
@@ -398,6 +399,9 @@ export function ConversationRuntimeSlot({
     },
     onFinish: ({ isError, isAbort, finishReason }) => {
       if (scope.signal.aborted) return
+      const finishedId = latestRequest.current?.threadId ?? resolvedThreadId
+      if (finishedId !== DRAFT_THREAD_ID)
+        void organization?.refreshThread(finishedId)
       if (
         !isAbort &&
         (isError || finishReason === 'interrupted' || finishReason === 'error')

@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
 import type { ConversationModelConfigInput } from '@/lib/http/rpc-types'
@@ -19,10 +19,7 @@ import type {
   DraftControls,
 } from './conversation-controls'
 import type { useConversationNavigation } from './use-conversation-navigation'
-import {
-  DRAFT_THREAD_ID,
-  type ConversationsContextValue as CV,
-} from './conversations-context'
+import { type ConversationsContextValue as CV } from './conversations-context'
 import { parseChatThreadId } from './conversation-path'
 import { errorMessage } from './conversation-error'
 
@@ -43,7 +40,24 @@ export function useConversationActions(
     typeof useConversationNavigation
   >['applyConversation'],
   stopAndSettle: (key: string) => Promise<boolean>,
-): Pick<CV, 'remove' | 'fork' | 'rename' | 'updateModelConfig'> {
+): Pick<
+  CV,
+  'lastDeletedThreadId' | 'remove' | 'fork' | 'rename' | 'updateModelConfig'
+> {
+  const [lastDeletedThreadId, setLastDeletedThreadId] = useState<string | null>(
+    null,
+  )
+  const {
+    sidebar: { removeRow, snapshot, invalidate },
+    resolveConversation,
+  } = list
+  const reordered = useCallback(
+    (id: string) => {
+      const row = snapshot().byId.get(id)
+      if (!row?.pinnedAt) invalidate([row?.folderId ?? null])
+    },
+    [invalidate, snapshot],
+  )
   const navigate = useNavigate()
   const { detachRuntime, getRuntimeForThread, setActiveRuntimeKey } = registry
   const {
@@ -64,12 +78,13 @@ export function useConversationActions(
           hasMore: false,
           nextCursor: null,
         })
+        reordered(result.conversation.id)
         navigate({
           to: '/chat/$threadId',
           params: { threadId: result.conversation.id },
         })
       }),
-    [applyConversation, navigate, scope, runTransition],
+    [applyConversation, navigate, scope, runTransition, reordered],
   )
 
   const remove = useCallback(
@@ -91,25 +106,16 @@ export function useConversationActions(
         if (scope.signal.aborted) return
         if (target) detachRuntime(target.runtimeKey)
         clearDirty(threadId)
+        removeRow(threadId)
+        setLastDeletedThreadId(threadId)
         const remaining = await refresh()
         if (scope.signal.aborted) return
 
         const onChatRoute = parseChatThreadId(pathname) !== null
-        // 知识库 / 设置页删除非当前会话：只更新列表，不重拉消息、不把用户拽回对话路由。
-        if (!onChatRoute && threadId !== loadedThreadId) return
-        if (loadedThreadId === DRAFT_THREAD_ID && threadId !== loadedThreadId) {
-          return
-        }
-
-        if (remaining.length === 0) {
-          openDraft()
-          return
-        }
-
-        const next =
-          remaining.find(conversation => conversation.id === loadedThreadId) ??
-          remaining[0]
-        if (!next) throw new Error('No conversation is available')
+        if (threadId !== loadedThreadId) return
+        if (!remaining.latestThreadId) return openDraft()
+        const next = await resolveConversation(remaining.latestThreadId)
+        if (!next) return openDraft()
         const nextRuntime = getRuntimeForThread(next.id)
         if (nextRuntime) {
           setActiveRuntimeKey(nextRuntime.runtimeKey)
@@ -138,6 +144,8 @@ export function useConversationActions(
       setActiveRuntimeKey,
       stopAndSettle,
       refresh,
+      removeRow,
+      resolveConversation,
       clearDirty,
       setLoadedThreadId,
       setError,
@@ -156,6 +164,7 @@ export function useConversationActions(
         setConversations(current =>
           current.map(item => (item.id === threadId ? renamed : item)),
         )
+        reordered(threadId)
         return true
       } catch (cause) {
         if (!scope.signal.aborted) setError(errorMessage(cause))
@@ -167,6 +176,7 @@ export function useConversationActions(
       setError,
       setConversations,
       nextTitleRevision,
+      reordered,
       isCurrentTitleRevision,
     ],
   )
@@ -197,6 +207,7 @@ export function useConversationActions(
                 setConversations(current =>
                   current.map(item => (item.id === threadId ? updated : item)),
                 )
+                reordered(threadId)
               }
               return { ok: true }
             } catch (cause) {
@@ -212,8 +223,8 @@ export function useConversationActions(
         }
       }
     },
-    [scope, setConversations],
+    [scope, setConversations, reordered],
   )
 
-  return { fork, remove, rename, updateModelConfig }
+  return { fork, remove, rename, updateModelConfig, lastDeletedThreadId }
 }

@@ -217,6 +217,13 @@ const expected = [
   ],
   [
     'GET /conversations',
+    'GET /conversations/organization/sidebar',
+    'GET /conversations/organization/threads',
+    'GET /conversations/{threadId}/organization',
+    'PUT /conversations/{threadId}/organization',
+    'POST /conversations/organization/folders',
+    'PATCH /conversations/organization/folders/{folderId}',
+    'DELETE /conversations/organization/folders/{folderId}',
     'POST /conversations',
     'GET /conversations/{threadId}',
     'GET /conversations/{threadId}/messages',
@@ -322,7 +329,7 @@ function verifyDocument(
     }
   }
   verifyRoutes(routes, operations)
-  assert.deepEqual([ids.size, expectedUser, ifMatch], [46, 41, 9])
+  assert.deepEqual([ids.size, expectedUser, ifMatch], [53, 48, 9])
 }
 test('清单能定位遗漏操作、未登记路径和混入文档的聊天或升级接口', () => {
   const operations = expected.flat()

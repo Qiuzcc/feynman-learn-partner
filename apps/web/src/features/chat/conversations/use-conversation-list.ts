@@ -1,12 +1,10 @@
 import type { UIMessage } from 'ai'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSidebarPages } from './use-sidebar-pages'
+import { useMemo, useCallback, useEffect, useRef, useState } from 'react'
 
 import type { ConversationDTO } from '@/lib/http/rpc-types'
 import { getConversationTitlePreview } from '@feynman-learn-partner/contracts'
-import {
-  getWelcomeSuggestions,
-  listConversations,
-} from '@/features/chat/conversations/api'
+import { getWelcomeSuggestions } from '@/features/chat/conversations/api'
 
 import type { Scope } from '@/lib/workspace'
 
@@ -27,7 +25,16 @@ const guestSuggestions = [
 ] as const
 
 export function useConversationList(scope: Scope, skipSuggestions: boolean) {
-  const [conversations, setConversations] = useState<ConversationDTO[]>([])
+  const sidebar = useSidebarPages(scope)
+  const { state, refresh, setConversations, resolve } = sidebar
+  const conversations = useMemo(
+    () => [...state.byId.values()].map(r => r.conversation),
+    [state.byId],
+  )
+  const resolveConversation = useCallback(
+    async (id: string) => (await resolve(id))?.conversation ?? null,
+    [resolve],
+  )
   const [generatedSuggestions, setWelcomeSuggestions] = useState<
     readonly string[]
   >([])
@@ -49,21 +56,19 @@ export function useConversationList(scope: Scope, skipSuggestions: boolean) {
     return () => controller.abort()
   }, [scope, skipSuggestions])
 
-  const refresh = useCallback(async () => {
-    const available = await listConversations(scope)
-    if (!scope.signal.aborted) setConversations(available)
-    return available
-  }, [scope])
-  const upsert = useCallback((conversation: ConversationDTO) => {
-    setConversations(current => {
-      const exists = current.some(item => item.id === conversation.id)
-      return exists
-        ? current.map(item =>
-            item.id === conversation.id ? conversation : item,
-          )
-        : [conversation, ...current]
-    })
-  }, [])
+  const upsert = useCallback(
+    (conversation: ConversationDTO) => {
+      setConversations(current => {
+        const exists = current.some(item => item.id === conversation.id)
+        return exists
+          ? current.map(item =>
+              item.id === conversation.id ? conversation : item,
+            )
+          : [conversation, ...current]
+      })
+    },
+    [setConversations],
+  )
   const nextTitleRevision = useCallback((threadId: string) => {
     const revision = (titleRevisionRef.current.get(threadId) ?? 0) + 1
     titleRevisionRef.current.set(threadId, revision)
@@ -75,20 +80,23 @@ export function useConversationList(scope: Scope, skipSuggestions: boolean) {
       titleRevisionRef.current.get(id) === revision,
     [],
   )
-  const previewTitle = useCallback((threadId: string, message: UIMessage) => {
-    const text = firstUserText(message)
-    if (!text) return
-    const title = getConversationTitlePreview(text)
-    if (!title) return
+  const previewTitle = useCallback(
+    (threadId: string, message: UIMessage) => {
+      const text = firstUserText(message)
+      if (!text) return
+      const title = getConversationTitlePreview(text)
+      if (!title) return
 
-    setConversations(current =>
-      current.map(item =>
-        item.id === threadId && item.titleKind === 'none'
-          ? { ...item, title, titleKind: 'preview' }
-          : item,
-      ),
-    )
-  }, [])
+      setConversations(current =>
+        current.map(item =>
+          item.id === threadId && item.titleKind === 'none'
+            ? { ...item, title, titleKind: 'preview' }
+            : item,
+        ),
+      )
+    },
+    [setConversations],
+  )
 
   const applyGeneratedTitle = useCallback(
     (threadId: string, title: string) => {
@@ -102,10 +110,12 @@ export function useConversationList(scope: Scope, skipSuggestions: boolean) {
         ),
       )
     },
-    [nextTitleRevision],
+    [nextTitleRevision, setConversations],
   )
   return {
     conversations,
+    sidebar,
+    resolveConversation,
     setConversations,
     welcomeSuggestions:
       scope.kind === 'anonymous' ? guestSuggestions : generatedSuggestions,

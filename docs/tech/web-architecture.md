@@ -435,7 +435,11 @@ flowchart TD
 | `/settings`                 | 正式用户恢复上次有效的设置页，默认进入 AI 服务。游客进入外观设置 |
 | `/settings/appearance`      | 直接进入外观设置。游客访问其他设置子页时会回到这里，并弹出登录框 |
 
-**首次加载时，明确的对话地址优先于上次位置。** [对话导航](../../apps/web/src/features/chat/conversations/use-conversation-navigation.ts) 先刷新列表，再解析目标。如果指定 ID 不在列表中，或读取历史返回 403、404，则打开草稿，避免误展示另一段对话。其他加载错误保留重试入口。
+**当前会话可以在侧栏已加载范围之外。** [对话导航](../../apps/web/src/features/chat/conversations/use-conversation-navigation.ts) 按 URL、上次位置、服务端最近会话的顺序解析首次目标。缓存未命中时按 ID 单查，不扫描分页。明确的新建地址直接打开草稿。读取历史返回 403、404 时打开草稿，其他加载错误保留重试入口。
+
+[侧栏状态](../../apps/web/src/features/chat/conversations/sidebar-state.ts) 按工作区保存摘要、置顶顺序和目录计数。日期区和每个目录分别管理 ID、游标、错误与请求版本。日期区滚动续页，目录展开时读取，之后可手动加载更多。整理操作使相关分区失效，旧响应不能覆盖新归属。窗口重新聚焦时刷新快照，折叠偏好留在本机。分页缓存与运行时登记独立，离开缓存不会中断生成或触发删除逻辑。
+
+[目录草稿](../../apps/web/src/features/chat/conversations/use-draft-conversation.ts) 把目标绑定到草稿运行时。首次创建取得真实 ID 后再移动，失败时只重试归档，不重复创建或发送。
 
 ### 2.4 生命周期管理
 

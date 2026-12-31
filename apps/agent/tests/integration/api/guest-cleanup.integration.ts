@@ -38,6 +38,14 @@ test('多实例只回收过期游客的应用记录和 Mastra 数据', async t =
     "update app.guest_workspaces set last_active_at=now()-interval '8 days' where user_id=$1",
     [a.userId],
   )
+  await appPool.query(
+    'insert into app.conversation_folders(id,user_id,name) values($1,$1,$1)',
+    [a.userId],
+  )
+  await appPool.query(
+    'insert into app.conversation_organization(user_id,thread_id,folder_id) values($1,$1,$1)',
+    [a.userId],
+  )
   const signals: Signal[] = []
   const create = () =>
     createGuestCleanup(
@@ -63,6 +71,15 @@ test('多实例只回收过期游客的应用记录和 Mastra 数据', async t =
   const rows = await appPool.query(
     'select id from auth."user" where id in ($1,$2)',
     [a.userId, b.userId],
+  )
+  assert.equal(
+    (
+      await appPool.query(
+        'select 1 from app.conversation_organization where user_id=$1',
+        [a.userId],
+      )
+    ).rowCount,
+    0,
   )
   assert.deepEqual(rows.rows, [{ id: b.userId }])
   assert.deepEqual(

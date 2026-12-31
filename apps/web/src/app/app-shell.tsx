@@ -107,6 +107,13 @@ export function AppShell({ offline = false }: { offline?: boolean }) {
       {chat && (
         <conversationList.View
           conversations={chat.conversations}
+          sidebar={chat.sidebar}
+          organization={chat.organization}
+          reveal={chat.organization?.reveal}
+          onNewInFolder={id => {
+            setDrawer(false)
+            chat.createInFolder?.(id)
+          }}
           selectedId={route === '/chat/$threadId' ? chat.loadedThreadId : null}
           pending={chat.pending}
           runningThreadIds={chat.runningThreadIds}

@@ -17,7 +17,16 @@ export type ConversationControls = {
   runTransition: (operation: () => Promise<void>) => Promise<boolean>
   setError: (error: string | null) => void
 }
-export type DraftControls = Pick<
-  CV,
-  'draftModelConfig' | 'setDraftModelConfig' | 'ensureDraftThread' | 'create'
+export type DraftControls = Required<
+  Pick<
+    CV,
+    | 'draftModelConfig'
+    | 'setDraftModelConfig'
+    | 'ensureDraftThread'
+    | 'create'
+    | 'createInFolder'
+    | 'draftFolderId'
+    | 'failedMoves'
+    | 'retryMove'
+  >
 > & { openDraft: (replace?: boolean) => void }

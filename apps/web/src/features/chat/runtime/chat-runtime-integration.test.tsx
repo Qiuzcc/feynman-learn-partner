@@ -556,3 +556,13 @@ it.each(['quota', 'search', 'duplicate', 'disconnect'])(
     expect(send).toHaveBeenCalledTimes(1)
   },
 )
+
+vi.mock(
+  '@/features/chat/conversations/organization-api',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/chat/conversations/organization-api')
+    >()),
+    ...(await import('@/test/sidebar-api')),
+  }),
+)
