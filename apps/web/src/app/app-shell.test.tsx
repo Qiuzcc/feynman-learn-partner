@@ -677,6 +677,19 @@ describe('AppShell', () => {
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
   })
 
+  it('keeps conversation actions in the sidebar only', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    await renderShell()
+    await waitForThread('thread-a')
+
+    expect(
+      await screen.findByRole('button', { name: '会话操作 Conversation A' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '当前会话操作' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('renames without stopping the active conversation', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA])

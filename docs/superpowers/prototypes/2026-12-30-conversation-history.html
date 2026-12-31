@@ -1,0 +1,1371 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>费曼学习搭档 · 会话记录交互原型</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --ink: #222633;
+      --muted: #747989;
+      --line: #e5e7ef;
+      --blue: #3557d9;
+      --soft: #e7ecff;
+      --side: #f6f7fc;
+    }
+    body {
+      margin: 0;
+      height: 100dvh;
+      display: flex;
+      color: var(--ink);
+      font:
+        14px/1.6 -apple-system,
+        BlinkMacSystemFont,
+        'PingFang SC',
+        sans-serif;
+      overflow: hidden;
+    }
+    svg {
+      width: 17px;
+      height: 17px;
+      flex: none;
+      vertical-align: middle;
+    }
+    button,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+      border: 0;
+      background: none;
+    }
+    button,
+    .flex {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    button {
+      cursor: pointer;
+      padding: 7px 9px;
+      text-align: left;
+      border-radius: 8px;
+    }
+    button:hover,
+    .row:hover {
+      background: #eaeef8;
+    }
+    button:focus-visible {
+      outline: 2px solid #8ea4ff;
+    }
+    input,
+    textarea {
+      outline: none;
+      min-width: 0;
+      flex: 1;
+    }
+    .grow {
+      flex: 1;
+      min-width: 0;
+    }
+    .cut {
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    aside,
+    main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    aside {
+      width: 280px;
+      flex: none;
+      background: var(--side);
+      border-right: 1px solid var(--line);
+    }
+    nav,
+    #history {
+      padding: 10px;
+    }
+    nav {
+      border-bottom: 1px solid var(--line);
+    }
+    nav > * {
+      width: 100%;
+    }
+    .brand {
+      padding: 11px 7px 15px;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .logo,
+    .avatar {
+      background: var(--soft);
+      color: var(--blue);
+      display: grid;
+      place-items: center;
+      width: 29px;
+      height: 29px;
+      border-radius: 9px;
+      flex: none;
+    }
+    .avatar {
+      border-radius: 50%;
+    }
+    .muted,
+    small,
+    nav svg,
+    .icon {
+      color: var(--muted);
+    }
+    .logo svg,
+    .active svg,
+    .blue {
+      color: var(--blue);
+    }
+    .icon {
+      padding: 6px;
+      justify-content: center;
+    }
+    .icon:hover {
+      color: var(--ink);
+      background: #e6e9f4;
+    }
+    .search {
+      background: white;
+      border: 1px solid #dfe3f0;
+      box-shadow: 0 1px 2px #242f5210;
+      margin: 4px 0 6px;
+      color: #646b7c;
+    }
+    kbd {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 1px 5px;
+      font: 12px/1.4 system-ui;
+      background: #fafbfe;
+      color: var(--muted);
+    }
+    #history,
+    #feed,
+    #results {
+      overflow: auto;
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+    }
+    #history.moving,
+    #results:hover,
+    #feed:hover {
+      scrollbar-color: #abb1c477 transparent;
+    }
+    .caption {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 10px 8px 4px;
+    }
+    #history > .flex:first-child {
+      padding: 0 2px 4px 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .row {
+      position: relative;
+      border-radius: 8px;
+      margin: 1px 0;
+    }
+    .row > button:first-child {
+      width: 100%;
+      height: 36px;
+      gap: 9px;
+    }
+    .row svg {
+      width: 16px;
+      height: 16px;
+    }
+    .row.active {
+      background: var(--soft);
+      color: #263c9c;
+      font-weight: 550;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #b3b8c6;
+      flex: none;
+      margin: 0 3px;
+    }
+    .active .dot {
+      background: var(--blue);
+    }
+    .more {
+      position: absolute;
+      right: 3px;
+      top: 4px;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .row:is(:hover, :focus-within, .show) .more {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .row:is(:hover, :focus-within, .show) > button:first-child {
+      mask-image: linear-gradient(to left, transparent 33px, black 50px);
+    }
+    .sub {
+      margin-left: 16px;
+      padding-left: 7px;
+      border-left: 1px solid #dce0ec;
+    }
+    .sub button {
+      font-size: 13px;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 11px 5px 0;
+    }
+    .account {
+      border-top: 1px solid var(--line);
+      padding: 13px 18px;
+      font-weight: 600;
+    }
+    header {
+      height: 60px;
+      border-bottom: 1px solid var(--line);
+      padding: 0 22px;
+      flex: none;
+    }
+    header b {
+      font-size: 15px;
+    }
+    main {
+      flex: 1;
+    }
+    #feed {
+      flex: 1;
+      scroll-padding: 30px;
+    }
+    article,
+    .composer {
+      width: min(750px, calc(100% - 54px));
+      margin: auto;
+    }
+    article {
+      padding: 32px 0;
+      font-size: 16px;
+      line-height: 1.85;
+      overflow-wrap: anywhere;
+    }
+    .user {
+      background: #eff2fb;
+      border-radius: 17px 17px 5px 17px;
+      padding: 11px 18px;
+      max-width: 86%;
+      width: fit-content;
+      margin: 0 0 27px auto;
+    }
+    .answer {
+      margin-bottom: 28px;
+    }
+    .answer .flex {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .answer p {
+      margin: 10px 0;
+    }
+    h3 {
+      font-size: 17px;
+      margin: 20px 0 8px;
+    }
+    code {
+      font:
+        14px ui-monospace,
+        monospace;
+      background: #eff1f7;
+      border-radius: 5px;
+      padding: 2px 5px;
+    }
+    .flow {
+      padding: 18px 22px;
+      background: #f9faff;
+      border: 1px solid #e1e6f6;
+      border-radius: 15px;
+      margin: 15px 0 18px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .track {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr 1fr 1.4fr 1fr;
+      align-items: center;
+      text-align: center;
+      margin: 13px 0 6px;
+    }
+    .step {
+      padding: 10px 2px;
+      background: #e6edff;
+      color: #324eb9;
+      border: 1px solid #d2dffc;
+      border-radius: 10px;
+      font-weight: 550;
+    }
+    .step:nth-child(3) {
+      background: #eee8ff;
+      border-color: #dfd5fc;
+      color: #714cc4;
+    }
+    .step:nth-child(5) {
+      background: #def5ef;
+      border-color: #c7ebe1;
+      color: #167562;
+    }
+    .path {
+      margin: 0 7px;
+      color: #78839e;
+      font-size: 12px;
+    }
+    .path div {
+      height: 1px;
+      background: #97a3c1;
+      position: relative;
+      margin: 5px 0 11px;
+    }
+    .path div:after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      position: absolute;
+      right: 0;
+      top: -3px;
+      transform: rotate(45deg);
+      border: solid #97a3c1;
+      border-width: 1px 1px 0 0;
+    }
+    .path div + div {
+      transform: rotate(180deg);
+      margin-bottom: 4px;
+    }
+    .composer {
+      border: 1px solid #dadeea;
+      box-shadow: 0 4px 20px #29376a0c;
+      border-radius: 20px;
+      padding: 14px 16px;
+      margin: 8px auto 24px;
+    }
+    textarea {
+      display: block;
+      width: 100%;
+      resize: none;
+      margin-bottom: 8px;
+    }
+    .primary {
+      color: white;
+      background: var(--blue);
+    }
+    .primary:hover {
+      background: #2845bb;
+    }
+    #send {
+      border-radius: 50%;
+      padding: 9px;
+    }
+    dialog,
+    #menu {
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: white;
+      color: var(--ink);
+      box-shadow: 0 20px 70px #121c4533;
+      padding: 0;
+    }
+    dialog::backdrop {
+      background: #19203847;
+      backdrop-filter: blur(2px);
+    }
+    #finder {
+      width: min(650px, 94vw);
+      margin: clamp(20px, 12vh, 130px) auto auto;
+    }
+    #finder > .flex {
+      padding: 15px 19px;
+      border-bottom: 1px solid var(--line);
+    }
+    #finder input {
+      font-size: 17px;
+    }
+    #results {
+      height: min(470px, 59dvh);
+      padding: 6px 11px;
+    }
+    #results button,
+    #menu button {
+      width: 100%;
+    }
+    .result {
+      padding: 12px;
+      align-items: start;
+      gap: 12px;
+    }
+    .result > svg {
+      margin-top: 3px;
+      color: var(--muted);
+    }
+    .result.selected {
+      background: #edf1ff;
+    }
+    .result.selected > svg {
+      color: var(--blue);
+    }
+    .result small,
+    .result .cut {
+      display: block;
+    }
+    .result small {
+      font-size: 13px;
+      margin-top: 3px;
+    }
+    mark {
+      color: #294ac6;
+      background: #dae4ff;
+      border-radius: 3px;
+    }
+    #finder footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    #menu {
+      position: fixed;
+      z-index: 8;
+      width: 200px;
+      padding: 5px;
+      border-radius: 12px;
+      max-height: 75dvh;
+      overflow: auto;
+    }
+    #menu button {
+      padding: 8px 10px;
+    }
+    #menu hr {
+      margin: 4px;
+    }
+    .danger {
+      color: #ce3045;
+    }
+    #edit {
+      width: min(390px, 92vw);
+      padding: 21px;
+    }
+    #edit input {
+      width: 100%;
+      border: 1px solid #b8c6fa;
+      border-radius: 8px;
+      padding: 9px;
+    }
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #252b3b;
+      color: white;
+      padding: 9px 16px;
+      border-radius: 10px;
+      z-index: 12;
+    }
+    .empty {
+      text-align: center;
+      padding: 48px 10px;
+      color: var(--muted);
+    }
+    [hidden],
+    body.closed aside {
+      display: none !important;
+    }
+    @media (max-width: 760px) {
+      .more {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .row > button:first-child {
+        padding-right: 34px;
+      }
+      aside {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 4;
+        box-shadow: 0 0 0 100vw #1c284333;
+      }
+      header {
+        padding: 0 8px;
+      }
+      article,
+      .composer {
+        width: 92%;
+      }
+      .flow {
+        padding: 9px;
+      }
+      .track {
+        font-size: 11px;
+      }
+      .path {
+        font-size: 10px;
+        margin: 0 3px;
+      }
+      header small {
+        display: none;
+      }
+    }
+  </style>
+  <aside>
+    <nav>
+      <div class="brand flex">
+        <span class="logo" data-i="sparkles"></span>费曼学习搭档
+      </div>
+      <button onclick="newChat()" data-i="message-circle">新建会话</button>
+      <button class="search" onclick="searchOpen()" data-i="search">
+        <span class="grow">搜索会话</span><kbd>⌘ K</kbd>
+      </button>
+      <button data-i="book-open" onclick="demo()">知识库</button>
+      <button data-i="mic" onclick="demo()">费曼复述</button>
+    </nav>
+    <div id="history" class="grow"></div>
+    <div class="flex account">
+      <span class="avatar">T</span><span class="grow">timegogo</span
+      ><button
+        class="icon"
+        title="重置演示数据"
+        data-i="rotate-ccw"
+        onclick="location.reload()"
+      ></button
+      ><button
+        class="icon"
+        data-i="settings"
+        title="设置"
+        onclick="demo()"
+      ></button>
+    </div>
+  </aside>
+  <main>
+    <header class="flex">
+      <button
+        class="icon"
+        data-i="panel-left"
+        title="切换侧栏"
+        onclick="document.body.classList.toggle('closed')"
+      ></button
+      ><b id="title" class="grow cut"></b><small id="where"></small
+      ><button
+        class="icon"
+        data-i="search"
+        title="全局搜索"
+        onclick="searchOpen()"
+      ></button
+      ><button
+        class="icon"
+        data-i="ellipsis"
+        title="会话操作"
+        onclick="actions(this, current)"
+      ></button>
+    </header>
+    <div id="feed"><article></article></div>
+    <form class="composer" onsubmit="send(event)">
+      <textarea
+        rows="2"
+        placeholder="输入你的问题…"
+        aria-label="消息"
+      ></textarea>
+      <div class="flex muted">
+        <button
+          type="button"
+          class="icon"
+          data-i="plus"
+          onclick="demo()"
+        ></button
+        ><span class="grow">DeepSeek V3</span
+        ><button
+          type="submit"
+          class="primary"
+          id="send"
+          data-i="arrow-up"
+          title="发送"
+        ></button>
+      </div>
+    </form>
+  </main>
+  <div id="menu" hidden></div>
+  <div id="toast" hidden></div>
+  <dialog id="finder" aria-label="全局搜索">
+    <div class="flex blue" data-i="search">
+      <input
+        id="query"
+        placeholder="搜索会话标题、提问和回答"
+        autocomplete="off"
+        style="color: var(--ink)"
+      /><button class="icon" onclick="finder.close()" title="关闭搜索">
+        <kbd>Esc</kbd>
+      </button>
+    </div>
+    <div id="results"></div>
+    <footer class="flex">
+      <span class="grow" id="total"></span><span>↑ ↓ 选择　↵ 打开</span>
+    </footer>
+  </dialog>
+  <dialog id="edit">
+    <form>
+      <b id="label"></b>
+      <p id="hint" class="muted"></p>
+      <input required maxlength="60" aria-labelledby="label" />
+      <div class="flex" style="justify-content: flex-end; margin-top: 20px">
+        <button type="button" onclick="edit.close()">取消</button
+        ><button class="primary" id="ok">确定</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    const icons = {
+      sparkles:
+        '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
+      'message-circle':
+        '<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>',
+      search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+      'book-open':
+        '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>',
+      mic: '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
+      'rotate-ccw':
+        '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      settings:
+        '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+      'panel-left':
+        '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+      ellipsis:
+        '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+      plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+      'arrow-up': '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+      pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+      'folder-plus':
+        '<path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+      'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+      'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+      'folder-open':
+        '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+      folder:
+        '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+      user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+      'pin-off':
+        '<path d="M12 17v5"/><path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89"/><path d="m2 2 20 20"/><path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11"/>',
+      'folder-input':
+        '<path d="M2 13h8"/><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="m7 16 3-3-3-3"/>',
+      check: '<path d="M20 6 9 17l-5-5"/>',
+      'calendar-days':
+        '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+      pencil:
+        '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+      'trash-2':
+        '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+    }
+    const $ = s => document.querySelector(s),
+      icon = n =>
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        icons[n] +
+        '</svg>'
+    document
+      .querySelectorAll('[data-i]')
+      .forEach(e => e.insertAdjacentHTML('afterbegin', icon(e.dataset.i)))
+    const esc = s =>
+      String(s)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+    const folders = [
+      { id: 1, name: '前端开发' },
+      { id: 2, name: 'AI Agent' },
+      { id: 3, name: '计算机基础' },
+    ]
+    const dates = ['今天', '昨天', '更早'],
+      openFolders = new Set([1]),
+      chats = []
+    function add(title, day, folder, pin, ...messages) {
+      const c = { id: chats.length, title, day, folder, pin, messages }
+      chats.push(c)
+      return c
+    }
+    add(
+      'Hono 洋葱模型中间件详解',
+      0,
+      0,
+      false,
+      'Hono 的中间件为什么叫「洋葱模型」？能举个例子吗？',
+      '把一次请求想象成穿过一层层洋葱。请求从外向内，响应从内向外。每一层中间件都有两次处理机会，分别在 await next() 之前和之后。\n一次请求的执行顺序\n日志中间件 请求进入 记录耗时 鉴权中间件 验证通过 返回响应 路由处理\n假设先注册日志中间件，再注册鉴权中间件。日志先开始计时，等鉴权和路由都执行完毕，才计算总耗时。',
+      '如果鉴权失败，没有调用 next()，日志还能记录到吗？',
+      '可以。外层日志中间件已经开始执行，鉴权提前返回 401 后，控制权会回到日志中间件。路由处理函数不会执行。',
+    )
+    add(
+      'Mastra 源码学习',
+      2,
+      2,
+      true,
+      '从哪里开始理解 Mastra 的 Agent？',
+      '先看 Agent 接收消息的入口，再跟踪模型调用、工具执行与消息存储。',
+    )
+    add(
+      '每日英语口语练习',
+      1,
+      0,
+      true,
+      '怎么用英语描述学习计划？',
+      '可以说 I spend twenty minutes a day practicing English.',
+    )
+    add(
+      'React Fiber 调度机制',
+      2,
+      1,
+      false,
+      '为什么 React 要引入 Fiber？',
+      'Fiber 把渲染工作拆成可暂停和恢复的小单元，让高优先级交互可以先执行。',
+    )
+    add(
+      'Generative UI 概念',
+      1,
+      1,
+      false,
+      '如何理解 Generative UI？',
+      '模型根据上下文选择合适的界面组件，例如在天气查询时展示温度曲线。',
+    )
+    add(
+      '工具调用与工作流',
+      1,
+      2,
+      false,
+      '工作流和 Agent 有什么区别？',
+      '工作流由开发者预设执行路径，Agent 可以根据模型输出决定下一步调用哪些工具。',
+    )
+    add(
+      'RPC 远程调用原理',
+      2,
+      3,
+      false,
+      'RPC 是怎样传递参数的？',
+      '客户端将方法名和参数序列化，通过网络发送给服务端，服务端解码后调用本地方法。',
+    )
+    add(
+      'Protobuf 基础概念',
+      2,
+      3,
+      false,
+      'Protobuf 如何节约空间？',
+      '它使用字段编号代替字段名，并使用变长整数等紧凑编码。',
+    )
+    add(
+      'Better-Auth 入门介绍',
+      0,
+      0,
+      false,
+      '如何在 Hono 里接入 Better Auth？',
+      '把认证处理器挂载到认证路由，然后用中间件读取当前会话。',
+    )
+    add(
+      'Koa 和 Express 的区别',
+      1,
+      0,
+      false,
+      'Koa 和 Express 的中间件有什么差别？',
+      'Koa 使用洋葱模型，通过 await next() 等待下游完成。Express 常见的写法是调用 next() 继续向下传递。',
+    )
+    add(
+      '用户问候开场',
+      1,
+      0,
+      false,
+      '你好，今天学什么？',
+      '我们可以继续学习昨天讨论的中间件。',
+    )
+    add(
+      '后端框架选型讨论',
+      2,
+      0,
+      false,
+      '哪些框架支持洋葱模型？',
+      'Koa 和 Hono 都支持这种执行方式。选型时也可以考虑部署环境和生态。',
+    )
+    add(
+      'ONNX 简介',
+      2,
+      0,
+      false,
+      'ONNX 有什么用？',
+      'ONNX 是一种开放的模型表示格式，方便模型跨框架部署。',
+    )
+    add(
+      'Electron 开发知识',
+      2,
+      0,
+      false,
+      '主进程和渲染进程如何通信？',
+      '可以通过预加载脚本暴露受限的 IPC 接口。',
+    )
+    add(
+      '如何绘制思维导图',
+      2,
+      0,
+      false,
+      '怎样整理今天的学习笔记？',
+      '以核心概念为中心，把原理、例子和常见误区作为分支。',
+    )
+    let current = 0,
+      seq = 4,
+      timer,
+      scrollTimer,
+      recent = chats.map(c => c.id)
+    const folderName = id => folders.find(f => f.id === id)?.name
+    const live = () => chats.filter(c => !c.deleted)
+    const narrow = () => innerWidth <= 760
+    function notify(t) {
+      clearTimeout(timer)
+      toast.textContent = t
+      toast.hidden = false
+      timer = setTimeout(() => (toast.hidden = true), 2100)
+    }
+    function demo() {
+      notify('此原型仅演示会话管理与搜索')
+    }
+    const list = $('#history'),
+      feed = $('#feed'),
+      article = $('article'),
+      menu = $('#menu'),
+      finder = $('#finder'),
+      edit = $('#edit'),
+      query = $('#query'),
+      results = $('#results'),
+      toast = $('#toast')
+    list.onscroll = () => {
+      list.classList.add('moving')
+      clearTimeout(scrollTimer)
+      scrollTimer = setTimeout(() => list.classList.remove('moving'), 500)
+      closeMenu()
+    }
+    function row(c) {
+      return (
+        '<div class="row ' +
+        (c.id === current ? 'active' : '') +
+        '" id="r' +
+        c.id +
+        '"><button onclick="selectChat(' +
+        c.id +
+        ')">' +
+        (c.pin
+          ? '<span class="blue">' + icon('pin') + '</span>'
+          : '<i class="dot"></i>') +
+        '<span class="cut" title="' +
+        esc(c.title) +
+        '">' +
+        esc(c.title) +
+        '</span></button><button class="icon more" title="会话操作" onclick="actions(this,' +
+        c.id +
+        ')">' +
+        icon('ellipsis') +
+        '</button></div>'
+      )
+    }
+    function side() {
+      const all = live(),
+        pins = all.filter(c => c.pin)
+      let html =
+        '<div class="flex"><span class="grow">会话记录</span><button class="icon" title="新建文件夹" onclick="newFolder()">' +
+        icon('folder-plus') +
+        '</button></div>'
+      if (pins.length)
+        html += '<div class="caption">置顶</div>' + pins.map(row).join('')
+      html += '<div class="caption">文件夹</div>'
+      folders.forEach(f => {
+        const items = all.filter(c => c.folder === f.id && !c.pin),
+          open = openFolders.has(f.id)
+        html +=
+          '<div class="row"><button onclick="toggle(' +
+          f.id +
+          ')"><span class="muted">' +
+          icon(open ? 'chevron-down' : 'chevron-right') +
+          '</span><span style="color:' +
+          ['#418da0', '#5073df', '#8768cd'][f.id % 3] +
+          '">' +
+          icon(open ? 'folder-open' : 'folder') +
+          '</span><span class="cut grow">' +
+          esc(f.name) +
+          '</span><small>' +
+          items.length +
+          '</small></button><button class="icon more" title="文件夹操作" onclick="folderActions(this,' +
+          f.id +
+          ')">' +
+          icon('ellipsis') +
+          '</button></div>'
+        if (open)
+          html +=
+            '<div class="sub">' +
+            (items.map(row).join('') ||
+              '<button class="muted" onclick="newChat(' +
+                f.id +
+                ')">＋ 新建会话</button>') +
+            '</div>'
+      })
+      html += '<hr>'
+      dates.forEach((d, i) => {
+        const items = all.filter(c => !c.pin && !c.folder && c.day === i)
+        if (items.length)
+          html +=
+            '<div class="caption">' + d + '</div>' + items.map(row).join('')
+      })
+      list.innerHTML = html
+      const c = chats[current]
+      $('#title').textContent = c.title
+      $('#where').textContent = [c.pin ? '已置顶' : '', folderName(c.folder)]
+        .filter(Boolean)
+        .join(' · ')
+    }
+    function toggle(id) {
+      openFolders.has(id) ? openFolders.delete(id) : openFolders.add(id)
+      side()
+    }
+    const diagram =
+      '<h3>一次请求的执行顺序</h3><div class="flow"><div class="track"><div class="step">日志中间件</div><div class="path">请求进入<div></div><div></div>记录耗时</div><div class="step">鉴权中间件</div><div class="path">验证通过<div></div><div></div>返回响应</div><div class="step">路由处理</div></div></div><p>假设先注册日志中间件，再注册鉴权中间件。日志先开始计时，等鉴权和路由都执行完毕，才计算总耗时。</p>'
+    function highlight(s, q) {
+      if (!q) return esc(s)
+      let out = '',
+        i = 0,
+        j
+      while ((j = s.toLowerCase().indexOf(q.toLowerCase(), i)) >= 0) {
+        out +=
+          esc(s.slice(i, j)) +
+          '<mark>' +
+          esc(s.slice(j, j + q.length)) +
+          '</mark>'
+        i = j + q.length
+      }
+      return out + esc(s.slice(i))
+    }
+    function selectChat(id, index = -1, q = '') {
+      current = id
+      const c = chats[id]
+      if (id !== recent[0]) $('textarea').value = ''
+      if (c.folder && !c.pin) openFolders.add(c.folder)
+      recent = [id, ...recent.filter(x => x !== id)]
+      side()
+      if (narrow()) document.body.classList.add('closed')
+      $('#r' + id)?.scrollIntoView({ block: 'nearest' })
+      article.innerHTML =
+        c.messages
+          .map((m, i) => {
+            const txt = highlight(
+              id === 0 && i === 1 ? m.split('\n')[0] : m,
+              i === index ? q : '',
+            ).replaceAll('\n', '<br>')
+            return (
+              '<div id="m' +
+              i +
+              '" class="' +
+              (i % 2 ? 'answer' : 'user') +
+              '">' +
+              (i % 2
+                ? '<div class="flex"><span class="logo">' +
+                  icon('sparkles') +
+                  '</span>费曼学习搭档</div><p>' +
+                  txt +
+                  '</p>' +
+                  (id === 0 && i === 1
+                    ? diagram.replace(
+                        />([^<>]+)</g,
+                        (_, s) =>
+                          '>' + highlight(s, index === 1 ? q : '') + '<',
+                      )
+                    : '')
+                : txt) +
+              '</div>'
+            )
+          })
+          .join('') || '<div class="empty">想聊些什么？</div>'
+      feed.scrollTop = 0
+      if (index >= 0) {
+        const target = $('#m' + index)
+        target.scrollIntoView({ block: 'center' })
+        target.animate(
+          [
+            { backgroundColor: '#fff2bd' },
+            { backgroundColor: getComputedStyle(target).backgroundColor },
+          ],
+          { duration: 1800 },
+        )
+      }
+    }
+    function newChat(folder = 0) {
+      selectChat(add('新会话', 0, folder, false).id)
+      $('textarea').focus()
+    }
+    function send(e) {
+      e.preventDefault()
+      const box = $('textarea'),
+        m = box.value.trim(),
+        c = chats[current]
+      if (!m) return
+      if (!c.messages.length) c.title = m.slice(0, 32)
+      c.messages.push(m, '这是本地演示消息，你可以在全局搜索中找到刚才的提问。')
+      c.day = 0
+      box.value = ''
+      selectChat(current)
+      feed.scrollTop = feed.scrollHeight
+    }
+    $('textarea').onkeydown = e => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) send(e)
+    }
+    function closeMenu() {
+      menu.hidden = true
+      $('.show')?.classList.remove('show')
+    }
+    function pop(el, entries) {
+      closeMenu()
+      el.closest('.row')?.classList.add('show')
+      const rect = el.getBoundingClientRect()
+      menu.replaceChildren()
+      entries.forEach(item => {
+        if (!item) {
+          menu.append(document.createElement('hr'))
+          return
+        }
+        const [name, symbol, fn, danger] = item,
+          b = document.createElement('button')
+        b.innerHTML =
+          icon(symbol) + '<span class="cut">' + esc(name) + '</span>'
+        b.title = name
+        if (danger) b.className = 'danger'
+        b.onclick = () => {
+          closeMenu()
+          fn()
+        }
+        menu.append(b)
+      })
+      menu.hidden = false
+      menu.style.left =
+        Math.max(6, Math.min(innerWidth - 208, rect.right - 24)) + 'px'
+      menu.style.top =
+        Math.max(
+          6,
+          Math.min(innerHeight - menu.offsetHeight - 8, rect.bottom + 3),
+        ) + 'px'
+    }
+    document.addEventListener('pointerdown', e => {
+      if (!menu.contains(e.target)) closeMenu()
+      if (
+        narrow() &&
+        e.target.closest('main') &&
+        !document.body.classList.contains('closed')
+      )
+        document.body.classList.add('closed')
+    })
+    function ask(title, value, apply, warning = '') {
+      closeMenu()
+      const input = edit.querySelector('input')
+      $('#label').textContent = title
+      $('#hint').textContent = warning
+      input.value = value
+      input.hidden = input.disabled = !!warning
+      $('#ok').textContent = warning ? '删除' : '确定'
+      edit.showModal()
+      if (!warning) input.select()
+      edit.querySelector('form').onsubmit = e => {
+        e.preventDefault()
+        if (!warning && !input.value.trim()) return
+        edit.close()
+        apply(input.value.trim())
+        side()
+      }
+    }
+    function newFolder(c) {
+      ask('新建文件夹', '', name => {
+        const id = seq++
+        folders.push({ id, name })
+        openFolders.add(id)
+        if (c) move(c, id)
+        else notify('已创建「' + name + '」')
+      })
+    }
+    function move(c, id) {
+      c.folder = id
+      c.pin = false
+      if (id) openFolders.add(id)
+      side()
+      $('#r' + c.id)?.scrollIntoView({ block: 'nearest' })
+      notify(id ? '已移至「' + folderName(id) + '」' : '已移回日期分组')
+    }
+    function actions(el, id) {
+      const c = chats[id]
+      pop(el, [
+        [
+          c.pin ? '取消置顶' : '置顶',
+          c.pin ? 'pin-off' : 'pin',
+          () => {
+            c.pin = !c.pin
+            if (!c.pin && c.folder) openFolders.add(c.folder)
+            side()
+            $('#r' + id).scrollIntoView({ block: 'nearest' })
+            notify(
+              c.pin
+                ? '已置顶'
+                : '已回到「' + (folderName(c.folder) || dates[c.day]) + '」',
+            )
+          },
+        ],
+        [
+          '移至文件夹',
+          'folder-input',
+          () =>
+            pop(el, [
+              ...folders.map(f => [
+                f.name,
+                f.id === c.folder ? 'check' : 'folder',
+                () => move(c, f.id),
+              ]),
+              null,
+              ['新建文件夹', 'folder-plus', () => newFolder(c)],
+              ['移回日期分组', 'calendar-days', () => move(c, 0)],
+            ]),
+        ],
+        [
+          '重命名',
+          'pencil',
+          () => ask('重命名会话', c.title, t => (c.title = t)),
+        ],
+        null,
+        [
+          '删除会话',
+          'trash-2',
+          () =>
+            ask(
+              '删除会话',
+              '',
+              () => {
+                c.deleted = true
+                if (current === id)
+                  live().length ? selectChat(live()[0].id) : newChat()
+              },
+              '将删除「' + c.title + '」及其中的消息。',
+            ),
+          true,
+        ],
+      ])
+    }
+    function folderActions(el, id) {
+      const f = folders.find(x => x.id === id)
+      pop(el, [
+        ['新建会话', 'message-circle', () => newChat(id)],
+        [
+          '重命名',
+          'pencil',
+          () => ask('重命名文件夹', f.name, t => (f.name = t)),
+        ],
+        null,
+        [
+          '删除文件夹',
+          'trash-2',
+          () =>
+            ask(
+              '删除文件夹',
+              '',
+              () => {
+                folders.splice(folders.indexOf(f), 1)
+                chats.forEach(c => {
+                  if (c.folder === id) c.folder = 0
+                })
+              },
+              '「' +
+                f.name +
+                '」中的会话将移回日期分组，已置顶的会话仍会置顶。',
+            ),
+          true,
+        ],
+      ])
+    }
+    let hits = [],
+      cursor = 0
+    function searchOpen() {
+      closeMenu()
+      query.value = ''
+      finder.showModal()
+      query.focus()
+      search()
+    }
+    function search() {
+      const q = query.value.trim(),
+        matches = s => s.toLowerCase().includes(q.toLowerCase())
+      hits = []
+      cursor = 0
+      let html = ''
+      function group(name, rows) {
+        if (!rows.length) return
+        html += '<div class="caption">' + name + '</div>'
+        rows.forEach(([c, i]) => {
+          const n = hits.push([c.id, i]) - 1
+          let snippet = ''
+          if (i >= 0) {
+            const text = c.messages[i],
+              start = Math.max(
+                0,
+                text.toLowerCase().indexOf(q.toLowerCase()) - 14,
+              )
+            snippet =
+              '<small class="cut">' +
+              (i % 2 ? '回答 · ' : '提问 · ') +
+              (start ? '…' : '') +
+              highlight(text.slice(start), q) +
+              '</small>'
+          }
+          html +=
+            '<button class="result ' +
+            (n ? '' : 'selected') +
+            '" onmouseenter="choose(' +
+            n +
+            ')" onclick="jump(' +
+            n +
+            ')">' +
+            icon(i < 0 ? 'message-circle' : i % 2 ? 'sparkles' : 'user') +
+            '<span class="grow"><span class="cut">' +
+            highlight(c.title, q) +
+            '</span>' +
+            snippet +
+            '</span><small class="cut" style="max-width:28%">' +
+            esc(c.pin ? '置顶' : folderName(c.folder) || dates[c.day]) +
+            '</small></button>'
+        })
+      }
+      const all = recent.map(i => chats[i]).filter(c => !c.deleted)
+      if (!q)
+        group(
+          '最近访问',
+          all.slice(0, 8).map(c => [c, -1]),
+        )
+      else {
+        group(
+          '会话标题',
+          all.filter(c => matches(c.title)).map(c => [c, -1]),
+        )
+        group(
+          '消息内容',
+          all.flatMap(c =>
+            c.messages.flatMap((m, i) => (matches(m) ? [[c, i]] : [])),
+          ),
+        )
+      }
+      results.innerHTML =
+        html ||
+        '<div class="empty">没有找到相关会话<br>试试其他关键词，或缩短搜索内容</div>'
+      results.scrollTop = 0
+      $('#total').textContent = q
+        ? '共 ' + hits.length + ' 条结果'
+        : '试试搜索「洋葱模型」或「中间件」'
+    }
+    function choose(n, scroll = false) {
+      const buttons = results.querySelectorAll('button')
+      buttons[cursor]?.classList.remove('selected')
+      cursor = n
+      buttons[n].classList.add('selected')
+      if (scroll) buttons[n].scrollIntoView({ block: 'nearest' })
+    }
+    function jump(n) {
+      const hit = hits[n]
+      if (hit) {
+        finder.close()
+        selectChat(...hit, query.value.trim())
+      }
+    }
+    query.oninput = search
+    finder.onkeydown = e => {
+      if (e.isComposing || !hits.length) return
+      if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
+        e.preventDefault()
+        choose(
+          (cursor + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) %
+            hits.length,
+          true,
+        )
+      }
+      if (e.key === 'Enter' && e.target === query) {
+        e.preventDefault()
+        jump(cursor)
+      }
+    }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeMenu()
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        if (!edit.open) searchOpen()
+      }
+    })
+    for (const d of [finder, edit])
+      d.onclick = e => {
+        const r = d.getBoundingClientRect()
+        if (
+          e.clientX < r.left ||
+          e.clientX > r.right ||
+          e.clientY < r.top ||
+          e.clientY > r.bottom
+        ) {
+          if (e.target === d) d.close()
+        }
+      }
+    selectChat(0)
+  </script>
+</html>
+<!-- Lucide icons
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->

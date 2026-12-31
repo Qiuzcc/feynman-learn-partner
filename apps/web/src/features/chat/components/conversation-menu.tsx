@@ -46,12 +46,10 @@ function Popup({
 export function ActionMenu({
   label,
   children,
-  header = false,
   disabled = false,
 }: {
   label: string
   children: ReactNode
-  header?: boolean
   disabled?: boolean
 }) {
   if (useWorkspaceMasked()) return null
@@ -63,8 +61,7 @@ export function ActionMenu({
         disabled={disabled}
         className={cn(
           'text-muted-foreground hover:bg-background hover:text-foreground grid size-7 shrink-0 place-items-center rounded-md [-webkit-app-region:no-drag] disabled:opacity-50',
-          !header &&
-            'absolute right-1 pointer-events-none opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100 data-popup-open:pointer-events-auto data-popup-open:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto',
+          'absolute right-1 pointer-events-none opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100 data-popup-open:pointer-events-auto data-popup-open:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto',
         )}
       >
         <Ellipsis className="size-4" />
@@ -80,7 +77,6 @@ type Props = {
   pending: boolean
   onRename: () => void
   onDelete: () => void
-  header?: boolean
 }
 export function ConversationMenu({
   row,
@@ -89,7 +85,6 @@ export function ConversationMenu({
   pending,
   onRename,
   onDelete,
-  header = false,
 }: Props) {
   const { id, title } = row.conversation
   const [create, setCreate] = useState(false),
@@ -101,8 +96,7 @@ export function ConversationMenu({
   return (
     <>
       <ActionMenu
-        label={header ? '当前会话操作' : '会话操作 ' + title}
-        header={header}
+        label={'会话操作 ' + title}
         disabled={pending || organization.isPending(id)}
       >
         <Menu.Item

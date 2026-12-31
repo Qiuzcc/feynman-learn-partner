@@ -20,7 +20,6 @@ type Props = {
   title: string
   initial?: string
   warning?: string
-  thread?: boolean
   onClose: () => void
   onSubmit: (name: string) => Promise<unknown>
 }
@@ -28,7 +27,6 @@ export function OrganizationDialog({
   title,
   initial = '',
   warning,
-  thread = false,
   onClose,
   onSubmit,
 }: Props) {
@@ -50,8 +48,8 @@ export function OrganizationDialog({
             event.preventDefault()
             if (busy) return
             const name = value.trim()
-            if (!warning && (!name || (!thread && [...name].length > 40))) {
-              setError(thread ? '请输入会话标题' : '请输入 1 至 40 个字符')
+            if (!warning && (!name || [...name].length > 40)) {
+              setError('请输入 1 至 40 个字符')
               return
             }
             setBusy(true)
@@ -70,7 +68,7 @@ export function OrganizationDialog({
           ) : (
             <input
               autoFocus
-              aria-label={thread ? '会话标题' : '文件夹名称'}
+              aria-label="文件夹名称"
               className="border-input focus:border-primary bg-background w-full rounded-lg border px-3 py-2 text-body outline-none"
               value={value}
               disabled={busy}
