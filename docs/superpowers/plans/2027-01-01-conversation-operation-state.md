@@ -128,14 +128,14 @@
 
 **接口** 复用 Task 5 的 onRemoved、recoverSelection 和现有 `getConversation(scope, id)`，增加 `verifyDeletion(id: string): Promise<void>` 及对象错误的 `action?: 'verify-delete' | 'open-fork'`、`targetId?: string`。navigationError 独立保留失败的读取目标。不能用被取消的 Promise 充当空侧栏。
 
-- [ ] 运行 `pnpm --filter web test conversations-provider workspace-recovery use-sidebar-pages app-shell chat-page` 建立基线。
-- [ ] 新增 `it('verifies a lost DELETE response without replaying it')`。模拟 DELETE 发出后断网，单条 GET 分别返回存在、404、无权限或再次断网。断言 `expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(1)`，手动核对只增加单条 GET，列表第一页缺行不能作为删除凭据。覆盖成功核对期间的重复提交、切换账号和两个对象同时报错。
-- [ ] 新增 `it('retries only the failed read after confirmed deletion')`。分别令 reconcile 被另一写入取消、刷新报错、后继 404、后继断网。检查 `expect(router.state.location.pathname).not.toBe('/chat/a')`，确认已删 A 不复活、无永久骨架、有效候选最多自动尝试一次。用户重试只增加 GET，取消核对和过期读取不显示错误。
-- [ ] 复跑本项命令，确认未核对结果、错误被覆盖或重复恢复等实际失败。
-- [ ] 区分发出 DELETE 前失败、明确业务拒绝、已确认成功和响应不确定。只在结果不确定时持有原保护到第一次独立读取完成，绕过本地命中。存在则保留行并恢复操作，确认不存在则复用清理流程。无权访问时屏蔽失效内容，不宣称删除成功。仍不确定时释放锁并显示“删除结果未确认”，提供核对而非重发。再次主动删除须重新确认。禁止在同一互斥锁内递归等待自己。
-- [ ] 让多个 reconcile 的等待方跟随最新有效核对，Scope 退出静默结束。核对失败保留已确认修改与侧栏刷新入口。后继明确不可用时排除后继续，网络错误停在候选地址与局部错误页，无候选开草稿。旧地址被替换后不得由路由监听自动重试。失败消息的关闭和重试只清理对应对象及操作。
-- [ ] 复跑本项命令，预期通过。检查分支丢失响应未重发 POST，已打开别处时侧栏只提供手动入口。
-- [ ] 完成全局检查并提交 `fix(chat): 核对不确定的删除结果并隔离恢复错误`。
+- [x] 运行 `pnpm --filter web test conversations-provider workspace-recovery use-sidebar-pages app-shell chat-page` 建立基线。
+- [x] 新增 `it('verifies a lost DELETE response without replaying it')`。模拟 DELETE 发出后断网，单条 GET 分别返回存在、404、无权限或再次断网。断言 `expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(1)`，手动核对只增加单条 GET，列表第一页缺行不能作为删除凭据。覆盖成功核对期间的重复提交、切换账号和两个对象同时报错。
+- [x] 新增 `it('retries only the failed read after confirmed deletion')`。分别令 reconcile 被另一写入取消、刷新报错、后继 404、后继断网。检查 `expect(router.state.location.pathname).not.toBe('/chat/a')`，确认已删 A 不复活、无永久骨架、有效候选最多自动尝试一次。用户重试只增加 GET，取消核对和过期读取不显示错误。
+- [x] 复跑本项命令，确认未核对结果、错误被覆盖或重复恢复等实际失败。
+- [x] 区分发出 DELETE 前失败、明确业务拒绝、已确认成功和响应不确定。只在结果不确定时持有原保护到第一次独立读取完成，绕过本地命中。存在则保留行并恢复操作，确认不存在则复用清理流程。无权访问时屏蔽失效内容，不宣称删除成功。仍不确定时释放锁并显示“删除结果未确认”，提供核对而非重发。再次主动删除须重新确认。禁止在同一互斥锁内递归等待自己。
+- [x] 让多个 reconcile 的等待方跟随最新有效核对，Scope 退出静默结束。核对失败保留已确认修改与侧栏刷新入口。后继明确不可用时排除后继续，网络错误停在候选地址与局部错误页，无候选开草稿。旧地址被替换后不得由路由监听自动重试。失败消息的关闭和重试只清理对应对象及操作。
+- [x] 复跑本项命令，预期通过。检查分支丢失响应未重发 POST，已打开别处时侧栏只提供手动入口。
+- [x] 完成全局检查并提交 `fix(chat): 核对不确定的删除结果并隔离恢复错误`。
 
 ### Task 7：跨模块回归与双端视觉验收
 

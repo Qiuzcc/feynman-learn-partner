@@ -179,14 +179,31 @@ function buildSidebarStore(scope: Scope) {
     return client.fetchQuery(options)
   }
   // A read started before a successful write cannot confirm that write.
-  async function reconcile() {
-    scope.signal.throwIfAborted()
-    snapshotVersion++
-    await client.cancelQueries(
-      { queryKey: sidebarKey, exact: true },
-      { revert: false, silent: true },
-    )
-    return refresh()
+  let latestReconciliation: Promise<SidebarState> | undefined
+  function reconcile(): Promise<SidebarState> {
+    // A later write can cancel our read. Its snapshot must also serve our waiters.
+    const follow = (): Promise<SidebarState> | undefined =>
+      latestReconciliation !== request ? latestReconciliation : undefined
+    const request: Promise<SidebarState> = (async () => {
+      scope.signal.throwIfAborted()
+      snapshotVersion++
+      await client.cancelQueries(
+        { queryKey: sidebarKey, exact: true },
+        { revert: false, silent: true },
+      )
+      const newer = follow()
+      if (newer) return newer
+      try {
+        const result = await refresh()
+        return follow() ?? result
+      } catch (error) {
+        const next = follow()
+        if (next) return next
+        throw error
+      }
+    })()
+    latestReconciliation = request
+    return request
   }
   async function fetchSnapshot(): Promise<SidebarState> {
     const version = ++snapshotVersion,

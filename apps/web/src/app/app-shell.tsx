@@ -126,6 +126,7 @@ export function AppShell({ offline = false }: { offline?: boolean }) {
           selectedId={
             route === '/chat/$threadId' ? chat.selectedThreadId : null
           }
+          verifyDeletion={chat.verifyDeletion}
           writeIssues={chat.writeIssues}
           dismissIssue={chat.dismissIssue}
           forkingMessageId={chat.forkingMessageId}

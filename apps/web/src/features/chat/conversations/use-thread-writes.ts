@@ -4,7 +4,7 @@ import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import type { ConversationControls } from './conversation-controls'
 import type { useConversationNavigation } from './use-conversation-navigation'
 import { clearPositionIfMatches } from '@/lib/storage/workspace-storage'
-import { deleteConversation, forkConversation } from './api'
+import { getConversation, deleteConversation, forkConversation } from './api'
 import { ConversationApiError } from '@/lib/http/request'
 import { errorMessage } from './conversation-error'
 import { runExclusive } from './organization-writes'
@@ -100,6 +100,66 @@ export function useThreadWrites(
     },
     [scope, issue, isGenerating, isSavingModel, sequence, createFork, sidebar],
   )
+  const forget = useCallback(
+    (id: string) => {
+      if (scope.signal.aborted || sidebar.isDeleted(id)) return
+      const target = registry.getRuntimeForThread(id)
+      sidebar.removeRow(id)
+      clearPositionIfMatches(scope, 'thread', id)
+      clearDirty(id)
+      clearFailedMove(id)
+      if (target) registry.detachRuntime(target.runtimeKey)
+      onRemoved(id)
+    },
+    [scope, registry, sidebar, clearDirty, clearFailedMove, onRemoved],
+  )
+
+  const checkResult = useCallback(
+    async (id: string) => {
+      try {
+        const row = await getConversation(scope, id)
+        if (row?.id !== id) throw Error('Invalid conversation')
+        issue({ id, operation: 'delete', message: '会话仍然存在，删除未完成' })
+      } catch (error) {
+        if (scope.signal.aborted) return
+        if (
+          error instanceof ConversationApiError &&
+          [403, 404].includes(error.status)
+        ) {
+          forget(id)
+          if (error.status === 403)
+            issue({ id, operation: 'delete', message: '无权访问此会话' })
+          return
+        }
+        issue({
+          id,
+          operation: 'delete',
+          message: '删除结果未确认',
+          action: 'verify-delete',
+        })
+      }
+    },
+    [scope, issue, forget],
+  )
+  const verifyDeletion = useCallback(
+    async (id: string) => {
+      if (scope.signal.aborted || sidebar.isDeleted(id)) return
+      try {
+        await runExclusive(scope, 'thread', id, 'verify-delete', async () => {
+          issue({ id, operation: 'delete', message: '' })
+          await checkResult(id)
+        })
+      } catch (error) {
+        issue({
+          id,
+          operation: 'delete',
+          message: errorMessage(error),
+          action: 'verify-delete',
+        })
+      }
+    },
+    [scope, sidebar, issue, checkResult],
+  )
   const { mutateAsync: destroy } = useMutation(
     {
       mutationKey: ['chat', 'thread', 'delete'],
@@ -110,14 +170,21 @@ export function useThreadWrites(
         if (target && (await stopAndSettle(target.runtimeKey)))
           throw Error('停止生成超时，未删除会话')
         scope.signal.throwIfAborted()
-        await deleteConversation(scope, id)
-        scope.signal.throwIfAborted()
-        sidebar.removeRow(id)
-        clearPositionIfMatches(scope, 'thread', id)
-        clearDirty(id)
-        clearFailedMove(id)
-        if (target) registry.detachRuntime(target.runtimeKey)
-        onRemoved(id)
+        try {
+          await deleteConversation(scope, id)
+        } catch (error) {
+          scope.signal.throwIfAborted()
+          if (error instanceof ConversationApiError) {
+            if (error.status === 404) {
+              forget(id)
+              return
+            }
+            if (error.status < 500 && error.status !== 408)
+              throw Error(errorMessage(error))
+          }
+          return checkResult(id)
+        }
+        forget(id)
       },
     },
     client,
@@ -154,5 +221,5 @@ export function useThreadWrites(
     },
     [scope, sidebar, isSavingModel, issue, destroy],
   )
-  return { fork, forkingMessageId, isDeleting, remove }
+  return { fork, forkingMessageId, isDeleting, verifyDeletion, remove }
 }

@@ -106,6 +106,10 @@ function Probe() {
       <button onClick={() => void conversations.select('thread-c')}>
         select-c
       </button>
+      <button onClick={() => void conversations.verifyDeletion('thread-a')}>
+        verify-a
+      </button>
+      <button onClick={conversations.retryNavigation}>retry-read</button>
       <output data-testid="selected">{conversations.selectedThreadId}</output>
       <output data-testid="loaded">{conversations.loadedThreadId ?? ''}</output>
       <output data-testid="error">
@@ -957,6 +961,119 @@ describe('ConversationsProvider', () => {
       expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
     },
   )
+  it.each([200, 403, 404, 503])(
+    'verifies a lost DELETE response without replaying it (%i)',
+    async status => {
+      apiMocks.listConversations
+        .mockResolvedValueOnce([conversationA, conversationB])
+        .mockResolvedValue([conversationB])
+      apiMocks.deleteConversation.mockRejectedValueOnce(
+        new TypeError('connection lost'),
+      )
+      if (status === 200)
+        apiMocks.getConversation.mockResolvedValueOnce(conversationA)
+      else
+        apiMocks.getConversation.mockRejectedValueOnce(
+          new ConversationApiError('cannot read', status),
+        )
+      await renderProvider()
+      await waitForLoaded('thread-a')
+      await userEvent.click(screen.getByText('remove-a'))
+      expect(apiMocks.getConversation).toHaveBeenCalledExactlyOnceWith(
+        testScope,
+        'thread-a',
+      )
+      if (status === 503) {
+        await waitFor(() =>
+          expect(screen.getByTestId('error')).not.toBeEmptyDOMElement(),
+        )
+        apiMocks.getConversation.mockRejectedValueOnce(
+          new ConversationApiError('gone', 404),
+        )
+        await userEvent.click(screen.getByText('verify-a'))
+        expect(apiMocks.getConversation).toHaveBeenCalledTimes(2)
+      }
+      await waitForLoaded(status === 200 ? 'thread-a' : 'thread-b')
+      expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('excludes deleted A and failed B when both requests settle', async () => {
+    const c = { ...conversationA, id: 'thread-c' }
+    apiMocks.listConversations
+      .mockResolvedValueOnce([conversationA, conversationB, c])
+      .mockResolvedValue([conversationB, c])
+    const deletion = Promise.withResolvers<void>(),
+      history = Promise.withResolvers<never>()
+    apiMocks.deleteConversation.mockReturnValueOnce(deletion.promise)
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    apiMocks.getConversationMessages.mockReturnValueOnce(history.promise)
+    await userEvent.click(screen.getByText('remove-a'))
+    await userEvent.click(screen.getByText('select-b'))
+    await act(async () => deletion.resolve())
+    await act(async () => history.reject(new TypeError('offline')))
+    await waitForLoaded('thread-c')
+    expect(
+      apiMocks.getConversationMessages.mock.calls.map(call => call[1]),
+    ).toEqual(['thread-a', 'thread-b', 'thread-c'])
+    expect(screen.getByTestId('error')).not.toBeEmptyDOMElement()
+    await userEvent.click(screen.getByText('retry-read'))
+    await waitForLoaded('thread-b')
+  })
+
+  it('restores the previous address when deleting a pending back target', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    const pending = Promise.withResolvers<never>()
+    apiMocks.getConversationMessages.mockReturnValueOnce(pending.promise)
+    await userEvent.click(screen.getByText('external-b'))
+    await userEvent.click(screen.getByText('remove-b'))
+    await act(async () => pending.reject(Error('cancelled')))
+    await waitFor(() =>
+      expect(screen.getByTestId('pathname')).toHaveTextContent(
+        '/chat/thread-a',
+      ),
+    )
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
+  })
+  it('retries only the failed read after confirmed deletion', async () => {
+    apiMocks.listConversations
+      .mockResolvedValueOnce([conversationA, conversationB])
+      .mockResolvedValue([conversationB])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    apiMocks.getConversationMessages.mockRejectedValueOnce(
+      new TypeError('offline'),
+    )
+    await userEvent.click(screen.getByText('remove-a'))
+    await waitFor(() =>
+      expect(screen.getByTestId('pathname')).toHaveTextContent(
+        '/chat/thread-b',
+      ),
+    )
+    expect(screen.getByTestId('error')).not.toBeEmptyDOMElement()
+    expect(screen.getByTestId('loaded')).toBeEmptyDOMElement()
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(2)
+    await userEvent.click(screen.getByText('retry-read'))
+    await waitForLoaded('thread-b')
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(3)
+    expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not replay a fork when its response is lost', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    apiMocks.forkConversation.mockRejectedValueOnce(new TypeError('lost'))
+    await userEvent.click(screen.getByText('fork-a'))
+    await waitFor(() =>
+      expect(apiMocks.listConversations).toHaveBeenCalledTimes(2),
+    )
+    expect(apiMocks.forkConversation).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
+  })
   it('stays outside chat when deletion finishes after leaving', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
     await renderProvider()

@@ -271,3 +271,33 @@ it('removes pinned and unpinned rows once while an older page resolves', async (
   expect(store.snapshot().byId.has('b')).toBe(false)
   expect(store.snapshot().folders[0]).toMatchObject({ totalCount: 0, count: 0 })
 })
+
+it('makes earlier reconciliation waiters follow the latest snapshot', async () => {
+  const slow = Promise.withResolvers<Response>()
+  const network = vi
+    .fn()
+    .mockReturnValueOnce(slow.promise)
+    .mockResolvedValueOnce(
+      Response.json({
+        pinned: [],
+        folders: [],
+        ungrouped: { items: [row('c', null)], nextCursor: null },
+        latestThreadId: 'c',
+      }),
+    )
+  vi.stubGlobal('fetch', network)
+  const store = createSidebarStore({ ...testScope })
+  const first = store.reconcile().catch(() => null)
+  await waitFor(() => expect(network).toHaveBeenCalledTimes(1))
+  const second = await store.reconcile()
+  expect((await first)?.latestThreadId).toBe('c')
+  expect(second.latestThreadId).toBe('c')
+  slow.resolve(
+    Response.json({
+      pinned: [],
+      folders: [],
+      ungrouped: { items: [], nextCursor: null },
+      latestThreadId: 'a',
+    }),
+  )
+})

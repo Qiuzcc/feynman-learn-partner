@@ -15,6 +15,8 @@ export const DRAFT_THREAD_ID = 'new'
 
 export type WriteIssue = {
   id: string
+  action?: 'verify-delete' | 'open-fork'
+  targetId?: string
   operation: 'rename' | 'fork' | 'delete'
   message: string
   messageId?: string
@@ -65,6 +67,7 @@ export type ConversationsContextValue = Pick<
   fork: (threadId: string, messageId: string) => Promise<boolean>
   select: (threadId: string) => Promise<boolean>
   rename: (threadId: string, title: string) => Promise<boolean>
+  verifyDeletion: (id: string) => Promise<void>
   remove: (threadId: string) => void
   markThreadDirty: (threadId: string) => void
   previewTitle: (threadId: string, message: UIMessage) => void

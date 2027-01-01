@@ -237,7 +237,10 @@ export function useConversationNavigation(
   ])
 
   const recoverSelection = useCallback(
-    async (excluded: ReadonlySet<string>) => {
+    async (
+      excluded: ReadonlySet<string>,
+      failed?: { id: string; message: string },
+    ) => {
       if (scope.signal.aborted || !routeId()) return
       const ticket = intent.begin('delete', null, 'resolving-next')
       const valid = () => intent.current(ticket.sequence)
@@ -258,7 +261,11 @@ export function useConversationNavigation(
           if (!id || unavailable(id) || excluded.has(id)) continue
           try {
             const ok = await loadTarget(ticket, id, true)
-            if (!valid() || ok === true) return
+            if (!valid()) return
+            if (ok) {
+              if (failed) intent.report(failed)
+              return
+            }
           } catch (error) {
             if (!valid()) return
             await changeRoute(id, true, ticket).catch(() => {})
@@ -286,9 +293,20 @@ export function useConversationNavigation(
 
   const beforeDelete = useCallback(
     (id: string) => {
-      if (intent.read()?.targetId === id) intent.invalidate()
+      if (intent.read()?.targetId !== id) return
+      intent.invalidate()
+      const fallback = getLoadedId()
+      if (fallback && routeId() === id && id !== fallback) {
+        const ticket = intent.begin('delete', fallback, 'committing')
+        void changeRoute(fallback, true, ticket)
+          .catch(error => {
+            if (intent.current(ticket.sequence))
+              intent.report({ id: fallback, message: errorMessage(error) })
+          })
+          .finally(() => intent.finish(ticket.sequence))
+      }
     },
-    [intent],
+    [intent, routeId, getLoadedId, changeRoute],
   )
   const onRemoved = useCallback(
     (id: string) => {
@@ -320,6 +338,7 @@ export function useConversationNavigation(
       if (scope.signal.aborted) return Promise.resolve(false)
       if (unavailable(id)) {
         const current = getLoadedId()
+        if (source === 'url' && !current) void recoverSelection(new Set([id]))
         if (source === 'url' && current && current !== id)
           void router.navigate({
             to: '/chat/$threadId',
@@ -369,7 +388,7 @@ export function useConversationNavigation(
             intent.report({ id, message })
           }
         } else if (!fallback && routeId()) {
-          await recoverSelection(new Set([id]))
+          await recoverSelection(new Set([id]), { id, message })
         } else openDraft(true)
         return false
       })().finally(() => {
@@ -448,6 +467,8 @@ export function useConversationNavigation(
               id,
               operation: 'fork',
               message: '分支已创建，可从会话列表打开',
+              action: 'open-fork',
+              targetId: id,
             })
         })
         .finally(() => intent.finish(ticket.sequence))

@@ -193,6 +193,7 @@ function createValue(
     writeIssues: [],
     dismissIssue: vi.fn(),
     forkingMessageId: () => null,
+    verifyDeletion: vi.fn(),
     isDeleting: () => false,
     isDeleted: () => false,
     error: null,

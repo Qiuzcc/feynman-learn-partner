@@ -18,7 +18,7 @@ import { RunningIndicator } from './running-indicator'
 type ConversationListProps = Partial<
   Pick<
     import('../conversations/conversations-context').ConversationsContextValue,
-    'writeIssues' | 'dismissIssue' | 'forkingMessageId'
+    'writeIssues' | 'verifyDeletion' | 'dismissIssue' | 'forkingMessageId'
   >
 > & {
   organization?: OrganizationActions | undefined
@@ -48,6 +48,7 @@ export function ConversationList({
   onNewInFolder,
   selectedId,
   writeIssues,
+  verifyDeletion,
   dismissIssue,
   forkingMessageId,
   isDeleting,
@@ -277,6 +278,21 @@ export function ConversationList({
           className="px-3 text-meta text-destructive"
         >
           {conversations.find(c => c.id === item.id)?.title} {item.message}{' '}
+          {item.action === 'verify-delete' && (
+            <button onClick={() => void verifyDeletion?.(item.id)}>
+              重新核对
+            </button>
+          )}
+          {item.action === 'open-fork' && (
+            <button
+              onClick={() => {
+                dismissIssue?.(item)
+                void onSelect(item.targetId ?? item.id)
+              }}
+            >
+              打开分支
+            </button>
+          )}
           <button onClick={() => dismissIssue?.(item)}>关闭</button>
         </div>
       ))}

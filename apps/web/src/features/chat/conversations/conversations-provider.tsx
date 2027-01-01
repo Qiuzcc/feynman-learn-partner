@@ -189,13 +189,14 @@ export function ConversationsProvider({
   const { select, loading, loadFailed, retry } = navigationActions
   const { rename, updateModelConfig, isSavingModel } =
     useConversationActions(controls)
-  const { fork, forkingMessageId, remove, isDeleting } = useThreadWrites(
-    controls,
-    navigationActions,
-    isSavingModel,
-    stopAndSettle,
-    clearFailedMove,
-  )
+  const { fork, forkingMessageId, remove, isDeleting, verifyDeletion } =
+    useThreadWrites(
+      controls,
+      navigationActions,
+      isSavingModel,
+      stopAndSettle,
+      clearFailedMove,
+    )
   const retryNavigation = useCallback(() => {
     if (navigationError) void select(navigationError.id)
   }, [navigationError, select])
@@ -218,6 +219,7 @@ export function ConversationsProvider({
       organization,
       sidebar: list.sidebar,
       isDeleting,
+      verifyDeletion,
       isDeleted: list.sidebar.isDeleted,
       conversations,
       draftModelConfig,
@@ -255,6 +257,7 @@ export function ConversationsProvider({
       organization,
       list.sidebar,
       isDeleting,
+      verifyDeletion,
       conversations,
       create,
       draftModelConfig,
