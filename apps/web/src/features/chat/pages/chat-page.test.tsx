@@ -193,7 +193,8 @@ function createValue(
     writeIssues: [],
     dismissIssue: vi.fn(),
     forkingMessageId: () => null,
-    pending: false,
+    isDeleting: () => false,
+    isDeleted: () => false,
     error: null,
     create: vi.fn(),
     ensureDraftThread: vi.fn(async () => 'thread-b'),
@@ -378,7 +379,7 @@ describe('ChatRoute', () => {
         <ConversationsContext.Provider
           value={{
             ...value,
-            lastDeletedThreadId: value.loadedThreadId,
+            isDeleted: id => id === value.loadedThreadId,
             loadedThreadId: 'thread-b',
             conversations: [conversationB],
           }}

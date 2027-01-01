@@ -75,7 +75,7 @@ type Props = {
   row: SidebarRow
   folders: FolderSummary[]
   organization: OrganizationActions
-  pending: boolean
+  disabled: boolean
   onPinError: (error: string) => void
   onRename: () => void
   onDelete: () => void
@@ -84,7 +84,7 @@ export function ConversationMenu({
   row,
   folders,
   organization,
-  pending,
+  disabled,
   onPinError,
   onRename,
   onDelete,
@@ -106,10 +106,7 @@ export function ConversationMenu({
   }
   return (
     <>
-      <ActionMenu
-        label={'会话操作 ' + title}
-        disabled={pending || organization.isPending(id)}
-      >
+      <ActionMenu label={'会话操作 ' + title} disabled={disabled}>
         <Menu.Item
           className={itemClass}
           onClick={() => {

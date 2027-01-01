@@ -3,22 +3,32 @@ import { useMutation, useMutationState } from '@tanstack/react-query'
 import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import type { ConversationControls } from './conversation-controls'
 import type { useConversationNavigation } from './use-conversation-navigation'
-import { forkConversation } from './api'
+import { clearPositionIfMatches } from '@/lib/storage/workspace-storage'
+import { deleteConversation, forkConversation } from './api'
 import { ConversationApiError } from '@/lib/http/request'
 import { errorMessage } from './conversation-error'
 import { runExclusive } from './organization-writes'
 
 type WriteNavigation = Pick<
   ReturnType<typeof useConversationNavigation>,
-  'sequence' | 'offerFork'
+  'sequence' | 'offerFork' | 'onRemoved' | 'beforeDelete'
 >
 type Fork = { id: string; messageId: string; sequence: number }
 const forkKey = ['chat', 'message', 'fork'] as const
 
 export function useThreadWrites(
-  { scope, list, issue, isGenerating }: ConversationControls,
-  { offerFork, sequence }: WriteNavigation,
+  {
+    scope,
+    list,
+    issue,
+    isGenerating,
+    registry,
+    clearDirty,
+  }: ConversationControls,
+  { offerFork, sequence, onRemoved, beforeDelete }: WriteNavigation,
   isSavingModel: (id: string) => boolean,
+  stopAndSettle: (key: string) => Promise<boolean>,
+  clearFailedMove: (id: string) => void,
 ) {
   const client = getWorkspaceQueryClient(scope)
   const { sidebar, upsert } = list
@@ -90,5 +100,59 @@ export function useThreadWrites(
     },
     [scope, issue, isGenerating, isSavingModel, sequence, createFork, sidebar],
   )
-  return { fork, forkingMessageId }
+  const { mutateAsync: destroy } = useMutation(
+    {
+      mutationKey: ['chat', 'thread', 'delete'],
+      mutationFn: async ({ id }: { id: string }) => {
+        scope.signal.throwIfAborted()
+        beforeDelete(id)
+        const target = registry.getRuntimeForThread(id)
+        if (target && (await stopAndSettle(target.runtimeKey)))
+          throw Error('停止生成超时，未删除会话')
+        scope.signal.throwIfAborted()
+        await deleteConversation(scope, id)
+        scope.signal.throwIfAborted()
+        sidebar.removeRow(id)
+        clearPositionIfMatches(scope, 'thread', id)
+        clearDirty(id)
+        clearFailedMove(id)
+        if (target) registry.detachRuntime(target.runtimeKey)
+        onRemoved(id)
+      },
+    },
+    client,
+  )
+  const deleting = useMutationState(
+    {
+      filters: { mutationKey: ['chat', 'thread', 'delete'], status: 'pending' },
+      select: m => (m.state.variables as { id: string }).id,
+    },
+    client,
+  )
+  const isDeleting = useCallback(
+    (id: string) => deleting.includes(id),
+    [deleting],
+  )
+  const remove = useCallback(
+    (id: string) => {
+      if (scope.signal.aborted || sidebar.isDeleted(id)) return
+      if (isSavingModel(id)) {
+        issue({
+          operation: 'delete',
+          id,
+          message: '模型设置保存中，请稍后重试',
+        })
+        return
+      }
+      void runExclusive(scope, 'thread', id, 'delete', async () => {
+        issue({ id, operation: 'delete', message: '' })
+        await destroy({ id })
+      }).catch(error => {
+        if (scope.signal.aborted) return
+        issue({ id, operation: 'delete', message: errorMessage(error) })
+      })
+    },
+    [scope, sidebar, isSavingModel, issue, destroy],
+  )
+  return { fork, forkingMessageId, isDeleting, remove }
 }

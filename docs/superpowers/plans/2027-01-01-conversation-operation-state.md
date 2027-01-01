@@ -110,17 +110,17 @@
 
 **接口** 扩展 Task 3 的 useThreadWrites，输出 remove、`isDeleting(id: string): boolean`。扩展 WriteNavigation，提供 `beforeDelete(id: string): void`、`onRemoved(id: string): void` 和 `recoverSelection(excluded: ReadonlySet<string>): Promise<void>`。后两者也供失效对象清理和后继选择使用。列表接收 isDeleting 和对象错误，继续通过 onDelete 提交。将 Task 4 的成功清理从原 useConversationActions 移入 useThreadWrites，保留单一调用点。
 
-- [ ] 运行 `pnpm --filter web test conversations-provider workspace-recovery conversation-list conversation-section chat-page chat-runtime-host conversation-runtime-slot chat-runtime-integration app-shell` 建立基线。
-- [ ] 增加 `it('deletes B without disturbing A or disabling C')`。用真实确认框发起删除，挂起 DELETE，断言 `expect(inputAfter).toBe(inputBefore)`、`expect(buttonC).toBeEnabled()`、`expect(buttonB).toHaveAttribute('aria-disabled','true')`，焦点与键盘均无法再次提交 B。替换旧整列 disabled 用例，确认分页与 legacy 两种菜单均只禁用冲突项。AppShell 的删除后历史读取断言需允许 signal 参数，仍验证目标和 limit=50。
-- [ ] 增加 `it('prefers B in either completion order when deleting A')`，排列删除确认和历史返回顺序，验证 `expect(screen.getByTestId('loaded')).toHaveTextContent('thread-b')`，A 已删时 B 失败不恢复 A。覆盖并发删 A/B、删除加载中目标、离开聊天、最后一条转草稿、活动文档 409、未释放占位、取消超时和模型保存冲突。超时断言 `expect(apiMocks.deleteConversation).not.toHaveBeenCalled()`。
-- [ ] 复跑本项命令，看到全局禁用、错误自动跳转或停稳前发出 DELETE 的失败。
-- [ ] 删除入口在用户确认后同步检查模型队列和冲突，使用 `runExclusive(scope,'thread',id,'delete',work)` 与 `['chat','thread','delete']`、变量 `{ id }`。beforeDelete 撤销尚未完成的同目标导航。阻止目标打开和同源写入，所有控制项同时落实事件处理与同步命令保护，非当前会话可继续工作。
-- [ ] AppShell 通过现有知识文档 Context 仅检查目标对应的活动任务，已知活动则提示完成或取消，不以 blocksSend 等同活动任务。未知时沿用服务端判断，409 不删行。阻止删除中的目标新建文档任务。stopAndSettle 只观察目标实例和运行占位，订阅 Runtime Store 及必要的 SDK 变化，停稳后才发 DELETE。默认上限 5 秒，超时、退出与完成均释放订阅和定时器。
-- [ ] 204 后调用 Task 4 清理，另清理脏标记和归档重试。onRemoved 同步校验最新选择和当前路由。已离开不拉回，已选 B 不抢占。删除已加载 A 时清空无效回退和旧页，若 B 正在读取则保留其事务。当前文档面板按被删 ID 关闭（用已删集合核对面板关联的 ID，保留按 ID 区分的判断），不依赖可能被别的删除覆盖的单值。
-- [ ] 只在确实缺少有效目标时进入 resolving-next。使用一次删除后 reconcile 的结果，优先 latestThreadId，再按 updatedAt、ID 降序。跳过已删、删除中、不可访问和本轮已失败目标。按 Task 1 统一入口 replace，已有运行时直接复用。无候选则开本地草稿。每个候选至多尝试一次，采用最新有效核对结果，旧核对取消不得触发第二次导航。明确失败恢复当前对象操作并保留原错误映射，不自动重启生成。
-- [ ] 用 Mutation 投影驱动固定槽的局部进度与无障碍说明。移除会话级 pending、pendingRef、runTransition、旧删除逻辑和对应测试替身。Task 2 的消息显示仅依赖导航、错误和挂接状态。检查分页列表、旧版操作按钮、离线新建和改名表单仍有正确保护。
-- [ ] 复跑本项命令，预期通过。复核待删除 B 不卸载 A 的 Portal，创建分支时不再触发旧锁。
-- [ ] 完成全局检查并提交 `refactor(chat): 隔离删除状态并按最新导航选择后继会话`。
+- [x] 运行 `pnpm --filter web test conversations-provider workspace-recovery conversation-list conversation-section chat-page chat-runtime-host conversation-runtime-slot chat-runtime-integration app-shell` 建立基线。
+- [x] 增加 `it('deletes B without disturbing A or disabling C')`。用真实确认框发起删除，挂起 DELETE，断言 `expect(inputAfter).toBe(inputBefore)`、`expect(buttonC).toBeEnabled()`、`expect(buttonB).toHaveAttribute('aria-disabled','true')`，焦点与键盘均无法再次提交 B。替换旧整列 disabled 用例，确认分页与 legacy 两种菜单均只禁用冲突项。AppShell 的删除后历史读取断言需允许 signal 参数，仍验证目标和 limit=50。
+- [x] 增加 `it('prefers B in either completion order when deleting A')`，排列删除确认和历史返回顺序，验证 `expect(screen.getByTestId('loaded')).toHaveTextContent('thread-b')`，A 已删时 B 失败不恢复 A。覆盖并发删 A/B、删除加载中目标、离开聊天、最后一条转草稿、活动文档 409、未释放占位、取消超时和模型保存冲突。超时断言 `expect(apiMocks.deleteConversation).not.toHaveBeenCalled()`。
+- [x] 复跑本项命令，看到全局禁用、错误自动跳转或停稳前发出 DELETE 的失败。
+- [x] 删除入口在用户确认后同步检查模型队列和冲突，使用 `runExclusive(scope,'thread',id,'delete',work)` 与 `['chat','thread','delete']`、变量 `{ id }`。beforeDelete 撤销尚未完成的同目标导航。阻止目标打开和同源写入，所有控制项同时落实事件处理与同步命令保护，非当前会话可继续工作。
+- [x] AppShell 通过现有知识文档 Context 仅检查目标对应的活动任务，已知活动则提示完成或取消，不以 blocksSend 等同活动任务。未知时沿用服务端判断，409 不删行。阻止删除中的目标新建文档任务。stopAndSettle 只观察目标实例和运行占位，订阅 Runtime Store 及必要的 SDK 变化，停稳后才发 DELETE。默认上限 5 秒，超时、退出与完成均释放订阅和定时器。
+- [x] 204 后调用 Task 4 清理，另清理脏标记和归档重试。onRemoved 同步校验最新选择和当前路由。已离开不拉回，已选 B 不抢占。删除已加载 A 时清空无效回退和旧页，若 B 正在读取则保留其事务。当前文档面板按被删 ID 关闭（用已删集合核对面板关联的 ID，保留按 ID 区分的判断），不依赖可能被别的删除覆盖的单值。
+- [x] 只在确实缺少有效目标时进入 resolving-next。使用一次删除后 reconcile 的结果，优先 latestThreadId，再按 updatedAt、ID 降序。跳过已删、删除中、不可访问和本轮已失败目标。按 Task 1 统一入口 replace，已有运行时直接复用。无候选则开本地草稿。每个候选至多尝试一次，采用最新有效核对结果，旧核对取消不得触发第二次导航。明确失败恢复当前对象操作并保留原错误映射，不自动重启生成。
+- [x] 用 Mutation 投影驱动固定槽的局部进度与无障碍说明。移除会话级 pending、pendingRef、runTransition、旧删除逻辑和对应测试替身。Task 2 的消息显示仅依赖导航、错误和挂接状态。检查分页列表、旧版操作按钮、离线新建和改名表单仍有正确保护。
+- [x] 复跑本项命令，预期通过。复核待删除 B 不卸载 A 的 Portal，创建分支时不再触发旧锁。
+- [x] 完成全局检查并提交 `refactor(chat): 隔离删除状态并按最新导航选择后继会话`。
 
 ### Task 6：处理写入结果不确定和删除后的读取失败
 

@@ -90,6 +90,7 @@ export function ConversationRuntimeSlot({
     releaseRun,
     fork,
     forkingMessageId,
+    isDeleting,
   } = useConversationState()
   const canStartRun = useConversations(s => s.canStartRun)
   const scope = useWorkspaceScope()
@@ -512,7 +513,9 @@ export function ConversationRuntimeSlot({
     })
   }, [scope, resolvedThreadId])
   const forking = forkingMessageId(resolvedThreadId)
-  const forkDisabled = !!forking || !!organization?.isPending(resolvedThreadId)
+  const deleting = isDeleting(resolvedThreadId)
+  const forkDisabled =
+    deleting || !!forking || !!organization?.isPending(resolvedThreadId)
   const chatActions = useMemo(
     () => ({
       onEditSubmit: (messageId: string) => {
@@ -543,6 +546,7 @@ export function ConversationRuntimeSlot({
               diagnostic={diagnostic}
               onRetryOffline={retryOffline}
               actions={chatActions}
+              deleting={deleting}
               scope={scope}
               threadId={resolvedThreadId}
               modelConfig={modelConfig}

@@ -2,7 +2,7 @@ import { useThreadWrites } from './use-thread-writes'
 import type { WriteIssue } from './conversations-context'
 import { useOrganizationActions } from './use-organization-actions'
 import { useConversationActions } from './use-conversation-actions'
-import { errorMessage } from './conversation-error'
+
 import { decodePathname } from './conversation-path'
 import { useNavigationIntent } from './use-navigation-intent'
 import { useConversationNavigation } from './use-conversation-navigation'
@@ -64,64 +64,54 @@ export function ConversationsProvider({
     hasMore: false,
     nextCursor: null,
   })
-  const [pending, setPending] = useState(false)
+
   const [error, setError] = useState<string | null>(null)
 
   const runtimeStore = useRuntimeStore(scope.signal)
   const registry = runtimeStore.getInitialState()
   const dirtyThreadIdsRef = useRef(new Set<string>())
-  const pendingRef = useRef(false)
   const stopAndSettle = useCallback(
-    async (runtimeKey: string): Promise<boolean> => {
-      const runtime = runtimeStore
-        .getState()
-        .records.find(record => record.runtimeKey === runtimeKey)?.runtime
-      if (!runtime || !runtime.thread.getState().isRunning) return false
-
-      return new Promise<boolean>(resolve => {
+    (runtimeKey: string) =>
+      new Promise<boolean>(resolve => {
         let finished = false
-        let unsubscribe = () => {}
-        const finish = (timedOut: boolean) => {
+        let tracked:
+          | NonNullable<
+              ReturnType<typeof registry.getRuntimeForThread>
+            >['runtime']
+          | undefined
+        let detach = () => {}
+        function finish(timeout: boolean) {
           if (finished) return
           finished = true
-          clearTimeout(timeout)
+          clearTimeout(timer)
           unsubscribe()
-          resolve(timedOut)
+          detach()
+          scope.signal.removeEventListener('abort', abort)
+          resolve(timeout)
         }
-        const timeout = setTimeout(() => finish(true), settleTimeoutMs)
-
-        unsubscribe = runtime.thread.subscribe(() => {
-          if (!runtime.thread.getState().isRunning) finish(false)
-        })
-        if (!runtime.thread.getState().isRunning) {
-          finish(false)
-          return
+        function abort() {
+          finish(true)
         }
-        runtime.thread.cancelRun()
-      })
-    },
-    [runtimeStore, settleTimeoutMs],
-  )
-
-  const runTransition = useCallback(
-    async (operation: () => Promise<void>): Promise<boolean> => {
-      if (scope.signal.aborted || pendingRef.current) return false
-      pendingRef.current = true
-      setPending(true)
-      setError(null)
-
-      try {
-        await operation()
-        return !scope.signal.aborted
-      } catch (cause) {
-        if (!scope.signal.aborted) setError(errorMessage(cause))
-        return false
-      } finally {
-        pendingRef.current = false
-        if (!scope.signal.aborted) setPending(false)
-      }
-    },
-    [scope],
+        function inspect() {
+          if (finished) return
+          const state = runtimeStore.getState()
+          const runtime = state.records.find(
+            r => r.runtimeKey === runtimeKey,
+          )?.runtime
+          if (runtime?.thread.getState().isRunning) {
+            if (runtime === tracked) return
+            detach()
+            tracked = runtime
+            detach = runtime.thread.subscribe(inspect)
+            runtime.thread.cancelRun()
+          } else if (!state.reservations.has(runtimeKey)) finish(false)
+        }
+        const timer = setTimeout(() => finish(true), settleTimeoutMs)
+        const unsubscribe = runtimeStore.subscribe(inspect)
+        scope.signal.addEventListener('abort', abort, { once: true })
+        inspect()
+      }),
+    [runtimeStore, settleTimeoutMs, scope],
   )
 
   const clearDirty = useCallback((id: string) => {
@@ -162,7 +152,7 @@ export function ConversationsProvider({
     getLoadedId,
     scope,
     pathname,
-    pending,
+
     loadedThreadId,
     setLoadedThreadId,
     setPage,
@@ -170,7 +160,7 @@ export function ConversationsProvider({
     isDirty,
     registry,
     list,
-    runTransition,
+
     setError,
   }
   const {
@@ -196,24 +186,15 @@ export function ConversationsProvider({
     [scope, actions, clearFailedMove],
   )
   const navigationActions = useConversationNavigation(controls, openDraft)
-  const { select, applyConversation, loading, loadFailed, retry } =
-    navigationActions
-  const {
-    isSavingModel,
-    remove,
-    rename,
-    updateModelConfig,
-    lastDeletedThreadId = null,
-  } = useConversationActions(
-    controls,
-    openDraft,
-    applyConversation,
-    stopAndSettle,
-  )
-  const { fork, forkingMessageId } = useThreadWrites(
+  const { select, loading, loadFailed, retry } = navigationActions
+  const { rename, updateModelConfig, isSavingModel } =
+    useConversationActions(controls)
+  const { fork, forkingMessageId, remove, isDeleting } = useThreadWrites(
     controls,
     navigationActions,
     isSavingModel,
+    stopAndSettle,
+    clearFailedMove,
   )
   const retryNavigation = useCallback(() => {
     if (navigationError) void select(navigationError.id)
@@ -236,7 +217,8 @@ export function ConversationsProvider({
       retryMove,
       organization,
       sidebar: list.sidebar,
-      lastDeletedThreadId,
+      isDeleting,
+      isDeleted: list.sidebar.isDeleted,
       conversations,
       draftModelConfig,
       setDraftModelConfig,
@@ -249,7 +231,7 @@ export function ConversationsProvider({
       navigationError,
       retryNavigation,
       selectedThreadId: navigation ? navigation.targetId : loadedThreadId,
-      pending,
+
       error: navigationError?.message ?? error,
       create,
       ensureDraftThread,
@@ -272,7 +254,7 @@ export function ConversationsProvider({
       retryMove,
       organization,
       list.sidebar,
-      lastDeletedThreadId,
+      isDeleting,
       conversations,
       create,
       draftModelConfig,
@@ -290,7 +272,7 @@ export function ConversationsProvider({
       retryNavigation,
       markThreadDirty,
       page,
-      pending,
+
       previewTitle,
       registry,
       runtimeStore,

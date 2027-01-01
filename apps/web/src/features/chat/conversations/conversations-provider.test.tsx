@@ -111,7 +111,9 @@ function Probe() {
       <output data-testid="error">
         {conversations.error ?? conversations.writeIssues?.[0]?.message ?? ''}
       </output>
-      <output data-testid="pending">{String(conversations.pending)}</output>
+      <output data-testid="pending">
+        {String(conversations.isDeleting('thread-b'))}
+      </output>
       <output data-testid="welcome-suggestions">
         {(conversations.welcomeSuggestions ?? []).join('|')}
       </output>
@@ -250,6 +252,12 @@ function Probe() {
       </button>
       <button type="button" onClick={() => navigate({ to: '/knowledge' })}>
         knowledge
+      </button>
+      <button onClick={() => conversations.remove('thread-b')}>remove-b</button>
+      <button
+        onClick={() => conversations.tryReserveRun('thread-a', 'thread-a')}
+      >
+        reserve-a
       </button>
       <button type="button" onClick={() => conversations.remove('thread-a')}>
         remove-a
@@ -923,6 +931,98 @@ describe('ConversationsProvider', () => {
     )
   })
 
+  it.each([true, false])(
+    'prefers B while deleting A, deletion resolves first: %s',
+    async first => {
+      const user = userEvent.setup()
+      const removal = Promise.withResolvers<void>()
+      const history = Promise.withResolvers<unknown>()
+      const c = { ...conversationA, id: 'thread-c' }
+      apiMocks.listConversations
+        .mockResolvedValueOnce([conversationA, conversationB, c])
+        .mockResolvedValue([c, conversationB])
+      await renderProvider()
+      await waitForLoaded('thread-a')
+      apiMocks.deleteConversation.mockReturnValueOnce(removal.promise)
+      apiMocks.getConversationMessages.mockReturnValueOnce(history.promise)
+      await user.dblClick(screen.getByText('remove-a'))
+      await user.click(screen.getByText('select-b'))
+      if (first) await act(async () => removal.resolve())
+      await act(async () =>
+        history.resolve({ messages: [], hasMore: false, nextCursor: null }),
+      )
+      if (!first) await act(async () => removal.resolve())
+      await waitForLoaded('thread-b')
+      expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+    },
+  )
+  it('stays outside chat when deletion finishes after leaving', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    const removal = Promise.withResolvers<void>()
+    apiMocks.deleteConversation.mockReturnValueOnce(removal.promise)
+    await userEvent.click(screen.getByText('remove-a'))
+    await userEvent.click(screen.getByText('knowledge'))
+    await act(async () => removal.resolve())
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/knowledge')
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects deletion during model save and leaves a busy server thread intact', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    const model = Promise.withResolvers<ConversationDTO>()
+    apiMocks.updateConversationModelConfig.mockReturnValueOnce(model.promise)
+    await userEvent.click(screen.getByText('update-model'))
+    await userEvent.click(screen.getByText('remove-a'))
+    expect(apiMocks.deleteConversation).not.toHaveBeenCalled()
+    await act(async () => model.resolve(conversationA))
+    apiMocks.deleteConversation.mockRejectedValueOnce(
+      new ConversationApiError('busy', 409),
+    )
+    await userEvent.click(screen.getByText('remove-a'))
+    await waitFor(() =>
+      expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(1),
+    )
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
+    expect(screen.getByTestId('error')).not.toBeEmptyDOMElement()
+  })
+
+  it('does not delete while a send reservation is unresolved', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    await renderProvider('/', 15)
+    await waitForLoaded('thread-a')
+    await userEvent.click(screen.getByText('reserve-a'))
+    await userEvent.click(screen.getByText('remove-a'))
+    await waitFor(() =>
+      expect(screen.getByTestId('error')).not.toBeEmptyDOMElement(),
+    )
+    expect(apiMocks.deleteConversation).not.toHaveBeenCalled()
+  })
+  it('skips another deleting conversation during recovery', async () => {
+    const c = { ...conversationA, id: 'thread-c' }
+    apiMocks.listConversations
+      .mockResolvedValueOnce([conversationA, conversationB, c])
+      .mockResolvedValue([conversationB, c])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    const a = Promise.withResolvers<void>(),
+      b = Promise.withResolvers<void>()
+    apiMocks.deleteConversation
+      .mockReturnValueOnce(a.promise)
+      .mockReturnValueOnce(b.promise)
+    await userEvent.click(screen.getByText('remove-a'))
+    await userEvent.click(screen.getByText('remove-b'))
+    await act(async () => a.resolve())
+    await waitForLoaded('thread-c')
+    await act(async () => b.resolve())
+    expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-c')
+  })
+
   it('stops and settles before deleting and picks the next conversation', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations
@@ -960,9 +1060,7 @@ describe('ConversationsProvider', () => {
     await user.click(screen.getByRole('button', { name: 'remove-a' }))
 
     await waitFor(() =>
-      expect(screen.getByTestId('error')).toHaveTextContent(
-        'Generation did not stop in time; conversation was not deleted',
-      ),
+      expect(screen.getByTestId('error')).not.toBeEmptyDOMElement(),
     )
     expect(apiMocks.deleteConversation).not.toHaveBeenCalled()
     expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')

@@ -35,7 +35,7 @@ const conversations = [
 
 function renderConversationList(
   options: {
-    pending?: boolean
+    deleting?: string
     sidebar?: Sidebar
     items?: ConversationDTO[]
     selectedId?: string | null
@@ -60,7 +60,7 @@ function renderConversationList(
       selectedId={
         options.selectedId === undefined ? 'thread-a' : options.selectedId
       }
-      pending={options.pending ?? false}
+      isDeleting={id => options.deleting === id}
       runningThreadIds={options.runningThreadIds ?? []}
       now={NOW}
       {...handlers}
@@ -149,12 +149,16 @@ describe('ConversationList', () => {
     expect(handlers.onDelete).toHaveBeenCalledWith('thread-a')
   })
 
-  it('disables conversation actions while pending', () => {
-    renderConversationList({ pending: true })
+  it('blocks keyboard activation only on the deleting row', async () => {
+    const { onSelect } = renderConversationList({ deleting: 'thread-a' })
+    const button = screen.getByRole('button', { name: '打开 Conversation A' })
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(onSelect).not.toHaveBeenCalled()
 
     expect(
       screen.getByRole('button', { name: '打开 Conversation B' }),
-    ).toBeDisabled()
+    ).toBeEnabled()
     expect(
       screen.getByRole('button', { name: '重命名 Conversation A' }),
     ).toBeDisabled()

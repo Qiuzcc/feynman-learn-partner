@@ -22,6 +22,7 @@ import { readPosition, writePosition } from '@/lib/storage/workspace-storage'
 import { ConversationApiError } from '@/lib/http/request'
 
 import type { Navigation, Ticket } from './use-navigation-intent'
+import { activeThreadWrite } from './organization-writes'
 import { errorMessage } from './conversation-error'
 import { parseChatThreadId, decodePathname } from './conversation-path'
 import type {
@@ -103,7 +104,11 @@ export function useConversationNavigation(
     [activateRuntime, scope, upsert, setLoadedThreadId, setPage, clearDirty],
   )
 
-  const { snapshot } = list.sidebar
+  const { snapshot, isDeleted, reconcile } = list.sidebar
+  const unavailable = useCallback(
+    (id: string) => isDeleted(id) || activeThreadWrite(scope, id) === 'delete',
+    [scope, isDeleted],
+  )
   const routeId = useCallback(
     () => parseChatThreadId(decodePathname(router.state.location.pathname)),
     [router],
@@ -137,10 +142,10 @@ export function useConversationNavigation(
       page?: ConversationMessagesPage,
     ) => {
       const seq = ticket.sequence
-      if (!intent.current(seq)) return false
+      if (!intent.current(seq) || unavailable(id)) return false
       intent.advance(seq, 'committing', id)
       await changeRoute(id, replace, ticket)
-      if (!intent.current(seq)) return false
+      if (!intent.current(seq) || unavailable(id)) return false
       const existing = getRuntimeForThread(id)
       if (existing) {
         setActiveRuntimeKey(existing.runtimeKey)
@@ -157,6 +162,7 @@ export function useConversationNavigation(
     [
       intent,
       changeRoute,
+      unavailable,
       getRuntimeForThread,
       setActiveRuntimeKey,
       setPage,
@@ -230,6 +236,81 @@ export function useConversationNavigation(
     setError,
   ])
 
+  const recoverSelection = useCallback(
+    async (excluded: ReadonlySet<string>) => {
+      if (scope.signal.aborted || !routeId()) return
+      const ticket = intent.begin('delete', null, 'resolving-next')
+      const valid = () => intent.current(ticket.sequence)
+      try {
+        const state = await reconcile().catch(() => snapshot())
+        if (!valid()) return
+        const rows = [...state.byId.values()]
+          .map(r => r.conversation)
+          .sort(
+            (a, b) =>
+              b.updatedAt.localeCompare(a.updatedAt) ||
+              b.id.localeCompare(a.id),
+          )
+        for (const id of new Set([
+          state.latestThreadId,
+          ...rows.map(r => r.id),
+        ])) {
+          if (!id || unavailable(id) || excluded.has(id)) continue
+          try {
+            const ok = await loadTarget(ticket, id, true)
+            if (!valid() || ok === true) return
+          } catch (error) {
+            if (!valid()) return
+            await changeRoute(id, true, ticket).catch(() => {})
+            if (valid()) intent.report({ id, message: errorMessage(error) })
+            return
+          }
+        }
+        if (valid()) openDraft(true)
+      } finally {
+        intent.finish(ticket.sequence)
+      }
+    },
+    [
+      scope,
+      routeId,
+      intent,
+      reconcile,
+      snapshot,
+      unavailable,
+      loadTarget,
+      changeRoute,
+      openDraft,
+    ],
+  )
+
+  const beforeDelete = useCallback(
+    (id: string) => {
+      if (intent.read()?.targetId === id) intent.invalidate()
+    },
+    [intent],
+  )
+  const onRemoved = useCallback(
+    (id: string) => {
+      if (getLoadedId() === id) {
+        setLoadedThreadId(null)
+        setPage({ messages: [], hasMore: false, nextCursor: null })
+      }
+      if (!getLoadedId() && !intent.read() && routeId()) {
+        void recoverSelection(new Set([id]))
+      } else void reconcile().catch(() => {})
+    },
+    [
+      getLoadedId,
+      setLoadedThreadId,
+      setPage,
+      intent,
+      routeId,
+      recoverSelection,
+      reconcile,
+    ],
+  )
+
   const inFlight = useRef<{
     sequence: number
     promise: Promise<boolean>
@@ -237,6 +318,16 @@ export function useConversationNavigation(
   const select = useCallback(
     (id: string, source: Navigation['source'] = 'select'): Promise<boolean> => {
       if (scope.signal.aborted) return Promise.resolve(false)
+      if (unavailable(id)) {
+        const current = getLoadedId()
+        if (source === 'url' && current && current !== id)
+          void router.navigate({
+            to: '/chat/$threadId',
+            params: { threadId: current },
+            replace: true,
+          })
+        return Promise.resolve(false)
+      }
       const active = intent.read()
       if (
         !active &&
@@ -277,6 +368,8 @@ export function useConversationNavigation(
               writePosition(scope, 'thread', fallback)
             intent.report({ id, message })
           }
+        } else if (!fallback && routeId()) {
+          await recoverSelection(new Set([id]))
         } else openDraft(true)
         return false
       })().finally(() => {
@@ -291,6 +384,9 @@ export function useConversationNavigation(
       intent,
       scope,
       getLoadedId,
+      unavailable,
+      router,
+      recoverSelection,
       routeId,
       openDraft,
       loadTarget,
@@ -367,6 +463,9 @@ export function useConversationNavigation(
     setAttempt(value => value + 1)
   }
   return {
+    beforeDelete,
+    onRemoved,
+    recoverSelection,
     offerFork,
     sequence: intent.sequence,
     select,

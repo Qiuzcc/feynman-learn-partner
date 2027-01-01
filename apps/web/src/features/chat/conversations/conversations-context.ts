@@ -34,7 +34,8 @@ export type ConversationsContextValue = Pick<
 > & {
   organization?: import('./use-organization-actions').OrganizationActions
   sidebar?: import('./use-sidebar-pages').Sidebar
-  lastDeletedThreadId?: string | null
+  isDeleting: (id: string) => boolean
+  isDeleted: (id: string) => boolean
   conversations: ConversationDTO[]
   draftModelConfig: ConversationModelConfigInput | null
   setDraftModelConfig: (input: ConversationModelConfigInput | null) => void
@@ -43,7 +44,7 @@ export type ConversationsContextValue = Pick<
     input: ConversationModelConfigInput,
   ) => Promise<{ ok: true } | { ok: false; message: string }>
   welcomeSuggestions: readonly string[]
-  /** 消息已经就绪的会话；URL 表达"想看哪个"，这里表达"内容是哪个"。 */
+  /** 正在加载的目标优先，用于标题和侧栏高亮。 */
   selectedThreadId: string | null
   navigation: import('./use-navigation-intent').Navigation | null
   navigationError: import('./use-navigation-intent').NavigationError | null
@@ -51,7 +52,6 @@ export type ConversationsContextValue = Pick<
   loadedThreadId: string | null
   page: ConversationMessagesPage
   loading: boolean
-  pending: boolean
   error: string | null
   createInFolder?: (folderId: string) => void
   draftFolderId?: string | null

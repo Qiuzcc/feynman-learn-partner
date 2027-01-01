@@ -73,11 +73,11 @@ export function ChatPage({
     draftFolderId,
     failedMoves,
     retryMove,
-    lastDeletedThreadId,
+    isDeleted,
     conversations,
     loadedThreadId,
     page,
-    pending,
+
     navigation,
     selectedThreadId,
     navigationError,
@@ -100,9 +100,7 @@ export function ChatPage({
     state.records.find(record => record.threadId === loadedThreadId),
   )
   const visibleKey =
-    pending ||
-    (navigation && selected !== loadedThreadId) ||
-    !runtimeRecord?.runtime
+    (navigation && selected !== loadedThreadId) || !runtimeRecord?.runtime
       ? null
       : runtimeRecord.runtimeKey
   const runtimeViewRef = useChatRuntimeViewRef(visibleKey)
@@ -162,10 +160,10 @@ export function ChatPage({
     const previous = previousThreadIdRef.current
     if (previous === loadedThreadId) return
     previousThreadIdRef.current = loadedThreadId
-    if (previous !== null && (isDraft || lastDeletedThreadId === previous)) {
+    if (previous !== null && (isDraft || isDeleted(previous))) {
       setKnowledgeDocOpen(false)
     }
-  }, [lastDeletedThreadId, isDraft, loadedThreadId])
+  }, [isDeleted, isDraft, loadedThreadId])
 
   const title =
     conversations.find(conversation => conversation.id === selected)?.title ??

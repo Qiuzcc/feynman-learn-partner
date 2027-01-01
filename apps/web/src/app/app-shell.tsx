@@ -15,6 +15,8 @@ import { useAuth } from '@/features/auth/auth-context'
 import { useSession } from '@/features/auth/session-provider'
 import { Outlet, useMatches } from '@tanstack/react-router'
 
+import { useOptionalKnowledgeDocContext } from '@/features/knowledge-doc/knowledge-doc-context'
+import { isActiveRun } from '@/features/knowledge-doc/use-knowledge-doc-run'
 import { AppSidebar } from './app-sidebar'
 import { NewConversationButton } from '@/features/chat/components/new-conversation-button'
 import { WorkspaceLayoutProvider } from '@/components/workspace/workspace-context'
@@ -32,6 +34,7 @@ const PANEL_IDS = [SIDEBAR_PANEL_ID, CONTENT_PANEL_ID]
 
 /** 应用外壳：左侧固定边栏 + 右侧整块路由区域（文件路由经 Outlet 渲染）。 */
 export function AppShell({ offline = false }: { offline?: boolean }) {
+  const knowledgeDoc = useOptionalKnowledgeDocContext()
   const chat = useContext(ConversationsContext)
   const runningThreadIds = useOptionalConversations(
     state => state?.runningThreadIds,
@@ -126,7 +129,12 @@ export function AppShell({ offline = false }: { offline?: boolean }) {
           writeIssues={chat.writeIssues}
           dismissIssue={chat.dismissIssue}
           forkingMessageId={chat.forkingMessageId}
-          pending={chat.pending}
+          isDeleting={chat.isDeleting}
+          blockedDeletionId={
+            knowledgeDoc?.run && isActiveRun(knowledgeDoc.run)
+              ? knowledgeDoc.threadId
+              : null
+          }
           runningThreadIds={runningThreadIds}
           onSelect={id => {
             setDrawer(false)

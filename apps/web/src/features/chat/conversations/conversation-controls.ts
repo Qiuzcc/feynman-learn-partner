@@ -12,7 +12,6 @@ export type ConversationControls = {
   getLoadedId: () => string | null
   scope: Scope
   pathname: string
-  pending: boolean
   loadedThreadId: string | null
   setLoadedThreadId: (id: string | null) => void
   setPage: (page: ConversationMessagesPage) => void
@@ -20,7 +19,6 @@ export type ConversationControls = {
   isDirty: (id: string) => boolean
   registry: ChatRuntimeRegistry
   list: ReturnType<typeof useConversationList>
-  runTransition: (operation: () => Promise<void>) => Promise<boolean>
   setError: (error: string | null) => void
 }
 export type DraftControls = Required<
