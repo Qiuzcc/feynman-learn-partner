@@ -2,7 +2,7 @@ import { useConversations } from '@/features/chat/conversations/conversations-co
 
 /** 首屏解析中的 `/` 路由；首屏加载失败时错误必须可见，不能停在永久空白。 */
 export function LandingPage() {
-  const { error } = useConversations()
+  const error = useConversations(state => state.error)
   if (error) {
     return (
       <main className="flex h-full items-start justify-center p-4">

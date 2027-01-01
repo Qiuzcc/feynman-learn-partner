@@ -1285,3 +1285,35 @@ it('keeps the active conversation after the server rejects deletion', async () =
   expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
   expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(1)
 })
+
+it('isolates an active-key subscriber from unrelated reservations', async () => {
+  apiMocks.listConversations.mockResolvedValue([conversationA])
+  const renders = vi.fn()
+  function Active() {
+    const key = useConversations(state => state.activeRuntimeKey)
+    renders(key)
+    return <span>{String(key)}</span>
+  }
+  function Controls() {
+    const { tryReserveRun, runningThreadIds } = useConversations()
+    return (
+      <button onClick={() => tryReserveRun('other', 'other')}>
+        {runningThreadIds.includes('other') ? 'reserved' : 'reserve'}
+      </button>
+    )
+  }
+  await renderWithProbeRouter(
+    <WorkspaceScopeProvider scope={testScope}>
+      <ConversationsProvider>
+        <Active />
+        <Controls />
+      </ConversationsProvider>
+    </WorkspaceScopeProvider>,
+    { initialEntries: ['/chat/thread-a'] },
+  )
+  await waitFor(() => expect(renders).toHaveBeenLastCalledWith('thread-a'))
+  renders.mockClear()
+  await userEvent.click(screen.getByText('reserve'))
+  await screen.findByText('reserved')
+  expect(renders).not.toHaveBeenCalled()
+})

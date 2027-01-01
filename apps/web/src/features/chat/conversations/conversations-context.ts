@@ -1,5 +1,7 @@
 import type { UIMessage } from 'ai'
-import { createContext, useContext } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import type { createRuntimeStore } from './runtime-store'
+import { createContext, useContext, useSyncExternalStore } from 'react'
 
 import type {
   ConversationDTO,
@@ -56,10 +58,72 @@ export type ConversationsContextValue = Pick<
   applyGeneratedTitle: (threadId: string, title: string) => void
 }
 
-export const ConversationsContext =
-  createContext<ConversationsContextValue | null>(null)
+type RuntimeFields =
+  | 'records'
+  | 'activeRuntimeKey'
+  | 'runningRuntimeKeys'
+  | 'runningThreadIds'
+  | 'canStartRun'
+export type LiveConversationsValue = Omit<
+  ConversationsContextValue,
+  RuntimeFields
+> & {
+  runtimeStore: ReturnType<typeof createRuntimeStore>
+}
+export const ConversationsContext = createContext<
+  LiveConversationsValue | ConversationsContextValue | null
+>(null)
 
-export function useConversations(): ConversationsContextValue {
+const noopSubscribe = () => () => {}
+export function useOptionalConversations<T>(
+  select: (value: ConversationsContextValue | null) => T,
+): T {
+  const value = useContext(ConversationsContext)
+  const selectStable = useShallow(select)
+  const store = value && 'runtimeStore' in value ? value.runtimeStore : null
+  const snapshot = () => {
+    if (!value || !('runtimeStore' in value)) return selectStable(value)
+    const {
+      records,
+      activeRuntimeKey,
+      runningRuntimeKeys,
+      runningThreadIds,
+      canStartRun,
+    } = value.runtimeStore.getState()
+    return selectStable({
+      ...value,
+      records,
+      activeRuntimeKey,
+      runningRuntimeKeys,
+      runningThreadIds,
+      canStartRun,
+    })
+  }
+  return useSyncExternalStore(
+    store?.subscribe ?? noopSubscribe,
+    snapshot,
+    snapshot,
+  )
+}
+
+export function useConversations<T>(
+  select: (state: ConversationsContextValue) => T,
+): T
+export function useConversations(): ConversationsContextValue
+export function useConversations<T>(
+  select?: (state: ConversationsContextValue) => T,
+) {
+  return useOptionalConversations(value => {
+    if (!value) throw new Error('ConversationsProvider is missing')
+    return select ? select(value) : value
+  })
+}
+
+// Consumers of navigation and commands don't need a runtime subscription.
+export function useConversationState(): Omit<
+  ConversationsContextValue,
+  RuntimeFields
+> {
   const value = useContext(ConversationsContext)
   if (!value) throw new Error('ConversationsProvider is missing')
   return value

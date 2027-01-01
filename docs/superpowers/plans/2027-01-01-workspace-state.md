@@ -112,15 +112,15 @@
 
 ### Task 11：迁移运行时注册表
 
-- [ ] 扩展 C/chat-runtime-registry.test.ts，运行 `pnpm --filter web test chat-runtime-registry`。断言同时预占上限 3、第四个拒绝、释放后可再申请、重复清理安全。
-- [ ] 在 C/chat-runtime-registry.ts 保持 `useChatRuntimeRegistry(signal?: AbortSignal): ChatRuntimeRegistry`，新增 C/runtime-store.ts 的 `createRuntimeStore()` 使用 Zustand vanilla。同一工作区一个注册表，按 runtimeKey 同步预占与释放，派生运行列表及计数，Scope 终止 detachAll。
-- [ ] 复跑并提交 `refactor(chat): 使用 Zustand 管理运行时注册与并发占位`。
+- [x] 扩展 C/chat-runtime-registry.test.ts，运行 `pnpm --filter web test chat-runtime-registry`。断言同时预占上限 3、第四个拒绝、释放后可再申请、重复清理安全。
+- [x] 在 C/chat-runtime-registry.ts 保持 `useChatRuntimeRegistry(signal?: AbortSignal): ChatRuntimeRegistry`，新增 C/runtime-store.ts 的 `createRuntimeStore()` 使用 Zustand vanilla。同一工作区一个注册表，按 runtimeKey 同步预占与释放，派生运行列表及计数，Scope 终止 detachAll。
+- [x] 复跑并提交 `refactor(chat): 使用 Zustand 管理运行时注册与并发占位`。
 
 ### Task 12：收窄运行时订阅
 
-- [ ] 在 C/conversations-provider.test.tsx 添加独立消费者渲染计数。运行 `pnpm --filter web test conversations-provider chat-runtime-registry`。
-- [ ] 修改 C/conversations-provider.tsx、C/conversations-context.ts、W/features/chat/runtime/chat-runtime-host.tsx，传递稳定实例，按 selector 订阅。删除重复状态和同步引用，保留 SDK 的消息与流生命周期。
-- [ ] 复跑并实测三会话生成时切换、停止、草稿转正式、退出。无关订阅者不因其他会话生成状态变化重渲染。提交 `perf(chat): 缩小运行时状态订阅范围`。
+- [x] 在 C/conversations-provider.test.tsx 添加独立消费者渲染计数。运行 `pnpm --filter web test conversations-provider chat-runtime-registry`。
+- [x] 修改 C/conversations-provider.tsx、C/conversations-context.ts、W/features/chat/runtime/chat-runtime-host.tsx，传递稳定实例，按 selector 订阅。删除重复状态和同步引用，保留 SDK 的消息与流生命周期。
+- [x] 复跑并实测三会话生成时切换、停止、草稿转正式、退出。无关订阅者不因其他会话生成状态变化重渲染。提交 `perf(chat): 缩小运行时状态订阅范围`。
 
 ## 第五阶段 · 知识库列表 · refactor/knowledge-library-query
 

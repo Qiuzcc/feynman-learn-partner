@@ -20,7 +20,10 @@ import { NewConversationButton } from '@/features/chat/components/new-conversati
 import { WorkspaceLayoutProvider } from '@/components/workspace/workspace-context'
 import { workspaceLayoutStorage } from '@/components/workspace/workspace-layout-storage'
 import { WorkspaceSeparator } from '@/components/workspace/workspace-separator'
-import { ConversationsContext } from '@/features/chat/conversations/conversations-context'
+import {
+  ConversationsContext,
+  useOptionalConversations,
+} from '@/features/chat/conversations/conversations-context'
 
 const SIDEBAR_PANEL_ID = 'sidebar'
 const CONTENT_PANEL_ID = 'content'
@@ -30,6 +33,9 @@ const PANEL_IDS = [SIDEBAR_PANEL_ID, CONTENT_PANEL_ID]
 /** 应用外壳：左侧固定边栏 + 右侧整块路由区域（文件路由经 Outlet 渲染）。 */
 export function AppShell({ offline = false }: { offline?: boolean }) {
   const chat = useContext(ConversationsContext)
+  const runningThreadIds = useOptionalConversations(
+    state => state?.runningThreadIds,
+  )
   const { openAuth } = useAuth()
   const { state } = useSession()
   const route = useMatches({ select: matches => matches.at(-1)?.routeId })
@@ -116,7 +122,7 @@ export function AppShell({ offline = false }: { offline?: boolean }) {
           }}
           selectedId={route === '/chat/$threadId' ? chat.loadedThreadId : null}
           pending={chat.pending}
-          runningThreadIds={chat.runningThreadIds}
+          runningThreadIds={runningThreadIds}
           onSelect={id => {
             setDrawer(false)
             return chat.select(id)

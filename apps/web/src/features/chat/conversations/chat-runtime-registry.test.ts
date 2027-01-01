@@ -275,3 +275,23 @@ it('does not reactivate a cancelled workspace from a late callback', () => {
   expect(result.current.records).toEqual([])
   expect(registry.tryReserveRun('late', 'late')).toBe(false)
 })
+
+it('publishes synchronous reservations and ignores repeated cleanup', async () => {
+  const { createRuntimeStore } = await import('./runtime-store')
+  const store = createRuntimeStore()
+  const { tryReserveRun, releaseRun, detachAll } = store.getState()
+  expect(['a', 'b', 'c', 'd'].map(key => tryReserveRun(key, key))).toEqual([
+    true,
+    true,
+    true,
+    false,
+  ])
+  expect(store.getState().runningCount).toBe(3)
+  releaseRun('b')
+  releaseRun('b')
+  expect(tryReserveRun('d', 'd')).toBe(true)
+  expect(store.getState().runningRuntimeKeys).toEqual(['a', 'c', 'd'])
+  detachAll()
+  detachAll()
+  expect(store.getState().runningCount).toBe(0)
+})
