@@ -26,6 +26,8 @@ const encryptionKey = randomBytes(32).toString('base64')
 let pools: Awaited<ReturnType<typeof prepareBackendDatabase>>
 const servers: Awaited<ReturnType<typeof startBackend>>[] = []
 const users: string[] = []
+let tooLong = false
+let highUsage = false
 let ids = firstIds
 let during: (() => Promise<void>) | undefined
 let hookResult: Promise<void> | undefined
@@ -41,6 +43,11 @@ const provider = createServer(async (req, res) => {
   const body = JSON.parse(raw)
   const input = JSON.parse(body.messages.at(-1).content)
   inputs.push(input)
+  if (tooLong) {
+    res.writeHead(413, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ error: { message: 'request refused' } }))
+    return
+  }
   const knowledgePoints = ids.map((id, i) => ({
     id,
     name: '要点' + id,
@@ -57,6 +64,13 @@ const provider = createServer(async (req, res) => {
   res.end(
     JSON.stringify({
       id: 'reply',
+      ...(highUsage && {
+        usage: {
+          prompt_tokens: 209000,
+          completion_tokens: 1000,
+          total_tokens: 210000,
+        },
+      }),
       created: 1,
       model: 'local',
       choices: [
@@ -97,6 +111,8 @@ before(async () => {
     )
 })
 beforeEach(() => {
+  tooLong = false
+  highUsage = false
   ids = firstIds
   signals.length = 0
   inputs.length = 0
@@ -109,7 +125,11 @@ after(async () => {
   if (users.length) await pools.db.delete(user).where(inArray(user.id, users))
   await pools?.close()
 })
-async function fixture(configure = true) {
+async function fixture(
+  configure = true,
+  contextWindow = 200000,
+  contextUsageLimit = 200000,
+) {
   const { userId, cookie } = await registerClient(url)
   users.push(userId)
   if (configure) {
@@ -137,10 +157,12 @@ async function fixture(configure = true) {
       id: defaultModelEntryId,
       connectionId,
       modelId: 'local',
-      contextWindow: 200000,
+      contextWindow,
       reasoningLevels: '["high"]',
     })
-    await pools.db.insert(userSettings).values({ userId, defaultModelEntryId })
+    await pools.db
+      .insert(userSettings)
+      .values({ userId, defaultModelEntryId, contextUsageLimit })
   }
   const store = sessionsFor({ userId }, pools.db)
   const documents = documentsFor({ userId }, pools.db)
@@ -181,6 +203,29 @@ function edit(
     edits: [{ segmentId: session.segments[0]!.id, text }],
   })
 }
+
+test('超过聊天预算的有效报告仍保存，供应商拒绝后可重试', async () => {
+  const { store, record, submit } = await fixture(true, 1000000)
+  highUsage = true
+  const session = await record()
+  const first = await read(await submit(session))
+  assert.deepEqual((await store.get(session.id)).reports, [first])
+  const next = await edit(store, session, '第二轮')
+  tooLong = true
+  assert.equal((await submit(next)).status, 413)
+  const saved = await store.get(session.id)
+  assert.deepEqual(saved.reports, [first])
+  assert.deepEqual(saved.segments, next.segments)
+  tooLong = false
+  assert.equal((await read(await submit(next))).round, 2)
+  assert.equal(inputs.length, 3)
+})
+
+test('历史聊天偏好超过当前模型窗口仍能发起评估', async () => {
+  const { record, submit } = await fixture(true, 128000, 1000000)
+  await read(await submit(await record()))
+  assert.equal(inputs.length, 1)
+})
 
 async function nextSessionIds() {
   const { record, submit } = await fixture()

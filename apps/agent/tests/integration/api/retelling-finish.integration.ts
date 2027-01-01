@@ -104,7 +104,6 @@ async function fixture() {
   const save = createSaveReport(pools.db, async () => ({
     model,
     providerOptions: undefined,
-    contextLimit: 200000,
   }))
   async function assess(documentId = doc.id) {
     const session = await store.create({ documentId, mode: 'closed' })
