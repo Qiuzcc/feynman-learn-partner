@@ -1,5 +1,12 @@
+import { useQuery } from '@tanstack/react-query'
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
+import {
+  settingsOptions,
+  acceptSettings,
+  readSettings,
+} from '../settings-query'
 import { readPublicStatus } from '@/lib/http/public-services'
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ModelEntry, SettingsResponse } from '@/lib/http/rpc-types'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { ConversationApiError } from '@/lib/http/request'
@@ -13,101 +20,65 @@ export type ModelOptions = {
   status: 'loading' | 'ready' | 'error'
 }
 
-function createStore(scope: Scope) {
-  const listeners = new Set<() => void>()
-  let snapshot: ModelOptions = { models: [], defaults: null, status: 'loading' }
-  let generation = 0
-  let version = -1
-
-  function publish(next: ModelOptions) {
-    snapshot = next
-    listeners.forEach(listener => listener())
-  }
-
-  function accept(view: SettingsView) {
-    if (scope.signal.aborted || view.version < version) return
-    generation++
-    version = view.version
-    publish({
-      models: view.models.filter(model => model.status === 'connected'),
-      defaults: view.conversationDefaults,
-      status: 'ready',
-    })
-  }
-
-  function load() {
-    const current = ++generation
-    if (scope.kind === 'anonymous') {
-      void readPublicStatus(scope.signal, scope)
-        .then(status => {
-          if (current !== generation || scope.signal.aborted) return
-          publish({
-            status: 'ready',
-            models: [],
-            publicName: status?.model.displayName ?? '公共模型',
-            defaults: status?.model.modelEntryId
-              ? {
-                  modelEntryId: status.model.modelEntryId,
-                  reasoningLevel: null,
-                  contextUsageLimit: null,
-                }
-              : null,
-          })
-        })
-        .catch(() => {
-          if (!scope.signal.aborted)
-            publish({ models: [], defaults: null, status: 'error' })
-        })
-      return
-    }
-    settingsApi(scope)
-      .getSettings()
-      .then(view => {
-        if (current === generation) accept(view)
-      })
-      .catch(() => {
-        if (current === generation && !scope.signal.aborted) {
-          publish({ models: [], defaults: null, status: 'error' })
-        }
-      })
-  }
-
+function selectModels(view: SettingsView): ModelOptions {
   return {
-    accept,
-    load,
-    getSnapshot: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener)
-      if (!generation) load()
-      return () => {
-        listeners.delete(listener)
+    models: view.models.filter(model => model.status === 'connected'),
+    defaults: view.conversationDefaults,
+    status: 'ready',
+  }
+}
+function publicOptions(scope: Scope) {
+  return {
+    queryKey: ['public-model'] as const,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<ModelOptions> => {
+      const status = await readPublicStatus(scope.signal, scope)
+      return {
+        status: 'ready',
+        models: [],
+        publicName: status?.model.displayName ?? '公共模型',
+        defaults: status?.model.modelEntryId
+          ? {
+              modelEntryId: status.model.modelEntryId,
+              reasoningLevel: null,
+              contextUsageLimit: null,
+            }
+          : null,
       }
     },
   }
 }
-
-const stores = new WeakMap<Scope, ReturnType<typeof createStore>>()
-function storeFor(scope: Scope) {
-  let store = stores.get(scope)
-  if (!store) {
-    store = createStore(scope)
-    stores.set(scope, store)
-  }
-  return store
-}
-
 export function useModelOptions(): ModelOptions {
   const scope = useWorkspaceScope()
-  const store = storeFor(scope)
-  return useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-    store.getSnapshot,
+  const guest = scope.kind === 'anonymous'
+  const member = useQuery({
+    ...settingsOptions(scope),
+    enabled: !guest,
+    select: selectModels,
+  })
+  const shared = useQuery({ ...publicOptions(scope), enabled: guest })
+  const query = guest ? shared : member
+  return (
+    query.data ?? {
+      models: [],
+      defaults: null,
+      status: query.isError ? 'error' : 'loading',
+    }
   )
 }
 
 export function invalidateModelOptions(scope: Scope) {
-  stores.get(scope)?.load()
+  if (scope.signal.aborted) return
+  const request =
+    scope.kind === 'anonymous'
+      ? getWorkspaceQueryClient(scope).fetchQuery({
+          ...publicOptions(scope),
+          staleTime: 0,
+        })
+      : readSettings(scope, 'force')
+  void request.catch(() => {})
 }
 
 // Form snapshots stay local: refreshing chat options must never rebase an open draft.
@@ -127,7 +98,7 @@ export function useSettingsForm(initial?: SettingsView, open = true) {
       .then(next => {
         if (!active) return
         setSettings(next)
-        storeFor(scope).accept(next)
+        void acceptSettings(scope, next)
       })
       .catch(reason => {
         if (active)
@@ -152,7 +123,7 @@ export function useSettingsForm(initial?: SettingsView, open = true) {
     try {
       const next = await action(settings.version)
       setSettings(next)
-      storeFor(scope).accept(next)
+      void acceptSettings(scope, next)
       setConflict(false)
       return next
     } catch (reason) {
@@ -181,5 +152,5 @@ export function useSettingsForm(initial?: SettingsView, open = true) {
 }
 
 export function publishSettings(scope: Scope, view: SettingsView) {
-  storeFor(scope).accept(view)
+  void acceptSettings(scope, view)
 }

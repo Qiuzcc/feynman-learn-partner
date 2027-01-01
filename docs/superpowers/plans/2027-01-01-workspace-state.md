@@ -47,9 +47,9 @@
 
 ### Task 3：聊天改用设置投影
 
-- [ ] 扩展 S/models/use-model-options.test.tsx，运行 `pnpm --filter web test use-model-options`。断言两个消费者共享 GET，缓存更新立即改变 connected 列表和默认值，后台失败仍 ready，游客私有 GET 为零。
-- [ ] 修改 S/models/use-model-options.ts。保留 `useModelOptions(): ModelOptions` 与 `invalidateModelOptions(scope: Scope): void`。会员使用 settingsOptions 和稳定 select，游客保留独立公共读取。禁用不适用的查询，保持 Hook 顺序。将旧表单发布暂时转接 acceptSettings，移除会员 WeakMap 快照。
-- [ ] 在 W/features/chat/runtime/conversation-runtime-slot.tsx 的相邻测试覆盖 D1。未手选草稿跟随刷新，手选优先，创建后只使用已绑定的会话配置，模型失效沿用现有行为。核对 C/use-draft-conversation.ts 未手选时不传缓存默认值。模拟创建响应与本地默认值不同，确认首条聊天请求使用已创建 ID，后续设置刷新不覆盖绑定。复跑并执行 `pnpm --filter web test conversation-runtime-slot`。提交 `refactor(chat): 从设置查询派生可用模型`。
+- [x] 扩展 S/models/use-model-options.test.tsx，运行 `pnpm --filter web test use-model-options`。断言两个消费者共享 GET，缓存更新立即改变 connected 列表和默认值，后台失败仍 ready，游客私有 GET 为零。
+- [x] 修改 S/models/use-model-options.ts。保留 `useModelOptions(): ModelOptions` 与 `invalidateModelOptions(scope: Scope): void`。会员使用 settingsOptions 和稳定 select，游客保留独立公共读取。禁用不适用的查询，保持 Hook 顺序。将旧表单发布暂时转接 acceptSettings，移除会员 WeakMap 快照。
+- [x] 在 W/features/chat/runtime/conversation-runtime-slot.tsx 的相邻测试覆盖 D1。未手选草稿跟随刷新，手选优先，创建后只使用已绑定的会话配置，模型失效沿用现有行为。核对 C/use-draft-conversation.ts 未手选时不传缓存默认值。模拟创建响应与本地默认值不同，确认首条聊天请求使用已创建 ID，后续设置刷新不覆盖绑定。复跑并执行 `pnpm --filter web test conversation-runtime-slot`。提交 `refactor(chat): 从设置查询派生可用模型`。
 
 ### Task 4：保护普通表单编辑基线
 

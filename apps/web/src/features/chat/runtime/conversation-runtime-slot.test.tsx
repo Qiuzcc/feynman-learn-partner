@@ -326,6 +326,46 @@ describe('ConversationRuntimeSlot', () => {
     target.remove()
   })
 
+  it('keeps the server binding when the default differs', async () => {
+    const target = document.createElement('div')
+    target.id = 'chat-runtime-view'
+    document.body.append(target)
+    const value = contextValue({
+      loadedThreadId: 'thread-a',
+      conversations: [
+        {
+          id: 'thread-a',
+          resourceId: 'resource-a',
+          title: 'Legacy',
+          titleKind: 'generated',
+          contextUsageLimit: 128_000,
+          modelConfig: {
+            modelEntryId: 'bound',
+            reasoningLevel: 'high',
+            contextUsageLimit: null,
+          },
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    })
+    renderSlot(value, [], 'thread-a')
+    expect(
+      await within(target).findByTestId('assistant-view'),
+    ).toBeInTheDocument()
+    expect(mocks.assistant).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        modelConfig: {
+          modelEntryId: 'bound',
+          reasoningLevel: 'high',
+          contextUsageLimit: null,
+        },
+      }),
+    )
+    expect(value.updateModelConfig).not.toHaveBeenCalled()
+    target.remove()
+  })
+
   it('discards title and terminal callbacks from a signed-out stream', () => {
     const controller = new AbortController()
     const value = contextValue()
