@@ -98,9 +98,9 @@
 
 ### Task 9：迁移任务列表与进度查询
 
-- [ ] 扩展 D/use-knowledge-doc-run.test.ts，运行 `pnpm --filter web test use-knowledge-doc-run`。用模拟时钟验证 running / cancelling 1,500 ms、suspended 5,000 ms、终态停止、120,000 ms 停滞判据与隐藏时继续轮询。
-- [ ] 新增 D/run-query.ts 的 `runKey(threadId: string)` 返回 `['knowledge-doc','runs',threadId] as const`。修改 D/use-knowledge-doc-run.ts，列表为唯一任务数据。在原 Hook 保留唯一详情定时器，按 runId 请求并用 setQueryData 合入该列表，隐藏时继续。记录列表读取与写入代次，丢弃跨代详情，禁止同时再开 refetchInterval。可见恢复核对列表，busy 时避免覆盖写入，保留 resumed 防回退、切线程失效与取消重试。
-- [ ] 复跑并在真实窗口观察节流和恢复，确认取消按 5、10、20 秒封顶且终态停止。提交 `refactor(knowledge): 统一文档任务查询与进度更新`。
+- [x] 扩展 D/use-knowledge-doc-run.test.ts，运行 `pnpm --filter web test use-knowledge-doc-run`。用模拟时钟验证 running / cancelling 1,500 ms、suspended 5,000 ms、终态停止、120,000 ms 停滞判据与隐藏时继续轮询。
+- [x] 新增 D/run-query.ts 的 `runKey(threadId: string)` 返回 `['knowledge-doc','runs',threadId] as const`。修改 D/use-knowledge-doc-run.ts，列表为唯一任务数据。在原 Hook 保留唯一详情定时器，按 runId 请求并用 setQueryData 合入该列表，隐藏时继续。记录列表读取与写入代次，丢弃跨代详情，禁止同时再开 refetchInterval。可见恢复核对列表，busy 时避免覆盖写入，保留 resumed 防回退、切线程失效与取消重试。
+- [x] 复跑并在真实窗口观察节流和恢复，确认取消按 5、10、20 秒封顶且终态停止。提交 `refactor(knowledge): 统一文档任务查询与进度更新`。
 
 ### Task 10：隔离文档编辑与任务状态
 

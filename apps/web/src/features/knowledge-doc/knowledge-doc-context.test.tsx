@@ -84,6 +84,10 @@ function renderProvider(onOpenPanel = vi.fn()) {
 }
 
 beforeEach(() => {
+  TestWorkspace = withWorkspaceScope({
+    ...testScope,
+    signal: new AbortController().signal,
+  })
   vi.useFakeTimers()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
@@ -290,7 +294,7 @@ it.each([true, false])(
   },
 )
 
-const TestWorkspace = withWorkspaceScope(testScope)
+let TestWorkspace: ReturnType<typeof withWorkspaceScope>
 
 it.each(['', '尚未自动保存'])(
   'protects a local draft %s and resumes autosave on dismissal',
