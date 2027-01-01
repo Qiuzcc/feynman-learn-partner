@@ -145,3 +145,49 @@ it('keeps the confirmed folder name and live counts if reconciliation fails', as
     { ...folder, name: 'New' },
   ])
 })
+
+it('checks the actual row after a lost move response before offering retry', async () => {
+  const scope = { ...testScope }
+  const row = {
+    conversation: { id: 'a', title: 'A', updatedAt: '2026-01-01' },
+    pinnedAt: '2026-01-01',
+    folderId: 'old',
+  }
+  const folders = [
+    { id: 'old', name: 'Old', totalCount: 1, count: 0 },
+    { id: 'dir', name: 'New', totalCount: 0, count: 0 },
+  ]
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        pinned: [row],
+        folders,
+        ungrouped: { items: [], nextCursor: null },
+        latestThreadId: 'a',
+      }),
+    )
+    .mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
+    .mockResolvedValueOnce(
+      Response.json({ ...row, pinnedAt: null, folderId: 'dir' }),
+    )
+  vi.stubGlobal('fetch', fetch)
+  const { result } = renderHook(() => {
+    const sidebar = useSidebarPages(scope)
+    return { sidebar, actions: useOrganizationActions(scope, sidebar) }
+  })
+  await act(async () => {
+    await result.current.sidebar.refresh()
+  })
+  await act(async () => {
+    await result.current.actions.move('a', 'dir')
+  })
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(new URL(fetch.mock.calls[2]![0]).pathname).toMatch(
+    /\/a\/organization$/,
+  )
+  expect(result.current.sidebar.snapshot().folders).toEqual([
+    { ...folders[0], totalCount: 0 },
+    { ...folders[1], totalCount: 1, count: 1 },
+  ])
+})

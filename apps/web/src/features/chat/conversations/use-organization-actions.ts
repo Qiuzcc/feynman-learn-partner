@@ -79,7 +79,7 @@ export function useOrganizationActions(
   const { mutateAsync: move } = useMutation(
     {
       mutationKey: ['chat', 'thread', 'move'],
-      mutationFn: ({
+      mutationFn: async ({
         id,
         folderId,
       }: {
@@ -87,7 +87,24 @@ export function useOrganizationActions(
         folderId: string | null
       }) => {
         scope.signal.throwIfAborted()
-        return api.organizeConversation(scope, id, { action: 'move', folderId })
+        try {
+          return await api.organizeConversation(scope, id, {
+            action: 'move',
+            folderId,
+          })
+        } catch (error) {
+          // A lost response can hide a committed move into a collapsed folder.
+          if (
+            scope.signal.aborted ||
+            (error instanceof ConversationApiError &&
+              error.status < 500 &&
+              error.status !== 408)
+          )
+            throw error
+          const row = await api.getSidebarRow(scope, id).catch(() => null)
+          if (row && row.folderId === folderId && !row.pinnedAt) return row
+          throw error
+        }
       },
       onSuccess: accept,
       onError: recover,
