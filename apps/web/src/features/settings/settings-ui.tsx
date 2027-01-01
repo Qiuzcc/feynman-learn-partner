@@ -256,3 +256,18 @@ export function ConnectionStatus({
     return <SettingsStatus tone="negative">连接失败</SettingsStatus>
   return <SettingsStatus tone="neutral">未测试</SettingsStatus>
 }
+
+export function RefreshWarning({ retry }: { retry?: () => void }) {
+  if (!retry) return null
+  return (
+    <div
+      role="status"
+      className="flex items-center gap-3 text-meta text-muted-foreground"
+    >
+      设置刷新失败，当前显示上次加载的内容。
+      <Button variant="outline" onClick={retry} type="button">
+        重试
+      </Button>
+    </div>
+  )
+}

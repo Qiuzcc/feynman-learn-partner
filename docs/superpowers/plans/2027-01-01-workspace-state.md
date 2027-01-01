@@ -53,9 +53,9 @@
 
 ### Task 4：保护普通表单编辑基线
 
-- [ ] 扩展 S/versioned-settings.test.tsx 和下列页面同名测试。运行 `pnpm --filter web test versioned-settings model-settings add-model-dialog conversation-settings workflow-settings`。覆盖版本 0 开始编辑、后台升至 1、提交仍发送原版本、409 留稿、明确重载及 identity_changed 不重放。
-- [ ] 修改 S/models/use-model-options.ts 的 useSettingsForm，使用 Task 2 查询。新增 S/use-settings-draft.ts 的 `useSettingsDraft(view: SettingsView | undefined)`，返回 baseline、begin(view)、reset()。展示值来自冻结基线或当前查询，未编辑不复制数据。成功保存先发布再结束编辑。
-- [ ] 接入 S/models/model-settings.tsx、S/models/add-model-dialog.tsx、S/conversation-settings.tsx、S/workflow-settings.tsx。首改或弹窗开启冻结完整基线，关闭重开使用当前视图。按 D2 验证首读失败显示错误，有快照时后台失败提供非阻断提示和重试，保留编辑与保存能力。复跑并提交 `refactor(settings): 共享设置读取并保护编辑基线`。
+- [x] 扩展 S/versioned-settings.test.tsx 和下列页面同名测试。运行 `pnpm --filter web test versioned-settings model-settings add-model-dialog conversation-settings workflow-settings`。覆盖版本 0 开始编辑、后台升至 1、提交仍发送原版本、409 留稿、明确重载及 identity_changed 不重放。
+- [x] 修改 S/models/use-model-options.ts 的 useSettingsForm，使用 Task 2 查询。新增 S/use-settings-draft.ts 的 `useSettingsDraft(view: SettingsView | undefined)`，返回 baseline、begin(view)、reset()。展示值来自冻结基线或当前查询，未编辑不复制数据。成功保存先发布再结束编辑。
+- [x] 接入 S/models/model-settings.tsx、S/models/add-model-dialog.tsx、S/conversation-settings.tsx、S/workflow-settings.tsx。首改或弹窗开启冻结完整基线，关闭重开使用当前视图。按 D2 验证首读失败显示错误，有快照时后台失败提供非阻断提示和重试，保留编辑与保存能力。复跑并提交 `refactor(settings): 共享设置读取并保护编辑基线`。
 
 ### Task 5：接入服务配置和部分成功报告
 

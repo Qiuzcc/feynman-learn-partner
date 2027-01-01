@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import {
   SettingsPage,
+  RefreshWarning,
   SettingsCard,
   ConnectionStatus,
   settingsControlClass,
@@ -29,6 +30,9 @@ export function ModelSettings() {
     api,
     settings,
     setSettings,
+    begin,
+    reset,
+    retryRefresh,
     loading,
     loadError: error,
     conflict,
@@ -102,7 +106,7 @@ export function ModelSettings() {
             connectionId: model.connectionId,
           })
           if (result.results.some(r => r.status === 'failed')) {
-            setSettings(result.settings)
+            await setSettings(result.settings)
             throw Error('该连接下有模型未通过测试。')
           }
           return result.settings
@@ -122,6 +126,7 @@ export function ModelSettings() {
   }
 
   function startEdit(model: ModelEntry) {
+    begin()
     setEditing(model)
     setEditName(model.displayName ?? model.modelId)
     setEditKey('')
@@ -148,6 +153,7 @@ export function ModelSettings() {
   }
 
   function closeEdit() {
+    reset()
     setEditConfirm(null)
     setEditing(null)
     setEditKey('')
@@ -223,6 +229,7 @@ export function ModelSettings() {
         </Button>
       }
     >
+      <RefreshWarning retry={retryRefresh} />
       <SettingsCard
         title="已添加的模型"
         aside={
@@ -310,7 +317,10 @@ export function ModelSettings() {
                       disabled={busyId !== null || !!deletionHint(model.id)}
                       aria-label={`删除 ${model.modelId}`}
                       title="删除"
-                      onClick={() => setDeleteTarget(model)}
+                      onClick={() => {
+                        begin()
+                        setDeleteTarget(model)
+                      }}
                     >
                       <Trash2 />
                     </Button>
@@ -339,7 +349,10 @@ export function ModelSettings() {
           description={`将从模型列表中删除「${deleteTarget.modelId}」。`}
           destructive
           confirmLabel="删除"
-          onCancel={() => setDeleteTarget(null)}
+          onCancel={() => {
+            reset()
+            setDeleteTarget(null)
+          }}
           onConfirm={() => {
             setDeleteTarget(null)
             void remove(deleteTarget)
@@ -350,7 +363,7 @@ export function ModelSettings() {
         <AddModelDialog
           open={addOpen}
           onClose={() => setAddOpen(false)}
-          onSaved={setSettings}
+          onSaved={reset}
           initial={settings}
           onReload={reloadModels}
         />

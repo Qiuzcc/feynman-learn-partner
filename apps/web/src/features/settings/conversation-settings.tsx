@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   ModelSetupHint,
   SettingsPage,
+  RefreshWarning,
   SettingsCard,
   SettingsField,
   SettingsSelect,
@@ -47,6 +48,7 @@ export function ConversationSettings() {
   const [success, setSuccess] = useState<string | null>(null)
 
   function reset() {
+    form.reset()
     setDraft(null)
     setSuccess(null)
     setError(null)
@@ -69,6 +71,7 @@ export function ConversationSettings() {
     !!selectedModel && (edited || fallback) && !saving && !form.conflict
 
   function edit(next: Draft) {
+    form.begin()
     setDraft(next)
     setError(null)
     setSuccess(null)
@@ -109,6 +112,7 @@ export function ConversationSettings() {
       title="会话配置"
       description="设置仅应用于新建会话，不改变已有会话。"
     >
+      <RefreshWarning retry={form.retryRefresh} />
       <SettingsCard>
         {' '}
         {loading ? (

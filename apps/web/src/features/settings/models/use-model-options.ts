@@ -1,12 +1,14 @@
+import { useSettingsDraft } from '../use-settings-draft'
 import { useQuery } from '@tanstack/react-query'
 import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import {
   settingsOptions,
   acceptSettings,
+  markSettingsStale,
   readSettings,
 } from '../settings-query'
 import { readPublicStatus } from '@/lib/http/public-services'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { ModelEntry, SettingsResponse } from '@/lib/http/rpc-types'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { ConversationApiError } from '@/lib/http/request'
@@ -85,48 +87,37 @@ export function invalidateModelOptions(scope: Scope) {
 export function useSettingsForm(initial?: SettingsView, open = true) {
   const scope = useWorkspaceScope()
   const api = useMemo(() => settingsApi(scope), [scope])
-  const [settings, setSettings] = useState(initial)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const query = useQuery({
+    ...settingsOptions(scope),
+    enabled: open && !initial,
+  })
+  const { baseline, begin, reset } = useSettingsDraft(initial)
+  const settings = baseline ?? query.data
   const [conflict, setConflict] = useState(false)
-  const [revision, setRevision] = useState(0)
-
-  useEffect(() => {
-    if (!open || (initial && !revision)) return
-    let active = true
-    void api
-      .getSettings()
-      .then(next => {
-        if (!active) return
-        setSettings(next)
-        void acceptSettings(scope, next)
-      })
-      .catch(reason => {
-        if (active)
-          setLoadError(
-            reason instanceof Error ? reason.message : '加载设置失败',
-          )
-      })
-    return () => {
-      active = false
-    }
-  }, [api, initial, open, revision, scope])
-
+  const loadError = !settings && query.error ? query.error.message : null
+  function retry() {
+    void readSettings(scope, 'force').catch(() => {})
+  }
   function reload() {
+    reset()
     setConflict(false)
-    setSettings(undefined)
-    setLoadError(null)
-    setRevision(value => value + 1)
+    retry()
+  }
+  async function setSettings(view: SettingsView) {
+    await acceptSettings(scope, view)
+    reset()
   }
 
   async function save(action: (version: number) => Promise<SettingsView>) {
     if (!settings) throw new Error('设置尚未加载')
     try {
       const next = await action(settings.version)
-      setSettings(next)
-      void acceptSettings(scope, next)
+      await setSettings(next)
       setConflict(false)
       return next
     } catch (reason) {
+      if (!(reason instanceof ConversationApiError) || reason.status >= 500)
+        markSettingsStale(scope)
       if (
         reason instanceof ConversationApiError &&
         reason.status === 409 &&
@@ -143,6 +134,9 @@ export function useSettingsForm(initial?: SettingsView, open = true) {
     api,
     settings,
     setSettings,
+    begin: (view: SettingsView | undefined = settings) => begin(view),
+    reset,
+    retryRefresh: query.isRefetchError ? retry : undefined,
     loading: !settings && !loadError,
     loadError,
     conflict,

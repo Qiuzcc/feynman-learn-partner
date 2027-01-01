@@ -14,7 +14,7 @@ export function withWorkspaceScope(
   return function TestWorkspace({ children }: PropsWithChildren) {
     const current = typeof scope === 'function' ? scope() : scope
     return (
-      <WorkspaceScopeProvider scope={current}>
+      <WorkspaceScopeProvider key={current.epoch} scope={current}>
         <QueryClientProvider client={getWorkspaceQueryClient(current)}>
           {children}
         </QueryClientProvider>

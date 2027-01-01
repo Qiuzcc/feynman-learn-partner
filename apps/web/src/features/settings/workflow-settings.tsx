@@ -17,6 +17,7 @@ import {
 import {
   ModelSetupHint,
   SettingsPage,
+  RefreshWarning,
   SettingsCard,
   SettingsFeedback,
   SettingsFormActions,
@@ -180,6 +181,7 @@ export function WorkflowSettings() {
   }
 
   function reset() {
+    form.reset()
     setMode(undefined)
     setChanges(undefined)
     clearFeedback()
@@ -211,6 +213,7 @@ export function WorkflowSettings() {
       title="工作流"
       description="设置仅对新任务生效，不影响进行中的任务。"
     >
+      <RefreshWarning retry={form.retryRefresh} />
       <SettingsCard>
         {loading ? (
           <p role="status" className="text-meta text-muted-foreground">
@@ -261,6 +264,7 @@ export function WorkflowSettings() {
                         checked={selected}
                         className="mt-[3px] size-[18px] shrink-0 appearance-none rounded-full border border-muted-foreground/60 checked:border-[5px] checked:border-primary focus:outline-none"
                         onChange={() => {
+                          form.begin()
                           setMode(id)
                           clearFeedback()
                         }}
@@ -305,6 +309,7 @@ export function WorkflowSettings() {
                         models={models}
                         value={custom[stage[0]]}
                         onChange={next => {
+                          form.begin()
                           setChanges({ ...custom, [stage[0]]: next })
                           clearFeedback()
                         }}
