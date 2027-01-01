@@ -29,4 +29,7 @@ export type DraftControls = Required<
     | 'failedMoves'
     | 'retryMove'
   >
-> & { openDraft: (replace?: boolean) => void }
+> & {
+  clearFailedMove: (id: string) => void
+  openDraft: (replace?: boolean) => void
+}

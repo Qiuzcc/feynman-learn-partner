@@ -1,3 +1,4 @@
+import { ConversationApiError } from '@/lib/http/request'
 import { Menu } from '@base-ui/react/menu'
 import {
   CalendarDays,
@@ -92,8 +93,16 @@ export function ConversationMenu({
   const [create, setCreate] = useState(false),
     [error, setError] = useState('')
   const [retry, setRetry] = useState<string | null>(null)
-  function run(work: Promise<void>) {
-    void work.catch(e => setError(messageFor(e)))
+  async function moveTo(folder: string | null, created = false) {
+    setError('')
+    setRetry(null)
+    try {
+      await organization.move(id, folder)
+    } catch (e) {
+      const missing = e instanceof ConversationApiError && e.status === 404
+      if (created && !missing) setRetry(folder)
+      setError(created && !missing ? '文件夹已创建，移动失败' : messageFor(e))
+    }
   }
   return (
     <>
@@ -139,7 +148,7 @@ export function ConversationMenu({
                 key={f.id}
                 className={itemClass}
                 disabled={!row.pinnedAt && f.id === row.folderId}
-                onClick={() => run(organization.move(id, f.id))}
+                onClick={() => void moveTo(f.id)}
               >
                 {f.id === row.folderId ? <Check /> : <Folder />}
                 <span className="truncate">{f.name}</span>
@@ -153,7 +162,7 @@ export function ConversationMenu({
             {(row.folderId || row.pinnedAt) && (
               <Menu.Item
                 className={itemClass}
-                onClick={() => run(organization.move(id, null))}
+                onClick={() => void moveTo(null)}
               >
                 <CalendarDays />
                 移回日期分组
@@ -180,12 +189,7 @@ export function ConversationMenu({
           onClose={() => setCreate(false)}
           onSubmit={async name => {
             const folder = await organization.createFolder(name)
-            try {
-              await organization.move(id, folder.id)
-            } catch {
-              setRetry(folder.id)
-              setError('文件夹已创建，移动失败')
-            }
+            await moveTo(folder.id, true)
           }}
         />
       )}
@@ -199,9 +203,7 @@ export function ConversationMenu({
             <button
               className="text-primary"
               onClick={() => {
-                const folder = retry
-                setError('')
-                run(organization.move(id, folder))
+                void moveTo(retry, true)
               }}
             >
               重试移动

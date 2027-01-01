@@ -112,6 +112,13 @@ function Probe() {
       <button onClick={() => conversations.createInFolder?.('folder')}>
         folder-draft
       </button>
+      <button
+        onClick={() =>
+          void conversations.organization?.move('thread-b', 'other')
+        }
+      >
+        move-elsewhere
+      </button>
       {conversations.failedMoves?.has('thread-b') ? (
         <button onClick={() => conversations.retryMove?.('thread-b')}>
           retry-folder
@@ -1273,6 +1280,26 @@ it('retries folder assignment without recreating the conversation', async () => 
   expect(screen.queryByText('retry-folder')).toBeNull()
 })
 
+it('retires a failed draft assignment when a manual move succeeds', async () => {
+  organize.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+    conversation: conversationB,
+    folderId: 'other',
+    pinnedAt: null,
+  })
+  await renderProvider('/chat/new')
+  await waitForLoaded('new')
+  const user = userEvent.setup()
+  await user.click(screen.getByText('folder-draft'))
+  expect(apiMocks.createConversation).not.toHaveBeenCalled()
+  await user.click(screen.getByText('ensure-draft'))
+  await waitForLoaded('thread-b')
+  await screen.findByText('retry-folder')
+  await user.click(screen.getByText('move-elsewhere'))
+  expect(organize).toHaveBeenCalledTimes(2)
+  expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText('retry-folder')).toBeNull()
+})
+
 it('keeps the active conversation after the server rejects deletion', async () => {
   apiMocks.listConversations.mockResolvedValue([conversationA])
   apiMocks.deleteConversation.mockRejectedValueOnce(new Error('Thread is busy'))
@@ -1316,4 +1343,22 @@ it('isolates an active-key subscriber from unrelated reservations', async () => 
   await userEvent.click(screen.getByText('reserve'))
   await screen.findByText('reserved')
   expect(renders).not.toHaveBeenCalled()
+})
+
+it('clears a draft retry after its target disappears without resending the first message', async () => {
+  organize
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new ConversationApiError('gone', 404))
+  await renderProvider('/chat/new')
+  await waitForLoaded('new')
+  const user = userEvent.setup()
+  await user.click(screen.getByText('folder-draft'))
+  await user.click(screen.getByText('ensure-draft'))
+  await waitForLoaded('thread-b')
+  await user.click(await screen.findByText('retry-folder'))
+  await user.click(await screen.findByText('retry-folder'))
+  expect(organize).toHaveBeenCalledTimes(3)
+  expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText('retry-folder')).toBeNull()
 })

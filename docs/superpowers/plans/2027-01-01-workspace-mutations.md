@@ -80,9 +80,9 @@
 
 ### Task 6：创建后移动与手动重试
 
-- [ ] 在 B/conversation-section.test.tsx 和 C/conversations-provider.test.tsx 测试创建成功但移动失败、第二次重试、失败后另选目标、目标 404、草稿生成中切换。运行 `pnpm --filter web test conversation-section conversations-provider chat-runtime-integration`。
-- [ ] B/conversation-menu.tsx 只在创建成功后调用 Task 4 的 move。保留部分成功提示及已创建的文件夹 ID。C/use-draft-conversation.ts 在正式会话创建后用正式 ID 异步归档，首条消息无需等待。C/conversations-provider.tsx 在 useDraftConversation 外组合向菜单暴露的 move，成功时调用 C/use-draft-conversation.ts 追加的 clearFailedMove(id: string): void，草稿内部仍使用原组织动作。菜单本地重试在成功或目标失效后清除。按会话和目标检查有效性，404、成功、工作区退出清理失效入口，旧回调不覆盖新目标。
-- [ ] 复跑上述测试并执行每阶段验收。两端确认重试只多一次移动、零次重复创建或首条消息。实测慢分页下从置顶 A 移至 B，A 总数减一、可见数不变，B 两项各加一，生成继续。提交 `fix(chat): 统一创建后归档与移动重试`。
+- [x] 在 B/conversation-section.test.tsx 和 C/conversations-provider.test.tsx 测试创建成功但移动失败、第二次重试、失败后另选目标、目标 404、草稿生成中切换。运行 `pnpm --filter web test conversation-section conversations-provider chat-runtime-integration`。
+- [x] B/conversation-menu.tsx 只在创建成功后调用 Task 4 的 move。保留部分成功提示及已创建的文件夹 ID。C/use-draft-conversation.ts 在正式会话创建后用正式 ID 异步归档，首条消息无需等待。C/conversations-provider.tsx 在 useDraftConversation 外组合向菜单暴露的 move，成功时调用 C/use-draft-conversation.ts 追加的 clearFailedMove(id: string): void，草稿内部仍使用原组织动作。菜单本地重试在成功或目标失效后清除。按会话和目标检查有效性，404、成功、工作区退出清理失效入口，旧回调不覆盖新目标。
+- [x] 复跑上述测试并执行每阶段验收。两端确认重试只多一次移动、零次重复创建或首条消息。实测慢分页下从置顶 A 移至 B，A 总数减一、可见数不变，B 两项各加一，生成继续。提交 `fix(chat): 统一创建后归档与移动重试`。
 
 ## 第三阶段 · 会话与文件夹重命名
 
