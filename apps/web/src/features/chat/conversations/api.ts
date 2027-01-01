@@ -97,14 +97,17 @@ export async function getConversation(
 export async function getConversationMessages(
   scope: Scope,
   threadId: string,
-  options: ConversationMessagesOptions = {},
+  options: ConversationMessagesOptions & { signal?: AbortSignal } = {},
   fetchImpl?: typeof fetch,
 ): Promise<ConversationMessagesPage> {
   return await readJson(
-    await api(scope, fetchImpl)[':threadId'].messages.$get({
-      param: param(threadId),
-      query: { limit: options.limit?.toString(), before: options.before },
-    }),
+    await api(scope, fetchImpl)[':threadId'].messages.$get(
+      {
+        param: param(threadId),
+        query: { limit: options.limit?.toString(), before: options.before },
+      },
+      { init: options.signal ? { signal: options.signal } : {} },
+    ),
     scope.signal,
   )
 }

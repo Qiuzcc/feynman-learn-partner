@@ -38,6 +38,10 @@ export type ConversationsContextValue = Pick<
   ) => Promise<{ ok: true } | { ok: false; message: string }>
   welcomeSuggestions: readonly string[]
   /** 消息已经就绪的会话；URL 表达"想看哪个"，这里表达"内容是哪个"。 */
+  selectedThreadId: string | null
+  navigation: import('./use-navigation-intent').Navigation | null
+  navigationError: import('./use-navigation-intent').NavigationError | null
+  retryNavigation: () => void
   loadedThreadId: string | null
   page: ConversationMessagesPage
   loading: boolean

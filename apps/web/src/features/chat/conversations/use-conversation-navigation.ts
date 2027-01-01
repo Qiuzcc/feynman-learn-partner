@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { useRouter } from '@tanstack/react-router'
 
 import type {
   ConversationDTO,
@@ -15,17 +21,23 @@ import type { Scope } from '@/lib/workspace'
 import { readPosition, writePosition } from '@/lib/storage/workspace-storage'
 import { ConversationApiError } from '@/lib/http/request'
 
+import type { Navigation, Ticket } from './use-navigation-intent'
 import { errorMessage } from './conversation-error'
-import { parseChatThreadId } from './conversation-path'
+import { parseChatThreadId, decodePathname } from './conversation-path'
 import type {
   ConversationControls,
   DraftControls,
 } from './conversation-controls'
 import { DRAFT_THREAD_ID } from './conversations-context'
-async function loadReadableHistory(scope: Scope, threadId: string) {
+async function loadReadableHistory(
+  scope: Scope,
+  threadId: string,
+  signal: AbortSignal,
+) {
   try {
     return await getConversationMessages(scope, threadId, {
       limit: CONVERSATION_MESSAGES_PAGE_SIZE,
+      signal,
     })
   } catch (cause) {
     if (
@@ -43,19 +55,20 @@ export function useConversationNavigation(
     scope,
     pathname,
     loadedThreadId,
-    pending,
+    intent,
+    getLoadedId,
     setPage,
     setLoadedThreadId,
     clearDirty,
-    isDirty,
+
     registry,
     list,
-    runTransition,
+
     setError,
   }: ConversationControls,
   openDraft: DraftControls['openDraft'],
 ) {
-  const navigate = useNavigate()
+  const router = useRouter()
   const { activateRuntime, getRuntimeForThread, setActiveRuntimeKey } = registry
   const { upsert, refresh, resolveConversation } = list
   const [loading, setLoading] = useState(true)
@@ -89,160 +102,220 @@ export function useConversationNavigation(
     [activateRuntime, scope, upsert, setLoadedThreadId, setPage, clearDirty],
   )
 
-  useEffect(() => {
-    if (scope.signal.aborted) return
-    let active = true
-
-    const load =
-      initialLoadRef.current ??
-      (async () => {
-        const urlId = parseChatThreadId(pathname)
-        const stored = readPosition(scope, 'thread')
-        const available = await refresh().catch(async error => {
-          if (!urlId && !stored) throw error
-          if (urlId === DRAFT_THREAD_ID) return null
-          const id = urlId ?? stored
-          if (!id || !(await resolveConversation(id))) throw error
-          return null
-        })
-        if (scope.signal.aborted) return
-
-        // 知识库 / 设置路由只需要侧边栏列表，不解析会话、不加载消息。
-        if (urlId === null && pathname !== '/') return
-        if (urlId === DRAFT_THREAD_ID) return openDraft(true)
-        let target: ConversationDTO | null = null
-        for (const id of new Set([urlId, stored, available?.latestThreadId])) {
-          if (!id) continue
-          target = await resolveConversation(id)
-          if (target) break
-        }
-        if (!target) return openDraft(true)
-        const history = await loadReadableHistory(scope, target.id)
-        if (scope.signal.aborted) return
-        if (history === null) return openDraft(true)
-        applyConversation(target, history)
-        navigate({
+  const { snapshot } = list.sidebar
+  const routeId = useCallback(
+    () => parseChatThreadId(decodePathname(router.state.location.pathname)),
+    [router],
+  )
+  const internal = useRef<{ id: string; sequence: number } | null>(null)
+  const changeRoute = useCallback(
+    async (id: string, replace: boolean, ticket: Ticket) => {
+      if (!intent.current(ticket.sequence) || routeId() === id) return
+      const request = { id, sequence: ticket.sequence }
+      internal.current = request
+      try {
+        await router.navigate({
           to: '/chat/$threadId',
-          params: { threadId: target.id },
-          replace: true,
+          params: { threadId: id },
+          replace,
         })
-      })()
+        if (intent.current(ticket.sequence) && routeId() !== id)
+          throw Error('无法打开会话')
+      } finally {
+        if (internal.current === request) internal.current = null
+      }
+    },
+    [router, intent, routeId],
+  )
 
-    initialLoadRef.current = load
-    void load
+  const commit = useCallback(
+    async (
+      ticket: Ticket,
+      id: string,
+      replace: boolean,
+      page?: ConversationMessagesPage,
+    ) => {
+      const seq = ticket.sequence
+      if (!intent.current(seq)) return false
+      intent.advance(seq, 'committing', id)
+      await changeRoute(id, replace, ticket)
+      if (!intent.current(seq)) return false
+      const existing = getRuntimeForThread(id)
+      if (existing) {
+        setActiveRuntimeKey(existing.runtimeKey)
+        setPage({ ...existing.initialPage, messages: existing.initialMessages })
+        setLoadedThreadId(id)
+        writePosition(scope, 'thread', id)
+      } else {
+        const row = snapshot().byId.get(id)
+        if (!row || !page) throw Error('会话已不可用')
+        applyConversation(row.conversation, page)
+      }
+      return true
+    },
+    [
+      intent,
+      changeRoute,
+      getRuntimeForThread,
+      setActiveRuntimeKey,
+      setPage,
+      setLoadedThreadId,
+      scope,
+      snapshot,
+      applyConversation,
+    ],
+  )
+
+  const loadTarget = useCallback(
+    async (ticket: Ticket, id: string, replace: boolean) => {
+      if (!intent.current(ticket.sequence)) return false
+      if (getRuntimeForThread(id)) return commit(ticket, id, replace)
+      intent.advance(ticket.sequence, 'loading-history', id)
+      const conversation = await resolveConversation(id)
+      if (!intent.current(ticket.sequence)) return false
+      if (!conversation) return null
+      const page = await loadReadableHistory(scope, id, ticket.signal)
+      if (!intent.current(ticket.sequence)) return false
+      if (!page) return null
+      return commit(ticket, id, replace, page)
+    },
+    [commit, intent, getRuntimeForThread, resolveConversation, scope],
+  )
+
+  useEffect(() => {
+    if (scope.signal.aborted || initialLoadRef.current) return
+    const urlId = parseChatThreadId(pathname)
+    const ticket = intent.begin('startup', urlId, 'loading-history')
+    const valid = () => intent.current(ticket.sequence)
+    initialLoadRef.current = (async () => {
+      const stored = readPosition(scope, 'thread')
+      const available = await refresh().catch(async error => {
+        if (!valid() || urlId === DRAFT_THREAD_ID) return null
+        const id = urlId ?? stored
+        if (!id || !(await resolveConversation(id))) throw error
+        return null
+      })
+      if (!valid() || (!urlId && pathname !== '/')) return
+      if (urlId === DRAFT_THREAD_ID) return openDraft(true)
+      for (const id of new Set([urlId, stored, available?.latestThreadId])) {
+        if (!id) continue
+        const target = await resolveConversation(id)
+        if (!valid()) return
+        if (!target) continue
+        const ok = await loadTarget(ticket, id, true)
+        if (valid() && ok === null) openDraft(true)
+        return
+      }
+      if (valid()) openDraft(true)
+    })()
       .catch(cause => {
-        if (!active || scope.signal.aborted) return
+        if (!valid()) return
         setLoadFailed(true)
         setError(errorMessage(cause))
       })
       .finally(() => {
-        if (active && !scope.signal.aborted) setLoading(false)
+        if (!scope.signal.aborted) setLoading(false)
+        intent.finish(ticket.sequence)
       })
-
-    return () => {
-      active = false
-    }
   }, [
-    applyConversation,
-    resolveConversation,
     attempt,
-    setError,
-    refresh,
-    navigate,
-    openDraft,
-    pathname,
     scope,
+    pathname,
+    refresh,
+    resolveConversation,
+    intent,
+    loadTarget,
+    openDraft,
+    setError,
   ])
 
+  const inFlight = useRef<{
+    sequence: number
+    promise: Promise<boolean>
+  } | null>(null)
   const select = useCallback(
-    async (threadId: string): Promise<boolean> => {
-      if (scope.signal.aborted) return false
-      const existing = getRuntimeForThread(threadId)
-      if (existing) {
-        setActiveRuntimeKey(existing.runtimeKey)
-        setLoadedThreadId(threadId)
-        writePosition(scope, 'thread', threadId)
-        if (pathname !== `/chat/${threadId}`)
-          navigate({ to: '/chat/$threadId', params: { threadId } })
-        return true
-      }
-
-      if (threadId === loadedThreadId && !isDirty(threadId)) {
-        if (pathname !== `/chat/${threadId}`)
-          navigate({ to: '/chat/$threadId', params: { threadId } })
-        return true
-      }
-
-      return runTransition(async () => {
-        const conversation = await resolveConversation(threadId)
-        if (!conversation) return openDraft(true)
-        const history = await loadReadableHistory(scope, threadId)
-        if (history === null) return openDraft(true)
-        applyConversation(conversation, history)
-        if (pathname !== `/chat/${threadId}`)
-          navigate({ to: '/chat/$threadId', params: { threadId } })
+    (id: string, source: Navigation['source'] = 'select'): Promise<boolean> => {
+      if (scope.signal.aborted) return Promise.resolve(false)
+      const active = intent.read()
+      if (
+        active?.targetId === id &&
+        inFlight.current?.sequence === active.sequence
+      )
+        return inFlight.current.promise
+      const ticket = intent.begin(
+        source,
+        id,
+        getRuntimeForThread(id) ? 'committing' : 'loading-history',
+      )
+      setError(null)
+      setLoadFailed(false)
+      setLoading(false)
+      const promise = (async () => {
+        let message = '会话已不可用'
+        try {
+          const ok = await loadTarget(ticket, id, source === 'url')
+          if (ok !== null) return ok
+        } catch (cause) {
+          message = errorMessage(cause)
+        }
+        if (!intent.current(ticket.sequence)) return false
+        const fallback = getLoadedId()
+        if (fallback && fallback !== id && getRuntimeForThread(fallback)) {
+          if (routeId() !== null && routeId() !== fallback) {
+            await changeRoute(fallback, true, ticket).catch(() => {})
+          }
+          if (intent.current(ticket.sequence)) {
+            if (fallback !== DRAFT_THREAD_ID)
+              writePosition(scope, 'thread', fallback)
+            intent.report({ id, message })
+          }
+        } else openDraft(true)
+        return false
+      })().finally(() => {
+        intent.finish(ticket.sequence)
+        if (inFlight.current?.sequence === ticket.sequence)
+          inFlight.current = null
       })
+      inFlight.current = { sequence: ticket.sequence, promise }
+      return promise
     },
     [
-      applyConversation,
-      resolveConversation,
-      getRuntimeForThread,
-      loadedThreadId,
-      navigate,
-      openDraft,
-      pathname,
+      intent,
       scope,
-      runTransition,
-      setActiveRuntimeKey,
-      isDirty,
-      setLoadedThreadId,
+      getLoadedId,
+      routeId,
+      openDraft,
+      loadTarget,
+      setError,
+      changeRoute,
+      getRuntimeForThread,
     ],
   )
 
-  // URL 表达"想看哪个会话"；与已就绪的会话不一致时补齐加载。
-  //
-  // 只在 pathname 真的变了才动：select 先写 loadedThreadId 再 navigate，navigate 延迟提交期间
-  // 会出现「内容已切到 B、URL 还是 A」的中间态，那不是用户意图，不能反向切回。
-  const lastPathnameRef = useRef(pathname)
-
-  useEffect(() => {
-    if (pathname === lastPathnameRef.current) return
-    if (loading || loadFailed || pending || scope.signal.aborted) return
-    lastPathnameRef.current = pathname
-
-    const urlId = parseChatThreadId(pathname)
-    if (urlId === null || urlId === loadedThreadId) return
-    if (urlId === DRAFT_THREAD_ID) {
-      // URL 是草稿路由的外部状态，需要同步清空当前会话内容。
-      openDraft()
-      return
-    }
-
-    void select(urlId).then(ok => {
-      // 外部 URL 变化引发的加载失败：replace 回已就绪的会话，避免 URL 与内容永久错位。
-      if (!ok && !scope.signal.aborted) {
-        navigate(
-          loadedThreadId
-            ? {
-                to: '/chat/$threadId',
-                params: { threadId: loadedThreadId },
-                replace: true,
-              }
-            : { to: '/', replace: true },
+  useLayoutEffect(
+    () =>
+      router.subscribe('onBeforeNavigate', event => {
+        const id = parseChatThreadId(decodePathname(event.toLocation.pathname))
+        if (
+          internal.current?.id === id &&
+          intent.current(internal.current.sequence)
         )
-      }
-    })
-  }, [
-    loadedThreadId,
-    loading,
-    loadFailed,
-    navigate,
-    openDraft,
-    pathname,
-    pending,
-    scope,
-    select,
-  ])
+          return
+        if (event.fromLocation?.pathname !== event.toLocation.pathname)
+          intent.invalidate()
+      }),
+    [router, intent],
+  )
+
+  const lastPath = useRef(pathname)
+  useLayoutEffect(() => {
+    if (lastPath.current === pathname || scope.signal.aborted) return
+    lastPath.current = pathname
+    const id = parseChatThreadId(pathname)
+    if (!id || id === loadedThreadId || intent.read()?.targetId === id) return
+    if (id === DRAFT_THREAD_ID) openDraft()
+    else void select(id, 'url')
+  }, [pathname, scope, loadedThreadId, intent, select, openDraft])
 
   function retry() {
     initialLoadRef.current = null

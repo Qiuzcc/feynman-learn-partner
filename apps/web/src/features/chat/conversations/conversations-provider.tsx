@@ -2,6 +2,7 @@ import { useOrganizationActions } from './use-organization-actions'
 import { useConversationActions } from './use-conversation-actions'
 import { errorMessage } from './conversation-error'
 import { decodePathname } from './conversation-path'
+import { useNavigationIntent } from './use-navigation-intent'
 import { useConversationNavigation } from './use-conversation-navigation'
 import type { ConversationControls } from './conversation-controls'
 import { useDraftConversation } from './use-draft-conversation'
@@ -48,7 +49,14 @@ export function ConversationsProvider({
     previewTitle,
     applyGeneratedTitle,
   } = list
-  const [loadedThreadId, setLoadedThreadId] = useState<string | null>(null)
+  const { intent, navigation, navigationError } = useNavigationIntent(scope)
+  const [loadedThreadId, publishLoaded] = useState<string | null>(null)
+  const loaded = useRef<string | null>(null)
+  const getLoadedId = useCallback(() => loaded.current, [])
+  const setLoadedThreadId = useCallback((id: string | null) => {
+    loaded.current = id
+    publishLoaded(id)
+  }, [])
   const [page, setPage] = useState<ConversationMessagesPage>({
     messages: [],
     hasMore: false,
@@ -122,6 +130,8 @@ export function ConversationsProvider({
     [],
   )
   const controls: ConversationControls = {
+    intent,
+    getLoadedId,
     scope,
     pathname,
     pending,
@@ -171,6 +181,9 @@ export function ConversationsProvider({
     applyConversation,
     stopAndSettle,
   )
+  const retryNavigation = useCallback(() => {
+    if (navigationError) void select(navigationError.id)
+  }, [navigationError, select])
   const markThreadDirty = useCallback((threadId: string) => {
     dirtyThreadIdsRef.current.add(threadId)
   }, [])
@@ -198,8 +211,12 @@ export function ConversationsProvider({
       loadedThreadId,
       page,
       loading,
-      pending,
-      error,
+      navigation,
+      navigationError,
+      retryNavigation,
+      selectedThreadId: navigation ? navigation.targetId : loadedThreadId,
+      pending: pending || !!navigation,
+      error: navigationError?.message ?? error,
       create,
       ensureDraftThread,
       fork,
@@ -228,6 +245,9 @@ export function ConversationsProvider({
       fork,
       loadedThreadId,
       loading,
+      navigation,
+      navigationError,
+      retryNavigation,
       markThreadDirty,
       page,
       pending,

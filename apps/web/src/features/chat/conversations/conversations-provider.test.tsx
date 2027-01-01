@@ -102,6 +102,10 @@ function Probe() {
 
   return (
     <div>
+      <button onClick={() => void conversations.select('thread-c')}>
+        select-c
+      </button>
+      <output data-testid="selected">{conversations.selectedThreadId}</output>
       <output data-testid="loaded">{conversations.loadedThreadId ?? ''}</output>
       <output data-testid="error">{conversations.error ?? ''}</output>
       <output data-testid="pending">{String(conversations.pending)}</output>
@@ -462,7 +466,7 @@ describe('ConversationsProvider', () => {
     expect(apiMocks.getConversationMessages).toHaveBeenCalledWith(
       testScope,
       'thread-a',
-      { limit: 50 },
+      expect.objectContaining({ limit: 50 }),
     )
   })
 
@@ -698,6 +702,77 @@ describe('ConversationsProvider', () => {
     await waitForLoaded(DRAFT_THREAD_ID)
     expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/new')
     expect(apiMocks.createConversation).not.toHaveBeenCalled()
+  })
+
+  it.each(['select-c', 'select-a', 'folder-draft'])(
+    'supersedes a slow selection with %s',
+    async action => {
+      apiMocks.listConversations.mockResolvedValue([
+        conversationA,
+        conversationB,
+        { ...conversationB, id: 'thread-c' },
+      ])
+      await renderProvider()
+      await waitForLoaded('thread-a')
+      const slow =
+        Promise.withResolvers<
+          Awaited<ReturnType<typeof apiMocks.getConversationMessages>>
+        >()
+      apiMocks.getConversationMessages.mockReturnValueOnce(slow.promise)
+      const user = userEvent.setup()
+      await user.click(screen.getByText('select-b'))
+      const signal =
+        apiMocks.getConversationMessages.mock.calls.at(-1)?.[2].signal
+      await user.click(screen.getByText('select-b'))
+      await user.click(screen.getByText(action))
+      await act(async () =>
+        slow.resolve({ messages: [], hasMore: false, nextCursor: null }),
+      )
+      const id =
+        action === 'folder-draft' ? 'new' : action.replace('select-', 'thread-')
+      await waitForLoaded(id)
+      expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/' + id)
+      expect(screen.getByTestId('selected')).toHaveTextContent(id)
+      expect(signal.aborted).toBe(true)
+      expect(
+        apiMocks.getConversationMessages.mock.calls.filter(
+          call => call[1] === 'thread-b',
+        ),
+      ).toHaveLength(1)
+    },
+  )
+
+  it('does not let startup or a late error replace a newer choice', async () => {
+    const boot = Promise.withResolvers<never>()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    apiMocks.getConversationMessages.mockReturnValueOnce(boot.promise)
+    await renderProvider('/chat/thread-a')
+    await waitFor(() =>
+      expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(1),
+    )
+    await userEvent.click(screen.getByText('select-b'))
+    await waitForLoaded('thread-b')
+    await act(async () => boot.reject(Error('late')))
+    expect(screen.getByTestId('error')).toBeEmptyDOMElement()
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+  })
+
+  it('keeps the target while the previous draft is promoted', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    const creation = Promise.withResolvers<ConversationDTO>()
+    const history = Promise.withResolvers<never>()
+    apiMocks.createConversation.mockReturnValueOnce(creation.promise)
+    await renderProvider('/chat/new')
+    await waitForLoaded('new')
+    await userEvent.click(screen.getByText('ensure-draft'))
+    apiMocks.getConversationMessages.mockReturnValueOnce(history.promise)
+    await userEvent.click(screen.getByText('select-a'))
+    await act(async () => creation.resolve(conversationB))
+    expect(screen.getByTestId('selected')).toHaveTextContent('thread-a')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/new')
+    await act(async () => history.reject(Error('offline')))
+    await waitForLoaded('thread-b')
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
   })
 
   it('switches from A to B without cancelling A', async () => {

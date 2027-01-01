@@ -1,6 +1,6 @@
 import type { AssistantRuntime } from '@assistant-ui/react'
 import { createStore } from 'zustand/vanilla'
-import type { UIMessage } from 'ai'
+import type { ConversationMessagesPage } from '@/lib/http/rpc-types'
 
 import type { HistoryPage } from '../messages/history-page'
 
@@ -10,7 +10,7 @@ export type ChatRuntimeRecord = {
   runtime: AssistantRuntime | null
   isRunning: boolean
   hasMessages?: boolean
-  initialMessages: UIMessage[]
+  initialMessages: ConversationMessagesPage['messages']
   initialPage: HistoryPage
 }
 

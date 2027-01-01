@@ -80,7 +80,7 @@ function Probe() {
     <output data-testid="state">
       {loading
         ? 'loading'
-        : error
+        : error && !loadedThreadId
           ? 'failed'
           : [loadedThreadId, page.messages[0]?.id, ...welcomeSuggestions].join(
               ':',
@@ -164,10 +164,8 @@ it.each([403, 404])(
     await screen.findByText('a:history-a')
     deniedHistory = status
     await act(async () => router.history.back())
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe('/chat/new'),
-    )
-    expect(screen.getByTestId('state').textContent).toBe('new:')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/chat/a'))
+    expect(screen.getByTestId('state').textContent).toBe('a:history-a')
     expect(localStorage.getItem(key)).toBe('a')
     expect(router.history.canGoBack()).toBe(false)
   },

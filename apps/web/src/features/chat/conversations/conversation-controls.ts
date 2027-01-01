@@ -4,6 +4,10 @@ import type { Scope } from '@/lib/workspace'
 import type { ConversationsContextValue as CV } from './conversations-context'
 import type { useConversationList } from './use-conversation-list'
 export type ConversationControls = {
+  intent: ReturnType<
+    typeof import('./use-navigation-intent').useNavigationIntent
+  >['intent']
+  getLoadedId: () => string | null
   scope: Scope
   pathname: string
   pending: boolean
