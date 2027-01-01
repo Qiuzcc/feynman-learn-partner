@@ -238,3 +238,36 @@ it('projects an unpin into an unloaded folder without publishing a fake page', a
   expect(state.pages.has('folder')).toBe(false)
   expect(state.pinnedIds).toEqual(['p'])
 })
+
+it('removes pinned and unpinned rows once while an older page resolves', async () => {
+  const a = { ...row('a', 'dir'), pinnedAt: '2026-01-01' },
+    b = row('b', 'dir')
+  const slow = Promise.withResolvers<Response>()
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({
+          pinned: [a],
+          folders: [{ id: 'dir', totalCount: 2, count: 1 }],
+          ungrouped: { items: [], nextCursor: null },
+          latestThreadId: 'a',
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ items: [b], nextCursor: 'older' }))
+      .mockReturnValueOnce(slow.promise),
+  )
+  const store = createSidebarStore({ ...testScope })
+  await store.refresh()
+  await store.loadMore('dir')
+  const load = store.loadMore('dir')
+  store.removeRow('a')
+  store.removeRow('a')
+  expect(store.snapshot().folders[0]).toMatchObject({ totalCount: 1, count: 1 })
+  store.removeRow('b')
+  slow.resolve(Response.json({ items: [b], nextCursor: null }))
+  await load
+  expect(store.snapshot().byId.has('b')).toBe(false)
+  expect(store.snapshot().folders[0]).toMatchObject({ totalCount: 0, count: 0 })
+})

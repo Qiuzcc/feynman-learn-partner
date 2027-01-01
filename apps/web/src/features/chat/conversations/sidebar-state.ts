@@ -1,4 +1,4 @@
-import { detach, placeRow } from './sidebar-projection'
+import { removeConfirmedRow, placeRow } from './sidebar-projection'
 import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import {
   sidebarKey,
@@ -243,13 +243,10 @@ function buildSidebarStore(scope: Scope) {
     publish(placeRow(snapshot(), row))
   }
   function removeRow(id: string) {
+    if (deleted.has(id) || scope.signal.aborted) return
     deleted.add(id)
     snapshotVersion++
-    const { latestThreadId } = snapshot()
-    publish({
-      ...detach(snapshot(), id),
-      latestThreadId: latestThreadId === id ? null : latestThreadId,
-    })
+    publish(removeConfirmedRow(snapshot(), id))
   }
   async function resolve(id: string, force = false) {
     if (deleted.has(id)) return null
@@ -292,6 +289,7 @@ function buildSidebarStore(scope: Scope) {
     applyRow,
     applyFolderName,
     removeRow,
+    isDeleted: (id: string) => deleted.has(id),
     refresh,
     reconcile,
     invalidate,

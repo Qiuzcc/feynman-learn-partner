@@ -95,14 +95,14 @@
 
 **接口** 保留 `removeRow(id: string): void`、`detachRuntime(runtimeKey: string): void`，增加 `isDeleted(id: string): boolean` 只读已删集合、`clearPositionIfMatches(scope: Scope, kind: Kind, expected: string): void`。新增 `removeConfirmedRow(state: SidebarState, id: string): SidebarState` 供 removeRow 使用。
 
-- [ ] 运行 `pnpm --filter web test use-sidebar-pages chat-runtime-registry workspace-storage conversations-provider` 建立基线。
-- [ ] 增加 `it('removes pinned and unpinned rows once while an older page resolves')`。从同文件夹一条置顶、一条普通开始，移除置顶两次，断言 `expect(folder).toMatchObject({ totalCount: 1, count: 1 })`。再删普通行并放行迟到页，断言 `expect(store.snapshot().byId.has(id)).toBe(false)`，两项计数均为 0。保留其他分组、分页和无关修订。
-- [ ] 增加 `it('detaches only the active key being removed')` 和 `it('clears only a matching saved position')`。断言 `expect(store.getState().activeRuntimeKey).toBeNull()`，其他运行中与占位记录仍在。保存位置已改成 B 时清理 A，`expect(readPosition(scope,'thread')).toBe('B')`。覆盖浏览器存储抛错、内存回退、其他账号和文件夹位置。
-- [ ] 复跑本项命令，确认旧状态出现计数未扣、残留活动键或失效位置。新函数先建立可编译入口再观察行为失败。
-- [ ] 在 sidebar-projection 由最新行和 detach 计算新状态，已置顶只扣 totalCount，普通行两项都扣，已不存在直接返回。sidebar-state 维护删除标记、快照版本和 latestThreadId，晚到分页不恢复已删 ID。使用 removeRow 的真实路径验证。
-- [ ] 修正 detachRuntime 的活动键、绑定与占位释放。存储按实际读取优先级检查 fallback 和持久值，只清匹配的目标。接入现有成功删除路径，不调用 clearPositions。工作区退出后不得写存储。
-- [ ] 复跑本项命令，预期通过。核实失败删除未提前执行清理。
-- [ ] 完成全局检查并提交 `fix(chat): 删除会话时精确清理侧栏计数和运行时位置`。
+- [x] 运行 `pnpm --filter web test use-sidebar-pages chat-runtime-registry workspace-storage conversations-provider` 建立基线。
+- [x] 增加 `it('removes pinned and unpinned rows once while an older page resolves')`。从同文件夹一条置顶、一条普通开始，移除置顶两次，断言 `expect(folder).toMatchObject({ totalCount: 1, count: 1 })`。再删普通行并放行迟到页，断言 `expect(store.snapshot().byId.has(id)).toBe(false)`，两项计数均为 0。保留其他分组、分页和无关修订。
+- [x] 增加 `it('detaches only the active key being removed')` 和 `it('clears only a matching saved position')`。断言 `expect(store.getState().activeRuntimeKey).toBeNull()`，其他运行中与占位记录仍在。保存位置已改成 B 时清理 A，`expect(readPosition(scope,'thread')).toBe('B')`。覆盖浏览器存储抛错、内存回退、其他账号和文件夹位置。
+- [x] 复跑本项命令，确认旧状态出现计数未扣、残留活动键或失效位置。新函数先建立可编译入口再观察行为失败。
+- [x] 在 sidebar-projection 由最新行和 detach 计算新状态，已置顶只扣 totalCount，普通行两项都扣，已不存在直接返回。sidebar-state 维护删除标记、快照版本和 latestThreadId，晚到分页不恢复已删 ID。使用 removeRow 的真实路径验证。
+- [x] 修正 detachRuntime 的活动键、绑定与占位释放。存储按实际读取优先级检查 fallback 和持久值，只清匹配的目标。接入现有成功删除路径，不调用 clearPositions。工作区退出后不得写存储。
+- [x] 复跑本项命令，预期通过。核实失败删除未提前执行清理。
+- [x] 完成全局检查并提交 `fix(chat): 删除会话时精确清理侧栏计数和运行时位置`。
 
 ### Task 5：按会话执行删除，统一后继选择并移除全局锁
 

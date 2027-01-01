@@ -219,7 +219,7 @@ export function createRuntimeStore(signal?: AbortSignal) {
       const reservations = without(runtimeKey)
       commit(
         get().records.filter(record => record.runtimeKey !== runtimeKey),
-        get().activeRuntimeKey,
+        get().activeRuntimeKey === runtimeKey ? null : get().activeRuntimeKey,
         reservations,
       )
     }

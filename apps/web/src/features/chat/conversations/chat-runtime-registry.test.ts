@@ -295,3 +295,15 @@ it('publishes synchronous reservations and ignores repeated cleanup', async () =
   detachAll()
   expect(store.getState().runningCount).toBe(0)
 })
+
+it('detaches only the active key being removed', async () => {
+  const { createRuntimeStore } = await import('./runtime-store')
+  const store = createRuntimeStore()
+  const r = store.getState()
+  r.activateRuntime(record('a', { isRunning: true }))
+  r.tryReserveRun('b', 'b')
+  r.activateRuntime(record('c'))
+  r.detachRuntime('c')
+  expect(store.getState().activeRuntimeKey).toBeNull()
+  expect(store.getState().runningThreadIds).toEqual(['a', 'b'])
+})

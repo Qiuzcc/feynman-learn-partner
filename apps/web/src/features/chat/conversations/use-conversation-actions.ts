@@ -14,7 +14,10 @@ import {
   updateConversationModelConfig,
 } from '@/features/chat/conversations/api'
 
-import { writePosition } from '@/lib/storage/workspace-storage'
+import {
+  clearPositionIfMatches,
+  writePosition,
+} from '@/lib/storage/workspace-storage'
 
 import type {
   ConversationControls,
@@ -87,6 +90,7 @@ export function useConversationActions(
           if (target) detachRuntime(target.runtimeKey)
           clearDirty(threadId)
           removeRow(threadId)
+          clearPositionIfMatches(scope, 'thread', threadId)
           setLastDeletedThreadId(threadId)
           const remaining = await reconcile()
           if (scope.signal.aborted) return
