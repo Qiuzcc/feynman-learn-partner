@@ -134,8 +134,12 @@ export class Session {
       this.channel = new BroadcastChannel(`identity:${MASTRA_URL}`)
       this.channel.onmessage = this.verify
     }
+    const restore = () => {
+      if (!IS_DESKTOP && this.state.kind === 'ready') this.resume()
+      else void this.verify()
+    }
     const visible = () => {
-      if (!document.hidden) void this.verify()
+      if (!document.hidden) restore()
     }
     const storage = (event: StorageEvent) => {
       // A suspended tab may receive the logout after A has already signed back in.
@@ -147,13 +151,13 @@ export class Session {
       if (event.key === pendingKey || event.key === null) void this.verify()
     }
     window.addEventListener('storage', storage)
-    window.addEventListener('pageshow', this.verify)
+    window.addEventListener('pageshow', restore)
     const stopDesktop = IS_DESKTOP ? watchDesktopResume(this.resume) : null
     if (!IS_DESKTOP) document.addEventListener('visibilitychange', visible)
     void this.verify()
     return () => {
       window.removeEventListener('storage', storage)
-      window.removeEventListener('pageshow', this.verify)
+      window.removeEventListener('pageshow', restore)
       document.removeEventListener('visibilitychange', visible)
       stopDesktop?.()
       this.channel?.close()
@@ -417,7 +421,9 @@ export class Session {
       if (operation.signal.aborted) return
       if (silent && this.state.kind === 'ready') {
         if (transientFailure(error)) {
-          this.retryTimer = window.setTimeout(this.resume, RETRY_DELAY_MS)
+          // 网页端等待下一次恢复事件，保持原有校验频率。
+          if (IS_DESKTOP)
+            this.retryTimer = window.setTimeout(this.resume, RETRY_DELAY_MS)
           return
         }
         if (error instanceof ConversationApiError && error.status === 401)

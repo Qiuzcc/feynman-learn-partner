@@ -112,7 +112,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('masks the model editor during revalidation and outage without losing same-user edits', async () => {
+it('masks the model editor during storage revalidation and outage without losing same-user edits', async () => {
   signedIn = true
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   const user = userEvent.setup()
@@ -135,7 +135,7 @@ it('masks the model editor during revalidation and outage without losing same-us
       }),
   )
   act(() => {
-    window.dispatchEvent(new Event('pageshow'))
+    window.dispatchEvent(new StorageEvent('storage', { key: null }))
   })
   expect(input).not.toBeVisible()
   expect(screen.queryByRole('dialog')).toBeNull()
