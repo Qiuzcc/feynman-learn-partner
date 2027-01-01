@@ -28,6 +28,7 @@ import { collapseVisibleThreadPath } from '../messages/linear-thread'
 import {
   DRAFT_THREAD_ID,
   useConversations,
+  useConversationState,
 } from '../conversations/conversations-context'
 import { RUN_LIMIT_MESSAGE } from '../conversations/chat-runtime-registry'
 import { renderableMessages } from '../messages/renderable-messages'
@@ -69,7 +70,7 @@ export function ConversationRuntimeSlot({
     setDraftModelConfig,
     updateModelConfig,
     welcomeSuggestions,
-    canStartRun,
+
     ensureDraftThread,
     previewTitle,
     applyGeneratedTitle,
@@ -80,7 +81,8 @@ export function ConversationRuntimeSlot({
     tryReserveRun,
     releaseRun,
     fork,
-  } = useConversations()
+  } = useConversationState()
+  const canStartRun = useConversations(s => s.canStartRun)
   const scope = useWorkspaceScope()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
   const client = useClientTelemetry()

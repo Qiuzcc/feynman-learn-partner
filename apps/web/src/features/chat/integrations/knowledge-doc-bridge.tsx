@@ -15,7 +15,7 @@ import {
 const KnowledgeDocPanelRequestContext = createContext(0)
 
 export function KnowledgeDocBridge({ children }: { children: ReactNode }) {
-  const { loadedThreadId } = useConversations()
+  const loadedThreadId = useConversations(state => state.loadedThreadId)
   const [panelRequest, setPanelRequest] = useState(0)
   const onOpenPanel = useCallback(() => setPanelRequest(value => value + 1), [])
 

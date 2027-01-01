@@ -12,13 +12,13 @@ import { useLocation } from '@tanstack/react-router'
 
 import type { ConversationMessagesPage } from '@/lib/http/rpc-types'
 
-import { useChatRuntimeRegistry } from './chat-runtime-registry'
+import { useRuntimeStore } from './chat-runtime-registry'
 
 import { Button } from '@/components/ui/button'
 
 import {
   ConversationsContext,
-  type ConversationsContextValue,
+  type LiveConversationsValue,
 } from './conversations-context'
 import { useConversationList } from './use-conversation-list'
 
@@ -57,15 +57,15 @@ export function ConversationsProvider({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const registry = useChatRuntimeRegistry(scope.signal)
-  const { records } = registry
+  const runtimeStore = useRuntimeStore(scope.signal)
+  const registry = runtimeStore.getInitialState()
   const dirtyThreadIdsRef = useRef(new Set<string>())
   const pendingRef = useRef(false)
   const stopAndSettle = useCallback(
     async (runtimeKey: string): Promise<boolean> => {
-      const runtime = records.find(
-        record => record.runtimeKey === runtimeKey,
-      )?.runtime
+      const runtime = runtimeStore
+        .getState()
+        .records.find(record => record.runtimeKey === runtimeKey)?.runtime
       if (!runtime || !runtime.thread.getState().isRunning) return false
 
       return new Promise<boolean>(resolve => {
@@ -90,7 +90,7 @@ export function ConversationsProvider({
         runtime.thread.cancelRun()
       })
     },
-    [records, settleTimeoutMs],
+    [runtimeStore, settleTimeoutMs],
   )
 
   const runTransition = useCallback(
@@ -164,13 +164,9 @@ export function ConversationsProvider({
     dirtyThreadIdsRef.current.add(threadId)
   }, [])
 
-  const value = useMemo<ConversationsContextValue>(
+  const value = useMemo<LiveConversationsValue>(
     () => ({
-      records: registry.records,
-      activeRuntimeKey: registry.activeRuntimeKey,
-      runningRuntimeKeys: registry.runningRuntimeKeys,
-      runningThreadIds: registry.runningThreadIds,
-      canStartRun: registry.canStartRun,
+      runtimeStore,
       attachRuntime: registry.attachRuntime,
       updateRuntimeRunning: registry.updateRuntimeRunning,
       updateRuntimeHasMessages: registry.updateRuntimeHasMessages,
@@ -226,6 +222,7 @@ export function ConversationsProvider({
       pending,
       previewTitle,
       registry,
+      runtimeStore,
       remove,
       rename,
       select,

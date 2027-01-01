@@ -20,6 +20,7 @@ import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-
 import {
   DRAFT_THREAD_ID,
   useConversations,
+  useConversationState,
 } from '../conversations/conversations-context'
 import { useKnowledgeDocPanelRequest } from '../integrations/knowledge-doc-bridge'
 import { useChatRuntimeViewRef } from '../runtime/chat-runtime-view-context'
@@ -70,8 +71,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
     page,
     pending,
     error,
-    records,
-  } = useConversations()
+  } = useConversationState()
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
   const [docCollapsed, setDocCollapsed] = useState(false)
   const docPanelRef = usePanelRef()
@@ -79,8 +79,8 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
   const panelRequest = useKnowledgeDocPanelRequest()
   const previousThreadIdRef = useRef(loadedThreadId)
   const isDraft = loadedThreadId === DRAFT_THREAD_ID
-  const runtimeRecord = records.find(
-    record => record.threadId === loadedThreadId,
+  const runtimeRecord = useConversations(state =>
+    state.records.find(record => record.threadId === loadedThreadId),
   )
   const runtimeViewRef = useChatRuntimeViewRef(
     pending || !runtimeRecord?.runtime ? null : runtimeRecord.runtimeKey,
