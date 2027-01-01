@@ -3,7 +3,6 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -19,14 +18,12 @@ export function messageFor(error: unknown) {
 type Props = {
   title: string
   initial?: string
-  warning?: string
   onClose: () => void
   onSubmit: (name: string) => Promise<unknown>
 }
 export function OrganizationDialog({
   title,
   initial = '',
-  warning,
   onClose,
   onSubmit,
 }: Props) {
@@ -48,7 +45,7 @@ export function OrganizationDialog({
             event.preventDefault()
             if (busy) return
             const name = value.trim()
-            if (!warning && (!name || [...name].length > 40)) {
+            if (!name || [...name].length > 40) {
               setError('请输入 1 至 40 个字符')
               return
             }
@@ -63,21 +60,17 @@ export function OrganizationDialog({
             }
           }}
         >
-          {warning ? (
-            <DialogDescription>{warning}</DialogDescription>
-          ) : (
-            <input
-              autoFocus
-              aria-label="文件夹名称"
-              className="border-input focus:border-primary bg-background w-full rounded-lg border px-3 py-2 text-body outline-none"
-              value={value}
-              disabled={busy}
-              onChange={e => {
-                setValue(e.target.value)
-                setError('')
-              }}
-            />
-          )}
+          <input
+            autoFocus
+            aria-label="文件夹名称"
+            className="border-input focus:border-primary bg-background w-full rounded-lg border px-3 py-2 text-body outline-none"
+            value={value}
+            disabled={busy}
+            onChange={e => {
+              setValue(e.target.value)
+              setError('')
+            }}
+          />
           {error && (
             <div role="alert" className="text-destructive">
               {error}
@@ -92,12 +85,8 @@ export function OrganizationDialog({
             >
               取消
             </Button>
-            <Button
-              type="submit"
-              disabled={busy}
-              variant={warning ? 'destructive' : 'default'}
-            >
-              {warning ? '删除' : '确定'}
+            <Button type="submit" disabled={busy}>
+              确定
             </Button>
           </DialogFooter>
         </form>

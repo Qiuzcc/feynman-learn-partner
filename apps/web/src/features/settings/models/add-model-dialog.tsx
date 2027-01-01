@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ServiceModelPicker } from '../service-model-picker'
 import { BailianFields, links } from '../service-fields'
 import { ApiKeyField } from '../api-key-field'
@@ -151,9 +152,10 @@ export function AddModelDialog({
     selectedModels.length > 0,
   )
 
+  const [discard, setDiscard] = useState(false)
   function requestClose() {
     if (saving) return
-    if (dirty && !window.confirm('有未保存的内容，确定关闭吗？')) return
+    if (dirty) return setDiscard(true)
     onClose()
   }
 
@@ -532,6 +534,16 @@ export function AddModelDialog({
             {saving ? '保存中…' : '保存模型'}
           </Button>
         </DialogFooter>
+        {discard && (
+          <ConfirmDialog
+            title="放弃修改？"
+            description="关闭后，已填写的模型信息将不会保存。"
+            confirmLabel="放弃修改"
+            destructive
+            onCancel={() => setDiscard(false)}
+            onConfirm={onClose}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

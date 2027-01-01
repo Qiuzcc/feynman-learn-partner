@@ -161,9 +161,7 @@ export function ConversationMenu({
         <Menu.Separator className="my-1 border-t" />
         <Menu.Item
           className={cn(itemClass, 'text-destructive')}
-          onClick={() => {
-            if (window.confirm('删除「' + title + '」？')) onDelete()
-          }}
+          onClick={onDelete}
         >
           <Trash2 />
           删除

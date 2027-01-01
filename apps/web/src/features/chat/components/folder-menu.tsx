@@ -1,10 +1,11 @@
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Menu } from '@base-ui/react/menu'
 import { MessageCircle, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { FolderSummary } from '@/lib/http/rpc-types'
 import type { OrganizationActions } from '../conversations/use-organization-actions'
 import { ActionMenu, itemClass } from './conversation-menu'
-import { OrganizationDialog } from './organization-dialogs'
+import { OrganizationDialog, messageFor } from './organization-dialogs'
 
 export function FolderMenu({
   folder,
@@ -12,11 +13,31 @@ export function FolderMenu({
   onCreate,
 }: {
   folder: FolderSummary
-  organization: OrganizationActions
+  organization: Pick<
+    OrganizationActions,
+    'isPending' | 'renameFolder' | 'removeFolder'
+  >
   onCreate: () => void
 }) {
   const [action, setAction] = useState<'rename' | 'delete' | null>(null)
-  const close = () => setAction(null)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState('')
+  const close = () => {
+    setAction(null)
+    setError('')
+  }
+  async function remove() {
+    setDeleting(true)
+    setError('')
+    try {
+      await organization.removeFolder(folder.id)
+      close()
+    } catch (cause) {
+      setError(messageFor(cause))
+    } finally {
+      setDeleting(false)
+    }
+  }
   return (
     <>
       <ActionMenu
@@ -48,15 +69,19 @@ export function FolderMenu({
         />
       )}
       {action === 'delete' && (
-        <OrganizationDialog
+        <ConfirmDialog
+          destructive
+          confirmLabel="删除"
+          busy={deleting}
+          error={error}
           title={'删除「' + folder.name + '」？'}
-          warning={
+          description={
             '将保留全部 ' +
             folder.totalCount +
             ' 条会话。已置顶的会话继续置顶，其余移回日期分组。'
           }
-          onClose={close}
-          onSubmit={() => organization.removeFolder(folder.id)}
+          onCancel={close}
+          onConfirm={remove}
         />
       )}
     </>

@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ApiKeyField } from '../api-key-field'
 import { validKey } from '../use-ai-services'
 import { useState } from 'react'
@@ -34,6 +35,10 @@ export function ModelSettings() {
     reload,
     save,
   } = useSettingsForm()
+  const [deleteTarget, setDeleteTarget] = useState<ModelEntry | null>(null)
+  const [editConfirm, setEditConfirm] = useState<'discard' | 'replace' | null>(
+    null,
+  )
   const [addOpen, setAddOpen] = useState(false)
   const [editing, setEditing] = useState<ModelEntry | null>(null)
   const [editName, setEditName] = useState('')
@@ -138,7 +143,12 @@ export function ModelSettings() {
 
   function requestEditClose() {
     if (busyId) return
-    if (editDirty && !window.confirm('有未保存的修改，确定关闭吗？')) return
+    if (editDirty) return setEditConfirm('discard')
+    closeEdit()
+  }
+
+  function closeEdit() {
+    setEditConfirm(null)
     setEditing(null)
     setEditKey('')
   }
@@ -147,36 +157,34 @@ export function ModelSettings() {
     if (!editing || busyId) return
     if (editKey.trim() && cloud && settings) {
       if (!validKey(editing.providerId, editKey)) return
-      if (
-        !window.confirm(
-          '更换密钥将重新测试以下模型。全部通过后生效，其他服务不受影响。\n' +
-            affected.join('、'),
-        )
-      )
-        return
-      await runAction(
-        editing.id,
-        async version => {
-          const result = await api.manageService(version, {
-            action: 'replace',
-            service: 'models',
-            connectionId: editing.connectionId,
-            apiKey: editKey.trim(),
-            confirmedModelIds: affected,
-          })
-          if (result.results.some(r => r.status === 'failed'))
-            throw Error('模型测试未通过，已保留原密钥。')
-          return result.settings
-        },
-        '模型密钥已更换',
-      )
-      return
+      return setEditConfirm('replace')
     }
     await runAction(editing.id, version =>
       api.updateModel(version, editing.id, {
         displayName: editName.trim(),
         ...(editKey.trim() ? { apiKey: editKey } : {}),
       }),
+    )
+  }
+
+  async function replaceKey() {
+    setEditConfirm(null)
+    if (!editing || busyId) return
+    await runAction(
+      editing.id,
+      async version => {
+        const result = await api.manageService(version, {
+          action: 'replace',
+          service: 'models',
+          connectionId: editing.connectionId,
+          apiKey: editKey.trim(),
+          confirmedModelIds: affected,
+        })
+        if (result.results.some(r => r.status === 'failed'))
+          throw Error('模型测试未通过，已保留原密钥。')
+        return result.settings
+      },
+      '模型密钥已更换',
     )
   }
 
@@ -302,10 +310,7 @@ export function ModelSettings() {
                       disabled={busyId !== null || !!deletionHint(model.id)}
                       aria-label={`删除 ${model.modelId}`}
                       title="删除"
-                      onClick={() => {
-                        if (window.confirm(`确定删除模型 ${model.modelId}？`))
-                          void remove(model)
-                      }}
+                      onClick={() => setDeleteTarget(model)}
                     >
                       <Trash2 />
                     </Button>
@@ -328,6 +333,19 @@ export function ModelSettings() {
         )}
       </SettingsCard>
 
+      {deleteTarget && (
+        <ConfirmDialog
+          title="删除模型？"
+          description={`将从模型列表中删除「${deleteTarget.modelId}」。`}
+          destructive
+          confirmLabel="删除"
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => {
+            setDeleteTarget(null)
+            void remove(deleteTarget)
+          }}
+        />
+      )}
       {addOpen && (
         <AddModelDialog
           open={addOpen}
@@ -416,6 +434,25 @@ export function ModelSettings() {
                 保存
               </Button>
             </DialogFooter>
+            {editConfirm === 'discard' && (
+              <ConfirmDialog
+                title="放弃修改？"
+                description="关闭后，对模型的修改将不会保存。"
+                confirmLabel="放弃修改"
+                destructive
+                onCancel={() => setEditConfirm(null)}
+                onConfirm={closeEdit}
+              />
+            )}
+            {editConfirm === 'replace' && (
+              <ConfirmDialog
+                title="更换模型密钥？"
+                description={`更换密钥将重新测试以下模型。全部通过后生效，其他服务不受影响。\n${affected.join('、')}`}
+                confirmLabel="确认更换"
+                onCancel={() => setEditConfirm(null)}
+                onConfirm={replaceKey}
+              />
+            )}
           </DialogContent>
         </Dialog>
       )}

@@ -17,7 +17,7 @@ import { ReadingMascot } from '@/components/mascots/reading-mascot'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/workspace/page-header'
 import { PanelToggle } from '@/components/workspace/panel-toggle'
-import { ConfirmDialog } from '@/features/knowledge-base/confirm-dialog'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DocumentList } from '@/features/knowledge-base/document-list'
 import { useDesktopTrafficLightInset } from '@/components/workspace/use-desktop-traffic-light-inset'
 import type {
@@ -527,6 +527,7 @@ export function KnowledgePage({
         </div>
       </main>
       <ConfirmDialog
+        destructive
         open={deleteTarget !== null}
         title="删除文档？"
         description={`确定删除“${deleteTarget?.title ?? ''}”吗？此操作无法撤销。已有的复述快照、草稿和历史报告将保留。`}

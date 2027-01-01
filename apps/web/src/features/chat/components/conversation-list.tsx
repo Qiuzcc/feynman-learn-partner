@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ConversationMenu } from './conversation-menu'
 import { FolderMenu } from './folder-menu'
 import { OrganizationDialog } from './organization-dialogs'
@@ -46,6 +47,7 @@ export function ConversationList({
   onRename,
   onDelete,
 }: ConversationListProps) {
+  const [deleteTarget, setDeleteTarget] = useState<ConversationDTO | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [title, setTitle] = useState('')
@@ -163,7 +165,7 @@ export function ConversationList({
                   organization={organization}
                   pending={pending}
                   onRename={() => startRename(conversation)}
-                  onDelete={() => void onDelete(conversation.id)}
+                  onDelete={() => setDeleteTarget(conversation)}
                 />
               ) : (
                 <span className="pointer-events-none absolute right-1 flex opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100">
@@ -183,11 +185,7 @@ export function ConversationList({
                     title={`删除 ${conversation.title}`}
                     className={cn(ICON_BUTTON_CLASS, 'hover:text-destructive')}
                     disabled={pending}
-                    onClick={() => {
-                      if (window.confirm(`删除「${conversation.title}」？`)) {
-                        void onDelete(conversation.id)
-                      }
-                    }}
+                    onClick={() => setDeleteTarget(conversation)}
                   >
                     <Trash2 aria-hidden="true" className="size-3.5" />
                   </button>
@@ -269,6 +267,19 @@ export function ConversationList({
           ))
         )}
       </ScrollViewport>
+      {deleteTarget && (
+        <ConfirmDialog
+          title="删除会话？"
+          description={`将永久删除「${deleteTarget.title}」及其全部消息。此操作无法撤销。`}
+          confirmLabel="删除"
+          destructive
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => {
+            setDeleteTarget(null)
+            void onDelete(deleteTarget.id)
+          }}
+        />
+      )}
     </>
   )
 }

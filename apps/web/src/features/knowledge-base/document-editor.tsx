@@ -10,7 +10,7 @@ import {
   type MarkdownHeading,
 } from '@/components/markdown/markdown-editor'
 import type { KnowledgeDocumentDetail } from '@/lib/http/rpc-types'
-import { ConfirmDialog } from './confirm-dialog'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
 export type DocumentEditorProps = {
   navigation: DocumentNavigation
@@ -219,6 +219,7 @@ export function DocumentEditor({
         </div>
       </div>
       <ConfirmDialog
+        destructive
         open={confirmOpen}
         title="有未保存的更改"
         description={
@@ -227,12 +228,13 @@ export function DocumentEditor({
             : '返回前要保存这些更改吗？'
         }
         cancelLabel="继续编辑"
-        secondaryLabel={cancelling ? '保存更改' : '保存并返回'}
-        disabled={saving}
+        secondaryAction={{
+          label: cancelling ? '保存更改' : '保存并返回',
+          disabled: !editorReady,
+          onClick: onConfirmSave,
+        }}
         busy={saving}
         error={error}
-        secondaryDisabled={!editorReady}
-        onSecondary={onConfirmSave}
         confirmLabel="放弃更改"
         onConfirm={onDiscard}
         onCancel={onContinueEditing}

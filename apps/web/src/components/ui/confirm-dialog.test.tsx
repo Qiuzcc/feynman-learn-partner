@@ -54,23 +54,24 @@ describe('ConfirmDialog', () => {
           description="无法撤销"
           confirmLabel="删除"
           cancelLabel="取消"
-          secondaryLabel="继续编辑"
-          onSecondary={() => {}}
+          secondaryAction={{ label: '继续编辑', onClick: vi.fn() }}
           onConfirm={() => {}}
           onCancel={() => {}}
         />
       </>,
     )
     const cancel = screen.getByRole('button', { name: '取消' })
-    expect(cancel).toHaveFocus()
+    await waitFor(() => expect(cancel).toHaveFocus())
     await user.tab()
     expect(screen.getByRole('button', { name: '继续编辑' })).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('button', { name: '删除' })).toHaveFocus()
     await user.tab()
-    expect(cancel).toHaveFocus()
+    await waitFor(() => expect(cancel).toHaveFocus())
     await user.tab({ shift: true })
-    expect(screen.getByRole('button', { name: '删除' })).toHaveFocus()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '删除' })).toHaveFocus(),
+    )
   })
 
   it('makes background inert and restores focus to the trigger on close', async () => {
@@ -81,7 +82,7 @@ describe('ConfirmDialog', () => {
     const trigger = background.querySelector('button')!
     trigger.focus()
     const props = renderDialog()
-    expect(background).toHaveAttribute('inert')
+    expect(screen.queryByRole('button', { name: '背景按钮' })).toBeNull()
     await user.click(screen.getByRole('button', { name: '取消' }))
     expect(props.onCancel).toHaveBeenCalledTimes(1)
 
@@ -90,13 +91,13 @@ describe('ConfirmDialog', () => {
     expect(background).not.toHaveAttribute('inert')
     await waitFor(() => expect(trigger).toHaveFocus())
     props.rerender(true)
-    expect(background).toHaveAttribute('inert')
+    expect(screen.queryByRole('button', { name: '背景按钮' })).toBeNull()
     props.rerender(false)
     trigger.remove()
   })
 
   it('does not make the dialog inert through its React root', () => {
-    const { container } = render(
+    render(
       <>
         <button type="button">背景按钮</button>
         <ConfirmDialog
@@ -111,7 +112,7 @@ describe('ConfirmDialog', () => {
     )
 
     const dialog = screen.getByRole('alertdialog')
-    expect(container).toHaveAttribute('inert')
+    expect(screen.queryByRole('button', { name: '背景按钮' })).toBeNull()
     expect(dialog.closest('[inert]')).toBeNull()
   })
 
@@ -136,7 +137,9 @@ it('keeps focus inside a reopened dialog', async () => {
     dialog.rerender(false)
     dialog.rerender(true)
     await Promise.resolve()
-    expect(screen.getByRole('button', { name: '取消' })).toHaveFocus()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '取消' })).toHaveFocus(),
+    )
     dialog.rerender(false)
     await waitFor(() => expect(trigger).toHaveFocus())
     expect(background).toHaveAttribute('inert')
@@ -175,13 +178,29 @@ it('restores the original trigger after verification temporarily masks the dialo
   const view = render(<Workspace masked={false} />)
   const trigger = screen.getByRole('button', { name: '打开' })
   await user.click(trigger)
-  expect(screen.getByRole('button', { name: '取消' })).toHaveFocus()
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '取消' })).toHaveFocus(),
+  )
   view.rerender(<Workspace masked />)
   await Promise.resolve()
   expect(screen.queryByRole('alertdialog')).toBeNull()
   expect(trigger).not.toHaveFocus()
   view.rerender(<Workspace masked={false} />)
-  expect(screen.getByRole('button', { name: '取消' })).toHaveFocus()
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '取消' })).toHaveFocus(),
+  )
   await user.keyboard('{Escape}')
   await waitFor(() => expect(trigger).toHaveFocus())
+})
+
+it('blocks dismissal and all actions while saving', async () => {
+  const user = userEvent.setup()
+  const props = renderDialog({
+    busy: true,
+    secondaryAction: { label: '保存', onClick: vi.fn() },
+  })
+  for (const button of screen.getAllByRole('button'))
+    expect(button).toBeDisabled()
+  await user.keyboard('{Escape}')
+  expect(props.onCancel).not.toHaveBeenCalled()
 })

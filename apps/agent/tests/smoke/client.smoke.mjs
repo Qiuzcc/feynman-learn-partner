@@ -900,14 +900,21 @@ async function deletePair(client, user, ids, marker) {
     await page.reload()
     const title = marker + (i === 0 ? '-甲' : '-乙')
     await assertSelected(client, user, id, title)
-    page.once('dialog', dialog => dialog.accept())
     const deleted = page.waitForResponse(
       r =>
         r.request().method() === 'DELETE' &&
         r.url().endsWith('/conversations/' + id),
     )
     await page
-      .getByRole('button', { name: '删除 ' + title, exact: true })
+      .getByRole('button', { name: '打开 ' + title, exact: true })
+      .hover()
+    await page
+      .getByRole('button', { name: '会话操作 ' + title, exact: true })
+      .click()
+    await page.getByRole('menuitem', { name: '删除', exact: true }).click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: '删除' })
       .click()
     assert.equal((await deleted).status(), 204)
     if (i === 0) await assertSelected(client, user, ids[1], marker + '-乙')

@@ -415,7 +415,6 @@ describe('AddModelDialog', () => {
 
   it('asks before discarding entered values and keeps the dialog when cancelled', async () => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const { props } = renderDialog()
     await user.selectOptions(
       await screen.findByRole('combobox', { name: '供应商' }),
@@ -425,10 +424,14 @@ describe('AddModelDialog', () => {
     await user.type(screen.getByLabelText('API Key'), 'secret-key')
 
     await user.click(screen.getByRole('button', { name: '取消' }))
-    expect(confirm).toHaveBeenCalledTimes(1)
+    await screen.findByRole('alertdialog')
+    await user.keyboard('{Escape}')
+    expect(screen.getByLabelText('API Key')).toHaveValue('secret-key')
     expect(props.onClose).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog', { name: '添加模型' })).toBeInTheDocument()
-    confirm.mockRestore()
+    await user.keyboard('{Escape}')
+    await user.click(await screen.findByRole('button', { name: '放弃修改' }))
+    expect(props.onClose).toHaveBeenCalledTimes(1)
   })
 
   it('calls onSaved then onClose after a successful save', async () => {

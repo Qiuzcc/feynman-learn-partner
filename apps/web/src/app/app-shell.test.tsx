@@ -621,7 +621,6 @@ describe('AppShell', () => {
 
   it('stops generation before deleting and selects the next conversation', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     apiMocks.listConversations
       .mockResolvedValueOnce([conversationA, conversationB])
       .mockResolvedValueOnce([conversationB])
@@ -640,6 +639,7 @@ describe('AppShell', () => {
     screen.getByRole('button', { name: '会话操作 Conversation A' }).focus()
     await user.keyboard('{Enter}')
     await user.click(await screen.findByRole('menuitem', { name: '删除' }))
+    await user.click(await screen.findByRole('button', { name: '删除' }))
     await waitForThread('thread-b')
 
     expect(runtimeOrder).toEqual([
@@ -656,7 +656,6 @@ describe('AppShell', () => {
 
   it('opens a draft when the last conversation is deleted', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     apiMocks.listConversations
       .mockResolvedValueOnce([conversationA])
       .mockResolvedValueOnce([])
@@ -667,6 +666,7 @@ describe('AppShell', () => {
     screen.getByRole('button', { name: '会话操作 Conversation A' }).focus()
     await user.keyboard('{Enter}')
     await user.click(await screen.findByRole('menuitem', { name: '删除' }))
+    await user.click(await screen.findByRole('button', { name: '删除' }))
     await waitForThread('new')
 
     expect(apiMocks.deleteConversation).toHaveBeenCalledWith(
@@ -876,7 +876,6 @@ describe('AppShell knowledge doc panel', () => {
 
   it('closes the panel when the current conversation is deleted', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     apiMocks.listConversations
       .mockResolvedValueOnce([conversationA, conversationB])
       .mockResolvedValue([conversationB])
@@ -887,6 +886,7 @@ describe('AppShell knowledge doc panel', () => {
     screen.getByRole('button', { name: '会话操作 Conversation A' }).focus()
     await user.keyboard('{Enter}')
     await user.click(await screen.findByRole('menuitem', { name: '删除' }))
+    await user.click(await screen.findByRole('button', { name: '删除' }))
 
     await waitForThread('thread-b')
     expect(screen.queryByTestId('knowledge-doc-panel')).not.toBeInTheDocument()
@@ -1153,7 +1153,6 @@ describe('AppShell routing', () => {
 
   it('deletes a non-current conversation from the knowledge route without leaving it', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     apiMocks.listConversations
       .mockResolvedValueOnce([conversationA, conversationB])
       .mockResolvedValue([conversationA])
@@ -1164,6 +1163,7 @@ describe('AppShell routing', () => {
     screen.getByRole('button', { name: '会话操作 Conversation B' }).focus()
     await user.keyboard('{Enter}')
     await user.click(await screen.findByRole('menuitem', { name: '删除' }))
+    await user.click(await screen.findByRole('button', { name: '删除' }))
 
     await waitFor(() =>
       expect(

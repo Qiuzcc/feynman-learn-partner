@@ -114,7 +114,6 @@ afterEach(() => {
 
 it('masks the model editor during storage revalidation and outage without losing same-user edits', async () => {
   signedIn = true
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   const user = userEvent.setup()
   await renderWithRouter({
     liveSession: true,
@@ -146,7 +145,7 @@ it('masks the model editor during storage revalidation and outage without losing
   expect(screen.queryByRole('dialog')).toBeNull()
   vi.stubGlobal('fetch', original)
   await user.click(await screen.findByRole('button', { name: /重试/ }))
-  expect(confirm).not.toHaveBeenCalled()
+  expect(screen.queryByRole('alertdialog')).toBeNull()
   expect(
     within(await screen.findByRole('dialog')).getByLabelText('模型名称'),
   ).toHaveValue('unsaved')
