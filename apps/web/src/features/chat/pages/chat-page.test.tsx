@@ -16,7 +16,7 @@ import { ChatPage } from './chat-page'
 import { ChatRuntimeHost } from '../runtime/chat-runtime-host'
 import { ChatRuntimeViewProvider } from '../runtime/chat-runtime-view-context'
 import { KnowledgeDocBridge } from '../integrations/knowledge-doc-bridge'
-import { testScope } from '@/test/scope'
+import { testScope as baseScope } from '@/test/scope'
 import {
   ConversationsContext,
   DRAFT_THREAD_ID,
@@ -120,7 +120,9 @@ function makeRun(
   }
 }
 
+let testScope: typeof baseScope
 beforeEach(() => {
+  testScope = { ...baseScope, signal: new AbortController().signal }
   inset.value = false
   for (const mock of Object.values(knowledgeDocApiMocks)) mock.mockReset()
   knowledgeDocApiMocks.listKnowledgeDocRuns.mockResolvedValue([])

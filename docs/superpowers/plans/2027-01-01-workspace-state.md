@@ -104,9 +104,9 @@
 
 ### Task 10：隔离文档编辑与任务状态
 
-- [ ] 扩展 D/knowledge-doc-context.test.tsx、D/workspace-run.test.tsx，运行 `pnpm --filter web test knowledge-doc-context workspace-run`。验证预览、编辑、防抖写入、切换任务与取消交错。
-- [ ] 在 D/knowledge-doc-context.tsx 保留现有对外接口。将多个组件独立消费的编辑草稿、锚点移入 D/editor-store.ts 的 `createEditorStore()`，按原编辑身份隔离，单组件交互留本地。禁止镜像 runs。验证旧定时器不写新任务。
-- [ ] 复跑并提交 `refactor(knowledge): 隔离文档编辑草稿与任务快照`。
+- [x] 扩展 D/knowledge-doc-context.test.tsx、D/workspace-run.test.tsx，运行 `pnpm --filter web test knowledge-doc-context workspace-run`。验证预览、编辑、防抖写入、切换任务与取消交错。
+- [x] 在 D/knowledge-doc-context.tsx 保留现有对外接口。将多个组件独立消费的编辑草稿、锚点移入 D/editor-store.ts 的 `createEditorStore()`，按原编辑身份隔离，单组件交互留本地。禁止镜像 runs。验证旧定时器不写新任务。
+- [x] 复跑并提交 `refactor(knowledge): 隔离文档编辑草稿与任务快照`。
 
 ## 第四阶段 · 聊天运行时 · refactor/chat-runtime-store
 

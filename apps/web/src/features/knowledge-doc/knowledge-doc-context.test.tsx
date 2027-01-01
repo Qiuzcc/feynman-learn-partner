@@ -428,3 +428,22 @@ it('rechecks the review stage when another window saved a draft before our first
   expect(screen.getByRole('dialog')).toBeInTheDocument()
   expect(apiMocks.cancelKnowledgeDocRun).toHaveBeenCalledTimes(1)
 })
+
+it('discards delayed changes and ignores an old editor after switching runs', async () => {
+  apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun()])
+  const h = renderProvider()
+  await flush()
+  const edit = h.value.setEditorContent
+  act(() => edit('first'))
+  apiMocks.listKnowledgeDocRuns.mockResolvedValue([makeRun({ runId: 'run-2' })])
+  await act(() => h.value.reload())
+  await flush()
+  expect(h.value.run?.runId).toBe('run-2')
+  act(() => edit('late edit'))
+  await act(() => vi.advanceTimersByTimeAsync(810))
+  expect(apiMocks.saveKnowledgeDocDraft).not.toHaveBeenCalled()
+  expect(h.value.editorDraft).toBeNull()
+  act(() => h.value.setEditorContent('second'))
+  await act(() => vi.advanceTimersByTimeAsync(800))
+  expect(apiMocks.saveKnowledgeDocDraft).toHaveBeenCalledWith('run-2', 'second')
+})
