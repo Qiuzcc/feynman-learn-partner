@@ -57,10 +57,10 @@
 
 ### Task 3：文档重命名保留失败输入
 
-- [ ] 扩展 K/document-list.test.tsx、K/knowledge-page.test.tsx、K/document-page.test.tsx，覆盖 Enter 后失焦、中文输入法、Escape、空白、同名、失败后修改重试、编辑期间切行。运行 `pnpm --filter web test document-list knowledge-page document-page`。
-- [ ] 在 K/use-document-mutations.ts 增加 `rename(id: string, title: string): Promise<void>`，键 `['knowledge','document','rename']`。沿用 Task 2 的同文档保护，只经 confirmMetadata 合并 title、updatedAt。保留搜索核对和现有不可访问处理。
-- [ ] K/document-name-input.tsx、K/document-list.tsx、K/document-toolbar.tsx 与两个页面将提交回调改为可等待的结果。编辑器以 ID 绑定，提交时保留文本、禁止重复请求，其他入口只显示确认名称。失败留在编辑态并允许修改或取消，不抢焦点、不因再次失焦自动重发。成功或取消才关闭，主动离开后不恢复旧编辑器。
-- [ ] 复跑上述测试并执行每阶段验收。两端实测收藏筛选最后一行失败恢复、从列表进入详情、改名后搜索结果变化与重试。提交 `feat(knowledge): 统一文档重命名并保留失败输入`。
+- [x] 扩展 K/document-list.test.tsx、K/knowledge-page.test.tsx、K/document-page.test.tsx，覆盖 Enter 后失焦、中文输入法、Escape、空白、同名、失败后修改重试、编辑期间切行。运行 `pnpm --filter web test document-list knowledge-page document-page`。
+- [x] 在 K/use-document-mutations.ts 增加 `rename(id: string, title: string): Promise<void>`，键 `['knowledge','document','rename']`。沿用 Task 2 的同文档保护，只经 confirmMetadata 合并 title、updatedAt。保留搜索核对和现有不可访问处理。
+- [x] K/document-name-input.tsx、K/document-list.tsx、K/document-toolbar.tsx 与两个页面将提交回调改为可等待的结果。编辑器以 ID 绑定，提交时保留文本、禁止重复请求，其他入口只显示确认名称。失败留在编辑态并允许修改或取消，不抢焦点、不因再次失焦自动重发。成功或取消才关闭，主动离开后不恢复旧编辑器。
+- [x] 复跑上述测试并执行每阶段验收。两端实测收藏筛选最后一行失败恢复、从列表进入详情、改名后搜索结果变化与重试。提交 `feat(knowledge): 统一文档重命名并保留失败输入`。
 
 ## 第二阶段 · 会话置顶与移动
 

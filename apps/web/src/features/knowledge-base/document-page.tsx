@@ -87,8 +87,7 @@ export function DocumentPage({
   }, [])
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
-  const [renaming, setMetadataPending] = useState(false)
-  const metadataPending = writes.isPending(documentId) || renaming
+  const metadataPending = writes.isPending(documentId)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [intent, setIntent] = useState<LeaveIntent | null>(null)
@@ -125,7 +124,6 @@ export function DocumentPage({
           // A new document/resource always starts in the safe readonly state.
           setIsEditing(false)
           setSaving(false)
-          setMetadataPending(false)
           setIntent(null)
           accept(loaded)
           setDocument(loaded)
@@ -136,7 +134,6 @@ export function DocumentPage({
           if (!current()) return
           setIsEditing(false)
           setSaving(false)
-          setMetadataPending(false)
           setIntent(null)
           setDocument(null)
           setDraft('')
@@ -180,24 +177,17 @@ export function DocumentPage({
   }
 
   const rename = async (name: string) => {
-    if (!document || !isCurrent() || masked || metadataPending || saving) return
-    if (!acquireDocument(scope, document.id)) return
-    setMetadataPending(true)
+    if (!document || !isCurrent() || masked || metadataPending || saving)
+      return false
     setError(null)
     try {
-      const { title, updatedAt } = await knowledgeApi(
-        scope,
-      ).renameKnowledgeDocument(document.id, name)
-      confirmMetadata(scope, document.id, { title, updatedAt })
+      await writes.rename(document.id, name)
+      return true
     } catch (cause) {
-      if (!isCurrent()) return
-      if (unavailable(cause)) {
-        forgetDocument(scope, document.id)
-        void navigate({ to: '/knowledge', replace: true })
-      } else setError('重命名失败，请重试')
-    } finally {
-      releaseDocument(scope, document.id)
-      if (isCurrent()) setMetadataPending(false)
+      if (!isCurrent()) return false
+      if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
+      else setError('重命名失败，请重试')
+      return false
     }
   }
 

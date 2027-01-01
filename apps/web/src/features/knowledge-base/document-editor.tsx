@@ -16,7 +16,7 @@ export type DocumentEditorProps = {
   navigation: DocumentNavigation
   metadataPending: boolean
   onToggleFavorite: () => void
-  onRename: (name: string) => void
+  onRename: (name: string) => Promise<boolean> | void
   document: KnowledgeDocumentDetail
   draft: string
   isEditing: boolean

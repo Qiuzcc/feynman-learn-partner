@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import type { KnowledgeDocumentSummary } from '@/lib/http/rpc-types'
 import type { Scope } from '@/lib/workspace'
 import { getWorkspaceQueryClient } from '@/lib/workspace-query'
@@ -21,7 +21,7 @@ const empty = (): Entry => ({
 export function useDocumentMetadata(scope: Scope, id: string) {
   return useQuery<Entry>({
     queryKey: key(id),
-    enabled: false,
+    queryFn: skipToken,
     subscribed: !scope.signal.aborted,
     gcTime: 300_000,
   }).data?.data
@@ -31,7 +31,7 @@ export function beginVisit(scope: Scope, id: string) {
   const client = getWorkspaceQueryClient(scope)
   const initial =
     client.getQueryData<Entry>(key(id)) ??
-    client.setQueryData(key(id), empty())!
+    client.setQueryData<Entry>(key(id), empty())!
   return ({ title, favorite, updatedAt }: Metadata) => {
     if (scope.signal.aborted) return
     client.setQueryData<Entry>(key(id), old => {

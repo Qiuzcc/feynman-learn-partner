@@ -158,8 +158,17 @@ describe('KnowledgeRoute', () => {
     expect(apiMocks.renameKnowledgeDocument).not.toHaveBeenCalled()
     await user.tab()
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(rename).toBeEnabled()
-    expect(screen.getByRole('button', { name: '打开 项目说明' })).toBeEnabled()
+    expect(screen.getByLabelText('文档名称')).toHaveValue('新名称')
+    await user.click(input)
+    await user.tab()
+    expect(apiMocks.renameKnowledgeDocument).toHaveBeenCalledOnce()
+    const updated = { ...document, title: '新名称' }
+    apiMocks.renameKnowledgeDocument.mockResolvedValue(updated)
+    apiMocks.listKnowledgeDocuments.mockResolvedValue([updated])
+    await user.click(input)
+    await user.keyboard('{Enter}')
+    await screen.findByRole('button', { name: '打开 新名称' })
+    expect(apiMocks.renameKnowledgeDocument).toHaveBeenCalledTimes(2)
   })
 
   describe('批量导入', () => {

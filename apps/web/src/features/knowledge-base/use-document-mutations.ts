@@ -63,6 +63,18 @@ export function useDocumentMutations(scope: Scope) {
     onSuccess: (patch, { id }) => confirmMetadata(scope, id, patch),
     onError,
   })
+  const rename = useMutation({
+    mutationKey: [...prefix, 'rename'],
+    mutationFn: async ({ id, title: name }: { id: string; title: string }) => {
+      scope.signal.throwIfAborted()
+      const { title, updatedAt } = await knowledgeApi(
+        scope,
+      ).renameKnowledgeDocument(id, name)
+      return { title, updatedAt }
+    },
+    onSuccess: (patch, { id }) => confirmMetadata(scope, id, patch),
+    onError,
+  })
   async function run(id: string, work: () => Promise<unknown>) {
     if (!acquireDocument(scope, id)) throw Error('文档正在更新，请稍后重试')
     try {
@@ -72,6 +84,8 @@ export function useDocumentMutations(scope: Scope) {
     }
   }
   return {
+    rename: (id: string, title: string) =>
+      run(id, () => rename.mutateAsync({ id, title })),
     pendingIds: new Set(targets.keys()),
     isPending: (id: string) => targets.has(id),
     favoriteTarget: (id: string) => targets.get(id),

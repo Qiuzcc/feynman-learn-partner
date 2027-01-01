@@ -3,7 +3,7 @@ import {
   acquireDocument,
   releaseDocument,
 } from './use-document-mutations'
-import { confirmMetadata, forgetDocument } from './document-metadata'
+import { forgetDocument } from './document-metadata'
 import { useQuery } from '@tanstack/react-query'
 import {
   libraryOptions,
@@ -212,7 +212,7 @@ export function KnowledgePage({
     return () => clearTimeout(timer)
   }, [query, debouncedQuery])
 
-  const beginMutation = useCallback(
+  const beginDeletion = useCallback(
     (id: string) => {
       if (!acquireDocument(scope, id)) return false
       pendingRef.current.add(id)
@@ -222,7 +222,7 @@ export function KnowledgePage({
     [scope],
   )
 
-  const finishMutation = useCallback(
+  const finishDeletion = useCallback(
     (id: string) => {
       releaseDocument(scope, id)
       pendingRef.current.delete(id)
@@ -243,30 +243,21 @@ export function KnowledgePage({
   }
 
   async function handleRename(id: string, title: string) {
-    if (scope.signal.aborted || !beginMutation(id)) return
     setError(null)
     try {
-      const updated = await knowledgeApi(scope).renameKnowledgeDocument(
-        id,
-        title,
-      )
-      if (scope.signal.aborted) return
-      confirmMetadata(scope, id, {
-        title: updated.title,
-        updatedAt: updated.updatedAt,
-      })
+      await writes.rename(id, title)
+      return true
     } catch {
       if (!scope.signal.aborted && currentRequestKey.current === requestKey)
         setError('重命名失败，请重试')
-    } finally {
-      finishMutation(id)
+      return false
     }
   }
 
   const handleDelete = useCallback(() => {
     if (scope.signal.aborted || !deleteTarget) return
     const id = deleteTarget.id
-    if (!beginMutation(id)) return
+    if (!beginDeletion(id)) return
     setDeleteTarget(null)
     void knowledgeApi(scope)
       .deleteKnowledgeDocument(id)
@@ -279,8 +270,8 @@ export function KnowledgePage({
         if (!scope.signal.aborted && currentRequestKey.current === requestKey)
           setError(errorMessage(cause))
       })
-      .finally(() => finishMutation(id))
-  }, [beginMutation, deleteTarget, finishMutation, requestKey, scope])
+      .finally(() => finishDeletion(id))
+  }, [beginDeletion, deleteTarget, finishDeletion, requestKey, scope])
 
   return (
     <div className="flex h-full min-w-0 flex-col">
