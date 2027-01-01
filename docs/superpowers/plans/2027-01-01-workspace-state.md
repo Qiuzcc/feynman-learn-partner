@@ -82,17 +82,17 @@
 
 ### Task 7：迁移侧边栏快照和分页
 
-- [ ] 扩展 C/use-sidebar-pages.test.ts，运行 `pnpm --filter web test use-sidebar-pages`。覆盖 paged 可见恢复一次、legacy 为零、纯 focus 为零、展开与折叠、锚点、重复游标及 400 回头一次。
-- [ ] 新增 C/sidebar-query.ts 的 `sidebarOptions(scope: Scope)`，键为 `['conversations','sidebar']`，仅 paged 恢复可见时刷新。修改 C/sidebar-state.ts、C/use-sidebar-pages.ts，以 Query 快照承载行和页，保留 Sidebar 对外方法与算法。移除手写订阅和 focus。使用不可变更新，避免 Map 原地修改，按请求开始时的修订号保护较新行。
-- [ ] 复跑并提交 `refactor(chat): 将会话分页快照迁入查询缓存`。
+- [x] 扩展 C/use-sidebar-pages.test.ts，运行 `pnpm --filter web test use-sidebar-pages`。覆盖 paged 可见恢复一次、legacy 为零、纯 focus 为零、展开与折叠、锚点、重复游标及 400 回头一次。
+- [x] 新增 C/sidebar-query.ts 的 `sidebarOptions(scope: Scope)`，键为 `['conversations','sidebar']`，仅 paged 恢复可见时刷新。修改 C/sidebar-state.ts、C/use-sidebar-pages.ts，以 Query 快照承载行和页，保留 Sidebar 对外方法与算法。移除手写订阅和 focus。使用不可变更新，避免 Map 原地修改，按请求开始时的修订号保护较新行。
+- [x] 复跑并提交 `refactor(chat): 将会话分页快照迁入查询缓存`。
 
 ### Task 8：统一会话写入与恢复
 
-- [ ] 用两个同账号窗口和隔离测试会话验证 D3。A 正在流式生成且持有执行权时 B 删除，预期 B 收到 409，A 继续生成，B 不移除该行。另测本窗口删除仍先停止并等待，超时不删除。仅做回归验证，不新增跨窗口协调或服务端改造。
+- [x] 用两个同账号窗口和隔离测试会话验证 D3。A 正在流式生成且持有执行权时 B 删除，预期 B 收到 409，A 继续生成，B 不移除该行。另测本窗口删除仍先停止并等待，超时不删除。仅做回归验证，不新增跨窗口协调或服务端改造。
 
-- [ ] 扩展 C/use-organization-actions.test.ts、C/conversations-provider.test.tsx、C/workspace-recovery.test.tsx，运行 `pnpm --filter web test use-organization-actions conversations-provider workspace-recovery`。
-- [ ] 核对 C/use-conversation-list.ts、C/use-organization-actions.ts、C/use-conversation-actions.ts 与 C/sidebar-state.ts 的 setConversations、applyRow、removeRow、resolve，所有写入只更新 Task 7 快照。保留本地预览修订、删除标记和隐藏页失效。
-- [ ] 复跑并实际验证移入文件夹、置顶、重命名、删除与慢分页交错时不重复、不复活、当前会话不误跳转。提交 `refactor(chat): 统一会话变更与列表恢复`。
+- [x] 扩展 C/use-organization-actions.test.ts、C/conversations-provider.test.tsx、C/workspace-recovery.test.tsx，运行 `pnpm --filter web test use-organization-actions conversations-provider workspace-recovery`。
+- [x] 核对 C/use-conversation-list.ts、C/use-organization-actions.ts、C/use-conversation-actions.ts 与 C/sidebar-state.ts 的 setConversations、applyRow、removeRow、resolve，所有写入只更新 Task 7 快照。保留本地预览修订、删除标记和隐藏页失效。
+- [x] 复跑并实际验证移入文件夹、置顶、重命名、删除与慢分页交错时不重复、不复活、当前会话不误跳转。提交 `refactor(chat): 统一会话变更与列表恢复`。
 
 ## 第三阶段 · 文档生成 · refactor/knowledge-doc-state
 

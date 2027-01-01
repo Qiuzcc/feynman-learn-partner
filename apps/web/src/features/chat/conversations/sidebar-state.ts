@@ -1,23 +1,20 @@
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
+import {
+  sidebarKey,
+  sidebarOptions,
+  type Key,
+  type PageState,
+  type SidebarState,
+} from './sidebar-query'
 import type {
   ConversationDTO,
-  FolderSummary,
   SidebarPage,
   SidebarRow,
-  SidebarSnapshot,
 } from '@/lib/http/rpc-types'
 import { ConversationApiError } from '@/lib/http/request'
 import type { Scope } from '@/lib/workspace'
 import { loadSidebar, getSidebarPage, getSidebarRow } from './organization-api'
 
-type Key = string | null
-export type PageState = {
-  ids: string[]
-  nextCursor: string | null
-  initialized: boolean
-  loading: boolean
-  error: boolean
-  stale: boolean
-}
 const emptyPage: PageState = {
   ids: [],
   nextCursor: null,
@@ -26,18 +23,23 @@ const emptyPage: PageState = {
   error: false,
   stale: false,
 }
-type SidebarState = {
-  mode: 'paged' | 'legacy' | 'loading'
-  byId: Map<string, SidebarRow>
-  pinnedIds: string[]
-  folders: FolderSummary[]
-  latestThreadId: string | null
-  pages: Map<Key, PageState>
-  error: boolean
-}
 const idOf = (row: SidebarRow) => row.conversation.id
+const stores = new WeakMap<Scope, ReturnType<typeof buildSidebarStore>>()
 export function createSidebarStore(scope: Scope) {
-  let state: SidebarState = {
+  scope.signal.throwIfAborted()
+  const previous = stores.get(scope)
+  if (previous) return previous
+  const store = buildSidebarStore(scope)
+  stores.set(scope, store)
+  scope.signal.addEventListener('abort', () => stores.delete(scope), {
+    once: true,
+  })
+  return store
+}
+function buildSidebarStore(scope: Scope) {
+  const client = getWorkspaceQueryClient(scope)
+  const empty: SidebarState = {
+    revision: 0,
     mode: 'loading',
     byId: new Map(),
     pinnedIds: [],
@@ -46,7 +48,7 @@ export function createSidebarStore(scope: Scope) {
     pages: new Map(),
     error: false,
   }
-  const listeners = new Set<() => void>()
+  const snapshot = () => client.getQueryData<SidebarState>(sidebarKey) ?? empty
   const visible = new Set<Key>([null])
   const anchors = new Map<Key, string | null>()
   const generations = new Map<Key, number>()
@@ -56,17 +58,21 @@ export function createSidebarStore(scope: Scope) {
     snapshotVersion = 0
   function publish(change: Partial<SidebarState>) {
     if (scope.signal.aborted) return
-    state = { ...state, ...change }
-    listeners.forEach(listener => listener())
+    const current = snapshot()
+    client.setQueryData(sidebarKey, {
+      ...current,
+      ...change,
+      revision: current.revision + 1,
+    })
   }
-  const current = (key: Key) => state.pages.get(key) ?? emptyPage
+  const current = (key: Key) => snapshot().pages.get(key) ?? emptyPage
   function updatePage(key: Key, change: Partial<PageState>) {
     publish({
-      pages: new Map(state.pages).set(key, { ...current(key), ...change }),
+      pages: new Map(snapshot().pages).set(key, { ...current(key), ...change }),
     })
   }
   function merge(items: SidebarRow[], start: number) {
-    const rows = new Map(state.byId)
+    const rows = new Map(snapshot().byId)
     for (const item of items) {
       const id = idOf(item)
       if (!deleted.has(id) && (revisions.get(id) ?? 0) <= start)
@@ -75,11 +81,10 @@ export function createSidebarStore(scope: Scope) {
     return rows
   }
   // Rebuild from the head without splicing old cursors onto a new page.
-  async function rebuild(key: Key, first?: SidebarPage) {
+  async function rebuild(key: Key, first?: SidebarPage, start = clock) {
     const previous = current(key)
     const generation = (generations.get(key) ?? 0) + 1
     generations.set(key, generation)
-    const start = clock
     const valid = () =>
       !scope.signal.aborted && generations.get(key) === generation
     const replace = !!first || previous.stale
@@ -140,7 +145,7 @@ export function createSidebarStore(scope: Scope) {
       })
       publish({
         byId,
-        pages: new Map(state.pages).set(key, {
+        pages: new Map(snapshot().pages).set(key, {
           ...emptyPage,
           initialized: true,
           ids,
@@ -164,28 +169,36 @@ export function createSidebarStore(scope: Scope) {
     for (const key of new Set(keys)) {
       generations.set(key, (generations.get(key) ?? 0) + 1)
       updatePage(key, { stale: true, loading: false })
-      if (visible.has(key) && state.mode === 'paged') void rebuild(key)
+      if (visible.has(key) && snapshot().mode === 'paged') void rebuild(key)
     }
   }
-  let initial: Promise<SidebarSnapshot> | undefined
-  function refresh(): Promise<SidebarSnapshot> {
-    if (state.mode !== 'loading') return fetchSnapshot()
-    return (initial ??= fetchSnapshot().finally(() => {
-      initial = undefined
-    }))
+  const options = sidebarOptions(scope, fetchSnapshot)
+  async function refresh() {
+    scope.signal.throwIfAborted()
+    return client.fetchQuery(options)
   }
-  async function fetchSnapshot(): Promise<SidebarSnapshot> {
+  // A read started before a successful write cannot confirm that write.
+  async function reconcile() {
+    scope.signal.throwIfAborted()
+    snapshotVersion++
+    await client.cancelQueries(
+      { queryKey: sidebarKey, exact: true },
+      { revert: false, silent: true },
+    )
+    return refresh()
+  }
+  async function fetchSnapshot(): Promise<SidebarState> {
     const version = ++snapshotVersion,
       start = clock
     try {
-      const { mode, snapshot } = await loadSidebar(scope)
+      const { mode, snapshot: response } = await loadSidebar(scope)
       scope.signal.throwIfAborted()
-      if (version !== snapshotVersion) return snapshot
-      const { pinned, folders, ungrouped, latestThreadId } = snapshot
+      if (version !== snapshotVersion) return snapshot()
+      const { pinned, folders, ungrouped, latestThreadId } = response
       const pinnedSet = new Set(pinned.map(idOf))
       const folderIds = new Set(folders.map(f => f.id))
       const byId = merge(pinned, start)
-      const pages = new Map(state.pages)
+      const pages = new Map(snapshot().pages)
       for (const key of pages.keys()) {
         if (!key || folderIds.has(key)) continue
         generations.set(key, (generations.get(key) ?? 0) + 1)
@@ -203,37 +216,37 @@ export function createSidebarStore(scope: Scope) {
         pages,
         byId,
         latestThreadId,
-        pinnedIds: pinned.map(idOf),
+        pinnedIds: pinned.map(idOf).filter(id => !deleted.has(id)),
         error: false,
       })
-      void rebuild(null, ungrouped)
+      void rebuild(null, ungrouped, start)
       if (mode === 'paged')
         invalidate([...pages.keys()].filter(key => key !== null))
-      return snapshot
+      return snapshot()
     } catch (error) {
       if (version === snapshotVersion) publish({ error: true })
       throw error
     }
   }
   function detach(id: string, row?: SidebarRow) {
-    const pages = new Map(state.pages)
+    const pages = new Map(snapshot().pages)
     for (const [key, page] of pages)
       if (page.ids.includes(id))
         pages.set(key, { ...page, ids: page.ids.filter(x => x !== id) })
-    const byId = new Map(state.byId)
+    const byId = new Map(snapshot().byId)
     if (row) byId.set(id, row)
     else byId.delete(id)
-    const pinnedIds = state.pinnedIds.filter(x => x !== id)
+    const pinnedIds = snapshot().pinnedIds.filter(x => x !== id)
     if (row?.pinnedAt) pinnedIds.unshift(id)
     return { pages, byId, pinnedIds }
   }
   function applyRow(row: SidebarRow) {
     const id = idOf(row)
     if (deleted.has(id)) return
-    const old = state.byId.get(id)
+    const old = snapshot().byId.get(id)
     revisions.set(id, ++clock)
     snapshotVersion++
-    const folders = state.folders.map(f => {
+    const folders = snapshot().folders.map(f => {
       const delta = (r?: SidebarRow) => Number(r?.folderId === f.id)
       return {
         ...f,
@@ -264,12 +277,17 @@ export function createSidebarStore(scope: Scope) {
   function removeRow(id: string) {
     deleted.add(id)
     snapshotVersion++
-    publish(detach(id))
+    const { latestThreadId } = snapshot()
+    publish({
+      ...detach(id),
+      latestThreadId: latestThreadId === id ? null : latestThreadId,
+    })
   }
   async function resolve(id: string, force = false) {
     if (deleted.has(id)) return null
-    const cached = state.byId.get(id)
-    if ((cached && !force) || state.mode === 'legacy') return cached ?? null
+    const cached = snapshot().byId.get(id)
+    if ((cached && !force) || snapshot().mode === 'legacy')
+      return cached ?? null
     const start = clock
     try {
       const row = await getSidebarRow(scope, id)
@@ -285,12 +303,13 @@ export function createSidebarStore(scope: Scope) {
   function setConversations(
     update: (list: ConversationDTO[]) => ConversationDTO[],
   ) {
-    const existing = [...state.byId.values()].map(r => r.conversation)
+    const previous = snapshot().byId
+    const existing = [...previous.values()].map(r => r.conversation)
     const next = update(existing)
     const byId = new Map<string, SidebarRow>()
     for (const conversation of next) {
       const id = conversation.id,
-        old = state.byId.get(id)
+        old = previous.get(id)
       if (deleted.has(id)) continue
       if (old?.conversation !== conversation) revisions.set(id, ++clock)
       byId.set(id, { folderId: null, pinnedAt: null, ...old, conversation })
@@ -298,18 +317,14 @@ export function createSidebarStore(scope: Scope) {
     publish({ byId })
   }
   return {
-    snapshot: () => state,
-    subscribe: (fn: () => void) => {
-      listeners.add(fn)
-      return () => {
-        listeners.delete(fn)
-      }
-    },
+    snapshot,
+    options,
     loadMore,
     resolve,
     applyRow,
     removeRow,
     refresh,
+    reconcile,
     invalidate,
     setConversations,
     setVisible: (key: Key, value: boolean) => {

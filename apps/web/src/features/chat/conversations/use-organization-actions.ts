@@ -7,7 +7,7 @@ import * as api from './organization-api'
 
 export function useOrganizationActions(
   scope: Scope,
-  { snapshot, applyRow, refresh, invalidate, resolve }: Sidebar,
+  { snapshot, applyRow, reconcile, invalidate, resolve }: Sidebar,
 ) {
   const requests = useRef(new Map<string, Promise<unknown>>())
   const [pending, setPending] = useState(new Set<string>())
@@ -23,7 +23,7 @@ export function useOrganizationActions(
             error instanceof ConversationApiError &&
             [404, 409].includes(error.status)
           )
-            void refresh().catch(() => {})
+            void reconcile().catch(() => {})
           throw error
         })
         .finally(() => {
@@ -34,7 +34,7 @@ export function useOrganizationActions(
       setPending(new Set(active.keys()))
       return task
     },
-    [refresh, scope],
+    [reconcile, scope],
   )
   const change = useCallback(
     (id: string, change: OrganizationChange) =>
@@ -57,7 +57,7 @@ export function useOrganizationActions(
         const row = await resolve(id, true)
         if (row && !row.pinnedAt) invalidate([row.folderId])
       } catch {
-        /* The next focus refresh retries without changing the chat runtime. */
+        /* The next visibility refresh retries without changing the chat runtime. */
       }
     },
     [snapshot, resolve, invalidate],
@@ -73,22 +73,22 @@ export function useOrganizationActions(
       createFolder: (name: string) =>
         run('create-folder', async () => {
           const folder = await api.createFolder(scope, name)
-          await refresh().catch(() => {})
+          await reconcile().catch(() => {})
           return folder
         }),
       renameFolder: (id: string, name: string) =>
         run(id, async () => {
           await api.renameFolder(scope, id, name)
-          await refresh().catch(() => {})
+          await reconcile().catch(() => {})
         }),
       removeFolder: (id: string) =>
         run(id, async () => {
           await api.deleteFolder(scope, id)
-          await refresh().catch(() => {})
+          await reconcile().catch(() => {})
         }),
       isPending: (id: string) => pending.has(id),
     }),
-    [change, pending, refresh, reveal, run, scope, refreshThread],
+    [change, pending, reconcile, reveal, run, scope, refreshThread],
   )
 }
 export type OrganizationActions = ReturnType<typeof useOrganizationActions>

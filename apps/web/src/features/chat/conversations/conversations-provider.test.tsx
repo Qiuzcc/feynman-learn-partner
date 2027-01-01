@@ -2,7 +2,7 @@ import { ConversationApiError } from '@/lib/http/request'
 import { useConversationList } from './use-conversation-list'
 import { ConversationsProvider } from './conversations-provider'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
-import { testScope } from '@/test/scope'
+import { testScope as baseScope } from '@/test/scope'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
 import { act, renderHook, screen, waitFor } from '@testing-library/react'
@@ -337,7 +337,9 @@ async function waitForLoaded(threadId: string) {
   )
 }
 
+let testScope: typeof baseScope
 beforeEach(() => {
+  testScope = { ...baseScope, signal: new AbortController().signal }
   window.localStorage.clear()
   order = []
   activeRuntime = createRuntime('thread-a')
@@ -1269,4 +1271,17 @@ it('retries folder assignment without recreating the conversation', async () => 
   expect(organize).toHaveBeenCalledTimes(2)
   expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
   expect(screen.queryByText('retry-folder')).toBeNull()
+})
+
+it('keeps the active conversation after the server rejects deletion', async () => {
+  apiMocks.listConversations.mockResolvedValue([conversationA])
+  apiMocks.deleteConversation.mockRejectedValueOnce(new Error('Thread is busy'))
+  await renderProvider()
+  await waitForLoaded('thread-a')
+  await userEvent.click(screen.getByRole('button', { name: 'remove-a' }))
+  await waitFor(() =>
+    expect(screen.getByTestId('error')).not.toBeEmptyDOMElement(),
+  )
+  expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
+  expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(1)
 })

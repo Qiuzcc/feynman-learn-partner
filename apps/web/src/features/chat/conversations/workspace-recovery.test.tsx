@@ -245,3 +245,18 @@ it('opens a deep link using only a single organization lookup', async () => {
   expect(paths).not.toContain('/conversations/organization/threads')
   expect(paths).not.toContain('/conversations')
 })
+
+it('keeps the loaded history when a visible sidebar refresh fails', async () => {
+  await start('/chat/a')
+  await screen.findByText('a:history-a')
+  failList = true
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+  })
+  expect(
+    network.mock.calls.filter(([url]) =>
+      String(url).endsWith('/organization/sidebar'),
+    ),
+  ).toHaveLength(2)
+  expect(screen.getByTestId('state')).toHaveTextContent('a:history-a')
+})
