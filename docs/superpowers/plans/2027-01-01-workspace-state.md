@@ -82,9 +82,9 @@
 
 ### Task 7：迁移侧边栏快照和分页
 
-- [ ] 扩展 C/use-sidebar-pages.test.ts，运行 `pnpm --filter web test use-sidebar-pages`。覆盖 paged 可见恢复一次、legacy 为零、纯 focus 为零、展开与折叠、锚点、重复游标及 400 回头一次。
-- [ ] 新增 C/sidebar-query.ts 的 `sidebarOptions(scope: Scope)`，键为 `['conversations','sidebar']`，仅 paged 恢复可见时刷新。修改 C/sidebar-state.ts、C/use-sidebar-pages.ts，以 Query 快照承载行和页，保留 Sidebar 对外方法与算法。移除手写订阅和 focus。使用不可变更新，避免 Map 原地修改，按请求开始时的修订号保护较新行。
-- [ ] 复跑并提交 `refactor(chat): 将会话分页快照迁入查询缓存`。
+- [x] 扩展 C/use-sidebar-pages.test.ts，运行 `pnpm --filter web test use-sidebar-pages`。覆盖 paged 可见恢复一次、legacy 为零、纯 focus 为零、展开与折叠、锚点、重复游标及 400 回头一次。
+- [x] 新增 C/sidebar-query.ts 的 `sidebarOptions(scope: Scope)`，键为 `['conversations','sidebar']`，仅 paged 恢复可见时刷新。修改 C/sidebar-state.ts、C/use-sidebar-pages.ts，以 Query 快照承载行和页，保留 Sidebar 对外方法与算法。移除手写订阅和 focus。使用不可变更新，避免 Map 原地修改，按请求开始时的修订号保护较新行。
+- [x] 复跑并提交 `refactor(chat): 将会话分页快照迁入查询缓存`。
 
 ### Task 8：统一会话写入与恢复
 

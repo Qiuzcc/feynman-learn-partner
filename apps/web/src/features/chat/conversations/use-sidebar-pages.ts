@@ -1,18 +1,15 @@
-import { useMemo, useSyncExternalStore, useEffect } from 'react'
+import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import type { Scope } from '@/lib/workspace'
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import { createSidebarStore } from './sidebar-state'
 
 export function useSidebarPages(scope: Scope) {
-  const store = useMemo(() => createSidebarStore(scope), [scope])
-  const state = useSyncExternalStore(store.subscribe, store.snapshot)
-  useEffect(() => {
-    const focus = () => {
-      if (store.snapshot().mode === 'paged')
-        void store.refresh().catch(() => {})
-    }
-    window.addEventListener('focus', focus)
-    return () => window.removeEventListener('focus', focus)
-  }, [store])
+  const store = createSidebarStore(scope)
+  const { data: state = store.snapshot() } = useQuery(
+    store.options,
+    getWorkspaceQueryClient(scope),
+  )
   return useMemo(() => ({ ...store, state }), [state, store])
 }
 export type Sidebar = ReturnType<typeof useSidebarPages>

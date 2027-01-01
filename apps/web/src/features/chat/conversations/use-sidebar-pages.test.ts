@@ -28,7 +28,7 @@ it('coalesces duplicate requests and discards the page after a move', async () =
       Response.json({ items: [row('2', 'b')], nextCursor: null }),
     )
   vi.stubGlobal('fetch', fetch)
-  const store = createSidebarStore(testScope)
+  const store = createSidebarStore({ ...testScope })
   const pending = store.loadMore('a')
   void store.loadMore('a')
   await store.loadMore('b')
@@ -50,7 +50,7 @@ it('keeps the continuation after a failed page and retries', async () => {
       Response.json({ items: [row('2', null)], nextCursor: null }),
     )
   vi.stubGlobal('fetch', fetch)
-  const store = createSidebarStore(testScope)
+  const store = createSidebarStore({ ...testScope })
   await store.loadMore(null)
   await store.loadMore(null)
   expect(store.snapshot().pages.get(null)?.nextCursor).toBe('cursor')
@@ -87,7 +87,7 @@ it('keeps independent cursors and retries only the failed folder', async () => {
       Response.json({ items: [row('4', 'a')], nextCursor: null }),
     )
   vi.stubGlobal('fetch', fetch)
-  const store = createSidebarStore(testScope)
+  const store = createSidebarStore({ ...testScope })
   await Promise.all([store.loadMore('a'), store.loadMore('b')])
   await store.loadMore('a')
   await store.loadMore('b')
@@ -104,4 +104,100 @@ it('keeps independent cursors and retries only the failed folder', async () => {
   await store.loadMore('a')
   expect(store.snapshot().pages.get('a')?.ids).toEqual(['1', '4'])
   expect(fetch).toHaveBeenCalledTimes(5)
+})
+
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { withWorkspaceScope } from '@/test/workspace-scope'
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
+import { useSidebarPages } from './use-sidebar-pages'
+
+const root = (id: string, nextCursor: string | null = null) => ({
+  folders: [],
+  pinned: [],
+  latestThreadId: id,
+  ungrouped: { items: [row(id, null)], nextCursor },
+})
+it.each(['paged', 'legacy'])(
+  'refreshes visible paged workspaces only (%s)',
+  async mode => {
+    const scope = { ...testScope }
+    const fetch = vi
+      .fn()
+      .mockImplementation(async () => Response.json(root('new')))
+    if (mode === 'legacy')
+      fetch
+        .mockResolvedValueOnce(new Response('404 Not Found', { status: 404 }))
+        .mockResolvedValueOnce(Response.json({ conversations: [] }))
+    vi.stubGlobal('fetch', fetch)
+    const wrapper = withWorkspaceScope(scope)
+    const first = renderHook(() => useSidebarPages(scope), { wrapper })
+    const second = renderHook(() => useSidebarPages(scope), { wrapper })
+    await act(async () => {
+      await Promise.all([
+        first.result.current.refresh(),
+        second.result.current.refresh(),
+      ])
+    })
+    const count = mode === 'paged' ? 1 : 2
+    expect(fetch).toHaveBeenCalledTimes(count)
+    await waitFor(() => expect(second.result.current.state.mode).toBe(mode))
+    expect(
+      getWorkspaceQueryClient(scope).getQueryData(['conversations', 'sidebar']),
+    ).toBe(first.result.current.state)
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect(fetch).toHaveBeenCalledTimes(count)
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    })
+    expect(fetch).toHaveBeenCalledTimes(count + Number(mode === 'paged'))
+  },
+)
+it('restarts once on an invalid cursor and rejects a repeated continuation', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(root('old', 'a')))
+    .mockResolvedValueOnce(new Response(null, { status: 400 }))
+    .mockResolvedValueOnce(Response.json(root('fresh', 'b').ungrouped))
+    .mockResolvedValueOnce(Response.json(root('bad', 'b').ungrouped))
+  vi.stubGlobal('fetch', fetch)
+  const store = createSidebarStore({ ...testScope })
+  await store.refresh()
+  await store.loadMore(null)
+  expect(store.snapshot().pages.get(null)?.ids).toEqual(['fresh'])
+  await store.loadMore(null)
+  expect(store.snapshot().pages.get(null)).toMatchObject({
+    ids: ['fresh'],
+    error: true,
+  })
+  expect(fetch).toHaveBeenCalledTimes(4)
+})
+
+it('stops rebuilding at the visible anchor and defers hidden folders', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(root('a', '1')))
+    .mockResolvedValueOnce(Response.json(root('b', '2').ungrouped))
+    .mockResolvedValueOnce(Response.json(root('c', null).ungrouped))
+    .mockResolvedValueOnce(
+      Response.json({ items: [row('d', 'dir')], nextCursor: null }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ ...root('new', '3'), folders: [{ id: 'dir' }] }),
+    )
+    .mockResolvedValueOnce(Response.json(root('b', '4').ungrouped))
+  vi.stubGlobal('fetch', fetch)
+  const store = createSidebarStore({ ...testScope })
+  await store.refresh()
+  await store.loadMore(null)
+  await store.loadMore(null)
+  await store.loadMore('dir')
+  store.setAnchor(null, 'b')
+  await store.refresh()
+  await waitFor(() =>
+    expect(store.snapshot().pages.get(null)?.ids).toEqual(['new', 'b']),
+  )
+  expect(store.snapshot().pages.get('dir')?.stale).toBe(true)
+  expect(fetch).toHaveBeenCalledTimes(6)
 })
