@@ -62,7 +62,7 @@ TanStack Query v5 管理服务端数据在客户端的唯一缓存。Zustand 5 �
 
 ### 工作区生命周期
 
-- 在 lib/workspace 相邻位置新建 lib/workspace-query.ts，只负责 Scope 到客户端的 WeakMap 和销毁，不导入业务。app/providers/workspace-providers.tsx 在 WorkspaceScopeProvider 内提供 QueryClientProvider。非 React 入口按同一个原始 Scope 取实例。带合并 signal 的临时对象只能传给 API。
+- 在 lib/workspace 相邻位置新建 lib/workspace-query.ts，只负责 Scope 到客户端的 WeakMap 和销毁，不导入业务。components/workspace/workspace-scope.tsx 的 WorkspaceScopeProvider 内提供 QueryClientProvider，按 epoch 重建观察者。非 React 入口按同一个原始 Scope 取实例。带合并 signal 的临时对象只能传给 API。
 - 挂载多个消费者、StrictMode 重挂载、临时遮罩复用同一客户端。Scope abort 时取消查询、清空客户端、移除映射，拒绝重建。业务写入仍检查 Scope 和操作信号，clear 无法撤销已经送达服务端的写入。旧回调不得向新实例发布。
 - 只用渲染进程内存，不持久化、不广播。密钥、提交载荷、原始错误响应不进入 Query Key、Query/Mutation 缓存、日志或调试工具。敏感提交保留原业务 Hook 直接调用。游客沿用公共模型请求，绝不发起私有查询。
 - 读取默认 retry=false、refetchOnReconnect=false、networkMode='always'，保持请求直接尝试和失败可见，桌面本地服务不依赖系统联网判断。写入不排队、不自动重放。按资源设置 staleTime、gcTime 和触发点。默认可见性事件只刷新允许刷新且活跃、过期的查询，不增加全局 focus 监听。

@@ -1,5 +1,3 @@
-import { QueryClientProvider } from '@tanstack/react-query'
-import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import { useRouter } from '@tanstack/react-router'
 import { AssessmentProvider } from '@/features/retelling/assessment-provider'
 import { MermaidProvider } from '@/components/markdown/mermaid/provider'
@@ -42,22 +40,20 @@ export function WorkspaceProviders({
     >
       <WorkspaceMask.Provider value={masked}>
         <WorkspaceScopeProvider scope={scope}>
-          <QueryClientProvider client={getWorkspaceQueryClient(scope)}>
-            <MermaidProvider scope={scope}>
-              <ConversationsProvider skipSuggestions={skipSuggestions}>
-                <KnowledgeDocBridge>
-                  <ChatRuntimeViewProvider>
-                    <ChatRuntimeHost />
-                    <AssessmentProvider onOpen={openSession}>
-                      <WorkspacePreload scope={scope} masked={masked}>
-                        <AppShell />
-                      </WorkspacePreload>
-                    </AssessmentProvider>
-                  </ChatRuntimeViewProvider>
-                </KnowledgeDocBridge>
-              </ConversationsProvider>
-            </MermaidProvider>
-          </QueryClientProvider>
+          <MermaidProvider scope={scope}>
+            <ConversationsProvider skipSuggestions={skipSuggestions}>
+              <KnowledgeDocBridge>
+                <ChatRuntimeViewProvider>
+                  <ChatRuntimeHost />
+                  <AssessmentProvider onOpen={openSession}>
+                    <WorkspacePreload scope={scope} masked={masked}>
+                      <AppShell />
+                    </WorkspacePreload>
+                  </AssessmentProvider>
+                </ChatRuntimeViewProvider>
+              </KnowledgeDocBridge>
+            </ConversationsProvider>
+          </MermaidProvider>
         </WorkspaceScopeProvider>
       </WorkspaceMask.Provider>
     </div>

@@ -1,3 +1,5 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import { createContext, useContext, type ReactNode } from 'react'
 import type { Scope } from '@/lib/workspace'
 
@@ -11,7 +13,12 @@ export function WorkspaceScopeProvider({
 }) {
   return (
     <WorkspaceScopeContext.Provider value={scope}>
-      {children}
+      <QueryClientProvider
+        key={scope.epoch}
+        client={getWorkspaceQueryClient(scope)}
+      >
+        {children}
+      </QueryClientProvider>
     </WorkspaceScopeContext.Provider>
   )
 }

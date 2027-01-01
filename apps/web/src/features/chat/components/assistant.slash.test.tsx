@@ -205,7 +205,7 @@ it('keeps the model panel open as the conversation accepts consecutive choices',
     'contextUsageLimit',
   )
   await user.click(screen.getByRole('textbox'))
-  expect(panel).not.toBeInTheDocument()
+  await waitFor(() => expect(panel).not.toBeInTheDocument())
 })
 
 describe('Assistant context usage', () => {

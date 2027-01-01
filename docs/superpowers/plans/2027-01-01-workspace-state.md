@@ -35,7 +35,7 @@
 
 - [x] 运行 `pnpm --filter web add @tanstack/react-query@5`，核对 apps/web/package.json 和 pnpm-lock.yaml。新增 W/lib/workspace-query.test.ts，扩展 W/test/workspace-scope.tsx，测试每例新建 Scope 和 AbortController。
 - [x] 运行 `pnpm --filter web test workspace-query`。断言同 Scope 两次获取严格相等，两个同 userId 的 Scope 不同，abort 后旧缓存为空且重新获取抛 AbortError。
-- [x] 新增 W/lib/workspace-query.ts 的 `getWorkspaceQueryClient(scope: Scope): QueryClient`，实现 WeakMap、默认行为和一次性销毁。修改 W/app/providers/workspace-providers.tsx，在 Scope 内绑定客户端。测试包装使用同一工厂，避免渲染或普通卸载触发清理。
+- [x] 新增 W/lib/workspace-query.ts 的 `getWorkspaceQueryClient(scope: Scope): QueryClient`，实现 WeakMap、默认行为和一次性销毁。修改 W/components/workspace/workspace-scope.tsx，在 Scope 内绑定客户端。应用和测试包装使用同一工厂，避免渲染或普通卸载触发清理。
 - [x] 复跑并运行 `pnpm --filter web test workspace-scope app-shell`，验证遮罩切换和 StrictMode 不更换实例。提交 `feat(web): 按工作区隔离查询客户端`。
 
 ### Task 2：定义设置读取、发布与核对
@@ -65,9 +65,9 @@
 
 ### Task 6：验证路由、请求和真实窗口
 
-- [ ] 新增 S/settings-navigation.test.tsx，经实际路由和模拟 HTTP 测试。运行 `pnpm --filter web test settings-navigation`，用受控时钟和可见性事件断言下表。若计数异常，定位重复挂载、独立请求或旧监听并修正。
-- [ ] 运行全局检查。使用隔离测试账号，`pnpm --filter web dev` 启动 Web，确认本地 3000 端口后另开 `pnpm --filter desktop dev`。在浏览器切标签、并排切窗口，桌面最小化再恢复，记录 visibilityState、实际 GET /settings 数和草稿内容。仅模拟 HTTP 的结果单列。
-- [ ] 核对退出后同账号重登、换账号和游客。记录结果、平台缺口与 D1/D2 验收结果到 PR。提交 `test(settings): 验证跨路由缓存与可见性刷新`。
+- [x] 新增 S/settings-navigation.test.tsx，经实际路由和模拟 HTTP 测试。运行 `pnpm --filter web test settings-navigation`，用受控时钟和可见性事件断言下表。若计数异常，定位重复挂载、独立请求或旧监听并修正。
+- [x] 运行全局检查。使用隔离测试账号，`pnpm --filter web dev` 启动 Web，确认本地 3000 端口后另开 `pnpm --filter desktop dev`。在浏览器切标签、并排切窗口，桌面最小化再恢复，记录 visibilityState、实际 GET /settings 数和草稿内容。仅模拟 HTTP 的结果单列。
+- [x] 核对退出后同账号重登、换账号和游客。记录结果、平台缺口与 D1/D2 验收结果到 PR。提交 `test(settings): 验证跨路由缓存与可见性刷新`。
 
 | 测试序列                                           | 预期                                                        |
 | -------------------------------------------------- | ----------------------------------------------------------- |
