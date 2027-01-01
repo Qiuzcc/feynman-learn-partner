@@ -59,9 +59,9 @@
 
 ### Task 5：接入服务配置和部分成功报告
 
-- [ ] 扩展 S/use-ai-services.test.tsx 及页面测试，运行 `pnpm --filter web test use-ai-services ai-services web-search-settings speech-settings`。覆盖 200、422、串行重测版本链、失败项重试、写入结果未知后核对、身份冲突和卸载。
-- [ ] 修改 S/use-ai-services.ts、S/ai-services.tsx、S/service-provider-settings.tsx、S/web-search-settings.tsx、S/speech-settings.tsx。查询只提供已确认视图，用 Task 4 基线保留草稿。敏感提交继续通过业务 Hook，保存报告用 acceptSettings，异常按原语义 reconcile。移除 S/models/use-model-options.ts 的临时 publishSettings 和其他直接 GET。
-- [ ] 使用虚构密钥检查 QueryCache、MutationCache 及错误对象均不含测试密钥。复跑并核对 `rg 'getSettings\(|publishSettings' apps/web/src/features/settings -g '!*.test.*'` 仅剩统一查询读取。提交 `refactor(settings): 统一服务配置读取与报告回填`。
+- [x] 扩展 S/use-ai-services.test.tsx 及页面测试，运行 `pnpm --filter web test use-ai-services ai-services web-search-settings speech-settings`。覆盖 200、422、串行重测版本链、失败项重试、写入结果未知后核对、身份冲突和卸载。
+- [x] 修改 S/use-ai-services.ts、S/ai-services.tsx、S/service-provider-settings.tsx、S/web-search-settings.tsx、S/speech-settings.tsx。查询只提供已确认视图，用 Task 4 基线保留草稿。敏感提交继续通过业务 Hook，保存报告用 acceptSettings，异常按原语义 reconcile。移除 S/models/use-model-options.ts 的临时 publishSettings 和其他直接 GET。
+- [x] 使用虚构密钥检查 QueryCache、MutationCache 及错误对象均不含测试密钥。复跑并核对 `rg 'getSettings\(|publishSettings' apps/web/src/features/settings -g '!*.test.*'` 仅剩统一查询读取。提交 `refactor(settings): 统一服务配置读取与报告回填`。
 
 ### Task 6：验证路由、请求和真实窗口
 

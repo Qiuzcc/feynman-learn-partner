@@ -144,7 +144,3 @@ export function useSettingsForm(initial?: SettingsView, open = true) {
     save,
   }
 }
-
-export function publishSettings(scope: Scope, view: SettingsView) {
-  void acceptSettings(scope, view)
-}

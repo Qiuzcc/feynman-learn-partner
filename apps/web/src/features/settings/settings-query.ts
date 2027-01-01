@@ -15,7 +15,17 @@ export function settingsOptions(scope: Scope) {
       // Only leaving the workspace should abort the shared transport.
       scope.signal.throwIfAborted()
       if (scope.kind !== 'member') throw Error('需要登录')
-      const view = await settingsApi(scope).getSettings()
+      const view = await settingsApi(scope)
+        .getSettings()
+        .catch((error: unknown) => {
+          scope.signal.throwIfAborted()
+          // Do not keep transport errors with attached response data in Query.
+          throw new Error(
+            error instanceof Error && error.constructor === Error
+              ? error.message
+              : '加载设置失败，请重试',
+          )
+        })
       const current =
         getWorkspaceQueryClient(scope).getQueryData<SettingsView>(queryKey)
       if (current && current.version > view.version)

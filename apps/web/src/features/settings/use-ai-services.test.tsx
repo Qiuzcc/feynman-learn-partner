@@ -1,3 +1,4 @@
+import { withWorkspaceScope } from '@/test/workspace-scope'
 import { it, expect, vi, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useAiServices } from './use-ai-services'
@@ -34,7 +35,9 @@ async function setup(reason: '版本冲突' | '提交后断网' | '身份变化'
     })
   })
   vi.stubGlobal('fetch', transport)
-  const { result } = renderHook(() => useAiServices(scope))
+  const { result } = renderHook(() => useAiServices(scope), {
+    wrapper: withWorkspaceScope(scope),
+  })
   await waitFor(() => expect(result.current.settings?.version).toBe(1))
   act(() => result.current.patch({ workspaceId: 'ws', apiKey: 'secret' }))
 
@@ -89,3 +92,36 @@ it.each(['版本冲突', '提交后断网'] as const)(
     expect(result.current.draft.apiKey).toBe('')
   },
 )
+it('shares the confirmed view without caching credentials or rebasing edits', async () => {
+  const { getWorkspaceQueryClient } = await import('@/lib/workspace-query')
+  const { acceptSettings } = await import('./settings-query')
+  const { result, scope, transport } = await setup('版本冲突')
+  const client = getWorkspaceQueryClient(scope)
+  const original = result.current.settings!
+  expect(client.getQueryData(['settings'])).toEqual(original)
+  await act(() => acceptSettings(scope, { ...original, version: 2 }))
+  expect(result.current.settings?.version).toBe(1)
+  expect(result.current.draft.apiKey).toBe('secret')
+  await act(async () => {
+    await result.current.submit()
+  })
+  const post = transport.mock.calls.find(([, init]) => init?.method === 'POST')!
+  expect(new Headers(post[1]?.headers).get('If-Match')).toBe('"1"')
+  expect(
+    JSON.stringify(
+      client
+        .getQueryCache()
+        .getAll()
+        .map(q => q.state),
+    ),
+  ).not.toContain('secret')
+  expect(client.getMutationCache().getAll()).toHaveLength(0)
+})
+it('reuses a warm view across service pages', async () => {
+  const { scope, transport } = await setup('版本冲突')
+  const other = renderHook(() => useAiServices(scope), {
+    wrapper: withWorkspaceScope(scope),
+  })
+  await waitFor(() => expect(other.result.current.settings?.version).toBe(1))
+  expect(transport).toHaveBeenCalledTimes(1)
+})

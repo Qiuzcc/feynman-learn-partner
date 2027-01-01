@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { SettingsView } from './api'
 
 export function useSettingsDraft(initial?: SettingsView) {
@@ -7,6 +7,6 @@ export function useSettingsDraft(initial?: SettingsView) {
     baseline,
     begin: (view: SettingsView | undefined) =>
       setBaseline(current => current ?? view),
-    reset: () => setBaseline(undefined),
+    reset: useCallback(() => setBaseline(undefined), []),
   }
 }

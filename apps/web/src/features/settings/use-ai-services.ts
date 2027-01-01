@@ -8,7 +8,14 @@ import type {
 import type { Scope } from '@/lib/workspace'
 import { ConversationApiError } from '@/lib/http/request'
 import { settingsApi } from './api'
-import { publishSettings } from './models/use-model-options'
+import { useQuery } from '@tanstack/react-query'
+import { useSettingsDraft } from './use-settings-draft'
+import {
+  acceptSettings,
+  markSettingsStale,
+  readSettings,
+  settingsOptions,
+} from './settings-query'
 
 export type Platform = ConnectServicesInput['provider']
 type DisplayResult = ServiceResult & { retestProvider?: string }
@@ -133,66 +140,66 @@ export function buildInput(
 }
 
 export function useAiServices(scope: Scope) {
-  const [settings, setSettings] = useState<View>()
+  const query = useQuery(settingsOptions(scope))
+  const { baseline, begin, reset: release } = useSettingsDraft()
+  const settings = scope.signal.aborted ? undefined : (baseline ?? query.data)
   const [provider, select] = useState<Platform>('bailian')
-  const [drafts, setDrafts] = useState(() => fresh())
+  const [changes, setDrafts] = useState<ReturnType<typeof fresh>>()
+  const drafts = changes ?? fresh(settings)
   const [results, setResults] = useState<DisplayResult[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [reload, setReload] = useState(0)
   const pending = useRef<AbortController | null>(null)
   const draft = drafts[provider]
   const input = settings ? buildInput(settings, provider, draft) : null
   function patch(change: Partial<Draft>) {
-    setDrafts(all => ({ ...all, [provider]: { ...all[provider], ...change } }))
+    begin(settings)
+    setDrafts((all = drafts) => ({
+      ...all,
+      [provider]: { ...all[provider], ...change },
+    }))
   }
   function reset() {
     pending.current?.abort()
     pending.current = null
     setBusy(false)
-    setDrafts(fresh(settings))
+    release()
+    setDrafts(undefined)
     setResults([])
     setError('')
   }
+  function retryRefresh() {
+    void readSettings(scope, 'force').catch(() => {})
+  }
   useEffect(() => {
-    const controller = new AbortController()
     function clear() {
-      controller.abort()
       pending.current?.abort()
       pending.current = null
-      setDrafts(fresh())
-      setSettings(undefined)
+      setDrafts(undefined)
+      release()
       setResults([])
       setBusy(false)
       select('bailian')
       setError('')
     }
-    const signal = AbortSignal.any([scope.signal, controller.signal])
     scope.signal.addEventListener('abort', clear)
-    settingsApi({ ...scope, signal })
-      .getSettings()
-      .then(view => {
-        if (signal.aborted) return
-        setSettings(view)
-        setDrafts(fresh(view))
-        publishSettings(scope, view)
-      })
-      .catch(() => {
-        if (!signal.aborted) setError('加载 AI 服务失败，请重新加载。')
-      })
     return () => {
-      controller.abort()
       pending.current?.abort()
       pending.current = null
       scope.signal.removeEventListener('abort', clear)
     }
-  }, [scope, reload])
+  }, [scope, release])
   async function send(
     request: ConnectServicesInput | ManageServiceInput | ManageServiceInput[],
   ) {
     if (!settings || pending.current || scope.signal.aborted) return
     const controller = new AbortController()
     pending.current = controller
+    controller.signal.addEventListener(
+      'abort',
+      () => markSettingsStale(scope),
+      { once: true },
+    )
     const signal = AbortSignal.any([controller.signal, scope.signal])
     const api = settingsApi({ ...scope, signal })
     const retest = async (requests: ManageServiceInput[]) => {
@@ -201,7 +208,9 @@ export function useAiServices(scope: Scope) {
       for (const target of requests) {
         signal.throwIfAborted()
         const report = await api.manageService(latest.version, target)
+        signal.throwIfAborted()
         latest = report.settings
+        await acceptSettings(scope, latest)
         const retestProvider =
           target.service === 'models'
             ? (latest.connections.find(c => c.id === target.connectionId)
@@ -223,8 +232,9 @@ export function useAiServices(scope: Scope) {
       if (signal.aborted) return
       const next = response.settings
       if (next.version < settings.version) throw Error('Stale response')
-      setSettings(next)
-      publishSettings(scope, next)
+      if (!Array.isArray(request)) await acceptSettings(scope, next)
+      if (signal.aborted) return
+      release()
       setResults(response.results)
       const freshDrafts = fresh(next)
       if (!Array.isArray(request) && !('action' in request)) {
@@ -246,11 +256,15 @@ export function useAiServices(scope: Scope) {
           retryDraft.workspaceId = draft.workspaceId
         }
       }
-      setDrafts(freshDrafts)
+      if (response.results.some(r => r.status === 'failed')) {
+        begin(next)
+        setDrafts(freshDrafts)
+      } else setDrafts(undefined)
       return response
     } catch (e) {
       if (signal.aborted) return
-      setDrafts(fresh())
+      release()
+      setDrafts(undefined)
       // workspaceFetch 已触发身份复核，不能再用旧工作区重读设置。
       if (
         e instanceof ConversationApiError &&
@@ -259,11 +273,9 @@ export function useAiServices(scope: Scope) {
       )
         return
       try {
-        const next = await api.getSettings()
+        await readSettings(scope, 'reconcile')
         if (signal.aborted) return
-        setSettings(next)
-        publishSettings(scope, next)
-        setDrafts(fresh(next))
+
         setError(
           e instanceof ConversationApiError && e.status === 409
             ? '设置已在其他位置更改，已重新加载。请核对后再操作。'
@@ -274,7 +286,7 @@ export function useAiServices(scope: Scope) {
       } catch {
         if (!signal.aborted) {
           setError('暂时无法确认保存结果，请重新加载。')
-          setSettings(undefined)
+          markSettingsStale(scope)
         }
       }
     } finally {
@@ -292,14 +304,17 @@ export function useAiServices(scope: Scope) {
     draft,
     patch,
     busy,
-    error,
+    error:
+      error ||
+      (!settings && query.isError ? '加载 AI 服务失败，请重新加载。' : ''),
+    retryRefresh: query.isRefetchError && !error ? retryRefresh : undefined,
+    begin: () => begin(settings),
     results,
     reset,
     canSubmit: !!input && !busy,
     reload: () => {
       reset()
-      setSettings(undefined)
-      setReload(n => n + 1)
+      retryRefresh()
     },
     retest: () =>
       settings &&
