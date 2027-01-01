@@ -28,6 +28,8 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const inSettings =
+    pathname === '/settings' || pathname.startsWith('/settings/')
   const isDesktopWindowed = useDesktopWindowed()
 
   return (
@@ -144,9 +146,10 @@ export function AppSidebar({
           disabled={offline}
           aria-label="设置"
           title="设置"
-          aria-current={pathname === '/settings' ? 'page' : undefined}
+          aria-current={inSettings ? 'page' : undefined}
           onClick={() => {
             onNavigate?.()
+            if (inSettings) return
             void navigate({
               to: anonymous ? '/settings/appearance' : '/settings',
             })
