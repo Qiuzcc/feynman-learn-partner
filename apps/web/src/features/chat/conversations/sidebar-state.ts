@@ -1,3 +1,4 @@
+import { detach, placeRow } from './sidebar-projection'
 import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import {
   sidebarKey,
@@ -228,58 +229,19 @@ function buildSidebarStore(scope: Scope) {
       throw error
     }
   }
-  function detach(id: string, row?: SidebarRow) {
-    const pages = new Map(snapshot().pages)
-    for (const [key, page] of pages)
-      if (page.ids.includes(id))
-        pages.set(key, { ...page, ids: page.ids.filter(x => x !== id) })
-    const byId = new Map(snapshot().byId)
-    if (row) byId.set(id, row)
-    else byId.delete(id)
-    const pinnedIds = snapshot().pinnedIds.filter(x => x !== id)
-    if (row?.pinnedAt) pinnedIds.unshift(id)
-    return { pages, byId, pinnedIds }
-  }
   function applyRow(row: SidebarRow) {
     const id = idOf(row)
     if (deleted.has(id)) return
-    const old = snapshot().byId.get(id)
     revisions.set(id, ++clock)
     snapshotVersion++
-    const folders = snapshot().folders.map(f => {
-      const delta = (r?: SidebarRow) => Number(r?.folderId === f.id)
-      return {
-        ...f,
-        totalCount: f.totalCount + delta(row) - delta(old),
-        count:
-          f.count +
-          delta(row) * Number(!row.pinnedAt) -
-          delta(old) * Number(!old?.pinnedAt),
-      }
-    })
-    const change = detach(id, row)
-    if (!row.pinnedAt) {
-      const page = change.pages.get(row.folderId)
-      if (page?.initialized) {
-        const ids = [id, ...page.ids].sort(
-          (a, b) =>
-            change.byId
-              .get(b)!
-              .conversation.updatedAt.localeCompare(
-                change.byId.get(a)!.conversation.updatedAt,
-              ) || b.localeCompare(a),
-        )
-        change.pages.set(row.folderId, { ...page, ids })
-      }
-    }
-    publish({ ...change, folders })
+    publish(placeRow(snapshot(), row))
   }
   function removeRow(id: string) {
     deleted.add(id)
     snapshotVersion++
     const { latestThreadId } = snapshot()
     publish({
-      ...detach(id),
+      ...detach(snapshot(), id),
       latestThreadId: latestThreadId === id ? null : latestThreadId,
     })
   }

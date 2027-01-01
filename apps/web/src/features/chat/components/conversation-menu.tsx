@@ -75,6 +75,7 @@ type Props = {
   folders: FolderSummary[]
   organization: OrganizationActions
   pending: boolean
+  onPinError: (error: string) => void
   onRename: () => void
   onDelete: () => void
 }
@@ -83,6 +84,7 @@ export function ConversationMenu({
   folders,
   organization,
   pending,
+  onPinError,
   onRename,
   onDelete,
 }: Props) {
@@ -101,7 +103,12 @@ export function ConversationMenu({
       >
         <Menu.Item
           className={itemClass}
-          onClick={() => run(organization.pin(id, !row.pinnedAt))}
+          onClick={() => {
+            onPinError('')
+            void organization
+              .pin(id, !row.pinnedAt)
+              .catch(e => onPinError(messageFor(e)))
+          }}
         >
           {row.pinnedAt ? (
             <>

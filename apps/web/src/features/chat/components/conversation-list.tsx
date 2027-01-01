@@ -1,3 +1,4 @@
+import { projectPins } from '../conversations/sidebar-projection'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ConversationMenu } from './conversation-menu'
 import { FolderMenu } from './folder-menu'
@@ -35,7 +36,7 @@ const ICON_BUTTON_CLASS =
 
 export function ConversationList({
   conversations,
-  sidebar,
+  sidebar: source,
   organization,
   reveal,
   onNewInFolder,
@@ -47,6 +48,15 @@ export function ConversationList({
   onRename,
   onDelete,
 }: ConversationListProps) {
+  const [pinError, setPinError] = useState('')
+  const pins = organization?.pins
+  const sidebar = useMemo(
+    () =>
+      source && pins?.length
+        ? { ...source, state: projectPins(source.state, pins) }
+        : source,
+    [source, pins],
+  )
   const [deleteTarget, setDeleteTarget] = useState<ConversationDTO | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -160,6 +170,7 @@ export function ConversationList({
               </button>
               {row && organization && sidebar ? (
                 <ConversationMenu
+                  onPinError={setPinError}
                   row={row}
                   folders={sidebar.state.folders}
                   organization={organization}
@@ -222,6 +233,11 @@ export function ConversationList({
           </>
         )}
       </div>
+      {pinError && (
+        <div role="alert" className="px-3 text-meta text-destructive">
+          {pinError} <button onClick={() => setPinError('')}>关闭</button>
+        </div>
+      )}
       <ScrollViewport
         role="navigation"
         aria-label="会话列表"

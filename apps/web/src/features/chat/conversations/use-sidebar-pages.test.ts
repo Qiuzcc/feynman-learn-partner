@@ -224,3 +224,17 @@ it('keeps titles updated during a slow first-page refresh and ignores deleted ro
   expect(store.snapshot().byId.has('a')).toBe(false)
   expect(store.snapshot().latestThreadId).toBeNull()
 })
+
+it('projects an unpin into an unloaded folder without publishing a fake page', async () => {
+  const { projectPins } = await import('./sidebar-projection')
+  const store = createSidebarStore({ ...testScope })
+  store.applyRow({ ...row('p', 'folder'), pinnedAt: '2026-01-01' })
+  const state = store.snapshot()
+  const view = projectPins(state, [{ id: 'p', pinned: false }])
+  expect(view.pages.get('folder')).toMatchObject({
+    ids: ['p'],
+    initialized: false,
+  })
+  expect(state.pages.has('folder')).toBe(false)
+  expect(state.pinnedIds).toEqual(['p'])
+})

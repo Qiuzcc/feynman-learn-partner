@@ -73,10 +73,10 @@
 
 ### Task 5：置顶即时反馈与分页一致性
 
-- [ ] 扩展 C/use-sidebar-pages.test.ts、C/use-organization-actions.test.ts、B/conversation-section.test.tsx。为后者的 List 测试入口接入 useOrganizationActions 和相同的工作区，执行真实菜单操作。挂起请求检查两个分组的位置、计数和只出现一次。测试并发一成一败、目标页未加载、刷新已含目标状态与行被删除。运行 `pnpm --filter web test use-sidebar-pages use-organization-actions conversation-section conversation-list`。
-- [ ] 从 C/sidebar-state.ts 提取 C/sidebar-projection.ts 的纯行移位计算，提供 `projectPins(state: SidebarState, intents: readonly {id: string; pinned: boolean}[]): SidebarState`。按提交顺序从最新确认快照派生，复制受影响 Map 与数组。按 ID 去重，已删除跳过。置顶移到顶部，取消按原分组及 updatedAt、ID 倒序。count 只计未置顶，totalCount 计归属。临时计算不推进 revision、不改游标、不触发加载。
-- [ ] C/use-organization-actions.ts 接入 `['chat','thread','pin']`，保留 `pin(id: string, pinned: boolean): Promise<void>`。与移动共用 Task 4 保护，派生待处理意图和 isPending。成功使用服务端组织字段，保留最新标题、模型和预览。失败移除本次意图。B/conversation-list.tsx、B/conversation-sections.tsx、B/conversation-menu.tsx 统一消费投影，不能把投影传回 snapshot。未加载页保留临时行并沿用原加载规则，成功才执行定位。
-- [ ] 复跑上述测试，断言路由、选中态、运行中消息不因行移位变化。提交 `feat(chat): 为会话置顶与取消置顶提供即时反馈`。
+- [x] 扩展 C/use-sidebar-pages.test.ts、C/use-organization-actions.test.ts、B/conversation-section.test.tsx。为后者的 List 测试入口接入 useOrganizationActions 和相同的工作区，执行真实菜单操作。挂起请求检查两个分组的位置、计数和只出现一次。测试并发一成一败、目标页未加载、刷新已含目标状态与行被删除。运行 `pnpm --filter web test use-sidebar-pages use-organization-actions conversation-section conversation-list`。
+- [x] 从 C/sidebar-state.ts 提取 C/sidebar-projection.ts 的纯行移位计算，提供 `projectPins(state: SidebarState, intents: readonly {id: string; pinned: boolean}[]): SidebarState`。按提交顺序从最新确认快照派生，复制受影响 Map 与数组。按 ID 去重，已删除跳过。置顶移到顶部，取消按原分组及 updatedAt、ID 倒序。count 只计未置顶，totalCount 计归属。临时计算不推进 revision、不改游标、不触发加载。
+- [x] C/use-organization-actions.ts 接入 `['chat','thread','pin']`，保留 `pin(id: string, pinned: boolean): Promise<void>`。与移动共用 Task 4 保护，派生待处理意图和 isPending。成功使用服务端组织字段，保留最新标题、模型和预览。失败移除本次意图。B/conversation-list.tsx、B/conversation-sections.tsx、B/conversation-menu.tsx 统一消费投影，不能把投影传回 snapshot。未加载页保留临时行并沿用原加载规则，成功才执行定位。
+- [x] 复跑上述测试，断言路由、选中态、运行中消息不因行移位变化。提交 `feat(chat): 为会话置顶与取消置顶提供即时反馈`。
 
 ### Task 6：创建后移动与手动重试
 

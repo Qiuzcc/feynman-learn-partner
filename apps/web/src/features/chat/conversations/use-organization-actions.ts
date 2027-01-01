@@ -1,3 +1,4 @@
+import type { PinIntent } from './sidebar-projection'
 import { useCallback, useMemo, useState } from 'react'
 import type { Scope } from '@/lib/workspace'
 import { useMutation, useMutationState } from '@tanstack/react-query'
@@ -86,6 +87,25 @@ export function useOrganizationActions(
     },
     client,
   )
+  const { mutateAsync: pin } = useMutation(
+    {
+      mutationKey: ['chat', 'thread', 'pin'],
+      mutationFn: ({ id, pinned }: PinIntent) => {
+        scope.signal.throwIfAborted()
+        return api.organizeConversation(scope, id, { action: 'pin', pinned })
+      },
+      onSuccess: accept,
+      onError: recover,
+    },
+    client,
+  )
+  const pins = useMutationState(
+    {
+      filters: { mutationKey: ['chat', 'thread', 'pin'], status: 'pending' },
+      select: m => m.state.variables as PinIntent,
+    },
+    client,
+  )
   const writing = useMutationState(
     {
       filters: { mutationKey: ['chat', 'thread'], status: 'pending' },
@@ -95,21 +115,19 @@ export function useOrganizationActions(
   )
   const change = useCallback(
     (id: string, change: OrganizationChange) => {
-      if (change.action === 'move')
-        return runExclusive(
-          scope,
-          'thread',
-          id,
-          JSON.stringify(change),
-          async () => {
+      return runExclusive(
+        scope,
+        'thread',
+        id,
+        JSON.stringify(change),
+        async () => {
+          if (change.action === 'move')
             await move({ id, folderId: change.folderId })
-          },
-        )
-      return run('thread', id, JSON.stringify(change), async () =>
-        accept(await api.organizeConversation(scope, id, change)),
+          else await pin({ id, pinned: change.pinned })
+        },
       )
     },
-    [scope, move, accept, run],
+    [scope, move, pin],
   )
   const refreshThread = useCallback(
     async (id: string) => {
@@ -125,6 +143,7 @@ export function useOrganizationActions(
   )
   return useMemo(
     () => ({
+      pins,
       reveal,
       refreshThread,
       pin: (id: string, pinned: boolean) =>
@@ -147,11 +166,20 @@ export function useOrganizationActions(
           await api.deleteFolder(scope, id)
           await reconcile().catch(() => {})
         }),
-      isPending: (id: string) =>
-        pending.has('thread:' + id) || writing.includes(id),
+      isPending: (id: string) => writing.includes(id),
       isFolderPending: (id: string) => pending.has('folder:' + id),
     }),
-    [change, writing, pending, reconcile, reveal, run, scope, refreshThread],
+    [
+      pins,
+      change,
+      writing,
+      pending,
+      reconcile,
+      reveal,
+      run,
+      scope,
+      refreshThread,
+    ],
   )
 }
 export type OrganizationActions = ReturnType<typeof useOrganizationActions>

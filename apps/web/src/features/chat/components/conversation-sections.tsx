@@ -70,7 +70,7 @@ export function ConversationSections({
     setMoved(reveal && navigation.reveal !== reveal ? reveal.id : null)
   }
   const target = moved ?? selectedId
-  const selected = target ? byId.get(target) : null
+  const selected = target ? sidebar.snapshot().byId.get(target) : null
   const destination = selected?.pinnedAt ? null : selected?.folderId
   const [lastTarget, setLastTarget] = useState({
     target,
