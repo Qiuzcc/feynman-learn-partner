@@ -253,6 +253,9 @@ function Probe() {
       >
         rename
       </button>
+      {conversations.organization?.isPending('thread-a') && (
+        <span>writing-a</span>
+      )}
       <button
         type="button"
         onClick={() =>
@@ -974,6 +977,9 @@ describe('ConversationsProvider', () => {
     await renderProvider()
     await waitForLoaded('thread-a')
     await user.click(screen.getByRole('button', { name: 'rename' }))
+    await screen.findByText('writing-a')
+    await user.click(screen.getByRole('button', { name: 'rename' }))
+    expect(apiMocks.renameConversation).toHaveBeenCalledTimes(1)
     await user.click(screen.getByRole('button', { name: 'generated-title' }))
     await waitFor(() =>
       expect(screen.getByTestId('titles')).toHaveTextContent('Generated title'),

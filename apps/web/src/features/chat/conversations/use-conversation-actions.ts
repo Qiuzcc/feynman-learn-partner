@@ -1,3 +1,5 @@
+import { useMutation } from '@tanstack/react-query'
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import { runExclusive } from './organization-writes'
 import { useState, useCallback, useRef } from 'react'
 import { useNavigate } from '@tanstack/react-router'
@@ -150,41 +152,48 @@ export function useConversationActions(
     ],
   )
 
+  const { mutateAsync: writeTitle } = useMutation(
+    {
+      mutationKey: ['chat', 'thread', 'rename'],
+      mutationFn: ({
+        id,
+        title,
+      }: {
+        id: string
+        title: string
+        revision: number
+      }) => {
+        scope.signal.throwIfAborted()
+        return renameConversation(scope, id, title)
+      },
+      onSuccess: ({ title, titleKind, updatedAt }, { id, revision }) => {
+        if (scope.signal.aborted || !isCurrentTitleRevision(id, revision))
+          return
+        setConversations(current =>
+          current.map(item =>
+            item.id === id ? { ...item, title, titleKind, updatedAt } : item,
+          ),
+        )
+        reordered(id)
+      },
+    },
+    getWorkspaceQueryClient(scope),
+  )
   const rename = useCallback(
-    async (threadId: string, title: string): Promise<boolean> => {
+    async (id: string, title: string): Promise<boolean> => {
       if (scope.signal.aborted) return false
       setError(null)
       try {
-        return await runExclusive(
-          scope,
-          'thread',
-          threadId,
-          'rename:' + title,
-          async () => {
-            const revision = nextTitleRevision(threadId)
-            const renamed = await renameConversation(scope, threadId, title)
-            if (scope.signal.aborted) return false
-            if (!isCurrentTitleRevision(threadId, revision)) return true
-            setConversations(current =>
-              current.map(item => (item.id === threadId ? renamed : item)),
-            )
-            reordered(threadId)
-            return true
-          },
+        await runExclusive(scope, 'thread', id, 'rename:' + title, () =>
+          writeTitle({ id, title, revision: nextTitleRevision(id) }),
         )
+        return !scope.signal.aborted
       } catch (cause) {
         if (!scope.signal.aborted) setError(errorMessage(cause))
         return false
       }
     },
-    [
-      scope,
-      setError,
-      setConversations,
-      nextTitleRevision,
-      reordered,
-      isCurrentTitleRevision,
-    ],
+    [scope, setError, writeTitle, nextTitleRevision],
   )
   const updateModelConfig = useCallback(
     async (

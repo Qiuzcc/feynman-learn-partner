@@ -88,9 +88,9 @@
 
 ### Task 7：会话标题确认与修订保护
 
-- [ ] 扩展 B/conversation-list.test.tsx、C/conversations-provider.test.tsx。测试重复提交、失败后保留文本、切换编辑行、自动标题先返回及旧改名响应迟到。运行 `pnpm --filter web test conversation-list conversations-provider use-organization-actions`。
-- [ ] C/use-conversation-actions.ts 接入 `['chat','thread','rename']`，沿用 Task 4 互斥及 `rename(threadId: string, title: string): Promise<boolean>`。保留 C/use-conversation-list.ts 的 nextTitleRevision、isCurrentTitleRevision 与 reordered 规则。成功只将确认标题及相关时间、标题类型合入最新行，不覆盖置顶、文件夹和模型。保留原有自动标题优先级与旧版侧栏路径。
-- [ ] B/conversation-list.tsx 保留表单提交及取消。空白、未变更不写，同会话待处理时阻止新写。失败保留输入，成功仅关闭发起时的编辑器。复跑上述测试。提交 `refactor(chat): 统一会话重命名并保护标题修订`。
+- [x] 扩展 B/conversation-list.test.tsx、C/conversations-provider.test.tsx。测试重复提交、失败后保留文本、切换编辑行、自动标题先返回及旧改名响应迟到。运行 `pnpm --filter web test conversation-list conversations-provider use-organization-actions`。
+- [x] C/use-conversation-actions.ts 接入 `['chat','thread','rename']`，沿用 Task 4 互斥及 `rename(threadId: string, title: string): Promise<boolean>`。保留 C/use-conversation-list.ts 的 nextTitleRevision、isCurrentTitleRevision 与 reordered 规则。成功只将确认标题及相关时间、标题类型合入最新行，不覆盖置顶、文件夹和模型。保留原有自动标题优先级与旧版侧栏路径。
+- [x] B/conversation-list.tsx 保留表单提交及取消。空白、未变更不写，同会话待处理时阻止新写。失败保留输入，成功仅关闭发起时的编辑器。复跑上述测试。提交 `refactor(chat): 统一会话重命名并保护标题修订`。
 
 ### Task 8：文件夹重命名与最终验收
 

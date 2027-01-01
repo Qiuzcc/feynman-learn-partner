@@ -75,12 +75,19 @@ export function ConversationList({
     setTitle(conversation.title)
   }
 
-  const submitRename = async (threadId: string) => {
+  const submitRename = async ({
+    id: threadId,
+    title: original,
+  }: ConversationDTO) => {
     const normalized = title.trim()
-    if (!normalized) return
+    if (!normalized || pending || organization?.isPending(threadId)) return
+    if (normalized === original.trim()) {
+      setEditingId(null)
+      return
+    }
     const renamed = await onRename(threadId, normalized)
     if (renamed === false) return
-    setEditingId(null)
+    setEditingId(current => (current === threadId ? null : current))
   }
 
   function renderRow(conversation: ConversationDTO, hint?: string) {
@@ -118,13 +125,14 @@ export function ConversationList({
               className="min-w-0 flex-1 space-y-2 px-1 py-1"
               onSubmit={event => {
                 event.preventDefault()
-                void submitRename(conversation.id)
+                void submitRename(conversation)
               }}
             >
               <input
                 aria-label="会话标题"
                 className="border-input bg-background w-full rounded-md border px-2 py-1 text-body"
                 value={title}
+                readOnly={organization?.isPending(conversation.id)}
                 disabled={pending}
                 onChange={event => setTitle(event.target.value)}
                 autoFocus
@@ -133,7 +141,7 @@ export function ConversationList({
                 <button
                   type="submit"
                   className="bg-primary text-primary-foreground rounded-md px-2 py-1 text-meta disabled:opacity-50"
-                  disabled={pending}
+                  disabled={pending || organization?.isPending(conversation.id)}
                 >
                   保存标题
                 </button>
