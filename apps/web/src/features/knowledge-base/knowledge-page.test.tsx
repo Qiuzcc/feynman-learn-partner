@@ -772,11 +772,13 @@ describe('KnowledgeRoute', () => {
     await screen.findByText('项目说明')
 
     await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
-    expect(screen.getByRole('button', { name: '收藏 项目说明' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: '取消收藏 项目说明' }),
+    ).toBeDisabled()
     expect(screen.getByRole('button', { name: '删除 项目说明' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: '删除 项目说明' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '收藏 项目说明' }))
+    await user.click(screen.getByRole('button', { name: '取消收藏 项目说明' }))
     expect(apiMocks.setKnowledgeDocumentFavorite).toHaveBeenCalledTimes(1)
 
     await act(async () => {
@@ -968,4 +970,30 @@ it('删除后返回旧筛选不恢复已删除行，刷新失败保留其余结�
   refresh.reject(new Error('刷新失败'))
   await screen.findByRole('alert')
   expect(screen.getByRole('button', { name: '打开 其他文档' })).toBeEnabled()
+})
+
+it('rolls back only the failed favorite while another succeeds', async () => {
+  const a = deferred<KnowledgeDocumentSummary>(),
+    b = deferred<KnowledgeDocumentSummary>()
+  const other = { ...document, id: 'b', title: '乙' }
+  apiMocks.listKnowledgeDocuments.mockResolvedValue([document, other])
+  apiMocks.setKnowledgeDocumentFavorite
+    .mockReturnValueOnce(a.promise)
+    .mockReturnValueOnce(b.promise)
+  await renderRoute()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: '收藏 项目说明' }))
+  await user.click(screen.getByRole('button', { name: '收藏 乙' }))
+  expect(screen.getAllByRole('button', { name: /取消收藏 / })).toHaveLength(2)
+  apiMocks.listKnowledgeDocuments.mockResolvedValue([
+    document,
+    { ...other, favorite: true },
+  ])
+  b.resolve({ ...other, favorite: true })
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '取消收藏 乙' })).toBeEnabled(),
+  )
+  a.reject(new Error('失败'))
+  await screen.findByRole('button', { name: '收藏 项目说明' })
+  expect(screen.getByRole('button', { name: '取消收藏 乙' })).toBeEnabled()
 })

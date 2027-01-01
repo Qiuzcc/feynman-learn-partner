@@ -1,4 +1,9 @@
 import {
+  useDocumentMutations,
+  acquireDocument,
+  releaseDocument,
+} from './use-document-mutations'
+import {
   confirmMetadata,
   forgetDocument,
   beginVisit,
@@ -56,9 +61,19 @@ export function DocumentPage({
   const navigate = useNavigate()
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const scope = useWorkspaceScope()
+  const writes = useDocumentMutations(scope)
   const [body, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
   const metadata = useDocumentMetadata(scope, documentId)
-  const document = body ? { ...body, ...metadata } : null
+  const document = body
+    ? {
+        ...body,
+        ...metadata,
+        favorite:
+          writes.favoriteTarget(documentId) ??
+          metadata?.favorite ??
+          body.favorite,
+      }
+    : null
   const masked = useWorkspaceMasked()
   const editorRef = useRef<MarkdownEditorHandle>(null)
   const [editorReady, setEditorReady] = useState(false)
@@ -72,7 +87,8 @@ export function DocumentPage({
   }, [])
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
-  const [metadataPending, setMetadataPending] = useState(false)
+  const [renaming, setMetadataPending] = useState(false)
+  const metadataPending = writes.isPending(documentId) || renaming
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [intent, setIntent] = useState<LeaveIntent | null>(null)
@@ -153,26 +169,19 @@ export function DocumentPage({
   const toggleFavorite = async () => {
     if (!document || !isCurrent() || metadataPending || saving || isEditing)
       return
-    setMetadataPending(true)
     setError(null)
     try {
-      const { favorite, updatedAt } = await knowledgeApi(
-        scope,
-      ).setKnowledgeDocumentFavorite(document.id, !document.favorite)
-      confirmMetadata(scope, document.id, { favorite, updatedAt })
+      await writes.favorite(document.id, !document.favorite)
     } catch (cause) {
       if (!isCurrent()) return
-      if (unavailable(cause)) {
-        forgetDocument(scope, document.id)
-        void navigate({ to: '/knowledge', replace: true })
-      } else setError(errorMessage(cause))
-    } finally {
-      if (isCurrent()) setMetadataPending(false)
+      if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
+      else setError(errorMessage(cause))
     }
   }
 
   const rename = async (name: string) => {
     if (!document || !isCurrent() || masked || metadataPending || saving) return
+    if (!acquireDocument(scope, document.id)) return
     setMetadataPending(true)
     setError(null)
     try {
@@ -187,6 +196,7 @@ export function DocumentPage({
         void navigate({ to: '/knowledge', replace: true })
       } else setError('重命名失败，请重试')
     } finally {
+      releaseDocument(scope, document.id)
       if (isCurrent()) setMetadataPending(false)
     }
   }
@@ -205,6 +215,7 @@ export function DocumentPage({
     const content = latest.current
     if (content === document.content) return
     const id = document.id
+    if (!acquireDocument(scope, id)) return
     setSaving(true)
     setError(null)
     try {
@@ -226,6 +237,7 @@ export function DocumentPage({
         void navigate({ to: '/knowledge', replace: true })
       } else setError(errorMessage(cause))
     } finally {
+      releaseDocument(scope, id)
       if (isCurrent()) setSaving(false)
     }
   }

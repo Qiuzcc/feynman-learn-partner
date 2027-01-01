@@ -50,10 +50,10 @@
 
 ### Task 2：列表与详情共用收藏命令
 
-- [ ] 扩展 K/knowledge-page.test.tsx、K/document-page.test.tsx。挂起收藏后立即检查星标，取消收藏即移出收藏视图。A 失败 B 成功、同一事件循环双击、跨页面重复点击、与删除或正文保存冲突、退出后迟到结果均须覆盖。运行 `pnpm --filter web test knowledge-page document-page document-list`。
-- [ ] 新建 K/use-document-mutations.ts，提供 `useDocumentMutations(scope: Scope)`，返回 `favorite(id: string, value: boolean): Promise<void>`、`isPending(id: string): boolean`、`favoriteTarget(id: string): boolean | undefined`。键 `['knowledge','document','favorite']`。同步保护按工作区和文档 ID 覆盖收藏、现有改名、删除与保存，finally 仅释放本次占位。成功调用 Task 1 的 confirmMetadata，仅提交 favorite、updatedAt。
-- [ ] 修改 K/knowledge-page.tsx、K/document-page.tsx、K/document-list.tsx、K/document-toolbar.tsx。合并待处理目标，取消收藏移除最后一项时显示处理中，不闪现永久空态。收藏数随显示变化，全库篇数不变。未命中搜索条件不凭空插行。失败只移除自己的意图，权威结果已删除时不恢复。保留其他操作独立的忙碌状态。
-- [ ] 复跑上述测试，验证一次点击仅一次写入，写成功后 GET 失败仍显示成功状态。提交 `feat(knowledge): 统一文档收藏写入与即时反馈`。
+- [x] 扩展 K/knowledge-page.test.tsx、K/document-page.test.tsx。挂起收藏后立即检查星标，取消收藏即移出收藏视图。A 失败 B 成功、同一事件循环双击、跨页面重复点击、与删除或正文保存冲突、退出后迟到结果均须覆盖。运行 `pnpm --filter web test knowledge-page document-page document-list`。
+- [x] 新建 K/use-document-mutations.ts，提供 `useDocumentMutations(scope: Scope)`，返回 `favorite(id: string, value: boolean): Promise<void>`、`isPending(id: string): boolean`、`favoriteTarget(id: string): boolean | undefined`。键 `['knowledge','document','favorite']`。同步保护按工作区和文档 ID 覆盖收藏、现有改名、删除与保存，finally 仅释放本次占位。成功调用 Task 1 的 confirmMetadata，仅提交 favorite、updatedAt。
+- [x] 修改 K/knowledge-page.tsx、K/document-page.tsx、K/document-list.tsx、K/document-toolbar.tsx。合并待处理目标，取消收藏移除最后一项时显示处理中，不闪现永久空态。收藏数随显示变化，全库篇数不变。未命中搜索条件不凭空插行。失败只移除自己的意图，权威结果已删除时不恢复。保留其他操作独立的忙碌状态。
+- [x] 复跑上述测试，验证一次点击仅一次写入，写成功后 GET 失败仍显示成功状态。提交 `feat(knowledge): 统一文档收藏写入与即时反馈`。
 
 ### Task 3：文档重命名保留失败输入
 

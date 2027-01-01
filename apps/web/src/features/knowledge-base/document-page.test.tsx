@@ -557,6 +557,7 @@ it('serializes favorites, ignores the returned body, and recovers from a failed 
     .mockRejectedValueOnce(new Error('暂时离线'))
   await renderRoute()
   await user.dblClick(await screen.findByRole('button', { name: '收藏文档' }))
+  expect(await screen.findByRole('button', { name: '取消收藏' })).toBeDisabled()
   expect(apiMocks.setKnowledgeDocumentFavorite).toHaveBeenCalledExactlyOnceWith(
     'doc-1',
     true,

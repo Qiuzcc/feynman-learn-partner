@@ -1,3 +1,8 @@
+import {
+  useDocumentMutations,
+  acquireDocument,
+  releaseDocument,
+} from './use-document-mutations'
 import { confirmMetadata, forgetDocument } from './document-metadata'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -94,6 +99,7 @@ export function KnowledgePage({
 }: KnowledgePageProps) {
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const scope = useWorkspaceScope()
+  const writes = useDocumentMutations(scope)
   const navigate = useNavigate()
   const [tab, setTab] = useState<KnowledgeDocumentListOptions['tab']>('recent')
   const [sort, setSort] =
@@ -110,7 +116,15 @@ export function KnowledgePage({
   const list = useQuery(options)
   const total = useLibraryTotal()
   const debouncing = query !== debouncedQuery
-  const documents = debouncing ? [] : (list.data?.documents ?? [])
+  const rows = debouncing ? [] : (list.data?.documents ?? [])
+  const documents = rows
+    .map(row => {
+      const favorite = writes.favoriteTarget(row.id)
+      return favorite === undefined ? row : { ...row, favorite }
+    })
+    .filter(
+      row => tab !== 'favorites' || writes.favoriteTarget(row.id) !== false,
+    )
   const loading = debouncing || list.isPending
   usePageReady(!loading && !!list.data)
   const [error, setError] = useState<string | null>(null)
@@ -198,39 +212,35 @@ export function KnowledgePage({
     return () => clearTimeout(timer)
   }, [query, debouncedQuery])
 
-  const beginMutation = useCallback((id: string) => {
-    if (pendingRef.current.has(id)) return false
-    pendingRef.current.add(id)
-    setPendingDocumentIds(new Set(pendingRef.current))
-    return true
-  }, [])
-
-  const finishMutation = useCallback((id: string) => {
-    pendingRef.current.delete(id)
-    setPendingDocumentIds(new Set(pendingRef.current))
-  }, [])
-
-  const handleToggleFavorite = useCallback(
-    (document: KnowledgeDocumentSummary) => {
-      if (scope.signal.aborted || !beginMutation(document.id)) return
-      void knowledgeApi(scope)
-        .setKnowledgeDocumentFavorite(document.id, !document.favorite)
-        .then(updated => {
-          confirmMetadata(scope, document.id, {
-            favorite: updated.favorite,
-            updatedAt: updated.updatedAt,
-          })
-          if (!scope.signal.aborted && currentRequestKey.current === requestKey)
-            setError(null)
-        })
-        .catch(cause => {
-          if (!scope.signal.aborted && currentRequestKey.current === requestKey)
-            setError(errorMessage(cause))
-        })
-        .finally(() => finishMutation(document.id))
+  const beginMutation = useCallback(
+    (id: string) => {
+      if (!acquireDocument(scope, id)) return false
+      pendingRef.current.add(id)
+      setPendingDocumentIds(new Set(pendingRef.current))
+      return true
     },
-    [beginMutation, finishMutation, requestKey, scope],
+    [scope],
   )
+
+  const finishMutation = useCallback(
+    (id: string) => {
+      releaseDocument(scope, id)
+      pendingRef.current.delete(id)
+      setPendingDocumentIds(new Set(pendingRef.current))
+    },
+    [scope],
+  )
+
+  async function handleToggleFavorite(document: KnowledgeDocumentSummary) {
+    if (scope.signal.aborted || writes.isPending(document.id)) return
+    setError(null)
+    try {
+      await writes.favorite(document.id, !document.favorite)
+    } catch (cause) {
+      if (!scope.signal.aborted && currentRequestKey.current === requestKey)
+        setError(errorMessage(cause))
+    }
+  }
 
   async function handleRename(id: string, title: string) {
     if (scope.signal.aborted || !beginMutation(id)) return
@@ -432,7 +442,7 @@ export function KnowledgePage({
             tab={tab}
             query={query}
             sort={sort}
-            loading={loading}
+            loading={loading || (rows.length > 0 && !documents.length)}
             error={
               error ??
               (loading || !list.error ? null : errorMessage(list.error))
@@ -456,7 +466,9 @@ export function KnowledgePage({
             onToggleFavorite={handleToggleFavorite}
             onRename={handleRename}
             onDelete={setDeleteTarget}
-            pendingDocumentIds={pendingDocumentIds}
+            pendingDocumentIds={
+              new Set([...pendingDocumentIds, ...writes.pendingIds])
+            }
             onOpen={document =>
               navigate({
                 to: '/knowledge/$documentId',
