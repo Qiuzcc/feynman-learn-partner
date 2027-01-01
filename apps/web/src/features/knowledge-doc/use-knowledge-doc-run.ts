@@ -1,3 +1,5 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { runOptions, beforeResume, RunSession } from './run-query'
 import { documentLimitMessage } from '@/lib/document-error'
 import type { PublicServiceIssue } from '@feynman-learn-partner/contracts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -11,6 +13,7 @@ import { runApi } from '@/features/knowledge-doc/api'
 import { ConversationApiError } from '@/lib/http/request'
 import { stepsAfterConfirmation } from './knowledge-doc-steps'
 
+const emptyRuns: KnowledgeDocRun[] = []
 const DEFAULT_POLL_INTERVAL_MS = 1_500
 const DEFAULT_STALE_AFTER_MS = 120_000
 
@@ -48,10 +51,8 @@ export function isActiveRun(run: KnowledgeDocRun) {
 }
 
 type RunState = {
-  action: 'start' | 'resume' | 'cancel' | null
+  action: 'save' | 'start' | 'resume' | 'cancel' | null
   key: string
-  runs: KnowledgeDocRun[]
-  loading: boolean
   issue?: PublicServiceIssue
   error: string | null
   stale: boolean
@@ -73,8 +74,6 @@ export function useKnowledgeDocRun({
   const initial: RunState = {
     key,
     action: null,
-    runs: [],
-    loading: !!threadId,
     error: null,
     stale: false,
   }
@@ -82,16 +81,18 @@ export function useKnowledgeDocRun({
   if (state.key !== key) setState(initial)
 
   // A new session is needed even when navigating A → B → A.
-  const identity = useMemo(() => ({ key }), [key])
-  const current = useRef<typeof identity | null>(identity)
-  const session = useRef({
-    version: 0,
-    busy: false,
-    resumed: null as { runId: string; stage: KnowledgeDocRun['stage'] } | null,
-  })
+  const session = useMemo(() => new RunSession(key), [key])
+  const current = useRef<typeof session | null>(session)
+  const client = useQueryClient()
+  const options = useMemo(
+    () => runOptions(scope, threadId, session, client),
+    [scope, threadId, session, client],
+  )
+  const query = useQuery(options)
+  const runs = query.data ?? emptyRuns
   const isCurrent = useCallback(
-    () => current.current === identity && !scope.signal.aborted,
-    [scope, identity],
+    () => current.current === session && !scope.signal.aborted,
+    [scope, session],
   )
   const apply = useCallback(
     (update: (state: RunState) => RunState) => {
@@ -110,83 +111,68 @@ export function useKnowledgeDocRun({
         ...old,
         issue,
         error: issue ? null : error,
-        loading: false,
       }))
     },
     [apply],
   )
 
-  const run = state.runs.find(isActiveRun) ?? state.runs[0] ?? null
+  const run = runs.find(isActiveRun) ?? runs[0] ?? null
   const runId = run?.runId
   const status = run?.status
   const stage = run?.stage
 
   const readList = useCallback(async () => {
     if (!threadId || !isCurrent()) return null
-    const version = ++session.current.version
     try {
-      const runs = await api.listKnowledgeDocRuns(threadId)
-      if (!isCurrent() || version !== session.current.version) return null
-      const resumed = session.current.resumed
-      if (
-        resumed &&
-        runs.some(
-          item =>
-            item.runId === resumed.runId &&
-            item.status === 'suspended' &&
-            item.stage === resumed.stage &&
-            !item.blocked &&
-            !item.error,
-        )
-      )
-        return null
-      apply(old => ({
-        ...old,
-        runs,
-        loading: false,
-        error: null,
-        stale: false,
-      }))
-      return runs
-    } catch (cause) {
-      if (version === session.current.version) fail(cause)
+      const latest = await client.fetchQuery(options)
+      return isCurrent() ? latest : null
+    } catch {
       return null
     }
-  }, [api, threadId, isCurrent, apply, fail])
-
+  }, [client, options, threadId, isCurrent])
   const reload = useCallback(
-    async () => (session.current.busy ? null : readList()),
-    [readList],
+    async () => (session.busy ? null : readList()),
+    [session, readList],
   )
 
   useEffect(() => {
-    current.current = identity
-    const requests = session.current
-    requests.busy = false
-    requests.resumed = null
-    void reload()
-    const refresh = () => {
-      void reload()
-    }
-    window.addEventListener('focus', refresh)
+    current.current = session
     return () => {
-      window.removeEventListener('focus', refresh)
-      requests.version++
+      session.invalidate()
       current.current = null
     }
-  }, [identity, reload])
+  }, [session])
 
+  const [updatedAt, setUpdatedAt] = useState(query.dataUpdatedAt)
+  if (updatedAt !== query.dataUpdatedAt) {
+    setUpdatedAt(query.dataUpdatedAt)
+    if (state.key === key && (state.issue || state.error))
+      setState({ ...state, error: null, issue: undefined })
+  }
+
+  const patchRuns = useCallback(
+    (
+      update: (items: KnowledgeDocRun[]) => KnowledgeDocRun[],
+      stale = false,
+    ) => {
+      if (!isCurrent()) return
+      client.setQueryData(options.queryKey, old => update(old ?? []))
+      apply(old =>
+        old.stale === stale && !old.error && !old.issue
+          ? old
+          : { ...old, stale, error: null, issue: undefined },
+      )
+    },
+    [isCurrent, client, options, apply],
+  )
   const updateRun = useCallback(
     (next: KnowledgeDocRun, stale = false) => {
-      apply(old => ({
-        ...old,
+      patchRuns(
+        items => items.map(item => (item.runId === next.runId ? next : item)),
         stale,
-        error: null,
-        loading: false,
-        runs: old.runs.map(item => (item.runId === next.runId ? next : item)),
-      }))
+      )
     },
-    [apply],
+    [patchRuns],
   )
 
   useEffect(() => {
@@ -201,35 +187,31 @@ export function useKnowledgeDocRun({
     let polling = false
     const timer = setInterval(
       async () => {
-        if (!active || polling || !isCurrent() || session.current.busy) return
+        if (
+          !active ||
+          polling ||
+          !isCurrent() ||
+          session.busy ||
+          client.isFetching({ queryKey: options.queryKey })
+        )
+          return
         polling = true
-        const version = session.current.version
+        const version = session.version
         try {
           const next = await api.getKnowledgeDocRun(runId)
-          if (!active || session.current.version !== version) return
-          const resumed = session.current.resumed
-          if (
-            resumed?.runId === runId &&
-            next.status === 'suspended' &&
-            resumed.stage === next.stage &&
-            !next.blocked &&
-            !next.error
-          )
-            return
+          if (!active || session.version !== version) return
+          if (beforeResume(next, session.resumed)) return
           updateRun(
             next,
             next.status === 'running' && Date.now() - since > staleAfterMs,
           )
         } catch (cause) {
-          if (!active || session.current.version !== version) return
+          if (!active || session.version !== version) return
           if (
             cause instanceof ConversationApiError &&
             [403, 404].includes(cause.status)
           ) {
-            apply(old => ({
-              ...old,
-              runs: old.runs.filter(item => item.runId !== runId),
-            }))
+            patchRuns(items => items.filter(item => item.runId !== runId))
           } else fail(cause)
         } finally {
           polling = false
@@ -251,7 +233,10 @@ export function useKnowledgeDocRun({
     status,
     runId,
     api,
-    apply,
+    patchRuns,
+    client,
+    options,
+    session,
     fail,
     isCurrent,
     pollIntervalMs,
@@ -262,20 +247,20 @@ export function useKnowledgeDocRun({
   // Mutations invalidate earlier list and poll responses before awaiting the network.
   const begin = useCallback(
     (action: NonNullable<RunState['action']>) => {
-      if (!isCurrent() || session.current.busy) return false
-      session.current.busy = true
-      session.current.version++
+      if (!isCurrent() || session.busy) return false
+      session.begin()
+      void client.cancelQueries({ queryKey: options.queryKey, exact: true })
       apply(old => ({ ...old, action, issue: undefined, error: null }))
       return true
     },
-    [apply, isCurrent],
+    [apply, isCurrent, session, client, options],
   )
 
   const end = useCallback(() => {
     if (!isCurrent()) return
-    session.current.busy = false
+    session.end()
     apply(old => ({ ...old, action: null }))
-  }, [isCurrent, apply])
+  }, [isCurrent, apply, session])
 
   const start = useCallback(async () => {
     if (!threadId || (run && isActiveRun(run)) || !begin('start')) return null
@@ -283,12 +268,10 @@ export function useKnowledgeDocRun({
       const created = await api.startKnowledgeDocRun(threadId)
       if (!isCurrent()) return null
       const next = await api.getKnowledgeDocRun(created.runId)
-      apply(old => ({
-        ...old,
-        loading: false,
-        stale: false,
-        runs: [next, ...old.runs.filter(item => item.runId !== next.runId)],
-      }))
+      patchRuns(items => [
+        next,
+        ...items.filter(item => item.runId !== next.runId),
+      ])
       return isCurrent() ? created.runId : null
     } catch (cause) {
       const runs = await readList()
@@ -297,7 +280,7 @@ export function useKnowledgeDocRun({
     } finally {
       end()
     }
-  }, [api, threadId, run, begin, apply, isCurrent, fail, readList, end])
+  }, [api, threadId, run, begin, patchRuns, isCurrent, fail, readList, end])
 
   const resume = useCallback(
     async (payload: KnowledgeDocResumePayload) => {
@@ -305,11 +288,9 @@ export function useKnowledgeDocRun({
       try {
         await api.resumeKnowledgeDocRun(runId, payload)
         if (!isCurrent()) return
-        session.current.resumed = { runId, stage: stage ?? null }
-        apply(old => ({
-          ...old,
-          stale: false,
-          runs: old.runs.map(item =>
+        session.markResumed(runId, stage ?? null)
+        patchRuns(items =>
+          items.map(item =>
             item.runId === runId
               ? {
                   ...item,
@@ -320,14 +301,25 @@ export function useKnowledgeDocRun({
                 }
               : item,
           ),
-        }))
+        )
       } catch (cause) {
         fail(cause)
       } finally {
         end()
       }
     },
-    [api, runId, status, stage, begin, isCurrent, apply, fail, end],
+    [
+      api,
+      runId,
+      status,
+      stage,
+      begin,
+      isCurrent,
+      patchRuns,
+      session,
+      fail,
+      end,
+    ],
   )
 
   const cancel = useCallback(
@@ -385,29 +377,42 @@ export function useKnowledgeDocRun({
 
   const saveDraft = useCallback(
     async (content: string) => {
-      if (
-        !runId ||
-        status !== 'suspended' ||
-        !isCurrent() ||
-        session.current.busy
-      )
-        return
-      const version = session.current.version
+      if (!runId || status !== 'suspended' || !begin('save')) return
       try {
         await api.saveKnowledgeDocDraft(runId, content)
+        patchRuns(items =>
+          items.map(item =>
+            item.runId === runId &&
+            item.stage === stage &&
+            item.status === 'suspended'
+              ? { ...item, draft: content }
+              : item,
+          ),
+        )
       } catch (cause) {
-        if (version === session.current.version) fail(cause)
+        fail(cause)
+      } finally {
+        end()
       }
     },
-    [api, runId, status, isCurrent, fail],
+    [api, runId, status, stage, begin, patchRuns, fail, end],
   )
+  const listIssue =
+    query.error instanceof ConversationApiError ? query.error.issue : undefined
+  const listError =
+    query.error && !listIssue
+      ? (documentLimitMessage(query.error) ?? query.error.message)
+      : null
 
   return {
     run,
-    runs: state.runs,
-    loading: state.loading,
-    issue: state.issue ?? run?.blocked?.issue,
-    error: state.error ?? (run?.status === 'suspended' ? run.error : null),
+    runs,
+    loading: !!threadId && query.isPending,
+    issue: state.issue ?? listIssue ?? run?.blocked?.issue,
+    error:
+      state.error ??
+      listError ??
+      (run?.status === 'suspended' ? run.error : null),
     stale: state.stale && status === 'running',
     starting: state.action === 'start',
     cancelling: state.action === 'cancel' || status === 'cancelling',

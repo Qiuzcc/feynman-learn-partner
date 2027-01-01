@@ -86,6 +86,10 @@ async function renderPanel(threadId = THREAD_A) {
 }
 
 beforeEach(() => {
+  TestWorkspace = withWorkspaceScope({
+    ...testScope,
+    signal: new AbortController().signal,
+  })
   vi.useFakeTimers()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
   apiMocks.startKnowledgeDocRun.mockResolvedValue({ runId: 'run-new' })
@@ -365,4 +369,4 @@ describe('KnowledgeDocPanel', () => {
   })
 })
 
-const TestWorkspace = withWorkspaceScope(testScope)
+let TestWorkspace: ReturnType<typeof withWorkspaceScope>

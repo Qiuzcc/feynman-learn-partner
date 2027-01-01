@@ -1,5 +1,6 @@
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -41,7 +42,9 @@ function makeRun(overrides: Partial<KnowledgeDocRun> = {}): KnowledgeDocRun {
   }
 }
 
+let scope: typeof testScope
 beforeEach(() => {
+  scope = { ...testScope, signal: new AbortController().signal }
   vi.useFakeTimers()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
@@ -60,7 +63,7 @@ function renderUseRun(threadId = THREAD_A) {
   return renderHook(
     (props: { threadId: string }) =>
       useKnowledgeDocRun({ threadId: props.threadId }),
-    { initialProps: { threadId }, wrapper: withWorkspaceScope(testScope) },
+    { initialProps: { threadId }, wrapper: withWorkspaceScope(scope) },
   )
 }
 
@@ -104,6 +107,7 @@ describe('useKnowledgeDocRun', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(1500))
     expect(apiMocks.getKnowledgeDocRun).toHaveBeenCalledTimes(1)
+    await flush()
     expect(result.current.run).toEqual(suspended)
 
     await act(() => vi.advanceTimersByTimeAsync(5000))
@@ -171,6 +175,7 @@ describe('useKnowledgeDocRun', () => {
       reloaded = await result.current.reload()
     })
 
+    await flush()
     expect(reloaded).toBeNull()
     expect(result.current.run?.runId).toBe('run-1')
     expect(result.current.error).toBe('网络错误')
@@ -366,7 +371,7 @@ describe('useKnowledgeDocRun', () => {
     expect(apiMocks.cancelKnowledgeDocRun).toHaveBeenCalledTimes(1)
   })
 
-  it('ignores cancellation completion after switching threads and reloads on focus', async () => {
+  it('ignores cancellation completion after switching threads and reloads only on visibility', async () => {
     const other = makeRun({ threadId: THREAD_B, runId: 'b' })
     apiMocks.listKnowledgeDocRuns
       .mockResolvedValueOnce([makeRun()])
@@ -390,6 +395,11 @@ describe('useKnowledgeDocRun', () => {
     await act(async () => {
       window.dispatchEvent(new Event('focus'))
     })
+    expect(result.current.run).toEqual(other)
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    })
+    await flush()
     expect(result.current.run).toBeNull()
   })
 
@@ -417,4 +427,49 @@ describe('useKnowledgeDocRun', () => {
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(apiMocks.getKnowledgeDocRun).not.toHaveBeenCalled()
   })
+})
+
+it('shares the cached list and rejects a late poll after visibility recovery', async () => {
+  const running = makeRun({ status: 'running' })
+  const late = Promise.withResolvers<KnowledgeDocRun>()
+  apiMocks.listKnowledgeDocRuns.mockResolvedValue([running])
+  apiMocks.getKnowledgeDocRun.mockReturnValueOnce(late.promise)
+  const { result } = renderUseRun()
+  await flush()
+  const client = getWorkspaceQueryClient(scope)
+  expect(client.getQueryData(['knowledge-doc', 'runs', THREAD_A])).toBe(
+    result.current.runs,
+  )
+  const visibility = vi
+    .spyOn(document, 'visibilityState', 'get')
+    .mockReturnValue('hidden')
+  try {
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(apiMocks.getKnowledgeDocRun).toHaveBeenCalledTimes(1)
+    apiMocks.listKnowledgeDocRuns.mockResolvedValue([])
+    visibility.mockReturnValue('visible')
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    })
+    await flush()
+    await act(async () => late.resolve(running))
+    expect(result.current.run).toBeNull()
+    expect(client.getQueryData(['knowledge-doc', 'runs', THREAD_A])).toEqual([])
+  } finally {
+    visibility.mockRestore()
+  }
+})
+it('backs off cancellation attempts independently of progress reads', async () => {
+  const cancelling = makeRun({ status: 'cancelling' })
+  apiMocks.listKnowledgeDocRuns.mockResolvedValue([cancelling])
+  apiMocks.getKnowledgeDocRun.mockResolvedValue(cancelling)
+  apiMocks.cancelKnowledgeDocRun.mockResolvedValue(cancelling)
+  renderUseRun()
+  await flush()
+  for (const [count, delay] of [5000, 10000, 20000, 20000].entries()) {
+    await act(() => vi.advanceTimersByTimeAsync(delay - 1))
+    expect(apiMocks.cancelKnowledgeDocRun).toHaveBeenCalledTimes(count)
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(apiMocks.cancelKnowledgeDocRun).toHaveBeenCalledTimes(count + 1)
+  }
 })

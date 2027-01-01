@@ -3,13 +3,15 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react'
 
+import { useStore } from 'zustand'
+import { createEditorStore } from './editor-store'
 import type { KnowledgeDocRun } from '@/lib/http/rpc-types'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { stageKey } from '@/features/knowledge-doc/knowledge-doc-steps'
@@ -71,15 +73,6 @@ export function KnowledgeDocProvider({
     saveDraft,
   } = useKnowledgeDocRun({ threadId: threadId ?? '' })
 
-  const [editorDraft, setEditorDraft] = useState<{
-    key: string
-    content: string
-  } | null>(null)
-  const [clientAnchor, setClientAnchor] = useState<{
-    threadId: string
-    messageId: string
-    runId: string
-  } | null>(null)
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const scope = useWorkspaceScope()
@@ -98,32 +91,46 @@ export function KnowledgeDocProvider({
   const opening = useRef(false)
   const writing = useRef<Promise<void> | null>(null)
   const operation = useRef<'cancel' | 'confirm' | null>(null)
-  const identity = useMemo(() => ({ threadId, scope }), [threadId, scope])
+  const identity = useMemo(
+    () => ({ threadId, scope, editor: createEditorStore() }),
+    [threadId, scope],
+  )
+  const { editor } = identity
+  const editorDraft = useStore(editor, state =>
+    state.editorDraft?.key === key ? state.editorDraft : null,
+  )
+  const clientAnchor = useStore(editor, state => state.clientAnchor)
   const current = useRef<typeof identity | null>(identity)
   const isCurrent = useCallback(
     () => current.current === identity && !scope.signal.aborted,
     [identity, scope],
   )
 
-  useEffect(() => {
+  const isCurrentStage = useCallback(
+    () => isCurrent() && editor.getState().stageKey === key,
+    [isCurrent, editor, key],
+  )
+  useLayoutEffect(() => {
     current.current = identity
+    const reset = () => editor.setState(editor.getInitialState(), true)
+    scope.signal.addEventListener('abort', reset, { once: true })
     return () => {
+      scope.signal.removeEventListener('abort', reset)
+      reset()
       current.current = null
       opening.current = false
       writing.current = null
       operation.current = null
     }
-  }, [identity])
+  }, [identity, scope, editor])
 
   const [owner, setOwner] = useState(identity)
   if (owner !== identity) {
     setOwner(identity)
     setPreflight(false)
     setDiscarding(false)
-    setClientAnchor(null)
   }
   if (dialogKey && dialogKey !== key) setDialogKey(null)
-  if (editorDraft && editorDraft.key !== key) setEditorDraft(null)
 
   const clearDraftTimer = useCallback(() => {
     if (!draftTimerRef.current) return
@@ -132,17 +139,20 @@ export function KnowledgeDocProvider({
   }, [])
 
   // 切换到下一阶段/关闭时丢弃上一阶段的待写草稿。
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!scope.signal.aborted)
+      editor.setState({ stageKey: key, editorDraft: null })
     scope.signal.addEventListener('abort', clearDraftTimer, { once: true })
     return () => {
       clearDraftTimer()
       scope.signal.removeEventListener('abort', clearDraftTimer)
     }
-  }, [scope, key, clearDraftTimer])
+  }, [scope, key, editor, clearDraftTimer])
 
   const queueDraft = useCallback(
     (content: string) => {
-      const save = () => (isCurrent() ? saveDraft(content) : Promise.resolve())
+      const save = () =>
+        isCurrentStage() ? saveDraft(content) : Promise.resolve()
       const pending = writing.current ? writing.current.then(save) : save()
       writing.current = pending
       void pending.finally(() => {
@@ -150,7 +160,7 @@ export function KnowledgeDocProvider({
       })
       return pending
     },
-    [isCurrent, saveDraft],
+    [isCurrentStage, saveDraft],
   )
 
   const scheduleDraft = useCallback(
@@ -167,11 +177,11 @@ export function KnowledgeDocProvider({
 
   const setEditorContent = useCallback(
     (content: string) => {
-      if (!key || operation.current) return
-      setEditorDraft({ key, content })
+      if (!key || operation.current || !isCurrentStage()) return
+      editor.setState({ editorDraft: { key, content } })
       scheduleDraft(content)
     },
-    [key, scheduleDraft],
+    [key, scheduleDraft, editor, isCurrentStage],
   )
 
   const discard = useCallback(
@@ -244,7 +254,7 @@ export function KnowledgeDocProvider({
     clearDraftTimer()
     try {
       await queueDraft(content)
-      if (isCurrent())
+      if (isCurrentStage())
         await resume(
           run.stage === 'outline'
             ? { outline: content }
@@ -261,6 +271,7 @@ export function KnowledgeDocProvider({
     resume,
     clearDraftTimer,
     isCurrent,
+    isCurrentStage,
     cancelling,
   ])
 
@@ -271,12 +282,14 @@ export function KnowledgeDocProvider({
   const start = useCallback(
     async (messageId?: string) => {
       const runId = await createRun()
-      if (threadId && runId && !scope.signal.aborted) {
-        setClientAnchor(messageId ? { threadId, messageId, runId } : null)
+      if (threadId && runId && isCurrent()) {
+        editor.setState({
+          clientAnchor: messageId ? { messageId, runId } : null,
+        })
       }
       return runId
     },
-    [createRun, scope, threadId],
+    [createRun, editor, isCurrent, threadId],
   )
 
   const startOrOpen = useCallback(
