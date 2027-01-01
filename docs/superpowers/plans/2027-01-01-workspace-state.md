@@ -88,11 +88,11 @@
 
 ### Task 8：统一会话写入与恢复
 
-- [ ] 用两个同账号窗口和隔离测试会话验证 D3。A 正在流式生成且持有执行权时 B 删除，预期 B 收到 409，A 继续生成，B 不移除该行。另测本窗口删除仍先停止并等待，超时不删除。仅做回归验证，不新增跨窗口协调或服务端改造。
+- [x] 用两个同账号窗口和隔离测试会话验证 D3。A 正在流式生成且持有执行权时 B 删除，预期 B 收到 409，A 继续生成，B 不移除该行。另测本窗口删除仍先停止并等待，超时不删除。仅做回归验证，不新增跨窗口协调或服务端改造。
 
-- [ ] 扩展 C/use-organization-actions.test.ts、C/conversations-provider.test.tsx、C/workspace-recovery.test.tsx，运行 `pnpm --filter web test use-organization-actions conversations-provider workspace-recovery`。
-- [ ] 核对 C/use-conversation-list.ts、C/use-organization-actions.ts、C/use-conversation-actions.ts 与 C/sidebar-state.ts 的 setConversations、applyRow、removeRow、resolve，所有写入只更新 Task 7 快照。保留本地预览修订、删除标记和隐藏页失效。
-- [ ] 复跑并实际验证移入文件夹、置顶、重命名、删除与慢分页交错时不重复、不复活、当前会话不误跳转。提交 `refactor(chat): 统一会话变更与列表恢复`。
+- [x] 扩展 C/use-organization-actions.test.ts、C/conversations-provider.test.tsx、C/workspace-recovery.test.tsx，运行 `pnpm --filter web test use-organization-actions conversations-provider workspace-recovery`。
+- [x] 核对 C/use-conversation-list.ts、C/use-organization-actions.ts、C/use-conversation-actions.ts 与 C/sidebar-state.ts 的 setConversations、applyRow、removeRow、resolve，所有写入只更新 Task 7 快照。保留本地预览修订、删除标记和隐藏页失效。
+- [x] 复跑并实际验证移入文件夹、置顶、重命名、删除与慢分页交错时不重复、不复活、当前会话不误跳转。提交 `refactor(chat): 统一会话变更与列表恢复`。
 
 ## 第三阶段 · 文档生成 · refactor/knowledge-doc-state
 

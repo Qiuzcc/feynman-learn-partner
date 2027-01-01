@@ -43,3 +43,39 @@ it('moves a pinned conversation once and restores the destination count', async 
   expect(result.current.sidebar.state.folders[0]?.count).toBe(1)
   expect(fetch).toHaveBeenCalledTimes(2)
 })
+
+it('reads the new folder after a write even when a previous refresh is pending', async () => {
+  const scope = { ...testScope }
+  const folder = { id: 'new', name: 'new', count: 0, totalCount: 0 }
+  const root = {
+    pinned: [],
+    folders: [],
+    latestThreadId: null,
+    ungrouped: { items: [], nextCursor: null },
+  }
+  const late = Promise.withResolvers<Response>()
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(root))
+    .mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce(Response.json(folder))
+    .mockResolvedValueOnce(Response.json({ ...root, folders: [folder] }))
+  vi.stubGlobal('fetch', fetch)
+  const { result } = renderHook(() => {
+    const sidebar = useSidebarPages(scope)
+    return { sidebar, actions: useOrganizationActions(scope, sidebar) }
+  })
+  await act(async () => {
+    await result.current.sidebar.refresh()
+  })
+  const stale = result.current.sidebar.refresh().catch(() => null)
+  await act(async () => {
+    const created = result.current.actions.createFolder('new')
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(4), {
+      timeout: 400,
+    })
+    late.resolve(Response.json(root))
+    await Promise.all([stale, created])
+  })
+  expect(result.current.sidebar.snapshot().folders).toEqual([folder])
+})

@@ -81,11 +81,10 @@ function buildSidebarStore(scope: Scope) {
     return rows
   }
   // Rebuild from the head without splicing old cursors onto a new page.
-  async function rebuild(key: Key, first?: SidebarPage) {
+  async function rebuild(key: Key, first?: SidebarPage, start = clock) {
     const previous = current(key)
     const generation = (generations.get(key) ?? 0) + 1
     generations.set(key, generation)
-    const start = clock
     const valid = () =>
       !scope.signal.aborted && generations.get(key) === generation
     const replace = !!first || previous.stale
@@ -178,6 +177,16 @@ function buildSidebarStore(scope: Scope) {
     scope.signal.throwIfAborted()
     return client.fetchQuery(options)
   }
+  // A read started before a successful write cannot confirm that write.
+  async function reconcile() {
+    scope.signal.throwIfAborted()
+    snapshotVersion++
+    await client.cancelQueries(
+      { queryKey: sidebarKey, exact: true },
+      { revert: false, silent: true },
+    )
+    return refresh()
+  }
   async function fetchSnapshot(): Promise<SidebarState> {
     const version = ++snapshotVersion,
       start = clock
@@ -207,10 +216,10 @@ function buildSidebarStore(scope: Scope) {
         pages,
         byId,
         latestThreadId,
-        pinnedIds: pinned.map(idOf),
+        pinnedIds: pinned.map(idOf).filter(id => !deleted.has(id)),
         error: false,
       })
-      void rebuild(null, ungrouped)
+      void rebuild(null, ungrouped, start)
       if (mode === 'paged')
         invalidate([...pages.keys()].filter(key => key !== null))
       return snapshot()
@@ -268,7 +277,11 @@ function buildSidebarStore(scope: Scope) {
   function removeRow(id: string) {
     deleted.add(id)
     snapshotVersion++
-    publish(detach(id))
+    const { latestThreadId } = snapshot()
+    publish({
+      ...detach(id),
+      latestThreadId: latestThreadId === id ? null : latestThreadId,
+    })
   }
   async function resolve(id: string, force = false) {
     if (deleted.has(id)) return null
@@ -290,12 +303,13 @@ function buildSidebarStore(scope: Scope) {
   function setConversations(
     update: (list: ConversationDTO[]) => ConversationDTO[],
   ) {
-    const existing = [...snapshot().byId.values()].map(r => r.conversation)
+    const previous = snapshot().byId
+    const existing = [...previous.values()].map(r => r.conversation)
     const next = update(existing)
     const byId = new Map<string, SidebarRow>()
     for (const conversation of next) {
       const id = conversation.id,
-        old = snapshot().byId.get(id)
+        old = previous.get(id)
       if (deleted.has(id)) continue
       if (old?.conversation !== conversation) revisions.set(id, ++clock)
       byId.set(id, { folderId: null, pinnedAt: null, ...old, conversation })
@@ -310,6 +324,7 @@ function buildSidebarStore(scope: Scope) {
     applyRow,
     removeRow,
     refresh,
+    reconcile,
     invalidate,
     setConversations,
     setVisible: (key: Key, value: boolean) => {

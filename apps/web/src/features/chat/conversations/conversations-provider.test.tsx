@@ -1272,3 +1272,16 @@ it('retries folder assignment without recreating the conversation', async () => 
   expect(apiMocks.createConversation).toHaveBeenCalledTimes(1)
   expect(screen.queryByText('retry-folder')).toBeNull()
 })
+
+it('keeps the active conversation after the server rejects deletion', async () => {
+  apiMocks.listConversations.mockResolvedValue([conversationA])
+  apiMocks.deleteConversation.mockRejectedValueOnce(new Error('Thread is busy'))
+  await renderProvider()
+  await waitForLoaded('thread-a')
+  await userEvent.click(screen.getByRole('button', { name: 'remove-a' }))
+  await waitFor(() =>
+    expect(screen.getByTestId('error')).not.toBeEmptyDOMElement(),
+  )
+  expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
+  expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(1)
+})

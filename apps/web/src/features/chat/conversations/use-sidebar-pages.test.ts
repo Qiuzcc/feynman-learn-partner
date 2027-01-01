@@ -1,3 +1,7 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { withWorkspaceScope } from '@/test/workspace-scope'
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
+import { useSidebarPages } from './use-sidebar-pages'
 import { it, expect, vi, afterEach } from 'vitest'
 import { testScope } from '@/test/scope'
 import { createSidebarStore } from './sidebar-state'
@@ -106,11 +110,6 @@ it('keeps independent cursors and retries only the failed folder', async () => {
   expect(fetch).toHaveBeenCalledTimes(5)
 })
 
-import { act, renderHook, waitFor } from '@testing-library/react'
-import { withWorkspaceScope } from '@/test/workspace-scope'
-import { getWorkspaceQueryClient } from '@/lib/workspace-query'
-import { useSidebarPages } from './use-sidebar-pages'
-
 const root = (id: string, nextCursor: string | null = null) => ({
   folders: [],
   pinned: [],
@@ -200,4 +199,28 @@ it('stops rebuilding at the visible anchor and defers hidden folders', async () 
   )
   expect(store.snapshot().pages.get('dir')?.stale).toBe(true)
   expect(fetch).toHaveBeenCalledTimes(6)
+})
+
+it('keeps titles updated during a slow first-page refresh and ignores deleted rows', async () => {
+  const late = Promise.withResolvers<Response>()
+  const next = Promise.withResolvers<Response>()
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(root('a')))
+    .mockReturnValueOnce(late.promise)
+    .mockReturnValueOnce(next.promise)
+  vi.stubGlobal('fetch', fetch)
+  const store = createSidebarStore({ ...testScope })
+  await store.refresh()
+  const refreshing = store.refresh()
+  store.setConversations(list => list.map(c => ({ ...c, title: 'renamed' })))
+  late.resolve(Response.json(root('a')))
+  await refreshing
+  expect(store.snapshot().byId.get('a')?.conversation.title).toBe('renamed')
+  const old = store.refresh()
+  store.removeRow('a')
+  next.resolve(Response.json(root('a')))
+  await old
+  expect(store.snapshot().byId.has('a')).toBe(false)
+  expect(store.snapshot().latestThreadId).toBeNull()
 })

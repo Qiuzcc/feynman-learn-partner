@@ -5,11 +5,9 @@ import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import { createSidebarStore } from './sidebar-state'
 
 export function useSidebarPages(scope: Scope) {
-  const store = createSidebarStore(scope)
-  const { data: state = store.snapshot() } = useQuery(
-    store.options,
-    getWorkspaceQueryClient(scope),
-  )
+  const store = useMemo(() => createSidebarStore(scope), [scope])
+  const client = useMemo(() => getWorkspaceQueryClient(scope), [scope])
+  const { data: state = store.snapshot() } = useQuery(store.options, client)
   return useMemo(() => ({ ...store, state }), [state, store])
 }
 export type Sidebar = ReturnType<typeof useSidebarPages>

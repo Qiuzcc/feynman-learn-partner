@@ -48,7 +48,7 @@ export function useConversationActions(
     null,
   )
   const {
-    sidebar: { removeRow, snapshot, invalidate },
+    sidebar: { reconcile, removeRow, snapshot, invalidate },
     resolveConversation,
   } = list
   const reordered = useCallback(
@@ -60,12 +60,7 @@ export function useConversationActions(
   )
   const navigate = useNavigate()
   const { detachRuntime, getRuntimeForThread, setActiveRuntimeKey } = registry
-  const {
-    setConversations,
-    refresh,
-    nextTitleRevision,
-    isCurrentTitleRevision,
-  } = list
+  const { setConversations, nextTitleRevision, isCurrentTitleRevision } = list
   const modelConfigRevisionRef = useRef(new Map<string, number>())
   const modelConfigQueueRef = useRef(new Map<string, Promise<unknown>>())
   const fork = useCallback(
@@ -108,7 +103,7 @@ export function useConversationActions(
         clearDirty(threadId)
         removeRow(threadId)
         setLastDeletedThreadId(threadId)
-        const remaining = await refresh()
+        const remaining = await reconcile()
         if (scope.signal.aborted) return
 
         const onChatRoute = parseChatThreadId(pathname) !== null
@@ -143,7 +138,7 @@ export function useConversationActions(
       runTransition,
       setActiveRuntimeKey,
       stopAndSettle,
-      refresh,
+      reconcile,
       removeRow,
       resolveConversation,
       clearDirty,
