@@ -12,31 +12,21 @@ import { Button } from '@/components/ui/button'
 import { useSettingsForm } from './models/use-model-options'
 import { reasoningLabels } from '@/lib/reasoning-labels'
 import {
-  DEFAULT_CONTEXT_LIMIT,
-  defaultContextLimit,
   defaultReasoningLevel,
-  formatContextWindow,
-  getAvailableContextLimits,
   normalizeModelConfig,
   supportsReasoning,
 } from './models/model-options'
-import {
-  CONTEXT_LIMIT_TIERS,
-  type ReasoningLevel,
-} from '@feynman-learn-partner/contracts'
+import { type ReasoningLevel } from '@feynman-learn-partner/contracts'
 import type { SettingsResponse } from '@/lib/http/rpc-types'
 
 type Draft = {
   modelEntryId: string
   reasoningLevel?: ReasoningLevel
-  contextUsageLimit: number | null
 }
 
 function sameDraft(a: Draft, b: Draft) {
   return (
-    a.modelEntryId === b.modelEntryId &&
-    a.reasoningLevel === b.reasoningLevel &&
-    a.contextUsageLimit === b.contextUsageLimit
+    a.modelEntryId === b.modelEntryId && a.reasoningLevel === b.reasoningLevel
   )
 }
 
@@ -46,7 +36,7 @@ export function ConversationSettings() {
   const [changes, setDraft] = useState<Draft | null>(null)
   const initial: Draft = settings
     ? draftFromSettings(settings)
-    : { modelEntryId: '', contextUsageLimit: null }
+    : { modelEntryId: '' }
   const draft = changes ?? initial
   const edited = !sameDraft(draft, initial)
   const fallback =
@@ -74,9 +64,6 @@ export function ConversationSettings() {
   const selectedModel = models.find(model => model.id === draft.modelEntryId)
   const reasoningLevels = selectedModel?.reasoningLevels ?? []
   const showReasoning = selectedModel ? supportsReasoning(selectedModel) : false
-  const contextLimits = getAvailableContextLimits(
-    selectedModel?.contextWindow ?? null,
-  )
 
   const canSave =
     !!selectedModel && (edited || fallback) && !saving && !form.conflict
@@ -92,7 +79,6 @@ export function ConversationSettings() {
     edit({
       modelEntryId,
       reasoningLevel: model ? defaultReasoningLevel(model) : undefined,
-      contextUsageLimit: model ? defaultContextLimit(model) : null,
     })
   }
 
@@ -106,11 +92,6 @@ export function ConversationSettings() {
         form.api.saveConversationDefaults(version, {
           modelEntryId: draft.modelEntryId,
           ...(showReasoning ? { reasoningLevel: draft.reasoningLevel } : {}),
-          contextUsageLimit: contextLimits.length
-            ? (CONTEXT_LIMIT_TIERS.find(
-                limit => limit === draft.contextUsageLimit,
-              ) ?? null)
-            : null,
         }),
       )
       setDraft(null)
@@ -189,41 +170,6 @@ export function ConversationSettings() {
                   </SettingsSelect>
                 </SettingsField>
               )}
-              {contextLimits.length > 0 && (
-                <SettingsField
-                  label="上下文窗口用量上限"
-                  id="context-limit"
-                  hint={
-                    <>
-                      当前模型窗口{' '}
-                      {formatContextWindow(selectedModel!.contextWindow!)}
-                      ，已选择{' '}
-                      {formatContextWindow(
-                        draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT,
-                      )}{' '}
-                      作为历史上限
-                    </>
-                  }
-                >
-                  <SettingsSelect
-                    id="context-limit"
-                    aria-describedby="context-limit-hint"
-                    value={draft.contextUsageLimit ?? DEFAULT_CONTEXT_LIMIT}
-                    onChange={event =>
-                      edit({
-                        ...draft,
-                        contextUsageLimit: Number(event.target.value),
-                      })
-                    }
-                  >
-                    {contextLimits.map(limit => (
-                      <option key={limit} value={limit}>
-                        {formatContextWindow(limit)}
-                      </option>
-                    ))}
-                  </SettingsSelect>
-                </SettingsField>
-              )}
               {models.length === 0 && <ModelSetupHint />}
             </fieldset>
             <SettingsFormActions
@@ -260,15 +206,13 @@ function draftFromSettings(settings: SettingsResponse): Draft {
   const model =
     connectedModels.find(item => item.id === defaults.modelEntryId) ??
     connectedModels[0]
-  if (!model) return { modelEntryId: '', contextUsageLimit: null }
-  const { reasoningLevel, contextUsageLimit } = normalizeModelConfig(model, {
+  if (!model) return { modelEntryId: '' }
+  const { reasoningLevel } = normalizeModelConfig(model, {
     reasoningLevel:
       model.id === defaults.modelEntryId ? defaults.reasoningLevel : null,
-    contextUsageLimit: defaults.contextUsageLimit,
   })
   return {
     modelEntryId: model.id,
     ...(reasoningLevel && { reasoningLevel }),
-    contextUsageLimit,
   }
 }

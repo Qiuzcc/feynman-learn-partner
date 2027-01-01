@@ -193,7 +193,6 @@ describe('ModelSettings', () => {
     await waitFor(() =>
       expect(apiMocks.updateModel).toHaveBeenCalledWith(7, 'model-1', {
         displayName: 'GPT-5',
-        contextWindow: 400000,
       }),
     )
     expect(apiMocks.createModels).not.toHaveBeenCalled()
@@ -278,7 +277,6 @@ describe('ModelSettings', () => {
     await waitFor(() =>
       expect(apiMocks.updateModel).toHaveBeenCalledWith(7, 'model-1', {
         displayName: 'GPT-5',
-        contextWindow: 400000,
         apiKey: 'rotated-key',
       }),
     )
@@ -299,20 +297,13 @@ describe('ModelSettings', () => {
     )
   })
 
-  it.each([
-    { label: 'zero', value: '0' },
-    { label: 'negative', value: '-1' },
-    { label: 'fractional', value: '1.5' },
-  ])('disables edit save for a $label context window', async ({ value }) => {
+  it('keeps model capacity out of the editor', async () => {
     const user = userEvent.setup()
     render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
     await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
-    const context = screen.getByLabelText('上下文窗口')
-    await user.clear(context)
-    await user.type(context, value)
-
-    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+    expect(screen.queryByLabelText('上下文窗口')).toBeNull()
+    expect(screen.queryByText(/400K/)).toBeNull()
   })
 
   it('removes a model after confirmation', async () => {

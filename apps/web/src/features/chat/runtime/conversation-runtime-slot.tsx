@@ -148,7 +148,7 @@ export function ConversationRuntimeSlot({
       return {
         modelEntryId: draftModelConfig.modelEntryId,
         reasoningLevel: draftModelConfig.reasoningLevel ?? null,
-        contextUsageLimit: draftModelConfig.contextUsageLimit,
+        contextUsageLimit: null,
       }
     }
     const defaults = modelOptions.defaults
@@ -156,7 +156,7 @@ export function ConversationRuntimeSlot({
       ? {
           modelEntryId: defaults.modelEntryId,
           reasoningLevel: defaults.reasoningLevel,
-          contextUsageLimit: defaults.contextUsageLimit,
+          contextUsageLimit: null,
         }
       : null
   }, [

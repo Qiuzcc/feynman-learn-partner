@@ -7,7 +7,6 @@ import { Check, Info, Loader2 } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
-import { CONTEXT_LIMIT_TIERS } from '@feynman-learn-partner/contracts'
 import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
 import type {
   ConversationModelConfig,
@@ -17,10 +16,7 @@ import type { ModelEntry } from '@/lib/http/rpc-types'
 
 import { reasoningLabels } from '@/lib/reasoning-labels'
 import {
-  defaultContextLimit,
   defaultReasoningLevel,
-  formatContextWindow,
-  getAvailableContextLimits,
   normalizeModelConfig,
   supportsReasoning,
 } from '@/features/settings/models/model-options'
@@ -36,7 +32,10 @@ export type ModelSelectorProps = {
   ) => Promise<{ ok: true } | { ok: false; message: string }>
 }
 
-type LocalConfig = ConversationModelConfig | null
+type LocalConfig = Pick<
+  ConversationModelConfig,
+  'modelEntryId' | 'reasoningLevel'
+> | null
 
 const SEARCH_THRESHOLD = 8
 
@@ -58,11 +57,6 @@ function ModelDetails({
           <span className="truncate" title={model.providerName}>
             {model.providerName}
           </span>
-          {model.contextWindow ? (
-            <span className="shrink-0">
-              · 最大 {formatContextWindow(model.contextWindow)}
-            </span>
-          ) : null}
         </span>
       </span>
       {current && (
@@ -138,14 +132,10 @@ export function ModelSelector({
   const displayed = selected
     ? normalizeModelConfig(selected, {
         reasoningLevel: config?.reasoningLevel ?? null,
-        contextUsageLimit: config?.contextUsageLimit ?? null,
       })
     : null
   const normalized: LocalConfig =
     selected && displayed ? { modelEntryId: selected.id, ...displayed } : null
-  const availableLimits = getAvailableContextLimits(
-    selected?.contextWindow ?? null,
-  )
   const modelName = selected ? platformModelName(selected) : undefined
   const triggerName =
     modelName ??
@@ -166,16 +156,13 @@ export function ModelSelector({
     )
   })
 
-  async function change(next: ConversationModelConfig) {
+  async function change(next: NonNullable<LocalConfig>) {
     const currentRevision = ++revision.current
     setLocalConfig(next)
     setError(null)
     const result = await onChange({
       modelEntryId: next.modelEntryId,
       ...(next.reasoningLevel ? { reasoningLevel: next.reasoningLevel } : {}),
-      contextUsageLimit:
-        CONTEXT_LIMIT_TIERS.find(limit => limit === next.contextUsageLimit) ??
-        null,
     })
     if (revision.current !== currentRevision) return
     if (!result.ok) {
@@ -188,18 +175,12 @@ export function ModelSelector({
     void change({
       modelEntryId: model.id,
       reasoningLevel: defaultReasoningLevel(model) ?? null,
-      contextUsageLimit: defaultContextLimit(model),
     })
   }
 
   function selectLevel(reasoningLevel: ReasoningLevel) {
     if (!normalized) return
     void change({ ...normalized, reasoningLevel })
-  }
-
-  function selectLimit(contextUsageLimit: number) {
-    if (!normalized) return
-    void change({ ...normalized, contextUsageLimit })
   }
 
   function modelRows() {
@@ -348,37 +329,12 @@ export function ModelSelector({
                 </div>
               </Section>
             ) : null}
-            {availableLimits.length > 0 ? (
-              <Section title="上下文窗口">
-                <div
-                  role="radiogroup"
-                  aria-label="上下文窗口"
-                  className="flex rounded-lg bg-muted/70 p-0.5"
-                >
-                  {CONTEXT_LIMIT_TIERS.map(limit => (
-                    <button
-                      key={limit}
-                      type="button"
-                      role="radio"
-                      aria-checked={displayed?.contextUsageLimit === limit}
-                      disabled={!availableLimits.includes(limit)}
-                      onClick={() => selectLimit(limit)}
-                      className={segment}
-                    >
-                      {formatContextWindow(limit)}
-                    </button>
-                  ))}
-                </div>
-              </Section>
-            ) : null}
             <p className="flex items-start gap-1.5 px-0.5 text-caption text-muted-foreground">
               <Info className="mt-px size-3.5 shrink-0" aria-hidden />
               <span>
                 仅对当前会话生效
-                {selected &&
-                !supportsReasoning(selected) &&
-                !availableLimits.length
-                  ? '。该模型不支持调整思考强度和上下文窗口'
+                {selected && !supportsReasoning(selected)
+                  ? '。该模型不支持调整思考强度'
                   : ''}
               </span>
             </p>

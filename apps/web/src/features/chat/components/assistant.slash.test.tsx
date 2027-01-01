@@ -185,17 +185,26 @@ it('keeps the model panel open as the conversation accepts consecutive choices',
   )
   await user.click(screen.getByRole('button', { name: 'first' }))
   const panel = screen.getByRole('dialog')
-  for (const name of [/second/, '高', '400K']) {
+  for (const name of [/second/, '高']) {
     await user.click(screen.getByRole('radio', { name }))
     const next = onModelConfigChange.mock.calls.at(-1)![0]
-    rerenderUi(view({ ...next, reasoningLevel: next.reasoningLevel ?? null }))
+    rerenderUi(
+      view({
+        ...next,
+        reasoningLevel: next.reasoningLevel ?? null,
+        contextUsageLimit: null,
+      }),
+    )
     expect(panel).toBeInTheDocument()
     expect(screen.getByRole('radio', { name })).toHaveAttribute(
       'aria-checked',
       'true',
     )
   }
-  expect(onModelConfigChange).toHaveBeenCalledTimes(3)
+  expect(onModelConfigChange).toHaveBeenCalledTimes(2)
+  expect(onModelConfigChange.mock.calls.at(-1)![0]).not.toHaveProperty(
+    'contextUsageLimit',
+  )
   await user.click(screen.getByRole('textbox'))
   expect(panel).not.toBeInTheDocument()
 })

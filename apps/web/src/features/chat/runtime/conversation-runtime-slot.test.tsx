@@ -371,7 +371,7 @@ describe('ConversationRuntimeSlot', () => {
         modelConfig: {
           modelEntryId: 'default-model',
           reasoningLevel: 'high',
-          contextUsageLimit: 200_000,
+          contextUsageLimit: null,
         },
       }),
     )

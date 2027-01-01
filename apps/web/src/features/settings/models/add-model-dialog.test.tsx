@@ -273,7 +273,7 @@ describe('AddModelDialog', () => {
     ).toBeEnabled()
   })
 
-  it('offers only context window in custom advanced configuration', async () => {
+  it('omits advanced controls for custom models', async () => {
     const user = userEvent.setup()
     renderDialog()
     await user.selectOptions(
@@ -291,16 +291,10 @@ describe('AddModelDialog', () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByLabelText('上下文窗口')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /高级配置/ }))
-    const contextWindow = screen.getByLabelText('上下文窗口')
-    expect(contextWindow).toHaveAttribute('type', 'number')
-    expect(screen.queryByLabelText(/思考强度/)).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: '测试连接' }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /高级配置/ })).toBeNull()
   })
 
-  it('trims and deduplicates custom model IDs and sends only custom context window', async () => {
+  it('trims and deduplicates custom model IDs without assuming a window', async () => {
     const user = userEvent.setup()
     renderDialog()
     await user.selectOptions(
@@ -318,8 +312,6 @@ describe('AddModelDialog', () => {
       screen.getByLabelText('模型名称'),
       ' local-model , cloud-model, local-model ',
     )
-    await user.click(screen.getByRole('button', { name: /高级配置/ }))
-    await user.type(screen.getByLabelText('上下文窗口'), '64000')
     await user.type(screen.getByLabelText('API Key'), 'custom-key')
     await user.click(screen.getByRole('button', { name: '保存模型' }))
 
@@ -329,10 +321,7 @@ describe('AddModelDialog', () => {
         providerName: '自定义',
         baseUrl: 'https://models.example.com/v1',
         apiKey: 'custom-key',
-        models: [
-          { modelId: 'local-model', contextWindow: 64000 },
-          { modelId: 'cloud-model', contextWindow: 64000 },
-        ],
+        models: [{ modelId: 'local-model' }, { modelId: 'cloud-model' }],
       }),
     )
   })

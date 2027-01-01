@@ -75,7 +75,7 @@ const snapshot: SettingsResponse & { version: number } = {
   conversationDefaults: {
     modelEntryId: 'reasoning',
     reasoningLevel: 'high',
-    contextUsageLimit: 200_000,
+    contextUsageLimit: 1_000_000,
   },
   searchSettings: { active: null, providers: [] },
   speechSettings: { active: null, version: 0, providers: [] },
@@ -97,7 +97,7 @@ async function selectModel(
 }
 
 describe('ConversationSettings', () => {
-  it('shows provider reasoning levels and all supported context tiers', async () => {
+  it('shows reasoning without exposing the saved budget', async () => {
     render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
@@ -105,31 +105,20 @@ describe('ConversationSettings', () => {
     expect(screen.getAllByRole('option', { name: '关闭' })).toHaveLength(1)
     expect(screen.getAllByRole('option', { name: '高' })).toHaveLength(1)
     expect(screen.getAllByRole('option', { name: '最高' })).toHaveLength(1)
-    expect(screen.getAllByRole('option', { name: '200K' })).toHaveLength(1)
-    expect(screen.getAllByRole('option', { name: '400K' })).toHaveLength(1)
-    expect(screen.getAllByRole('option', { name: '1M' })).toHaveLength(1)
-    expect(
-      screen.getByText('当前模型窗口 1M，已选择 200K 作为历史上限'),
-    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('上下文窗口用量上限')).toBeNull()
   })
 
-  it('filters context tiers to those within a 500K model window', async () => {
+  it('hides reasoning on a model without levels', async () => {
     const user = userEvent.setup()
     render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     await selectModel(user, 'large')
 
-    expect(screen.getAllByRole('option', { name: '200K' })).toHaveLength(1)
-    expect(screen.getAllByRole('option', { name: '400K' })).toHaveLength(1)
-    expect(screen.queryByRole('option', { name: '1M' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('思考强度')).not.toBeInTheDocument()
-    expect(
-      screen.getByText('当前模型窗口 500K，已选择 200K 作为历史上限'),
-    ).toBeInTheDocument()
   })
 
-  it('hides context tiers for a 128K model and saves a null limit', async () => {
+  it('saves a small model without writing a budget', async () => {
     const user = userEvent.setup()
     render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
@@ -143,7 +132,6 @@ describe('ConversationSettings', () => {
     await waitFor(() =>
       expect(apiMocks.saveConversationDefaults).toHaveBeenCalledWith(7, {
         modelEntryId: 'small',
-        contextUsageLimit: null,
       }),
     )
   })
@@ -159,7 +147,7 @@ describe('ConversationSettings', () => {
     expect(screen.queryByRole('option', { name: '高' })).not.toBeInTheDocument()
   })
 
-  it('only offers connected models and defaults to the preset level and 200K', async () => {
+  it('only offers connected models and selects the preset level', async () => {
     apiMocks.getSettings.mockResolvedValue({
       ...snapshot,
       models: [...models, { ...models[0]!, id: 'offline', status: 'error' }],
@@ -183,7 +171,6 @@ describe('ConversationSettings', () => {
     ).not.toBeInTheDocument()
     expect(screen.getByLabelText('默认模型')).toHaveValue('reasoning')
     expect(screen.getByLabelText('思考强度')).toHaveValue('high')
-    expect(screen.getByLabelText('上下文窗口用量上限')).toHaveValue('200000')
   })
 
   it('offers AI services instead of saving when no model is connected', async () => {
@@ -208,23 +195,18 @@ describe('ConversationSettings', () => {
     expect(router.state.location.pathname).toBe('/settings/ai-services')
   })
 
-  it('saves the selected reasoning and context values', async () => {
+  it('saves the selected reasoning without a budget', async () => {
     const user = userEvent.setup()
     render(<ConversationSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByLabelText('默认模型')
 
     await user.selectOptions(screen.getByLabelText('思考强度'), 'max')
-    await user.selectOptions(
-      screen.getByLabelText('上下文窗口用量上限'),
-      '400000',
-    )
     await user.click(screen.getByRole('button', { name: '保存设置' }))
 
     await waitFor(() =>
       expect(apiMocks.saveConversationDefaults).toHaveBeenCalledWith(7, {
         modelEntryId: 'reasoning',
         reasoningLevel: 'max',
-        contextUsageLimit: 400000,
       }),
     )
   })
@@ -263,7 +245,6 @@ describe('ConversationSettings', () => {
 
     expect(screen.getByLabelText('默认模型')).toHaveValue('reasoning')
     expect(screen.getByLabelText('思考强度')).toHaveValue('high')
-    expect(screen.getByLabelText('上下文窗口用量上限')).toHaveValue('200000')
     expect(apiMocks.saveConversationDefaults).not.toHaveBeenCalled()
   })
 
@@ -309,9 +290,9 @@ it.each([null, 'offline'])(
       screen.queryByRole('button', { name: '取消更改' }),
     ).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '保存设置' }))
-    expect(apiMocks.saveConversationDefaults).toHaveBeenCalledWith(
-      7,
-      snapshot.conversationDefaults,
-    )
+    expect(apiMocks.saveConversationDefaults).toHaveBeenCalledWith(7, {
+      modelEntryId: 'reasoning',
+      reasoningLevel: 'high',
+    })
   },
 )

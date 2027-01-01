@@ -20,7 +20,6 @@ import {
 
 import { AddModelDialog } from './add-model-dialog'
 import type { SettingsView } from '../api'
-import { formatContextWindow } from './model-options'
 import { useSettingsForm } from './use-model-options'
 import type { ModelEntry } from '@/lib/http/rpc-types'
 
@@ -38,7 +37,6 @@ export function ModelSettings() {
   const [addOpen, setAddOpen] = useState(false)
   const [editing, setEditing] = useState<ModelEntry | null>(null)
   const [editName, setEditName] = useState('')
-  const [editContext, setEditContext] = useState('')
   const [editKey, setEditKey] = useState('')
 
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -113,7 +111,6 @@ export function ModelSettings() {
       version =>
         api.updateModel(version, model.id, {
           displayName: model.displayName,
-          contextWindow: model.contextWindow,
         }),
       `${model.modelId} 连接测试成功`,
     )
@@ -122,16 +119,12 @@ export function ModelSettings() {
   function startEdit(model: ModelEntry) {
     setEditing(model)
     setEditName(model.displayName ?? model.modelId)
-    setEditContext(model.contextWindow?.toString() ?? '')
     setEditKey('')
 
     setActionError(null)
     setActionSuccess(null)
   }
 
-  const validEditContext =
-    !editContext ||
-    (Number.isInteger(Number(editContext)) && Number(editContext) > 0)
   const cloud =
     editing?.providerId === 'bailian' || editing?.providerId === 'volcengine'
   const affected =
@@ -139,16 +132,9 @@ export function ModelSettings() {
       .filter(m => m.connectionId === editing?.connectionId)
       .map(m => m.modelId) ?? []
   const metadataDirty =
-    editing &&
-    (editName.trim() !== (editing.displayName ?? editing.modelId) ||
-      (editContext ? Number(editContext) : null) !==
-        (editing.contextWindow ?? null))
-  const editDirty =
     editing !== null &&
-    (editName.trim() !== (editing.displayName ?? editing.modelId) ||
-      (editContext ? Number(editContext) : null) !==
-        (editing.contextWindow ?? null) ||
-      editKey.trim() !== '')
+    editName.trim() !== (editing.displayName ?? editing.modelId)
+  const editDirty = editing !== null && (metadataDirty || editKey.trim() !== '')
 
   function requestEditClose() {
     if (busyId) return
@@ -158,7 +144,7 @@ export function ModelSettings() {
   }
 
   async function saveEdit() {
-    if (!editing || busyId || !validEditContext) return
+    if (!editing || busyId) return
     if (editKey.trim() && cloud && settings) {
       if (!validKey(editing.providerId, editKey)) return
       if (
@@ -189,7 +175,6 @@ export function ModelSettings() {
     await runAction(editing.id, version =>
       api.updateModel(version, editing.id, {
         displayName: editName.trim(),
-        contextWindow: editContext ? Number(editContext) : null,
         ...(editKey.trim() ? { apiKey: editKey } : {}),
       }),
     )
@@ -271,9 +256,6 @@ export function ModelSettings() {
                   <p className="text-meta text-muted-foreground">
                     {model.providerName}
                     {model.displayName ? ` · ${model.displayName}` : ''}
-                    {model.contextWindow
-                      ? ` · ${formatContextWindow(model.contextWindow)} 上下文`
-                      : ''}
                   </p>
                   {deletionHint(model.id) && (
                     <p className="text-caption text-muted-foreground">
@@ -383,18 +365,6 @@ export function ModelSettings() {
                   onChange={event => setEditName(event.target.value)}
                 />
               </label>
-              <label className="grid gap-1.5 text-body font-medium">
-                上下文窗口
-                <input
-                  className={settingsControlClass}
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={editContext}
-                  disabled={Boolean(busyId)}
-                  onChange={event => setEditContext(event.target.value)}
-                />
-              </label>
               <ApiKeyField
                 provider={editing.providerId}
                 service="models"
@@ -435,7 +405,6 @@ export function ModelSettings() {
                 disabled={
                   !editName.trim() ||
                   Boolean(busyId) ||
-                  !validEditContext ||
                   !!(
                     cloud &&
                     editKey.trim() &&
