@@ -16,7 +16,10 @@ import {
   modelReasoning,
   PROVIDER_PRESETS,
 } from '../services/settings/provider-presets'
-import { getAvailableContextLimits } from '../services/settings/settings-types'
+import {
+  chatContextLimit,
+  getAvailableContextLimits,
+} from '../services/settings/settings-types'
 import type { ConversationRuntimeConfig } from '../services/settings/settings-types'
 import { generateWelcomeSuggestions } from '../services/conversation/suggestions-service'
 import type { createCredentials } from '../services/settings/credentials'
@@ -37,6 +40,7 @@ import {
   publicSearch,
 } from '../services/settings/public-services'
 export type BindingInput = {
+  autoChatBudget?: boolean
   reasoningLevel?: ReasoningLevel
   contextUsageLimit?: number | null
 }
@@ -145,6 +149,7 @@ export function runtimeFor(deps: RuntimeDeps) {
     )
       throw new RuntimeError(400, 'Invalid reasoning level')
     if (
+      !input.autoChatBudget &&
       input.contextUsageLimit !== undefined &&
       input.contextUsageLimit !== null &&
       !getAvailableContextLimits(row.contextWindow).includes(
@@ -156,7 +161,9 @@ export function runtimeFor(deps: RuntimeDeps) {
       modelEntryId: row.id,
       connectionId: row.connectionId,
       ...(reasoningLevel && { reasoningLevel }),
-      contextUsageLimit: input.contextUsageLimit ?? null,
+      contextUsageLimit: input.autoChatBudget
+        ? chatContextLimit(row.contextWindow)
+        : (input.contextUsageLimit ?? null),
     }
   }
 
@@ -199,10 +206,10 @@ export function runtimeFor(deps: RuntimeDeps) {
       const existing = thread.metadata?.runtimeConfig as Binding | undefined
       if (existing) return existing
     }
-    return (await bindDefaultModel(owner)).binding
+    return (await bindDefaultModel(owner, true)).binding
   }
 
-  async function bindDefaultModel(owner: Owner) {
+  async function bindDefaultModel(owner: Owner, autoChatBudget = false) {
     if (owner.kind === 'anonymous') {
       const binding = await deps.db.transaction(tx =>
         ensurePublicBinding(tx, owner.userId, services),
@@ -239,6 +246,7 @@ export function runtimeFor(deps: RuntimeDeps) {
       ...(defaults.reasoningLevel && {
         reasoningLevel: defaults.reasoningLevel,
       }),
+      autoChatBudget,
       contextUsageLimit: defaults.contextUsageLimit,
     })
     return {

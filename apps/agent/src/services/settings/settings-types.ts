@@ -18,6 +18,10 @@ export type ConversationRuntimeConfig = {
 
 export const DEFAULT_CONTEXT_LIMIT = 200_000
 
+export function chatContextLimit(contextWindow: number | null): number {
+  return Math.min(contextWindow ?? DEFAULT_CONTEXT_LIMIT, DEFAULT_CONTEXT_LIMIT)
+}
+
 export function getAvailableContextLimits(
   contextWindow: number | null,
 ): number[] {

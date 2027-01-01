@@ -5,6 +5,7 @@ import {
 } from '@feynman-learn-partner/contracts'
 import { PROVIDER_PRESETS } from './provider-presets'
 import {
+  chatContextLimit,
   DEFAULT_CONTEXT_LIMIT,
   type ConversationRuntimeConfig,
   getAvailableContextLimits,
@@ -106,4 +107,15 @@ describe('PROVIDER_PRESETS', () => {
       }
     }
   })
+})
+
+it.each([
+  [32000, 32000],
+  [128000, 128000],
+  [200000, 200000],
+  [400000, 200000],
+  [1000000, 200000],
+  [null, 200000],
+] as const)('caps chat history for a %s window', (window, expected) => {
+  expect(chatContextLimit(window)).toBe(expected)
 })

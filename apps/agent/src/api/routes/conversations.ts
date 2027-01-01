@@ -262,6 +262,7 @@ export function conversationRoutes(
             ...(body.modelConfig.reasoningLevel !== undefined
               ? { reasoningLevel: body.modelConfig.reasoningLevel }
               : {}),
+            autoChatBudget: owner.kind !== 'anonymous',
             contextUsageLimit: body.modelConfig.contextUsageLimit,
           }
         : undefined
