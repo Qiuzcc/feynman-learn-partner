@@ -465,7 +465,16 @@ test('双用户并行解析各自模型及搜索', async t => {
     )
     assert.equal(mixed.searchSettings.active, 'bailian')
     assert.deepEqual(mixed.conversationDefaults, config)
+    await mutateSettings(clientC, 'PUT', '/settings/conversation-defaults', {
+      modelEntryId: first.id,
+      reasoningLevel: 'max',
+    })
+    assert.equal(
+      (await getSettings(clientC)).conversationDefaults.contextUsageLimit,
+      1000000,
+    )
     const thread = await createConversation(clientC)
+    assert.equal(thread.modelConfig.contextUsageLimit, 128000)
     const binding = await runtime.bindModel(ownerC, thread.id, ark.id)
     await server.execution.withExecution(ownerC, thread.id, async execution => {
       const context = runtime.requestContext({

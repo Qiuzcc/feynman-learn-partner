@@ -27,7 +27,11 @@ import {
   memoryFor,
   type MemoryDeps,
 } from '../../services/conversation/memory'
-import { RuntimeError, type BackendRuntime } from '../../runtime/runtime'
+import {
+  RuntimeError,
+  type BackendRuntime,
+  type Binding,
+} from '../../runtime/runtime'
 import type { BackendPools } from '../../db/pools'
 import type { Owner } from '../../auth/identity'
 
@@ -263,7 +267,7 @@ export function conversationRoutes(
               ? { reasoningLevel: body.modelConfig.reasoningLevel }
               : {}),
             autoChatBudget: owner.kind !== 'anonymous',
-            contextUsageLimit: body.modelConfig.contextUsageLimit,
+            contextUsageLimit: body.modelConfig.contextUsageLimit ?? null,
           }
         : undefined
       const runtimeConfig = await deps.runtime.bindModel(
@@ -443,7 +447,9 @@ export function conversationRoutes(
       const owner = c.get('owner')
       const id = c.req.valid('param').threadId
       const body = c.req.valid('json')
-      const runtimeConfig = await deps.runtime.bindModel(
+      const autoChatBudget =
+        owner.kind !== 'anonymous' && body.contextUsageLimit === undefined
+      const candidate = await deps.runtime.bindModel(
         owner,
         id,
         body.modelEntryId,
@@ -451,7 +457,8 @@ export function conversationRoutes(
           ...(body.reasoningLevel !== undefined
             ? { reasoningLevel: body.reasoningLevel }
             : {}),
-          contextUsageLimit: body.contextUsageLimit,
+          autoChatBudget,
+          contextUsageLimit: body.contextUsageLimit ?? null,
         },
       )
       const updated = await deps.execution.withExecution(
@@ -459,6 +466,12 @@ export function conversationRoutes(
         id,
         async () => {
           const thread = await scoped.ownedThread(owner, id)
+          // 只改思考强度时沿用锁内最新预算，包括旧会话显式的 null。
+          const previous = thread.metadata?.runtimeConfig as Binding | undefined
+          const runtimeConfig =
+            autoChatBudget && previous?.modelEntryId === candidate.modelEntryId
+              ? { ...candidate, contextUsageLimit: previous.contextUsageLimit }
+              : candidate
           return deps.memory.updateThread({
             id: thread.id,
             metadata: { ...thread.metadata, runtimeConfig },
