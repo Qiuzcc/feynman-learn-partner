@@ -116,19 +116,15 @@ describe('ModelSelector', () => {
     await act(async () => outside.focus())
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await user.click(outside)
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('saves the 1M tier for a model with exactly one million tokens', async () => {
+  it('hides capacity even for a 1M model', async () => {
     const user = userEvent.setup()
     const value = props({ models: [{ ...gpt, contextWindow: 1_000_000 }] })
     render(<ModelSelector {...value} />)
     await user.click(screen.getByRole('button', { name: /gpt/i }))
-    await user.click(screen.getByRole('radio', { name: '1M' }))
-    expect(value.onChange).toHaveBeenCalledWith({
-      ...config,
-      contextUsageLimit: 1_000_000,
-    })
+    expect(screen.queryByText(/上下文窗口|1M|最大/)).toBeNull()
   })
 
   it('opens the current model settings', async () => {
@@ -179,7 +175,7 @@ describe('ModelSelector', () => {
     )
   })
 
-  it('writes the full triple when the model changes', async () => {
+  it('changes model without writing a budget', async () => {
     const user = userEvent.setup()
     const value = props()
     render(<ModelSelector {...value} />)
@@ -188,7 +184,6 @@ describe('ModelSelector', () => {
     expect(value.onChange).toHaveBeenCalledWith({
       modelEntryId: 'claude',
       reasoningLevel: 'max',
-      contextUsageLimit: 200_000,
     })
   })
 
@@ -201,7 +196,6 @@ describe('ModelSelector', () => {
     expect(group.queryByRole('radio', { name: '关闭' })).not.toBeInTheDocument()
     await user.click(group.getByRole('radio', { name: '极高' }))
     expect(value.onChange).toHaveBeenCalledWith({
-      ...config,
       modelEntryId: 'claude',
       reasoningLevel: 'xhigh',
     })
@@ -230,17 +224,6 @@ describe('ModelSelector', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('disables tiers above the model window', async () => {
-    const user = userEvent.setup()
-    render(
-      <ModelSelector
-        {...props({ modelConfig: { ...config, modelEntryId: 'claude' } })}
-      />,
-    )
-    await user.click(screen.getByRole('button', { name: /claude/i }))
-    expect(screen.getByRole('radio', { name: '1M' })).toBeDisabled()
-  })
-
   it('normalizes a stale snapshot for display without writing', async () => {
     const user = userEvent.setup()
     const value = props({
@@ -264,10 +247,6 @@ describe('ModelSelector', () => {
     )
     await user.click(screen.getByRole('button', { name: /gpt/i }))
     expect(screen.getByRole('radio', { name: '高' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    )
-    expect(screen.getByRole('radio', { name: '200K' })).toHaveAttribute(
       'aria-checked',
       'true',
     )

@@ -419,7 +419,7 @@ test('双用户并行解析各自模型及搜索', async t => {
     assert.deepEqual((await createConversation(clientC)).modelConfig, {
       modelEntryId: first.id,
       reasoningLevel: 'max',
-      contextUsageLimit: null,
+      contextUsageLimit: 128000,
     })
     const config = {
       modelEntryId: second.id,
@@ -433,12 +433,18 @@ test('双用户并行解析各自模型及搜索', async t => {
       config,
     )
     await createModel(clientC, 'third', 'model-key-c')
-    assert.deepEqual((await createConversation(clientC)).modelConfig, config)
+    const automatic = { ...config, contextUsageLimit: 200000 }
+    assert.deepEqual((await createConversation(clientC)).modelConfig, automatic)
     const explicit = await request(clientC, 'POST', '/conversations', {
       modelConfig: config,
     })
     assert.equal(explicit.status, 201)
-    assert.deepEqual((await explicit.json()).conversation.modelConfig, config)
+    const created = (await explicit.json()).conversation
+    assert.deepEqual(created.modelConfig, automatic)
+    assert.equal(
+      (await runtime.bindModel(ownerC, created.id)).contextUsageLimit,
+      200000,
+    )
 
     // 已接入百炼搜索的账号新增方舟模型，显式选择后使用独立凭据。
     const arkModel = 'doubao-seed-2-2-turbo-261215'
@@ -459,7 +465,16 @@ test('双用户并行解析各自模型及搜索', async t => {
     )
     assert.equal(mixed.searchSettings.active, 'bailian')
     assert.deepEqual(mixed.conversationDefaults, config)
+    await mutateSettings(clientC, 'PUT', '/settings/conversation-defaults', {
+      modelEntryId: first.id,
+      reasoningLevel: 'max',
+    })
+    assert.equal(
+      (await getSettings(clientC)).conversationDefaults.contextUsageLimit,
+      1000000,
+    )
     const thread = await createConversation(clientC)
+    assert.equal(thread.modelConfig.contextUsageLimit, 128000)
     const binding = await runtime.bindModel(ownerC, thread.id, ark.id)
     await server.execution.withExecution(ownerC, thread.id, async execution => {
       const context = runtime.requestContext({

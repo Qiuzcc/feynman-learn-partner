@@ -11,20 +11,60 @@ vi.mock('@/lib/config', async importOriginal => ({
   },
 }))
 
-it('masks on page restore, visibility and storage changes and releases the lock when another window finishes', async () => {
+it('silently checks every web restore and visibility return until expiry', async () => {
+  vi.useFakeTimers()
+  const { http, server } = backend()
+  const session = new Session()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const stop = session.mount()
+  try {
+    await vi.advanceTimersByTimeAsync(0)
+    const initial = ready(session)
+    const changed = vi.fn()
+    session.subscribe(changed)
+    for (const event of ['pageshow', 'visibilitychange', 'visibilitychange']) {
+      http.mockClear()
+      if (event === 'visibilitychange') {
+        hidden.mockReturnValue(true)
+        document.dispatchEvent(new Event(event))
+        expect(http).not.toHaveBeenCalled()
+        hidden.mockReturnValue(false)
+        document.dispatchEvent(new Event(event))
+      } else {
+        window.dispatchEvent(new Event(event))
+      }
+      expect(http).toHaveBeenCalledOnce()
+      expect(session.state).toBe(initial)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(changed).not.toHaveBeenCalled()
+    }
+    server.offline = true
+    http.mockClear()
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(http).toHaveBeenCalledOnce()
+    expect(session.state).toBe(initial)
+
+    server.offline = false
+    server.user = null
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(initial.scope.signal.aborted).toBe(true)
+    expect(session.state).toMatchObject({
+      kind: 'signedOut',
+      reason: 'expired',
+    })
+  } finally {
+    stop()
+  }
+})
+
+it('masks on storage changes and releases the lock when another window finishes', async () => {
   const { http, server } = backend()
   const session = new Session()
   const stop = session.mount()
   try {
     await vi.waitFor(() => expect(session.state.kind).toBe('ready'))
-    for (const [node, event] of [
-      [window, 'pageshow'],
-      [document, 'visibilitychange'],
-    ] as const) {
-      node.dispatchEvent(new Event(event))
-      expect(session.state.kind).toBe('checking')
-      await vi.waitFor(() => expect(session.state.kind).toBe('ready'))
-    }
     const delayed = Promise.withResolvers<Response>()
     http.mockReturnValueOnce(delayed.promise)
     localStorage.setItem(pendingKey, 'A')

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import type { ModelEntry } from '@/lib/http/rpc-types'
 import {
-  defaultContextLimit,
   defaultReasoningLevel,
   normalizeModelConfig,
   supportsReasoning,
@@ -25,8 +24,6 @@ describe('model options', () => {
   it('derives supported defaults', () => {
     expect(supportsReasoning(model)).toBe(true)
     expect(defaultReasoningLevel(model)).toBe('high')
-    expect(defaultContextLimit(model)).toBe(200_000)
-    expect(defaultContextLimit({ ...model, contextWindow: 128_000 })).toBeNull()
     expect(
       defaultReasoningLevel({ ...model, providerId: 'custom' }),
     ).toBeUndefined()
@@ -36,14 +33,13 @@ describe('model options', () => {
     expect(
       normalizeModelConfig(model, {
         reasoningLevel: 'max',
-        contextUsageLimit: 1_000_000,
       }),
-    ).toEqual({ reasoningLevel: 'high', contextUsageLimit: 200_000 })
+    ).toEqual({ reasoningLevel: 'high' })
     expect(
       normalizeModelConfig(
         { ...model, reasoningLevels: [] },
-        { reasoningLevel: 'max', contextUsageLimit: 200_000 },
+        { reasoningLevel: 'max' },
       ),
-    ).toEqual({ reasoningLevel: null, contextUsageLimit: 200_000 })
+    ).toEqual({ reasoningLevel: null })
   })
 })

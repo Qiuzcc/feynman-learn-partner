@@ -44,7 +44,7 @@ function requestBody(fetchImpl: ReturnType<typeof fetchReturning>): unknown {
 describe('conversation API client', () => {
   it('creates a conversation with an initial model config', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ conversation }, 201))
-    const modelConfig = { modelEntryId: 'model-b', contextUsageLimit: null }
+    const modelConfig = { modelEntryId: 'model-b' }
     await createConversation(testScope, modelConfig, fetchImpl)
     expect(requestBody(fetchImpl)).toEqual({ modelConfig })
   })
@@ -57,7 +57,6 @@ describe('conversation API client', () => {
       {
         modelEntryId: 'model-b',
         reasoningLevel: 'max',
-        contextUsageLimit: 400_000,
       },
       fetchImpl,
     )
@@ -68,7 +67,6 @@ describe('conversation API client', () => {
     expect(requestBody(fetchImpl)).toEqual({
       modelEntryId: 'model-b',
       reasoningLevel: 'max',
-      contextUsageLimit: 400_000,
     })
   })
 

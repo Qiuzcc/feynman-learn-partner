@@ -25,7 +25,6 @@ export type AssessmentInput = {
   previous: AssessmentResult | null
   checklist: Pick<KnowledgePoint, 'id' | 'name'>[] | null
   providerOptions?: Parameters<typeof generateText>[0]['providerOptions']
-  contextLimit?: number | null
 }
 
 const text = z
@@ -58,24 +57,14 @@ function invalid() {
   return new RetellingError(502, '模型返回的评估报告无效或不完整，请重新提交')
 }
 function tooLong() {
-  return new RetellingError(
-    413,
-    '原文、转写与评估内容超出上下文容量，请选择更大上下文的模型',
-  )
+  return new RetellingError(413, '提交的内容过长，请缩短原文或复述内容后重试。')
 }
 
 export async function assess(
   input: AssessmentInput,
   model: LanguageModel,
 ): Promise<AssessmentResult> {
-  const {
-    markdown,
-    transcript,
-    previous,
-    checklist,
-    providerOptions,
-    contextLimit,
-  } = input
+  const { markdown, transcript, previous, checklist, providerOptions } = input
   const result = await generateText({
     model,
     system,
@@ -97,11 +86,6 @@ export async function assess(
       throw tooLong()
     throw new RetellingError(502, '评估请求失败，请检查默认模型设置后重试')
   })
-  if (
-    contextLimit &&
-    (result.usage.totalTokens ?? result.usage.inputTokens ?? 0) > contextLimit
-  )
-    throw tooLong()
   if (result.finishReason !== 'stop') throw invalid()
   let data: unknown
   try {

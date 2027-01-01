@@ -3,11 +3,11 @@ import { ComposerPopover } from '@/components/assistant-ui/elements/composer-pop
 import { ModelTrigger } from '@/components/assistant-ui/elements/pure-composer'
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
-import { Check, Info, Loader2 } from 'lucide-react'
+import { ScrollArea } from '@base-ui/react/scroll-area'
+import { Check, Loader2 } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
-import { CONTEXT_LIMIT_TIERS } from '@feynman-learn-partner/contracts'
 import type { ReasoningLevel } from '@feynman-learn-partner/contracts'
 import type {
   ConversationModelConfig,
@@ -17,10 +17,7 @@ import type { ModelEntry } from '@/lib/http/rpc-types'
 
 import { reasoningLabels } from '@/lib/reasoning-labels'
 import {
-  defaultContextLimit,
   defaultReasoningLevel,
-  formatContextWindow,
-  getAvailableContextLimits,
   normalizeModelConfig,
   supportsReasoning,
 } from '@/features/settings/models/model-options'
@@ -36,7 +33,10 @@ export type ModelSelectorProps = {
   ) => Promise<{ ok: true } | { ok: false; message: string }>
 }
 
-type LocalConfig = ConversationModelConfig | null
+type LocalConfig = Pick<
+  ConversationModelConfig,
+  'modelEntryId' | 'reasoningLevel'
+> | null
 
 const SEARCH_THRESHOLD = 8
 
@@ -58,11 +58,6 @@ function ModelDetails({
           <span className="truncate" title={model.providerName}>
             {model.providerName}
           </span>
-          {model.contextWindow ? (
-            <span className="shrink-0">
-              · 最大 {formatContextWindow(model.contextWindow)}
-            </span>
-          ) : null}
         </span>
       </span>
       {current && (
@@ -89,7 +84,7 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section className="mb-3.5 nth-2:border-t nth-2:border-border/70 nth-2:pt-3">
+    <section className="nth-2:mt-3 nth-2:border-t nth-2:border-border/70 nth-2:pt-3">
       <h3 className="mb-2 px-0.5 text-caption font-medium text-muted-foreground">
         {title}
       </h3>
@@ -115,7 +110,7 @@ export function ModelSelector({
   const selectedRow = useRef<HTMLButtonElement>(null)
   const revealSelectedRow = useCallback((row: HTMLButtonElement | null) => {
     selectedRow.current = row
-    const list = row?.parentElement
+    const list = row?.closest<HTMLElement>('[role="radiogroup"]')
     if (!row || !list) return
     // 仅滚动模型列表，避免打开面板时带动外层对话。
     const top = row.offsetTop
@@ -138,14 +133,10 @@ export function ModelSelector({
   const displayed = selected
     ? normalizeModelConfig(selected, {
         reasoningLevel: config?.reasoningLevel ?? null,
-        contextUsageLimit: config?.contextUsageLimit ?? null,
       })
     : null
   const normalized: LocalConfig =
     selected && displayed ? { modelEntryId: selected.id, ...displayed } : null
-  const availableLimits = getAvailableContextLimits(
-    selected?.contextWindow ?? null,
-  )
   const modelName = selected ? platformModelName(selected) : undefined
   const triggerName =
     modelName ??
@@ -166,16 +157,13 @@ export function ModelSelector({
     )
   })
 
-  async function change(next: ConversationModelConfig) {
+  async function change(next: NonNullable<LocalConfig>) {
     const currentRevision = ++revision.current
     setLocalConfig(next)
     setError(null)
     const result = await onChange({
       modelEntryId: next.modelEntryId,
       ...(next.reasoningLevel ? { reasoningLevel: next.reasoningLevel } : {}),
-      contextUsageLimit:
-        CONTEXT_LIMIT_TIERS.find(limit => limit === next.contextUsageLimit) ??
-        null,
     })
     if (revision.current !== currentRevision) return
     if (!result.ok) {
@@ -188,18 +176,12 @@ export function ModelSelector({
     void change({
       modelEntryId: model.id,
       reasoningLevel: defaultReasoningLevel(model) ?? null,
-      contextUsageLimit: defaultContextLimit(model),
     })
   }
 
   function selectLevel(reasoningLevel: ReasoningLevel) {
     if (!normalized) return
     void change({ ...normalized, reasoningLevel })
-  }
-
-  function selectLimit(contextUsageLimit: number) {
-    if (!normalized) return
-    void change({ ...normalized, contextUsageLimit })
   }
 
   function modelRows() {
@@ -313,18 +295,28 @@ export function ModelSelector({
                   className="border-border bg-background mb-1 h-8 w-full rounded-lg border px-2 text-meta outline-none focus:border-primary"
                 />
               ) : null}
-              <div
-                role="radiogroup"
-                aria-label="模型"
-                className="relative flex max-h-56 flex-col gap-1 overflow-y-auto scrollbar-thin"
-              >
-                {modelRows()}
-                {filtered.length === 0 ? (
-                  <p className="text-muted-foreground p-3 text-center text-meta">
-                    未找到匹配的模型
-                  </p>
-                ) : null}
-              </div>
+              <ScrollArea.Root className="-mr-3">
+                <ScrollArea.Viewport
+                  role="radiogroup"
+                  aria-label="模型"
+                  className="relative mr-3 max-h-57"
+                >
+                  <ScrollArea.Content
+                    className="flex flex-col gap-1"
+                    style={{ minWidth: 0 }}
+                  >
+                    {modelRows()}
+                    {filtered.length === 0 ? (
+                      <p className="text-muted-foreground p-3 text-center text-meta">
+                        未找到匹配的模型
+                      </p>
+                    ) : null}
+                  </ScrollArea.Content>
+                </ScrollArea.Viewport>
+                <ScrollArea.Scrollbar className="group flex w-3 justify-center">
+                  <ScrollArea.Thumb className="w-1 rounded-full bg-muted-foreground/35 transition-colors group-hover:bg-muted-foreground/55" />
+                </ScrollArea.Scrollbar>
+              </ScrollArea.Root>
             </Section>
             {selected && supportsReasoning(selected) ? (
               <Section title="思考强度">
@@ -348,40 +340,6 @@ export function ModelSelector({
                 </div>
               </Section>
             ) : null}
-            {availableLimits.length > 0 ? (
-              <Section title="上下文窗口">
-                <div
-                  role="radiogroup"
-                  aria-label="上下文窗口"
-                  className="flex rounded-lg bg-muted/70 p-0.5"
-                >
-                  {CONTEXT_LIMIT_TIERS.map(limit => (
-                    <button
-                      key={limit}
-                      type="button"
-                      role="radio"
-                      aria-checked={displayed?.contextUsageLimit === limit}
-                      disabled={!availableLimits.includes(limit)}
-                      onClick={() => selectLimit(limit)}
-                      className={segment}
-                    >
-                      {formatContextWindow(limit)}
-                    </button>
-                  ))}
-                </div>
-              </Section>
-            ) : null}
-            <p className="flex items-start gap-1.5 px-0.5 text-caption text-muted-foreground">
-              <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-              <span>
-                仅对当前会话生效
-                {selected &&
-                !supportsReasoning(selected) &&
-                !availableLimits.length
-                  ? '。该模型不支持调整思考强度和上下文窗口'
-                  : ''}
-              </span>
-            </p>
           </>
         )}
         {error ? (

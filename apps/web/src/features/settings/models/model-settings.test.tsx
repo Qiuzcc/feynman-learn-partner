@@ -11,6 +11,7 @@ const apiMocks = vi.hoisted(() => ({
   createModels: vi.fn(),
   updateModel: vi.fn(),
   deleteModel: vi.fn(),
+  manageService: vi.fn(),
 }))
 
 vi.mock('../api', () => ({ settingsApi: () => apiMocks }))
@@ -193,7 +194,6 @@ describe('ModelSettings', () => {
     await waitFor(() =>
       expect(apiMocks.updateModel).toHaveBeenCalledWith(7, 'model-1', {
         displayName: 'GPT-5',
-        contextWindow: 400000,
       }),
     )
     expect(apiMocks.createModels).not.toHaveBeenCalled()
@@ -228,23 +228,20 @@ describe('ModelSettings', () => {
 
   it('closes an unchanged edit dialog without confirmation', async () => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm')
     render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
     await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
 
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
-    expect(confirm).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(
       screen.queryByRole('dialog', { name: '编辑模型' }),
     ).not.toBeInTheDocument()
-    confirm.mockRestore()
   })
 
   it('asks before discarding a changed edit dialog', async () => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
     await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
@@ -253,9 +250,10 @@ describe('ModelSettings', () => {
 
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
-    expect(confirm).toHaveBeenCalledWith('有未保存的修改，确定关闭吗？')
+    const alert = await screen.findByRole('alertdialog')
+    await user.click(within(alert).getByRole('button', { name: '取消' }))
+    expect(screen.getByLabelText('模型名称')).toHaveValue('GPT-5 Updated')
     expect(screen.getByRole('dialog', { name: '编辑模型' })).toBeInTheDocument()
-    confirm.mockRestore()
   })
 
   it('keeps capabilities read-only and rotates a masked shared key', async () => {
@@ -278,7 +276,6 @@ describe('ModelSettings', () => {
     await waitFor(() =>
       expect(apiMocks.updateModel).toHaveBeenCalledWith(7, 'model-1', {
         displayName: 'GPT-5',
-        contextWindow: 400000,
         apiKey: 'rotated-key',
       }),
     )
@@ -299,20 +296,39 @@ describe('ModelSettings', () => {
     )
   })
 
-  it.each([
-    { label: 'zero', value: '0' },
-    { label: 'negative', value: '-1' },
-    { label: 'fractional', value: '1.5' },
-  ])('disables edit save for a $label context window', async ({ value }) => {
+  it('keeps model capacity out of the editor', async () => {
     const user = userEvent.setup()
     render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
     await user.click(screen.getByRole('button', { name: '编辑 gpt-5' }))
-    const context = screen.getByLabelText('上下文窗口')
-    await user.clear(context)
-    await user.type(context, value)
+    expect(screen.queryByLabelText('上下文窗口')).toBeNull()
+    expect(screen.queryByText(/400K/)).toBeNull()
+  })
 
-    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+  it('only replaces the shared cloud key after confirmation', async () => {
+    const user = userEvent.setup()
+    apiMocks.getSettings.mockResolvedValue({
+      ...snapshot,
+      models: snapshot.models.map(m => ({ ...m, providerId: 'bailian' })),
+    })
+    apiMocks.manageService.mockResolvedValue({
+      settings: snapshot,
+      results: [],
+    })
+    render(<ModelSettings />, { wrapper: withWorkspaceScope() })
+    await user.click(await screen.findByRole('button', { name: '编辑 gpt-5' }))
+    await user.type(screen.getByLabelText('API Key'), 'new-key')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    await screen.findByRole('alertdialog')
+    expect(apiMocks.manageService).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '确认更换' }))
+    expect(apiMocks.manageService).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        apiKey: 'new-key',
+        confirmedModelIds: ['gpt-5'],
+      }),
+    )
   })
 
   it('removes a model after confirmation', async () => {
@@ -320,13 +336,12 @@ describe('ModelSettings', () => {
     render(<ModelSettings />, { wrapper: withWorkspaceScope() })
     await screen.findByText('gpt-5')
 
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: '删除 gpt-5' }))
-    expect(confirm).toHaveBeenCalledWith('确定删除模型 gpt-5？')
+    expect(apiMocks.deleteModel).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole('button', { name: '删除' }))
     await waitFor(() =>
       expect(apiMocks.deleteModel).toHaveBeenCalledWith(7, 'model-1'),
     )
-    confirm.mockRestore()
     expect(await screen.findByText('还没有添加模型')).toBeInTheDocument()
   })
 

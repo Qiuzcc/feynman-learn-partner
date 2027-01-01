@@ -16,7 +16,10 @@ import {
   modelReasoning,
   PROVIDER_PRESETS,
 } from '../services/settings/provider-presets'
-import { getAvailableContextLimits } from '../services/settings/settings-types'
+import {
+  chatContextLimit,
+  getAvailableContextLimits,
+} from '../services/settings/settings-types'
 import type { ConversationRuntimeConfig } from '../services/settings/settings-types'
 import { generateWelcomeSuggestions } from '../services/conversation/suggestions-service'
 import type { createCredentials } from '../services/settings/credentials'
@@ -37,6 +40,7 @@ import {
   publicSearch,
 } from '../services/settings/public-services'
 export type BindingInput = {
+  autoChatBudget?: boolean
   reasoningLevel?: ReasoningLevel
   contextUsageLimit?: number | null
 }
@@ -145,6 +149,7 @@ export function runtimeFor(deps: RuntimeDeps) {
     )
       throw new RuntimeError(400, 'Invalid reasoning level')
     if (
+      !input.autoChatBudget &&
       input.contextUsageLimit !== undefined &&
       input.contextUsageLimit !== null &&
       !getAvailableContextLimits(row.contextWindow).includes(
@@ -156,7 +161,9 @@ export function runtimeFor(deps: RuntimeDeps) {
       modelEntryId: row.id,
       connectionId: row.connectionId,
       ...(reasoningLevel && { reasoningLevel }),
-      contextUsageLimit: input.contextUsageLimit ?? null,
+      contextUsageLimit: input.autoChatBudget
+        ? chatContextLimit(row.contextWindow)
+        : (input.contextUsageLimit ?? null),
     }
   }
 
@@ -167,7 +174,7 @@ export function runtimeFor(deps: RuntimeDeps) {
     input: BindingInput = {},
   ): Promise<Binding> {
     if (owner.kind === 'anonymous') {
-      const { binding } = await bindDefaultModel(owner)
+      const binding = await bindDefaultModel(owner)
       if (
         (modelEntryId && modelEntryId !== binding.modelEntryId) ||
         (input.contextUsageLimit != null &&
@@ -199,21 +206,22 @@ export function runtimeFor(deps: RuntimeDeps) {
       const existing = thread.metadata?.runtimeConfig as Binding | undefined
       if (existing) return existing
     }
-    return (await bindDefaultModel(owner)).binding
+    return bindDefaultModel(owner, true)
   }
 
-  async function bindDefaultModel(owner: Owner) {
+  async function bindDefaultModel(
+    owner: Owner,
+    autoChatBudget = false,
+  ): Promise<Binding> {
     if (owner.kind === 'anonymous') {
-      const binding = await deps.db.transaction(tx =>
+      return deps.db.transaction(tx =>
         ensurePublicBinding(tx, owner.userId, services),
       )
-      return { binding, contextLimit: binding.contextUsageLimit }
     }
     const [saved] = await deps.db
       .select({
         modelEntryId: userSettings.defaultModelEntryId,
         reasoningLevel: userSettings.defaultReasoningLevel,
-        contextUsageLimit: userSettings.contextUsageLimit,
       })
       .from(userSettings)
       .where(eq(userSettings.userId, owner.userId))
@@ -235,21 +243,17 @@ export function runtimeFor(deps: RuntimeDeps) {
       .limit(1)
     const row = rows[0]
     if (!row) throw new RuntimeError(409, 'Default model is no longer valid')
-    const binding = bindingFromEntry(row, {
+    return bindingFromEntry(row, {
       ...(defaults.reasoningLevel && {
         reasoningLevel: defaults.reasoningLevel,
       }),
-      contextUsageLimit: defaults.contextUsageLimit,
+      autoChatBudget,
     })
-    return {
-      binding,
-      contextLimit: binding.contextUsageLimit ?? row.contextWindow,
-    }
   }
 
   async function bindWorkflowModels(owner: Owner, threadId: string) {
     if (owner.kind === 'anonymous') {
-      const { binding } = await bindDefaultModel(owner)
+      const binding = await bindDefaultModel(owner)
       return { outline: binding, document: binding }
     }
     const [settings] = await deps.db
@@ -333,9 +337,9 @@ export function runtimeFor(deps: RuntimeDeps) {
   }
 
   async function resolveDefaultGeneration(owner: Owner) {
-    const { binding, contextLimit } = await bindDefaultModel(owner)
+    const binding = await bindDefaultModel(owner)
     const { model, providerOptions } = await generationFor(owner, binding, true)
-    return { model: model as LanguageModel, providerOptions, contextLimit }
+    return { model: model as LanguageModel, providerOptions }
   }
 
   async function generationFor(

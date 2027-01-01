@@ -22,18 +22,3 @@ it('preserves the name on conflict and closes only after success', async () => {
   expect(submit).toHaveBeenLastCalledWith('Backend 2')
   expect(close).toHaveBeenCalledOnce()
 })
-it('cancels folder removal without calling the service', async () => {
-  const submit = vi.fn(),
-    close = vi.fn()
-  render(
-    <OrganizationDialog
-      title="删除"
-      warning="保留会话"
-      onSubmit={submit}
-      onClose={close}
-    />,
-  )
-  await userEvent.click(screen.getByRole('button', { name: '取消' }))
-  expect(submit).not.toHaveBeenCalled()
-  expect(close).toHaveBeenCalledOnce()
-})

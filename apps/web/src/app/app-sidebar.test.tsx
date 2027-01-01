@@ -118,6 +118,30 @@ describe('AppSidebar', () => {
       'page',
     )
   })
+
+  it.each([
+    '/settings/ai-services',
+    '/settings/models',
+    '/settings/appearance',
+  ])('closes the drawer without navigating again from %s', async pathname => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    const { router } = await renderWithProbeRouter(
+      <AppSidebar primaryAction={null} onNavigate={onNavigate}>
+        {null}
+      </AppSidebar>,
+      { initialEntries: [pathname] },
+    )
+    const navigate = vi.fn()
+    const unsubscribe = router.subscribe('onBeforeNavigate', navigate)
+    const settings = screen.getByRole('button', { name: '设置' })
+    await user.click(settings)
+    unsubscribe()
+    expect(onNavigate).toHaveBeenCalledOnce()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe(pathname)
+    expect(settings).toHaveAttribute('aria-current', 'page')
+  })
 })
 
 it('waits for keyboard activation before navigating', async () => {

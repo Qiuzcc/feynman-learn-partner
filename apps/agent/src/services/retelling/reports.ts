@@ -133,16 +133,16 @@ export function createSaveReport(
     const { session, transcript, previous, checklist } = claim
     const { documentId, contentVersion, markdown } = session
     try {
-      const { model, providerOptions, contextLimit } = await resolveModel(
-        owner,
-      ).catch(error => {
-        if (publicError(error)) throw publicError(error)
-        throw new RetellingError(
-          409,
-          '请在设置中配置可用的默认模型后再评估',
-          'model_not_configured',
-        )
-      })
+      const { model, providerOptions } = await resolveModel(owner).catch(
+        error => {
+          if (publicError(error)) throw publicError(error)
+          throw new RetellingError(
+            409,
+            '请在设置中配置可用的默认模型后再评估',
+            'model_not_configured',
+          )
+        },
+      )
       const result = await assess(
         {
           markdown,
@@ -159,7 +159,6 @@ export function createSaveReport(
             : null,
           checklist,
           providerOptions,
-          contextLimit,
         },
         model,
       )

@@ -14,7 +14,11 @@ import { PublicServiceError } from '../guest/errors'
 import type { Usage } from '../guest/usage'
 import { publicFetch } from '../guest/metered-fetch'
 import { providerSearch } from './ai-services'
-import type { Binding, ConversationRuntimeConfig } from './settings-types'
+import {
+  chatContextLimit,
+  type Binding,
+  type ConversationRuntimeConfig,
+} from './settings-types'
 import type { SearchClient } from '../../mastra/tools/search-client'
 
 export async function ensurePublicBinding(
@@ -95,7 +99,7 @@ export async function ensurePublicBinding(
   const defaults = {
     defaultModelEntryId: row.id,
     defaultReasoningLevel: entry.defaultReasoningLevel ?? null,
-    contextUsageLimit: Math.min(contextWindow, 200000),
+    contextUsageLimit: chatContextLimit(contextWindow),
   }
   const [existing] = await tx
     .select()
@@ -152,7 +156,7 @@ export async function publicModel(
     providerName: m.providerName,
     baseUrl: m.baseUrl,
     modelId: m.entry.id,
-    contextUsageLimit: Math.min(m.contextWindow, 200000),
+    contextUsageLimit: chatContextLimit(m.contextWindow),
   }
   return { config, apiKey: m.apiKey }
 }

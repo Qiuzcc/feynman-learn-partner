@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ServiceModelPicker } from '../service-model-picker'
 import { BailianFields, links } from '../service-fields'
 import { ApiKeyField } from '../api-key-field'
@@ -17,7 +18,6 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ConversationApiError } from '@/lib/http/request'
 import type { SettingsView } from '../api'
-import { formatContextWindow } from './model-options'
 import { useSettingsForm } from './use-model-options'
 import type { ModelTestResult } from '@/lib/http/rpc-types'
 
@@ -44,8 +44,6 @@ export function AddModelDialog({
   const [selectedModels, setSelectedModels] = useState<string[]>([])
   const [baseUrl, setBaseUrl] = useState('')
   const [modelNames, setModelNames] = useState('')
-  const [contextWindow, setContextWindow] = useState('')
-  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [draft, setDraft] = useState(() => initialDraft('bailian', initial))
   function patch(change: Partial<Draft>) {
     setDraft(d => ({ ...d, ...change }))
@@ -70,7 +68,6 @@ export function AddModelDialog({
     setSelectedModels([])
     setBaseUrl('')
     setModelNames('')
-    setContextWindow('')
     setApiKey('')
     setShowKey(false)
     setError(null)
@@ -124,9 +121,6 @@ export function AddModelDialog({
       connection.baseUrl === (provider?.baseUrl ?? baseUrl) &&
       connection.apiKeyConfigured,
   )
-  const validContext =
-    !contextWindow ||
-    (Number.isInteger(Number(contextWindow)) && Number(contextWindow) > 0)
   const serviceInput =
     platform && form.settings
       ? buildInput(form.settings, platform, {
@@ -147,7 +141,6 @@ export function AddModelDialog({
       : Boolean(
           validCustomUrl &&
           customModels.length > 0 &&
-          validContext &&
           (apiKey.trim() || hasStoredKey),
         )
   const dirty = Boolean(
@@ -156,13 +149,13 @@ export function AddModelDialog({
     apiKey ||
     modelNames ||
     baseUrl ||
-    contextWindow ||
     selectedModels.length > 0,
   )
 
+  const [discard, setDiscard] = useState(false)
   function requestClose() {
     if (saving) return
-    if (dirty && !window.confirm('有未保存的内容，确定关闭吗？')) return
+    if (dirty) return setDiscard(true)
     onClose()
   }
 
@@ -207,7 +200,6 @@ export function AddModelDialog({
         } else onClose()
         return
       }
-      const context = contextWindow ? Number(contextWindow) : undefined
       const input =
         mode === 'provider' && provider
           ? {
@@ -239,7 +231,6 @@ export function AddModelDialog({
               apiKey: apiKey.trim() || undefined,
               models: customModels.map(modelId => ({
                 modelId,
-                ...(context !== undefined ? { contextWindow: context } : {}),
               })),
             }
       const settings = await form.save(version =>
@@ -380,11 +371,6 @@ export function AddModelDialog({
                       {existingModelIds.has(model.id) && (
                         <span className="text-muted-foreground">已添加</span>
                       )}
-                      <span className="ml-auto text-muted-foreground">
-                        {model.contextWindow
-                          ? formatContextWindow(model.contextWindow)
-                          : ''}
-                      </span>
                     </label>
                   ))
                 )}
@@ -419,35 +405,6 @@ export function AddModelDialog({
                 placeholder="多个模型使用逗号分隔"
               />
             </label>
-            <button
-              type="button"
-              className="w-fit text-meta underline"
-              aria-expanded={advancedOpen}
-              disabled={saving}
-              onClick={() => setAdvancedOpen(current => !current)}
-            >
-              高级配置（可选）
-            </button>
-            {advancedOpen && (
-              <label className="grid gap-1.5 text-body font-medium">
-                上下文窗口
-                <input
-                  className={settingsControlClass}
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={contextWindow}
-                  disabled={saving}
-                  aria-invalid={
-                    Boolean(contextWindow) &&
-                    (!Number.isInteger(Number(contextWindow)) ||
-                      Number(contextWindow) <= 0)
-                  }
-                  onChange={event => setContextWindow(event.target.value)}
-                  placeholder="例如 128000"
-                />
-              </label>
-            )}
           </div>
         )}
         {platform && form.settings ? (
@@ -577,6 +534,16 @@ export function AddModelDialog({
             {saving ? '保存中…' : '保存模型'}
           </Button>
         </DialogFooter>
+        {discard && (
+          <ConfirmDialog
+            title="放弃修改？"
+            description="关闭后，已填写的模型信息将不会保存。"
+            confirmLabel="放弃修改"
+            destructive
+            onCancel={() => setDiscard(false)}
+            onConfirm={onClose}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

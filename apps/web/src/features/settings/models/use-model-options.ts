@@ -49,7 +49,7 @@ function createStore(scope: Scope) {
               ? {
                   modelEntryId: status.model.modelEntryId,
                   reasoningLevel: null,
-                  contextUsageLimit: 200000,
+                  contextUsageLimit: null,
                 }
               : null,
           })

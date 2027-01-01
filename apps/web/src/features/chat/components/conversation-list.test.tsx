@@ -112,7 +112,6 @@ describe('ConversationList', () => {
 
   it('opens a conversation, renames inline and deletes after confirmation', async () => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const handlers = renderConversationList()
 
     await user.click(
@@ -141,8 +140,12 @@ describe('ConversationList', () => {
     await user.click(deleteButton)
     expect(handlers.onDelete).not.toHaveBeenCalled()
 
-    confirm.mockReturnValue(true)
+    await screen.findByRole('alertdialog')
+    expect(screen.getByRole('button', { name: '取消' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(handlers.onDelete).not.toHaveBeenCalled()
     await user.click(deleteButton)
+    await user.click(await screen.findByRole('button', { name: '删除' }))
     expect(handlers.onDelete).toHaveBeenCalledWith('thread-a')
   })
 

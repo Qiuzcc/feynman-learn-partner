@@ -356,7 +356,7 @@ it('结束请求失败时保留确认，重试期间禁止重复写入', async (
 })
 
 it.each([
-  [413, undefined, /上下文/],
+  [413, undefined, /内容过长/],
   [409, 'model_not_configured', /默认模型/],
   [409, 'assessment_busy', /正在评估/],
   [409, 'empty_transcript', /补讲/],

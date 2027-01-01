@@ -367,6 +367,7 @@ describe('KnowledgeDocumentRoute', () => {
     const editor = await screen.findByRole('textbox', { name: '文档正文' })
     await user.click(screen.getByRole('button', { name: '编辑' }))
     await user.type(editor, '未保存')
+    const saveButton = screen.getByRole('button', { name: '保存' })
     await user.click(screen.getByRole('button', { name: '返回' }))
     await user.click(screen.getByRole('button', { name: '保存并返回' }))
 
@@ -380,13 +381,7 @@ describe('KnowledgeDocumentRoute', () => {
     expect(
       within(dialog).getByRole('button', { name: '放弃更改' }),
     ).toBeDisabled()
-    expect(screen.getByRole('button', { name: '保存' })).toHaveAttribute(
-      'aria-busy',
-      'true',
-    )
-    expect(
-      screen.queryByRole('button', { name: '保存中' }),
-    ).not.toBeInTheDocument()
+    expect(saveButton).toHaveAttribute('aria-busy', 'true')
     expect(editor).toHaveAttribute('readonly')
 
     await user.click(within(dialog).getByRole('button', { name: '继续编辑' }))

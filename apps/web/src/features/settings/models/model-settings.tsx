@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ApiKeyField } from '../api-key-field'
 import { validKey } from '../use-ai-services'
 import { useState } from 'react'
@@ -20,7 +21,6 @@ import {
 
 import { AddModelDialog } from './add-model-dialog'
 import type { SettingsView } from '../api'
-import { formatContextWindow } from './model-options'
 import { useSettingsForm } from './use-model-options'
 import type { ModelEntry } from '@/lib/http/rpc-types'
 
@@ -35,10 +35,13 @@ export function ModelSettings() {
     reload,
     save,
   } = useSettingsForm()
+  const [deleteTarget, setDeleteTarget] = useState<ModelEntry | null>(null)
+  const [editConfirm, setEditConfirm] = useState<'discard' | 'replace' | null>(
+    null,
+  )
   const [addOpen, setAddOpen] = useState(false)
   const [editing, setEditing] = useState<ModelEntry | null>(null)
   const [editName, setEditName] = useState('')
-  const [editContext, setEditContext] = useState('')
   const [editKey, setEditKey] = useState('')
 
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -113,7 +116,6 @@ export function ModelSettings() {
       version =>
         api.updateModel(version, model.id, {
           displayName: model.displayName,
-          contextWindow: model.contextWindow,
         }),
       `${model.modelId} 连接测试成功`,
     )
@@ -122,16 +124,12 @@ export function ModelSettings() {
   function startEdit(model: ModelEntry) {
     setEditing(model)
     setEditName(model.displayName ?? model.modelId)
-    setEditContext(model.contextWindow?.toString() ?? '')
     setEditKey('')
 
     setActionError(null)
     setActionSuccess(null)
   }
 
-  const validEditContext =
-    !editContext ||
-    (Number.isInteger(Number(editContext)) && Number(editContext) > 0)
   const cloud =
     editing?.providerId === 'bailian' || editing?.providerId === 'volcengine'
   const affected =
@@ -139,59 +137,54 @@ export function ModelSettings() {
       .filter(m => m.connectionId === editing?.connectionId)
       .map(m => m.modelId) ?? []
   const metadataDirty =
-    editing &&
-    (editName.trim() !== (editing.displayName ?? editing.modelId) ||
-      (editContext ? Number(editContext) : null) !==
-        (editing.contextWindow ?? null))
-  const editDirty =
     editing !== null &&
-    (editName.trim() !== (editing.displayName ?? editing.modelId) ||
-      (editContext ? Number(editContext) : null) !==
-        (editing.contextWindow ?? null) ||
-      editKey.trim() !== '')
+    editName.trim() !== (editing.displayName ?? editing.modelId)
+  const editDirty = editing !== null && (metadataDirty || editKey.trim() !== '')
 
   function requestEditClose() {
     if (busyId) return
-    if (editDirty && !window.confirm('有未保存的修改，确定关闭吗？')) return
+    if (editDirty) return setEditConfirm('discard')
+    closeEdit()
+  }
+
+  function closeEdit() {
+    setEditConfirm(null)
     setEditing(null)
     setEditKey('')
   }
 
   async function saveEdit() {
-    if (!editing || busyId || !validEditContext) return
+    if (!editing || busyId) return
     if (editKey.trim() && cloud && settings) {
       if (!validKey(editing.providerId, editKey)) return
-      if (
-        !window.confirm(
-          '更换密钥将重新测试以下模型。全部通过后生效，其他服务不受影响。\n' +
-            affected.join('、'),
-        )
-      )
-        return
-      await runAction(
-        editing.id,
-        async version => {
-          const result = await api.manageService(version, {
-            action: 'replace',
-            service: 'models',
-            connectionId: editing.connectionId,
-            apiKey: editKey.trim(),
-            confirmedModelIds: affected,
-          })
-          if (result.results.some(r => r.status === 'failed'))
-            throw Error('模型测试未通过，已保留原密钥。')
-          return result.settings
-        },
-        '模型密钥已更换',
-      )
-      return
+      return setEditConfirm('replace')
     }
     await runAction(editing.id, version =>
       api.updateModel(version, editing.id, {
         displayName: editName.trim(),
-        contextWindow: editContext ? Number(editContext) : null,
         ...(editKey.trim() ? { apiKey: editKey } : {}),
       }),
+    )
+  }
+
+  async function replaceKey() {
+    setEditConfirm(null)
+    if (!editing || busyId) return
+    await runAction(
+      editing.id,
+      async version => {
+        const result = await api.manageService(version, {
+          action: 'replace',
+          service: 'models',
+          connectionId: editing.connectionId,
+          apiKey: editKey.trim(),
+          confirmedModelIds: affected,
+        })
+        if (result.results.some(r => r.status === 'failed'))
+          throw Error('模型测试未通过，已保留原密钥。')
+        return result.settings
+      },
+      '模型密钥已更换',
     )
   }
 
@@ -271,9 +264,6 @@ export function ModelSettings() {
                   <p className="text-meta text-muted-foreground">
                     {model.providerName}
                     {model.displayName ? ` · ${model.displayName}` : ''}
-                    {model.contextWindow
-                      ? ` · ${formatContextWindow(model.contextWindow)} 上下文`
-                      : ''}
                   </p>
                   {deletionHint(model.id) && (
                     <p className="text-caption text-muted-foreground">
@@ -320,10 +310,7 @@ export function ModelSettings() {
                       disabled={busyId !== null || !!deletionHint(model.id)}
                       aria-label={`删除 ${model.modelId}`}
                       title="删除"
-                      onClick={() => {
-                        if (window.confirm(`确定删除模型 ${model.modelId}？`))
-                          void remove(model)
-                      }}
+                      onClick={() => setDeleteTarget(model)}
                     >
                       <Trash2 />
                     </Button>
@@ -346,6 +333,19 @@ export function ModelSettings() {
         )}
       </SettingsCard>
 
+      {deleteTarget && (
+        <ConfirmDialog
+          title="删除模型？"
+          description={`将从模型列表中删除「${deleteTarget.modelId}」。`}
+          destructive
+          confirmLabel="删除"
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => {
+            setDeleteTarget(null)
+            void remove(deleteTarget)
+          }}
+        />
+      )}
       {addOpen && (
         <AddModelDialog
           open={addOpen}
@@ -381,18 +381,6 @@ export function ModelSettings() {
                   value={editName}
                   disabled={Boolean(busyId)}
                   onChange={event => setEditName(event.target.value)}
-                />
-              </label>
-              <label className="grid gap-1.5 text-body font-medium">
-                上下文窗口
-                <input
-                  className={settingsControlClass}
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={editContext}
-                  disabled={Boolean(busyId)}
-                  onChange={event => setEditContext(event.target.value)}
                 />
               </label>
               <ApiKeyField
@@ -435,7 +423,6 @@ export function ModelSettings() {
                 disabled={
                   !editName.trim() ||
                   Boolean(busyId) ||
-                  !validEditContext ||
                   !!(
                     cloud &&
                     editKey.trim() &&
@@ -447,6 +434,25 @@ export function ModelSettings() {
                 保存
               </Button>
             </DialogFooter>
+            {editConfirm === 'discard' && (
+              <ConfirmDialog
+                title="放弃修改？"
+                description="关闭后，对模型的修改将不会保存。"
+                confirmLabel="放弃修改"
+                destructive
+                onCancel={() => setEditConfirm(null)}
+                onConfirm={closeEdit}
+              />
+            )}
+            {editConfirm === 'replace' && (
+              <ConfirmDialog
+                title="更换模型密钥？"
+                description={`更换密钥将重新测试以下模型。全部通过后生效，其他服务不受影响。\n${affected.join('、')}`}
+                confirmLabel="确认更换"
+                onCancel={() => setEditConfirm(null)}
+                onConfirm={replaceKey}
+              />
+            )}
           </DialogContent>
         </Dialog>
       )}

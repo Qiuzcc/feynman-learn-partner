@@ -1,6 +1,5 @@
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
 import { testScope } from '@/test/scope'
-import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import type { AssistantRuntime, ThreadSuggestion } from '@assistant-ui/react'
 import type { UIMessage } from 'ai'
@@ -68,7 +67,7 @@ vi.mock('@/features/settings/models/use-model-options', () => ({
 }))
 
 vi.mock('../components/assistant', () => ({
-  Assistant: (props: { contextUsageLimit: number }) => {
+  Assistant: (props: unknown) => {
     mocks.assistant(props)
     return <div data-testid="assistant-view" />
   },
@@ -210,21 +209,7 @@ describe('ConversationRuntimeSlot', () => {
     target.remove()
   })
 
-  it('passes the default threshold for an unresolved draft', async () => {
-    const target = document.createElement('div')
-    target.id = 'chat-runtime-view'
-    document.body.append(target)
-    renderSlot()
-    expect(
-      await within(target).findByTestId('assistant-view'),
-    ).toBeInTheDocument()
-    expect(mocks.assistant).toHaveBeenLastCalledWith(
-      expect.objectContaining({ contextUsageLimit: 200_000 }),
-    )
-    target.remove()
-  })
-
-  it('prefers the draft selection for the threshold and blocks without a default model', async () => {
+  it('uses a draft model without a default or a budget', async () => {
     const target = document.createElement('div')
     target.id = 'chat-runtime-view'
     document.body.append(target)
@@ -237,7 +222,6 @@ describe('ConversationRuntimeSlot', () => {
       contextValue({
         draftModelConfig: {
           modelEntryId: 'picked',
-          contextUsageLimit: 400_000,
         },
       }),
     )
@@ -246,7 +230,11 @@ describe('ConversationRuntimeSlot', () => {
     ).toBeInTheDocument()
     expect(mocks.assistant).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        contextUsageLimit: 400_000,
+        modelConfig: {
+          modelEntryId: 'picked',
+          reasoningLevel: null,
+          contextUsageLimit: null,
+        },
         sendDisabledReason: undefined,
       }),
     )
@@ -302,47 +290,6 @@ describe('ConversationRuntimeSlot', () => {
     target.remove()
   })
 
-  it('uses the contract limit when the existing conversation is unavailable', () => {
-    const target = document.createElement('div')
-    target.id = 'chat-runtime-view'
-    document.body.append(target)
-    try {
-      renderSlot(contextValue({ loadedThreadId: 'thread-a' }), [], 'thread-a')
-      expect(mocks.assistant).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          contextUsageLimit: DEFAULT_CONTEXT_USAGE_LIMIT,
-        }),
-      )
-    } finally {
-      target.remove()
-    }
-  })
-
-  it('passes the resolved conversation context limit to the assistant', () => {
-    const target = document.createElement('div')
-    target.id = 'chat-runtime-view'
-    document.body.append(target)
-    const value = contextValue({
-      conversations: [
-        {
-          id: 'thread-a',
-          resourceId: 'resource-a',
-          title: 'Conversation A',
-          titleKind: 'generated',
-          contextUsageLimit: 96_000,
-          modelConfig: null,
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-01T00:00:00.000Z',
-        },
-      ],
-    })
-    renderSlot(value, [], 'thread-a')
-    expect(mocks.assistant).toHaveBeenLastCalledWith(
-      expect.objectContaining({ contextUsageLimit: 96_000 }),
-    )
-    target.remove()
-  })
-
   it('falls back to global defaults for display on a legacy conversation', async () => {
     const target = document.createElement('div')
     target.id = 'chat-runtime-view'
@@ -371,7 +318,7 @@ describe('ConversationRuntimeSlot', () => {
         modelConfig: {
           modelEntryId: 'default-model',
           reasoningLevel: 'high',
-          contextUsageLimit: 200_000,
+          contextUsageLimit: null,
         },
       }),
     )

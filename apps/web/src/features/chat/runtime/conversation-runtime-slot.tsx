@@ -17,7 +17,6 @@ import type {
   ConversationModelConfig,
   ConversationModelConfigInput,
 } from '@/lib/http/rpc-types'
-import { DEFAULT_CONTEXT_USAGE_LIMIT } from '@feynman-learn-partner/contracts'
 import { useModelOptions } from '@/features/settings/models/use-model-options'
 
 import { Assistant } from '../components/assistant'
@@ -148,7 +147,7 @@ export function ConversationRuntimeSlot({
       return {
         modelEntryId: draftModelConfig.modelEntryId,
         reasoningLevel: draftModelConfig.reasoningLevel ?? null,
-        contextUsageLimit: draftModelConfig.contextUsageLimit,
+        contextUsageLimit: null,
       }
     }
     const defaults = modelOptions.defaults
@@ -156,7 +155,7 @@ export function ConversationRuntimeSlot({
       ? {
           modelEntryId: defaults.modelEntryId,
           reasoningLevel: defaults.reasoningLevel,
-          contextUsageLimit: defaults.contextUsageLimit,
+          contextUsageLimit: null,
         }
       : null
   }, [
@@ -165,11 +164,6 @@ export function ConversationRuntimeSlot({
     isDraft,
     modelOptions.defaults,
   ])
-  const contextUsageLimit =
-    (isDraft
-      ? (draftModelConfig?.contextUsageLimit ??
-        modelOptions.defaults?.contextUsageLimit)
-      : conversation?.contextUsageLimit) ?? DEFAULT_CONTEXT_USAGE_LIMIT
   const modelBlockReason =
     scope.kind === 'member' && isDraft && modelOptions.status === 'ready'
       ? modelOptions.models.length === 0
@@ -530,7 +524,6 @@ export function ConversationRuntimeSlot({
               actions={chatActions}
               scope={scope}
               threadId={resolvedThreadId}
-              contextUsageLimit={contextUsageLimit}
               modelConfig={modelConfig}
               onModelConfigChange={onModelConfigChange}
               modelOptions={modelOptions}

@@ -71,10 +71,10 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
       models: [
         {
           modelId: 'local',
-          contextWindow: 200000,
-          reasoningLevels: ['high'],
+          contextWindow: 1000000,
+          reasoningLevels: ['high', 'none'],
         },
-        { modelId: 'other', contextWindow: 200000, reasoningLevels: [] },
+        { modelId: 'other', contextWindow: 128000, reasoningLevels: [] },
       ],
     },
     initial.version,
@@ -91,12 +91,29 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
     modelConfig: {
       modelEntryId,
       reasoningLevel: 'high',
-      contextUsageLimit: 200000,
     },
   })
   assert.equal(created.status, 201)
   const threadId: string = (await created.json()).conversation.id
   const path = '/conversations/' + threadId
+  for (const limit of [400000, 1000000, null, 200000]) {
+    const legacy = await request(path + '/model-config', 'PUT', {
+      modelEntryId,
+      reasoningLevel: 'none',
+      contextUsageLimit: limit,
+    })
+    assert.equal(legacy.status, 200)
+    const changed = await request(path + '/model-config', 'PUT', {
+      modelEntryId,
+      reasoningLevel: 'high',
+    })
+    assert.equal(changed.status, 200)
+    assert.deepEqual((await changed.json()).conversation.modelConfig, {
+      modelEntryId,
+      reasoningLevel: 'high',
+      contextUsageLimit: limit,
+    })
+  }
   const thread = await server.memory.getThreadById({ threadId })
   await server.memory.updateThread({
     id: threadId,
@@ -288,6 +305,18 @@ test('重启后会话分页、分支补偿与编辑后的观察记忆', async t 
   server = await startBackend(options)
   assert.equal((await usage(threadId)).messageThreshold, 160_000)
   assert.equal((await usage(branchId)).messageThreshold, 160_000)
+  const switched = await request(
+    '/conversations/' + branchId + '/model-config',
+    'PUT',
+    { modelEntryId: otherModelId },
+  )
+  assert.equal(switched.status, 200)
+  assert.equal(
+    (await switched.json()).conversation.modelConfig.contextUsageLimit,
+    128000,
+  )
+  await send(branchId)
+  assert.equal((await usage(branchId)).messageThreshold, 102400)
   const reset = await request(
     '/conversations/' + branchId + '/model-config',
     'PUT',

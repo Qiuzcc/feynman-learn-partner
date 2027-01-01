@@ -31,10 +31,15 @@ function answer(mastered = 5) {
     })),
   }
 }
-function modelFor(content: unknown, finish_reason = 'stop') {
+function modelFor(
+  content: unknown,
+  finish_reason = 'stop',
+  usage?: { prompt_tokens: number },
+) {
   const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () =>
     Response.json({
       id: 'response',
+      usage,
       created: 1,
       model: 'local',
       choices: [
@@ -130,6 +135,11 @@ it('不接受截断回复，超过上下文容量时不重试', async () => {
   )
   await expect(assess(input, model)).rejects.toMatchObject({ status: 502 })
   expect(fetchImpl).toHaveBeenCalledTimes(3)
+})
+
+it('仅返回高输入用量时仍接受完整报告', async () => {
+  const { model } = modelFor(answer(), 'stop', { prompt_tokens: 210000 })
+  await expect(assess(input, model)).resolves.toMatchObject({ mastered: 5 })
 })
 
 it('要求兼容模型返回 JSON 并禁用流式响应', async () => {

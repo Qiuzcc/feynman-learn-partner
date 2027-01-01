@@ -59,7 +59,7 @@ export const modelConfigSchema = z
   .object({
     modelEntryId: z.string().min(1),
     reasoningLevel: z.enum(REASONING_LEVELS).optional(),
-    contextUsageLimit: z.literal(CONTEXT_LIMIT_TIERS).nullable(),
+    contextUsageLimit: z.literal(CONTEXT_LIMIT_TIERS).nullable().optional(),
   })
   .strict()
 export const createSchema = z
