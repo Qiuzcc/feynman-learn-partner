@@ -38,10 +38,6 @@ vi.mock('@/features/knowledge-doc/api', () => ({
   runApi: () => docApi,
 }))
 
-vi.mock('@/components/assistant-ui/elements/context-usage.aui', () => ({
-  ContextUsageIndicator: () => null,
-}))
-
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getVirtualItems: () =>

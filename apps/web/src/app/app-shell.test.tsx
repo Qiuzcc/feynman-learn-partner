@@ -91,7 +91,6 @@ vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
                 <FakeAssistant
                   scope={scope}
                   threadId={active.threadId}
-                  contextUsageLimit={128_000}
                   modelConfig={null}
                   onModelConfigChange={vi.fn()}
                   modelOptions={{ models: [], status: 'ready' }}

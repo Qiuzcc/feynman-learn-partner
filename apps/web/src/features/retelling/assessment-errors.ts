@@ -17,8 +17,7 @@ export function reviewFailure(error: unknown): ReviewFailure {
 }
 
 export const failureMessages = {
-  tooLong:
-    '原文和转写等内容超出模型的上下文容量。请先在设置中选择上下文更大的默认模型，再提交评估。',
+  tooLong: '提交的内容过长，请缩短原文或复述内容后重试。',
   model: '请先在设置中配置可用的默认模型，再提交评估。',
   busy: '本轮正在评估，请稍后重新加载查看结果。',
   unconfirmed: '有文字尚未确认，请返回复述，补讲未保存的部分。',

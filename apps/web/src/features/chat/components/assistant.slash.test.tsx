@@ -114,7 +114,6 @@ function AssistantHarness({
       <Assistant
         scope={testScope}
         threadId={threadId}
-        contextUsageLimit={128_000}
         modelConfig={null}
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}
@@ -216,38 +215,12 @@ describe('Assistant context usage', () => {
     parts: [{ type: 'text', text: 'Reply' }],
   } satisfies UIMessage
 
-  it('uses the server estimate for legacy history', async () => {
+  it('does not mount or fetch context usage for legacy history', async () => {
     renderAssistant([reply])
-    await userEvent.click(screen.getByRole('button', { name: /上下文用量/ }))
-    await waitFor(() =>
-      expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '25'),
-    )
-    expect(apiMocks.getContextUsage).toHaveBeenCalledOnce()
-  })
-
-  it('restores official usage and switches to the returned estimate after manual compaction', async () => {
-    apiMocks.compactContext.mockResolvedValue({
-      observed: true,
-      reflected: false,
-      usage: { messageTokens: 10_000, observationTokens: 2_800 },
-    })
-    renderAssistant([
-      {
-        ...reply,
-        metadata: {
-          steps: [{ usage: { inputTokens: 60_000, outputTokens: 4_000 } }],
-        },
-      },
-    ])
-    const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: /上下文用量/ }))
-    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '50')
+    await screen.findByRole('textbox')
+    expect(screen.queryByRole('button', { name: /上下文用量/ })).toBeNull()
     expect(apiMocks.getContextUsage).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: '整理上下文' }))
-    await waitFor(() =>
-      expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '10'),
-    )
-    expect(apiMocks.getContextUsage).toHaveBeenCalledOnce()
+    expect(apiMocks.compactContext).not.toHaveBeenCalled()
   })
 })
 
@@ -379,7 +352,6 @@ describe('Assistant slash command', () => {
   it('keeps composer tools enabled at the run limit', () => {
     renderAssistant([], 'thread-a', RUN_LIMIT_MESSAGE)
     expect(screen.getByRole('button', { name: '添加附件' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: /上下文用量/ })).toBeEnabled()
   })
 
   it('disables composer tools but keeps model setup accessible when a draft has no models', async () => {
@@ -389,7 +361,6 @@ describe('Assistant slash command', () => {
       disableTools: true,
     })
     expect(screen.getByRole('button', { name: '添加附件' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /上下文用量/ })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: /未配置模型/ }))
     expect(await screen.findByRole('button', { name: /AI 服务/ })).toBeEnabled()
   })

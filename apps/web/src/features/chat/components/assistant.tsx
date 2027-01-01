@@ -7,18 +7,14 @@ import type { Scope } from '@/lib/workspace'
 import { KNOWLEDGE_DOC_COMMAND } from '@/lib/slash-commands'
 import { clientRelease } from '@/lib/config'
 import { diagnosticText, type Diagnostic } from '@/lib/telemetry'
-import { useCallback, useState, useMemo, type FC } from 'react'
+import { useState, useMemo } from 'react'
 import { useAuiState } from '@assistant-ui/react'
-import { useAISDKChat } from '@assistant-ui/ai-sdk'
-import type { UIMessage } from 'ai'
 
-import { estimateContextTokens } from '@feynman-learn-partner/contracts'
 import type {
   ConversationModelConfig,
   ConversationModelConfigInput,
 } from '@/lib/http/rpc-types'
 
-import { ContextUsageIndicator } from '@/components/assistant-ui/elements/context-usage.aui'
 import {
   Thread,
   type ThreadActions,
@@ -30,8 +26,6 @@ import { KnowledgeDocExchangeSlot } from '@/features/knowledge-doc/knowledge-doc
 import { invalidateModelOptions } from '@/features/settings/models/use-model-options'
 import { WelcomeHero } from '@/components/welcome-hero'
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
-import { compactThreadContext } from '../conversations/compact-thread-context'
-import { getContextUsage } from '../conversations/api'
 import type { HistoryPage } from '../messages/history-page'
 import { useHistoryPaging } from './history-paging'
 import { PublicModelMenu } from '@/components/workspace/public-model-menu'
@@ -44,7 +38,6 @@ export type AssistantProps = {
   actions?: Omit<ThreadActions, 'editableMessageId' | 'slashCommand'>
   scope: Scope
   threadId: string
-  contextUsageLimit: number
   modelConfig: ConversationModelConfig | null
   onModelConfigChange: (
     input: ConversationModelConfigInput,
@@ -56,45 +49,6 @@ export type AssistantProps = {
   }
   sendDisabledReason?: ThreadProps['sendDisabledReason']
   initialPage: HistoryPage
-}
-
-const ContextUsageSlot: FC<{
-  scope: Scope
-  threadId: string
-  contextUsageLimit: number
-  disabled: boolean
-}> = ({ scope, threadId, contextUsageLimit, disabled }) => {
-  const isRunning = useAuiState(state => state.thread.isRunning)
-  const chat = useAISDKChat<UIMessage<Record<string, unknown>>>()
-  const loadEstimate = useCallback(
-    async (signal: AbortSignal) => {
-      const usage = await getContextUsage(scope, threadId, undefined, signal)
-      return estimateContextTokens(usage)
-    },
-    [scope, threadId],
-  )
-  function onCompact(messageId: string) {
-    return compactThreadContext(scope, threadId, contextEstimate => {
-      // 与自动整理共用消息上的估算值，切换会话后仍可从运行时恢复。
-      chat?.setMessages(messages =>
-        messages.map(message =>
-          message.id === messageId
-            ? { ...message, metadata: { ...message.metadata, contextEstimate } }
-            : message,
-        ),
-      )
-    })
-  }
-  return (
-    <ContextUsageIndicator
-      signal={scope.signal}
-      loadEstimate={loadEstimate}
-      onCompact={onCompact}
-      contextUsageLimit={contextUsageLimit}
-      isRunning={isRunning}
-      triggerDisabled={disabled}
-    />
-  )
 }
 
 function DiagnosticCopy({ details }: { details: Diagnostic }) {
@@ -124,7 +78,6 @@ export const Assistant = ({
   actions,
   scope,
   threadId,
-  contextUsageLimit,
   modelConfig,
   onModelConfigChange,
   modelOptions,
@@ -180,20 +133,6 @@ export const Assistant = ({
     ],
   )
 
-  const ComposerContextUsage = useMemo<
-    ThreadComponents['ComposerContextUsage']
-  >(
-    () =>
-      ({ disabled }) => (
-        <ContextUsageSlot
-          disabled={disabled}
-          scope={scope}
-          threadId={threadId}
-          contextUsageLimit={contextUsageLimit}
-        />
-      ),
-    [scope, threadId, contextUsageLimit],
-  )
   const components = useMemo<ThreadComponents>(
     () => ({
       Welcome: WelcomeHero,
@@ -236,13 +175,11 @@ export const Assistant = ({
             onChange={onModelConfigChange}
           />
         ),
-      ComposerContextUsage,
       ...(hasKnowledgeDoc ? { ExchangeTail: KnowledgeDocTail } : {}),
     }),
     [
       scope,
       threadId,
-      ComposerContextUsage,
       modelConfig,
       onModelConfigChange,
       modelOptions,

@@ -1,3 +1,4 @@
+import { ConversationApiError } from '@/lib/http/request'
 import { useConversationList } from './use-conversation-list'
 import { ConversationsProvider } from './conversations-provider'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
@@ -491,20 +492,34 @@ describe('ConversationsProvider', () => {
     )
   })
 
-  it('keeps the current conversation when forking fails', async () => {
-    const user = userEvent.setup()
-    apiMocks.listConversations.mockResolvedValue([conversationA])
-    await renderProvider()
-    await waitForLoaded('thread-a')
-    apiMocks.forkConversation.mockRejectedValue(new Error('Fork failed'))
+  it.each([
+    [new Error('Fork failed'), 'Fork failed'],
+    [
+      new ConversationApiError(
+        '上下文记忆重建失败',
+        500,
+        undefined,
+        'OM_REBUILD_FAILED',
+      ),
+      '暂时无法处理会话记录，请稍后重试。',
+    ],
+  ] as const)(
+    'keeps the current conversation when forking fails with %s',
+    async (error, message) => {
+      const user = userEvent.setup()
+      apiMocks.listConversations.mockResolvedValue([conversationA])
+      await renderProvider()
+      await waitForLoaded('thread-a')
+      apiMocks.forkConversation.mockRejectedValue(error)
 
-    await user.click(screen.getByRole('button', { name: 'fork-a' }))
+      await user.click(screen.getByRole('button', { name: 'fork-a' }))
 
-    await waitFor(() =>
-      expect(screen.getByTestId('error')).toHaveTextContent('Fork failed'),
-    )
-    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
-  })
+      await waitFor(() =>
+        expect(screen.getByTestId('error')).toHaveTextContent(message),
+      )
+      expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
+    },
+  )
 
   it('falls back to the first conversation when the stored id is gone', async () => {
     window.localStorage.setItem(

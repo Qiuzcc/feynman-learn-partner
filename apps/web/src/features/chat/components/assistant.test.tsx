@@ -55,7 +55,6 @@ describe('Assistant', () => {
       <Assistant
         scope={testScope}
         threadId={threadId}
-        contextUsageLimit={128_000}
         modelConfig={null}
         onModelConfigChange={vi.fn()}
         sendDisabledReason={sendDisabledReason}
@@ -91,7 +90,6 @@ describe('Assistant', () => {
       <Assistant
         scope={testScope}
         threadId="thread-a"
-        contextUsageLimit={128_000}
         modelConfig={null}
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}
@@ -115,7 +113,6 @@ describe('Assistant', () => {
       <Assistant
         scope={testScope}
         threadId="thread-a"
-        contextUsageLimit={128_000}
         modelConfig={null}
         onModelConfigChange={vi.fn()}
         sendDisabledReason="请先选择模型"
@@ -137,7 +134,6 @@ describe('Assistant', () => {
         <Assistant
           scope={testScope}
           threadId="thread-a"
-          contextUsageLimit={128_000}
           modelConfig={null}
           onModelConfigChange={vi.fn()}
           modelOptions={{ models: [], status: 'ready' }}
@@ -155,7 +151,6 @@ describe('Assistant', () => {
       <Assistant
         scope={testScope}
         threadId="thread-a"
-        contextUsageLimit={128_000}
         modelConfig={null}
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}
@@ -180,7 +175,6 @@ it('copies only the diagnostic summary on an explicit click', async () => {
       <Assistant
         scope={testScope}
         threadId="PRIVATE_TEST_SENTINEL"
-        contextUsageLimit={1000}
         modelConfig={null}
         onModelConfigChange={vi.fn()}
         modelOptions={{ models: [], status: 'ready' }}
