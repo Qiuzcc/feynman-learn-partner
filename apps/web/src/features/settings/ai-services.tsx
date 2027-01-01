@@ -17,7 +17,7 @@ import type {
   SettingsResponse as View,
   ServiceResult,
 } from '@/lib/http/rpc-types'
-import { SettingsCard, SettingsPage } from './settings-ui'
+import { RefreshWarning, SettingsCard, SettingsPage } from './settings-ui'
 import { ApiKeyField } from './api-key-field'
 import { BailianFields, ProviderCard, links } from './service-fields'
 import { platformModelName } from './models/model-options'
@@ -497,6 +497,7 @@ export function AiServices() {
         </Link>
       }
     >
+      <RefreshWarning retry={form.retryRefresh} />
       {error && (
         <p role="alert" className="text-meta text-destructive">
           {error}{' '}
@@ -561,6 +562,7 @@ export function AiServices() {
           view={view}
           start={() => {
             form.reset()
+            form.begin()
             setEditing(true)
           }}
         />

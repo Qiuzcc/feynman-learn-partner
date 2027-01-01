@@ -1,5 +1,12 @@
 import { it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, act, within } from '@testing-library/react'
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  within,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useDocumentOutline } from './document-outline'
 const target = document.createElement('h2')
@@ -47,7 +54,7 @@ it('closes a narrow outline on Escape and restores the trigger', async () => {
     within(screen.getByRole('navigation')).getAllByRole('button'),
   ).toHaveLength(1)
   await userEvent.keyboard('{Escape}')
-  expect(trigger).toHaveFocus()
+  await waitFor(() => expect(trigger).toHaveFocus())
   expect(screen.queryByRole('navigation')).toBeNull()
 })
 it('remeasures on a late layout change without requiring a scroll', async () => {

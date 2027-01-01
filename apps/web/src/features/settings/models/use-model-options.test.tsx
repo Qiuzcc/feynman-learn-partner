@@ -121,3 +121,40 @@ describe('useModelOptions', () => {
     expect(getSettings).toHaveBeenCalledTimes(2)
   })
 })
+
+it('projects published changes and keeps them during failed refresh', async () => {
+  const { acceptSettings, readSettings } = await import('../settings-query')
+  const { result } = renderHook(useModelOptions, {
+    wrapper: withWorkspaceScope(scope),
+  })
+  await waitFor(() => expect(result.current.status).toBe('ready'))
+  await act(() =>
+    acceptSettings(scope, {
+      ...snapshot,
+      models: [],
+      conversationDefaults: {
+        ...snapshot.conversationDefaults,
+        modelEntryId: null,
+      },
+    }),
+  )
+  await waitFor(() => expect(result.current.models).toEqual([]))
+  expect(result.current.defaults?.modelEntryId).toBeNull()
+  getSettings.mockRejectedValueOnce(Error('offline'))
+  await act(async () => {
+    await expect(readSettings(scope, 'force')).rejects.toThrow()
+  })
+  expect(result.current.status).toBe('ready')
+})
+
+it('never reads private settings as a guest', async () => {
+  const publicApi = await import('@/lib/http/public-services')
+  const read = vi.spyOn(publicApi, 'readPublicStatus').mockResolvedValue(null)
+  const guest = { ...scope, kind: 'anonymous' as const }
+  const { result } = renderHook(useModelOptions, {
+    wrapper: withWorkspaceScope(guest),
+  })
+  await waitFor(() => expect(result.current.status).toBe('ready'))
+  expect(getSettings).not.toHaveBeenCalled()
+  read.mockRestore()
+})

@@ -191,6 +191,7 @@ export function AddModelDialog({
         })
         onSaved(next)
         if (failures.length) {
+          form.begin(next)
           setSelectedModels(failures)
           setDraft(initialDraft(serviceInput.provider, next))
           setError(

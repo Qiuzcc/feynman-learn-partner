@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Plus, Link2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useWorkspaceScope } from '@/components/workspace/workspace-scope'
-import { SettingsCard } from './settings-ui'
+import { RefreshWarning, SettingsCard } from './settings-ui'
 import { ApiKeyField } from './api-key-field'
 import {
   BailianFields,
@@ -63,6 +63,7 @@ export function ServiceProviderSettings({
         (!ali || validWorkspace(draft.workspaceId))))
   function show(next?: Provider, mode?: 'add' | 'replace') {
     form.reset()
+    if (next) form.begin()
     setPreview(next)
     setEdit(mode)
     setNotice('')
@@ -109,6 +110,7 @@ export function ServiceProviderSettings({
   const failed = results.find(r => r.status === 'failed')
   return (
     <SettingsCard title={serviceNames[service] + '供应商'}>
+      <RefreshWarning retry={form.retryRefresh} />
       <fieldset className="grid gap-5" disabled={busy}>
         <p className="text-meta text-muted-foreground">
           从已接入的供应商中选择一家，测试通过并保存后生效。
