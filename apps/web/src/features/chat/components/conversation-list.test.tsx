@@ -236,3 +236,22 @@ it('offers retry when the first snapshot failed but the linked chat loaded', asy
   expect(refresh).toHaveBeenCalledOnce()
   expect(screen.queryByRole('button', { name: '新建文件夹' })).toBeNull()
 })
+
+it('skips unchanged titles and keeps a different editor open after a late save', async () => {
+  const user = userEvent.setup()
+  const done = Promise.withResolvers<boolean>()
+  const onRename = vi.fn(() => done.promise)
+  renderConversationList({ onRename })
+  const edit = (id: string) =>
+    user.click(
+      screen.getByRole('button', { name: '重命名 Conversation ' + id }),
+    )
+  await edit('A')
+  await user.keyboard('{End} {Enter}')
+  expect(onRename).not.toHaveBeenCalled()
+  await edit('A')
+  await user.keyboard('new{Enter}')
+  await edit('B')
+  await act(async () => done.resolve(true))
+  expect(screen.getByLabelText('会话标题')).toHaveValue('Conversation B')
+})

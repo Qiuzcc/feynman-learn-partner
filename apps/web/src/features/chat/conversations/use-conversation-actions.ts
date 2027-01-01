@@ -1,3 +1,6 @@
+import { useMutation } from '@tanstack/react-query'
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
+import { runExclusive } from './organization-writes'
 import { useState, useCallback, useRef } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
@@ -84,47 +87,49 @@ export function useConversationActions(
 
   const remove = useCallback(
     (threadId: string) => {
-      void runTransition(async () => {
-        if (scope.signal.aborted) return
-        const target = getRuntimeForThread(threadId)
-        if (target) {
-          const timedOut = await stopAndSettle(target.runtimeKey)
+      void runTransition(() =>
+        runExclusive(scope, 'thread', threadId, 'delete', async () => {
           if (scope.signal.aborted) return
-          if (timedOut) {
-            setError(
-              'Generation did not stop in time; conversation was not deleted',
-            )
-            return
+          const target = getRuntimeForThread(threadId)
+          if (target) {
+            const timedOut = await stopAndSettle(target.runtimeKey)
+            if (scope.signal.aborted) return
+            if (timedOut) {
+              setError(
+                'Generation did not stop in time; conversation was not deleted',
+              )
+              return
+            }
           }
-        }
-        await deleteConversation(scope, threadId)
-        if (scope.signal.aborted) return
-        if (target) detachRuntime(target.runtimeKey)
-        clearDirty(threadId)
-        removeRow(threadId)
-        setLastDeletedThreadId(threadId)
-        const remaining = await reconcile()
-        if (scope.signal.aborted) return
+          await deleteConversation(scope, threadId)
+          if (scope.signal.aborted) return
+          if (target) detachRuntime(target.runtimeKey)
+          clearDirty(threadId)
+          removeRow(threadId)
+          setLastDeletedThreadId(threadId)
+          const remaining = await reconcile()
+          if (scope.signal.aborted) return
 
-        const onChatRoute = parseChatThreadId(pathname) !== null
-        if (threadId !== loadedThreadId) return
-        if (!remaining.latestThreadId) return openDraft()
-        const next = await resolveConversation(remaining.latestThreadId)
-        if (!next) return openDraft()
-        const nextRuntime = getRuntimeForThread(next.id)
-        if (nextRuntime) {
-          setActiveRuntimeKey(nextRuntime.runtimeKey)
-          setLoadedThreadId(next.id)
-          writePosition(scope, 'thread', next.id)
-        } else {
-          const history = await getConversationMessages(scope, next.id, {
-            limit: CONVERSATION_MESSAGES_PAGE_SIZE,
-          })
-          applyConversation(next, history)
-        }
-        if (onChatRoute)
-          navigate({ to: '/chat/$threadId', params: { threadId: next.id } })
-      })
+          const onChatRoute = parseChatThreadId(pathname) !== null
+          if (threadId !== loadedThreadId) return
+          if (!remaining.latestThreadId) return openDraft()
+          const next = await resolveConversation(remaining.latestThreadId)
+          if (!next) return openDraft()
+          const nextRuntime = getRuntimeForThread(next.id)
+          if (nextRuntime) {
+            setActiveRuntimeKey(nextRuntime.runtimeKey)
+            setLoadedThreadId(next.id)
+            writePosition(scope, 'thread', next.id)
+          } else {
+            const history = await getConversationMessages(scope, next.id, {
+              limit: CONVERSATION_MESSAGES_PAGE_SIZE,
+            })
+            applyConversation(next, history)
+          }
+          if (onChatRoute)
+            navigate({ to: '/chat/$threadId', params: { threadId: next.id } })
+        }),
+      )
     },
     [
       applyConversation,
@@ -147,33 +152,48 @@ export function useConversationActions(
     ],
   )
 
+  const { mutateAsync: writeTitle } = useMutation(
+    {
+      mutationKey: ['chat', 'thread', 'rename'],
+      mutationFn: ({
+        id,
+        title,
+      }: {
+        id: string
+        title: string
+        revision: number
+      }) => {
+        scope.signal.throwIfAborted()
+        return renameConversation(scope, id, title)
+      },
+      onSuccess: ({ title, titleKind, updatedAt }, { id, revision }) => {
+        if (scope.signal.aborted || !isCurrentTitleRevision(id, revision))
+          return
+        setConversations(current =>
+          current.map(item =>
+            item.id === id ? { ...item, title, titleKind, updatedAt } : item,
+          ),
+        )
+        reordered(id)
+      },
+    },
+    getWorkspaceQueryClient(scope),
+  )
   const rename = useCallback(
-    async (threadId: string, title: string): Promise<boolean> => {
+    async (id: string, title: string): Promise<boolean> => {
       if (scope.signal.aborted) return false
       setError(null)
-      const revision = nextTitleRevision(threadId)
       try {
-        const renamed = await renameConversation(scope, threadId, title)
-        if (scope.signal.aborted) return false
-        if (!isCurrentTitleRevision(threadId, revision)) return true
-        setConversations(current =>
-          current.map(item => (item.id === threadId ? renamed : item)),
+        await runExclusive(scope, 'thread', id, 'rename:' + title, () =>
+          writeTitle({ id, title, revision: nextTitleRevision(id) }),
         )
-        reordered(threadId)
-        return true
+        return !scope.signal.aborted
       } catch (cause) {
         if (!scope.signal.aborted) setError(errorMessage(cause))
         return false
       }
     },
-    [
-      scope,
-      setError,
-      setConversations,
-      nextTitleRevision,
-      reordered,
-      isCurrentTitleRevision,
-    ],
+    [scope, setError, writeTitle, nextTitleRevision],
   )
   const updateModelConfig = useCallback(
     async (

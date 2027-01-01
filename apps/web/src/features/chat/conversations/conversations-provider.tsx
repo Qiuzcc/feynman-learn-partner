@@ -41,7 +41,7 @@ export function ConversationsProvider({
   const pathname = useMemo(() => decodePathname(rawPathname), [rawPathname])
 
   const list = useConversationList(scope, skipSuggestions)
-  const organization = useOrganizationActions(scope, list.sidebar)
+  const actions = useOrganizationActions(scope, list.sidebar)
   const {
     conversations,
     welcomeSuggestions,
@@ -145,7 +145,18 @@ export function ConversationsProvider({
     draftFolderId,
     failedMoves,
     retryMove,
-  } = useDraftConversation(controls, organization.move)
+    clearFailedMove,
+  } = useDraftConversation(controls, actions.move)
+  const organization = useMemo(
+    () => ({
+      ...actions,
+      move: async (id: string, folderId: string | null) => {
+        await actions.move(id, folderId)
+        if (!scope.signal.aborted) clearFailedMove(id)
+      },
+    }),
+    [scope, actions, clearFailedMove],
+  )
   const { select, applyConversation, loading, loadFailed, retry } =
     useConversationNavigation(controls, openDraft)
   const {

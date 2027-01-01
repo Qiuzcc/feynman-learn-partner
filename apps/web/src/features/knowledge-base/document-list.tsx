@@ -28,7 +28,7 @@ export type DocumentListProps = {
   onQueryChange: (query: string) => void
   onSortChange: (sort: KnowledgeDocumentListOptions['sort']) => void
   onToggleFavorite: (document: KnowledgeDocumentSummary) => void
-  onRename: (id: string, title: string) => void
+  onRename: (id: string, title: string) => Promise<boolean> | void
   onDelete: (document: KnowledgeDocumentSummary) => void
   pendingDocumentIds?: ReadonlySet<string>
   onOpen?: (document: KnowledgeDocumentSummary) => void
@@ -357,10 +357,8 @@ function DocumentRow({
           {renaming ? (
             <DocumentNameInput
               title={document.title}
-              onFinish={title => {
-                setRenaming(false)
-                if (title) onRename(document.id, title)
-              }}
+              onClose={() => setRenaming(false)}
+              onSave={title => onRename(document.id, title)}
             />
           ) : onOpen ? (
             <button

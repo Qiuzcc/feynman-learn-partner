@@ -25,7 +25,7 @@ it('keeps deletion open while pending and supports retry after failure', async (
         totalCount: 2,
       }}
       organization={{
-        isPending: () => false,
+        isFolderPending: () => false,
         renameFolder: vi.fn(),
         removeFolder,
       }}

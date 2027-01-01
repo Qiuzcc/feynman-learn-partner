@@ -15,7 +15,7 @@ type Props = {
   onBack: () => void
   disabled?: boolean
   title?: string
-  onRename?: (name: string) => void
+  onRename?: (name: string) => Promise<boolean> | void
   renameDisabled?: boolean
   children?: ReactNode
 }
@@ -66,10 +66,8 @@ export function DocumentToolbar({
             <div className="min-w-0 flex-1 [-webkit-app-region:no-drag]">
               <DocumentNameInput
                 title={title}
-                onFinish={name => {
-                  setRenaming(false)
-                  if (name) onRename(name)
-                }}
+                onClose={() => setRenaming(false)}
+                onSave={onRename}
               />
             </div>
           ) : (

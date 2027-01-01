@@ -1,4 +1,15 @@
-import { reconcileLibrary } from './library-query'
+import {
+  useDocumentMutations,
+  acquireDocument,
+  releaseDocument,
+} from './use-document-mutations'
+import {
+  confirmMetadata,
+  forgetDocument,
+  beginVisit,
+  useDocumentMetadata,
+} from './document-metadata'
+
 import { usePageReady } from '@/components/workspace/page-ready'
 import {
   useCallback,
@@ -50,7 +61,19 @@ export function DocumentPage({
   const navigate = useNavigate()
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const scope = useWorkspaceScope()
-  const [document, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
+  const writes = useDocumentMutations(scope)
+  const [body, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
+  const metadata = useDocumentMetadata(scope, documentId)
+  const document = body
+    ? {
+        ...body,
+        ...metadata,
+        favorite:
+          writes.favoriteTarget(documentId) ??
+          metadata?.favorite ??
+          body.favorite,
+      }
+    : null
   const masked = useWorkspaceMasked()
   const editorRef = useRef<MarkdownEditorHandle>(null)
   const [editorReady, setEditorReady] = useState(false)
@@ -64,7 +87,7 @@ export function DocumentPage({
   }, [])
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
-  const [metadataPending, setMetadataPending] = useState(false)
+  const metadataPending = writes.isPending(documentId)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [intent, setIntent] = useState<LeaveIntent | null>(null)
@@ -93,6 +116,7 @@ export function DocumentPage({
     // visit 会更新最近访问时间，派发前确认本次挂载仍然有效。
     queueMicrotask(() => {
       if (!current()) return
+      const accept = beginVisit(scope, documentId)
       void knowledgeApi({ ...scope, signal })
         .visitKnowledgeDocument(documentId)
         .then(loaded => {
@@ -100,8 +124,8 @@ export function DocumentPage({
           // A new document/resource always starts in the safe readonly state.
           setIsEditing(false)
           setSaving(false)
-          setMetadataPending(false)
           setIntent(null)
+          accept(loaded)
           setDocument(loaded)
           setDraft(loaded.content)
           setError(null)
@@ -110,12 +134,11 @@ export function DocumentPage({
           if (!current()) return
           setIsEditing(false)
           setSaving(false)
-          setMetadataPending(false)
           setIntent(null)
           setDocument(null)
           setDraft('')
           if (unavailable(cause)) {
-            reconcileLibrary(scope, { type: 'delete', id: documentId })
+            forgetDocument(scope, documentId)
             void navigate({ to: '/knowledge', replace: true })
           } else setError(errorMessage(cause))
         })
@@ -143,53 +166,28 @@ export function DocumentPage({
   const toggleFavorite = async () => {
     if (!document || !isCurrent() || metadataPending || saving || isEditing)
       return
-    setMetadataPending(true)
     setError(null)
     try {
-      const { favorite, updatedAt } = await knowledgeApi(
-        scope,
-      ).setKnowledgeDocumentFavorite(document.id, !document.favorite)
-      reconcileLibrary(scope, {
-        type: 'update',
-        id: document.id,
-        patch: { favorite, updatedAt },
-      })
-      if (isCurrent())
-        setDocument(current => current && { ...current, favorite, updatedAt })
+      await writes.favorite(document.id, !document.favorite)
     } catch (cause) {
       if (!isCurrent()) return
-      if (unavailable(cause)) {
-        reconcileLibrary(scope, { type: 'delete', id: document.id })
-        void navigate({ to: '/knowledge', replace: true })
-      } else setError(errorMessage(cause))
-    } finally {
-      if (isCurrent()) setMetadataPending(false)
+      if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
+      else setError(errorMessage(cause))
     }
   }
 
   const rename = async (name: string) => {
-    if (!document || !isCurrent() || masked || metadataPending || saving) return
-    setMetadataPending(true)
+    if (!document || !isCurrent() || masked || metadataPending || saving)
+      return false
     setError(null)
     try {
-      const { title, updatedAt } = await knowledgeApi(
-        scope,
-      ).renameKnowledgeDocument(document.id, name)
-      reconcileLibrary(scope, {
-        type: 'update',
-        id: document.id,
-        patch: { title, updatedAt },
-      })
-      if (isCurrent())
-        setDocument(current => current && { ...current, title, updatedAt })
+      await writes.rename(document.id, name)
+      return true
     } catch (cause) {
-      if (!isCurrent()) return
-      if (unavailable(cause)) {
-        reconcileLibrary(scope, { type: 'delete', id: document.id })
-        void navigate({ to: '/knowledge', replace: true })
-      } else setError('重命名失败，请重试')
-    } finally {
-      if (isCurrent()) setMetadataPending(false)
+      if (!isCurrent()) return false
+      if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
+      else setError('重命名失败，请重试')
+      return false
     }
   }
 
@@ -207,6 +205,7 @@ export function DocumentPage({
     const content = latest.current
     if (content === document.content) return
     const id = document.id
+    if (!acquireDocument(scope, id)) return
     setSaving(true)
     setError(null)
     try {
@@ -214,11 +213,7 @@ export function DocumentPage({
         id,
         content,
       )
-      reconcileLibrary(scope, {
-        type: 'update',
-        id,
-        patch: { updatedAt: updated.updatedAt },
-      })
+      confirmMetadata(scope, id, { updatedAt: updated.updatedAt })
       if (!isCurrent()) return
       setDocument(updated)
       setDraft(updated.content)
@@ -228,10 +223,11 @@ export function DocumentPage({
     } catch (cause) {
       if (!isCurrent()) return
       if (unavailable(cause)) {
-        reconcileLibrary(scope, { type: 'delete', id: document.id })
+        forgetDocument(scope, document.id)
         void navigate({ to: '/knowledge', replace: true })
       } else setError(errorMessage(cause))
     } finally {
+      releaseDocument(scope, id)
       if (isCurrent()) setSaving(false)
     }
   }

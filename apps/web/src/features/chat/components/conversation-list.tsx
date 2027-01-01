@@ -1,3 +1,4 @@
+import { projectPins } from '../conversations/sidebar-projection'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ConversationMenu } from './conversation-menu'
 import { FolderMenu } from './folder-menu'
@@ -35,7 +36,7 @@ const ICON_BUTTON_CLASS =
 
 export function ConversationList({
   conversations,
-  sidebar,
+  sidebar: source,
   organization,
   reveal,
   onNewInFolder,
@@ -47,6 +48,15 @@ export function ConversationList({
   onRename,
   onDelete,
 }: ConversationListProps) {
+  const [pinError, setPinError] = useState('')
+  const pins = organization?.pins
+  const sidebar = useMemo(
+    () =>
+      source && pins?.length
+        ? { ...source, state: projectPins(source.state, pins) }
+        : source,
+    [source, pins],
+  )
   const [deleteTarget, setDeleteTarget] = useState<ConversationDTO | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -65,12 +75,19 @@ export function ConversationList({
     setTitle(conversation.title)
   }
 
-  const submitRename = async (threadId: string) => {
+  const submitRename = async ({
+    id: threadId,
+    title: original,
+  }: ConversationDTO) => {
     const normalized = title.trim()
-    if (!normalized) return
+    if (!normalized || pending || organization?.isPending(threadId)) return
+    if (normalized === original.trim()) {
+      setEditingId(null)
+      return
+    }
     const renamed = await onRename(threadId, normalized)
     if (renamed === false) return
-    setEditingId(null)
+    setEditingId(current => (current === threadId ? null : current))
   }
 
   function renderRow(conversation: ConversationDTO, hint?: string) {
@@ -108,13 +125,14 @@ export function ConversationList({
               className="min-w-0 flex-1 space-y-2 px-1 py-1"
               onSubmit={event => {
                 event.preventDefault()
-                void submitRename(conversation.id)
+                void submitRename(conversation)
               }}
             >
               <input
                 aria-label="会话标题"
                 className="border-input bg-background w-full rounded-md border px-2 py-1 text-body"
                 value={title}
+                readOnly={organization?.isPending(conversation.id)}
                 disabled={pending}
                 onChange={event => setTitle(event.target.value)}
                 autoFocus
@@ -123,7 +141,7 @@ export function ConversationList({
                 <button
                   type="submit"
                   className="bg-primary text-primary-foreground rounded-md px-2 py-1 text-meta disabled:opacity-50"
-                  disabled={pending}
+                  disabled={pending || organization?.isPending(conversation.id)}
                 >
                   保存标题
                 </button>
@@ -160,6 +178,7 @@ export function ConversationList({
               </button>
               {row && organization && sidebar ? (
                 <ConversationMenu
+                  onPinError={setPinError}
                   row={row}
                   folders={sidebar.state.folders}
                   organization={organization}
@@ -222,6 +241,11 @@ export function ConversationList({
           </>
         )}
       </div>
+      {pinError && (
+        <div role="alert" className="px-3 text-meta text-destructive">
+          {pinError} <button onClick={() => setPinError('')}>关闭</button>
+        </div>
+      )}
       <ScrollViewport
         role="navigation"
         aria-label="会话列表"

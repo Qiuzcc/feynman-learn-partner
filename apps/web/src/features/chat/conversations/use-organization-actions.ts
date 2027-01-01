@@ -1,54 +1,180 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import type { PinIntent } from './sidebar-projection'
+import { useCallback, useMemo, useState } from 'react'
 import type { Scope } from '@/lib/workspace'
-import type { OrganizationChange } from '@/lib/http/rpc-types'
+import { useMutation, useMutationState } from '@tanstack/react-query'
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
+import { runExclusive } from './organization-writes'
+import type { OrganizationChange, SidebarRow } from '@/lib/http/rpc-types'
 import { ConversationApiError } from '@/lib/http/request'
 import type { Sidebar } from './use-sidebar-pages'
 import * as api from './organization-api'
 
 export function useOrganizationActions(
   scope: Scope,
-  { snapshot, applyRow, reconcile, invalidate, resolve }: Sidebar,
+  {
+    snapshot,
+    applyRow,
+    applyFolderName,
+    reconcile,
+    invalidate,
+    resolve,
+  }: Sidebar,
 ) {
-  const requests = useRef(new Map<string, Promise<unknown>>())
+  const client = useMemo(() => getWorkspaceQueryClient(scope), [scope])
   const [pending, setPending] = useState(new Set<string>())
   const [reveal, setReveal] = useState<{ id: string } | null>(null)
-  const run = useCallback(
-    <T>(key: string, work: () => Promise<T>) => {
-      const active = requests.current
-      const previous = active.get(key)
-      if (previous) return previous as Promise<T>
-      const task = work()
-        .catch(error => {
-          if (
-            error instanceof ConversationApiError &&
-            [404, 409].includes(error.status)
-          )
-            void reconcile().catch(() => {})
-          throw error
-        })
-        .finally(() => {
-          active.delete(key)
-          if (!scope.signal.aborted) setPending(new Set(active.keys()))
-        })
-      active.set(key, task)
-      setPending(new Set(active.keys()))
-      return task
+  const recover = useCallback(
+    (error: unknown) => {
+      if (
+        !scope.signal.aborted &&
+        (!(error instanceof ConversationApiError) ||
+          [403, 404, 409].includes(error.status) ||
+          error.status >= 500)
+      )
+        void reconcile().catch(() => {})
     },
-    [reconcile, scope],
+    [scope, reconcile],
+  )
+  const run = useCallback(
+    <T>(
+      resource: 'folder' | 'create',
+      id: string,
+      operation: string,
+      work: () => Promise<T>,
+    ) =>
+      runExclusive(scope, resource, id, operation, async () => {
+        const key = resource + ':' + id
+        setPending(old => new Set(old).add(key))
+        try {
+          return await work()
+        } catch (error) {
+          recover(error)
+          throw error
+        } finally {
+          if (!scope.signal.aborted)
+            setPending(old => {
+              const next = new Set(old)
+              next.delete(key)
+              return next
+            })
+        }
+      }),
+    [scope, recover],
+  )
+  const accept = useCallback(
+    (row: SidebarRow) => {
+      if (scope.signal.aborted) return
+      const id = row.conversation.id
+      const old = snapshot().byId.get(id)
+      applyRow(old ? { ...row, conversation: old.conversation } : row)
+      if (!snapshot().byId.has(id)) return
+      setReveal({ id })
+      const pages = new Set<string | null>()
+      if (old && !old.pinnedAt) pages.add(old.folderId)
+      if (!row.pinnedAt) pages.add(row.folderId)
+      invalidate([...pages])
+    },
+    [scope, snapshot, applyRow, invalidate],
+  )
+  const { mutateAsync: move } = useMutation(
+    {
+      mutationKey: ['chat', 'thread', 'move'],
+      mutationFn: async ({
+        id,
+        folderId,
+      }: {
+        id: string
+        folderId: string | null
+      }) => {
+        scope.signal.throwIfAborted()
+        try {
+          return await api.organizeConversation(scope, id, {
+            action: 'move',
+            folderId,
+          })
+        } catch (error) {
+          // A lost response can hide a committed move into a collapsed folder.
+          if (
+            scope.signal.aborted ||
+            (error instanceof ConversationApiError &&
+              error.status < 500 &&
+              error.status !== 408)
+          )
+            throw error
+          const row = await api.getSidebarRow(scope, id).catch(() => null)
+          if (row && row.folderId === folderId && !row.pinnedAt) return row
+          throw error
+        }
+      },
+      onSuccess: accept,
+      onError: recover,
+    },
+    client,
+  )
+  const { mutateAsync: pin } = useMutation(
+    {
+      mutationKey: ['chat', 'thread', 'pin'],
+      mutationFn: ({ id, pinned }: PinIntent) => {
+        scope.signal.throwIfAborted()
+        return api.organizeConversation(scope, id, { action: 'pin', pinned })
+      },
+      onSuccess: accept,
+      onError: recover,
+    },
+    client,
+  )
+  const { mutateAsync: rename } = useMutation(
+    {
+      mutationKey: ['chat', 'folder', 'rename'],
+      mutationFn: ({ id, name }: { id: string; name: string }) => {
+        scope.signal.throwIfAborted()
+        return api.renameFolder(scope, id, name)
+      },
+      onSuccess: (folder, { id }) => {
+        if (scope.signal.aborted) return
+        applyFolderName(id, folder.name)
+        void reconcile().catch(() => {})
+      },
+      onError: recover,
+    },
+    client,
+  )
+  const renaming = useMutationState(
+    {
+      filters: { mutationKey: ['chat', 'folder', 'rename'], status: 'pending' },
+      select: m => (m.state.variables as { id: string }).id,
+    },
+    client,
+  )
+  const pins = useMutationState(
+    {
+      filters: { mutationKey: ['chat', 'thread', 'pin'], status: 'pending' },
+      select: m => m.state.variables as PinIntent,
+    },
+    client,
+  )
+  const writing = useMutationState(
+    {
+      filters: { mutationKey: ['chat', 'thread'], status: 'pending' },
+      select: m => (m.state.variables as { id: string }).id,
+    },
+    client,
   )
   const change = useCallback(
-    (id: string, change: OrganizationChange) =>
-      run(id, async () => {
-        const row = await api.organizeConversation(scope, id, change)
-        const old = snapshot().byId.get(id)
-        applyRow(row)
-        setReveal({ id })
-        invalidate([
-          ...(old && !old.pinnedAt ? [old.folderId] : []),
-          ...(!row.pinnedAt ? [row.folderId] : []),
-        ])
-      }),
-    [scope, applyRow, invalidate, run, snapshot],
+    (id: string, change: OrganizationChange) => {
+      return runExclusive(
+        scope,
+        'thread',
+        id,
+        JSON.stringify(change),
+        async () => {
+          if (change.action === 'move')
+            await move({ id, folderId: change.folderId })
+          else await pin({ id, pinned: change.pinned })
+        },
+      )
+    },
+    [scope, move, pin],
   )
   const refreshThread = useCallback(
     async (id: string) => {
@@ -64,6 +190,7 @@ export function useOrganizationActions(
   )
   return useMemo(
     () => ({
+      pins,
       reveal,
       refreshThread,
       pin: (id: string, pinned: boolean) =>
@@ -71,24 +198,37 @@ export function useOrganizationActions(
       move: (id: string, folderId: string | null) =>
         change(id, { action: 'move', folderId }),
       createFolder: (name: string) =>
-        run('create-folder', async () => {
+        run('create', 'folder', name, async () => {
           const folder = await api.createFolder(scope, name)
           await reconcile().catch(() => {})
           return folder
         }),
       renameFolder: (id: string, name: string) =>
-        run(id, async () => {
-          await api.renameFolder(scope, id, name)
-          await reconcile().catch(() => {})
+        runExclusive(scope, 'folder', id, 'rename:' + name, async () => {
+          await rename({ id, name })
         }),
       removeFolder: (id: string) =>
-        run(id, async () => {
+        run('folder', id, 'delete', async () => {
           await api.deleteFolder(scope, id)
           await reconcile().catch(() => {})
         }),
-      isPending: (id: string) => pending.has(id),
+      isPending: (id: string) => writing.includes(id),
+      isFolderPending: (id: string) =>
+        renaming.includes(id) || pending.has('folder:' + id),
     }),
-    [change, pending, reconcile, reveal, run, scope, refreshThread],
+    [
+      pins,
+      change,
+      writing,
+      rename,
+      renaming,
+      pending,
+      reconcile,
+      reveal,
+      run,
+      scope,
+      refreshThread,
+    ],
   )
 }
 export type OrganizationActions = ReturnType<typeof useOrganizationActions>

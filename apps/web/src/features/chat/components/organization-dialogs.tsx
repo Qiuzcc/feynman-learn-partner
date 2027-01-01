@@ -49,11 +49,23 @@ export function OrganizationDialog({
               setError('请输入 1 至 40 个字符')
               return
             }
+            if (name === initial.trim()) {
+              onClose()
+              return
+            }
             setBusy(true)
             try {
               await onSubmit(name)
               onClose()
             } catch (e) {
+              if (
+                initial &&
+                e instanceof ConversationApiError &&
+                [403, 404].includes(e.status)
+              ) {
+                onClose()
+                return
+              }
               setError(messageFor(e))
             } finally {
               setBusy(false)
@@ -65,7 +77,7 @@ export function OrganizationDialog({
             aria-label="文件夹名称"
             className="border-input focus:border-primary bg-background w-full rounded-lg border px-3 py-2 text-body outline-none"
             value={value}
-            disabled={busy}
+            readOnly={busy}
             onChange={e => {
               setValue(e.target.value)
               setError('')

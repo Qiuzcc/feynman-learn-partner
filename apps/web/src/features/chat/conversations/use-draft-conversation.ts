@@ -32,29 +32,29 @@ export function useDraftConversation(
     null,
   )
   const [failedMoves, setFailedMoves] = useState(new Map<string, string>())
+  const clearFailedMove = useCallback((id: string) => {
+    setFailedMoves(old => {
+      if (!old.has(id)) return old
+      const next = new Map(old)
+      next.delete(id)
+      return next
+    })
+  }, [])
   const assign = useCallback(
     async (id: string, folder: string) => {
       try {
         await move(id, folder)
-        setFailedMoves(old => {
-          const next = new Map(old)
-          next.delete(id)
-          return next
-        })
+        if (!scope.signal.aborted) clearFailedMove(id)
       } catch (error) {
         if (scope.signal.aborted) return
         if (error instanceof ConversationApiError && error.status === 404) {
-          setFailedMoves(old => {
-            const next = new Map(old)
-            next.delete(id)
-            return next
-          })
+          clearFailedMove(id)
           return
         }
         setFailedMoves(old => new Map(old).set(id, folder))
       }
     },
-    [scope, move],
+    [scope, move, clearFailedMove],
   )
   const retryMove = useCallback(
     async (id: string) => {
@@ -218,6 +218,7 @@ export function useDraftConversation(
     createInFolder,
     draftFolderId: target?.folder ?? null,
     failedMoves,
+    clearFailedMove,
     retryMove,
     draftModelConfig,
     setDraftModelConfig,
