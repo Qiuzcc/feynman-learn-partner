@@ -1,4 +1,10 @@
-import { reconcileLibrary } from './library-query'
+import {
+  confirmMetadata,
+  forgetDocument,
+  beginVisit,
+  useDocumentMetadata,
+} from './document-metadata'
+
 import { usePageReady } from '@/components/workspace/page-ready'
 import {
   useCallback,
@@ -50,7 +56,9 @@ export function DocumentPage({
   const navigate = useNavigate()
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
   const scope = useWorkspaceScope()
-  const [document, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
+  const [body, setDocument] = useState<KnowledgeDocumentDetail | null>(null)
+  const metadata = useDocumentMetadata(scope, documentId)
+  const document = body ? { ...body, ...metadata } : null
   const masked = useWorkspaceMasked()
   const editorRef = useRef<MarkdownEditorHandle>(null)
   const [editorReady, setEditorReady] = useState(false)
@@ -93,6 +101,7 @@ export function DocumentPage({
     // visit 会更新最近访问时间，派发前确认本次挂载仍然有效。
     queueMicrotask(() => {
       if (!current()) return
+      const accept = beginVisit(scope, documentId)
       void knowledgeApi({ ...scope, signal })
         .visitKnowledgeDocument(documentId)
         .then(loaded => {
@@ -102,6 +111,7 @@ export function DocumentPage({
           setSaving(false)
           setMetadataPending(false)
           setIntent(null)
+          accept(loaded)
           setDocument(loaded)
           setDraft(loaded.content)
           setError(null)
@@ -115,7 +125,7 @@ export function DocumentPage({
           setDocument(null)
           setDraft('')
           if (unavailable(cause)) {
-            reconcileLibrary(scope, { type: 'delete', id: documentId })
+            forgetDocument(scope, documentId)
             void navigate({ to: '/knowledge', replace: true })
           } else setError(errorMessage(cause))
         })
@@ -149,17 +159,11 @@ export function DocumentPage({
       const { favorite, updatedAt } = await knowledgeApi(
         scope,
       ).setKnowledgeDocumentFavorite(document.id, !document.favorite)
-      reconcileLibrary(scope, {
-        type: 'update',
-        id: document.id,
-        patch: { favorite, updatedAt },
-      })
-      if (isCurrent())
-        setDocument(current => current && { ...current, favorite, updatedAt })
+      confirmMetadata(scope, document.id, { favorite, updatedAt })
     } catch (cause) {
       if (!isCurrent()) return
       if (unavailable(cause)) {
-        reconcileLibrary(scope, { type: 'delete', id: document.id })
+        forgetDocument(scope, document.id)
         void navigate({ to: '/knowledge', replace: true })
       } else setError(errorMessage(cause))
     } finally {
@@ -175,17 +179,11 @@ export function DocumentPage({
       const { title, updatedAt } = await knowledgeApi(
         scope,
       ).renameKnowledgeDocument(document.id, name)
-      reconcileLibrary(scope, {
-        type: 'update',
-        id: document.id,
-        patch: { title, updatedAt },
-      })
-      if (isCurrent())
-        setDocument(current => current && { ...current, title, updatedAt })
+      confirmMetadata(scope, document.id, { title, updatedAt })
     } catch (cause) {
       if (!isCurrent()) return
       if (unavailable(cause)) {
-        reconcileLibrary(scope, { type: 'delete', id: document.id })
+        forgetDocument(scope, document.id)
         void navigate({ to: '/knowledge', replace: true })
       } else setError('重命名失败，请重试')
     } finally {
@@ -214,11 +212,7 @@ export function DocumentPage({
         id,
         content,
       )
-      reconcileLibrary(scope, {
-        type: 'update',
-        id,
-        patch: { updatedAt: updated.updatedAt },
-      })
+      confirmMetadata(scope, id, { updatedAt: updated.updatedAt })
       if (!isCurrent()) return
       setDocument(updated)
       setDraft(updated.content)
@@ -228,7 +222,7 @@ export function DocumentPage({
     } catch (cause) {
       if (!isCurrent()) return
       if (unavailable(cause)) {
-        reconcileLibrary(scope, { type: 'delete', id: document.id })
+        forgetDocument(scope, document.id)
         void navigate({ to: '/knowledge', replace: true })
       } else setError(errorMessage(cause))
     } finally {

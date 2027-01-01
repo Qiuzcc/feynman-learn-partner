@@ -777,3 +777,22 @@ it.each(['success', '404'])(
     expect(visit.mock.calls.map(([id]) => id)).toEqual(['doc-1', 'doc-1'])
   },
 )
+
+it('keeps a concurrent confirmed rename when visit resolves late', async () => {
+  const pending = Promise.withResolvers<KnowledgeDocumentDetail>()
+  apiMocks.visitKnowledgeDocument.mockReturnValueOnce(pending.promise)
+  await renderRoute()
+  await waitFor(() =>
+    expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledOnce(),
+  )
+  const { confirmMetadata } = await import('./document-metadata')
+  act(() =>
+    confirmMetadata(conversationState.scope, document.id, { title: '新名称' }),
+  )
+  expect(screen.queryByText('新名称')).toBeNull()
+  pending.resolve(document)
+  await screen.findByRole('button', { name: /重命名 新名称/ })
+  expect(screen.getByRole('textbox', { name: '文档正文' })).toHaveValue(
+    document.content,
+  )
+})

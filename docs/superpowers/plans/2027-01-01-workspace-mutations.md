@@ -43,10 +43,10 @@
 
 ### Task 1：统一文档详情的确认字段
 
-- [ ] 扩展 K/document-page.test.tsx 与 K/knowledge-page.test.tsx。延迟 visit，在其间完成同一文档的改名或收藏。断言迟到读取不覆盖成功字段、其他字段可补齐、正文不被写回摘要。403/404 不展示旧详情。运行 `pnpm --filter web test document-page knowledge-page`。
-- [ ] 新建 K/document-metadata.ts。定义 Metadata 为 KnowledgeDocumentSummary 的 title、favorite、updatedAt，键 `['knowledge','document-meta',id]`。提供 `useDocumentMetadata(scope: Scope, id: string): Partial<Metadata> | undefined`，只订阅、无独立 GET，gcTime=300000。以 `beginVisit(scope: Scope, id: string): (data: Metadata) => void` 捕获各字段写入代次，返回函数只接收未被同期写入更新的字段。显式挑选字段，禁止缓存正文。
-- [ ] 提供 `confirmMetadata(scope: Scope, id: string, patch: Partial<Metadata>): void`，更新已有详情或正在读取的条目并调用 K/library-query.ts 的 reconcileLibrary 一次。K/document-page.tsx 在 visit 成功且当前身份有效后才展示元数据，移除重复字段写入，正文保存保留现有编辑生命周期。K/knowledge-page.tsx 现有成功入口也改走此函数。删除或不可访问时清除对应元数据，旧 visit 不得复活。
-- [ ] 复跑上述测试，核对 visit 次数不增加、切换账号与导出回归通过。提交 `refactor(knowledge): 统一文档元数据与读取修订`。
+- [x] 扩展 K/document-page.test.tsx 与 K/knowledge-page.test.tsx。延迟 visit，在其间完成同一文档的改名或收藏。断言迟到读取不覆盖成功字段、其他字段可补齐、正文不被写回摘要。403/404 不展示旧详情。运行 `pnpm --filter web test document-page knowledge-page`。
+- [x] 新建 K/document-metadata.ts。定义 Metadata 为 KnowledgeDocumentSummary 的 title、favorite、updatedAt，键 `['knowledge','document-meta',id]`。提供 `useDocumentMetadata(scope: Scope, id: string): Partial<Metadata> | undefined`，只订阅、无独立 GET，gcTime=300000。以 `beginVisit(scope: Scope, id: string): (data: Metadata) => void` 捕获各字段写入代次，返回函数只接收未被同期写入更新的字段。显式挑选字段，禁止缓存正文。
+- [x] 提供 `confirmMetadata(scope: Scope, id: string, patch: Partial<Metadata>): void`，更新已有详情或正在读取的条目并调用 K/library-query.ts 的 reconcileLibrary 一次。K/document-page.tsx 在 visit 成功且当前身份有效后才展示元数据，移除重复字段写入，正文保存保留现有编辑生命周期。K/knowledge-page.tsx 现有成功入口也改走此函数。删除或不可访问时清除对应元数据，旧 visit 不得复活。
+- [x] 复跑上述测试，核对 visit 次数不增加、切换账号与导出回归通过。提交 `refactor(knowledge): 统一文档元数据与读取修订`。
 
 ### Task 2：列表与详情共用收藏命令
 

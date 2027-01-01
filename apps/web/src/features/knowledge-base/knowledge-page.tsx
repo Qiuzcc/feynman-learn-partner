@@ -1,3 +1,4 @@
+import { confirmMetadata, forgetDocument } from './document-metadata'
 import { useQuery } from '@tanstack/react-query'
 import {
   libraryOptions,
@@ -215,10 +216,9 @@ export function KnowledgePage({
       void knowledgeApi(scope)
         .setKnowledgeDocumentFavorite(document.id, !document.favorite)
         .then(updated => {
-          reconcileLibrary(scope, {
-            type: 'update',
-            id: document.id,
-            patch: { favorite: updated.favorite, updatedAt: updated.updatedAt },
+          confirmMetadata(scope, document.id, {
+            favorite: updated.favorite,
+            updatedAt: updated.updatedAt,
           })
           if (!scope.signal.aborted && currentRequestKey.current === requestKey)
             setError(null)
@@ -241,10 +241,9 @@ export function KnowledgePage({
         title,
       )
       if (scope.signal.aborted) return
-      reconcileLibrary(scope, {
-        type: 'update',
-        id,
-        patch: { title: updated.title, updatedAt: updated.updatedAt },
+      confirmMetadata(scope, id, {
+        title: updated.title,
+        updatedAt: updated.updatedAt,
       })
     } catch {
       if (!scope.signal.aborted && currentRequestKey.current === requestKey)
@@ -263,7 +262,7 @@ export function KnowledgePage({
       .deleteKnowledgeDocument(id)
       .then(() => {
         if (scope.signal.aborted) return
-        reconcileLibrary(scope, { type: 'delete', id })
+        forgetDocument(scope, id)
         if (currentRequestKey.current === requestKey) setError(null)
       })
       .catch(cause => {
