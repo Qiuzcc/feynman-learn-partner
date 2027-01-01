@@ -40,10 +40,10 @@
 
 ### Task 2：定义设置读取、发布与核对
 
-- [ ] 新增 S/settings-query.test.ts，运行 `pnpm --filter web test settings-query`。用可控制的 Promise 验证并发读取一次、v0 接收、同版本更新、v2 写入后 v1 成功或失败不回滚、低版本不延长 dataUpdatedAt、旧 Scope 回调无效。
-- [ ] 新增 S/settings-query.ts，对接 S/api.ts。提供 `settingsOptions(scope: Scope)` 返回类型推导的 queryOptions，键为 `['settings'] as const`。共享请求只用 scope.signal，读取前后检查作用域，低版本以受控错误拒绝。
-- [ ] 实现 `acceptSettings(scope: Scope, view: SettingsView): Promise<void>`，忽略低版本，取消旧查询后再次核对版本并回填。实现 `readSettings(scope: Scope, mode: 'force' | 'reconcile'): Promise<SettingsView>`，force 以 staleTime=0 合并有效读取，reconcile 先取消再读取。未知结果用 `markSettingsStale(scope: Scope): void` 废弃旧读并仅标记失效。处理共享请求被取代的取消结果，不能向调用者返回旧视图。
-- [ ] 复跑，另测强制读取与核对分别复用、替换旧请求。提交 `feat(settings): 统一设置查询与版本校验`。
+- [x] 新增 S/settings-query.test.ts，运行 `pnpm --filter web test settings-query`。用可控制的 Promise 验证并发读取一次、v0 接收、同版本更新、v2 写入后 v1 成功或失败不回滚、低版本不延长 dataUpdatedAt、旧 Scope 回调无效。
+- [x] 新增 S/settings-query.ts，对接 S/api.ts。提供 `settingsOptions(scope: Scope)` 返回类型推导的 queryOptions，键为 `['settings'] as const`。共享请求只用 scope.signal，读取前后检查作用域，低版本以受控错误拒绝。
+- [x] 实现 `acceptSettings(scope: Scope, view: SettingsView): Promise<void>`，忽略低版本，取消旧查询后再次核对版本并回填。实现 `readSettings(scope: Scope, mode: 'force' | 'reconcile'): Promise<SettingsView>`，force 以 staleTime=0 合并有效读取，reconcile 先取消再读取。未知结果用 `markSettingsStale(scope: Scope): void` 废弃旧读并仅标记失效。处理共享请求被取代的取消结果，不能向调用者返回旧视图。
+- [x] 复跑，另测强制读取与核对分别复用、替换旧请求。提交 `feat(settings): 统一设置查询与版本校验`。
 
 ### Task 3：聊天改用设置投影
 
