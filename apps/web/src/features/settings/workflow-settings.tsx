@@ -1,3 +1,4 @@
+import { LoadError, LoadingSpinner } from '@/components/ui/feedback'
 import { platformModelName } from './models/model-options'
 import { useState } from 'react'
 import { FileText, ListTree } from 'lucide-react'
@@ -7,7 +8,6 @@ import type {
   WorkflowModels,
   WorkflowStageModel,
 } from '@/lib/http/rpc-types'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { reasoningLabels } from '@/lib/reasoning-labels'
 import {
@@ -216,19 +216,9 @@ export function WorkflowSettings() {
       <RefreshWarning retry={form.retryRefresh} />
       <SettingsCard>
         {loading ? (
-          <p role="status" className="text-meta text-muted-foreground">
-            加载中…
-          </p>
+          <LoadingSpinner label="正在加载设置…" />
         ) : loadError ? (
-          <div
-            role="alert"
-            className="flex items-center gap-3 text-meta text-destructive"
-          >
-            {loadError}
-            <Button variant="outline" onClick={reload}>
-              重试
-            </Button>
-          </div>
+          <LoadError compact title={loadError} retry={reload} />
         ) : (
           <form
             onSubmit={e => {

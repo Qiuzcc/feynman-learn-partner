@@ -1,3 +1,4 @@
+import { LoadError, DelayedLoading } from '@/components/ui/feedback'
 import { useId, useRef, useState } from 'react'
 import { DocumentNameInput } from './document-name-input'
 import { cn } from '@/lib/utils'
@@ -23,6 +24,7 @@ export type DocumentListProps = {
   query: string
   sort: KnowledgeDocumentListOptions['sort']
   loading: boolean
+  onRetry?: () => void
   error: string | null
   onTabChange: (tab: KnowledgeDocumentListOptions['tab']) => void
   onQueryChange: (query: string) => void
@@ -74,6 +76,7 @@ export function DocumentList({
   sort,
   loading,
   error,
+  onRetry,
   onTabChange,
   onQueryChange,
   onSortChange,
@@ -179,14 +182,30 @@ export function DocumentList({
         aria-labelledby={panelId + '-' + tab}
         className="mt-4"
       >
-        {error && (
-          <div
-            role="alert"
-            className="mb-4 rounded-lg border bg-destructive/10 p-3 wrap-anywhere text-destructive"
-          >
-            {error}
-          </div>
-        )}
+        {error &&
+          (onRetry && !documents.length ? (
+            <LoadError
+              title="文档列表加载失败"
+              detail={error}
+              retry={onRetry}
+            />
+          ) : (
+            <div
+              role="alert"
+              className="mb-4 rounded-lg border bg-destructive/10 p-3 wrap-anywhere text-destructive"
+            >
+              {error}{' '}
+              {onRetry && (
+                <button
+                  type="button"
+                  className="ml-2 font-medium underline"
+                  onClick={onRetry}
+                >
+                  重试
+                </button>
+              )}
+            </div>
+          ))}
         {loading ? (
           <p role="status" className="sr-only">
             正在加载文档
@@ -202,20 +221,22 @@ export function DocumentList({
         {documents.length === 0 &&
           !error &&
           (loading ? (
-            <div
-              aria-hidden="true"
-              className="divide-y rounded-[14px] border motion-safe:animate-pulse"
-            >
-              {[0, 1, 2].map(row => (
-                <div
-                  key={row}
-                  className="flex h-[68px] items-center gap-3 px-5"
-                >
-                  <div className="size-9 rounded-lg bg-muted" />
-                  <div className="h-4 w-1/3 rounded bg-muted" />
-                </div>
-              ))}
-            </div>
+            <DelayedLoading>
+              <div
+                aria-hidden="true"
+                className="divide-y rounded-[14px] border motion-safe:animate-pulse"
+              >
+                {[0, 1, 2].map(row => (
+                  <div
+                    key={row}
+                    className="flex h-[68px] items-center gap-3 px-5"
+                  >
+                    <div className="size-9 rounded-lg bg-muted" />
+                    <div className="h-4 w-1/3 rounded bg-muted" />
+                  </div>
+                ))}
+              </div>
+            </DelayedLoading>
           ) : (
             <div className="grid justify-items-center gap-2 rounded-[14px] border px-3 py-11 text-center text-muted-foreground">
               <EmptyIcon className="size-8" aria-hidden="true" />

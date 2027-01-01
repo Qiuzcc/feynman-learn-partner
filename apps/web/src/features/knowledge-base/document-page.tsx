@@ -1,3 +1,4 @@
+import { LoadError, LoadingSpinner } from '@/components/ui/feedback'
 import {
   useDocumentMutations,
   acquireDocument,
@@ -91,7 +92,9 @@ export function DocumentPage({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [intent, setIntent] = useState<LeaveIntent | null>(null)
+  const [attempt, retry] = useState(0)
   const requestKey = JSON.stringify([
+    attempt,
     scope.origin,
     scope.userId,
     scope.epoch,
@@ -225,7 +228,8 @@ export function DocumentPage({
       if (unavailable(cause)) {
         forgetDocument(scope, document.id)
         void navigate({ to: '/knowledge', replace: true })
-      } else setError(errorMessage(cause))
+      } else
+        setError(documentLimitMessage(cause) ?? '保存失败，请检查网络后重试。')
     } finally {
       releaseDocument(scope, id)
       if (isCurrent()) setSaving(false)
@@ -297,9 +301,7 @@ export function DocumentPage({
         />
       )}
       {!loaded ? (
-        <p role="status" className="text-muted-foreground p-4 text-meta">
-          正在加载文档
-        </p>
+        <LoadingSpinner label="正在加载文档" />
       ) : currentDocument ? (
         <DocumentEditor
           key={requestKey}
@@ -326,6 +328,12 @@ export function DocumentPage({
             setIsEditing(true)
           }}
           onChange={setDraft}
+          onCopyDraft={async () => {
+            if (!isCurrent() || masked || !isEditing)
+              throw new Error('Editor unavailable')
+            editorRef.current?.flush()
+            await navigator.clipboard.writeText(latest.current)
+          }}
           onUpdate={() => void save(false)}
           onBack={() => requestLeave('back')}
           onContinueEditing={() => setIntent(null)}
@@ -333,12 +341,11 @@ export function DocumentPage({
           onConfirmSave={() => void save(intent === 'back')}
         />
       ) : error ? (
-        <div
-          role="alert"
-          className="bg-destructive/10 text-destructive m-4 rounded-md border p-3 text-meta"
-        >
-          <p>{error}</p>
-        </div>
+        <LoadError
+          title="文档加载失败"
+          detail={error}
+          retry={() => retry(value => value + 1)}
+        />
       ) : null}
     </main>
   )

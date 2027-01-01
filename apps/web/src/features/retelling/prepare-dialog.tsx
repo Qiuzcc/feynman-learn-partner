@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/feedback'
 import { ServiceFeedback } from '@/features/auth/service-feedback'
 import type { PublicServiceIssue } from '@feynman-learn-partner/contracts'
 import { ConversationApiError } from '@/lib/http/request'
@@ -136,7 +137,13 @@ export function PrepareDialog({
             </Button>
           </p>
         ) : !data ? (
-          <p role="status">检查设置中…</p>
+          <p
+            role="status"
+            className="flex items-center gap-2 text-meta text-muted-foreground"
+          >
+            <Spinner />
+            检查设置中…
+          </p>
         ) : (
           <div className="grid gap-2">
             {data.provider && <span>语音识别 · {data.provider}</span>}
@@ -160,8 +167,8 @@ export function PrepareDialog({
           className="h-10 justify-self-end px-4 text-meta"
           onClick={start}
         >
-          <Mic />
-          开始复述
+          {pending ? <Spinner /> : <Mic />}
+          {pending ? '创建中…' : '开始复述'}
         </Button>
       </DialogContent>
     </Dialog>

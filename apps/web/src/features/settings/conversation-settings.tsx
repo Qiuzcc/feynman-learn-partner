@@ -1,3 +1,4 @@
+import { LoadError, LoadingSpinner } from '@/components/ui/feedback'
 import { useMemo, useState } from 'react'
 import {
   ModelSetupHint,
@@ -9,7 +10,6 @@ import {
   SettingsFormActions,
   SettingsFeedback,
 } from './settings-ui'
-import { Button } from '@/components/ui/button'
 import { useSettingsForm } from './models/use-model-options'
 import { reasoningLabels } from '@/lib/reasoning-labels'
 import {
@@ -116,16 +116,9 @@ export function ConversationSettings() {
       <SettingsCard>
         {' '}
         {loading ? (
-          <p role="status" className="py-6 text-meta text-muted-foreground">
-            加载中…
-          </p>
+          <LoadingSpinner label="正在加载设置…" />
         ) : loadError ? (
-          <div role="alert" className="grid gap-3 py-6 text-meta">
-            <p className="text-destructive">{loadError}</p>
-            <Button className="w-fit" variant="outline" onClick={reload}>
-              重试
-            </Button>
-          </div>
+          <LoadError compact title={loadError} retry={reload} />
         ) : (
           <form
             onSubmit={e => {

@@ -1006,3 +1006,14 @@ it('rolls back only the failed favorite while another succeeds', async () => {
   await screen.findByRole('button', { name: '收藏 项目说明' })
   expect(screen.getByRole('button', { name: '取消收藏 乙' })).toBeEnabled()
 })
+
+it('首次读取失败可在原位重新请求', async () => {
+  apiMocks.listKnowledgeDocuments.mockRejectedValueOnce(new Error('offline'))
+  await renderRoute()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: /重试|重新加载/ }))
+  await waitFor(() =>
+    expect(apiMocks.listKnowledgeDocuments).toHaveBeenCalledTimes(2),
+  )
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+})

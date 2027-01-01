@@ -1,3 +1,4 @@
+import { LoadError, DelayedLoading } from '@/components/ui/feedback'
 import { useChatPageReady } from './use-chat-page-ready'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -93,12 +94,13 @@ export function ChatPage({
   const previousThreadIdRef = useRef(loadedThreadId)
   const selected = navigation
     ? selectedThreadId
-    : (loadedThreadId ?? navigationError?.id)
+    : (loadedThreadId ?? navigationError?.id ?? routeThreadId)
   const isDraft = selected === DRAFT_THREAD_ID
   const mismatch =
     !!navigation ||
     (routeThreadId !== undefined && routeThreadId !== loadedThreadId)
-  const failed = !!navigationError && !loadedThreadId
+  const failed = !!error && !loadedThreadId && !navigation
+  const missingTarget = navigationError && isDeleted(navigationError.id)
   const runtimeRecord = useConversations(state =>
     state.records.find(record => record.threadId === loadedThreadId),
   )
@@ -170,7 +172,7 @@ export function ChatPage({
 
   const title =
     conversations.find(conversation => conversation.id === selected)?.title ??
-    (isDraft ? '新会话' : '加载中…')
+    (isDraft ? '新会话' : failed ? '会话' : '加载中…')
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
 
   const targetFolder = sidebar?.state.folders.find(f => f.id === draftFolderId)
@@ -253,7 +255,16 @@ export function ChatPage({
             aria-busy={busy}
             className="relative flex min-h-0 min-w-0 flex-1 @container"
           >
-            {error ? (
+            {failed ? (
+              <div className="absolute inset-0 flex overflow-auto">
+                <LoadError
+                  title="会话加载失败"
+                  detail={error}
+                  retry={missingTarget ? create : retryNavigation}
+                  action={missingTarget ? '新建会话' : '重新加载'}
+                />
+              </div>
+            ) : error ? (
               <div
                 role="alert"
                 className="bg-destructive/10 text-destructive absolute inset-x-4 top-4 z-20 rounded-md border p-3 text-meta"
@@ -276,7 +287,9 @@ export function ChatPage({
                   data-slot="aui_thread-content"
                   className="mx-auto flex w-full flex-col px-4 pt-4"
                 >
-                  <ChatHistorySkeleton />
+                  <DelayedLoading>
+                    <ChatHistorySkeleton />
+                  </DelayedLoading>
                 </div>
               </div>
             ) : null}

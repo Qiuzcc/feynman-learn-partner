@@ -1,3 +1,4 @@
+import { LoadError, DelayedLoading } from '@/components/ui/feedback'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ApiKeyField } from '../api-key-field'
 import { validKey } from '../use-ai-services'
@@ -239,22 +240,23 @@ export function ModelSettings() {
         }
       >
         {loading ? (
-          <div role="status" aria-label="加载模型" className="grid gap-3 py-3">
-            {[0, 1, 2].map(row => (
-              <div
-                key={row}
-                className="h-12 animate-pulse rounded-md bg-muted"
-              />
-            ))}
-            <span className="sr-only">加载中…</span>
-          </div>
+          <DelayedLoading>
+            <div
+              role="status"
+              aria-label="加载模型"
+              className="grid gap-3 py-3"
+            >
+              {[0, 1, 2].map(row => (
+                <div
+                  key={row}
+                  className="h-12 motion-safe:animate-pulse rounded-md bg-muted"
+                />
+              ))}
+              <span className="sr-only">加载中…</span>
+            </div>
+          </DelayedLoading>
         ) : error ? (
-          <div role="alert" className="grid gap-3 py-6 text-meta">
-            <p className="text-destructive">{error}</p>
-            <Button className="w-fit" variant="outline" onClick={reloadModels}>
-              重试
-            </Button>
-          </div>
+          <LoadError compact title={error} retry={reloadModels} />
         ) : settings?.models.length === 0 ? (
           <p className="py-10 text-center text-meta text-muted-foreground">
             还没有添加模型

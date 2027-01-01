@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { LoadingSequence, LoadingSpinner } from './feedback'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { createAsyncView } from './async-view'
 
@@ -86,4 +87,66 @@ it('keeps a failed foreground join local until the user retries', async () => {
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   expect(await screen.findByLabelText('current')).toBeVisible()
   expect(load).toHaveBeenCalledTimes(2)
+})
+
+it('全屏入口加载失败后提供刷新入口并允许用户取消', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  try {
+    const { View } = createAsyncView(
+      async () => {
+        throw new Error('offline')
+      },
+      'test',
+      'startup',
+    )
+    render(<View />)
+    fireEvent.click(await screen.findByRole('button', { name: '刷新页面' }))
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(screen.getByRole('alert')).toBeVisible()
+  } finally {
+    confirm.mockRestore()
+  }
+})
+
+it('starts loading immediately but waits 200ms before showing feedback', async () => {
+  vi.useFakeTimers()
+  try {
+    const pending = Promise.withResolvers<{ default: typeof Loaded }>()
+    const load = vi.fn(() => pending.promise)
+    const { View } = createAsyncView(load, 'test')
+    render(<View name="current" />)
+    await act(() => vi.advanceTimersByTimeAsync(199))
+    expect(load).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('status')).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(screen.getByRole('status')).toBeVisible()
+    await act(async () => pending.resolve({ default: Loaded }))
+    expect(screen.queryByRole('status')).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('shares the delay across consecutive loading stages and resets on navigation', async () => {
+  vi.useFakeTimers()
+  try {
+    const stage = (id: string, label: string) => (
+      <LoadingSequence key={id}>
+        <LoadingSpinner key={label} label={label} />
+      </LoadingSequence>
+    )
+    const view = render(stage('a', 'data'))
+    await act(() => vi.advanceTimersByTimeAsync(150))
+    view.rerender(stage('a', 'module'))
+    await act(() => vi.advanceTimersByTimeAsync(50))
+    expect(screen.getByRole('status')).toHaveTextContent('module')
+    view.rerender(stage('a', 'editor'))
+    expect(screen.getByRole('status')).toHaveTextContent('editor')
+    view.rerender(stage('b', 'data'))
+    expect(screen.queryByRole('status')).toBeNull()
+    view.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
 })

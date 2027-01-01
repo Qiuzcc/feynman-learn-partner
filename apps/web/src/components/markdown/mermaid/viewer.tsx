@@ -227,7 +227,7 @@ export function DiagramViewer({
         <Picture diagram={diagram} onInvalid={onInvalid} />
       ) : error ? (
         <div role="alert" className="text-meta">
-          图表渲染失败，请检查 Mermaid 语法。
+          图表渲染失败，请检查网络连接和 Mermaid 语法。
           <button
             type="button"
             className="text-primary underline"

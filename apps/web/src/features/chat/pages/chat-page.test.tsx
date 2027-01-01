@@ -524,7 +524,7 @@ describe('ChatRoute', () => {
   it('waits for the matching portal before revealing content', async () => {
     await renderRoute(createValue({ activeRuntimeKey: null }))
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toBeInTheDocument()
   })
 
   it('offers dismissal instead of a dead retry for a removed target', async () => {
@@ -553,7 +553,7 @@ describe('ChatRoute', () => {
     )
 
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveAttribute(
+    expect(await screen.findByRole('status')).toHaveAttribute(
       'data-slot',
       'aui_thread-history-skeleton',
     )
@@ -630,4 +630,19 @@ describe('ChatRoute', () => {
       'true',
     )
   })
+})
+
+it('首次请求失败后结束等待并允许原地重试', async () => {
+  const retryNavigation = vi.fn()
+  await renderRoute(
+    createValue({
+      loadedThreadId: null,
+      activeRuntimeKey: null,
+      error: 'offline',
+      retryNavigation,
+    }),
+  )
+  expect(screen.queryByRole('status')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /重试|重新加载/ }))
+  expect(retryNavigation).toHaveBeenCalledOnce()
 })

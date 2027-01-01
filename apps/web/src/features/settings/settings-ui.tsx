@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/feedback'
 import { usePageReady } from '@/components/workspace/page-ready'
 import { Link } from '@tanstack/react-router'
 import type { ComponentProps, ReactNode } from 'react'
@@ -187,7 +188,14 @@ export function SettingsFormActions({
           size="lg"
           disabled={disabled || saving || !!onReload}
         >
-          {saving ? '保存中…' : '保存设置'}
+          {saving ? (
+            <>
+              <Spinner />
+              保存中…
+            </>
+          ) : (
+            '保存设置'
+          )}
         </Button>
       }
     />

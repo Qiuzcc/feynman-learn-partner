@@ -829,8 +829,11 @@ describe('AppShell', () => {
     const open = (name: string) =>
       screen.getByRole('button', { name: '打开 Conversation ' + name })
     await user.click(open('B'))
-    const skeleton = document.querySelector('main [role=status]')
-    expect(skeleton).toBeInTheDocument()
+    const skeleton = await waitFor(() => {
+      const status = document.querySelector('main [role=status]')
+      expect(status).toBeInTheDocument()
+      return status
+    })
     expect(open('B')).toHaveAttribute('aria-current', 'page')
     expect(open('C')).toBeEnabled()
     expect(screen.getByRole('button', { name: '新建会话' })).toBeEnabled()

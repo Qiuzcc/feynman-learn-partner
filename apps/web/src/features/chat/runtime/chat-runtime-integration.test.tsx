@@ -1,3 +1,4 @@
+import type { UIMessage } from 'ai'
 import { ConversationApiError } from '@/lib/http/request'
 import { useConversations } from '../conversations/conversations-context'
 import { WorkspaceScopeProvider } from '@/components/workspace/workspace-scope'
@@ -603,3 +604,30 @@ vi.mock(
     ...(await import('@/test/sidebar-api')),
   }),
 )
+
+it('成员重试失败回复会重新提交原消息且保留新草稿', async () => {
+  const user = userEvent.setup()
+  const sent: UIMessage[] = []
+  vi.stubGlobal(
+    'fetch',
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes('/chat/'))
+        return new Response(null, { status: 500 })
+      sent.push(JSON.parse(String(init?.body)).messages[0])
+      return sent.length === 1
+        ? Response.json({ error: 'internal_error' }, { status: 503 })
+        : new Response('data: [DONE]\n\n', {
+            headers: { 'content-type': 'text/event-stream' },
+          })
+    },
+  )
+  await renderChat('/chat/thread-a', { ...testScope, kind: 'member' })
+  const input = await screen.findByLabelText('消息输入框')
+  await user.type(input, 'question{Enter}')
+  const retry = await screen.findByRole('button', { name: '重新生成' })
+  await user.type(input, 'draft')
+  await user.click(retry)
+  await waitFor(() => expect(sent).toHaveLength(2))
+  expect(sent[1]?.id).toBe(sent[0]?.id)
+  expect(input).toHaveValue('draft')
+})

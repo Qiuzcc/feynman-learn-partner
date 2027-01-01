@@ -125,7 +125,8 @@ export function KnowledgePage({
     .filter(
       row => tab !== 'favorites' || writes.favoriteTarget(row.id) !== false,
     )
-  const loading = debouncing || list.isPending
+  const loading =
+    debouncing || list.isPending || (!list.data && list.isFetching)
   usePageReady(!loading && !!list.data)
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] =
@@ -429,6 +430,9 @@ export function KnowledgePage({
             </Dialog>
           )}
           <DocumentList
+            onRetry={
+              !error && list.error ? () => void list.refetch() : undefined
+            }
             documents={documents}
             tab={tab}
             query={query}

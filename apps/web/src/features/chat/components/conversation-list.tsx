@@ -1,3 +1,5 @@
+import { Skeleton } from '@/components/ui/skeleton'
+import { LoadError, DelayedLoading } from '@/components/ui/feedback'
 import { projectPins } from '../conversations/sidebar-projection'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ConversationMenu } from './conversation-menu'
@@ -21,6 +23,7 @@ type ConversationListProps = Partial<
     'writeIssues' | 'verifyDeletion' | 'dismissIssue' | 'forkingMessageId'
   >
 > & {
+  startupErrorVisible?: boolean
   organization?: OrganizationActions | undefined
   sidebar?: Sidebar | undefined
   reveal?: { id: string } | null | undefined
@@ -43,6 +46,7 @@ const ICON_BUTTON_CLASS =
 export function ConversationList({
   conversations,
   sidebar: source,
+  startupErrorVisible,
   organization,
   reveal,
   onNewInFolder,
@@ -311,15 +315,24 @@ export function ConversationList({
         aria-label="会话列表"
         className="min-h-0 flex-1 px-2 pb-2"
       >
-        {sidebar?.state.error && (
-          <button
-            type="button"
-            className="p-2 text-meta text-muted-foreground"
-            onClick={() => void sidebar.refresh().catch(() => {})}
-          >
-            侧栏加载失败，重试
-          </button>
-        )}
+        {sidebar?.state.error ? (
+          startupErrorVisible ? null : (
+            <LoadError
+              compact
+              title="会话列表加载失败"
+              retry={() => void sidebar.refresh().catch(() => {})}
+            />
+          )
+        ) : sidebar?.state.mode === 'loading' ? (
+          <DelayedLoading>
+            <div role="status" className="space-y-5 px-2 py-3">
+              <span className="sr-only">正在加载会话列表</span>
+              {['w-4/5', 'w-3/5', 'w-2/3'].map(width => (
+                <Skeleton key={width} className={'h-3 ' + width} />
+              ))}
+            </div>
+          </DelayedLoading>
+        ) : null}
         {sidebar?.state.mode === 'paged' ? (
           <ConversationSections
             sidebar={sidebar}

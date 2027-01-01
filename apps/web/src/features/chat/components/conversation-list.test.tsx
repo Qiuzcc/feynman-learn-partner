@@ -234,9 +234,7 @@ it('offers retry when the first snapshot failed but the linked chat loaded', asy
   renderConversationList({
     sidebar: { ...store, refresh, state: { ...store.snapshot(), error: true } },
   })
-  await userEvent.click(
-    screen.getByRole('button', { name: '侧栏加载失败，重试' }),
-  )
+  await userEvent.click(screen.getByRole('button', { name: '重试' }))
   expect(refresh).toHaveBeenCalledOnce()
   expect(screen.queryByRole('button', { name: '新建文件夹' })).toBeNull()
 })

@@ -346,16 +346,19 @@ describe('ModelSelector', () => {
     ).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('shows a retry action when model options fail to load', async () => {
-    const user = userEvent.setup()
-    render(<ModelSelector {...props({ status: 'error' })} />)
-    await user.click(screen.getByRole('button'))
-    expect(
-      screen.queryByRole('button', { name: /AI 服务/ }),
-    ).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '重试' }))
-    expect(retry).toHaveBeenCalledTimes(1)
-  })
+  it.each([[], [gpt]].map(models => ({ models })))(
+    'shows a retry action when model options fail to load',
+    async ({ models }) => {
+      const user = userEvent.setup()
+      render(<ModelSelector {...props({ status: 'error', models })} />)
+      await user.click(screen.getByRole('button'))
+      expect(
+        screen.queryByRole('button', { name: /AI 服务/ }),
+      ).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: '重试' }))
+      expect(retry).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it('shows a loading state without model rows', async () => {
     const user = userEvent.setup()

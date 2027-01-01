@@ -144,7 +144,7 @@ it('masks the model editor during storage revalidation and outage without losing
   expect(input).not.toBeVisible()
   expect(screen.queryByRole('dialog')).toBeNull()
   vi.stubGlobal('fetch', original)
-  await user.click(await screen.findByRole('button', { name: /重试/ }))
+  await user.click(await screen.findByRole('button', { name: /重新连接/ }))
   expect(screen.queryByRole('alertdialog')).toBeNull()
   expect(
     within(await screen.findByRole('dialog')).getByLabelText('模型名称'),

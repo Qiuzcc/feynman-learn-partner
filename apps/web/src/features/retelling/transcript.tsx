@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/feedback'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
   Captions,
@@ -235,7 +236,14 @@ function Editor({ room, close }: { room: Room; close: () => void }) {
           </label>
         ))}
         {empty && <p role="alert">每段需保留转写内容。</p>}
-        {room.phase === 'error' && <p role="alert">{room.error}</p>}
+        {room.phase === 'error' && (
+          <p
+            role="alert"
+            className="rounded-lg bg-destructive/10 p-3 text-destructive"
+          >
+            {room.error} 请先复制修改的内容，关闭后重新加载草稿。
+          </p>
+        )}
         <div className="flex justify-end gap-3">
           <Button variant="outline" disabled={room.saving} onClick={close}>
             取消
@@ -249,7 +257,14 @@ function Editor({ room, close }: { room: Room; close: () => void }) {
               if (!changes.length || (await room.edit?.(changes))) close()
             }}
           >
-            保存修改
+            {room.saving ? (
+              <>
+                <Spinner />
+                保存中…
+              </>
+            ) : (
+              '保存修改'
+            )}
           </Button>
         </div>
       </DialogContent>

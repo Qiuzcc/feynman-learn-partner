@@ -1,3 +1,9 @@
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  LoadError,
+  DelayedLoading,
+  LoadingState,
+} from '@/components/ui/feedback'
 import { ReadingMascot } from '@/components/mascots/reading-mascot'
 import { usePageReady } from '@/components/workspace/page-ready'
 import { useState } from 'react'
@@ -385,7 +391,7 @@ function History({
         <DialogTitle className="truncate border-b px-6 py-3.5 pr-12 leading-normal">
           {session.data?.title ?? doc.title} · 历史报告
         </DialogTitle>
-        <div className="grid min-h-0 min-w-0 gap-4 overflow-y-auto overscroll-contain p-6 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="grid min-h-0 min-w-0 gap-4 items-start overflow-y-auto overscroll-contain p-6 sm:grid-cols-[auto_minmax(0,1fr)]">
           {history.failed ? (
             <Button variant="outline" onClick={history.retry}>
               重试加载历史
@@ -406,13 +412,18 @@ function History({
             </select>
           )}
           {session.failed ? (
-            <Button variant="outline" onClick={session.retry}>
-              重试加载报告
-            </Button>
+            <LoadError
+              compact
+              title="报告加载失败"
+              action="重试加载报告"
+              retry={session.retry}
+            />
           ) : session.data ? (
             <Rounds key={id} session={session.data} />
           ) : (
-            <p role="status">加载中…</p>
+            <DelayedLoading>
+              <LoadingState>正在加载报告…</LoadingState>
+            </DelayedLoading>
           )}
         </div>
         <div className="flex justify-end gap-3 border-t px-6 py-3.5">
@@ -447,18 +458,53 @@ export function OverviewPage({
   usePageReady(!!data && !failed)
   if (failed)
     return (
-      <p className="m-auto" role="alert">
-        无法加载学习概览。
-        <Button variant="link" onClick={retry}>
-          重试
-        </Button>
-      </p>
+      <LoadError
+        title="学习概览加载失败"
+        detail="请检查网络连接后重试。"
+        retry={retry}
+      />
     )
   if (!data)
     return (
-      <p role="status" className="m-auto text-meta text-muted-foreground">
-        加载中…
-      </p>
+      <DelayedLoading>
+        <div
+          role="status"
+          className="@container min-h-0 flex-1 overflow-hidden"
+        >
+          <span className="sr-only">正在加载学习概览…</span>
+          <div className="mx-auto mt-8 max-w-[1192px] px-4 @2xl:px-9">
+            {onImportSample ? (
+              <Skeleton className="mb-7 h-44 rounded-2xl" />
+            ) : (
+              <>
+                <div className="flex items-center justify-between">
+                  <Skeleton className="h-7 w-28" />
+                  <Skeleton className="h-4 w-32" />
+                </div>
+                <div className="mt-5 mb-8 grid gap-[18px] @4xl:grid-cols-[1.25fr_1fr]">
+                  <Skeleton className="h-[209px] rounded-2xl" />
+                  <Skeleton className="h-[209px] rounded-2xl" />
+                </div>
+              </>
+            )}
+            <div className="mb-4 flex items-center justify-between">
+              <Skeleton className="h-5 w-28" />
+              <Skeleton className="h-9 w-44" />
+            </div>
+            <div className="overflow-hidden rounded-xl border">
+              <Skeleton className="h-10 rounded-none" />
+              {[0, 1, 2].map(row => (
+                <div key={row} className={cn(columns, 'min-h-[76px] border-t')}>
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="hidden h-4 w-3/5 @2xl:block" />
+                  <Skeleton className="hidden h-4 w-2/3 @4xl:block" />
+                  <Skeleton className="h-8 w-20 justify-self-end" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </DelayedLoading>
     )
   const docs = data.documents
   function start(doc: Doc, action?: 'new') {

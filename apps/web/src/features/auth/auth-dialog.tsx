@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/feedback'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,7 +23,8 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
   const eligible = state.kind === 'signedOut' || !!scope
   const [mode, setMode] = useState<'login' | 'register' | 'paused'>('login')
   const register = mode === 'register'
-  const [pending, setPending] = useState(false)
+  const [operation, setOperation] = useState<'check' | 'submit' | null>(null)
+  const pending = operation !== null
   const submission = useRef<AbortController | null>(null)
   useLayoutEffect(() => () => submission.current?.abort(), [])
   const [error, setError] = useState('')
@@ -37,7 +39,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
     }
     const controller = new AbortController()
     submission.current = controller
-    setPending(true)
+    setOperation('check')
     try {
       const signal = AbortSignal.any([
         controller.signal,
@@ -48,7 +50,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
     } catch {
       setError('暂时无法获取注册状态，请稍后重试')
     } finally {
-      setPending(false)
+      setOperation(null)
       submission.current = null
     }
   }
@@ -68,7 +70,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
       submission.current.signal,
       AbortSignal.timeout(15_000),
     ])
-    setPending(true)
+    setOperation('submit')
     setError('')
     try {
       const submitted = await withIdentityChange(async () => {
@@ -110,7 +112,7 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
           : '登录失败，请检查邮箱和密码后重试',
       )
     } finally {
-      setPending(false)
+      setOperation(null)
       submission.current = null
     }
   }
@@ -174,11 +176,29 @@ export function AuthDialog({ cancel }: { cancel: () => void }) {
                   登录后，游客记录将无法再次访问
                 </DialogDescription>
               )}
-              <Button type="submit">{title}</Button>
+              <Button type="submit" aria-busy={operation === 'submit'}>
+                {operation === 'submit' ? (
+                  <>
+                    <Spinner />
+                    {title}中…
+                  </>
+                ) : (
+                  title
+                )}
+              </Button>
               <div className="text-center text-muted-foreground">
                 {register ? '已有账户？' : '还没有账户？'}
                 <Button type="button" variant="link" onClick={switchMode}>
-                  {register ? '立即登录' : '立即注册'}
+                  {operation === 'check' ? (
+                    <>
+                      <Spinner />
+                      检查注册状态…
+                    </>
+                  ) : register ? (
+                    '立即登录'
+                  ) : (
+                    '立即注册'
+                  )}
                 </Button>
               </div>
             </fieldset>

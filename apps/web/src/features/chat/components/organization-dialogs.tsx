@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/feedback'
 import { useState } from 'react'
 import {
   Dialog,
@@ -98,7 +99,14 @@ export function OrganizationDialog({
               取消
             </Button>
             <Button type="submit" disabled={busy}>
-              确定
+              {busy ? (
+                <>
+                  <Spinner />
+                  提交中…
+                </>
+              ) : (
+                '确定'
+              )}
             </Button>
           </DialogFooter>
         </form>

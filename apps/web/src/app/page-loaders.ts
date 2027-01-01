@@ -9,6 +9,7 @@ export const conversationList = createAsyncView(
       .ConversationList,
   }),
   '会话列表',
+  'compact',
 )
 
 export const retellingSession = createAsyncView(
@@ -16,6 +17,7 @@ export const retellingSession = createAsyncView(
     default: (await import('./retelling-session-route')).RetellingSessionRoute,
   }),
   '复述',
+  'startup',
 )
 export const chatPage = createAsyncView(
   async () => ({

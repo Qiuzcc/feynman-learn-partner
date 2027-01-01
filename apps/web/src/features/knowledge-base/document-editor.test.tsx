@@ -114,6 +114,7 @@ function Harness({
     onExport: vi.fn(),
     onEdit: () => setIsEditing(true),
     onChange: setDraft,
+    onCopyDraft: async () => {},
     onUpdate: () => void save(draft, false),
     onBack: () => (dirty && isEditing ? setConfirmOpen(true) : back()),
     onContinueEditing: () => setConfirmOpen(false),
