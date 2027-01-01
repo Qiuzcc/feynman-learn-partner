@@ -1,3 +1,5 @@
+import { useThreadWrites } from './use-thread-writes'
+import type { WriteIssue } from './conversations-context'
 import { useOrganizationActions } from './use-organization-actions'
 import { useConversationActions } from './use-conversation-actions'
 import { errorMessage } from './conversation-error'
@@ -129,7 +131,33 @@ export function ConversationsProvider({
     (id: string) => dirtyThreadIdsRef.current.has(id),
     [],
   )
+  const [writeIssues, setIssues] = useState<WriteIssue[]>([])
+  const issue = useCallback(
+    (next: WriteIssue) => {
+      if (scope.signal.aborted) return
+      setIssues(old => {
+        const rest = old.filter(
+          item =>
+            item.id !== next.id ||
+            item.operation !== next.operation ||
+            item.messageId !== next.messageId,
+        )
+        return next.message ? [...rest, next] : rest
+      })
+    },
+    [scope],
+  )
+  const dismissIssue = useCallback(
+    (item: WriteIssue) => setIssues(old => old.filter(e => e !== item)),
+    [],
+  )
+  const isGenerating = useCallback(
+    (id: string) => runtimeStore.getState().runningThreadIds.includes(id),
+    [runtimeStore],
+  )
   const controls: ConversationControls = {
+    issue,
+    isGenerating,
     intent,
     getLoadedId,
     scope,
@@ -167,10 +195,11 @@ export function ConversationsProvider({
     }),
     [scope, actions, clearFailedMove],
   )
+  const navigationActions = useConversationNavigation(controls, openDraft)
   const { select, applyConversation, loading, loadFailed, retry } =
-    useConversationNavigation(controls, openDraft)
+    navigationActions
   const {
-    fork,
+    isSavingModel,
     remove,
     rename,
     updateModelConfig,
@@ -180,6 +209,11 @@ export function ConversationsProvider({
     openDraft,
     applyConversation,
     stopAndSettle,
+  )
+  const { fork, forkingMessageId } = useThreadWrites(
+    controls,
+    navigationActions,
+    isSavingModel,
   )
   const retryNavigation = useCallback(() => {
     if (navigationError) void select(navigationError.id)
@@ -220,6 +254,9 @@ export function ConversationsProvider({
       create,
       ensureDraftThread,
       fork,
+      forkingMessageId,
+      writeIssues,
+      dismissIssue,
       select,
       rename,
       remove,
@@ -243,6 +280,9 @@ export function ConversationsProvider({
       ensureDraftThread,
       error,
       fork,
+      forkingMessageId,
+      writeIssues,
+      dismissIssue,
       loadedThreadId,
       loading,
       navigation,

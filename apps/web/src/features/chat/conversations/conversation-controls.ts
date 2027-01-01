@@ -7,6 +7,8 @@ export type ConversationControls = {
   intent: ReturnType<
     typeof import('./use-navigation-intent').useNavigationIntent
   >['intent']
+  issue: (issue: import('./conversations-context').WriteIssue) => void
+  isGenerating: (id: string) => boolean
   getLoadedId: () => string | null
   scope: Scope
   pathname: string

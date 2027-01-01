@@ -102,7 +102,7 @@ export const Assistant = ({
   const workflowBlocked =
     knowledgeDoc?.threadId === threadId && knowledgeDoc.blocksSend
   const canEditInput = !sendDisabledReason
-  const canSend = canEditInput && !workflowBlocked
+  const canSend = canEditInput && !workflowBlocked && !actions?.forkingMessageId
   const reason =
     sendDisabledReason ??
     (workflowBlocked

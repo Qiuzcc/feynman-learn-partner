@@ -56,6 +56,7 @@ export function useConversationNavigation(
     pathname,
     loadedThreadId,
     intent,
+    issue,
     getLoadedId,
     setPage,
     setLoadedThreadId,
@@ -324,6 +325,40 @@ export function useConversationNavigation(
     else void select(id, 'url')
   }, [pathname, scope, loadedThreadId, intent, select, openDraft])
 
+  const offerFork = useCallback(
+    (
+      sourceId: string,
+      sequence: number,
+      result: import('@/lib/http/rpc-types').ForkConversationResponse,
+    ) => {
+      if (
+        scope.signal.aborted ||
+        intent.sequence() !== sequence ||
+        intent.read() ||
+        routeId() !== sourceId ||
+        getLoadedId() !== sourceId
+      )
+        return
+      const id = result.conversation.id
+      const ticket = intent.begin('fork', id, 'committing')
+      void commit(ticket, id, false, {
+        messages: result.messages,
+        hasMore: false,
+        nextCursor: null,
+      })
+        .catch(() => {
+          if (intent.current(ticket.sequence))
+            issue({
+              id,
+              operation: 'fork',
+              message: '分支已创建，可从会话列表打开',
+            })
+        })
+        .finally(() => intent.finish(ticket.sequence))
+    },
+    [scope, intent, routeId, getLoadedId, commit, issue],
+  )
+
   function retry() {
     initialLoadRef.current = null
     setError(null)
@@ -331,5 +366,13 @@ export function useConversationNavigation(
     setLoadFailed(false)
     setAttempt(value => value + 1)
   }
-  return { select, applyConversation, loading, loadFailed, retry }
+  return {
+    offerFork,
+    sequence: intent.sequence,
+    select,
+    applyConversation,
+    loading,
+    loadFailed,
+    retry,
+  }
 }

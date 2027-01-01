@@ -29,6 +29,7 @@ import { useModelOptions } from '@/features/settings/models/use-model-options'
 import { Assistant } from '../components/assistant'
 import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 
+import { blocksGeneration } from '../conversations/organization-writes'
 import { createChatTransport } from './chat-transport'
 import { getConversationMessages } from '../conversations/api'
 import { collapseVisibleThreadPath } from '../messages/linear-thread'
@@ -88,6 +89,7 @@ export function ConversationRuntimeSlot({
     tryReserveRun,
     releaseRun,
     fork,
+    forkingMessageId,
   } = useConversationState()
   const canStartRun = useConversations(s => s.canStartRun)
   const scope = useWorkspaceScope()
@@ -219,6 +221,8 @@ export function ConversationRuntimeSlot({
     if (viewTarget) return markMounted(runtimeKey, viewTarget)
   }, [markMounted, runtimeKey, viewTarget])
   const beforeSend = useCallback(async () => {
+    if (blocksGeneration(scope, threadId))
+      throw Error('会话操作进行中，请稍后重试')
     latestRequest.current = null
     retryEdit.current = null
     setIssue(undefined)
@@ -481,6 +485,7 @@ export function ConversationRuntimeSlot({
   ])
 
   const retryOffline = useCallback(() => {
+    if (blocksGeneration(scope, resolvedThreadId)) return
     const chat = chatRef.current
     if (
       !chat ||
@@ -505,7 +510,9 @@ export function ConversationRuntimeSlot({
     void retry.finally(() => {
       offline.current = false
     })
-  }, [scope])
+  }, [scope, resolvedThreadId])
+  const forking = forkingMessageId(resolvedThreadId)
+  const forkDisabled = !!forking || !!organization?.isPending(resolvedThreadId)
   const chatActions = useMemo(
     () => ({
       onEditSubmit: (messageId: string) => {
@@ -519,9 +526,11 @@ export function ConversationRuntimeSlot({
       onEditCancel: () => {
         replaceFromMessageIdRef.current = null
       },
+      forkingMessageId: forking,
+      forkDisabled,
       onFork: (messageId: string) => fork(resolvedThreadId, messageId),
     }),
-    [fork, resolvedThreadId, scope.kind],
+    [fork, forking, forkDisabled, resolvedThreadId, scope.kind],
   )
 
   return (

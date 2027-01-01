@@ -78,16 +78,16 @@
 
 **接口** `activeThreadWrite(scope: Scope, id: string): string | null` 只读现有同步锁。`useThreadWrites(controls: ConversationControls, navigation: WriteNavigation)` 提供 fork、`forkingMessageId(id: string): string | null` 和对象错误。`WriteNavigation` 提供 `sequence(): number` 及 `offerFork(sourceId: string, sequence: number, result: ForkConversationResponse): void`。错误用 `{ id: string, operation: 'rename' | 'fork' | 'delete', message: string, messageId?: string }`，按对象与操作清理。`ThreadActions` 增加 `forkingMessageId?: string | null`、`forkDisabled?: boolean`。
 
-- [ ] 运行 `pnpm --filter web test conversations-provider use-organization-actions conversation-runtime-slot chat-runtime-integration thread-actions conversation-list` 建立基线。
-- [ ] 在真实 Provider 增加 `it('publishes a fork once without stealing focus after A to B to A')`。延迟分支，同步双击再切走并回来。断言 `expect(apiMocks.forkConversation).toHaveBeenCalledTimes(1)`、`expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')`，列表含唯一新行、源消息进度可恢复。保留原地成功零额外历史读取的用例。
-- [ ] 用 `it('blocks only conflicting writes and allows typing during fork')` 覆盖同一会话的分支、模型队列、改名、移动和发送双向冲突。另一会话写入能完成。真实输入框断言 `expect(input).toBeEnabled()`、`expect(send).toBeDisabled()`、`expect(requests).toHaveLength(0)`。补测已创建但跳转失败、切换身份、分支失败后按钮恢复，读取实际 Mutation 记录断言 `expect(forkMutation.state.data).not.toHaveProperty('messages')`，选用只返回新 ID 的结果。
-- [ ] 复跑本项命令，确认旧逻辑抢回导航或阻止选择、失去局部进度。
-- [ ] 从 useConversationActions 移出 fork。将 `runExclusive(scope, 'thread', id, 'fork:' + messageId, work)` 包在 mutateAsync 外，使用 `['chat','message','fork']` 和 `{ id, messageId, sequence }`。在 mutationFn 内接收完整结果，校验原 Scope，分页模式合并 applyRow 并核对所属页，legacy 用 upsert。仅向缓存返回 `{ id: string }`。后台合并不得触发 reveal。导航与核对独立捕获失败，不让它们延长写锁或触发第二个 POST。
-- [ ] 用 Task 1 序号和实时路由判定 offerFork。仍在来源、序号相同且无其他导航时，以返回消息、`hasMore=false`、`nextCursor=null` 提交新会话。否则立即丢弃正文，不创建后台实例。打开失败提示“分支已创建，可从会话列表打开”，重试只读历史。响应丢失时核对列表，不靠标题猜测成功。
-- [ ] 由 useMutationState 投影源 ID 和消息 ID。保留 thread 前缀的组织写入订阅，另行合并 fork 的冲突资格。将操作错误的 set/clear 入口放在 Provider，改名和分支共用，按 id、operation 和 messageId 区分。通过现有模型保存队列提供 `isSavingModel(id: string): boolean` 供命令准入，反向检查同步锁。改名错误转至行内，分支错误由消息附近或侧栏承接，原错误映射继续生效。删除暂留旧入口并复用相同的 thread 锁。
-- [ ] Slot 将状态下传 Assistant 与 ThreadActions，去掉消息组件本地 forking。禁止源会话生成中或已占位时分支。分支期间保留 canEditInput，限制 canSend、编辑提交、离线重试和重新生成。发起发送前同步检查锁，不能只检查已渲染的 disabled。其他会话保持独立。
-- [ ] 复跑本项命令，预期全绿。确认同一请求只有一次合并和一次导航，Scope 退出后无副作用。
-- [ ] 完成全局检查并提交 `refactor(chat): 按消息管理分支创建并保护最新选择`。
+- [x] 运行 `pnpm --filter web test conversations-provider use-organization-actions conversation-runtime-slot chat-runtime-integration thread-actions conversation-list` 建立基线。
+- [x] 在真实 Provider 增加 `it('publishes a fork once without stealing focus after A to B to A')`。延迟分支，同步双击再切走并回来。断言 `expect(apiMocks.forkConversation).toHaveBeenCalledTimes(1)`、`expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')`，列表含唯一新行、源消息进度可恢复。保留原地成功零额外历史读取的用例。
+- [x] 用 `it('blocks only conflicting writes and allows typing during fork')` 覆盖同一会话的分支、模型队列、改名、移动和发送双向冲突。另一会话写入能完成。真实输入框断言 `expect(input).toBeEnabled()`、`expect(send).toBeDisabled()`、`expect(requests).toHaveLength(0)`。补测已创建但跳转失败、切换身份、分支失败后按钮恢复，读取实际 Mutation 记录断言 `expect(forkMutation.state.data).not.toHaveProperty('messages')`，选用只返回新 ID 的结果。
+- [x] 复跑本项命令，确认旧逻辑抢回导航或阻止选择、失去局部进度。
+- [x] 从 useConversationActions 移出 fork。将 `runExclusive(scope, 'thread', id, 'fork:' + messageId, work)` 包在 mutateAsync 外，使用 `['chat','message','fork']` 和 `{ id, messageId, sequence }`。在 mutationFn 内接收完整结果，校验原 Scope，分页模式合并 applyRow 并核对所属页，legacy 用 upsert。仅向缓存返回 `{ id: string }`。后台合并不得触发 reveal。导航与核对独立捕获失败，不让它们延长写锁或触发第二个 POST。
+- [x] 用 Task 1 序号和实时路由判定 offerFork。仍在来源、序号相同且无其他导航时，以返回消息、`hasMore=false`、`nextCursor=null` 提交新会话。否则立即丢弃正文，不创建后台实例。打开失败提示“分支已创建，可从会话列表打开”，重试只读历史。响应丢失时核对列表，不靠标题猜测成功。
+- [x] 由 useMutationState 投影源 ID 和消息 ID。保留 thread 前缀的组织写入订阅，另行合并 fork 的冲突资格。将操作错误的 set/clear 入口放在 Provider，改名和分支共用，按 id、operation 和 messageId 区分。通过现有模型保存队列提供 `isSavingModel(id: string): boolean` 供命令准入，反向检查同步锁。改名错误转至行内，分支错误由消息附近或侧栏承接，原错误映射继续生效。删除暂留旧入口并复用相同的 thread 锁。
+- [x] Slot 将状态下传 Assistant 与 ThreadActions，去掉消息组件本地 forking。禁止源会话生成中或已占位时分支。分支期间保留 canEditInput，限制 canSend、编辑提交、离线重试和重新生成。发起发送前同步检查锁，不能只检查已渲染的 disabled。其他会话保持独立。
+- [x] 复跑本项命令，预期全绿。确认同一请求只有一次合并和一次导航，Scope 退出后无副作用。
+- [x] 完成全局检查并提交 `refactor(chat): 按消息管理分支创建并保护最新选择`。
 
 ### Task 4：让删除后的本地清理精确到单个会话
 

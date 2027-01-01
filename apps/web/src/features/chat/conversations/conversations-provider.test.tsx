@@ -1,3 +1,4 @@
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import { ConversationApiError } from '@/lib/http/request'
 import { useConversationList } from './use-conversation-list'
 import { ConversationsProvider } from './conversations-provider'
@@ -107,7 +108,9 @@ function Probe() {
       </button>
       <output data-testid="selected">{conversations.selectedThreadId}</output>
       <output data-testid="loaded">{conversations.loadedThreadId ?? ''}</output>
-      <output data-testid="error">{conversations.error ?? ''}</output>
+      <output data-testid="error">
+        {conversations.error ?? conversations.writeIssues?.[0]?.message ?? ''}
+      </output>
       <output data-testid="pending">{String(conversations.pending)}</output>
       <output data-testid="welcome-suggestions">
         {(conversations.welcomeSuggestions ?? []).join('|')}
@@ -468,6 +471,58 @@ describe('ConversationsProvider', () => {
       'thread-a',
       expect.objectContaining({ limit: 50 }),
     )
+  })
+
+  it('publishes a fork once without stealing focus after A to B to A', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    const fork = Promise.withResolvers<unknown>()
+    apiMocks.forkConversation.mockReturnValueOnce(fork.promise)
+    await user.dblClick(screen.getByText('fork-a'))
+    await user.click(screen.getByText('update-model'))
+    await user.click(screen.getByText('select-b'))
+    await waitForLoaded('thread-b')
+    await user.click(screen.getByText('select-a'))
+    await waitForLoaded('thread-a')
+    await act(async () =>
+      fork.resolve({
+        conversation: { ...conversationA, id: 'thread-c', title: 'Branch' },
+        messages: [message('branch', 'private')],
+      }),
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('titles')).toHaveTextContent('Branch'),
+    )
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
+    expect(apiMocks.updateConversationModelConfig).not.toHaveBeenCalled()
+    expect(apiMocks.forkConversation).toHaveBeenCalledTimes(1)
+    const entries = getWorkspaceQueryClient(testScope)
+      .getMutationCache()
+      .findAll({ mutationKey: ['chat', 'message', 'fork'] })
+    expect(entries).toHaveLength(1)
+    expect(entries[0]?.state.data).toEqual({ id: 'thread-c' })
+  })
+
+  it('discards a fork result when its workspace exits', async () => {
+    const controller = new AbortController()
+    testScope = { ...testScope, signal: controller.signal }
+    const fork = Promise.withResolvers<unknown>()
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    await renderProvider()
+    await waitForLoaded('thread-a')
+    apiMocks.forkConversation.mockReturnValueOnce(fork.promise)
+    await userEvent.click(screen.getByText('fork-a'))
+    await act(async () => {
+      controller.abort()
+      fork.resolve({
+        conversation: { ...conversationA, id: 'branch', title: 'Branch' },
+        messages: [],
+      })
+    })
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
+    expect(screen.getByTestId('titles')).not.toHaveTextContent('Branch')
   })
 
   it('opens a forked conversation using the returned history', async () => {

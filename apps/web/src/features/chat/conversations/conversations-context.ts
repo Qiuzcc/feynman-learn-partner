@@ -13,6 +13,12 @@ import type { ChatRuntimeRegistry } from './chat-runtime-registry'
 
 export const DRAFT_THREAD_ID = 'new'
 
+export type WriteIssue = {
+  id: string
+  operation: 'rename' | 'fork' | 'delete'
+  message: string
+  messageId?: string
+}
 export type ConversationsContextValue = Pick<
   ChatRuntimeRegistry,
   | 'records'
@@ -53,6 +59,9 @@ export type ConversationsContextValue = Pick<
   retryMove?: (threadId: string) => Promise<void>
   create: () => void
   ensureDraftThread: (runtimeKey: string) => Promise<string>
+  forkingMessageId: (id: string) => string | null
+  writeIssues: WriteIssue[]
+  dismissIssue: (issue: WriteIssue) => void
   fork: (threadId: string, messageId: string) => Promise<boolean>
   select: (threadId: string) => Promise<boolean>
   rename: (threadId: string, title: string) => Promise<boolean>
