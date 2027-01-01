@@ -132,8 +132,13 @@ export function ConversationList({
             <span
               role="status"
               aria-label="正在删除"
-              className="size-2 shrink-0 animate-pulse rounded-full bg-muted-foreground"
-            />
+              className={cn(
+                'grid shrink-0 place-items-center',
+                row?.pinnedAt ? 'size-3.5' : 'size-1.5',
+              )}
+            >
+              <span className="size-1.5 animate-pulse rounded-full bg-muted-foreground motion-reduce:animate-none" />
+            </span>
           ) : sidebar?.state.byId.get(conversation.id)?.pinnedAt ? (
             <Pin className="size-3.5 shrink-0 text-primary" />
           ) : (

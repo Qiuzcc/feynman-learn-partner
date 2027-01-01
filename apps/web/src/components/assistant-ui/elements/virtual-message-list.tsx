@@ -5,6 +5,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useState,
   useRef,
   type ComponentProps,
   type RefObject,
@@ -63,6 +64,9 @@ export function VirtualMessageList({
     () => (idsKey.length === 0 ? [] : idsKey.split('\u0000')),
     [idsKey],
   )
+  // History mounts under the loading mask. Never transition its inherited
+  // visibility when the mask is removed. Keep entry effects for new replies.
+  const [historyIds] = useState(() => new Set(ids))
   const count = ids.length
   const firstId = ids[0] ?? null
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual 返回值无法安全 memo（已知库限制），本组件已用 useMemo/refs 手动控制重渲染。
@@ -213,6 +217,11 @@ export function VirtualMessageList({
             <div
               key={item.key}
               data-index={item.index}
+              className={
+                historyIds.has(ids[item.index]!)
+                  ? '[&_[data-role]]:animate-none [&_[data-role]]:transition-none'
+                  : undefined
+              }
               data-last-message={item.index === count - 1 || undefined}
               ref={virtualizer.measureElement}
               style={{

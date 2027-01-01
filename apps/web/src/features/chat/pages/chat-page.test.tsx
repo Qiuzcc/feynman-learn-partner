@@ -190,6 +190,7 @@ function createValue(
     navigation: null,
     navigationError: null,
     retryNavigation: vi.fn(),
+    dismissNavigationError: vi.fn(),
     writeIssues: [],
     dismissIssue: vi.fn(),
     forkingMessageId: () => null,
@@ -524,6 +525,18 @@ describe('ChatRoute', () => {
     await renderRoute(createValue({ activeRuntimeKey: null }))
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByRole('status')).toBeInTheDocument()
+  })
+
+  it('offers dismissal instead of a dead retry for a removed target', async () => {
+    await renderRoute(
+      createValue({
+        navigationError: { id: 'thread-b', message: 'gone' },
+        error: 'gone',
+        isDeleted: id => id === 'thread-b',
+      }),
+    )
+    expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
+    expect(screen.getByRole('button', { name: '关闭' })).toBeEnabled()
   })
 
   it('renders a history skeleton during navigation', async () => {

@@ -485,6 +485,54 @@ describe('ConversationsProvider', () => {
     )
   })
 
+  it('does not re-open a late route commit after a newer successful choice', async () => {
+    const c = { ...conversationB, id: 'thread-c', title: 'Conversation C' }
+    apiMocks.listConversations.mockResolvedValue([
+      conversationA,
+      conversationB,
+      c,
+    ])
+    const { router } = await renderProvider()
+    await waitForLoaded('thread-a')
+    const hold = Promise.withResolvers<void>()
+    const navigate = router.navigate.bind(router)
+    const spy = vi
+      .spyOn(router, 'navigate')
+      .mockImplementationOnce(async options => {
+        await hold.promise
+        return navigate(options)
+      })
+    await userEvent.click(screen.getByText('select-b'))
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1))
+    await userEvent.click(screen.getByText('select-c'))
+    await waitForLoaded('thread-c')
+    await act(async () => hold.resolve())
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-c')
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-c')
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(3)
+  })
+
+  it('allows opening a created fork by reading after its route commit fails', async () => {
+    apiMocks.listConversations.mockResolvedValue([conversationA])
+    const { router } = await renderProvider()
+    await waitForLoaded('thread-a')
+    vi.spyOn(router, 'navigate').mockRejectedValueOnce(Error('blocked'))
+    apiMocks.forkConversation.mockResolvedValueOnce({
+      conversation: conversationB,
+      messages: [],
+    })
+    await userEvent.click(screen.getByText('fork-a'))
+    await waitFor(() =>
+      expect(screen.getByTestId('error')).toHaveTextContent('分支已创建'),
+    )
+    expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
+    await userEvent.click(screen.getByText('select-b'))
+    await waitForLoaded('thread-b')
+    expect(apiMocks.forkConversation).toHaveBeenCalledTimes(1)
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('error')).toBeEmptyDOMElement()
+  })
+
   it('publishes a fork once without stealing focus after A to B to A', async () => {
     const user = userEvent.setup()
     apiMocks.listConversations.mockResolvedValue([conversationA, conversationB])
@@ -581,7 +629,7 @@ describe('ConversationsProvider', () => {
       new ConversationApiError(
         '上下文记忆重建失败',
         500,
-        undefined,
+        { messages: ['private'] },
         'OM_REBUILD_FAILED',
       ),
       '暂时无法处理会话记录，请稍后重试。',
@@ -600,6 +648,11 @@ describe('ConversationsProvider', () => {
       await waitFor(() =>
         expect(screen.getByTestId('error')).toHaveTextContent(message),
       )
+      const entry = getWorkspaceQueryClient(testScope)
+        .getMutationCache()
+        .find({ mutationKey: ['chat', 'message', 'fork'] })
+      expect(entry?.state.error?.message).toBe(message)
+      expect(entry?.state.error).not.toHaveProperty('results')
       expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-a')
     },
   )
@@ -1056,9 +1109,16 @@ describe('ConversationsProvider', () => {
     expect(screen.getByTestId('error')).not.toBeEmptyDOMElement()
     expect(screen.getByTestId('loaded')).toBeEmptyDOMElement()
     expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(2)
+    apiMocks.getConversationMessages.mockRejectedValueOnce(
+      new Error('still offline'),
+    )
+    await userEvent.click(screen.getByText('retry-read'))
+    expect(screen.getByTestId('pathname')).toHaveTextContent('/chat/thread-b')
+    expect(screen.getByTestId('error')).toHaveTextContent('still offline')
+    expect(apiMocks.listConversations).toHaveBeenCalledTimes(2)
     await userEvent.click(screen.getByText('retry-read'))
     await waitForLoaded('thread-b')
-    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(3)
+    expect(apiMocks.getConversationMessages).toHaveBeenCalledTimes(4)
     expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(1)
   })
 
@@ -1098,15 +1158,75 @@ describe('ConversationsProvider', () => {
     expect(apiMocks.deleteConversation).not.toHaveBeenCalled()
     await act(async () => model.resolve(conversationA))
     apiMocks.deleteConversation.mockRejectedValueOnce(
-      new ConversationApiError('busy', 409),
+      new ConversationApiError('Conversation has an active knowledge run', 409),
     )
     await userEvent.click(screen.getByText('remove-a'))
     await waitFor(() =>
       expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(1),
     )
     expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
-    expect(screen.getByTestId('error')).not.toBeEmptyDOMElement()
+    expect(screen.getByTestId('error')).toHaveTextContent(
+      '请先完成或取消该会话的知识文档任务',
+    )
   })
+
+  it.each([403, 404])(
+    'drops an inaccessible history target on %i',
+    async status => {
+      apiMocks.listConversations.mockResolvedValue([
+        conversationA,
+        conversationB,
+      ])
+      await renderProvider()
+      await waitForLoaded('thread-a')
+      apiMocks.getConversationMessages.mockRejectedValueOnce(
+        new ConversationApiError('gone', status),
+      )
+      await userEvent.click(screen.getByText('select-b'))
+      await waitFor(() =>
+        expect(screen.getByTestId('error')).not.toBeEmptyDOMElement(),
+      )
+      expect(screen.getByTestId('titles')).not.toHaveTextContent(
+        'Conversation B',
+      )
+      expect(screen.getByTestId('loaded')).toHaveTextContent('thread-a')
+    },
+  )
+
+  it.each([409, 503])(
+    'offers a read retry when deleting the only recovery target fails (%i)',
+    async status => {
+      apiMocks.listConversations
+        .mockResolvedValueOnce([conversationA, conversationB])
+        .mockResolvedValue([conversationB])
+      await renderProvider()
+      await waitForLoaded('thread-a')
+      const history = Promise.withResolvers<never>()
+      apiMocks.getConversationMessages.mockReturnValueOnce(history.promise)
+      await userEvent.click(screen.getByText('remove-a'))
+      await waitFor(() =>
+        expect(screen.getByTestId('selected')).toHaveTextContent('thread-b'),
+      )
+      const check = Promise.withResolvers<ConversationDTO>()
+      apiMocks.getConversation.mockReturnValueOnce(check.promise)
+      apiMocks.deleteConversation.mockRejectedValueOnce(
+        new ConversationApiError('busy', status),
+      )
+      await userEvent.click(screen.getByText('remove-b'))
+      await act(async () => history.reject(Error('cancelled')))
+      if (status === 503) {
+        expect(apiMocks.getConversation).toHaveBeenCalledTimes(1)
+        expect(screen.getByTestId('error')).toBeEmptyDOMElement()
+        await act(async () => check.resolve(conversationB))
+      }
+      await waitFor(() =>
+        expect(screen.getByTestId('error')).not.toBeEmptyDOMElement(),
+      )
+      await userEvent.click(screen.getByText('retry-read'))
+      await waitForLoaded('thread-b')
+      expect(apiMocks.deleteConversation).toHaveBeenCalledTimes(2)
+    },
+  )
 
   it('does not delete while a send reservation is unresolved', async () => {
     apiMocks.listConversations.mockResolvedValue([conversationA])

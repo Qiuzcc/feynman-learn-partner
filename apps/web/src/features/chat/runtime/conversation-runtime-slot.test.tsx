@@ -108,6 +108,7 @@ function contextValue(
     navigation: null,
     navigationError: null,
     retryNavigation: vi.fn(),
+    dismissNavigationError: vi.fn(),
     writeIssues: [],
     dismissIssue: vi.fn(),
     forkingMessageId: () => null,

@@ -15,7 +15,10 @@ import { useLocation } from '@tanstack/react-router'
 
 import type { ConversationMessagesPage } from '@/lib/http/rpc-types'
 
-import { useRuntimeStore } from './chat-runtime-registry'
+import {
+  useRuntimeStore,
+  type ChatRuntimeRecord,
+} from './chat-runtime-registry'
 
 import { Button } from '@/components/ui/button'
 
@@ -74,11 +77,7 @@ export function ConversationsProvider({
     (runtimeKey: string) =>
       new Promise<boolean>(resolve => {
         let finished = false
-        let tracked:
-          | NonNullable<
-              ReturnType<typeof registry.getRuntimeForThread>
-            >['runtime']
-          | undefined
+        let tracked: ChatRuntimeRecord['runtime'] = null
         let detach = () => {}
         function finish(timeout: boolean) {
           if (finished) return
@@ -132,7 +131,8 @@ export function ConversationsProvider({
             item.operation !== next.operation ||
             item.messageId !== next.messageId,
         )
-        return next.message ? [...rest, next] : rest
+        if (next.message) return [...rest, next]
+        return rest.length === old.length ? old : rest
       })
     },
     [scope],
@@ -232,6 +232,7 @@ export function ConversationsProvider({
       navigation,
       navigationError,
       retryNavigation,
+      dismissNavigationError: () => intent.report(null),
       selectedThreadId: navigation ? navigation.targetId : loadedThreadId,
 
       error: navigationError?.message ?? error,
@@ -273,6 +274,7 @@ export function ConversationsProvider({
       navigation,
       navigationError,
       retryNavigation,
+      intent,
       markThreadDirty,
       page,
 

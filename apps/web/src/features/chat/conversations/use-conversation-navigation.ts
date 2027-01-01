@@ -18,7 +18,11 @@ import {
 } from '@/features/chat/conversations/api'
 
 import type { Scope } from '@/lib/workspace'
-import { readPosition, writePosition } from '@/lib/storage/workspace-storage'
+import {
+  clearPositionIfMatches,
+  readPosition,
+  writePosition,
+} from '@/lib/storage/workspace-storage'
 import { ConversationApiError } from '@/lib/http/request'
 
 import type { Navigation, Ticket } from './use-navigation-intent'
@@ -104,7 +108,7 @@ export function useConversationNavigation(
     [activateRuntime, scope, upsert, setLoadedThreadId, setPage, clearDirty],
   )
 
-  const { snapshot, isDeleted, reconcile } = list.sidebar
+  const { snapshot, isDeleted, reconcile, removeRow } = list.sidebar
   const unavailable = useCallback(
     (id: string) => isDeleted(id) || activeThreadWrite(scope, id) === 'delete',
     [scope, isDeleted],
@@ -123,6 +127,13 @@ export function useConversationNavigation(
         await router.navigate({
           to: '/chat/$threadId',
           params: { threadId: id },
+          // A deferred navigation can start building its location after a
+          // newer choice has committed. Stop before it mutates history.
+          state: () => {
+            scope.signal.throwIfAborted()
+            ticket.signal.throwIfAborted()
+            return {}
+          },
           replace,
         })
         if (intent.current(ticket.sequence) && routeId() !== id)
@@ -131,7 +142,7 @@ export function useConversationNavigation(
         if (internal.current === request) internal.current = null
       }
     },
-    [router, intent, routeId],
+    [router, intent, routeId, scope],
   )
 
   const commit = useCallback(
@@ -157,6 +168,7 @@ export function useConversationNavigation(
         if (!row || !page) throw Error('会话已不可用')
         applyConversation(row.conversation, page)
       }
+      issue({ id, operation: 'fork', message: '' })
       return true
     },
     [
@@ -169,6 +181,7 @@ export function useConversationNavigation(
       setLoadedThreadId,
       scope,
       snapshot,
+      issue,
       applyConversation,
     ],
   )
@@ -183,10 +196,24 @@ export function useConversationNavigation(
       if (!conversation) return null
       const page = await loadReadableHistory(scope, id, ticket.signal)
       if (!intent.current(ticket.sequence)) return false
-      if (!page) return null
+      if (!page) {
+        // Only a current history read with a definitive 403/404 can evict this row.
+        removeRow(id)
+        clearPositionIfMatches(scope, 'thread', id)
+        clearDirty(id)
+        return null
+      }
       return commit(ticket, id, replace, page)
     },
-    [commit, intent, getRuntimeForThread, resolveConversation, scope],
+    [
+      commit,
+      intent,
+      getRuntimeForThread,
+      resolveConversation,
+      scope,
+      removeRow,
+      clearDirty,
+    ],
   )
 
   useEffect(() => {
@@ -296,6 +323,29 @@ export function useConversationNavigation(
       if (intent.read()?.targetId !== id) return
       intent.invalidate()
       const fallback = getLoadedId()
+      if (!fallback && routeId()) {
+        // If this was the last candidate, keep the mask until deletion settles.
+        // A confirmed removal starts its own recovery and supersedes this ticket.
+        const version = intent.sequence()
+        return () => {
+          if (
+            scope.signal.aborted ||
+            intent.sequence() !== version ||
+            getLoadedId() ||
+            !routeId() ||
+            isDeleted(id)
+          )
+            return
+          const ticket = intent.begin('delete', id, 'committing')
+          void changeRoute(id, true, ticket)
+            .catch(() => {})
+            .finally(() => {
+              if (!intent.current(ticket.sequence)) return
+              intent.report({ id, message: '会话加载已中断，请重试' })
+              intent.finish(ticket.sequence)
+            })
+        }
+      }
       if (fallback && routeId() === id && id !== fallback) {
         const ticket = intent.begin('delete', fallback, 'committing')
         void changeRoute(fallback, true, ticket)
@@ -306,7 +356,7 @@ export function useConversationNavigation(
           .finally(() => intent.finish(ticket.sequence))
       }
     },
-    [intent, routeId, getLoadedId, changeRoute],
+    [intent, routeId, getLoadedId, changeRoute, isDeleted, scope],
   )
   const onRemoved = useCallback(
     (id: string) => {
@@ -387,6 +437,10 @@ export function useConversationNavigation(
               writePosition(scope, 'thread', fallback)
             intent.report({ id, message })
           }
+        } else if (!fallback && routeId() === id && !unavailable(id)) {
+          // A failed retry on the recovery URL stays on that URL. A new
+          // selection, not a repeated list refresh, chooses another thread.
+          intent.report({ id, message })
         } else if (!fallback && routeId()) {
           await recoverSelection(new Set([id]), { id, message })
         } else openDraft(true)

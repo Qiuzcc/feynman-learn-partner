@@ -51,6 +51,7 @@ export type ConversationsContextValue = Pick<
   navigation: import('./use-navigation-intent').Navigation | null
   navigationError: import('./use-navigation-intent').NavigationError | null
   retryNavigation: () => void
+  dismissNavigationError: () => void
   loadedThreadId: string | null
   page: ConversationMessagesPage
   loading: boolean

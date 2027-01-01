@@ -82,6 +82,7 @@ export function ChatPage({
     selectedThreadId,
     navigationError,
     retryNavigation,
+    dismissNavigationError,
     error,
   } = useConversationState()
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
@@ -90,7 +91,9 @@ export function ChatPage({
   const knowledgeDoc = useOptionalKnowledgeDocContext()
   const panelRequest = useKnowledgeDocPanelRequest()
   const previousThreadIdRef = useRef(loadedThreadId)
-  const selected = navigation ? selectedThreadId : loadedThreadId
+  const selected = navigation
+    ? selectedThreadId
+    : (loadedThreadId ?? navigationError?.id)
   const isDraft = selected === DRAFT_THREAD_ID
   const mismatch =
     !!navigation ||
@@ -256,9 +259,12 @@ export function ChatPage({
                 className="bg-destructive/10 text-destructive absolute inset-x-4 top-4 z-20 rounded-md border p-3 text-meta"
               >
                 {error}
-                {navigationError && (
-                  <button onClick={retryNavigation}>重试</button>
-                )}
+                {navigationError &&
+                  (isDeleted(navigationError.id) ? (
+                    <button onClick={dismissNavigationError}>关闭</button>
+                  ) : (
+                    <button onClick={retryNavigation}>重试</button>
+                  ))}
               </div>
             ) : null}
             {busy ? (
