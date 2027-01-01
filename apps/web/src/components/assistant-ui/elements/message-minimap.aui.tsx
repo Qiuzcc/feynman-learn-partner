@@ -323,7 +323,6 @@ export const MessageMinimap: FC<MessageMinimapProps> = ({
   )
 
   const visible = shouldShowMessageMinimap(
-    turns.length,
     metrics.scrollHeight,
     metrics.clientHeight,
   )

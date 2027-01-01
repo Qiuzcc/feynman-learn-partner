@@ -82,11 +82,10 @@ export function getMessageRailMaxBars(railHeight: number): number {
 }
 
 export function shouldShowMessageMinimap(
-  turnCount: number,
   scrollHeight: number,
   clientHeight: number,
 ): boolean {
-  return turnCount >= 2 && scrollHeight >= clientHeight + 1
+  return scrollHeight > clientHeight * 2
 }
 
 export function summarizeMessageParts(

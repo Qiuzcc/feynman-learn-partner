@@ -203,7 +203,7 @@ afterEach(() => {
 })
 
 describe('MessageMinimap integration', () => {
-  it('stays hidden when multiple messages still form a single conversation turn', async () => {
+  it('jumps to the start of a single long turn', async () => {
     vi.stubGlobal('ResizeObserver', TestResizeObserver)
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
       setTimeout(() => callback(Date.now()), 0),
@@ -222,7 +222,7 @@ describe('MessageMinimap integration', () => {
         parts: [{ type: 'text', text: '回复二' }],
       },
     ]
-    const { viewport } = createViewport({ height: 600, scrollHeight: 1200 })
+    const { viewport } = createViewport({ height: 600, scrollHeight: 1800 })
     const navigationRef = {
       current: {
         jumpToMessageIndex: vi.fn(),
@@ -231,17 +231,11 @@ describe('MessageMinimap integration', () => {
     }
 
     render(<MessageMinimap viewport={viewport} navigationRef={navigationRef} />)
-    await waitFor(() => expect(observers.at(-1)?.observed).toContain(viewport))
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 0))
-    })
-
-    expect(
-      screen.queryByRole('group', { name: '消息缩略轨' }),
-    ).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button'))
+    expect(navigationRef.current.jumpToMessageIndex).toHaveBeenCalledWith(0)
   })
 
-  it('observes message content and appears when streaming crosses one screen', async () => {
+  it('observes message content and appears when streaming exceeds two screens', async () => {
     vi.stubGlobal('ResizeObserver', TestResizeObserver)
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
       setTimeout(() => callback(Date.now()), 0),
@@ -250,7 +244,7 @@ describe('MessageMinimap integration', () => {
     setMessages(4)
     const { viewport, virtualMessages, footer } = createViewport({
       height: 600,
-      scrollHeight: 600,
+      scrollHeight: 1200,
     })
     const navigationRef = {
       current: {
@@ -268,7 +262,7 @@ describe('MessageMinimap integration', () => {
     expect(observer.observed).toContain(virtualMessages)
     expect(observer.observed).toContain(footer)
     Object.defineProperty(viewport, 'scrollHeight', {
-      value: 601,
+      value: 1201,
       configurable: true,
     })
     act(() => observer.callback([], observer as unknown as ResizeObserver))
@@ -280,14 +274,14 @@ describe('MessageMinimap integration', () => {
     )
   })
 
-  it('hides immediately when a conversation drops to one message', async () => {
+  it('hides immediately when a conversation has no messages', async () => {
     vi.stubGlobal('ResizeObserver', TestResizeObserver)
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
       setTimeout(() => callback(Date.now()), 0),
     )
     vi.stubGlobal('cancelAnimationFrame', clearTimeout)
     setMessages(4)
-    const { viewport } = createViewport({ height: 600, scrollHeight: 1200 })
+    const { viewport } = createViewport({ height: 600, scrollHeight: 1800 })
     const navigationRef = {
       current: {
         jumpToMessageIndex: vi.fn(),
@@ -304,13 +298,7 @@ describe('MessageMinimap integration', () => {
       ).toBeInTheDocument(),
     )
 
-    mocks.state.thread.messages = [
-      {
-        id: 'a0',
-        role: 'assistant',
-        parts: [{ type: 'text', text: '长回复' }],
-      },
-    ]
+    mocks.state.thread.messages = []
     rerender(
       <MessageMinimap viewport={viewport} navigationRef={navigationRef} />,
     )
@@ -330,7 +318,7 @@ describe('MessageMinimap integration', () => {
     const { viewport } = createViewport({
       width: 380,
       height: 600,
-      scrollHeight: 1200,
+      scrollHeight: 1800,
       scrollTop: 500,
     })
     const navigationRef = {
