@@ -10,7 +10,14 @@ import {
   type AssistantRuntime,
 } from '@assistant-ui/react'
 import { useAISDKChat, useChatRuntime } from '@assistant-ui/ai-sdk'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import type {
@@ -22,6 +29,7 @@ import { useModelOptions } from '@/features/settings/models/use-model-options'
 import { Assistant } from '../components/assistant'
 import { useChatRuntimeViewTarget } from './chat-runtime-view-context'
 
+import { blocksGeneration } from '../conversations/organization-writes'
 import { createChatTransport } from './chat-transport'
 import { getConversationMessages } from '../conversations/api'
 import { collapseVisibleThreadPath } from '../messages/linear-thread'
@@ -81,6 +89,8 @@ export function ConversationRuntimeSlot({
     tryReserveRun,
     releaseRun,
     fork,
+    forkingMessageId,
+    isDeleting,
   } = useConversationState()
   const canStartRun = useConversations(s => s.canStartRun)
   const scope = useWorkspaceScope()
@@ -205,10 +215,15 @@ export function ConversationRuntimeSlot({
     () => welcomeSuggestions.map(prompt => ({ prompt })),
     [welcomeSuggestions],
   )
-  const { target } = useChatRuntimeViewTarget()
+  const { target, markMounted } = useChatRuntimeViewTarget()
   const viewTarget = target?.runtimeKey === runtimeKey ? target.element : null
 
+  useLayoutEffect(() => {
+    if (viewTarget) return markMounted(runtimeKey, viewTarget)
+  }, [markMounted, runtimeKey, viewTarget])
   const beforeSend = useCallback(async () => {
+    if (blocksGeneration(scope, threadId))
+      throw Error('会话操作进行中，请稍后重试')
     latestRequest.current = null
     retryEdit.current = null
     setIssue(undefined)
@@ -471,6 +486,7 @@ export function ConversationRuntimeSlot({
   ])
 
   const retryOffline = useCallback(() => {
+    if (blocksGeneration(scope, resolvedThreadId)) return
     const chat = chatRef.current
     if (
       !chat ||
@@ -495,7 +511,11 @@ export function ConversationRuntimeSlot({
     void retry.finally(() => {
       offline.current = false
     })
-  }, [scope])
+  }, [scope, resolvedThreadId])
+  const forking = forkingMessageId(resolvedThreadId)
+  const deleting = isDeleting(resolvedThreadId)
+  const forkDisabled =
+    deleting || !!forking || !!organization?.isPending(resolvedThreadId)
   const chatActions = useMemo(
     () => ({
       onEditSubmit: (messageId: string) => {
@@ -509,9 +529,11 @@ export function ConversationRuntimeSlot({
       onEditCancel: () => {
         replaceFromMessageIdRef.current = null
       },
+      forkingMessageId: forking,
+      forkDisabled,
       onFork: (messageId: string) => fork(resolvedThreadId, messageId),
     }),
-    [fork, resolvedThreadId, scope.kind],
+    [fork, forking, forkDisabled, resolvedThreadId, scope.kind],
   )
 
   return (
@@ -524,6 +546,7 @@ export function ConversationRuntimeSlot({
               diagnostic={diagnostic}
               onRetryOffline={retryOffline}
               actions={chatActions}
+              deleting={deleting}
               scope={scope}
               threadId={resolvedThreadId}
               modelConfig={modelConfig}

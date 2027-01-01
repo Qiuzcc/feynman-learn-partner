@@ -55,6 +55,7 @@ vi.mock('./chat-runtime-view-context', () => ({
   useChatRuntimeViewTarget: () => {
     const element = document.getElementById('chat-runtime-view')
     return {
+      markMounted: () => () => {},
       target: element
         ? { runtimeKey: 'draft:1', element: element as HTMLDivElement }
         : null,
@@ -103,7 +104,17 @@ function contextValue(
     loadedThreadId: 'new',
     page: { messages: [], hasMore: false, nextCursor: null },
     loading: false,
-    pending: false,
+    selectedThreadId: null,
+    navigation: null,
+    navigationError: null,
+    retryNavigation: vi.fn(),
+    dismissNavigationError: vi.fn(),
+    writeIssues: [],
+    dismissIssue: vi.fn(),
+    forkingMessageId: () => null,
+    verifyDeletion: vi.fn(),
+    isDeleting: () => false,
+    isDeleted: () => false,
     error: null,
     create: vi.fn(),
     ensureDraftThread: vi.fn(async () => 'thread-a'),

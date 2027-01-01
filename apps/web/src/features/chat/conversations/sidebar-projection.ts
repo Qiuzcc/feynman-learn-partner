@@ -14,6 +14,29 @@ export function detach(state: SidebarState, id: string, row?: SidebarRow) {
   return { pages, byId, pinnedIds }
 }
 
+export function removeConfirmedRow(
+  state: SidebarState,
+  id: string,
+): SidebarState {
+  const old = state.byId.get(id)
+  return {
+    ...state,
+    ...detach(state, id),
+    latestThreadId: state.latestThreadId === id ? null : state.latestThreadId,
+    folders: old?.folderId
+      ? state.folders.map(folder =>
+          folder.id !== old.folderId
+            ? folder
+            : {
+                ...folder,
+                totalCount: Math.max(0, folder.totalCount - 1),
+                count: Math.max(0, folder.count - Number(!old.pinnedAt)),
+              },
+        )
+      : state.folders,
+  }
+}
+
 export function placeRow(
   state: SidebarState,
   row: SidebarRow,

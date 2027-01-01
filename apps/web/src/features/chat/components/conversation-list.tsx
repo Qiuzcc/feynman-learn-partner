@@ -15,14 +15,20 @@ import type { ConversationDTO } from '@/lib/http/rpc-types'
 import { groupConversations } from '../conversations/conversation-groups'
 import { RunningIndicator } from './running-indicator'
 
-type ConversationListProps = {
+type ConversationListProps = Partial<
+  Pick<
+    import('../conversations/conversations-context').ConversationsContextValue,
+    'writeIssues' | 'verifyDeletion' | 'dismissIssue' | 'forkingMessageId'
+  >
+> & {
   organization?: OrganizationActions | undefined
   sidebar?: Sidebar | undefined
   reveal?: { id: string } | null | undefined
   onNewInFolder?: (id: string) => void
   conversations: ConversationDTO[]
   selectedId: string | null
-  pending: boolean
+  isDeleting?: (id: string) => boolean
+  blockedDeletionId?: string | null
   runningThreadIds?: string[]
   /** 分组基准时间，默认当前时间；测试注入固定时钟。 */
   now?: Date
@@ -41,7 +47,12 @@ export function ConversationList({
   reveal,
   onNewInFolder,
   selectedId,
-  pending,
+  writeIssues,
+  verifyDeletion,
+  dismissIssue,
+  forkingMessageId,
+  isDeleting,
+  blockedDeletionId,
   runningThreadIds = [],
   now,
   onSelect,
@@ -80,7 +91,13 @@ export function ConversationList({
     title: original,
   }: ConversationDTO) => {
     const normalized = title.trim()
-    if (!normalized || pending || organization?.isPending(threadId)) return
+    if (
+      !normalized ||
+      isDeleting?.(threadId) ||
+      forkingMessageId?.(threadId) ||
+      organization?.isPending(threadId)
+    )
+      return
     if (normalized === original.trim()) {
       setEditingId(null)
       return
@@ -95,6 +112,11 @@ export function ConversationList({
       sidebar?.state.mode === 'paged'
         ? sidebar.state.byId.get(conversation.id)
         : undefined
+    const deleting = !!isDeleting?.(conversation.id)
+    const writing =
+      deleting ||
+      !!forkingMessageId?.(conversation.id) ||
+      !!organization?.isPending(conversation.id)
     const isEditing = editingId === conversation.id
     const isSelected = conversation.id === selectedId
 
@@ -106,7 +128,18 @@ export function ConversationList({
             isSelected ? 'bg-primary-soft/65' : 'hover:bg-accent',
           )}
         >
-          {sidebar?.state.byId.get(conversation.id)?.pinnedAt ? (
+          {deleting ? (
+            <span
+              role="status"
+              aria-label="正在删除"
+              className={cn(
+                'grid shrink-0 place-items-center',
+                row?.pinnedAt ? 'size-3.5' : 'size-1.5',
+              )}
+            >
+              <span className="size-1.5 animate-pulse rounded-full bg-muted-foreground motion-reduce:animate-none" />
+            </span>
+          ) : sidebar?.state.byId.get(conversation.id)?.pinnedAt ? (
             <Pin className="size-3.5 shrink-0 text-primary" />
           ) : (
             <span
@@ -117,7 +150,7 @@ export function ConversationList({
               )}
             />
           )}
-          {runningThreadIds.includes(conversation.id) ? (
+          {!deleting && runningThreadIds.includes(conversation.id) ? (
             <RunningIndicator />
           ) : null}
           {isEditing ? (
@@ -133,7 +166,7 @@ export function ConversationList({
                 className="border-input bg-background w-full rounded-md border px-2 py-1 text-body"
                 value={title}
                 readOnly={organization?.isPending(conversation.id)}
-                disabled={pending}
+                disabled={deleting}
                 onChange={event => setTitle(event.target.value)}
                 autoFocus
               />
@@ -141,14 +174,14 @@ export function ConversationList({
                 <button
                   type="submit"
                   className="bg-primary text-primary-foreground rounded-md px-2 py-1 text-meta disabled:opacity-50"
-                  disabled={pending || organization?.isPending(conversation.id)}
+                  disabled={writing}
                 >
                   保存标题
                 </button>
                 <button
                   type="button"
                   className="rounded-md px-2 py-1 text-meta"
-                  disabled={pending}
+                  disabled={deleting}
                   onClick={() => setEditingId(null)}
                 >
                   取消改名
@@ -168,8 +201,10 @@ export function ConversationList({
                     : 'group-hover:mask-r-from-[calc(100%-4.5rem)] group-hover:mask-r-to-[calc(100%-3.5rem)] group-has-focus-visible:mask-r-from-[calc(100%-4.5rem)] group-has-focus-visible:mask-r-to-[calc(100%-3.5rem)]',
                   isSelected && 'font-medium text-foreground',
                 )}
-                disabled={pending}
-                onClick={() => void onSelect(conversation.id)}
+                aria-disabled={deleting}
+                onClick={() => {
+                  if (!deleting) void onSelect(conversation.id)
+                }}
               >
                 {conversation.title}
                 {hint && (
@@ -182,7 +217,7 @@ export function ConversationList({
                   row={row}
                   folders={sidebar.state.folders}
                   organization={organization}
-                  pending={pending}
+                  disabled={writing}
                   onRename={() => startRename(conversation)}
                   onDelete={() => setDeleteTarget(conversation)}
                 />
@@ -193,7 +228,7 @@ export function ConversationList({
                     aria-label={`重命名 ${conversation.title}`}
                     title={`重命名 ${conversation.title}`}
                     className={ICON_BUTTON_CLASS}
-                    disabled={pending}
+                    disabled={writing}
                     onClick={() => startRename(conversation)}
                   >
                     <Pencil aria-hidden="true" className="size-3.5" />
@@ -203,7 +238,7 @@ export function ConversationList({
                     aria-label={`删除 ${conversation.title}`}
                     title={`删除 ${conversation.title}`}
                     className={cn(ICON_BUTTON_CLASS, 'hover:text-destructive')}
-                    disabled={pending}
+                    disabled={writing}
                     onClick={() => setDeleteTarget(conversation)}
                   >
                     <Trash2 aria-hidden="true" className="size-3.5" />
@@ -241,6 +276,31 @@ export function ConversationList({
           </>
         )}
       </div>
+      {writeIssues?.map(item => (
+        <div
+          role="alert"
+          key={JSON.stringify([item.id, item.operation, item.messageId])}
+          className="px-3 text-meta text-destructive"
+        >
+          {conversations.find(c => c.id === item.id)?.title} {item.message}{' '}
+          {item.action === 'verify-delete' && (
+            <button onClick={() => void verifyDeletion?.(item.id)}>
+              重新核对
+            </button>
+          )}
+          {item.action === 'open-fork' && (
+            <button
+              onClick={() => {
+                dismissIssue?.(item)
+                void onSelect(item.targetId ?? item.id)
+              }}
+            >
+              打开分支
+            </button>
+          )}
+          <button onClick={() => dismissIssue?.(item)}>关闭</button>
+        </div>
+      ))}
       {pinError && (
         <div role="alert" className="px-3 text-meta text-destructive">
           {pinError} <button onClick={() => setPinError('')}>关闭</button>
@@ -300,6 +360,10 @@ export function ConversationList({
           onCancel={() => setDeleteTarget(null)}
           onConfirm={() => {
             setDeleteTarget(null)
+            if (blockedDeletionId === deleteTarget.id) {
+              setPinError('请先完成或取消该会话的知识文档任务')
+              return
+            }
             void onDelete(deleteTarget.id)
           }}
         />

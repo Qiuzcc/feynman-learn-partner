@@ -238,3 +238,66 @@ it('projects an unpin into an unloaded folder without publishing a fake page', a
   expect(state.pages.has('folder')).toBe(false)
   expect(state.pinnedIds).toEqual(['p'])
 })
+
+it('removes pinned and unpinned rows once while an older page resolves', async () => {
+  const a = { ...row('a', 'dir'), pinnedAt: '2026-01-01' },
+    b = row('b', 'dir')
+  const slow = Promise.withResolvers<Response>()
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({
+          pinned: [a],
+          folders: [{ id: 'dir', totalCount: 2, count: 1 }],
+          ungrouped: { items: [], nextCursor: null },
+          latestThreadId: 'a',
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ items: [b], nextCursor: 'older' }))
+      .mockReturnValueOnce(slow.promise),
+  )
+  const store = createSidebarStore({ ...testScope })
+  await store.refresh()
+  await store.loadMore('dir')
+  const load = store.loadMore('dir')
+  store.removeRow('a')
+  store.removeRow('a')
+  expect(store.snapshot().folders[0]).toMatchObject({ totalCount: 1, count: 1 })
+  store.removeRow('b')
+  slow.resolve(Response.json({ items: [b], nextCursor: null }))
+  await load
+  expect(store.snapshot().byId.has('b')).toBe(false)
+  expect(store.snapshot().folders[0]).toMatchObject({ totalCount: 0, count: 0 })
+})
+
+it('makes earlier reconciliation waiters follow the latest snapshot', async () => {
+  const slow = Promise.withResolvers<Response>()
+  const network = vi
+    .fn()
+    .mockReturnValueOnce(slow.promise)
+    .mockResolvedValueOnce(
+      Response.json({
+        pinned: [],
+        folders: [],
+        ungrouped: { items: [row('c', null)], nextCursor: null },
+        latestThreadId: 'c',
+      }),
+    )
+  vi.stubGlobal('fetch', network)
+  const store = createSidebarStore({ ...testScope })
+  const first = store.reconcile().catch(() => null)
+  await waitFor(() => expect(network).toHaveBeenCalledTimes(1))
+  const second = await store.reconcile()
+  expect((await first)?.latestThreadId).toBe('c')
+  expect(second.latestThreadId).toBe('c')
+  slow.resolve(
+    Response.json({
+      pinned: [],
+      folders: [],
+      ungrouped: { items: [], nextCursor: null },
+      latestThreadId: 'a',
+    }),
+  )
+})

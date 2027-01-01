@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouter } from '@tanstack/react-router'
 
 import type { ConversationModelConfigInput } from '@/lib/http/rpc-types'
 
@@ -18,6 +18,8 @@ const DRAFT_PATH = `/chat/${DRAFT_THREAD_ID}`
 export function useDraftConversation(
   {
     scope,
+    intent,
+    setError,
     pathname,
     loadedThreadId,
     setLoadedThreadId,
@@ -64,6 +66,11 @@ export function useDraftConversation(
     [failedMoves, assign],
   )
   const navigate = useNavigate()
+  const router = useRouter()
+  const isDraftRoute = useCallback(
+    () => router.state.location.pathname === DRAFT_PATH,
+    [router],
+  )
   const { setConversations, upsert, refresh } = list
   const {
     activateRuntime,
@@ -92,6 +99,8 @@ export function useDraftConversation(
   const openDraft = useCallback(
     (replace = false, folder?: string) => {
       if (scope.signal.aborted) return
+      intent.invalidate()
+      setError(null)
       // 草稿已就绪：不重置内容，只把 URL 补回草稿路由。
       // 从设置/知识库等其它路由点「新建会话」时，草稿内容可能还在，也必须能回到对话页。
       if (loadedThreadId === DRAFT_THREAD_ID) {
@@ -121,6 +130,8 @@ export function useDraftConversation(
     },
     [
       activateRuntime,
+      intent,
+      setError,
       getRuntimeForThread,
       loadedThreadId,
       openDraftPath,
@@ -151,19 +162,21 @@ export function useDraftConversation(
           draftModelConfig ?? undefined,
         )
         scope.signal.throwIfAborted()
-        setDraftModelConfig(null)
+        if (isRuntimeActive(runtimeKey)) setDraftModelConfig(null)
         updateRuntimeThread(runtimeKey, created.id)
         upsert(created)
         clearDirty(created.id)
         if (isRuntimeActive(runtimeKey)) {
           setPage({ messages: [], hasMore: false, nextCursor: null })
           setLoadedThreadId(created.id)
-          writePosition(scope, 'thread', created.id)
-          navigate({
-            to: '/chat/$threadId',
-            params: { threadId: created.id },
-            replace: true,
-          })
+          if (!intent.read() && isDraftRoute()) {
+            writePosition(scope, 'thread', created.id)
+            navigate({
+              to: '/chat/$threadId',
+              params: { threadId: created.id },
+              replace: true,
+            })
+          }
         }
         if (target?.key === runtimeKey) {
           setTarget(current => (current?.key === runtimeKey ? null : current))
@@ -190,6 +203,8 @@ export function useDraftConversation(
     [
       getRuntimeForThread,
       isRuntimeActive,
+      intent,
+      isDraftRoute,
       loadedThreadId,
       navigate,
       scope,

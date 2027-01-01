@@ -4,9 +4,14 @@ import type { Scope } from '@/lib/workspace'
 import type { ConversationsContextValue as CV } from './conversations-context'
 import type { useConversationList } from './use-conversation-list'
 export type ConversationControls = {
+  intent: ReturnType<
+    typeof import('./use-navigation-intent').useNavigationIntent
+  >['intent']
+  issue: (issue: import('./conversations-context').WriteIssue) => void
+  isGenerating: (id: string) => boolean
+  getLoadedId: () => string | null
   scope: Scope
   pathname: string
-  pending: boolean
   loadedThreadId: string | null
   setLoadedThreadId: (id: string | null) => void
   setPage: (page: ConversationMessagesPage) => void
@@ -14,7 +19,6 @@ export type ConversationControls = {
   isDirty: (id: string) => boolean
   registry: ChatRuntimeRegistry
   list: ReturnType<typeof useConversationList>
-  runTransition: (operation: () => Promise<void>) => Promise<boolean>
   setError: (error: string | null) => void
 }
 export type DraftControls = Required<

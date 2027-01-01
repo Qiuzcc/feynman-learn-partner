@@ -286,8 +286,9 @@ export const AssistantMessage: FC = () => {
 const AssistantActionBar: FC = () => {
   const messageId = useAuiState(s => s.message.id)
   const isRunning = useAuiState(s => s.thread.isRunning)
-  const { onFork } = useContext(ThreadActionsContext)
-  const [forking, setForking] = useState(false)
+  const { onFork, forkDisabled, forkingMessageId } =
+    useContext(ThreadActionsContext)
+  const forking = forkingMessageId === messageId
 
   return (
     <ActionBarPrimitive.Root
@@ -328,15 +329,9 @@ const AssistantActionBar: FC = () => {
       {onFork ? (
         <TooltipIconButton
           tooltip="Fork"
-          disabled={forking || isRunning}
-          onClick={async () => {
-            setForking(true)
-            try {
-              await onFork(messageId)
-            } finally {
-              setForking(false)
-            }
-          }}
+          disabled={forkDisabled || forking || isRunning}
+          aria-busy={forking}
+          onClick={() => void onFork(messageId)}
         >
           {forking ? (
             <Loader2Icon className="size-3.5 animate-spin" />

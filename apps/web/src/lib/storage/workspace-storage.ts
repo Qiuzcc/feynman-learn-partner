@@ -1,7 +1,7 @@
 import type { Scope } from '../workspace'
 
 type Kind = 'thread' | 'settings' | 'folders'
-const fallback = new Map<string, string>()
+const fallback = new Map<string, string | null>()
 
 export function scopeKey(scope: Scope, kind: Kind): string {
   return JSON.stringify([scope.origin, scope.userId, kind])
@@ -30,6 +30,22 @@ export function writePosition(scope: Scope, kind: Kind, value: string): void {
     fallback.delete(key)
   } catch {
     fallback.set(key, value)
+  }
+}
+
+export function clearPositionIfMatches(
+  scope: Scope,
+  kind: Kind,
+  expected: string,
+): void {
+  if (scope.signal.aborted || readPosition(scope, kind) !== expected) return
+  const key = scopeKey(scope, kind)
+  fallback.delete(key)
+  try {
+    const store = storage(kind)
+    if (store.getItem(key) === expected) store.removeItem(key)
+  } catch {
+    fallback.set(key, null)
   }
 }
 

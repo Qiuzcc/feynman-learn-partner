@@ -32,6 +32,7 @@ import { PublicModelMenu } from '@/components/workspace/public-model-menu'
 import { ModelSelector } from './model-selector'
 
 export type AssistantProps = {
+  deleting?: boolean
   diagnostic?: Diagnostic
   issue?: PublicServiceIssue
   onRetryOffline?: () => void
@@ -72,6 +73,7 @@ function DiagnosticCopy({ details }: { details: Diagnostic }) {
   )
 }
 export const Assistant = ({
+  deleting = false,
   diagnostic,
   issue,
   onRetryOffline,
@@ -102,13 +104,14 @@ export const Assistant = ({
   const workflowBlocked =
     knowledgeDoc?.threadId === threadId && knowledgeDoc.blocksSend
   const canEditInput = !sendDisabledReason
-  const canSend = canEditInput && !workflowBlocked
+  const canSend =
+    canEditInput && !deleting && !workflowBlocked && !actions?.forkingMessageId
   const reason =
     sendDisabledReason ??
     (workflowBlocked
       ? '可先输入消息，完成或放弃知识文档生成后再发送'
       : undefined)
-  const startOrOpen = knowledgeDoc?.startOrOpen
+  const startOrOpen = deleting ? undefined : knowledgeDoc?.startOrOpen
   const threadActions = useMemo<ThreadActions>(
     () => ({
       ...actions,

@@ -42,6 +42,27 @@ function requestBody(fetchImpl: ReturnType<typeof fetchReturning>): unknown {
 }
 
 describe('conversation API client', () => {
+  it.each(['caller', 'scope'])(
+    'combines navigation cancellation with %s',
+    async source => {
+      const caller = new AbortController(),
+        scope = new AbortController()
+      const fetchImpl = fetchReturning(
+        jsonResponse({ messages: [], hasMore: false, nextCursor: null }),
+      )
+      await getConversationMessages(
+        { ...testScope, signal: scope.signal },
+        THREAD_ID,
+        { limit: 50, signal: caller.signal },
+        fetchImpl,
+      )
+      const request = fetchImpl.mock.calls[0]
+      expect(String(request?.[0])).not.toContain('signal')
+      ;(source === 'caller' ? caller : scope).abort()
+      expect(request?.[1]?.signal?.aborted).toBe(true)
+    },
+  )
+
   it('creates a conversation with an initial model config', async () => {
     const fetchImpl = fetchReturning(jsonResponse({ conversation }, 201))
     const modelConfig = { modelEntryId: 'model-b' }

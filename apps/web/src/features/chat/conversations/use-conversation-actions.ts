@@ -1,59 +1,28 @@
 import { useMutation } from '@tanstack/react-query'
 import { getWorkspaceQueryClient } from '@/lib/workspace-query'
-import { runExclusive } from './organization-writes'
-import { useState, useCallback, useRef } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { blocksGeneration, runExclusive } from './organization-writes'
+import { useCallback, useRef } from 'react'
 
 import type { ConversationModelConfigInput } from '@/lib/http/rpc-types'
 
 import {
-  CONVERSATION_MESSAGES_PAGE_SIZE,
-  deleteConversation,
-  forkConversation,
-  getConversationMessages,
   renameConversation,
   updateConversationModelConfig,
 } from '@/features/chat/conversations/api'
 
-import { writePosition } from '@/lib/storage/workspace-storage'
-
-import type {
-  ConversationControls,
-  DraftControls,
-} from './conversation-controls'
-import type { useConversationNavigation } from './use-conversation-navigation'
+import type { ConversationControls } from './conversation-controls'
 import { type ConversationsContextValue as CV } from './conversations-context'
-import { parseChatThreadId } from './conversation-path'
+
 import { errorMessage } from './conversation-error'
 
-export function useConversationActions(
-  {
-    scope,
-    pathname,
-    loadedThreadId,
-    setLoadedThreadId,
-    clearDirty,
-    registry,
-    list,
-    setError,
-    runTransition,
-  }: ConversationControls,
-  openDraft: DraftControls['openDraft'],
-  applyConversation: ReturnType<
-    typeof useConversationNavigation
-  >['applyConversation'],
-  stopAndSettle: (key: string) => Promise<boolean>,
-): Pick<
-  CV,
-  'lastDeletedThreadId' | 'remove' | 'fork' | 'rename' | 'updateModelConfig'
-> {
-  const [lastDeletedThreadId, setLastDeletedThreadId] = useState<string | null>(
-    null,
-  )
-  const {
-    sidebar: { reconcile, removeRow, snapshot, invalidate },
-    resolveConversation,
-  } = list
+export function useConversationActions({
+  scope,
+  list,
+  issue,
+}: ConversationControls): Pick<CV, 'rename' | 'updateModelConfig'> & {
+  isSavingModel: (id: string) => boolean
+} {
+  const { snapshot, invalidate } = list.sidebar
   const reordered = useCallback(
     (id: string) => {
       const row = snapshot().byId.get(id)
@@ -61,97 +30,9 @@ export function useConversationActions(
     },
     [invalidate, snapshot],
   )
-  const navigate = useNavigate()
-  const { detachRuntime, getRuntimeForThread, setActiveRuntimeKey } = registry
   const { setConversations, nextTitleRevision, isCurrentTitleRevision } = list
   const modelConfigRevisionRef = useRef(new Map<string, number>())
   const modelConfigQueueRef = useRef(new Map<string, Promise<unknown>>())
-  const fork = useCallback(
-    (threadId: string, messageId: string): Promise<boolean> =>
-      runTransition(async () => {
-        if (scope.signal.aborted) return
-        const result = await forkConversation(scope, threadId, messageId)
-        applyConversation(result.conversation, {
-          messages: result.messages,
-          hasMore: false,
-          nextCursor: null,
-        })
-        reordered(result.conversation.id)
-        navigate({
-          to: '/chat/$threadId',
-          params: { threadId: result.conversation.id },
-        })
-      }),
-    [applyConversation, navigate, scope, runTransition, reordered],
-  )
-
-  const remove = useCallback(
-    (threadId: string) => {
-      void runTransition(() =>
-        runExclusive(scope, 'thread', threadId, 'delete', async () => {
-          if (scope.signal.aborted) return
-          const target = getRuntimeForThread(threadId)
-          if (target) {
-            const timedOut = await stopAndSettle(target.runtimeKey)
-            if (scope.signal.aborted) return
-            if (timedOut) {
-              setError(
-                'Generation did not stop in time; conversation was not deleted',
-              )
-              return
-            }
-          }
-          await deleteConversation(scope, threadId)
-          if (scope.signal.aborted) return
-          if (target) detachRuntime(target.runtimeKey)
-          clearDirty(threadId)
-          removeRow(threadId)
-          setLastDeletedThreadId(threadId)
-          const remaining = await reconcile()
-          if (scope.signal.aborted) return
-
-          const onChatRoute = parseChatThreadId(pathname) !== null
-          if (threadId !== loadedThreadId) return
-          if (!remaining.latestThreadId) return openDraft()
-          const next = await resolveConversation(remaining.latestThreadId)
-          if (!next) return openDraft()
-          const nextRuntime = getRuntimeForThread(next.id)
-          if (nextRuntime) {
-            setActiveRuntimeKey(nextRuntime.runtimeKey)
-            setLoadedThreadId(next.id)
-            writePosition(scope, 'thread', next.id)
-          } else {
-            const history = await getConversationMessages(scope, next.id, {
-              limit: CONVERSATION_MESSAGES_PAGE_SIZE,
-            })
-            applyConversation(next, history)
-          }
-          if (onChatRoute)
-            navigate({ to: '/chat/$threadId', params: { threadId: next.id } })
-        }),
-      )
-    },
-    [
-      applyConversation,
-      detachRuntime,
-      loadedThreadId,
-      navigate,
-      openDraft,
-      getRuntimeForThread,
-      pathname,
-      scope,
-      runTransition,
-      setActiveRuntimeKey,
-      stopAndSettle,
-      reconcile,
-      removeRow,
-      resolveConversation,
-      clearDirty,
-      setLoadedThreadId,
-      setError,
-    ],
-  )
-
   const { mutateAsync: writeTitle } = useMutation(
     {
       mutationKey: ['chat', 'thread', 'rename'],
@@ -182,18 +63,19 @@ export function useConversationActions(
   const rename = useCallback(
     async (id: string, title: string): Promise<boolean> => {
       if (scope.signal.aborted) return false
-      setError(null)
+      issue({ id, operation: 'rename', message: '' })
       try {
         await runExclusive(scope, 'thread', id, 'rename:' + title, () =>
           writeTitle({ id, title, revision: nextTitleRevision(id) }),
         )
         return !scope.signal.aborted
       } catch (cause) {
-        if (!scope.signal.aborted) setError(errorMessage(cause))
+        if (!scope.signal.aborted)
+          issue({ id, operation: 'rename', message: errorMessage(cause) })
         return false
       }
     },
-    [scope, setError, writeTitle, nextTitleRevision],
+    [scope, issue, writeTitle, nextTitleRevision],
   )
   const updateModelConfig = useCallback(
     async (
@@ -202,6 +84,8 @@ export function useConversationActions(
     ): Promise<{ ok: true } | { ok: false; message: string }> => {
       if (scope.signal.aborted)
         return { ok: false, message: 'Resource is not ready' }
+      if (blocksGeneration(scope, threadId))
+        return { ok: false, message: '会话操作进行中，请稍后重试' }
       const revision = (modelConfigRevisionRef.current.get(threadId) ?? 0) + 1
       modelConfigRevisionRef.current.set(threadId, revision)
       const previous =
@@ -241,5 +125,14 @@ export function useConversationActions(
     [scope, setConversations, reordered],
   )
 
-  return { fork, remove, rename, updateModelConfig, lastDeletedThreadId }
+  const isSavingModel = useCallback(
+    (id: string) => modelConfigQueueRef.current.has(id),
+    [],
+  )
+  return {
+    isSavingModel,
+
+    rename,
+    updateModelConfig,
+  }
 }

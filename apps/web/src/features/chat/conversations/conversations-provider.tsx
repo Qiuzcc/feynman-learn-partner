@@ -1,7 +1,10 @@
+import { useThreadWrites } from './use-thread-writes'
+import type { WriteIssue } from './conversations-context'
 import { useOrganizationActions } from './use-organization-actions'
 import { useConversationActions } from './use-conversation-actions'
-import { errorMessage } from './conversation-error'
+
 import { decodePathname } from './conversation-path'
+import { useNavigationIntent } from './use-navigation-intent'
 import { useConversationNavigation } from './use-conversation-navigation'
 import type { ConversationControls } from './conversation-controls'
 import { useDraftConversation } from './use-draft-conversation'
@@ -12,7 +15,10 @@ import { useLocation } from '@tanstack/react-router'
 
 import type { ConversationMessagesPage } from '@/lib/http/rpc-types'
 
-import { useRuntimeStore } from './chat-runtime-registry'
+import {
+  useRuntimeStore,
+  type ChatRuntimeRecord,
+} from './chat-runtime-registry'
 
 import { Button } from '@/components/ui/button'
 
@@ -48,70 +54,63 @@ export function ConversationsProvider({
     previewTitle,
     applyGeneratedTitle,
   } = list
-  const [loadedThreadId, setLoadedThreadId] = useState<string | null>(null)
+  const { intent, navigation, navigationError } = useNavigationIntent(scope)
+  const [loadedThreadId, publishLoaded] = useState<string | null>(null)
+  const loaded = useRef<string | null>(null)
+  const getLoadedId = useCallback(() => loaded.current, [])
+  const setLoadedThreadId = useCallback((id: string | null) => {
+    loaded.current = id
+    publishLoaded(id)
+  }, [])
   const [page, setPage] = useState<ConversationMessagesPage>({
     messages: [],
     hasMore: false,
     nextCursor: null,
   })
-  const [pending, setPending] = useState(false)
+
   const [error, setError] = useState<string | null>(null)
 
   const runtimeStore = useRuntimeStore(scope.signal)
   const registry = runtimeStore.getInitialState()
   const dirtyThreadIdsRef = useRef(new Set<string>())
-  const pendingRef = useRef(false)
   const stopAndSettle = useCallback(
-    async (runtimeKey: string): Promise<boolean> => {
-      const runtime = runtimeStore
-        .getState()
-        .records.find(record => record.runtimeKey === runtimeKey)?.runtime
-      if (!runtime || !runtime.thread.getState().isRunning) return false
-
-      return new Promise<boolean>(resolve => {
+    (runtimeKey: string) =>
+      new Promise<boolean>(resolve => {
         let finished = false
-        let unsubscribe = () => {}
-        const finish = (timedOut: boolean) => {
+        let tracked: ChatRuntimeRecord['runtime'] = null
+        let detach = () => {}
+        function finish(timeout: boolean) {
           if (finished) return
           finished = true
-          clearTimeout(timeout)
+          clearTimeout(timer)
           unsubscribe()
-          resolve(timedOut)
+          detach()
+          scope.signal.removeEventListener('abort', abort)
+          resolve(timeout)
         }
-        const timeout = setTimeout(() => finish(true), settleTimeoutMs)
-
-        unsubscribe = runtime.thread.subscribe(() => {
-          if (!runtime.thread.getState().isRunning) finish(false)
-        })
-        if (!runtime.thread.getState().isRunning) {
-          finish(false)
-          return
+        function abort() {
+          finish(true)
         }
-        runtime.thread.cancelRun()
-      })
-    },
-    [runtimeStore, settleTimeoutMs],
-  )
-
-  const runTransition = useCallback(
-    async (operation: () => Promise<void>): Promise<boolean> => {
-      if (scope.signal.aborted || pendingRef.current) return false
-      pendingRef.current = true
-      setPending(true)
-      setError(null)
-
-      try {
-        await operation()
-        return !scope.signal.aborted
-      } catch (cause) {
-        if (!scope.signal.aborted) setError(errorMessage(cause))
-        return false
-      } finally {
-        pendingRef.current = false
-        if (!scope.signal.aborted) setPending(false)
-      }
-    },
-    [scope],
+        function inspect() {
+          if (finished) return
+          const state = runtimeStore.getState()
+          const runtime = state.records.find(
+            r => r.runtimeKey === runtimeKey,
+          )?.runtime
+          if (runtime?.thread.getState().isRunning) {
+            if (runtime === tracked) return
+            detach()
+            tracked = runtime
+            detach = runtime.thread.subscribe(inspect)
+            runtime.thread.cancelRun()
+          } else if (!state.reservations.has(runtimeKey)) finish(false)
+        }
+        const timer = setTimeout(() => finish(true), settleTimeoutMs)
+        const unsubscribe = runtimeStore.subscribe(inspect)
+        scope.signal.addEventListener('abort', abort, { once: true })
+        inspect()
+      }),
+    [runtimeStore, settleTimeoutMs, scope],
   )
 
   const clearDirty = useCallback((id: string) => {
@@ -121,10 +120,39 @@ export function ConversationsProvider({
     (id: string) => dirtyThreadIdsRef.current.has(id),
     [],
   )
+  const [writeIssues, setIssues] = useState<WriteIssue[]>([])
+  const issue = useCallback(
+    (next: WriteIssue) => {
+      if (scope.signal.aborted) return
+      setIssues(old => {
+        const rest = old.filter(
+          item =>
+            item.id !== next.id ||
+            item.operation !== next.operation ||
+            item.messageId !== next.messageId,
+        )
+        if (next.message) return [...rest, next]
+        return rest.length === old.length ? old : rest
+      })
+    },
+    [scope],
+  )
+  const dismissIssue = useCallback(
+    (item: WriteIssue) => setIssues(old => old.filter(e => e !== item)),
+    [],
+  )
+  const isGenerating = useCallback(
+    (id: string) => runtimeStore.getState().runningThreadIds.includes(id),
+    [runtimeStore],
+  )
   const controls: ConversationControls = {
+    issue,
+    isGenerating,
+    intent,
+    getLoadedId,
     scope,
     pathname,
-    pending,
+
     loadedThreadId,
     setLoadedThreadId,
     setPage,
@@ -132,7 +160,7 @@ export function ConversationsProvider({
     isDirty,
     registry,
     list,
-    runTransition,
+
     setError,
   }
   const {
@@ -157,20 +185,21 @@ export function ConversationsProvider({
     }),
     [scope, actions, clearFailedMove],
   )
-  const { select, applyConversation, loading, loadFailed, retry } =
-    useConversationNavigation(controls, openDraft)
-  const {
-    fork,
-    remove,
-    rename,
-    updateModelConfig,
-    lastDeletedThreadId = null,
-  } = useConversationActions(
-    controls,
-    openDraft,
-    applyConversation,
-    stopAndSettle,
-  )
+  const navigationActions = useConversationNavigation(controls, openDraft)
+  const { select, loading, loadFailed, retry } = navigationActions
+  const { rename, updateModelConfig, isSavingModel } =
+    useConversationActions(controls)
+  const { fork, forkingMessageId, remove, isDeleting, verifyDeletion } =
+    useThreadWrites(
+      controls,
+      navigationActions,
+      isSavingModel,
+      stopAndSettle,
+      clearFailedMove,
+    )
+  const retryNavigation = useCallback(() => {
+    if (navigationError) void select(navigationError.id)
+  }, [navigationError, select])
   const markThreadDirty = useCallback((threadId: string) => {
     dirtyThreadIdsRef.current.add(threadId)
   }, [])
@@ -189,7 +218,9 @@ export function ConversationsProvider({
       retryMove,
       organization,
       sidebar: list.sidebar,
-      lastDeletedThreadId,
+      isDeleting,
+      verifyDeletion,
+      isDeleted: list.sidebar.isDeleted,
       conversations,
       draftModelConfig,
       setDraftModelConfig,
@@ -198,11 +229,19 @@ export function ConversationsProvider({
       loadedThreadId,
       page,
       loading,
-      pending,
-      error,
+      navigation,
+      navigationError,
+      retryNavigation,
+      dismissNavigationError: () => intent.report(null),
+      selectedThreadId: navigation ? navigation.targetId : loadedThreadId,
+
+      error: navigationError?.message ?? error,
       create,
       ensureDraftThread,
       fork,
+      forkingMessageId,
+      writeIssues,
+      dismissIssue,
       select,
       rename,
       remove,
@@ -218,7 +257,8 @@ export function ConversationsProvider({
       retryMove,
       organization,
       list.sidebar,
-      lastDeletedThreadId,
+      isDeleting,
+      verifyDeletion,
       conversations,
       create,
       draftModelConfig,
@@ -226,11 +266,18 @@ export function ConversationsProvider({
       ensureDraftThread,
       error,
       fork,
+      forkingMessageId,
+      writeIssues,
+      dismissIssue,
       loadedThreadId,
       loading,
+      navigation,
+      navigationError,
+      retryNavigation,
+      intent,
       markThreadDirty,
       page,
-      pending,
+
       previewTitle,
       registry,
       runtimeStore,

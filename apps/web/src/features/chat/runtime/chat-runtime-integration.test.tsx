@@ -16,6 +16,7 @@ import { KnowledgeDocBridge } from '../integrations/knowledge-doc-bridge'
 
 const apiMocks = vi.hoisted(() => ({
   listConversations: vi.fn(),
+  forkConversation: vi.fn(),
   createConversation: vi.fn(),
   getConversationMessages: vi.fn(),
   renameConversation: vi.fn(),
@@ -153,6 +154,46 @@ afterEach(() => {
 })
 
 describe('persistent runtime view integration', () => {
+  it('blocks only conflicting writes and allows typing during fork', async () => {
+    const user = userEvent.setup()
+    const requests = captureChatRequests()
+    showMessageActions()
+    const fork = Promise.withResolvers<never>()
+    apiMocks.forkConversation.mockReturnValueOnce(fork.promise)
+    apiMocks.getConversationMessages.mockResolvedValue({
+      messages: [
+        {
+          id: 'reply',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'Answer' }],
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    })
+    await renderChat('/chat/thread-a')
+    const input = (await screen.findByLabelText(
+      '消息输入框',
+    )) as HTMLTextAreaElement
+    await user.click(await screen.findByRole('button', { name: 'Fork' }))
+    expect(input).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Fork' })).toHaveAttribute(
+        'aria-busy',
+        'true',
+      ),
+    )
+    expect(input).toBeEnabled()
+    await user.type(input, 'draft')
+    expect(screen.getByRole('button', { name: '发送消息' })).toBeDisabled()
+    fireEvent.submit(input.form!)
+    expect(requests).toHaveLength(0)
+    fork.reject(Error('failed'))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '发送消息' })).toBeEnabled(),
+    )
+    expect(input).toHaveValue('draft')
+  })
   it('does not queue a chat draft and only sends once after cancellation', async () => {
     const user = userEvent.setup()
     const run = {

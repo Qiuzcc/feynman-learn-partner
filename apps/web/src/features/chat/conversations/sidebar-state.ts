@@ -1,4 +1,4 @@
-import { detach, placeRow } from './sidebar-projection'
+import { removeConfirmedRow, placeRow } from './sidebar-projection'
 import { getWorkspaceQueryClient } from '@/lib/workspace-query'
 import {
   sidebarKey,
@@ -179,14 +179,31 @@ function buildSidebarStore(scope: Scope) {
     return client.fetchQuery(options)
   }
   // A read started before a successful write cannot confirm that write.
-  async function reconcile() {
-    scope.signal.throwIfAborted()
-    snapshotVersion++
-    await client.cancelQueries(
-      { queryKey: sidebarKey, exact: true },
-      { revert: false, silent: true },
-    )
-    return refresh()
+  let latestReconciliation: Promise<SidebarState> | undefined
+  function reconcile(): Promise<SidebarState> {
+    // A later write can cancel our read. Its snapshot must also serve our waiters.
+    const follow = (): Promise<SidebarState> | undefined =>
+      latestReconciliation !== request ? latestReconciliation : undefined
+    const request: Promise<SidebarState> = (async () => {
+      scope.signal.throwIfAborted()
+      snapshotVersion++
+      await client.cancelQueries(
+        { queryKey: sidebarKey, exact: true },
+        { revert: false, silent: true },
+      )
+      const newer = follow()
+      if (newer) return newer
+      try {
+        const result = await refresh()
+        return follow() ?? result
+      } catch (error) {
+        const next = follow()
+        if (next) return next
+        throw error
+      }
+    })()
+    latestReconciliation = request
+    return request
   }
   async function fetchSnapshot(): Promise<SidebarState> {
     const version = ++snapshotVersion,
@@ -243,13 +260,10 @@ function buildSidebarStore(scope: Scope) {
     publish(placeRow(snapshot(), row))
   }
   function removeRow(id: string) {
+    if (deleted.has(id) || scope.signal.aborted) return
     deleted.add(id)
     snapshotVersion++
-    const { latestThreadId } = snapshot()
-    publish({
-      ...detach(snapshot(), id),
-      latestThreadId: latestThreadId === id ? null : latestThreadId,
-    })
+    publish(removeConfirmedRow(snapshot(), id))
   }
   async function resolve(id: string, force = false) {
     if (deleted.has(id)) return null
@@ -292,6 +306,7 @@ function buildSidebarStore(scope: Scope) {
     applyRow,
     applyFolderName,
     removeRow,
+    isDeleted: (id: string) => deleted.has(id),
     refresh,
     reconcile,
     invalidate,

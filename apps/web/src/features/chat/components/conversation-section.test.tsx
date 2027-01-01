@@ -16,7 +16,7 @@ function List() {
     <ConversationList
       sidebar={sidebar}
       conversations={[]}
-      pending={false}
+
       selectedId={null}
       onSelect={() => {}}
       onRename={() => true}
@@ -100,7 +100,7 @@ it('projects a pending pin once and restores the row and error on failure', asyn
         sidebar={sidebar}
         organization={organization}
         conversations={[]}
-        pending={false}
+
         selectedId={null}
         onSelect={() => {}}
         onRename={() => true}

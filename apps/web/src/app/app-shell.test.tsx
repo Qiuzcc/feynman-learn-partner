@@ -39,6 +39,7 @@ vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
   const { createPortal } = await import('react-dom')
   const { useWorkspaceScope } =
     await import('@/components/workspace/workspace-scope')
+  const { useLayoutEffect } = await import('react')
   const { useChatRuntimeViewTarget } =
     await import('@/features/chat/runtime/chat-runtime-view-context')
   const { useConversations: useConversationsContext } =
@@ -73,10 +74,18 @@ vi.mock('@/features/chat/runtime/chat-runtime-host', async () => {
       const scope = useWorkspaceScope()
       const { records, activeRuntimeKey, canStartRun } =
         useConversationsContext()
-      const { target } = useChatRuntimeViewTarget()
+      const { target, markMounted } = useChatRuntimeViewTarget()
       const active = records.find(
         record => record.runtimeKey === activeRuntimeKey,
       )
+      useLayoutEffect(() => {
+        if (
+          target &&
+          active?.runtime &&
+          target.runtimeKey === active.runtimeKey
+        )
+          return markMounted(target.runtimeKey, target.element)
+      }, [target, active, markMounted])
       return (
         <>
           {records.map(record => (
@@ -650,7 +659,7 @@ describe('AppShell', () => {
     expect(apiMocks.getConversationMessages).toHaveBeenLastCalledWith(
       expect.objectContaining({ userId: 'test' }),
       'thread-b',
-      { limit: 50 },
+      expect.objectContaining({ limit: 50 }),
     )
   })
 
@@ -767,6 +776,72 @@ describe('AppShell', () => {
       ).toBeInTheDocument(),
     )
     expect(apiMocks.getConversation).not.toHaveBeenCalled()
+  })
+
+  it('deletes B without disturbing A or disabling C', async () => {
+    const user = userEvent.setup()
+    const deleting = Promise.withResolvers<void>()
+    apiMocks.listConversations.mockResolvedValue([
+      conversationA,
+      conversationB,
+      conversationC,
+    ])
+    apiMocks.deleteConversation.mockReturnValueOnce(deleting.promise)
+    await renderShell()
+    await waitForThread('thread-a')
+    const original = screen.getByTestId('assistant')
+    ;(
+      await screen.findByRole('button', { name: '会话操作 Conversation B' })
+    ).focus()
+    await user.keyboard('{Enter}')
+    await user.click(await screen.findByRole('menuitem', { name: '删除' }))
+    await user.click(await screen.findByRole('button', { name: '删除' }))
+    expect(screen.queryByTestId('assistant')).toBe(original)
+    expect(
+      screen.getByRole('button', { name: '打开 Conversation C' }),
+    ).toBeEnabled()
+    expect(
+      screen.getByRole('button', { name: '打开 Conversation B' }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    await act(async () => deleting.resolve())
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: '打开 Conversation B' }),
+      ).toBeNull(),
+    )
+    expect(screen.getByTestId('assistant')).toBe(original)
+  })
+
+  it('keeps one skeleton and allows a second selection', async () => {
+    const user = userEvent.setup()
+    apiMocks.listConversations.mockResolvedValue([
+      conversationA,
+      conversationB,
+      conversationC,
+    ])
+    await renderShell()
+    await waitForThread('thread-a')
+    const b = Promise.withResolvers<never>(),
+      c = Promise.withResolvers<never>()
+    apiMocks.getConversationMessages
+      .mockReturnValueOnce(b.promise)
+      .mockReturnValueOnce(c.promise)
+    const open = (name: string) =>
+      screen.getByRole('button', { name: '打开 Conversation ' + name })
+    await user.click(open('B'))
+    const skeleton = document.querySelector('main [role=status]')
+    expect(skeleton).toBeInTheDocument()
+    expect(open('B')).toHaveAttribute('aria-current', 'page')
+    expect(open('C')).toBeEnabled()
+    expect(screen.getByRole('button', { name: '新建会话' })).toBeEnabled()
+    await user.click(open('C'))
+    expect(document.querySelector('main [role=status]')).toBe(skeleton)
+    expect(screen.queryByTestId('assistant')).toBeNull()
+    await act(async () => b.reject(Error('late')))
+    expect(open('C')).toHaveAttribute('aria-current', 'page')
+    await act(async () => c.reject(Error('network')))
+    await waitForThread('thread-a')
+    expect(open('A')).toHaveAttribute('aria-current', 'page')
   })
 
   it('keeps the current conversation usable when a transition fails', async () => {

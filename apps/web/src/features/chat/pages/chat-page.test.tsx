@@ -32,6 +32,7 @@ vi.mock('@/components/workspace/use-desktop-traffic-light-inset', () => ({
 
 vi.mock('../runtime/chat-runtime-host', async () => {
   const { createPortal } = await import('react-dom')
+  const { useLayoutEffect } = await import('react')
   const { useChatRuntimeViewTarget } =
     await import('../runtime/chat-runtime-view-context')
   const { useConversations: useConversationsContext } =
@@ -40,10 +41,18 @@ vi.mock('../runtime/chat-runtime-host', async () => {
     ChatRuntimeHost: () => {
       const { records, activeRuntimeKey, canStartRun } =
         useConversationsContext()
-      const { target } = useChatRuntimeViewTarget()
+      const { target, markMounted } = useChatRuntimeViewTarget()
       const active = records.find(
         record => record.runtimeKey === activeRuntimeKey,
       )
+      useLayoutEffect(() => {
+        if (
+          target &&
+          active?.runtime &&
+          target.runtimeKey === active.runtimeKey
+        )
+          return markMounted(target.runtimeKey, target.element)
+      }, [target, active, markMounted])
       return target && active?.runtime
         ? createPortal(
             <FakeAssistant
@@ -177,7 +186,17 @@ function createValue(
     loadedThreadId: 'thread-a',
     page: { messages: [], hasMore: false, nextCursor: null },
     loading: false,
-    pending: false,
+    selectedThreadId: null,
+    navigation: null,
+    navigationError: null,
+    retryNavigation: vi.fn(),
+    dismissNavigationError: vi.fn(),
+    writeIssues: [],
+    dismissIssue: vi.fn(),
+    forkingMessageId: () => null,
+    verifyDeletion: vi.fn(),
+    isDeleting: () => false,
+    isDeleted: () => false,
     error: null,
     create: vi.fn(),
     ensureDraftThread: vi.fn(async () => 'thread-b'),
@@ -362,7 +381,7 @@ describe('ChatRoute', () => {
         <ConversationsContext.Provider
           value={{
             ...value,
-            lastDeletedThreadId: value.loadedThreadId,
+            isDeleted: id => id === value.loadedThreadId,
             loadedThreadId: 'thread-b',
             conversations: [conversationB],
           }}
@@ -502,8 +521,36 @@ describe('ChatRoute', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders a history skeleton while pending', async () => {
-    await renderRoute(createValue({ pending: true }))
+  it('waits for the matching portal before revealing content', async () => {
+    await renderRoute(createValue({ activeRuntimeKey: null }))
+    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('status')).toBeInTheDocument()
+  })
+
+  it('offers dismissal instead of a dead retry for a removed target', async () => {
+    await renderRoute(
+      createValue({
+        navigationError: { id: 'thread-b', message: 'gone' },
+        error: 'gone',
+        isDeleted: id => id === 'thread-b',
+      }),
+    )
+    expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
+    expect(screen.getByRole('button', { name: '关闭' })).toBeEnabled()
+  })
+
+  it('renders a history skeleton during navigation', async () => {
+    await renderRoute(
+      createValue({
+        selectedThreadId: 'thread-b',
+        navigation: {
+          targetId: 'thread-b',
+          sequence: 1,
+          source: 'select',
+          phase: 'loading-history',
+        },
+      }),
+    )
 
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveAttribute(

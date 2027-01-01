@@ -29,3 +29,11 @@ export function runExclusive<T>(
   requests.set(key, { operation, result })
   return result
 }
+
+export function activeThreadWrite(scope: Scope, id: string) {
+  return active.get(scope)?.get('thread:' + id)?.operation ?? null
+}
+export function blocksGeneration(scope: Scope, id: string) {
+  const op = activeThreadWrite(scope, id)
+  return op === 'delete' || !!op?.startsWith('fork:')
+}
