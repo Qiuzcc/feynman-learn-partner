@@ -32,6 +32,7 @@ vi.mock('@/components/workspace/use-desktop-traffic-light-inset', () => ({
 
 vi.mock('../runtime/chat-runtime-host', async () => {
   const { createPortal } = await import('react-dom')
+  const { useLayoutEffect } = await import('react')
   const { useChatRuntimeViewTarget } =
     await import('../runtime/chat-runtime-view-context')
   const { useConversations: useConversationsContext } =
@@ -40,10 +41,18 @@ vi.mock('../runtime/chat-runtime-host', async () => {
     ChatRuntimeHost: () => {
       const { records, activeRuntimeKey, canStartRun } =
         useConversationsContext()
-      const { target } = useChatRuntimeViewTarget()
+      const { target, markMounted } = useChatRuntimeViewTarget()
       const active = records.find(
         record => record.runtimeKey === activeRuntimeKey,
       )
+      useLayoutEffect(() => {
+        if (
+          target &&
+          active?.runtime &&
+          target.runtimeKey === active.runtimeKey
+        )
+          return markMounted(target.runtimeKey, target.element)
+      }, [target, active, markMounted])
       return target && active?.runtime
         ? createPortal(
             <FakeAssistant
@@ -506,8 +515,24 @@ describe('ChatRoute', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders a history skeleton while pending', async () => {
-    await renderRoute(createValue({ pending: true }))
+  it('waits for the matching portal before revealing content', async () => {
+    await renderRoute(createValue({ activeRuntimeKey: null }))
+    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('status')).toBeInTheDocument()
+  })
+
+  it('renders a history skeleton during navigation', async () => {
+    await renderRoute(
+      createValue({
+        selectedThreadId: 'thread-b',
+        navigation: {
+          targetId: 'thread-b',
+          sequence: 1,
+          source: 'select',
+          phase: 'loading-history',
+        },
+      }),
+    )
 
     expect(screen.queryByTestId('assistant')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveAttribute(

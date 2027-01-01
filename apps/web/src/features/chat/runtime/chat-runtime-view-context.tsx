@@ -15,6 +15,8 @@ export type ChatRuntimeViewTarget = {
 
 type ChatRuntimeViewContextValue = {
   target: ChatRuntimeViewTarget | null
+  mountedTarget: ChatRuntimeViewTarget | null
+  markMounted: (runtimeKey: string, element: HTMLDivElement) => () => void
   registerTarget: (target: ChatRuntimeViewTarget | null) => void
 }
 
@@ -27,9 +29,20 @@ export function ChatRuntimeViewProvider({ children }: { children: ReactNode }) {
     (nextTarget: ChatRuntimeViewTarget | null) => setTarget(nextTarget),
     [],
   )
+  const [mountedTarget, setMounted] = useState<ChatRuntimeViewTarget | null>(
+    null,
+  )
+  const markMounted = useCallback(
+    (runtimeKey: string, element: HTMLDivElement) => {
+      const mounted = { runtimeKey, element }
+      setMounted(mounted)
+      return () => setMounted(old => (old === mounted ? null : old))
+    },
+    [],
+  )
   const value = useMemo(
-    () => ({ target, registerTarget }),
-    [registerTarget, target],
+    () => ({ target, registerTarget, markMounted, mountedTarget }),
+    [registerTarget, target, markMounted, mountedTarget],
   )
   return (
     <ChatRuntimeViewContext.Provider value={value}>

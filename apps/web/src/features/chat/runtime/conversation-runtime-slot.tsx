@@ -10,7 +10,14 @@ import {
   type AssistantRuntime,
 } from '@assistant-ui/react'
 import { useAISDKChat, useChatRuntime } from '@assistant-ui/ai-sdk'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import type {
@@ -205,9 +212,12 @@ export function ConversationRuntimeSlot({
     () => welcomeSuggestions.map(prompt => ({ prompt })),
     [welcomeSuggestions],
   )
-  const { target } = useChatRuntimeViewTarget()
+  const { target, markMounted } = useChatRuntimeViewTarget()
   const viewTarget = target?.runtimeKey === runtimeKey ? target.element : null
 
+  useLayoutEffect(() => {
+    if (viewTarget) return markMounted(runtimeKey, viewTarget)
+  }, [markMounted, runtimeKey, viewTarget])
   const beforeSend = useCallback(async () => {
     latestRequest.current = null
     retryEdit.current = null

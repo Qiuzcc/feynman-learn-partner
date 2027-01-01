@@ -61,7 +61,7 @@ export function ActionMenu({
         title={label}
         disabled={disabled}
         className={cn(
-          'text-muted-foreground hover:bg-background hover:text-foreground grid size-7 shrink-0 place-items-center rounded-md [-webkit-app-region:no-drag] disabled:opacity-50',
+          'text-muted-foreground hover:bg-background hover:text-foreground grid size-7 shrink-0 place-items-center rounded-md [-webkit-app-region:no-drag]',
           'absolute right-1 pointer-events-none opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100 data-popup-open:pointer-events-auto data-popup-open:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto',
         )}
       >

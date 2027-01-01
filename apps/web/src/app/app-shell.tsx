@@ -102,7 +102,7 @@ export function AppShell({ offline = false }: { offline?: boolean }) {
       openAuth={openAuth}
       primaryAction={
         <NewConversationButton
-          pending={offline || !!chat?.pending}
+          disabled={offline}
           onNew={() => {
             setDrawer(false)
             chat?.create()
@@ -120,7 +120,9 @@ export function AppShell({ offline = false }: { offline?: boolean }) {
             setDrawer(false)
             chat.createInFolder?.(id)
           }}
-          selectedId={route === '/chat/$threadId' ? chat.loadedThreadId : null}
+          selectedId={
+            route === '/chat/$threadId' ? chat.selectedThreadId : null
+          }
           pending={chat.pending}
           runningThreadIds={runningThreadIds}
           onSelect={id => {

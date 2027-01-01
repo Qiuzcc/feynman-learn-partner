@@ -23,7 +23,10 @@ import {
   useConversationState,
 } from '../conversations/conversations-context'
 import { useKnowledgeDocPanelRequest } from '../integrations/knowledge-doc-bridge'
-import { useChatRuntimeViewRef } from '../runtime/chat-runtime-view-context'
+import {
+  useChatRuntimeViewRef,
+  useChatRuntimeViewTarget,
+} from '../runtime/chat-runtime-view-context'
 
 const CHAT_PANEL_ID = 'chat'
 const DOC_PANEL_ID = 'knowledge-doc'
@@ -34,7 +37,7 @@ function ChatHistorySkeleton() {
     <div
       data-slot="aui_thread-history-skeleton"
       role="status"
-      className="animate-in fade-in fill-mode-both flex flex-col gap-y-6 [animation-delay:150ms] [animation-duration:200ms]"
+      className="flex flex-col gap-y-6"
     >
       <span className="sr-only">正在加载会话</span>
       <Skeleton className="ml-auto h-9 w-2/5 rounded-xl motion-reduce:animate-none" />
@@ -53,12 +56,17 @@ function ChatHistorySkeleton() {
 }
 
 export type ChatPageProps = {
+  routeThreadId?: string
   sidebarCollapsed: boolean
   onToggleSidebar: () => void
 }
 
 /** 对话路由页：列头 + 「对话 / 知识文档」双列；状态与切换流程都在 ConversationsProvider。 */
-export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
+export function ChatPage({
+  routeThreadId,
+  sidebarCollapsed,
+  onToggleSidebar,
+}: ChatPageProps) {
   const {
     sidebar,
     create,
@@ -70,6 +78,10 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
     loadedThreadId,
     page,
     pending,
+    navigation,
+    selectedThreadId,
+    navigationError,
+    retryNavigation,
     error,
   } = useConversationState()
   const [knowledgeDocOpen, setKnowledgeDocOpen] = useState(false)
@@ -78,31 +90,46 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
   const knowledgeDoc = useOptionalKnowledgeDocContext()
   const panelRequest = useKnowledgeDocPanelRequest()
   const previousThreadIdRef = useRef(loadedThreadId)
-  const isDraft = loadedThreadId === DRAFT_THREAD_ID
+  const selected = navigation ? selectedThreadId : loadedThreadId
+  const isDraft = selected === DRAFT_THREAD_ID
+  const mismatch =
+    !!navigation ||
+    (routeThreadId !== undefined && routeThreadId !== loadedThreadId)
+  const failed = !!navigationError && !loadedThreadId
   const runtimeRecord = useConversations(state =>
     state.records.find(record => record.threadId === loadedThreadId),
   )
-  const runtimeViewRef = useChatRuntimeViewRef(
-    pending || !runtimeRecord?.runtime ? null : runtimeRecord.runtimeKey,
-  )
+  const visibleKey =
+    pending ||
+    (navigation && selected !== loadedThreadId) ||
+    !runtimeRecord?.runtime
+      ? null
+      : runtimeRecord.runtimeKey
+  const runtimeViewRef = useChatRuntimeViewRef(visibleKey)
+  const { mountedTarget, target } = useChatRuntimeViewTarget()
+  const busy =
+    !failed &&
+    (mismatch ||
+      !visibleKey ||
+      mountedTarget?.runtimeKey !== visibleKey ||
+      target?.element !== mountedTarget.element)
 
   const runtimeHasMessages =
     runtimeRecord?.hasMessages ??
     (runtimeRecord?.initialMessages.length ?? 0) > 0
   const root = useRef<HTMLElement>(null)
-  useChatPageReady(
-    root,
-    !pending && !!loadedThreadId && !!runtimeRecord?.runtime,
-    runtimeHasMessages,
-  )
+  useChatPageReady(root, !busy && !failed, runtimeHasMessages)
   const canShowDocPanel =
+    !mismatch &&
     !isDraft &&
     loadedThreadId !== null &&
     (page.messages.length > 0 ||
       runtimeHasMessages ||
       (knowledgeDoc?.run && knowledgeDoc.blocksSend))
   const docPanelMounted =
-    knowledgeDocOpen && !isDraft && loadedThreadId !== null
+    knowledgeDocOpen &&
+    loadedThreadId !== null &&
+    loadedThreadId !== DRAFT_THREAD_ID
   const panelIds = useMemo(
     () => (docPanelMounted ? [CHAT_PANEL_ID, DOC_PANEL_ID] : [CHAT_PANEL_ID]),
     [docPanelMounted],
@@ -141,8 +168,8 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
   }, [lastDeletedThreadId, isDraft, loadedThreadId])
 
   const title =
-    conversations.find(conversation => conversation.id === loadedThreadId)
-      ?.title ?? '新会话'
+    conversations.find(conversation => conversation.id === selected)?.title ??
+    (isDraft ? '新会话' : '加载中…')
   const reserveTrafficLights = useDesktopTrafficLightInset(sidebarCollapsed)
 
   const targetFolder = sidebar?.state.folders.find(f => f.id === draftFolderId)
@@ -208,7 +235,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
               </button>
             </div>
           )}
-          {loadedThreadId && failedMoves?.has(loadedThreadId) && (
+          {!mismatch && loadedThreadId && failedMoves?.has(loadedThreadId) && (
             <div role="alert" className="text-center text-meta">
               会话已创建，归档失败{' '}
               <button
@@ -222,6 +249,7 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
           )}
           <main
             ref={root}
+            aria-busy={busy}
             className="relative flex min-h-0 min-w-0 flex-1 @container"
           >
             {error ? (
@@ -230,9 +258,12 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
                 className="bg-destructive/10 text-destructive absolute inset-x-4 top-4 z-20 rounded-md border p-3 text-meta"
               >
                 {error}
+                {navigationError && (
+                  <button onClick={retryNavigation}>重试</button>
+                )}
               </div>
             ) : null}
-            {pending || !loadedThreadId || !runtimeRecord?.runtime ? (
+            {busy ? (
               <div
                 className="bg-background absolute inset-0 overflow-y-auto"
                 aria-busy="true"
@@ -248,7 +279,8 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
             <div
               ref={runtimeViewRef}
               className="h-full min-h-0 min-w-0 flex-1"
-              aria-busy={pending || !runtimeRecord?.runtime}
+              inert={busy || failed}
+              style={{ visibility: busy || failed ? 'hidden' : undefined }}
             />
           </main>
         </div>
@@ -269,7 +301,13 @@ export function ChatPage({ sidebarCollapsed, onToggleSidebar }: ChatPageProps) {
             onResize={handleDocResize}
             className="h-full"
           >
-            <KnowledgeDocPanel onClose={collapseDocument} />
+            <div
+              className="h-full"
+              inert={mismatch}
+              style={{ visibility: mismatch ? 'hidden' : undefined }}
+            >
+              <KnowledgeDocPanel onClose={collapseDocument} />
+            </div>
           </Panel>
         </>
       ) : null}

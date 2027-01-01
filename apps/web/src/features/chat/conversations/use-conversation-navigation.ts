@@ -238,6 +238,13 @@ export function useConversationNavigation(
       if (scope.signal.aborted) return Promise.resolve(false)
       const active = intent.read()
       if (
+        !active &&
+        id === getLoadedId() &&
+        routeId() === id &&
+        getRuntimeForThread(id)
+      )
+        return Promise.resolve(true)
+      if (
         active?.targetId === id &&
         inFlight.current?.sequence === active.sequence
       )

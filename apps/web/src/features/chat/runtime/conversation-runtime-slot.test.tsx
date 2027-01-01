@@ -55,6 +55,7 @@ vi.mock('./chat-runtime-view-context', () => ({
   useChatRuntimeViewTarget: () => {
     const element = document.getElementById('chat-runtime-view')
     return {
+      markMounted: () => () => {},
       target: element
         ? { runtimeKey: 'draft:1', element: element as HTMLDivElement }
         : null,

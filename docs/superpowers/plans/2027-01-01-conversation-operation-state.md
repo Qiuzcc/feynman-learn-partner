@@ -63,14 +63,14 @@
 
 **接口** 消费 Task 1 的 selectedThreadId、navigation、navigationError、retryNavigation。`useChatRuntimeViewTarget()` 增加 `markMounted(runtimeKey: string, element: HTMLDivElement): () => void` 和 `mountedTarget: ChatRuntimeViewTarget | null`，以节点和 key 同时匹配判定挂接。新建按钮接收 `disabled: boolean`，仅从原有离线限制派生。
 
-- [ ] 运行 `pnpm --filter web test app-shell chat-page conversation-list conversation-section new-conversation-button chat-runtime-integration chat-runtime-host conversation-runtime-slot` 建立基线。
-- [ ] 在 AppShell 挂起 B、C 两次历史请求。`it('keeps one skeleton and allows a second selection')` 断言 `expect(buttonB).toHaveAttribute('aria-current', 'page')`、`expect(buttonC).toBeEnabled()`、`expect(newButton).toBeEnabled()`。点击 C 后 `expect(screen.getByRole('status')).toBe(skeleton)`，用 within 将 status 查询限定在消息区。核实标题跟随 C，原消息、输入入口、文档及浮层不可操作，失败可恢复。
-- [ ] 将旧 pending 骨架测试改为实际导航状态。补充 `it('waits for the matching portal before revealing content')`，目标运行时已注册但 Portal 尚未提交时，`expect(messageArea).toHaveAttribute('aria-busy','true')`。恢复后可发送，首屏 ready 不提前报告。复跑确认旧 UI 禁用其他行或提前隐藏骨架。
-- [ ] AppShell 将选中 ID 传入当前会话列表。聊天页标题、草稿工具栏显示跟随目标，未知标题用“加载中…”。保留触屏、键盘和窄屏行为，避免改动滚动定位规则。新建与整列不再消费导航状态作为 disabled。移除菜单触发器 disabled 时覆盖默认隐藏的透明度规则。尚未迁移的写操作暂用原写锁保护，Task 5 移除。
-- [ ] 路由保留 Scope 失效保护，去掉聊天整页 hidden/inert。把有效路由 ID 传给 ChatPage，统一判定 URL、导航目标和已加载 ID。错误且无有效内容时优先展示重试页。等待时只在消息区挂载稳定骨架，删除 150ms 延迟及 200ms 入场淡入，保留呼吸动画与减少动态效果偏好。
-- [ ] 将 Portal 目标注册与“已绘制内容可见”分开。允许匹配运行时在遮蔽下挂接，Portal 内用布局阶段回报节点，清理只解绑同一实例，避免循环等待或旧回调误报。相同判定控制 aria-busy、消息可交互性与 useChatPageReady。旧文档区域隔离并保留宽度与展开偏好。身份遮罩和后台 Runtime Host 保持挂载。
-- [ ] 复跑基线命令，预期通过。同步 AppShell 与 ChatPage 的模拟 Host 和 Slot 测试中的 view context 替身。模拟 Host 需在 Portal 子组件布局时真实触发挂接回报，保留集成测试覆盖生产入口。绘制效果另在 Task 7 验收。
-- [ ] 完成全局检查并提交 `fix(chat): 切换时立即显示骨架并保持导航栏稳定`。
+- [x] 运行 `pnpm --filter web test app-shell chat-page conversation-list conversation-section new-conversation-button chat-runtime-integration chat-runtime-host conversation-runtime-slot` 建立基线。
+- [x] 在 AppShell 挂起 B、C 两次历史请求。`it('keeps one skeleton and allows a second selection')` 断言 `expect(buttonB).toHaveAttribute('aria-current', 'page')`、`expect(buttonC).toBeEnabled()`、`expect(newButton).toBeEnabled()`。点击 C 后 `expect(screen.getByRole('status')).toBe(skeleton)`，用 within 将 status 查询限定在消息区。核实标题跟随 C，原消息、输入入口、文档及浮层不可操作，失败可恢复。
+- [x] 将旧 pending 骨架测试改为实际导航状态。补充 `it('waits for the matching portal before revealing content')`，目标运行时已注册但 Portal 尚未提交时，`expect(messageArea).toHaveAttribute('aria-busy','true')`。恢复后可发送，首屏 ready 不提前报告。复跑确认旧 UI 禁用其他行或提前隐藏骨架。
+- [x] AppShell 将选中 ID 传入当前会话列表。聊天页标题、草稿工具栏显示跟随目标，未知标题用“加载中…”。保留触屏、键盘和窄屏行为，避免改动滚动定位规则。新建与整列不再消费导航状态作为 disabled。移除菜单触发器 disabled 时覆盖默认隐藏的透明度规则。尚未迁移的写操作暂用原写锁保护，Task 5 移除。
+- [x] 路由保留 Scope 失效保护，去掉聊天整页 hidden/inert。把有效路由 ID 传给 ChatPage，统一判定 URL、导航目标和已加载 ID。错误且无有效内容时优先展示重试页。等待时只在消息区挂载稳定骨架，删除 150ms 延迟及 200ms 入场淡入，保留呼吸动画与减少动态效果偏好。
+- [x] 将 Portal 目标注册与“已绘制内容可见”分开。允许匹配运行时在遮蔽下挂接，Portal 内用布局阶段回报节点，清理只解绑同一实例，避免循环等待或旧回调误报。相同判定控制 aria-busy、消息可交互性与 useChatPageReady。旧文档区域隔离并保留宽度与展开偏好。身份遮罩和后台 Runtime Host 保持挂载。
+- [x] 复跑基线命令，预期通过。同步 AppShell 与 ChatPage 的模拟 Host 和 Slot 测试中的 view context 替身。模拟 Host 需在 Portal 子组件布局时真实触发挂接回报，保留集成测试覆盖生产入口。绘制效果另在 Task 7 验收。
+- [x] 完成全局检查并提交 `fix(chat): 切换时立即显示骨架并保持导航栏稳定`。
 
 ### Task 3：创建分支按消息反馈，写成功与自动打开分离
 

@@ -3,12 +3,12 @@ import { MessageCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 type NewConversationButtonProps = {
-  pending: boolean
+  disabled: boolean
   onNew: () => void | Promise<void>
 }
 
 export function NewConversationButton({
-  pending,
+  disabled,
   onNew,
 }: NewConversationButtonProps) {
   return (
@@ -16,7 +16,7 @@ export function NewConversationButton({
       type="button"
       variant="ghost"
       className="hover:bg-accent w-full justify-start gap-2 border-0 px-2 py-1.5 text-body font-normal text-foreground hover:text-foreground disabled:opacity-50"
-      disabled={pending}
+      disabled={disabled}
       onClick={() => void onNew()}
     >
       <MessageCircle aria-hidden="true" className="size-4" />

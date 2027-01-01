@@ -215,7 +215,7 @@ export function ConversationsProvider({
       navigationError,
       retryNavigation,
       selectedThreadId: navigation ? navigation.targetId : loadedThreadId,
-      pending: pending || !!navigation,
+      pending,
       error: navigationError?.message ?? error,
       create,
       ensureDraftThread,
