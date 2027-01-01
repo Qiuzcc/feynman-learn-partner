@@ -15,7 +15,7 @@ export function FolderMenu({
   folder: FolderSummary
   organization: Pick<
     OrganizationActions,
-    'isPending' | 'renameFolder' | 'removeFolder'
+    'isFolderPending' | 'renameFolder' | 'removeFolder'
   >
   onCreate: () => void
 }) {
@@ -42,7 +42,7 @@ export function FolderMenu({
     <>
       <ActionMenu
         label={'文件夹操作 ' + folder.name}
-        disabled={organization.isPending(folder.id)}
+        disabled={organization.isFolderPending(folder.id)}
       >
         <Menu.Item className={itemClass} onClick={onCreate}>
           <MessageCircle />

@@ -79,3 +79,27 @@ it('reads the new folder after a write even when a previous refresh is pending',
   })
   expect(result.current.sidebar.snapshot().folders).toEqual([folder])
 })
+
+it('rejects conflicting moves instead of treating the first target as success', async () => {
+  const scope = { ...testScope }
+  const gate = Promise.withResolvers<Response>()
+  const fetch = vi.fn().mockReturnValue(gate.promise)
+  vi.stubGlobal('fetch', fetch)
+  const { result } = renderHook(() =>
+    useOrganizationActions(scope, useSidebarPages(scope)),
+  )
+  await act(async () => {
+    const first = result.current.move('a', 'dir')
+    const other = result.current.move('a', 'other')
+    gate.resolve(
+      Response.json({
+        conversation: { id: 'a', updatedAt: '2026-01-01' },
+        folderId: 'dir',
+        pinnedAt: null,
+      }),
+    )
+    await expect(other).rejects.toThrow()
+    await first
+  })
+  expect(fetch).toHaveBeenCalledOnce()
+})

@@ -1,3 +1,4 @@
+import { runExclusive } from './organization-writes'
 import { useState, useCallback, useRef } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
@@ -84,47 +85,49 @@ export function useConversationActions(
 
   const remove = useCallback(
     (threadId: string) => {
-      void runTransition(async () => {
-        if (scope.signal.aborted) return
-        const target = getRuntimeForThread(threadId)
-        if (target) {
-          const timedOut = await stopAndSettle(target.runtimeKey)
+      void runTransition(() =>
+        runExclusive(scope, 'thread', threadId, 'delete', async () => {
           if (scope.signal.aborted) return
-          if (timedOut) {
-            setError(
-              'Generation did not stop in time; conversation was not deleted',
-            )
-            return
+          const target = getRuntimeForThread(threadId)
+          if (target) {
+            const timedOut = await stopAndSettle(target.runtimeKey)
+            if (scope.signal.aborted) return
+            if (timedOut) {
+              setError(
+                'Generation did not stop in time; conversation was not deleted',
+              )
+              return
+            }
           }
-        }
-        await deleteConversation(scope, threadId)
-        if (scope.signal.aborted) return
-        if (target) detachRuntime(target.runtimeKey)
-        clearDirty(threadId)
-        removeRow(threadId)
-        setLastDeletedThreadId(threadId)
-        const remaining = await reconcile()
-        if (scope.signal.aborted) return
+          await deleteConversation(scope, threadId)
+          if (scope.signal.aborted) return
+          if (target) detachRuntime(target.runtimeKey)
+          clearDirty(threadId)
+          removeRow(threadId)
+          setLastDeletedThreadId(threadId)
+          const remaining = await reconcile()
+          if (scope.signal.aborted) return
 
-        const onChatRoute = parseChatThreadId(pathname) !== null
-        if (threadId !== loadedThreadId) return
-        if (!remaining.latestThreadId) return openDraft()
-        const next = await resolveConversation(remaining.latestThreadId)
-        if (!next) return openDraft()
-        const nextRuntime = getRuntimeForThread(next.id)
-        if (nextRuntime) {
-          setActiveRuntimeKey(nextRuntime.runtimeKey)
-          setLoadedThreadId(next.id)
-          writePosition(scope, 'thread', next.id)
-        } else {
-          const history = await getConversationMessages(scope, next.id, {
-            limit: CONVERSATION_MESSAGES_PAGE_SIZE,
-          })
-          applyConversation(next, history)
-        }
-        if (onChatRoute)
-          navigate({ to: '/chat/$threadId', params: { threadId: next.id } })
-      })
+          const onChatRoute = parseChatThreadId(pathname) !== null
+          if (threadId !== loadedThreadId) return
+          if (!remaining.latestThreadId) return openDraft()
+          const next = await resolveConversation(remaining.latestThreadId)
+          if (!next) return openDraft()
+          const nextRuntime = getRuntimeForThread(next.id)
+          if (nextRuntime) {
+            setActiveRuntimeKey(nextRuntime.runtimeKey)
+            setLoadedThreadId(next.id)
+            writePosition(scope, 'thread', next.id)
+          } else {
+            const history = await getConversationMessages(scope, next.id, {
+              limit: CONVERSATION_MESSAGES_PAGE_SIZE,
+            })
+            applyConversation(next, history)
+          }
+          if (onChatRoute)
+            navigate({ to: '/chat/$threadId', params: { threadId: next.id } })
+        }),
+      )
     },
     [
       applyConversation,
@@ -151,16 +154,24 @@ export function useConversationActions(
     async (threadId: string, title: string): Promise<boolean> => {
       if (scope.signal.aborted) return false
       setError(null)
-      const revision = nextTitleRevision(threadId)
       try {
-        const renamed = await renameConversation(scope, threadId, title)
-        if (scope.signal.aborted) return false
-        if (!isCurrentTitleRevision(threadId, revision)) return true
-        setConversations(current =>
-          current.map(item => (item.id === threadId ? renamed : item)),
+        return await runExclusive(
+          scope,
+          'thread',
+          threadId,
+          'rename:' + title,
+          async () => {
+            const revision = nextTitleRevision(threadId)
+            const renamed = await renameConversation(scope, threadId, title)
+            if (scope.signal.aborted) return false
+            if (!isCurrentTitleRevision(threadId, revision)) return true
+            setConversations(current =>
+              current.map(item => (item.id === threadId ? renamed : item)),
+            )
+            reordered(threadId)
+            return true
+          },
         )
-        reordered(threadId)
-        return true
       } catch (cause) {
         if (!scope.signal.aborted) setError(errorMessage(cause))
         return false

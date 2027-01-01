@@ -66,10 +66,10 @@
 
 ### Task 4：统一组织写入与移动互斥
 
-- [ ] 扩展 C/use-organization-actions.test.ts、C/conversations-provider.test.tsx。重复移至同一目标只发一次，移至不同目标、置顶后移动、移动时改名或删除均不能复用错误的成功结果。不同 ID 可并发。运行 `pnpm --filter web test use-organization-actions conversations-provider use-sidebar-pages`。
-- [ ] 新建 C/organization-writes.ts，提供 `runExclusive<T>(scope: Scope, resource: 'thread' | 'folder', id: string, operation: string, work: () => Promise<T>): Promise<T>`。按 Scope、资源类型和 ID 同步保护，operation 包含动作及目标。仅完全相同的调用复用 Promise，冲突拒绝，结束清理。取代原先只按 ID 复用任意 Promise 的行为。保留新建文件夹的独立保护。区分 isPending(id) 的会话查询和 isFolderPending(id) 的文件夹查询，同步调整 B/folder-menu.tsx 及其测试和相关夹具。用 C/conversation-controls.ts、C/conversations-provider.tsx 将同一规则接到 C/use-conversation-actions.ts 的既有改名和删除入口，保留删除先停止并等待。
-- [ ] C/use-organization-actions.ts 接入 `['chat','thread','move']`，保留 `move(id: string, folderId: string | null): Promise<void>`。调用 organizeConversation 一次，action 为 move，不追加取消置顶。成功前不改位置，成功后合并最新行并使用 C/sidebar-state.ts 的 applyRow 一次，核对去重后的源、目标非置顶分页。传入 null 目标表示日期分组。404/409 核对，超时不自动重发。保留原菜单错误与成功定位行为。
-- [ ] 复跑上述测试，验证 A→B、移回日期分组、已置顶移回原文件夹、目标被删、旧分页迟到。提交 `refactor(chat): 统一会话移动写入与冲突保护`。
+- [x] 扩展 C/use-organization-actions.test.ts、C/conversations-provider.test.tsx。重复移至同一目标只发一次，移至不同目标、置顶后移动、移动时改名或删除均不能复用错误的成功结果。不同 ID 可并发。运行 `pnpm --filter web test use-organization-actions conversations-provider use-sidebar-pages`。
+- [x] 新建 C/organization-writes.ts，提供 `runExclusive<T>(scope: Scope, resource: 'thread' | 'folder', id: string, operation: string, work: () => Promise<T>): Promise<T>`。按 Scope、资源类型和 ID 同步保护，operation 包含动作及目标。仅完全相同的调用复用 Promise，冲突拒绝，结束清理。取代原先只按 ID 复用任意 Promise 的行为。保留新建文件夹的独立保护。区分 isPending(id) 的会话查询和 isFolderPending(id) 的文件夹查询，同步调整 B/folder-menu.tsx 及其测试和相关夹具。用 C/conversation-controls.ts、C/conversations-provider.tsx 将同一规则接到 C/use-conversation-actions.ts 的既有改名和删除入口，保留删除先停止并等待。
+- [x] C/use-organization-actions.ts 接入 `['chat','thread','move']`，保留 `move(id: string, folderId: string | null): Promise<void>`。调用 organizeConversation 一次，action 为 move，不追加取消置顶。成功前不改位置，成功后合并最新行并使用 C/sidebar-state.ts 的 applyRow 一次，核对去重后的源、目标非置顶分页。传入 null 目标表示日期分组。404/409 核对，超时不自动重发。保留原菜单错误与成功定位行为。
+- [x] 复跑上述测试，验证 A→B、移回日期分组、已置顶移回原文件夹、目标被删、旧分页迟到。提交 `refactor(chat): 统一会话移动写入与冲突保护`。
 
 ### Task 5：置顶即时反馈与分页一致性
 
