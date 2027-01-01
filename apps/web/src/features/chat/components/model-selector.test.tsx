@@ -116,7 +116,7 @@ describe('ModelSelector', () => {
     await act(async () => outside.focus())
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await user.click(outside)
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('hides capacity even for a 1M model', async () => {

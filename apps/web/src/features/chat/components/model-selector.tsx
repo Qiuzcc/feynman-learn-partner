@@ -3,7 +3,8 @@ import { ComposerPopover } from '@/components/assistant-ui/elements/composer-pop
 import { ModelTrigger } from '@/components/assistant-ui/elements/pure-composer'
 import { useWorkspaceMasked } from '@/components/workspace/workspace-mask'
 import { Popover } from '@base-ui/react/popover'
-import { Check, Info, Loader2 } from 'lucide-react'
+import { ScrollArea } from '@base-ui/react/scroll-area'
+import { Check, Loader2 } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
@@ -83,7 +84,7 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section className="mb-3.5 nth-2:border-t nth-2:border-border/70 nth-2:pt-3">
+    <section className="nth-2:mt-3 nth-2:border-t nth-2:border-border/70 nth-2:pt-3">
       <h3 className="mb-2 px-0.5 text-caption font-medium text-muted-foreground">
         {title}
       </h3>
@@ -109,7 +110,7 @@ export function ModelSelector({
   const selectedRow = useRef<HTMLButtonElement>(null)
   const revealSelectedRow = useCallback((row: HTMLButtonElement | null) => {
     selectedRow.current = row
-    const list = row?.parentElement
+    const list = row?.closest<HTMLElement>('[role="radiogroup"]')
     if (!row || !list) return
     // 仅滚动模型列表，避免打开面板时带动外层对话。
     const top = row.offsetTop
@@ -294,18 +295,28 @@ export function ModelSelector({
                   className="border-border bg-background mb-1 h-8 w-full rounded-lg border px-2 text-meta outline-none focus:border-primary"
                 />
               ) : null}
-              <div
-                role="radiogroup"
-                aria-label="模型"
-                className="relative flex max-h-56 flex-col gap-1 overflow-y-auto scrollbar-thin"
-              >
-                {modelRows()}
-                {filtered.length === 0 ? (
-                  <p className="text-muted-foreground p-3 text-center text-meta">
-                    未找到匹配的模型
-                  </p>
-                ) : null}
-              </div>
+              <ScrollArea.Root className="-mr-3">
+                <ScrollArea.Viewport
+                  role="radiogroup"
+                  aria-label="模型"
+                  className="relative mr-3 max-h-57"
+                >
+                  <ScrollArea.Content
+                    className="flex flex-col gap-1"
+                    style={{ minWidth: 0 }}
+                  >
+                    {modelRows()}
+                    {filtered.length === 0 ? (
+                      <p className="text-muted-foreground p-3 text-center text-meta">
+                        未找到匹配的模型
+                      </p>
+                    ) : null}
+                  </ScrollArea.Content>
+                </ScrollArea.Viewport>
+                <ScrollArea.Scrollbar className="group flex w-3 justify-center">
+                  <ScrollArea.Thumb className="w-1 rounded-full bg-muted-foreground/35 transition-colors group-hover:bg-muted-foreground/55" />
+                </ScrollArea.Scrollbar>
+              </ScrollArea.Root>
             </Section>
             {selected && supportsReasoning(selected) ? (
               <Section title="思考强度">
@@ -329,15 +340,6 @@ export function ModelSelector({
                 </div>
               </Section>
             ) : null}
-            <p className="flex items-start gap-1.5 px-0.5 text-caption text-muted-foreground">
-              <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-              <span>
-                仅对当前会话生效
-                {selected && !supportsReasoning(selected)
-                  ? '。该模型不支持调整思考强度'
-                  : ''}
-              </span>
-            </p>
           </>
         )}
         {error ? (
