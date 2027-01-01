@@ -229,6 +229,12 @@ function buildSidebarStore(scope: Scope) {
       throw error
     }
   }
+  function applyFolderName(id: string, name: string) {
+    const { folders } = snapshot()
+    if (!folders.some(f => f.id === id)) return
+    snapshotVersion++
+    publish({ folders: folders.map(f => (f.id === id ? { ...f, name } : f)) })
+  }
   function applyRow(row: SidebarRow) {
     const id = idOf(row)
     if (deleted.has(id)) return
@@ -284,6 +290,7 @@ function buildSidebarStore(scope: Scope) {
     loadMore,
     resolve,
     applyRow,
+    applyFolderName,
     removeRow,
     refresh,
     reconcile,

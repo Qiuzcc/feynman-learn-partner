@@ -11,7 +11,14 @@ import * as api from './organization-api'
 
 export function useOrganizationActions(
   scope: Scope,
-  { snapshot, applyRow, reconcile, invalidate, resolve }: Sidebar,
+  {
+    snapshot,
+    applyRow,
+    applyFolderName,
+    reconcile,
+    invalidate,
+    resolve,
+  }: Sidebar,
 ) {
   const client = useMemo(() => getWorkspaceQueryClient(scope), [scope])
   const [pending, setPending] = useState(new Set<string>())
@@ -21,7 +28,7 @@ export function useOrganizationActions(
       if (
         !scope.signal.aborted &&
         (!(error instanceof ConversationApiError) ||
-          [404, 409].includes(error.status) ||
+          [403, 404, 409].includes(error.status) ||
           error.status >= 500)
       )
         void reconcile().catch(() => {})
@@ -30,7 +37,7 @@ export function useOrganizationActions(
   )
   const run = useCallback(
     <T>(
-      resource: 'folder' | 'thread' | 'create',
+      resource: 'folder' | 'create',
       id: string,
       operation: string,
       work: () => Promise<T>,
@@ -99,6 +106,29 @@ export function useOrganizationActions(
     },
     client,
   )
+  const { mutateAsync: rename } = useMutation(
+    {
+      mutationKey: ['chat', 'folder', 'rename'],
+      mutationFn: ({ id, name }: { id: string; name: string }) => {
+        scope.signal.throwIfAborted()
+        return api.renameFolder(scope, id, name)
+      },
+      onSuccess: (folder, { id }) => {
+        if (scope.signal.aborted) return
+        applyFolderName(id, folder.name)
+        void reconcile().catch(() => {})
+      },
+      onError: recover,
+    },
+    client,
+  )
+  const renaming = useMutationState(
+    {
+      filters: { mutationKey: ['chat', 'folder', 'rename'], status: 'pending' },
+      select: m => (m.state.variables as { id: string }).id,
+    },
+    client,
+  )
   const pins = useMutationState(
     {
       filters: { mutationKey: ['chat', 'thread', 'pin'], status: 'pending' },
@@ -157,9 +187,8 @@ export function useOrganizationActions(
           return folder
         }),
       renameFolder: (id: string, name: string) =>
-        run('folder', id, 'rename:' + name, async () => {
-          await api.renameFolder(scope, id, name)
-          await reconcile().catch(() => {})
+        runExclusive(scope, 'folder', id, 'rename:' + name, async () => {
+          await rename({ id, name })
         }),
       removeFolder: (id: string) =>
         run('folder', id, 'delete', async () => {
@@ -167,12 +196,15 @@ export function useOrganizationActions(
           await reconcile().catch(() => {})
         }),
       isPending: (id: string) => writing.includes(id),
-      isFolderPending: (id: string) => pending.has('folder:' + id),
+      isFolderPending: (id: string) =>
+        renaming.includes(id) || pending.has('folder:' + id),
     }),
     [
       pins,
       change,
       writing,
+      rename,
+      renaming,
       pending,
       reconcile,
       reveal,

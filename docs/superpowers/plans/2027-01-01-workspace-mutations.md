@@ -8,7 +8,7 @@
 
 **技术栈** React、TypeScript、TanStack Query v5、Vitest、Testing Library、pnpm、Web、Electron。
 
-**规格** [常规写操作与乐观反馈设计](../specs/2027-01-01-workspace-mutations-design.md)。待评审，以下为建议实施顺序。
+**规格** [常规写操作与乐观反馈设计](../specs/2027-01-01-workspace-mutations-design.md)。三个阶段共用一个 PR。
 
 ## 全局约束
 
@@ -94,6 +94,6 @@
 
 ### Task 8：文件夹重命名与最终验收
 
-- [ ] 扩展 B/folder-menu.test.tsx、B/organization-dialogs.test.tsx、C/use-organization-actions.test.ts、C/use-sidebar-pages.test.ts。测试重复提交、重名 409 后修改重试、404、删除互斥、改名期间计数变化与旧快照返回。运行 `pnpm --filter web test folder-menu organization-dialogs use-organization-actions use-sidebar-pages`。
-- [ ] C/use-organization-actions.ts 使用 `['chat','folder','rename']`，保留 `renameFolder(id: string, name: string): Promise<void>`。与现有 removeFolder 按 folder ID 共用 Task 4 保护，使用 isFolderPending(id)，相同 ID 的会话不受影响。C/sidebar-state.ts 增加 `applyFolderName(id: string, name: string): void`，只用返回名称更新仍存在的文件夹，推进快照版本并核对，保留最新计数、展开与分页。B/folder-menu.tsx、B/organization-dialogs.tsx 保持弹窗确认、长度校验和重名可重试，失去权限或目标消失时退出。
-- [ ] 复跑上述测试并执行每阶段验收。两端实测三种改名不抢焦点，409 无自动重试，成功后刷新失败仍显示新名。检查全部六个命令，记录每项写请求数、旧身份迟到响应及实际回退范围。提交 `refactor(chat): 统一文件夹重命名并保留失败输入`。
+- [x] 扩展 B/folder-menu.test.tsx、B/organization-dialogs.test.tsx、C/use-organization-actions.test.ts、C/use-sidebar-pages.test.ts。测试重复提交、重名 409 后修改重试、404、删除互斥、改名期间计数变化与旧快照返回。运行 `pnpm --filter web test folder-menu organization-dialogs use-organization-actions use-sidebar-pages`。
+- [x] C/use-organization-actions.ts 使用 `['chat','folder','rename']`，保留 `renameFolder(id: string, name: string): Promise<void>`。与现有 removeFolder 按 folder ID 共用 Task 4 保护，使用 isFolderPending(id)，相同 ID 的会话不受影响。C/sidebar-state.ts 增加 `applyFolderName(id: string, name: string): void`，只用返回名称更新仍存在的文件夹，推进快照版本并核对，保留最新计数、展开与分页。B/folder-menu.tsx、B/organization-dialogs.tsx 保持弹窗确认、长度校验和重名可重试，失去权限或目标消失时退出。
+- [x] 复跑上述测试并执行每阶段验收。两端实测三种改名不抢焦点，409 无自动重试，成功后刷新失败仍显示新名。检查全部六个命令，记录每项写请求数、旧身份迟到响应及实际回退范围。提交 `refactor(chat): 统一文件夹重命名并保留失败输入`。

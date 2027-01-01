@@ -103,3 +103,45 @@ it('rejects conflicting moves instead of treating the first target as success', 
   })
   expect(fetch).toHaveBeenCalledOnce()
 })
+
+it('keeps the confirmed folder name and live counts if reconciliation fails', async () => {
+  const scope = { ...testScope }
+  const folder = { id: 'dir', name: 'Old', count: 4, totalCount: 5 }
+  const root = {
+    pinned: [],
+    folders: [folder],
+    latestThreadId: null,
+    ungrouped: { items: [], nextCursor: null },
+  }
+  const late = Promise.withResolvers<Response>()
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(root))
+    .mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce(
+      Response.json({ ...folder, name: 'New', count: 1, totalCount: 1 }),
+    )
+    .mockRejectedValue(new Error('offline'))
+  vi.stubGlobal('fetch', fetch)
+  const { result } = renderHook(() => {
+    const sidebar = useSidebarPages(scope)
+    return { sidebar, actions: useOrganizationActions(scope, sidebar) }
+  })
+  await act(async () => {
+    await result.current.sidebar.refresh()
+  })
+  const stale = result.current.sidebar.refresh().catch(() => null)
+  await act(async () => {
+    const { actions } = result.current
+    const save = actions.renameFolder('dir', 'New')
+    const duplicate = actions.renameFolder('dir', 'New')
+    await expect(actions.removeFolder('dir')).rejects.toThrow()
+    await Promise.all([save, duplicate])
+    late.resolve(Response.json(root))
+    await stale
+  })
+  expect(fetch).toHaveBeenCalledTimes(4)
+  expect(result.current.sidebar.snapshot().folders).toEqual([
+    { ...folder, name: 'New' },
+  ])
+})
