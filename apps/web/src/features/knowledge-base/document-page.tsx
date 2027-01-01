@@ -1,3 +1,4 @@
+import { reconcileLibrary } from './library-query'
 import { usePageReady } from '@/components/workspace/page-ready'
 import {
   useCallback,
@@ -113,9 +114,10 @@ export function DocumentPage({
           setIntent(null)
           setDocument(null)
           setDraft('')
-          if (unavailable(cause))
+          if (unavailable(cause)) {
+            reconcileLibrary(scope, { type: 'delete', id: documentId })
             void navigate({ to: '/knowledge', replace: true })
-          else setError(errorMessage(cause))
+          } else setError(errorMessage(cause))
         })
         .finally(() => {
           if (current()) setLoadedKey(requestKey)
@@ -147,12 +149,19 @@ export function DocumentPage({
       const { favorite, updatedAt } = await knowledgeApi(
         scope,
       ).setKnowledgeDocumentFavorite(document.id, !document.favorite)
+      reconcileLibrary(scope, {
+        type: 'update',
+        id: document.id,
+        patch: { favorite, updatedAt },
+      })
       if (isCurrent())
         setDocument(current => current && { ...current, favorite, updatedAt })
     } catch (cause) {
       if (!isCurrent()) return
-      if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
-      else setError(errorMessage(cause))
+      if (unavailable(cause)) {
+        reconcileLibrary(scope, { type: 'delete', id: document.id })
+        void navigate({ to: '/knowledge', replace: true })
+      } else setError(errorMessage(cause))
     } finally {
       if (isCurrent()) setMetadataPending(false)
     }
@@ -166,12 +175,19 @@ export function DocumentPage({
       const { title, updatedAt } = await knowledgeApi(
         scope,
       ).renameKnowledgeDocument(document.id, name)
+      reconcileLibrary(scope, {
+        type: 'update',
+        id: document.id,
+        patch: { title, updatedAt },
+      })
       if (isCurrent())
         setDocument(current => current && { ...current, title, updatedAt })
     } catch (cause) {
       if (!isCurrent()) return
-      if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
-      else setError('重命名失败，请重试')
+      if (unavailable(cause)) {
+        reconcileLibrary(scope, { type: 'delete', id: document.id })
+        void navigate({ to: '/knowledge', replace: true })
+      } else setError('重命名失败，请重试')
     } finally {
       if (isCurrent()) setMetadataPending(false)
     }
@@ -198,6 +214,11 @@ export function DocumentPage({
         id,
         content,
       )
+      reconcileLibrary(scope, {
+        type: 'update',
+        id,
+        patch: { updatedAt: updated.updatedAt },
+      })
       if (!isCurrent()) return
       setDocument(updated)
       setDraft(updated.content)
@@ -206,8 +227,10 @@ export function DocumentPage({
       if (returnAfter) navigate({ to: '/knowledge' })
     } catch (cause) {
       if (!isCurrent()) return
-      if (unavailable(cause)) void navigate({ to: '/knowledge', replace: true })
-      else setError(errorMessage(cause))
+      if (unavailable(cause)) {
+        reconcileLibrary(scope, { type: 'delete', id: document.id })
+        void navigate({ to: '/knowledge', replace: true })
+      } else setError(errorMessage(cause))
     } finally {
       if (isCurrent()) setSaving(false)
     }
