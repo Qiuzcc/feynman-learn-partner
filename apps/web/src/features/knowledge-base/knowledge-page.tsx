@@ -1,3 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
+import {
+  libraryOptions,
+  reconcileLibrary,
+  useLibraryTotal,
+} from './library-query'
 import { documentLimitMessage } from '@/lib/document-error'
 import { ConversationApiError } from '@/lib/http/request'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -93,32 +99,19 @@ export function KnowledgePage({
     useState<KnowledgeDocumentListOptions['sort']>('recent')
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [documents, setDocuments] = useState<KnowledgeDocumentSummary[]>([])
-  const [total, setTotal] = useState<{ scope: Scope; count: number } | null>(
-    null,
-  )
-  const [completed, setCompleted] = useState<{
-    key: string
-    error: string | null
-  } | null>(null)
+  const options = libraryOptions(scope, { tab, query: debouncedQuery, sort })
   const requestKey = JSON.stringify([
     scope.origin,
     scope.userId,
     scope.epoch,
-    tab,
-    debouncedQuery,
-    sort,
+    ...options.queryKey,
   ])
-  const [reloadVersion, setReloadVersion] = useState(0)
-  const latestVersion = useRef(0)
-  const reloadDocuments = useCallback(() => {
-    // A pre-write response can settle before React cleans up the old effect.
-    latestVersion.current += 1
-    setReloadVersion(latestVersion.current)
-  }, [])
-  const loadKey = requestKey + ':' + reloadVersion
-  const loading = query !== debouncedQuery || completed?.key !== loadKey
-  usePageReady(!loading && !completed?.error)
+  const list = useQuery(options)
+  const total = useLibraryTotal()
+  const debouncing = query !== debouncedQuery
+  const documents = debouncing ? [] : (list.data?.documents ?? [])
+  const loading = debouncing || list.isPending
+  usePageReady(!loading && !!list.data)
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] =
     useState<KnowledgeDocumentSummary | null>(null)
@@ -180,13 +173,12 @@ export function KnowledgePage({
       if (files.length > 1) setImportResult(result)
       else if (result.failures[0]) setError(result.failures[0].message)
       if (!result.succeeded) return
+      reconcileLibrary(scope, { type: 'import' })
       setSelecting(false)
       if (onReturn && !result.failures.length) {
         onReturn()
         return
       }
-      setTotal(null)
-      reloadDocuments()
     } finally {
       importPending.current = null
       if (!signal.aborted) setProgress(null)
@@ -200,43 +192,10 @@ export function KnowledgePage({
   useEffect(() => {
     if (query === debouncedQuery) return
     const timer = setTimeout(() => {
-      setCompleted(null)
       setDebouncedQuery(query)
     }, 250)
     return () => clearTimeout(timer)
   }, [query, debouncedQuery])
-
-  useEffect(() => {
-    if (scope.signal.aborted) return
-    const controller = new AbortController()
-    const signal = AbortSignal.any([controller.signal, scope.signal])
-    const isCurrent = () =>
-      !signal.aborted &&
-      requestKey === currentRequestKey.current &&
-      reloadVersion === latestVersion.current
-
-    queueMicrotask(() => {
-      if (!isCurrent()) return
-      void knowledgeApi({ ...scope, signal })
-        .listKnowledgeDocuments({
-          tab,
-          query: debouncedQuery,
-          sort,
-        })
-        .then(result => {
-          if (!isCurrent()) return
-          if (tab === 'recent' && !debouncedQuery.trim())
-            setTotal({ scope, count: result.length })
-          setDocuments(result)
-          setCompleted({ key: loadKey, error: null })
-        })
-        .catch(cause => {
-          if (!isCurrent()) return
-          setCompleted({ key: loadKey, error: errorMessage(cause) })
-        })
-    })
-    return () => controller.abort()
-  }, [debouncedQuery, loadKey, requestKey, reloadVersion, scope, sort, tab])
 
   const beginMutation = useCallback((id: string) => {
     if (pendingRef.current.has(id)) return false
@@ -256,17 +215,13 @@ export function KnowledgePage({
       void knowledgeApi(scope)
         .setKnowledgeDocumentFavorite(document.id, !document.favorite)
         .then(updated => {
-          if (scope.signal.aborted || currentRequestKey.current !== requestKey)
-            return
-          setDocuments(current =>
-            tab === 'favorites' && !updated.favorite
-              ? current.filter(item => item.id !== updated.id)
-              : current.map(item => (item.id === updated.id ? updated : item)),
-          )
-          setError(null)
-          // A list started before this mutation may still be in flight. Reload
-          // to make the server's post-mutation state authoritative.
-          reloadDocuments()
+          reconcileLibrary(scope, {
+            type: 'update',
+            id: document.id,
+            patch: { favorite: updated.favorite, updatedAt: updated.updatedAt },
+          })
+          if (!scope.signal.aborted && currentRequestKey.current === requestKey)
+            setError(null)
         })
         .catch(cause => {
           if (!scope.signal.aborted && currentRequestKey.current === requestKey)
@@ -274,7 +229,7 @@ export function KnowledgePage({
         })
         .finally(() => finishMutation(document.id))
     },
-    [beginMutation, finishMutation, reloadDocuments, requestKey, scope, tab],
+    [beginMutation, finishMutation, requestKey, scope],
   )
 
   async function handleRename(id: string, title: string) {
@@ -286,15 +241,11 @@ export function KnowledgePage({
         title,
       )
       if (scope.signal.aborted) return
-      setDocuments(current =>
-        current.map(item =>
-          item.id === id
-            ? { ...item, title: updated.title, updatedAt: updated.updatedAt }
-            : item,
-        ),
-      )
-      // 新名称可能不再符合搜索条件，也要让写入前发出的列表请求失效。
-      reloadDocuments()
+      reconcileLibrary(scope, {
+        type: 'update',
+        id,
+        patch: { title: updated.title, updatedAt: updated.updatedAt },
+      })
     } catch {
       if (!scope.signal.aborted && currentRequestKey.current === requestKey)
         setError('重命名失败，请重试')
@@ -312,26 +263,15 @@ export function KnowledgePage({
       .deleteKnowledgeDocument(id)
       .then(() => {
         if (scope.signal.aborted) return
-        setTotal(null)
-        if (currentRequestKey.current === requestKey) {
-          setDocuments(current => current.filter(item => item.id !== id))
-          setError(null)
-        }
-        reloadDocuments()
+        reconcileLibrary(scope, { type: 'delete', id })
+        if (currentRequestKey.current === requestKey) setError(null)
       })
       .catch(cause => {
         if (!scope.signal.aborted && currentRequestKey.current === requestKey)
           setError(errorMessage(cause))
       })
       .finally(() => finishMutation(id))
-  }, [
-    beginMutation,
-    deleteTarget,
-    finishMutation,
-    reloadDocuments,
-    requestKey,
-    scope,
-  ])
+  }, [beginMutation, deleteTarget, finishMutation, requestKey, scope])
 
   return (
     <div className="flex h-full min-w-0 flex-col">
@@ -354,11 +294,11 @@ export function KnowledgePage({
               <h1 className="library-heading text-page font-bold tracking-tight">
                 我的文档
               </h1>
-              {total?.scope === scope && (
+              {total !== undefined && (
                 <span className="text-meta text-muted-foreground">
                   <span aria-hidden="true">· </span>
-                  <data aria-label="文档总数" value={total.count}>
-                    {total.count} 篇
+                  <data aria-label="文档总数" value={total}>
+                    {total} 篇
                   </data>
                 </span>
               )}
@@ -440,8 +380,8 @@ export function KnowledgePage({
             </div>
           )}
           {scope.kind === 'anonymous' &&
-            total?.scope === scope &&
-            total.count === 0 &&
+            total !== undefined &&
+            total === 0 &&
             !loading && (
               <Button
                 variant="outline"
@@ -494,10 +434,12 @@ export function KnowledgePage({
             query={query}
             sort={sort}
             loading={loading}
-            error={error ?? (loading ? null : completed.error)}
+            error={
+              error ??
+              (loading || !list.error ? null : errorMessage(list.error))
+            }
             onTabChange={value => {
               if (tab !== value) {
-                setCompleted(null)
                 setError(null)
                 setTab(value)
               }
@@ -508,7 +450,6 @@ export function KnowledgePage({
             }}
             onSortChange={value => {
               if (sort !== value) {
-                setCompleted(null)
                 setError(null)
                 setSort(value)
               }

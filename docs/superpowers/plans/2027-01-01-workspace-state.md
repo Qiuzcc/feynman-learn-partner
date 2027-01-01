@@ -126,8 +126,10 @@
 
 ### Task 13：复用相同条件下的文档列表
 
-- [ ] 先记录重复访问请求和加载等待，按 D4 验证相同条件返回时先展示缓存再核对。无复用需求则记录决定并结束本阶段。扩展 K/knowledge-page.test.tsx，运行 `pnpm --filter web test knowledge-page`。
-- [ ] 新增 K/library-query.ts，键为 `['knowledge','documents',tab,debouncedQuery,sort]`。修改 K/knowledge-page.tsx，保留 250 ms 防抖和现有 API，staleTime=0，gcTime=300_000。不同条件无占位复用。更新已删除行、相关查询失效和 recent 总数，保留多选及导入进度。
-- [ ] 复跑并验证快速搜索乱序、切标签、批量导入部分成功、删除后返回旧筛选。提交 `refactor(knowledge): 复用知识库列表查询`。
+- [x] 先记录重复访问请求和加载等待，按 D4 验证相同条件返回时先展示缓存再核对。无复用需求则记录决定并结束本阶段。扩展 K/knowledge-page.test.tsx，运行 `pnpm --filter web test knowledge-page`。
+- [x] 新增 K/library-query.ts，键为 `['knowledge','documents',tab,debouncedQuery,sort]`。修改 K/knowledge-page.tsx，保留 250 ms 防抖和现有 API，staleTime=0，gcTime=300_000。不同条件无占位复用。更新已删除行、相关查询失效和 recent 总数，保留多选及导入进度。
+- [x] 复跑并验证快速搜索乱序、切标签、批量导入部分成功、删除后返回旧筛选。提交 `refactor(knowledge): 复用知识库列表查询`。
+
+验收记录：本地 Vite 配合模拟 HTTP，列表延迟 600 ms。首次进入知识库、转到账户设置、再返回，改造前 Chrome 第二次进入等待约 829 ms 才看到文档。改造后 Chrome 在 26 ms、Electron 在 22 ms 检查时已展示缓存，分别在 827 ms 和 837 ms 看到新数据。两次访问合计仍为 2 次列表请求。两端均通过搜索乱序、切换分类、部分导入成功和删除后返回旧筛选验证。以上是单次观测，非生产性能指标。
 
 每个 PR 标明可见行为、实测请求数量、平台覆盖与回退方式。出现跨账号内容、草稿丢失、重复写入、版本回退或运行时泄漏时停止合入。回退按依赖逆序进行，最后移除公共客户端。

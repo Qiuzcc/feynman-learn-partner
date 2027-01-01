@@ -1,3 +1,5 @@
+import { getWorkspaceQueryClient } from '@/lib/workspace-query'
+import { libraryOptions } from './library-query'
 import { PageReadyContext } from '@/components/workspace/page-ready'
 import { withWorkspaceScope } from '@/test/workspace-scope'
 import { testScope } from '@/test/scope'
@@ -173,7 +175,10 @@ async function renderRoute(
 let delayReady = false
 beforeEach(() => {
   delayReady = false
-  conversationState.scope = testScope
+  conversationState.scope = {
+    ...testScope,
+    signal: new AbortController().signal,
+  }
   apiMocks.visitKnowledgeDocument.mockReset().mockResolvedValue(document)
   apiMocks.renameKnowledgeDocument.mockReset()
   apiMocks.setKnowledgeDocumentFavorite.mockReset()
@@ -183,6 +188,17 @@ beforeEach(() => {
 describe('KnowledgeDocumentRoute', () => {
   it('导航栏失焦保存名称，正文和导出内容保持不变', async () => {
     const user = userEvent.setup()
+    const client = getWorkspaceQueryClient(conversationState.scope)
+    const { queryKey } = libraryOptions(conversationState.scope, {
+      tab: 'recent',
+      sort: 'recent',
+      query: '',
+    })
+    const { content, ...summary } = document
+    client.setQueryData(queryKey, {
+      documents: [summary],
+      fullReadAt: Date.now(),
+    })
     const updated = { ...document, title: '新版说明' }
     apiMocks.renameKnowledgeDocument.mockResolvedValue(updated)
     const urls = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:export')
@@ -201,12 +217,15 @@ describe('KnowledgeDocumentRoute', () => {
     expect(
       await header.findByRole('button', { name: /重命名 新版说明/ }),
     ).toBeEnabled()
+    expect(client.getQueryData(queryKey)?.documents).toEqual([
+      { ...summary, title: updated.title },
+    ])
     expect(apiMocks.renameKnowledgeDocument).toHaveBeenCalledExactlyOnceWith(
       document.id,
       updated.title,
     )
     expect(screen.getByRole('textbox', { name: '文档正文' })).toHaveValue(
-      document.content,
+      content,
     )
     expect(apiMocks.updateKnowledgeDocument).not.toHaveBeenCalled()
     expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledOnce()
