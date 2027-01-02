@@ -1,9 +1,12 @@
+import { Button } from './button'
+import { LoadError, LoadingState, LoadingSpinner } from './feedback'
 import { useEffect, useState, type ComponentType } from 'react'
 
 // 只缓存模块，不保存调用方的 props、身份或未挂载视图。
 export function createAsyncView<P extends object>(
   load: () => Promise<{ default: ComponentType<P> }>,
   label: string,
+  layout: 'page' | 'compact' | 'startup' = 'page',
 ) {
   let cached: ComponentType<P> | undefined
   let request: Promise<void> | undefined
@@ -42,30 +45,55 @@ export function createAsyncView<P extends object>(
         active = false
       }
     }, [current])
-    if (current === 'failed')
-      return (
-        <div data-async-pending role="alert" className="p-4 text-meta">
-          {label}加载失败，请检查网络后
-          <button
-            type="button"
-            className="underline"
-            onClick={() => setCurrent('loading')}
-          >
-            重试
-          </button>
-          。若仍失败，请先复制未保存的内容，再刷新页面。
-        </div>
-      )
-    if (typeof current === 'string')
+    if (typeof current === 'string') {
+      const compact = layout === 'compact'
       return (
         <div
           data-async-pending
-          role="status"
-          className="p-2 text-meta text-muted-foreground"
+          className={
+            compact
+              ? 'w-full'
+              : layout === 'startup'
+                ? 'flex h-dvh w-full flex-col overflow-auto'
+                : 'flex h-full min-h-0 w-full flex-1 flex-col overflow-auto'
+          }
         >
-          正在加载{label}…
+          {current === 'failed' ? (
+            <LoadError
+              compact={compact}
+              title={label + '加载失败'}
+              detail={
+                compact
+                  ? '请检查网络连接后再试。'
+                  : '请检查网络后重试。如果仍然失败，可以刷新页面。'
+              }
+              retry={() => setCurrent('loading')}
+            >
+              {!compact && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        '刷新可能丢失未保存的内容。确认已备份并刷新页面？',
+                      )
+                    )
+                      window.location.reload()
+                  }}
+                >
+                  刷新页面
+                </Button>
+              )}
+            </LoadError>
+          ) : layout === 'startup' ? (
+            <LoadingState>正在加载{label}…</LoadingState>
+          ) : (
+            <LoadingSpinner label={'正在加载' + label + '…'} />
+          )}
         </div>
       )
+    }
     const Loaded = current
     return <Loaded {...props} />
   }

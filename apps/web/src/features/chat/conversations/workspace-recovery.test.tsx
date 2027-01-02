@@ -74,17 +74,23 @@ const respond: typeof fetch = async input => {
 }
 const network = vi.fn(respond)
 function Probe() {
-  const { loadedThreadId, page, welcomeSuggestions, loading, error } =
-    useConversations()
+  const {
+    loadedThreadId,
+    page,
+    welcomeSuggestions,
+    loading,
+    error,
+    retryNavigation,
+  } = useConversations()
   return (
     <output data-testid="state">
-      {loading
-        ? 'loading'
-        : error && !loadedThreadId
-          ? 'failed'
-          : [loadedThreadId, page.messages[0]?.id, ...welcomeSuggestions].join(
-              ':',
-            )}
+      {loading ? (
+        'loading'
+      ) : error && !loadedThreadId ? (
+        <button onClick={retryNavigation}>failed</button>
+      ) : (
+        [loadedThreadId, page.messages[0]?.id, ...welcomeSuggestions].join(':')
+      )}
     </output>
   )
 }

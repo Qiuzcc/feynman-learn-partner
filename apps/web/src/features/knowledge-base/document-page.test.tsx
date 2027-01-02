@@ -797,3 +797,30 @@ it('keeps a concurrent confirmed rename when visit resolves late', async () => {
     document.content,
   )
 })
+
+it('首次读取失败可在原位重新请求', async () => {
+  apiMocks.visitKnowledgeDocument.mockRejectedValueOnce(new Error('offline'))
+  await renderRoute()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: /重试|重新加载/ }))
+  await waitFor(() =>
+    expect(apiMocks.visitKnowledgeDocument).toHaveBeenCalledTimes(2),
+  )
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+})
+
+it('保存失败后能复制最近一次编辑的正文', async () => {
+  const user = userEvent.setup()
+  apiMocks.updateKnowledgeDocument.mockRejectedValueOnce(new Error('offline'))
+  await renderRoute()
+  const editor = await screen.findByRole('textbox', { name: '文档正文' })
+  await user.click(screen.getByRole('button', { name: '编辑' }))
+  await user.type(editor, 'draft')
+  await user.click(screen.getByRole('button', { name: '保存' }))
+  await screen.findByRole('alert')
+  await user.type(editor, ' more')
+  await user.click(screen.getByRole('button', { name: '复制内容' }))
+  expect(await navigator.clipboard.readText()).toBe(
+    document.content + 'draft more',
+  )
+})

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/feedback'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -91,7 +92,14 @@ export function ChangePasswordDialog({ disabled }: { disabled: boolean }) {
                 取消
               </DialogClose>
               <Button size="lg" type="submit">
-                确认修改
+                {pending ? (
+                  <>
+                    <Spinner />
+                    修改中…
+                  </>
+                ) : (
+                  '确认修改'
+                )}
               </Button>
             </DialogFooter>
           </fieldset>

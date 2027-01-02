@@ -1,3 +1,4 @@
+import { LoadError, LoadingSpinner } from '@/components/ui/feedback'
 import { usePageReady } from '@/components/workspace/page-ready'
 import { useState } from 'react'
 import { Plus, Link2 } from 'lucide-react'
@@ -32,12 +33,9 @@ export function ServiceProviderSettings({
   usePageReady(!!settings)
   if (!settings)
     return error ? (
-      <p role="alert">
-        {error}
-        <Button onClick={form.reload}>重试</Button>
-      </p>
+      <LoadError compact title={error} retry={form.reload} />
     ) : (
-      <p>正在加载…</p>
+      <LoadingSpinner label="正在加载服务设置…" />
     )
   const speech = service === 'speech'
   const data = speech ? settings.speechSettings : settings.searchSettings

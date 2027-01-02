@@ -374,3 +374,46 @@ it('binds response id at fetch time even for a 200 stream', async () => {
   expect(beginAttempt).toHaveBeenCalledOnce()
   expect(keep.mock.calls[0]?.[0]).toBe(id)
 })
+
+it('成员请求失败时解析响应并保留状态码，避免把 JSON 显示成消息', async () => {
+  const transport = createChatTransport({
+    scope: { ...testScope, kind: 'member' },
+    threadId: 't',
+    fetchImpl: async () =>
+      Response.json(
+        { error: 'internal_error', detail: 'private' },
+        { status: 503 },
+      ),
+  })
+  await expect(
+    transport.sendMessages({
+      chatId: 't',
+      messages,
+      messageId: undefined,
+      trigger: 'submit-message',
+      abortSignal: undefined,
+    }),
+  ).rejects.toMatchObject({
+    status: 503,
+    message: expect.not.stringMatching(/private|internal_error|[{}]/),
+  })
+})
+
+it('聊天网络中断时不把底层异常详情交给消息区', async () => {
+  const transport = createChatTransport({
+    scope: testScope,
+    threadId: 't',
+    fetchImpl: async () => {
+      throw new TypeError('fetch failed: private')
+    },
+  })
+  await expect(
+    transport.sendMessages({
+      chatId: 't',
+      messages,
+      messageId: undefined,
+      trigger: 'submit-message',
+      abortSignal: undefined,
+    }),
+  ).rejects.toMatchObject({ message: expect.not.stringContaining('private') })
+})

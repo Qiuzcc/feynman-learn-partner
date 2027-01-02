@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/feedback'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Sidebar } from '../conversations/use-sidebar-pages'
 
@@ -55,11 +56,16 @@ export function ConversationSection({
           disabled={page?.loading}
           onClick={() => void loadMore(sectionKey)}
         >
-          {page?.error
-            ? '加载失败，重试'
-            : page?.loading
-              ? '加载中…'
-              : '加载更多'}
+          {page?.error ? (
+            '加载失败，重试'
+          ) : page?.loading ? (
+            <span className="inline-flex items-center gap-2">
+              <Spinner />
+              加载中…
+            </span>
+          ) : (
+            '加载更多'
+          )}
         </button>
       )}
     </div>

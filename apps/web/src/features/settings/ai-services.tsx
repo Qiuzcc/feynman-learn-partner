@@ -1,3 +1,4 @@
+import { LoadError, LoadingSpinner } from '@/components/ui/feedback'
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
@@ -498,7 +499,7 @@ export function AiServices() {
       }
     >
       <RefreshWarning retry={form.retryRefresh} />
-      {error && (
+      {view && error && (
         <p role="alert" className="text-meta text-destructive">
           {error}{' '}
           <Button variant="outline" onClick={form.reload}>
@@ -507,7 +508,16 @@ export function AiServices() {
         </p>
       )}
       {!view ? (
-        !error && <p role="status">正在加载…</p>
+        error ? (
+          <LoadError
+            compact
+            title={error}
+            action="重试加载"
+            retry={form.reload}
+          />
+        ) : (
+          <LoadingSpinner label="正在加载 AI 服务…" />
+        )
       ) : results.length ? (
         <SettingsCard
           title={

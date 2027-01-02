@@ -530,13 +530,13 @@ export function useConversationNavigation(
     [scope, intent, routeId, getLoadedId, commit, issue],
   )
 
-  function retry() {
+  const retry = useCallback(() => {
     initialLoadRef.current = null
     setError(null)
     setLoading(true)
     setLoadFailed(false)
     setAttempt(value => value + 1)
-  }
+  }, [setError])
   return {
     beforeDelete,
     onRemoved,

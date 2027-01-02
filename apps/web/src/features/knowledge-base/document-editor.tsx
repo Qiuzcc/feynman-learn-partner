@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/feedback'
 import { CalendarDays, Clock3, Download, Pencil, Star } from 'lucide-react'
 import { useState } from 'react'
 import { DocumentToolbar, type DocumentNavigation } from './document-toolbar'
@@ -27,6 +28,7 @@ export type DocumentEditorProps = {
   onExport: () => void
   onEdit: () => void
   onChange: (markdown: string) => void
+  onCopyDraft: () => Promise<void>
   onUpdate: () => void
   onBack: () => void
   onContinueEditing: () => void
@@ -40,6 +42,29 @@ export type DocumentEditorProps = {
   onConfirmSave: () => void
 }
 
+function CopyDraft({ copy }: { copy: () => Promise<void> }) {
+  const [feedback, setFeedback] = useState('')
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2 text-foreground">
+      <span>修改仍保留在当前编辑器中。请重新保存或复制备份。</span>
+      <button
+        type="button"
+        className="font-medium text-primary underline underline-offset-2"
+        onClick={async () => {
+          try {
+            await copy()
+            setFeedback('已复制')
+          } catch {
+            setFeedback('请手动选择并复制正文')
+          }
+        }}
+      >
+        复制内容
+      </button>
+      <span role="status">{feedback}</span>
+    </div>
+  )
+}
 function estimateMinutes(content: string) {
   const count = content.replace(/\s/g, '').length
   return count ? Math.ceil(count / 400) : null
@@ -97,6 +122,7 @@ export function DocumentEditor({
   onExport,
   onEdit,
   onChange,
+  onCopyDraft,
   onUpdate,
   onBack,
   onContinueEditing,
@@ -136,11 +162,15 @@ export function DocumentEditor({
             onClick={onToggleFavorite}
             className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted aria-pressed:text-amber-500 disabled:opacity-50"
           >
-            <Star
-              className="size-4"
-              fill={document.favorite ? 'currentColor' : 'none'}
-              aria-hidden="true"
-            />
+            {metadataPending ? (
+              <Spinner />
+            ) : (
+              <Star
+                className="size-4"
+                fill={document.favorite ? 'currentColor' : 'none'}
+                aria-hidden="true"
+              />
+            )}
           </button>
         )}
         {toggle}
@@ -185,6 +215,7 @@ export function DocumentEditor({
           onClick={isEditing ? onUpdate : onEdit}
         >
           {!isEditing && <Pencil className="size-3.5" aria-hidden="true" />}
+          {saving ? <Spinner /> : null}
           {isEditing ? '保存' : '编辑'}
         </button>
       </DocumentToolbar>
@@ -194,9 +225,13 @@ export function DocumentEditor({
           className="bg-destructive/10 text-destructive m-3 rounded-md border p-3 text-meta"
         >
           {error}
+          {isEditing && dirty && <CopyDraft copy={onCopyDraft} />}
         </div>
       ) : null}
-      <div ref={viewport} className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        ref={viewport}
+        className="relative min-h-0 flex-1 overflow-y-auto [&_[data-slot=loading-spinner]]:absolute [&_[data-slot=loading-spinner]]:inset-0 [&_[data-slot=loading-spinner]]:pointer-events-none"
+      >
         <div className="document-layout" data-pinned={expanded || undefined}>
           <article ref={article} className="min-w-0 [--editor-gutter:0px]">
             <DocumentIntro document={document} editing={isEditing} />

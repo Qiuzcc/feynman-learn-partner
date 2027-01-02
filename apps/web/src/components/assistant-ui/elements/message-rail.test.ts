@@ -69,10 +69,10 @@ describe('getMessageRailMaxBars', () => {
 })
 
 describe('shouldShowMessageMinimap', () => {
-  it('requires at least two conversation turns and real overflow', () => {
-    expect(shouldShowMessageMinimap(1, 2000, 600)).toBe(false)
-    expect(shouldShowMessageMinimap(2, 600, 600)).toBe(false)
-    expect(shouldShowMessageMinimap(2, 601, 600)).toBe(true)
+  it('requires more than two viewport heights', () => {
+    expect(shouldShowMessageMinimap(1199, 600)).toBe(false)
+    expect(shouldShowMessageMinimap(1200, 600)).toBe(false)
+    expect(shouldShowMessageMinimap(1201, 600)).toBe(true)
   })
 })
 

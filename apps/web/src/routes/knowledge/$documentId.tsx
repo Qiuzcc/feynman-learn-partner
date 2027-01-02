@@ -1,3 +1,4 @@
+import { LoadingSequence } from '@/components/ui/feedback'
 import { useEffect } from 'react'
 import { preloadMarkdownEditor } from '@/components/markdown/async-markdown-editor'
 import { createFileRoute } from '@tanstack/react-router'
@@ -17,11 +18,12 @@ function KnowledgeDocumentRouteComponent() {
     void preloadMarkdownEditor().catch(() => {})
   }, [documentId])
   return (
-    <documentPage.View
-      key={documentId}
-      documentId={documentId}
-      sidebarCollapsed={layout.sidebarCollapsed}
-      onToggleSidebar={layout.onToggleSidebar}
-    />
+    <LoadingSequence key={documentId}>
+      <documentPage.View
+        documentId={documentId}
+        sidebarCollapsed={layout.sidebarCollapsed}
+        onToggleSidebar={layout.onToggleSidebar}
+      />
+    </LoadingSequence>
   )
 }

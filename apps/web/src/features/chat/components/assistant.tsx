@@ -35,6 +35,7 @@ export type AssistantProps = {
   deleting?: boolean
   diagnostic?: Diagnostic
   issue?: PublicServiceIssue
+  onRetryReply?: () => void
   onRetryOffline?: () => void
   actions?: Omit<ThreadActions, 'editableMessageId' | 'slashCommand'>
   scope: Scope
@@ -76,6 +77,7 @@ export const Assistant = ({
   deleting = false,
   diagnostic,
   issue,
+  onRetryReply,
   onRetryOffline,
   actions,
   scope,
@@ -159,7 +161,19 @@ export const Assistant = ({
               />
             ) : null}
             {diagnostic && (
-              <DiagnosticCopy key={diagnostic.time} details={diagnostic} />
+              <div className="flex flex-wrap items-center gap-3 text-meta">
+                {onRetryReply && (
+                  <button
+                    type="button"
+                    className="rounded-lg bg-primary-soft px-3 py-1.5 font-medium text-primary disabled:opacity-50"
+                    disabled={!canSend}
+                    onClick={onRetryReply}
+                  >
+                    重新生成
+                  </button>
+                )}
+                <DiagnosticCopy key={diagnostic.time} details={diagnostic} />
+              </div>
             )}
           </>
         ) : null,
@@ -188,6 +202,8 @@ export const Assistant = ({
       modelOptions,
       issue,
       diagnostic,
+      canSend,
+      onRetryReply,
       onRetryOffline,
       knowledgeDoc,
       hasKnowledgeDoc,

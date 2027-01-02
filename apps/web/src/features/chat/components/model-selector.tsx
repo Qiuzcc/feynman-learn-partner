@@ -252,20 +252,6 @@ export function ModelSelector({
             <Loader2 className="size-4 animate-spin" aria-hidden />
             正在加载模型…
           </div>
-        ) : models.length === 0 ? (
-          <div className="p-1">
-            <p className="text-meta font-medium">暂无已连接的模型</p>
-            <p className="text-caption text-muted-foreground mt-1 leading-relaxed">
-              请先在「AI 服务」中接入模型，再为当前会话选择模型。
-            </p>
-            <button
-              type="button"
-              className="border-border hover:bg-muted mt-3 h-8 rounded-lg border px-3 text-meta"
-              onClick={() => navigate({ to: '/settings/ai-services' })}
-            >
-              前往 AI 服务
-            </button>
-          </div>
         ) : status === 'error' ? (
           <div className="p-1">
             <p role="alert" className="text-meta font-medium">
@@ -280,6 +266,20 @@ export function ModelSelector({
               onClick={onRetry}
             >
               重试
+            </button>
+          </div>
+        ) : models.length === 0 ? (
+          <div className="p-1">
+            <p className="text-meta font-medium">暂无已连接的模型</p>
+            <p className="text-caption text-muted-foreground mt-1 leading-relaxed">
+              请先在「AI 服务」中接入模型，再为当前会话选择模型。
+            </p>
+            <button
+              type="button"
+              className="border-border hover:bg-muted mt-3 h-8 rounded-lg border px-3 text-meta"
+              onClick={() => navigate({ to: '/settings/ai-services' })}
+            >
+              前往 AI 服务
             </button>
           </div>
         ) : (

@@ -1,4 +1,8 @@
-import { readRequestId, throwApiError } from '@/lib/http/request'
+import {
+  ConversationApiError,
+  readRequestId,
+  throwApiError,
+} from '@/lib/http/request'
 import { AssistantChatTransport } from '@assistant-ui/ai-sdk'
 import type { UIMessage } from 'ai'
 
@@ -38,11 +42,41 @@ export function createChatTransport({
     api: `${scope.origin}/chat/personalAssistant`,
     fetch: async (input, init) => {
       const record = beginAttempt?.(init?.signal)
-      const response = await send(input, init)
+      const response = await send(input, init).catch((error: unknown) => {
+        if (
+          scope.signal.aborted ||
+          init?.signal?.aborted ||
+          !(error instanceof TypeError)
+        )
+          throw error
+        throw new TypeError('网络连接异常，请检查网络后重试', { cause: error })
+      })
       record?.(readRequestId(response), response.status)
-      if (scope.kind === 'anonymous' && !response.ok)
-        return throwApiError(response, scope.signal)
-      return response
+      if (response.ok) return response
+      try {
+        return await throwApiError(response, scope.signal)
+      } catch (error) {
+        if (
+          !(error instanceof ConversationApiError) ||
+          scope.kind === 'anonymous'
+        )
+          throw error
+        const messages: Record<number, string> = {
+          401: '登录状态已失效，请重新登录',
+          403: '没有权限访问此会话',
+          404: '会话或模型不可用，请检查后重试',
+          408: '请求超时，请稍后重试',
+          413: '消息内容过长，请缩短后重试',
+          429: '请求过于频繁，请稍后再试',
+          504: '请求超时，请稍后重试',
+        }
+        error.message =
+          messages[error.status] ??
+          (error.status >= 500
+            ? '回复生成失败，服务暂时不可用，请稍后重试'
+            : '回复生成失败，请检查消息和模型设置后重试')
+        throw error
+      }
     },
     async prepareSendMessagesRequest({ messages, trigger }) {
       const offline = takeDisableSearch?.()

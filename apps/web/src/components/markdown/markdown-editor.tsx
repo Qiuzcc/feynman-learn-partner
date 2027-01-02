@@ -1,3 +1,4 @@
+import { LoadingSpinner } from '@/components/ui/feedback'
 import { Crepe } from '@milkdown/crepe'
 import {
   type Ref,
@@ -78,6 +79,7 @@ function EditorInstance({
   const syncedReadOnlyRef = useRef(readOnly)
   const flushRef = useRef<(() => void) | null>(null)
   useImperativeHandle(ref, () => ({ flush: () => flushRef.current?.() }), [])
+  const [initialized, setInitialized] = useState(false)
   const readyRef = useRef(false)
   const onChangeRef = useRef(onChange)
   const initialValueRef = useRef(defaultValue)
@@ -156,7 +158,10 @@ function EditorInstance({
         if (disposed) return
         readyRef.current = true
         await setEditorReadOnly(crepe, syncedReadOnlyRef.current)
-        if (!disposed) notifyReady(true)
+        if (!disposed) {
+          setInitialized(true)
+          notifyReady(true)
+        }
       })
       .catch(() => {
         if (!disposed) fail()
@@ -201,6 +206,7 @@ function EditorInstance({
 
   return (
     <>
+      {!initialized && <LoadingSpinner label="正在初始化编辑器" />}
       <div
         ref={rootRef}
         data-density={density}

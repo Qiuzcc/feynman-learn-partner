@@ -1,3 +1,9 @@
+import {
+  LoadError,
+  DelayedLoading,
+  LoadingState,
+  Spinner,
+} from '@/components/ui/feedback'
 import { ServiceFeedback } from '@/features/auth/service-feedback'
 import { useOptionalWorkspaceScope } from '@/components/workspace/workspace-scope'
 import { downloadMarkdown } from '@/lib/download-markdown'
@@ -352,32 +358,18 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
         </Button>
       ) : null}
       {downloadFailed && <p role="alert">导出失败，请重试</p>}
-      {room.noInput && !error && (
-        <div role="alert" className="bg-primary-soft p-2 text-center text-meta">
-          未检测到麦克风输入，请检查静音开关和系统输入设备，确认有声音后补讲。
-        </div>
-      )}
-      {error && (
-        <div
-          ref={node => {
-            if (node) room.errorEvidence?.errorMounted()
-          }}
-          role="alert"
-          className="flex items-center justify-center gap-2 bg-primary-soft p-2 text-meta"
-        >
-          {error}
-          {phase === 'error' && (
-            <Button variant="link" onClick={() => void room.reload?.()}>
-              重新加载
-            </Button>
-          )}
-        </div>
-      )}
       {!session ? (
-        !error && (
-          <p role="status" className="m-auto">
-            加载中…
-          </p>
+        error ? (
+          <LoadError
+            title="复述草稿加载失败"
+            detail={error}
+            retry={() => void room.reload?.()}
+            action="重新加载"
+          />
+        ) : (
+          <DelayedLoading>
+            <LoadingState>正在读取复述草稿…</LoadingState>
+          </DelayedLoading>
         )
       ) : (
         <>
@@ -414,7 +406,10 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
               ) : room.assessing ? (
                 <span role="status">正在后台评估，可离开此页面</span>
               ) : busy || room.saving ? (
-                '处理中…'
+                <>
+                  <Spinner />
+                  处理中…
+                </>
               ) : room.partial ? (
                 '字幕待确认'
               ) : live && !session.segments.length ? (
@@ -462,7 +457,35 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
               >
                 <ListeningMascot className="w-[93%] drop-shadow-[0_12px_10px_#149d8826]" />
               </div>
-              {followUp ? (
+              {!editing && (error || room.noInput) ? (
+                <div
+                  role="alert"
+                  ref={node => {
+                    if (node && error) room.errorEvidence?.errorMounted()
+                  }}
+                  className="mt-3 max-w-md shrink-0 px-3"
+                >
+                  <h2 className="text-title font-semibold">
+                    {phase === 'error'
+                      ? '请重新加载草稿'
+                      : room.noInput && !error
+                        ? '未检测到麦克风输入'
+                        : '录音遇到问题'}
+                  </h2>
+                  <p className="mt-2 text-body text-muted-foreground">
+                    {error ??
+                      '请检查静音开关和系统输入设备，确认有声音后补讲。'}
+                  </p>
+                  {phase === 'error' && (
+                    <Button
+                      className="mt-3"
+                      onClick={() => void room.reload?.()}
+                    >
+                      重新加载
+                    </Button>
+                  )}
+                </div>
+              ) : followUp ? (
                 <div
                   key={followUp.id}
                   className="mt-2 w-full max-w-[42rem] shrink-0"
@@ -505,7 +528,7 @@ export function RoomPage({ room, onBack }: { room: Room; onBack: () => void }) {
                   </h2>
                 </>
               )}
-              {live && !last && (
+              {live && !last && !error && !room.noInput && (
                 <p className="mt-3 text-meta text-muted-foreground">
                   提交评估后，我会给你反馈和追问。
                 </p>

@@ -20,8 +20,6 @@ import {
   type ChatRuntimeRecord,
 } from './chat-runtime-registry'
 
-import { Button } from '@/components/ui/button'
-
 import {
   ConversationsContext,
   type LiveConversationsValue,
@@ -199,7 +197,8 @@ export function ConversationsProvider({
     )
   const retryNavigation = useCallback(() => {
     if (navigationError) void select(navigationError.id)
-  }, [navigationError, select])
+    else if (loadFailed) retry()
+  }, [navigationError, select, loadFailed, retry])
   const markThreadDirty = useCallback((threadId: string) => {
     dirtyThreadIdsRef.current.add(threadId)
   }, [])
@@ -291,7 +290,6 @@ export function ConversationsProvider({
 
   return (
     <ConversationsContext.Provider value={value}>
-      {loadFailed && <Button onClick={retry}>重试加载会话</Button>}
       {children}
     </ConversationsContext.Provider>
   )

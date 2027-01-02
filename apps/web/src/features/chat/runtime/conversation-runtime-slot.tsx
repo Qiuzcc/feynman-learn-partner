@@ -96,7 +96,10 @@ export function ConversationRuntimeSlot({
   const scope = useWorkspaceScope()
   const [resolvedThreadId, setResolvedThreadId] = useState(threadId)
   const client = useClientTelemetry()
-  const [diagnostic, setDiagnostic] = useState<Diagnostic>()
+  const pendingMutationRef = useRef(false)
+  const [diagnostic, setDiagnostic] = useState<
+    Diagnostic & { retryable: boolean }
+  >()
   const attempt = useRef<{
     key: string
     scope: AbortSignal
@@ -140,7 +143,17 @@ export function ConversationRuntimeSlot({
       return
     attempt.current = null
     const requestId = current.id
-    setDiagnostic({ time: Date.now(), requestId })
+    setDiagnostic({
+      time: Date.now(),
+      requestId,
+      retryable:
+        scope.kind === 'member' &&
+        !pendingMutationRef.current &&
+        (current.status === undefined ||
+          current.status >= 500 ||
+          current.status === 408 ||
+          current.status === 429),
+    })
     client.reportError({
       code: current.status === 200 ? 'stream_error' : 'transport_error',
       stage: 'chat',
@@ -198,7 +211,6 @@ export function ConversationRuntimeSlot({
   )
   const [hasMessages, setHasMessages] = useState(initialMessages.length > 0)
   const replaceFromMessageIdRef = useRef<string | null>(null)
-  const pendingMutationRef = useRef(false)
   const editSnapshot = useRef<{ messages: UIMessage[]; id: string } | null>(
     null,
   )
@@ -485,6 +497,20 @@ export function ConversationRuntimeSlot({
     updateRuntimeRunning,
   ])
 
+  const retryReply = useCallback(() => {
+    const chat = chatRef.current
+    const request = latestRequest.current
+    if (
+      !chat ||
+      !request ||
+      chat.status !== 'error' ||
+      scope.signal.aborted ||
+      blocksGeneration(scope, request.threadId) ||
+      chat.messages.at(-1)?.id !== request.message.id
+    )
+      return
+    void chat.regenerate()
+  }, [scope])
   const retryOffline = useCallback(() => {
     if (blocksGeneration(scope, resolvedThreadId)) return
     const chat = chatRef.current
@@ -544,6 +570,7 @@ export function ConversationRuntimeSlot({
             <Assistant
               issue={issue}
               diagnostic={diagnostic}
+              onRetryReply={diagnostic?.retryable ? retryReply : undefined}
               onRetryOffline={retryOffline}
               actions={chatActions}
               deleting={deleting}

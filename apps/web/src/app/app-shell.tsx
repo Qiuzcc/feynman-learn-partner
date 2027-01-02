@@ -117,6 +117,11 @@ export function AppShell({ offline = false }: { offline?: boolean }) {
         <conversationList.View
           conversations={chat.conversations}
           sidebar={chat.sidebar}
+          startupErrorVisible={
+            !!chat.error &&
+            !chat.loadedThreadId &&
+            (route === '/' || route === '/chat/$threadId')
+          }
           organization={chat.organization}
           reveal={chat.organization?.reveal}
           onNewInFolder={id => {

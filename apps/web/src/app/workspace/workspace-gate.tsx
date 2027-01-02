@@ -1,3 +1,5 @@
+import { LoadError, LoadingState } from '@/components/ui/feedback'
+import { HardDrive, WifiOff, UserRoundX, Sparkles } from 'lucide-react'
 import type { SessionState } from '@/features/auth/session'
 import { RuntimeContext } from '../telemetry/context'
 import { useContext, useEffect, useRef, useState } from 'react'
@@ -18,6 +20,7 @@ const { View: WorkspaceProviders, preload: preloadWorkspace } = createAsyncView(
       .WorkspaceProviders,
   }),
   '工作区',
+  'startup',
 )
 
 export function WorkspaceGate() {
@@ -96,29 +99,34 @@ export function WorkspaceGate() {
       {!ready && !redirectTo && (
         <div className="flex h-dvh flex-col">
           {!offline && state.kind === 'unavailable' && (
-            <div
-              role="alert"
-              className="flex shrink-0 items-center justify-center gap-3 border-b bg-primary-soft px-4 py-2 text-meta"
-            >
-              {storageBlocked
-                ? '无法访问本地存储，请允许存储并检查可用空间。'
-                : '服务不可用'}
-              <Button onClick={() => void verify()}>重试</Button>
-            </div>
+            <LoadError
+              icon={storageBlocked ? HardDrive : WifiOff}
+              title={storageBlocked ? '无法访问本地存储' : '暂时无法连接到服务'}
+              detail={
+                storageBlocked
+                  ? '请允许本地存储并检查可用空间。'
+                  : '请检查网络连接或稍后再试。'
+              }
+              retry={() => void verify()}
+              action={storageBlocked ? '重新检查' : '重新连接'}
+            />
           )}
-          {!offline && state.kind === 'signingOut' && (
-            <div
-              role="status"
-              className="flex shrink-0 items-center justify-center gap-3 border-b bg-primary-soft px-4 py-2 text-meta"
-            >
-              {storageBlocked
-                ? '无法访问本地存储，请恢复存储后重试退出。'
-                : '正在退出'}
-              {state.retry && (
-                <Button onClick={() => void signOut()}>重试退出</Button>
-              )}
-            </div>
-          )}
+          {!offline &&
+            state.kind === 'signingOut' &&
+            (state.retry ? (
+              <LoadError
+                title="暂时无法退出登录"
+                detail={
+                  storageBlocked
+                    ? '请恢复本地存储后重试退出。'
+                    : '尚未确认退出结果，请检查网络后重试。'
+                }
+                retry={() => void signOut()}
+                action="重试退出"
+              />
+            ) : (
+              <LoadingState>正在退出…</LoadingState>
+            ))}
           {offline ? (
             <AppShell offline />
           ) : (
@@ -150,8 +158,12 @@ function SessionEntry({
   const busy = state.kind === 'checking'
   if (entry.kind === 'checking' || (entry.reason === 'empty' && publicEntry))
     return (
-      <main role="status" className="m-auto text-meta text-muted-foreground">
-        正在准备工作区…
+      <main className="m-auto flex flex-col items-center">
+        <span className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary">
+          <Sparkles aria-hidden />
+        </span>
+        <h1 className="mt-3 text-title font-semibold">费曼学习搭档</h1>
+        <LoadingState>正在准备工作区…</LoadingState>
       </main>
     )
   const failed = entry.reason === 'creationFailed'
@@ -165,8 +177,16 @@ function SessionEntry({
       ? '会话已失效，请重新登录'
       : '请登录后继续访问'
   return (
-    <main className="m-auto flex flex-col items-center gap-4">
-      <p role={failed ? 'alert' : 'status'}>{message}</p>
+    <main className="m-auto flex max-w-md flex-col items-center gap-4 p-6 text-center">
+      <span className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary">
+        <UserRoundX aria-hidden />
+      </span>
+      {failed && (
+        <h1 className="text-title font-semibold">暂时无法进入工作区</h1>
+      )}
+      <p className="text-muted-foreground" role={failed ? 'alert' : 'status'}>
+        {message}
+      </p>
       <div className="flex gap-2">
         <Button disabled={busy} onClick={() => setDialog(true)}>
           登录
